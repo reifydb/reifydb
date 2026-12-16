@@ -4,24 +4,6 @@
 use reifydb_value::params::Params;
 
 #[derive(Debug)]
-pub struct Admin<'a> {
-	pub rql: &'a str,
-	pub params: Params,
-}
-
-#[derive(Debug)]
-pub struct Command<'a> {
-	pub rql: &'a str,
-	pub params: Params,
-}
-
-#[derive(Debug)]
-pub struct Query<'a> {
-	pub rql: &'a str,
-	pub params: Params,
-}
-
-#[derive(Debug)]
 pub struct Test<'a> {
 	pub rql: &'a str,
 	pub params: Params,

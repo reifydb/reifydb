@@ -18,10 +18,7 @@ use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::Sessi
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::compiler::CompilationResult;
-use reifydb_transaction::transaction::{
-	RqlExecutor, Transaction, admin::AdminTransaction, command::CommandTransaction, deny_default::DenyDefault,
-	query::QueryTransaction,
-};
+use reifydb_transaction::transaction::{RqlExecutor, Transaction, deny_default::DenyDefault};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
@@ -30,7 +27,6 @@ use tracing::instrument;
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
-		Admin, Command, Query,
 		exec::ddl::ddl_requires_admin_txn,
 		executor::{
 			symbols::{populate_identity, populate_symbols},
@@ -112,17 +108,11 @@ impl Executor {
 
 	#[instrument(name = "executor::rql", level = "debug", skip(self, tx, params), fields(rql = %rql))]
 	pub fn rql(&self, tx: &mut Transaction<'_>, rql: &str, params: Params) -> ExecutionResult {
-		self.run_blocking(tx, rql, Arc::new(params), None)
+		self.run_blocking(tx, rql, Arc::new(params))
 	}
 
-	fn run_blocking(
-		&self,
-		tx: &mut Transaction<'_>,
-		rql: &str,
-		params: Arc<Params>,
-		operation: Option<SessionOp>,
-	) -> ExecutionResult {
-		match self.start(tx, rql, params, operation) {
+	fn run_blocking(&self, tx: &mut Transaction<'_>, rql: &str, params: Arc<Params>) -> ExecutionResult {
+		match self.start(tx, rql, params, None) {
 			Started::Units(cursor) => cursor.run_to_end(&self.0, tx),
 			Started::Finished(result) => result,
 		}
@@ -202,24 +192,6 @@ impl Executor {
 			})));
 		}
 		unexecuted_result(err)
-	}
-
-	#[instrument(name = "executor::command", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
-	pub fn command(&self, txn: &mut CommandTransaction, cmd: Command<'_>) -> ExecutionResult {
-		let mut transaction = Transaction::Command(txn);
-		self.run_blocking(&mut transaction, cmd.rql, Arc::new(cmd.params), Some(SessionOp::Command))
-	}
-
-	#[instrument(name = "executor::query", level = "debug", skip(self, txn, qry), fields(rql = %qry.rql))]
-	pub fn query(&self, txn: &mut QueryTransaction, qry: Query<'_>) -> ExecutionResult {
-		let mut transaction = Transaction::Query(txn);
-		self.run_blocking(&mut transaction, qry.rql, Arc::new(qry.params), Some(SessionOp::Query))
-	}
-
-	#[instrument(name = "executor::admin", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
-	pub fn admin(&self, txn: &mut AdminTransaction, cmd: Admin<'_>) -> ExecutionResult {
-		let mut transaction = Transaction::Admin(txn);
-		self.run_blocking(&mut transaction, cmd.rql, Arc::new(cmd.params), Some(SessionOp::Admin))
 	}
 }
 

@@ -4,22 +4,17 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_testing_flow::rows::row_values;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
 
-use crate::vm::{Admin, executor::Executor};
+use crate::vm::executor::Executor;
 
 #[test]
 fn test_create_namespace() {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction();
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE my_shape",
-			params: Params::default(),
-		},
-	);
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE my_shape", Params::default());
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
@@ -29,12 +24,10 @@ fn test_create_namespace() {
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Bool(true));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE IF NOT EXISTS my_shape",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE NAMESPACE IF NOT EXISTS my_shape",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
@@ -44,13 +37,7 @@ fn test_create_namespace() {
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Bool(false));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE my_shape",
-			params: Params::default(),
-		},
-	);
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE my_shape", Params::default());
 	assert!(r.is_err());
 	assert_eq!(r.error.unwrap().diagnostic().code, "CA_001");
 }

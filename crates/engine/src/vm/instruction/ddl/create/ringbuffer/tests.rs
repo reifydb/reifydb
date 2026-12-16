@@ -4,32 +4,25 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_testing_flow::rows::row_values;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
 
-use crate::vm::{Admin, executor::Executor};
+use crate::vm::executor::Executor;
 
 #[test]
 fn test_create_ringbuffer() {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction();
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE test_namespace",
-			params: Params::default(),
-		},
-	);
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE test_namespace", Params::default());
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
@@ -40,12 +33,10 @@ fn test_create_ringbuffer() {
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_ringbuffer".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
+		Params::default(),
 	);
 	assert!(r.is_err());
 	assert_eq!(r.error.unwrap().diagnostic().code, "CA_005");
@@ -56,33 +47,19 @@ fn test_create_same_ringbuffer_in_different_shape() {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction();
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE test_namespace",
-			params: Params::default(),
-		},
-	);
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE test_namespace", Params::default());
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE another_shape",
-			params: Params::default(),
-		},
-	);
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE another_shape", Params::default());
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
@@ -93,12 +70,10 @@ fn test_create_same_ringbuffer_in_different_shape() {
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_ringbuffer".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE RINGBUFFER another_shape::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE RINGBUFFER another_shape::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");

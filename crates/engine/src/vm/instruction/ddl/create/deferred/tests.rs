@@ -4,43 +4,34 @@
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::create_test_admin_transaction_with_internal_shape;
 use reifydb_testing_flow::rows::row_values;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
 
-use crate::vm::{Admin, executor::Executor};
+use crate::vm::executor::Executor;
 
 #[test]
 fn test_create_view() {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction_with_internal_shape();
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE test_namespace",
-			params: Params::default(),
-		},
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE test_namespace", Params::default());
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE TABLE test_namespace::src { id: Int32 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE TABLE test_namespace::src { id: Int32 }",
-			params: Params::default(),
-		},
-	);
-	if let Some(e) = r.error {
-		panic!("{e:?}");
-	}
-
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
@@ -52,12 +43,10 @@ fn test_create_view() {
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
+		Params::default(),
 	);
 	assert!(r.is_err());
 	assert_eq!(r.error.unwrap().diagnostic().code, "CA_003");
@@ -68,54 +57,36 @@ fn test_create_same_view_in_different_shape() {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction_with_internal_shape();
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE test_namespace",
-			params: Params::default(),
-		},
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE test_namespace", Params::default());
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+	let r = instance.rql(&mut Transaction::Admin(&mut txn), "CREATE NAMESPACE another_shape", Params::default());
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE TABLE test_namespace::src { id: Int32 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE NAMESPACE another_shape",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE TABLE another_shape::src { id: Int32 }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE TABLE test_namespace::src { id: Int32 }",
-			params: Params::default(),
-		},
-	);
-	if let Some(e) = r.error {
-		panic!("{e:?}");
-	}
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE TABLE another_shape::src { id: Int32 }",
-			params: Params::default(),
-		},
-	);
-	if let Some(e) = r.error {
-		panic!("{e:?}");
-	}
-
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");
@@ -127,12 +98,10 @@ fn test_create_same_view_in_different_shape() {
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
-	let r = instance.admin(
-		&mut txn,
-		Admin {
-			rql: "CREATE DEFERRED VIEW another_shape::test_view { id: Int32 } AS { FROM another_shape::src }",
-			params: Params::default(),
-		},
+	let r = instance.rql(
+		&mut Transaction::Admin(&mut txn),
+		"CREATE DEFERRED VIEW another_shape::test_view { id: Int32 } AS { FROM another_shape::src }",
+		Params::default(),
 	);
 	if let Some(e) = r.error {
 		panic!("{e:?}");

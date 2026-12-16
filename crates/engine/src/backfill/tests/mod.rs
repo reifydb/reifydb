@@ -53,7 +53,7 @@ use reifydb_value::{
 
 use crate::{
 	backfill::{TransactionScan, run},
-	vm::{Admin, Command, executor::Executor},
+	vm::executor::Executor,
 };
 
 const DROPPED: [&str; 2] = ["#commit_version", "#partition"];
@@ -138,26 +138,14 @@ impl Db {
 	}
 
 	fn exec(&self, txn: &mut AdminTransaction, rql: &str) {
-		let r = self.executor.admin(
-			txn,
-			Admin {
-				rql,
-				params: Params::default(),
-			},
-		);
+		let r = self.executor.rql(&mut Transaction::Admin(txn), rql, Params::default());
 		if let Some(e) = r.error {
 			panic!("{rql}: {e:?}");
 		}
 	}
 
 	fn exec_command(&self, txn: &mut CommandTransaction, rql: &str) {
-		let r = self.executor.command(
-			txn,
-			Command {
-				rql,
-				params: Params::default(),
-			},
-		);
+		let r = self.executor.rql(&mut Transaction::Command(txn), rql, Params::default());
 		if let Some(e) = r.error {
 			panic!("{rql}: {e:?}");
 		}

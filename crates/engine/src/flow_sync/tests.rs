@@ -19,16 +19,10 @@ use reifydb_value::{
 };
 
 use super::FlowTransaction;
-use crate::vm::{Admin, executor::Executor};
+use crate::vm::executor::Executor;
 
 fn admin(executor: &Executor, txn: &mut AdminTransaction, rql: &str) {
-	let r = executor.admin(
-		txn,
-		Admin {
-			rql,
-			params: Params::default(),
-		},
-	);
+	let r = executor.rql(&mut Transaction::Admin(txn), rql, Params::default());
 	if let Some(e) = r.error {
 		panic!("{rql}: {e:?}");
 	}
