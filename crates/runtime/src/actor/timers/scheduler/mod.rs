@@ -23,7 +23,10 @@ use reifydb_value::reifydb_assertions;
 use super::{Repeat, TimerHandle, next_timer_id};
 use crate::{
 	actor::context::CancellationToken,
-	context::clock::{Clock, MockClock, TimerWake},
+	context::{
+		clock::{Clock, MockClock, TimerWake},
+		spawner::TaskError,
+	},
 	sync::mutex::Mutex,
 };
 
@@ -177,7 +180,7 @@ impl SchedulerHandle {
 		}
 	}
 
-	pub fn schedule_once<F>(&self, delay: Duration, callback: F) -> TimerHandle
+	pub fn schedule_once<F>(&self, delay: Duration, callback: F) -> Result<TimerHandle, TaskError>
 	where
 		F: FnOnce() + Send + 'static,
 	{
@@ -195,18 +198,20 @@ impl SchedulerHandle {
 					scope: self.scope.clone(),
 				}),
 			);
-			return handle;
+			return Ok(handle);
 		}
 
-		let _ = self.command_tx.send(SchedulerCommand::ScheduleOnce {
-			id,
-			deadline: Instant::now() + delay,
-			callback: Box::new(callback),
-			cancelled,
-			scope: self.scope.clone(),
-		});
+		self.command_tx
+			.send(SchedulerCommand::ScheduleOnce {
+				id,
+				deadline: Instant::now() + delay,
+				callback: Box::new(callback),
+				cancelled,
+				scope: self.scope.clone(),
+			})
+			.map_err(|_| TaskError::Shutdown)?;
 
-		handle
+		Ok(handle)
 	}
 
 	pub fn schedule_repeat<F>(&self, interval: Duration, callback: F) -> TimerHandle

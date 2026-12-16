@@ -1,10 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_runtime::context::statement::StatementContext;
+use reifydb_test_harness::engine::{TestEngine, create_test_admin_transaction};
 use reifydb_testing_flow::rows::typed_columns;
-use reifydb_value::{params, value::Value};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{
+	fragment::Fragment,
+	params,
+	params::Params,
+	value::{Value, datetime::DateTime, identity::IdentityId},
+};
+
+use crate::vm::{
+	services::Services,
+	stack::ControlFlow,
+	vm::{Vm, frame::CallKind},
+};
 
 fn column(frames: &[Frame], name: &str) -> Value {
 	let frame = frames.last().expect("script must emit a frame");
@@ -45,4 +61,29 @@ fn caught_error_in_nested_call_restores_caller_scope_and_params() {
 	);
 	assert_eq!(column(&frames, "s"), Value::Int8(1));
 	assert_eq!(column(&frames, "p"), Value::Int32(5));
+}
+
+#[test]
+fn a_returning_call_whose_scope_is_already_gone_fails_instead_of_returning() {
+	// Unreachable through RQL because every body balances its scopes, so the scope is removed by hand here.
+	// A swallowed scope-exit failure would return the value while the caller runs in the wrong scope.
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut tx = Transaction::Admin(&mut txn);
+	let mut vm = Vm::from_services(SymbolTable::new(), &services, Arc::new(Params::None), IdentityId::root());
+	vm.push_base_frame(Arc::from(Vec::new()));
+	let kind = CallKind::Function {
+		name: Fragment::None,
+		return_type: None,
+		statement: StatementContext {
+			time: DateTime::EPOCH,
+		},
+	};
+	vm.push_call_frame(Arc::from(Vec::new()), kind);
+	vm.symbols.truncate_scopes(1);
+	vm.control_flow = ControlFlow::Return(Some(Variable::scalar(Value::Int32(7))));
+	let Err(error) = vm.finish_call_frame(&services, &mut tx) else {
+		panic!("a call whose scope cannot be exited must fail");
+	};
+	assert!(error.0.message.contains("Cannot exit global scope"), "got: {error:?}");
 }

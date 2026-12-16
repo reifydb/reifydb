@@ -6,6 +6,7 @@ use std::{sync, thread};
 use super::*;
 use crate::{
 	actor::{context::Context, mailbox::ActorRef, system::ActorConfig, traits::Directive},
+	context::spawner::TaskError,
 	pool::{PoolConfig, Pools},
 };
 
@@ -81,9 +82,10 @@ fn test_shutdown_stops_the_timer_scheduler() {
 	system.shutdown();
 
 	let (tx, rx) = sync::mpsc::channel();
-	system.scheduler().schedule_once(Duration::from_millis(5), move || {
+	let scheduled = system.scheduler().schedule_once(Duration::from_millis(5), move || {
 		let _ = tx.send(());
 	});
+	assert_eq!(scheduled.err(), Some(TaskError::Shutdown), "a stopped scheduler must refuse the timer");
 
 	assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
 }

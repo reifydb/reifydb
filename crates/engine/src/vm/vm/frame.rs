@@ -11,11 +11,14 @@ use reifydb_runtime::context::{statement::StatementContext, transaction::Transac
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
-use crate::vm::{
-	exec::{call::collect_call_result, special::AssertFrame},
-	instruction::{ddl::migrate::MigrationFrame, dml::dispatch::DispatchFrame},
-	services::Services,
-	vm::Vm,
+use crate::{
+	error::EngineError,
+	vm::{
+		exec::{call::collect_call_result, special::AssertFrame},
+		instruction::{ddl::migrate::MigrationFrame, dml::dispatch::DispatchFrame},
+		services::Services,
+		vm::Vm,
+	},
 };
 
 pub(crate) const CALL_DEPTH_MAX: usize = 1024;
@@ -56,7 +59,10 @@ pub(crate) enum Resume {
 impl Vm {
 	pub(crate) fn check_call_depth(&self) -> Result<(), ValueError> {
 		if self.frames.len() >= CALL_DEPTH_MAX {
-			return Err(internal_error!("Max call depth ({}) exceeded", CALL_DEPTH_MAX));
+			return Err(EngineError::CallDepthExceeded {
+				max: CALL_DEPTH_MAX,
+			}
+			.into());
 		}
 		Ok(())
 	}
@@ -128,7 +134,7 @@ impl Vm {
 		self.params_hidden = frame.params_hidden;
 		let mut result = frame.result;
 		let returned = collect_call_result(self, &mut result)?;
-		self.leave_body(frame.return_ip, frame.emitted_scalar);
+		self.leave_body(frame.return_ip, frame.emitted_scalar)?;
 		match frame.kind {
 			CallKind::Function {
 				name,

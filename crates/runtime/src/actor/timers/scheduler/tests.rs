@@ -11,9 +11,11 @@ fn test_schedule_once() {
 	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
-	scheduler.schedule_once(Duration::from_millis(10), move || {
-		tx.send(()).unwrap();
-	});
+	scheduler
+		.schedule_once(Duration::from_millis(10), move || {
+			tx.send(()).unwrap();
+		})
+		.expect("the scheduler is running");
 
 	rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	scheduler.shutdown();
@@ -24,9 +26,11 @@ fn test_schedule_once_zero_delay() {
 	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
-	scheduler.schedule_once(Duration::ZERO, move || {
-		tx.send(()).unwrap();
-	});
+	scheduler
+		.schedule_once(Duration::ZERO, move || {
+			tx.send(()).unwrap();
+		})
+		.expect("the scheduler is running");
 
 	rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	scheduler.shutdown();
@@ -85,9 +89,11 @@ fn test_cancel_before_fire() {
 	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
-	let handle = scheduler.schedule_once(Duration::from_millis(50), move || {
-		tx.send(()).unwrap();
-	});
+	let handle = scheduler
+		.schedule_once(Duration::from_millis(50), move || {
+			tx.send(()).unwrap();
+		})
+		.expect("the scheduler is running");
 
 	handle.cancel();
 
@@ -106,9 +112,11 @@ fn test_multiple_timers() {
 		let results_clone = results.clone();
 
 		let delay = Duration::from_millis((5 - i) * 10);
-		scheduler.schedule_once(delay, move || {
-			results_clone.lock().push(i);
-		});
+		scheduler
+			.schedule_once(delay, move || {
+				results_clone.lock().push(i);
+			})
+			.expect("the scheduler is running");
 	}
 
 	thread::sleep(Duration::from_millis(100));
@@ -124,10 +132,12 @@ fn test_callback_runs_on_scheduler_thread() {
 	let scheduler = SchedulerHandle::new(Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
-	scheduler.schedule_once(Duration::from_millis(5), move || {
-		let name = thread::current().name().map(|n| n.to_string());
-		tx.send(name).unwrap();
-	});
+	scheduler
+		.schedule_once(Duration::from_millis(5), move || {
+			let name = thread::current().name().map(|n| n.to_string());
+			tx.send(name).unwrap();
+		})
+		.expect("the scheduler is running");
 
 	let name = rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	assert_eq!(name.as_deref(), Some("timer-scheduler"));
@@ -171,11 +181,14 @@ fn test_reentrant_schedule_from_callback() {
 	let shared = scheduler.shared(CancellationToken::new(), Clock::Real);
 
 	let (tx, rx) = mpsc::channel();
-	scheduler.schedule_once(Duration::from_millis(5), move || {
-		shared.schedule_once(Duration::from_millis(5), move || {
-			tx.send(()).unwrap();
-		});
-	});
+	scheduler
+		.schedule_once(Duration::from_millis(5), move || {
+			shared.schedule_once(Duration::from_millis(5), move || {
+				tx.send(()).unwrap();
+			})
+			.expect("the scheduler is running");
+		})
+		.expect("the scheduler is running");
 
 	rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	scheduler.shutdown();
@@ -187,10 +200,14 @@ fn test_drop_from_callback_detaches_instead_of_self_joining() {
 	let (tx, rx) = mpsc::channel();
 
 	let callback_owner = Arc::clone(&owner);
-	owner.lock().as_ref().unwrap().schedule_once(Duration::from_millis(5), move || {
-		callback_owner.lock().take();
-		tx.send(()).unwrap();
-	});
+	owner.lock()
+		.as_ref()
+		.unwrap()
+		.schedule_once(Duration::from_millis(5), move || {
+			callback_owner.lock().take();
+			tx.send(()).unwrap();
+		})
+		.expect("the scheduler is running");
 
 	rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	assert!(owner.lock().is_none());

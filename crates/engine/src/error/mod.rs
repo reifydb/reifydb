@@ -140,6 +140,16 @@ pub enum EngineError {
 		reason: String,
 		fragment: Fragment,
 	},
+	#[error("Max call depth ({max}) exceeded")]
+	CallDepthExceeded {
+		max: usize,
+	},
+
+	#[error("Max dispatch depth ({max}) exceeded for event variant '{variant}'")]
+	DispatchDepthExceeded {
+		max: u8,
+		variant: String,
+	},
 }
 
 impl From<EngineError> for ValueError {

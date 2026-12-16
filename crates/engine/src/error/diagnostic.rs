@@ -394,6 +394,43 @@ impl IntoDiagnostic for EngineError {
 				cause: None,
 				operator_chain: None,
 			},
+
+			EngineError::CallDepthExceeded {
+				max,
+			} => Diagnostic {
+				code: "CALLABLE_005".to_string(),
+				rql: None,
+				message: format!("Max call depth ({}) exceeded", max),
+				column: None,
+				fragment: Fragment::None,
+				label: Some("call depth exceeded".to_string()),
+				help: Some(format!(
+					"a function or procedure called itself more than {} levels deep; check its stop condition",
+					max
+				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			EngineError::DispatchDepthExceeded {
+				max,
+				variant,
+			} => Diagnostic {
+				code: "DISPATCH_001".to_string(),
+				rql: None,
+				message: format!("Max dispatch depth ({}) exceeded for event variant '{}'", max, variant),
+				column: None,
+				fragment: Fragment::None,
+				label: Some("dispatch depth exceeded".to_string()),
+				help: Some(format!(
+					"handlers dispatched events more than {} levels deep; check for a handler that dispatches its own event",
+					max
+				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
 		}
 	}
 }

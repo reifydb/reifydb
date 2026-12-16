@@ -16,7 +16,7 @@ use crossbeam_channel::{Receiver, Sender, TryRecvError, select, unbounded};
 
 #[cfg(not(reifydb_loom))]
 use crate::pool::actor_pool::Runnable;
-use crate::sync::mutex::Mutex;
+use crate::{context::spawner::TaskError, sync::mutex::Mutex};
 
 pub(crate) enum TaskItem {
 	Job(Box<dyn FnOnce() + Send + 'static>),
@@ -59,8 +59,8 @@ impl TaskPool {
 		}
 	}
 
-	pub(crate) fn spawn(&self, job: impl FnOnce() + Send + 'static) {
-		let _ = self.tx.send(TaskItem::Job(Box::new(job)));
+	pub(crate) fn spawn(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
+		self.tx.send(TaskItem::Job(Box::new(job))).map_err(|_| TaskError::Shutdown)
 	}
 
 	#[cfg(not(reifydb_loom))]

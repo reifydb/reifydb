@@ -21,7 +21,9 @@ fn poll(sleep: &mut Sleep) -> Poll<()> {
 fn a_clock_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the_deadline() {
 	// The sleeper must never move the mock clock itself, otherwise test time would jump behind the test's back.
 	let mock = MockClock::from_millis(1000);
-	let mut sleep = ClockSleeper::new(Clock::Mock(mock.clone())).sleep(Duration::from_millis(50));
+	let mut sleep = ClockSleeper::new(Clock::Mock(mock.clone()))
+		.sleep(Duration::from_millis(50))
+		.expect("a running clock sleeps");
 	assert_eq!(poll(&mut sleep), Poll::Pending);
 	assert_eq!(poll(&mut sleep), Poll::Pending);
 	mock.advance_millis(49);
@@ -37,7 +39,8 @@ fn a_scheduler_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the
 	// A scheduler sleep that fired on real time would make mock-clock tests depend on wall time.
 	let mock = MockClock::from_millis(1000);
 	let system = ActorSystem::testing(Clock::Mock(mock.clone()));
-	let mut sleep = SchedulerSleeper::new(&system).sleep(Duration::from_millis(50));
+	let mut sleep =
+		SchedulerSleeper::new(&system).sleep(Duration::from_millis(50)).expect("a running scheduler sleeps");
 	assert_eq!(poll(&mut sleep), Poll::Pending);
 	mock.advance_millis(49);
 	assert_eq!(poll(&mut sleep), Poll::Pending);

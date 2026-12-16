@@ -101,6 +101,13 @@ impl MigrationUnits {
 	}
 }
 
+fn admin_required(action: MigrationAction) -> &'static str {
+	match action {
+		MigrationAction::Applied => "MIGRATE requires an admin transaction",
+		MigrationAction::Rollback => "ROLLBACK MIGRATION requires an admin transaction",
+	}
+}
+
 #[inline]
 pub(crate) fn require_admin_txn<'a>(
 	tx: &'a mut Transaction<'_>,
@@ -119,7 +126,14 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 	) -> Result<Resume, ValueError> {
-		let txn = require_admin_txn(tx, "MIGRATE requires an admin transaction")?;
+		let action = match self.frames.last() {
+			Some(CallFrame {
+				kind: CallKind::Migration(migration),
+				..
+			}) => migration.action,
+			_ => return Err(internal_error!("VM migration frame missing")),
+		};
+		let txn = require_admin_txn(tx, admin_required(action))?;
 		loop {
 			let Some(CallFrame {
 				body,
@@ -160,3 +174,6 @@ impl Vm {
 		Ok(self.resume_caller())
 	}
 }
+
+#[cfg(test)]
+mod tests;

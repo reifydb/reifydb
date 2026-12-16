@@ -11,7 +11,8 @@ use std::{
 	thread,
 };
 
-use reifydb_runtime::{pool::Pools, sync::mutex::Mutex};
+use reifydb_core::error::diagnostic::internal::shutdown;
+use reifydb_runtime::{context::spawner::TaskError, pool::Pools, sync::mutex::Mutex};
 use reifydb_value::error::ValueError;
 use vortex_buffer::ByteBuffer;
 
@@ -39,9 +40,9 @@ impl PoolReads {
 		#[cfg(test)]
 		let poller = thread::current().id();
 		for (id, request) in requests {
-			let arrived = Arc::downgrade(&arrived);
-			pools.spawn_task(move || {
-				let Some(arrived) = arrived.upgrade() else {
+			let pending = Arc::downgrade(&arrived);
+			let spawned = pools.spawn_task(move || {
+				let Some(arrived) = pending.upgrade() else {
 					return;
 				};
 				let read = catch_unwind(AssertUnwindSafe(|| request.read()));
@@ -49,6 +50,9 @@ impl PoolReads {
 				let read = pool_read(poller, read);
 				deliver(&arrived, id, read);
 			});
+			if let Err(TaskError::Shutdown) = spawned {
+				deliver(&arrived, id, Ok(Err(ValueError(Box::new(shutdown("task pool"))))));
+			}
 		}
 		Self {
 			arrived,

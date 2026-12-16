@@ -13,15 +13,20 @@ use std::{
 };
 
 use reifydb_core::{
+	error::diagnostic::internal::shutdown,
 	execution::ExecutionResult,
 	interface::catalog::{id::buffer::QueueId, token::Token},
 	retry::RetryStrategy,
 };
 use reifydb_runtime::{
-	context::clock::{Clock, Instant},
+	context::{
+		clock::{Clock, Instant},
+		spawner::TaskError,
+	},
 	sync::waiter::WaiterHandle,
 };
 use reifydb_value::{
+	error::ValueError,
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount},
 };
@@ -212,8 +217,14 @@ async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut()
 			return result;
 		};
 		if !delay.is_zero() {
-			let sleep = engine.services().sleeper.sleep(delay.to_std());
-			sleep.await;
+			match engine.services().sleeper.sleep(delay.to_std()) {
+				Ok(sleep) => sleep.await,
+				Err(TaskError::Shutdown) => {
+					return ExecutionResult::from_error(ValueError(Box::new(shutdown(
+						"timer scheduler",
+					))));
+				}
+			}
 		}
 		attempt += 1;
 	}

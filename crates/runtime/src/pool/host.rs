@@ -15,6 +15,7 @@ use super::PoolConfig;
 #[cfg(not(reifydb_loom))]
 use crate::pool::actor_pool::Schedule;
 use crate::{
+	context::spawner::TaskError,
 	pool::{actor_pool::ActorPool, compute::ComputePool, task::TaskPool},
 	sync::mutex::Mutex,
 };
@@ -123,8 +124,8 @@ impl Pools {
 		self.inner.task.shutdown();
 	}
 
-	pub fn spawn_task(&self, job: impl FnOnce() + Send + 'static) {
-		self.inner.task.spawn(job);
+	pub fn spawn_task(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
+		self.inner.task.spawn(job)
 	}
 
 	pub fn task_thread_count(&self) -> usize {

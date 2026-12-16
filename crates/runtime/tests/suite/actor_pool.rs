@@ -452,7 +452,8 @@ fn ephemeral_life_and_spawn_task() {
 		let jobs_done = jobs_done.clone();
 		pools.spawn_task(move || {
 			jobs_done.fetch_add(1, Ordering::SeqCst);
-		});
+		})
+		.expect("the task pool is running");
 	}
 
 	let handle = rt.spawner().spawn_ephemeral("request", EphemeralActor);

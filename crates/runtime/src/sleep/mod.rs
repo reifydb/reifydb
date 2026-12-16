@@ -25,7 +25,10 @@ use crate::actor::timers::wasi::schedule_once;
 use crate::actor::timers::wasm::schedule_once;
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
 use crate::actor::{system::ActorSystem, timers::scheduler::SchedulerHandle};
-use crate::context::clock::{Clock, Instant};
+use crate::context::{
+	clock::{Clock, Instant},
+	spawner::TaskError,
+};
 #[cfg(any(
 	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
 	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
@@ -35,7 +38,7 @@ use crate::sync::mutex::Mutex;
 pub type Sleep = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 pub trait Sleeper: Send + Sync {
-	fn sleep(&self, duration: Duration) -> Sleep;
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError>;
 }
 
 pub struct ClockSleeper {
@@ -51,11 +54,11 @@ impl ClockSleeper {
 }
 
 impl Sleeper for ClockSleeper {
-	fn sleep(&self, duration: Duration) -> Sleep {
-		Box::pin(ClockSleep {
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
+		Ok(Box::pin(ClockSleep {
 			deadline: self.clock.instant() + duration,
 			clock: self.clock.clone(),
-		})
+		}))
 	}
 }
 
@@ -92,11 +95,11 @@ impl SchedulerSleeper {
 
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
 impl Sleeper for SchedulerSleeper {
-	fn sleep(&self, duration: Duration) -> Sleep {
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = wakeup.clone();
-		self.scheduler.schedule_once(duration, move || fire.fire());
-		Box::pin(TimerSleep(wakeup))
+		self.scheduler.schedule_once(duration, move || fire.fire())?;
+		Ok(Box::pin(TimerSleep(wakeup)))
 	}
 }
 
@@ -105,21 +108,21 @@ pub struct TimerSleeper;
 
 #[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
 impl Sleeper for TimerSleeper {
-	fn sleep(&self, duration: Duration) -> Sleep {
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = wakeup.clone();
 		schedule_once(duration, move || fire.fire());
-		Box::pin(TimerSleep(wakeup))
+		Ok(Box::pin(TimerSleep(wakeup)))
 	}
 }
 
 #[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
 impl Sleeper for TimerSleeper {
-	fn sleep(&self, duration: Duration) -> Sleep {
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = wakeup.clone();
 		schedule_once(duration, move || fire.fire());
-		Box::pin(TimerSleep(wakeup))
+		Ok(Box::pin(TimerSleep(wakeup)))
 	}
 }
 

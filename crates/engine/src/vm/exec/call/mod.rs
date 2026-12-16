@@ -336,10 +336,14 @@ impl Vm {
 		}));
 	}
 
-	pub(crate) fn leave_body(&mut self, saved_ip: usize, outer_emit: Option<(Variable, String)>) {
+	pub(crate) fn leave_body(
+		&mut self,
+		saved_ip: usize,
+		outer_emit: Option<(Variable, String)>,
+	) -> Result<(), ValueError> {
 		self.emitted_scalar = outer_emit;
 		self.ip = saved_ip;
-		let _ = self.symbols.exit_scope();
+		self.symbols.exit_scope()
 	}
 }
 

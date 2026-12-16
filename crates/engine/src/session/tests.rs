@@ -21,7 +21,11 @@ use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::{
-	context::{RuntimeContext, clock::Clock, spawner::Spawner},
+	context::{
+		RuntimeContext,
+		clock::Clock,
+		spawner::{Spawner, TaskError},
+	},
 	sleep::{ClockSleeper, Sleep, Sleeper},
 };
 use reifydb_store_operator::store::OperatorStore;
@@ -147,12 +151,21 @@ impl RecordingSleeper {
 }
 
 impl Sleeper for RecordingSleeper {
-	fn sleep(&self, duration: Duration) -> Sleep {
+	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		// Must record on await, otherwise a sleep created but never awaited would pass as a backoff.
 		let slept = self.0.clone();
-		Box::pin(async move {
+		Ok(Box::pin(async move {
 			slept.lock().unwrap().push(duration);
-		})
+		}))
+	}
+}
+
+struct ShutdownSleeper;
+
+impl Sleeper for ShutdownSleeper {
+	fn sleep(&self, _duration: Duration) -> Result<Sleep, TaskError> {
+		// Stands in for a scheduler that stopped, which refuses every new timer.
+		Err(TaskError::Shutdown)
 	}
 }
 
@@ -272,4 +285,36 @@ fn an_async_command_that_fails_without_a_conflict_returns_at_once_without_sleepi
 	assert!(result.is_err());
 	assert_ne!(result.error.as_ref().unwrap().code, "TXN_001");
 	assert!(sleeper.slept().is_empty());
+}
+
+#[test]
+fn an_async_command_whose_backoff_the_stopped_scheduler_refuses_fails_with_shutdown_instead_of_hanging() {
+	// A refused backoff that was ignored would await a timer that never fires and hang the retry forever.
+	let engine = engine_with(Arc::new(ShutdownSleeper));
+	let _pause = pause_every(1);
+	let session = AsyncSession::trusted(engine.clone(), IdentityId::root());
+	let mut future = pin!(session.command("UPDATE ns::u { w: w + 1 } FILTER { k == 1 }", Params::None));
+	let mut cx = Context::from_waker(Waker::noop());
+	let mut pending = 0;
+	let result = loop {
+		match future.as_mut().poll(&mut cx) {
+			Poll::Ready(result) => break result,
+			Poll::Pending => pending += 1,
+		}
+		if pending == 1 {
+			let other = engine.clone();
+			let rival = thread::spawn(move || {
+				Session::trusted(other, IdentityId::root())
+					.command("UPDATE ns::u { w: w + 100 } FILTER { k == 1 }", Params::None)
+			})
+			.join()
+			.unwrap();
+			assert!(rival.is_ok(), "{:?}", rival.error);
+		}
+		assert!(pending < 10_000, "the retry never finished after its backoff was refused");
+	};
+	assert_eq!(result.error.expect("a refused backoff must fail the command").0.code, "SHUTDOWN");
+	let row = table(&engine, "FROM ns::u | filter { k == 1 } | map { w }");
+	// Only the rival's write may land; the refused retry must not run again.
+	assert_eq!(row.frames.last().unwrap().to_rows()[0][0], ("w".to_string(), Value::Int32(110)));
 }

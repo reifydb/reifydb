@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::PoolConfig;
+use crate::context::spawner::TaskError;
 
 #[derive(Clone)]
 pub struct Pools;
@@ -19,8 +20,9 @@ impl Pools {
 
 	pub fn shutdown(&self) {}
 
-	pub fn spawn_task(&self, job: impl FnOnce() + Send + 'static) {
+	pub fn spawn_task(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
 		job();
+		Ok(())
 	}
 
 	pub fn task_thread_count(&self) -> usize {

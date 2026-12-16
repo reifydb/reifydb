@@ -24,14 +24,17 @@ use reifydb_value::{
 	value::{Value, duration::Duration, identity::IdentityId, sumtype::VariantRef},
 };
 
-use crate::vm::{
-	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
-	exec::call::procedure::first_unit,
-	instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
-	services::Services,
+use crate::{
+	error::EngineError,
 	vm::{
-		Vm,
-		frame::{CallFrame, CallKind, Resume},
+		callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
+		exec::call::procedure::first_unit,
+		instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
+		services::Services,
+		vm::{
+			Vm,
+			frame::{CallFrame, CallKind, Resume},
+		},
 	},
 };
 
@@ -67,11 +70,11 @@ pub(crate) fn dispatch_frame(
 ) -> Result<DispatchFrame, ValueError> {
 	let dispatch_depth = vm.dispatch_depth;
 	if dispatch_depth >= DispatchDepth::MAX.depth() {
-		return Err(internal_error!(
-			"Max dispatch depth ({}) exceeded for event variant '{}'",
-			DispatchDepth::MAX.depth(),
-			plan.variant_name
-		));
+		return Err(EngineError::DispatchDepthExceeded {
+			max: DispatchDepth::MAX.depth(),
+			variant: plan.variant_name.clone(),
+		}
+		.into());
 	}
 
 	let sumtype = {
