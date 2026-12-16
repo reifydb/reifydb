@@ -261,7 +261,7 @@ impl Vm {
 		let args = self.pop_scalar_args(arity)?;
 
 		if let Some(callable) = self.symbols.resolve_callable(func_name) {
-			return self.call_callable(services, tx, &callable, args, name);
+			return self.call_callable(tx, callable, args, name);
 		}
 
 		self.dispatch_resolved_procedure(services, tx, args, name, func_name, is_procedure_call)
@@ -336,9 +336,12 @@ impl Vm {
 		}));
 	}
 
-	fn leave_body(&mut self, saved_ip: usize, outer_emit: Option<(Variable, String)>) {
+	pub(crate) fn leave_body(&mut self, saved_ip: usize, outer_emit: Option<(Variable, String)>) {
 		self.emitted_scalar = outer_emit;
 		self.ip = saved_ip;
 		let _ = self.symbols.exit_scope();
 	}
 }
+
+#[cfg(test)]
+mod tests;

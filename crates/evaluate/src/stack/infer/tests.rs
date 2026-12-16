@@ -88,7 +88,7 @@ fn parameter(name: &str) -> FunctionParameter {
 fn callable(parameters: &[&str], body: Vec<Instruction>) -> Callable {
 	Callable {
 		parameters: parameters.iter().map(|name| parameter(name)).collect(),
-		body,
+		body: body.into(),
 		captured: HashMap::new(),
 		return_type: None,
 	}
@@ -206,7 +206,7 @@ fn a_recursive_call_takes_its_type_from_the_base_case() {
 			name: Fragment::internal("down"),
 			parameters: vec![parameter("$n")],
 			return_type: None,
-			body: body.clone(),
+			body: body.clone().into(),
 		},
 	);
 	let ctx = EvalContext {

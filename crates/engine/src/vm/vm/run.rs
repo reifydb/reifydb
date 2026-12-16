@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use reifydb_codec::frame::Frame;
 use reifydb_rql::instruction::Instruction;
@@ -57,20 +57,70 @@ use crate::vm::{
 	vm::Vm,
 };
 
+enum Step {
+	Finished,
+	Entered,
+}
+
 impl Vm {
 	pub(crate) fn run(
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		instructions: &[Instruction],
+		instructions: &Arc<[Instruction]>,
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
+		let base = self.frames.len();
+		self.push_base_frame(Arc::clone(instructions));
+		let outcome = self.run_frames(services, tx, base, result);
+		if outcome.is_err() {
+			self.unwind_call_frames(tx, base + 1);
+		}
+		self.frames.truncate(base);
+		outcome
+	}
+
+	fn run_frames(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		base: usize,
+		result: &mut Vec<Frame>,
+	) -> Result<(), ValueError> {
+		loop {
+			let top = self.frames.len() - 1;
+			let body = Arc::clone(&self.frames[top].body);
+			let step = if top == base {
+				self.run_body(services, tx, &body, result)?
+			} else {
+				let mut frame_result = mem::take(&mut self.frames[top].result);
+				let step = self.run_body(services, tx, &body, &mut frame_result)?;
+				self.frames[top].result = frame_result;
+				step
+			};
+			if let Step::Finished = step {
+				if top == base {
+					return Ok(());
+				}
+				self.finish_call_frame(tx)?;
+			}
+		}
+	}
+
+	fn run_body(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		instructions: &[Instruction],
+		result: &mut Vec<Frame>,
+	) -> Result<Step, ValueError> {
 		let params = Arc::clone(self.params());
 		let params = params.as_ref();
 		let statement = tx.context().statement;
+		let depth = self.frames.len();
 		while self.ip < instructions.len() {
 			match &instructions[self.ip] {
-				Instruction::Halt => return Ok(()),
+				Instruction::Halt => return Ok(Step::Finished),
 				Instruction::Nop => {}
 
 				Instruction::PushConst(v) => self.exec_push_const(v)?,
@@ -177,14 +227,17 @@ impl Vm {
 					type_arguments,
 				} => {
 					self.exec_call(services, tx, name, *arity, *is_procedure_call, type_arguments)?;
+					if self.frames.len() != depth {
+						return Ok(Step::Entered);
+					}
 				}
 				Instruction::ReturnValue => {
 					self.exec_return_value()?;
-					return Ok(());
+					return Ok(Step::Finished);
 				}
 				Instruction::ReturnVoid => {
 					self.exec_return_void();
-					return Ok(());
+					return Ok(Step::Finished);
 				}
 				Instruction::DefineClosure(def) => self.exec_define_closure(def),
 
@@ -469,10 +522,10 @@ impl Vm {
 			self.ip += 1;
 
 			if !self.control_flow.is_normal() {
-				return Ok(());
+				return Ok(Step::Finished);
 			}
 		}
 
-		Ok(())
+		Ok(Step::Finished)
 	}
 }

@@ -121,7 +121,7 @@ pub fn infer_return_type(
 #[derive(Debug, Clone)]
 pub struct Callable {
 	pub parameters: Vec<FunctionParameter>,
-	pub body: Vec<Instruction>,
+	pub body: Arc<[Instruction]>,
 	pub captured: HashMap<String, Variable>,
 	pub return_type: Option<TypeConstraint>,
 }
@@ -273,6 +273,16 @@ impl SymbolTable {
 		}
 		Arc::make_mut(&mut self.inner).scopes.pop();
 		Ok(())
+	}
+
+	pub fn scope_depth(&self) -> usize {
+		self.inner.scopes.len()
+	}
+
+	pub fn truncate_scopes(&mut self, depth: usize) {
+		if self.inner.scopes.len() > depth.max(1) {
+			Arc::make_mut(&mut self.inner).scopes.truncate(depth.max(1));
+		}
 	}
 
 	pub fn set(&mut self, name: String, variable: Variable, mutable: bool) -> Result<(), ValueError> {

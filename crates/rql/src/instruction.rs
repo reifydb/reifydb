@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, constraint::TypeConstraint, value_type::type_spec::TypeSpec},
@@ -36,14 +38,14 @@ pub struct CompiledFunction {
 
 	pub return_type: Option<TypeConstraint>,
 
-	pub body: Vec<Instruction>,
+	pub body: Arc<[Instruction]>,
 }
 
 #[derive(Debug, Clone)]
 pub struct CompiledClosure {
 	pub parameters: Vec<FunctionParameter>,
 
-	pub body: Vec<Instruction>,
+	pub body: Arc<[Instruction]>,
 
 	pub captures: Vec<Fragment>,
 }

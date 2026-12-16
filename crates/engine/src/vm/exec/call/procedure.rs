@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	interface::catalog::procedure::{Procedure, ProcedureParam, RunAs},
 	internal_error,
@@ -11,7 +10,10 @@ use reifydb_core::{
 use reifydb_evaluate::stack::{Variable, strip_dollar_prefix};
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
-use reifydb_rql::compiler::{CompilationResult, Compiled};
+use reifydb_rql::{
+	compiler::{CompilationResult, Compiled},
+	instruction::Instruction,
+};
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -26,12 +28,9 @@ use crate::vm::exec::call::frame_variable;
 use crate::vm::{
 	analyze::analyzer::Analyzer,
 	callable::{CallSite, enforce_call_policy, number_rows, procedure_rows},
-	exec::call::{
-		CallContext, collect_call_result, parameter_variable, return_column::unknown_procedure_error,
-		statement_context,
-	},
+	exec::call::{CallContext, parameter_variable, return_column::unknown_procedure_error, statement_context},
 	services::Services,
-	vm::Vm,
+	vm::{Vm, frame::CallKind},
 };
 
 struct LocalCall<'a> {
@@ -162,13 +161,20 @@ impl Vm {
 	) -> Result<(), ValueError> {
 		let target = self.body_identity(run_as);
 		let previous = switch_identity(context.tx, target);
-		let body_context = CallContext {
-			services: context.services,
-			tx: &mut *context.tx,
-		};
-		let result = self.compile_and_execute_body(body_context, call);
-		context.tx.set_context(previous);
-		result
+		let LocalCall {
+			procedure,
+			args,
+			name,
+		} = call;
+		let (units, args) =
+			match self.prepare_procedure_body(context.services, context.tx, procedure, args, name) {
+				Ok(prepared) => prepared,
+				Err(error) => {
+					context.tx.set_context(previous);
+					return Err(error);
+				}
+			};
+		self.enter_procedure_body(context.tx, procedure, units, args, previous)
 	}
 
 	fn body_identity(&self, run_as: RunAs) -> IdentityId {
@@ -178,35 +184,39 @@ impl Vm {
 		}
 	}
 
-	fn compile_and_execute_body(
-		&mut self,
-		context: CallContext<'_, '_>,
-		call: LocalCall<'_>,
-	) -> Result<(), ValueError> {
-		let compiled = compile_body(context.services, context.tx, call.procedure)?;
-		self.execute_procedure_body(context, &compiled, call)
+	fn prepare_procedure_body(
+		&self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		procedure: &Procedure,
+		args: Vec<Value>,
+		name: &Fragment,
+	) -> Result<(Arc<Vec<Compiled>>, Vec<Value>), ValueError> {
+		let units = compile_body(services, tx, procedure)?;
+		let params = procedure.params();
+		let args = self.resolve_arguments(params, args, name)?;
+		check_procedure_arity(params, &args, name)?;
+		self.check_call_depth()?;
+		Ok((units, args))
 	}
 
-	fn execute_procedure_body(
+	fn enter_procedure_body(
 		&mut self,
-		context: CallContext<'_, '_>,
-		compiled_list: &[Compiled],
-		call: LocalCall<'_>,
+		tx: &Transaction<'_>,
+		procedure: &Procedure,
+		units: Arc<Vec<Compiled>>,
+		args: Vec<Value>,
+		previous: Arc<TransactionContext>,
 	) -> Result<(), ValueError> {
-		let params = call.procedure.params();
-		let args = self.resolve_arguments(params, call.args, call.name)?;
-		check_procedure_arity(params, &args, call.name)?;
-		let saved_ip = self.ip;
-		self.symbols.enter_scope();
-		let statement = statement_context(context.tx);
-		self.declare_params(params, args, &statement)?;
-		let mut result = Vec::new();
-		let outer_emit = self.emitted_scalar.take();
-		self.run_units(context, compiled_list, &mut result)?;
-		let returned = collect_call_result(self, &mut result)?;
-		self.leave_body(saved_ip, outer_emit);
-		self.stack.push(returned);
-		Ok(())
+		let body = first_unit(&units);
+		let kind = CallKind::Procedure {
+			units,
+			unit: 0,
+			previous,
+		};
+		self.push_call_frame(body, kind);
+		let statement = statement_context(tx);
+		self.declare_params(procedure.params(), args, &statement)
 	}
 
 	fn resolve_arguments(
@@ -275,22 +285,6 @@ impl Vm {
 	) -> Result<Value, ValueError> {
 		let fragment = Fragment::internal(strip_dollar_prefix(&param.name));
 		self.coerce_value(arg, &param.param_type.get_type(), fragment, statement)
-	}
-
-	fn run_units(
-		&mut self,
-		context: CallContext<'_, '_>,
-		compiled_list: &[Compiled],
-		result: &mut Vec<Frame>,
-	) -> Result<(), ValueError> {
-		for compiled in compiled_list.iter() {
-			self.ip = 0;
-			self.run(context.services, context.tx, &compiled.instructions, result)?;
-			if !self.control_flow.is_normal() {
-				break;
-			}
-		}
-		Ok(())
 	}
 
 	#[cfg(not(reifydb_single_threaded))]
@@ -379,6 +373,13 @@ fn compile_body(
 		CompilationResult::Incremental(_) => {
 			Err(internal_error!("Procedure body should not require incremental compilation"))
 		}
+	}
+}
+
+fn first_unit(units: &[Compiled]) -> Arc<[Instruction]> {
+	match units.first() {
+		Some(unit) => Arc::clone(&unit.instructions),
+		None => Arc::from([]),
 	}
 }
 

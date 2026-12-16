@@ -93,7 +93,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		let captured = HashMap::new();
 		let callable = Callable {
 			parameters,
-			body,
+			body: body.into(),
 			captured,
 			return_type: None,
 		};
@@ -287,7 +287,7 @@ fn joined(compiled: &[Compiled]) -> Vec<Instruction> {
 	for (index, statement) in compiled.iter().enumerate() {
 		let offset = body.len();
 		let last = index + 1 == compiled.len();
-		for instruction in &statement.instructions {
+		for instruction in statement.instructions.iter() {
 			body.push(match instruction.clone() {
 				Instruction::Halt if !last => Instruction::Nop,
 				Instruction::Jump(addr) => Instruction::Jump(addr + offset),

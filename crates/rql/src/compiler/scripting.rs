@@ -95,7 +95,7 @@ impl InstructionCompiler {
 			name: node.name,
 			parameters: node.parameters,
 			return_type: node.return_type,
-			body: body_compiler.instructions,
+			body: body_compiler.instructions.into(),
 		};
 		self.emit(Instruction::DefineFunction(compiled_func));
 		Ok(())
@@ -151,7 +151,7 @@ impl InstructionCompiler {
 		let captures = scan_free_variables(&body_compiler.instructions, &node.parameters);
 		let compiled_closure = CompiledClosure {
 			parameters: node.parameters,
-			body: body_compiler.instructions,
+			body: body_compiler.instructions.into(),
 			captures,
 		};
 		self.emit(Instruction::DefineClosure(compiled_closure));

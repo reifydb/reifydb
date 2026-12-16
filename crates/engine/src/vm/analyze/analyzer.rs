@@ -131,7 +131,7 @@ fn plan_of(compiled: CompilationResult) -> Result<QueryPlan, RoutineError> {
 
 fn query_of(unit: &Compiled) -> Result<QueryPlan, RoutineError> {
 	let mut plan = None;
-	for instruction in &unit.instructions {
+	for instruction in unit.instructions.iter() {
 		match instruction {
 			Instruction::Query(query) if plan.is_none() => plan = Some(query.clone()),
 			Instruction::Emit {

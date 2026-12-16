@@ -66,7 +66,7 @@ where
 
 #[derive(Debug, Clone)]
 pub struct Compiled {
-	pub instructions: Vec<Instruction>,
+	pub instructions: Arc<[Instruction]>,
 	pub is_output: bool,
 	pub fingerprint: StatementFingerprint,
 	pub normalized_rql: String,

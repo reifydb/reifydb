@@ -449,7 +449,7 @@ pub fn closure() -> Variable {
 	Variable::Closure(ClosureValue {
 		def: CompiledClosure {
 			parameters: vec![],
-			body: vec![],
+			body: vec![].into(),
 			captures: vec![],
 		},
 		captured: HashMap::new(),

@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod frame;
 pub(crate) mod run;
 
 use std::sync::{Arc, LazyLock};
 
-use reifydb_codec::frame::Frame;
 use reifydb_core::internal_error;
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 };
-use reifydb_rql::instruction::Instruction;
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{Value, identity::IdentityId},
 };
 
+use self::frame::CallFrame;
 use super::{
 	exec::bound::BoundOps,
 	services::Services,
@@ -30,6 +29,7 @@ pub static EMPTY_PARAMS: LazyLock<Arc<Params>> = LazyLock::new(|| Arc::new(Param
 
 pub struct Vm {
 	pub(crate) ip: usize,
+	pub(crate) frames: Vec<CallFrame>,
 	pub(crate) iteration_count: usize,
 	pub(crate) stack: Stack,
 	pub symbols: SymbolTable,
@@ -55,6 +55,7 @@ impl Vm {
 	) -> Self {
 		Self {
 			ip: 0,
+			frames: Vec::new(),
 			iteration_count: 0,
 			stack: Stack::new(),
 			symbols,
@@ -93,20 +94,6 @@ impl Vm {
 			target: None,
 			take: None,
 		}
-	}
-
-	pub(crate) fn run_isolated_body(
-		&mut self,
-		services: &Arc<Services>,
-		tx: &mut Transaction<'_>,
-		instructions: &[Instruction],
-		result: &mut Vec<Frame>,
-	) -> Result<(), ValueError> {
-		let saved = self.params_hidden;
-		self.params_hidden = true;
-		let run_result = self.run(services, tx, instructions, result);
-		self.params_hidden = saved;
-		run_result
 	}
 
 	pub(crate) fn pop_value(&mut self) -> Result<Value, ValueError> {

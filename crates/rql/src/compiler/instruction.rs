@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_core::{
 	expression::{AliasExpression, Expression, reference::IdentExpression},
@@ -76,11 +76,11 @@ pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledView
 pub(crate) fn compile_instructions(
 	plan: PhysicalPlan<'_>,
 	routines: &Routines,
-) -> Result<Vec<Instruction>, ValueError> {
+) -> Result<Arc<[Instruction]>, ValueError> {
 	let mut compiler = InstructionCompiler::new(routines.clone());
 	compiler.compile_plan(plan)?;
 	compiler.emit(Instruction::Halt);
-	Ok(compiler.instructions)
+	Ok(compiler.instructions.into())
 }
 
 #[inline]
