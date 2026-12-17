@@ -184,8 +184,19 @@ impl SchedulerHandle {
 	where
 		F: FnOnce() + Send + 'static,
 	{
-		let id = next_timer_id();
-		let handle = TimerHandle::new(id);
+		self.schedule_once_as(TimerHandle::new(next_timer_id()), delay, callback)
+	}
+
+	pub(crate) fn schedule_once_as<F>(
+		&self,
+		handle: TimerHandle,
+		delay: Duration,
+		callback: F,
+	) -> Result<TimerHandle, TaskError>
+	where
+		F: FnOnce() + Send + 'static,
+	{
+		let id = handle.id();
 		let cancelled = handle.cancelled_flag();
 
 		if let Clock::Mock(clock) = &self.clock {

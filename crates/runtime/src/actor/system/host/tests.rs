@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{sync, thread};
+use std::{panic, sync, thread};
 
 use super::*;
 use crate::{
@@ -378,9 +378,8 @@ fn a_timer_firing_into_an_actor_that_stopped_is_dropped_and_the_scheduler_keeps_
 }
 
 #[test]
-fn a_timer_firing_into_a_full_mailbox_is_dropped_and_the_scheduler_keeps_running() {
-	// A full mailbox already holds work that runs the actor, so its timer message is dropped, never kills the
-	// scheduler.
+fn a_timer_firing_into_a_full_mailbox_retries_and_the_scheduler_keeps_running() {
+	// A timer retrying into a full mailbox must never block or kill the scheduler for every other timer.
 	let system = test_system();
 	let (actor_ref, ctx) = spawn_timed(&system, 1);
 	let (started, holding) = sync::mpsc::channel();
@@ -396,4 +395,96 @@ fn a_timer_firing_into_a_full_mailbox_is_dropped_and_the_scheduler_keeps_running
 	assert!(scheduler_still_fires(&system), "a timer into a full mailbox must leave every other timer running");
 	release.send(()).unwrap();
 	system.shutdown();
+}
+
+#[derive(Debug)]
+enum TallyMessage {
+	Hold(sync::mpsc::Sender<()>, sync::mpsc::Receiver<()>),
+	Fill,
+	Fired,
+}
+
+struct TallyActor {
+	contexts: sync::Mutex<sync::mpsc::Sender<Context<TallyMessage>>>,
+	fired: Arc<sync::atomic::AtomicUsize>,
+}
+
+impl Actor for TallyActor {
+	type State = ();
+	type Message = TallyMessage;
+
+	fn init(&self, ctx: &Context<Self::Message>) -> Self::State {
+		self.contexts.lock().unwrap().send(ctx.clone()).unwrap();
+	}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			TallyMessage::Hold(started, release) => {
+				started.send(()).unwrap();
+				release.recv().unwrap();
+			}
+			TallyMessage::Fill => {}
+			TallyMessage::Fired => {
+				self.fired.fetch_add(1, Ordering::SeqCst);
+			}
+		}
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new().mailbox_capacity(1)
+	}
+}
+
+#[test]
+fn a_cancelled_timer_stops_retrying_into_a_full_mailbox_while_a_live_one_is_delivered() {
+	// A retry that ignored its cancelled handle would deliver a tick the actor already replaced, doubling its
+	// chain.
+	let system = test_system();
+	let fired = Arc::new(sync::atomic::AtomicUsize::new(0));
+	let (contexts, ctx) = sync::mpsc::channel();
+	let handle = system.spawn_coordination(
+		"tally",
+		TallyActor {
+			contexts: sync::Mutex::new(contexts),
+			fired: fired.clone(),
+		},
+	);
+	let ctx = ctx.recv_timeout(Duration::from_secs(5)).expect("the actor starts");
+	let (started, holding) = sync::mpsc::channel();
+	let (release, held) = sync::mpsc::channel();
+	handle.actor_ref().send(TallyMessage::Hold(started, held)).unwrap();
+	holding.recv_timeout(Duration::from_secs(5)).expect("the actor holds its worker");
+	handle.actor_ref().send(TallyMessage::Fill).unwrap();
+	assert!(
+		matches!(handle.actor_ref().send(TallyMessage::Fill), Err(SendError::Full(_))),
+		"precondition: the one slot mailbox is full"
+	);
+
+	let cancelled = ctx.schedule_once(Duration::ZERO, || TallyMessage::Fired);
+	ctx.schedule_once(Duration::ZERO, || TallyMessage::Fired);
+	thread::sleep(Duration::from_millis(50));
+	assert!(cancelled.cancel(), "precondition: the timer was not cancelled before it met the full mailbox");
+	release.send(()).unwrap();
+
+	let deadline = time::Instant::now() + Duration::from_secs(2);
+	while fired.load(Ordering::SeqCst) == 0 && time::Instant::now() < deadline {
+		thread::sleep(Duration::from_millis(5));
+	}
+	thread::sleep(Duration::from_millis(100));
+	assert_eq!(fired.load(Ordering::SeqCst), 1, "only the live timer may reach the actor once room frees up");
+	system.shutdown();
+}
+
+#[test]
+fn a_testing_scope_outlives_its_dropped_handle_until_it_is_shut_down() {
+	// The parent must own every live scope, otherwise a scope handed out only as a spawner dies on first use.
+	let spawner = ActorSystem::testing(Clock::Real).spawner();
+	assert!(spawner.is_alive(), "the testing root must keep a scope whose handle was dropped");
+	spawner.pools();
+
+	spawner.shutdown();
+	assert!(!spawner.is_alive(), "a shut down scope must leave its parent and be freed");
+	let used = panic::catch_unwind(panic::AssertUnwindSafe(|| spawner.pools()));
+	assert!(used.is_err(), "a spawner must refuse use once its scope is shut down");
 }

@@ -41,7 +41,7 @@ pub(crate) struct ActorId(u64);
 
 struct ActorSystemInner {
 	cancel: CancellationToken,
-	scheduler: SchedulerHandle,
+	scheduler: Arc<SchedulerHandle>,
 	clock: Clock,
 	pools: Pools,
 	next_actor: AtomicU64,
@@ -64,7 +64,7 @@ impl ActorSystem {
 		Self {
 			inner: Arc::new(ActorSystemInner {
 				cancel: CancellationToken::new(),
-				scheduler,
+				scheduler: Arc::new(scheduler),
 				clock,
 				pools,
 				next_actor: AtomicU64::new(0),
@@ -89,7 +89,7 @@ impl ActorSystem {
 		let cancel = self.inner.cancel.child_token();
 		let child = Self {
 			inner: Arc::new(ActorSystemInner {
-				scheduler: self.inner.scheduler.shared(cancel.clone(), clock.clone()),
+				scheduler: Arc::new(self.inner.scheduler.shared(cancel.clone(), clock.clone())),
 				cancel,
 				clock,
 				pools: self.inner.pools.clone(),
@@ -198,6 +198,10 @@ impl ActorSystem {
 
 	pub fn scheduler(&self) -> &SchedulerHandle {
 		&self.inner.scheduler
+	}
+
+	pub(crate) fn scheduler_weak(&self) -> Weak<SchedulerHandle> {
+		Arc::downgrade(&self.inner.scheduler)
 	}
 
 	pub fn clock(&self) -> &Clock {

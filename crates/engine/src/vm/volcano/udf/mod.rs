@@ -106,7 +106,7 @@ impl UdfEvalNode {
 	}
 
 	fn finish_call(&self, call: &BoundUdfCall, run: UdfRun) -> Result<Value, ValueError> {
-		let result = run.finish()?;
+		let result = run.finish();
 		let session = eval_context_from_query(&self.context);
 		let eval_context = session.with_eval_empty();
 		declared_return_value(&eval_context, result, &call.return_type, &call.udf.name, &call.udf.fragment)

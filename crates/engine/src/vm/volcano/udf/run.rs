@@ -58,9 +58,9 @@ impl UdfRun {
 		self.vm.resume(&context.services, rx, &mut self.emitted)
 	}
 
-	pub(crate) fn finish(mut self) -> Result<Value, ValueError> {
+	pub(crate) fn finish(mut self) -> Value {
 		let result = collect_call_result(&mut self.vm, &mut self.emitted);
-		Ok(returned_value(result))
+		returned_value(result)
 	}
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn run_on_vm(
 ) -> Result<Value, ValueError> {
 	let mut run = UdfRun::new(context, udf, arguments, parameter_types)?;
 	run.start(rx, context, udf)?.expect_done();
-	run.finish()
+	Ok(run.finish())
 }
 
 fn bind_symbols(

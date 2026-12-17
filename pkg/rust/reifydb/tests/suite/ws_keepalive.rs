@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb::{Database, WithSubsystem, server};
+use reifydb::{Database, server};
 use reifydb_value::{params::Params, value::duration::Duration};
 use serde_json::{Value, from_str};
 use tokio::{

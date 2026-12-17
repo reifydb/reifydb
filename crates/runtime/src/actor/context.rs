@@ -5,6 +5,8 @@ use std::sync::{
 	Arc,
 	atomic::{AtomicBool, Ordering},
 };
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+use std::{sync::Weak, time::Duration as StdDuration};
 
 use reifydb_value::value::duration::Duration;
 
@@ -19,9 +21,15 @@ use crate::actor::timers::wasm::{schedule_once_fn, schedule_repeat, schedule_rep
 use crate::actor::{mailbox::ActorRef, system::ActorSystem, timers::TimerHandle};
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
 use crate::{
-	actor::{mailbox::SendError, timers::next_timer_id},
+	actor::{
+		mailbox::SendError,
+		timers::{next_timer_id, scheduler::SchedulerHandle},
+	},
 	context::spawner::TaskError,
 };
+
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+const FULL_MAILBOX_RETRY: StdDuration = StdDuration::from_millis(10);
 
 #[derive(Clone)]
 pub struct CancellationToken {
@@ -100,9 +108,13 @@ impl<M: Send + 'static> Context<M> {
 	) -> TimerHandle {
 		let delay = delay.into().to_std();
 		let actor_ref = self.self_ref.clone();
-		let scheduled = self.system.scheduler().schedule_once(delay, move || match actor_ref.send(factory()) {
-			Ok(()) | Err(SendError::Closed(_)) | Err(SendError::Full(_)) => {}
-		});
+		let scheduler = self.system.scheduler_weak();
+		let handle = TimerHandle::new(next_timer_id());
+		let timer = handle.clone();
+		let scheduled = self
+			.system
+			.scheduler()
+			.schedule_once_as(handle, delay, move || deliver_once(scheduler, timer, actor_ref, factory()));
 		self.accepted_timer(scheduled)
 	}
 
@@ -154,6 +166,26 @@ impl<M: Send + 'static> Context<M> {
 			delay,
 			factory,
 		)
+	}
+}
+
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+fn deliver_once<M: Send + 'static>(
+	scheduler: Weak<SchedulerHandle>,
+	timer: TimerHandle,
+	actor_ref: ActorRef<M>,
+	msg: M,
+) {
+	let msg = match actor_ref.send(msg) {
+		Ok(()) | Err(SendError::Closed(_)) => return,
+		Err(SendError::Full(msg)) => msg,
+	};
+	let Some(live) = scheduler.upgrade() else {
+		return;
+	};
+	let retry = timer.clone();
+	match live.schedule_once_as(retry, FULL_MAILBOX_RETRY, move || deliver_once(scheduler, timer, actor_ref, msg)) {
+		Ok(_) | Err(TaskError::Shutdown) => {}
 	}
 }
 
