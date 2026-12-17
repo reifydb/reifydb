@@ -28,8 +28,8 @@ use crate::{
 			TableSink,
 			created_at::{cached_created_at, remember_created_at},
 			dictionary::{
-				dictionary_encode_view_columns, dictionary_lookup_partition_columns, dictionary_lookup_view_columns,
-				value_sort_runs,
+				dictionary_encode_view_columns, dictionary_lookup_partition_columns,
+				dictionary_lookup_view_columns, value_sort_runs,
 			},
 		},
 	},
@@ -51,8 +51,22 @@ impl TableSink {
 		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let rows_pre = sink_rows(&mut self.plan, &self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
-		let rows_post = sink_rows(&mut self.plan, &self.object, layout, post, self.view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(
+			&mut self.plan,
+			&self.object,
+			layout,
+			pre,
+			self.view.columns(),
+			&self.runtime_context,
+		)?;
+		let rows_post = sink_rows(
+			&mut self.plan,
+			&self.object,
+			layout,
+			post,
+			self.view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_pre = if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,

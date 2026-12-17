@@ -17,7 +17,9 @@ use crate::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows, sink_rows,
 		table::{
-			TableSink, created_at::remember_created_at, dictionary::{dictionary_encode_view_columns, value_sort_runs},
+			TableSink,
+			created_at::remember_created_at,
+			dictionary::{dictionary_encode_view_columns, value_sort_runs},
 		},
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},
@@ -37,7 +39,14 @@ impl TableSink {
 		if post.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(&mut self.plan, &self.object, layout, post, self.view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(
+			&mut self.plan,
+			&self.object,
+			layout,
+			post,
+			self.view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded =
 			dictionary_encode_view_columns(txn, self.view.columns(), &rows.values, &mut self.known_ids)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);

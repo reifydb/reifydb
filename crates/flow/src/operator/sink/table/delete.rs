@@ -18,7 +18,9 @@ use crate::{
 		partition::partition_rows,
 		sink_rows, stored_created_at,
 		table::{
-			TableSink, created_at::cached_created_at, dictionary::{dictionary_lookup_view_columns, value_sort_runs},
+			TableSink,
+			created_at::cached_created_at,
+			dictionary::{dictionary_lookup_view_columns, value_sort_runs},
 		},
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},
@@ -37,7 +39,14 @@ impl TableSink {
 		if pre.is_empty() {
 			return Ok(());
 		}
-		let rows = sink_rows(&mut self.plan, &self.object, layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows = sink_rows(
+			&mut self.plan,
+			&self.object,
+			layout,
+			pre,
+			self.view.columns(),
+			&self.runtime_context,
+		)?;
 		let dict_encoded =
 			dictionary_lookup_view_columns(txn, self.view.columns(), &rows.values, &mut self.known_ids)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
