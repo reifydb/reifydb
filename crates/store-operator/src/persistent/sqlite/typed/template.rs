@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{any::TypeId, collections::HashMap, fmt::Write, ops::Bound, sync::LazyLock};
+use std::{any::TypeId, collections::HashMap, fmt::Write, ops::Bound};
 
 use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::traits::Keyspace};
-use reifydb_runtime::sync::rwlock::RwLock;
+use reifydb_runtime::sync::{lazy::LazyLock, rwlock::RwLock};
 use reifydb_sqlite::batch::values_placeholders;
 
 use crate::persistent::sqlite::typed::{SqlKey, clause::bound_clause, column::primary_key};
@@ -104,11 +104,11 @@ static TEMPLATES: LazyLock<RwLock<HashMap<(TypeId, Statement), Template>>> =
 
 pub(crate) fn sql<K: Keyspace>(statement: Statement, operator: OperatorId, limit: Option<u64>) -> String {
 	let key = (TypeId::of::<K>(), statement);
-	if let Some(template) = TEMPLATES.read().get(&key) {
+	if let Some(template) = TEMPLATES.get().read().get(&key) {
 		return template.render(operator, limit);
 	}
 	let template = Template::of::<K>(statement);
 	let rendered = template.render(operator, limit);
-	TEMPLATES.write().entry(key).or_insert(template);
+	TEMPLATES.get().write().entry(key).or_insert(template);
 	rendered
 }

@@ -3,6 +3,7 @@
 
 pub mod atomic;
 pub mod condvar;
+pub mod lazy;
 pub mod map;
 pub mod mutex;
 pub mod rwlock;

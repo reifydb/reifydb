@@ -23,11 +23,12 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
-	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, memory::MemoryPersistent},
+	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
 	types::{FlushBatch, OperatorBatch},
 };
 
@@ -97,8 +98,133 @@ pub struct NoFaults;
 
 impl PersistentHooks for NoFaults {}
 
+#[derive(Clone)]
+pub struct TestingSqlite {
+	tier: PersistentTier,
+	_guard: Arc<SqliteTempPathGuard>,
+}
+
+impl TestingSqlite {
+	pub fn new() -> Self {
+		let (tier, guard) = PersistentTier::sqlite_in_memory();
+		Self {
+			tier,
+			_guard: Arc::new(guard),
+		}
+	}
+
+	pub fn tier(&self) -> &PersistentTier {
+		&self.tier
+	}
+}
+
+impl Persistent for TestingSqlite {
+	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
+		Persistent::metrics_collectors(&self.tier)
+	}
+}
+
+impl Fetch for TestingSqlite {
+	fn get<Q: Borrow<GroupStateKey>>(
+		&self,
+		operator: OperatorId,
+		keys: &[Q],
+	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
+		Fetch::get(&self.tier, operator, keys)
+	}
+}
+
+impl Page for TestingSqlite {
+	fn range_batch(
+		&self,
+		operator: OperatorId,
+		range: EncodedKeyRange,
+		batch: u64,
+		occupied: KeyspaceMask,
+	) -> Result<OperatorBatch, StoreOperatorError> {
+		Page::range_batch(&self.tier, operator, range, batch, occupied)
+	}
+
+	fn last_batch(
+		&self,
+		operator: OperatorId,
+		range: EncodedKeyRange,
+		batch: u64,
+		occupied: KeyspaceMask,
+	) -> Result<OperatorBatch, StoreOperatorError> {
+		Page::last_batch(&self.tier, operator, range, batch, occupied)
+	}
+
+	fn group_page_after(
+		&self,
+		operator: OperatorId,
+		groups: &[GroupId],
+		after: Option<&EncodedKey>,
+		batch: u64,
+		mask: KeyspaceMask,
+	) -> Result<OperatorBatch, StoreOperatorError> {
+		Page::group_page_after(&self.tier, operator, groups, after, batch, mask)
+	}
+}
+
+impl Measure for TestingSqlite {
+	fn state_exists<Q: Borrow<GroupStateKey>>(
+		&self,
+		operator: OperatorId,
+		keys: &[Q],
+	) -> Result<Vec<bool>, StoreOperatorError> {
+		Measure::state_exists(&self.tier, operator, keys)
+	}
+}
+
+impl Enumerate for TestingSqlite {
+	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
+		Enumerate::operators(&self.tier)
+	}
+
+	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
+		Enumerate::keyspaces(&self.tier, operator)
+	}
+}
+
+impl Checkpoint for TestingSqlite {
+	fn checkpoint_get(&self, flow: FlowId) -> Result<Option<FlowCheckpoint>, StoreOperatorError> {
+		Checkpoint::checkpoint_get(&self.tier, flow)
+	}
+
+	fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
+		Checkpoint::checkpoint_set(&self.tier, flow, checkpoint)
+	}
+
+	fn checkpoint_remove(&self, flow: FlowId) -> Result<(), StoreOperatorError> {
+		Checkpoint::checkpoint_remove(&self.tier, flow)
+	}
+
+	fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
+		Checkpoint::lowest_checkpoint(&self.tier)
+	}
+
+	fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
+		Checkpoint::lowest_checkpoint_lsn(&self.tier)
+	}
+
+	fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
+		Checkpoint::checkpoint_list(&self.tier)
+	}
+}
+
+impl Apply for TestingSqlite {
+	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError> {
+		Apply::apply(&self.tier, batch)
+	}
+
+	fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
+		Apply::drop_operator(&self.tier, operator)
+	}
+}
+
 struct Inner {
-	durable: MemoryPersistent,
+	durable: TestingSqlite,
 	hooks: Arc<dyn PersistentHooks>,
 	calls: AtomicU64,
 }
@@ -108,21 +234,20 @@ pub struct TestingPersistent(Arc<Inner>);
 
 impl TestingPersistent {
 	pub fn new(hooks: Arc<dyn PersistentHooks>) -> Self {
-		Self::over(MemoryPersistent::new(), hooks)
+		Self::over(TestingSqlite::new(), hooks)
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn state_keys_after(
 		&self,
 		operator: OperatorId,
 		keyspace: KeyspaceId,
 		after: Option<&EncodedKey>,
 		limit: u64,
-	) -> Vec<EncodedKey> {
-		self.0.durable.state_keys_after(operator, keyspace, after, limit)
+	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
+		self.0.durable.tier().state_keys_after(operator, keyspace, after, limit)
 	}
 
-	pub fn over(durable: MemoryPersistent, hooks: Arc<dyn PersistentHooks>) -> Self {
+	pub fn over(durable: TestingSqlite, hooks: Arc<dyn PersistentHooks>) -> Self {
 		Self(Arc::new(Inner {
 			durable,
 			hooks,
@@ -130,7 +255,7 @@ impl TestingPersistent {
 		}))
 	}
 
-	pub fn durable(&self) -> &MemoryPersistent {
+	pub fn durable(&self) -> &TestingSqlite {
 		&self.0.durable
 	}
 
