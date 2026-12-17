@@ -32,8 +32,6 @@ use reifydb_sub_flow::builder::FlowConfigurator;
 use reifydb_sub_metrics::profiler::builder::ProfilerConfigurator;
 #[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 use reifydb_sub_server::interceptor::RequestInterceptor;
-#[cfg(all(feature = "sub_server_admin", not(reifydb_single_threaded)))]
-use reifydb_sub_server_admin::{config::AdminConfigurator, factory::AdminSubsystemFactory};
 #[cfg(all(feature = "sub_server_grpc", not(reifydb_single_threaded)))]
 use reifydb_sub_server_grpc::factory::{GrpcConfigurator, GrpcSubsystemFactory};
 #[cfg(all(feature = "sub_server_http", not(reifydb_single_threaded)))]
@@ -331,16 +329,6 @@ impl ServerBuilder {
 	#[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 	pub fn with_request_interceptor<I: RequestInterceptor>(mut self, interceptor: I) -> Self {
 		self.request_interceptors.push(Arc::new(interceptor));
-		self
-	}
-
-	#[cfg(all(feature = "sub_server_admin", not(reifydb_single_threaded)))]
-	pub fn with_admin<F>(mut self, configurator: F) -> Self
-	where
-		F: FnOnce(AdminConfigurator) -> AdminConfigurator + Send + 'static,
-	{
-		let factory = AdminSubsystemFactory::new(configurator);
-		self.subsystem_factories.push(Box::new(factory));
 		self
 	}
 }

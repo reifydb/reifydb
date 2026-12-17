@@ -70,7 +70,6 @@ RUST_CRATES=(
     "reifydb-sub-api"
     "reifydb-sub-flow"
     "reifydb-sub-server"
-    "reifydb-sub-server-admin"
     "reifydb-sub-server-http"
     "reifydb-sub-server-otel"
     "reifydb-sub-server-ws"

@@ -18,7 +18,6 @@ fn main() {
 	let mut db = server::memory()
 		.with_http(|http| http.bind_addr("0.0.0.0:8090").admin_bind_addr("127.0.0.1:9090"))
 		.with_ws(|ws| ws.bind_addr("0.0.0.0:8091").admin_bind_addr("127.0.0.1:9091"))
-		.with_admin(|c| c.bind_addr("127.0.0.1:9092"))
 		.with_tracing(tracing_configuration)
 		.build()
 		.unwrap();
