@@ -16,7 +16,7 @@ use crate::{
 	},
 	window::{
 		accumulator::WindowAccumulator,
-		driver::store::WindowStore,
+		driver::{seal_rows_per_fire::SealRowsPerFire, store::WindowStore},
 		engine::{
 			SealOrder,
 			tumbling::{TumblingEngine, stage::Stage},
@@ -92,15 +92,59 @@ where
 	A: WindowAccumulator,
 	St: Stage,
 {
+	seal_through(engine, store, fired, seal_span, budget, may_forget)?;
+	rearm_fired::<_, C>(engine, store, seal_span)
+}
+
+pub fn seal_slice<G, C, A, St>(
+	engine: &mut TumblingEngine<G, C, A, St>,
+	store: &mut dyn WindowStore,
+	fired: FiredAt,
+	seal_span: C::SealSpan,
+) -> Result<(), ValueError>
+where
+	G: Clone + Eq + Ord + Hash + Debug + StateCodec,
+	C: SealDomain + WindowAnchor + Hash,
+	A: WindowAccumulator,
+	St: Stage,
+{
+	let budget = match C::arms_timer() {
+		true => SealRowsPerFire::MAX.rows(),
+		false => usize::MAX,
+	};
+	let Some(first_admitted) = seal_through(engine, store, fired, seal_span, budget, true)? else {
+		return rearm_fired::<_, C>(engine, store, seal_span);
+	};
+	match engine.earliest_seal(store)? {
+		Some(earliest) if earliest < first_admitted.to_order() => C::arm_seal_slice(store, fired.at()),
+		_ => rearm_fired::<_, C>(engine, store, seal_span),
+	}
+}
+
+fn seal_through<G, C, A, St>(
+	engine: &mut TumblingEngine<G, C, A, St>,
+	store: &mut dyn WindowStore,
+	fired: FiredAt,
+	seal_span: C::SealSpan,
+	budget: usize,
+	may_forget: bool,
+) -> Result<Option<C>, ValueError>
+where
+	G: Clone + Eq + Ord + Hash + Debug + StateCodec,
+	C: SealDomain + WindowAnchor + Hash,
+	A: WindowAccumulator,
+	St: Stage,
+{
 	let ledger = SealLedger::advance_state(store, fired)?;
 	let operator_watermark = C::from_order(fired.at().to_order());
-	if C::first_admitted(operator_watermark, seal_span) <= C::from_order(0) {
-		return Ok(());
+	let first_admitted = C::first_admitted(operator_watermark, seal_span);
+	if first_admitted <= C::from_order(0) {
+		return Ok(None);
 	}
 	if close_through(engine, store, operator_watermark, seal_span, budget, may_forget)? {
 		C::arm_forget_pass(store, ledger, fired.at(), seal_span)?;
 	}
-	rearm_fired::<_, C>(engine, store, seal_span)
+	Ok(Some(first_admitted))
 }
 
 pub fn forget_pass<G, C, A, St>(

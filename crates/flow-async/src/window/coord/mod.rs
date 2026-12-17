@@ -213,6 +213,10 @@ impl SealDomain for ByU8 {
 	fn retry_forget_pass(_store: &mut dyn WindowStore, _fired: DateTime) -> Result<(), ValueError> {
 		Ok(())
 	}
+
+	fn arm_seal_slice(_store: &mut dyn WindowStore, _fired: DateTime) -> Result<(), ValueError> {
+		Ok(())
+	}
 }
 
 impl Slot for ByU8 {

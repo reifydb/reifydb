@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod forget_passes_per_dispatch;
+pub mod seal_slices_per_dispatch;
 pub mod timer_rounds;
 pub mod timers_per_dispatch;
 
@@ -21,6 +22,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::Intern;
 use reifydb_value::error::ValueError;
+use seal_slices_per_dispatch::SealSlicesPerDispatch;
 use timer_rounds::TimerRounds;
 use timers_per_dispatch::TimersPerDispatch;
 
@@ -39,6 +41,27 @@ impl FlowEngineInner {
 		version: ChangeVersion,
 		topo: &[OperatorId],
 	) -> Result<u32, ValueError> {
+		self.dispatch_capped_timers(txn, flow, version, topo, ForgetPassesPerDispatch::MAX)
+	}
+
+	pub(crate) fn dispatch_event_timers<T: FlowTransaction + Intern>(
+		&mut self,
+		txn: &mut T,
+		flow: &FlowDag,
+		version: ChangeVersion,
+		topo: &[OperatorId],
+	) -> Result<u32, ValueError> {
+		self.dispatch_capped_timers(txn, flow, version, topo, ForgetPassesPerDispatch::EVENT)
+	}
+
+	fn dispatch_capped_timers<T: FlowTransaction + Intern>(
+		&mut self,
+		txn: &mut T,
+		flow: &FlowDag,
+		version: ChangeVersion,
+		topo: &[OperatorId],
+		forget_cap: ForgetPassesPerDispatch,
+	) -> Result<u32, ValueError> {
 		let sources = self.flow_watermark_sources(flow);
 		if sources.is_empty() {
 			let armed = self.file_foreign_arms(flow.id, txn.take_armed());
@@ -47,7 +70,7 @@ impl FlowEngineInner {
 		}
 
 		let mut stage = self.timers.stage(flow.id);
-		let fired = self.dispatch_staged_timers(txn, flow, version, topo, &sources, &mut stage)?;
+		let fired = self.dispatch_staged_timers(txn, flow, version, topo, &sources, &mut stage, forget_cap)?;
 		self.timers.apply(stage);
 		Ok(fired)
 	}
@@ -71,6 +94,7 @@ impl FlowEngineInner {
 			.map(|(flow, _)| *flow)
 	}
 
+	#[allow(clippy::too_many_arguments)]
 	fn dispatch_staged_timers<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
@@ -79,11 +103,13 @@ impl FlowEngineInner {
 		topo: &[OperatorId],
 		sources: &[OperatorId],
 		stage: &mut TimerStage,
+		forget_cap: ForgetPassesPerDispatch,
 	) -> Result<u32, ValueError> {
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
 		let mut budget = TimersPerDispatch::MAX.timers();
-		let mut forget_left = ForgetPassesPerDispatch::MAX.passes();
+		let mut forget_left = forget_cap.passes();
+		let mut seal_slice_left = SealSlicesPerDispatch::MAX.slices();
 		let mut held: Vec<(OperatorId, Timer)> = Vec::new();
 		let mut cursors: HashMap<OperatorId, TimerWheelKey> = HashMap::new();
 		loop {
@@ -116,6 +142,13 @@ impl FlowEngineInner {
 							continue;
 						}
 						forget_left -= 1;
+					}
+					if timer.kind == TimerKind::SealSlice {
+						if seal_slice_left == 0 {
+							held.push((operator_id, timer));
+							continue;
+						}
+						seal_slice_left -= 1;
 					}
 					due.push((operator_id, timer));
 				}

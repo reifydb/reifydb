@@ -27,7 +27,7 @@ use crate::{
 			hooks::WindowHooks,
 			route::{Routed, route_extracted, route_sliding, route_tumbling},
 			rows::{WindowDiff, WindowRows},
-			seal::{close_through, forget_pass, rearming, seal},
+			seal::{close_through, forget_pass, rearming, seal, seal_slice},
 			session::{
 				SessionOp, SessionPass, SessionRows, finish::finish_session, forget_trackers,
 				gate_sessions, tracker_hash, tracker_moves,
@@ -250,7 +250,7 @@ where
 			return Ok(());
 		};
 		match kind {
-			TimerKind::Seal => seal(engine, store, fired, seal_span, usize::MAX, true),
+			TimerKind::Seal | TimerKind::SealSlice => seal_slice(engine, store, fired, seal_span),
 			TimerKind::ForgetPass | TimerKind::Tick => {
 				forget_pass(engine, store, fired, self.due_batch).map(|_| ())
 			}

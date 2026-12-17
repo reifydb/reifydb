@@ -903,8 +903,9 @@ fn create_with_the_wrong_window_kind_reports_flow_066() {
 }
 
 #[test]
-fn windows_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
-	// One fire must seal every due window, otherwise each extra round re-reads the backlog it already sealed.
+fn windows_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
+	// A seal fire must stop at its row budget and hand the rest to slice fires, otherwise one commit seals the
+	// whole hour.
 	let mut h = InProcessOperatorHarnessBuilder::<RowDriver<SealedVolume>>::new()
 		.with_input_layout(operator_layout(input_fields()).expect("the input layout builds"))
 		.with(sealed_with())
@@ -927,5 +928,9 @@ fn windows_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
 
 	let fired = h.advance_flow_watermark(DateTime::from_millis(121)).expect("advance flow watermark");
 
-	assert_eq!((fired, seal_rows(&h)), (1, 0), "300 due windows must be sealed by a single fired timer");
+	assert_eq!(
+		(fired, seal_rows(&h)),
+		(38, 0),
+		"300 due windows must be sealed in slices of eight index rows with none left behind"
+	);
 }

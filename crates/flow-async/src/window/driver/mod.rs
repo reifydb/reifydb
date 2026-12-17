@@ -8,6 +8,7 @@ pub mod route;
 pub mod rows;
 pub mod runner;
 pub mod seal;
+pub mod seal_rows_per_fire;
 pub mod session;
 pub mod store;
 pub mod tumbling;

@@ -83,6 +83,8 @@ pub trait SealDomain: Coord {
 	) -> Result<(), ValueError>;
 
 	fn retry_forget_pass(store: &mut dyn WindowStore, fired: DateTime) -> Result<(), ValueError>;
+
+	fn arm_seal_slice(store: &mut dyn WindowStore, fired: DateTime) -> Result<(), ValueError>;
 }
 
 impl SealDomain for ByDateTime {
@@ -198,6 +200,10 @@ impl SealDomain for ByDateTime {
 		let due = fired.saturating_add(SEAL_GATE_STEP);
 		store.arm_timer(due, store.forget_pass_kind(), &EncodedKey::new(Vec::new()))?;
 		SealLedger::set_forget_pass_armed(store, Some(due))
+	}
+
+	fn arm_seal_slice(store: &mut dyn WindowStore, fired: DateTime) -> Result<(), ValueError> {
+		store.arm_timer(fired, TimerKind::SealSlice, &EncodedKey::new(Vec::new()))
 	}
 }
 

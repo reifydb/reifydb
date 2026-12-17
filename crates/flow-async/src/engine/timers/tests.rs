@@ -37,7 +37,10 @@ use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransa
 use crate::{
 	engine::{
 		FlowEngineInner,
-		timers::{forget_passes_per_dispatch::ForgetPassesPerDispatch, timers_per_dispatch::TimersPerDispatch},
+		timers::{
+			forget_passes_per_dispatch::ForgetPassesPerDispatch,
+			seal_slices_per_dispatch::SealSlicesPerDispatch, timers_per_dispatch::TimersPerDispatch,
+		},
 	},
 	operator::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
@@ -247,6 +250,144 @@ fn dispatch_forget_burst(count: usize) {
 	let expected: Vec<Vec<u8>> =
 		(0..count).map(|index| burst_timer(index, TimerKind::ForgetPass).key.to_vec()).collect();
 	assert_eq!(keys, expected, "every held forget pass must fire exactly once across the dispatches");
+}
+
+#[test]
+fn an_event_commit_fires_at_most_the_event_forget_cap_and_loses_none() {
+	// Without the smaller event cap a user insert after the hour carries the full tick sized forget batch.
+	let cap = ForgetPassesPerDispatch::EVENT.passes();
+	assert!(
+		cap < ForgetPassesPerDispatch::MAX.passes(),
+		"precondition: an event commit must forget less than a tick"
+	);
+	for count in [8usize, 64, 1_024] {
+		dispatch_event_forget_burst(count, cap);
+	}
+}
+
+fn dispatch_event_forget_burst(count: usize, cap: usize) {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	for index in 0..count {
+		TimerWheel::arm(OPERATOR, &mut seed, &burst_timer(index, TimerKind::ForgetPass)).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	let fired: Fired = Arc::default();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RecordingProbe {
+			id: OPERATOR,
+			fired: fired.clone(),
+		}),
+	);
+
+	let mut per_dispatch = Vec::new();
+	for _ in 0..count.div_ceil(cap) + 2 {
+		let mut txn = engine.flow_txn().deferred();
+		let dispatched = inner
+			.dispatch_event_timers(
+				&mut txn,
+				&flow,
+				ChangeVersion::from(CommitVersion(1)),
+				flow.topological_order(),
+			)
+			.unwrap() as usize;
+		persist(&store, &txn.take_pending());
+		per_dispatch.push(dispatched);
+		if dispatched == 0 {
+			break;
+		}
+	}
+
+	assert_eq!(per_dispatch[0], count.min(cap), "the first event dispatch must forget exactly up to the event cap");
+	assert!(
+		per_dispatch.iter().all(|dispatched| *dispatched <= cap),
+		"no event dispatch may fire more forget passes than the event cap: {per_dispatch:?}"
+	);
+	let mut keys: Vec<Vec<u8>> = fired.lock().unwrap().iter().map(|(_, _, _, key)| key.clone()).collect();
+	keys.sort();
+	let expected: Vec<Vec<u8>> =
+		(0..count).map(|index| burst_timer(index, TimerKind::ForgetPass).key.to_vec()).collect();
+	assert_eq!(keys, expected, "every held forget pass must fire exactly once across the event dispatches");
+}
+
+#[test]
+fn a_burst_of_seal_slice_timers_fires_at_most_the_cap_per_dispatch_and_loses_none() {
+	// Without the cap one commit seals every slice of the hour; without the re-arm a held slice is never sealed.
+	for count in [8usize, 64, 1_024, 8_192] {
+		dispatch_seal_slice_burst(count);
+	}
+}
+
+fn dispatch_seal_slice_burst(count: usize) {
+	let cap = SealSlicesPerDispatch::MAX.slices();
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	for index in 0..count {
+		TimerWheel::arm(OPERATOR, &mut seed, &burst_timer(index, TimerKind::SealSlice)).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	let fired: Fired = Arc::default();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RecordingProbe {
+			id: OPERATOR,
+			fired: fired.clone(),
+		}),
+	);
+
+	let mut per_dispatch = Vec::new();
+	for _ in 0..count.div_ceil(cap) + 2 {
+		let mut txn = engine.flow_txn().deferred();
+		let dispatched = inner
+			.dispatch_due_timers(
+				&mut txn,
+				&flow,
+				ChangeVersion::from(CommitVersion(1)),
+				flow.topological_order(),
+			)
+			.unwrap() as usize;
+		persist(&store, &txn.take_pending());
+		per_dispatch.push(dispatched);
+		if dispatched == 0 {
+			break;
+		}
+	}
+
+	assert_eq!(per_dispatch[0], count.min(cap), "the first dispatch must seal exactly up to the cap");
+	assert!(
+		per_dispatch.iter().all(|dispatched| *dispatched <= cap),
+		"no dispatch may fire more seal slices than the cap: {per_dispatch:?}"
+	);
+	let mut keys: Vec<Vec<u8>> = fired.lock().unwrap().iter().map(|(_, _, _, key)| key.clone()).collect();
+	keys.sort();
+	let expected: Vec<Vec<u8>> =
+		(0..count).map(|index| burst_timer(index, TimerKind::SealSlice).key.to_vec()).collect();
+	assert_eq!(keys, expected, "every held seal slice must fire exactly once across the dispatches");
 }
 
 type Fired = Arc<Mutex<Vec<(OperatorId, i64, TimerKind, Vec<u8>)>>>;

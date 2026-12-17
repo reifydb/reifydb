@@ -198,7 +198,7 @@ impl FlowEngineInner {
 		capture_flow_watermark(txn, &sources, &arrivals)?;
 
 		let mut nodes_processed = self.run_topology(txn, flow, pending, topo)?;
-		nodes_processed += self.dispatch_due_timers(txn, flow, version, topo)?;
+		nodes_processed += self.dispatch_event_timers(txn, flow, version, topo)?;
 		Ok(nodes_processed)
 	}
 

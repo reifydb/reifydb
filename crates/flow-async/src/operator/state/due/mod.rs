@@ -188,14 +188,32 @@ where
 	K::Suffix: DueSuffix,
 	E: OperatorState,
 {
-	let from = K::Suffix::at_threshold(threshold).to_suffix_bytes();
+	due_entries_after::<K, E>(store, threshold, earliest, None, limit)
+}
+
+pub(crate) fn due_entries_after<K, E>(
+	store: &mut dyn StateStore,
+	threshold: u64,
+	earliest: Option<u64>,
+	after: Option<&GroupStateKey>,
+	limit: usize,
+) -> Result<Vec<(GroupStateKey, E)>, ValueError>
+where
+	K: Keyspace,
+	K::Suffix: DueSuffix,
+	E: OperatorState,
+{
+	let from = match after {
+		Some(after) => Bound::Excluded(suffix_of(after).to_vec()),
+		None => Bound::Included(K::Suffix::at_threshold(threshold).to_suffix_bytes()),
+	};
 	let until = earliest
 		.filter(|earliest| *earliest > 0)
 		.map(|earliest| K::Suffix::at_threshold(earliest - 1).to_suffix_bytes());
 	let range = GroupStateRange::Keyspace {
 		group: GroupId::ROOT,
 		keyspace: K::ID,
-		start: Bound::Included(from),
+		start: from,
 		end: match until {
 			Some(until) => Bound::Excluded(until),
 			None => Bound::Unbounded,
@@ -241,6 +259,11 @@ where
 	Ok(K::Suffix::from_suffix_bytes(suffix).map(|suffix| suffix.threshold()))
 }
 
+fn suffix_of(key: &GroupStateKey) -> &[u8] {
+	let (_, _, suffix) = OperatorStateKey::decode_inner(key.as_bytes()).expect("a due key must decode");
+	suffix
+}
+
 fn due_of<K>(key: &GroupStateKey) -> u64
 where
 	K: Keyspace,
@@ -257,6 +280,11 @@ struct PendingScan {
 	threshold: u64,
 }
 
+struct ScanResume {
+	threshold: u64,
+	after: GroupStateKey,
+}
+
 pub(crate) struct DueIndex<K: Keyspace>
 where
 	K::Suffix: DueSuffix,
@@ -264,6 +292,7 @@ where
 	earliest: Option<u64>,
 	inserted: Option<u64>,
 	pending: Option<PendingScan>,
+	resume: Option<ScanResume>,
 	keyspace: PhantomData<K>,
 }
 
@@ -276,6 +305,7 @@ where
 			earliest: None,
 			inserted: None,
 			pending: None,
+			resume: None,
 			keyspace: PhantomData,
 		}
 	}
@@ -295,6 +325,9 @@ where
 			let due = due_of::<K>(&key);
 			self.inserted = Some(self.inserted.map_or(due, |seen| seen.min(due)));
 			self.earliest = self.earliest.map(|earliest| earliest.min(due));
+			if self.resume.as_ref().is_some_and(|resume| key.as_bytes() <= resume.after.as_bytes()) {
+				self.resume = None;
+			}
 			encoded.push((key, entry.encode_state()?));
 		}
 		store.state_set(encoded)
@@ -314,6 +347,38 @@ where
 		let due = due_entries::<K, E>(store, threshold, self.earliest, limit)?;
 		self.pending = Some(PendingScan {
 			capped: due.len() >= limit,
+			threshold,
+		});
+		Ok(due)
+	}
+
+	pub(crate) fn take_due<E: OperatorState>(
+		&mut self,
+		store: &mut dyn StateStore,
+		threshold: u64,
+		limit: usize,
+	) -> Result<Vec<(GroupStateKey, E)>, ValueError> {
+		self.pending = None;
+		if self.earliest.is_some_and(|earliest| threshold < earliest) {
+			return Ok(Vec::new());
+		}
+		self.inserted = None;
+		let after =
+			self.resume.take().filter(|resume| resume.threshold == threshold).map(|resume| resume.after);
+		let due = due_entries_after::<K, E>(store, threshold, self.earliest, after.as_ref(), limit)?;
+		let capped = due.len() >= limit;
+		if !due.is_empty() {
+			let keys: Vec<GroupStateKey> = due.iter().map(|(key, _)| key.clone()).collect();
+			store.state_remove(&keys)?;
+		}
+		if capped && let Some((last, _)) = due.last() {
+			self.resume = Some(ScanResume {
+				threshold,
+				after: last.clone(),
+			});
+		}
+		self.pending = Some(PendingScan {
+			capped,
 			threshold,
 		});
 		Ok(due)

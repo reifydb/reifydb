@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(reifydb_assertions)]
+use std::{collections::HashSet, mem::take};
 use std::{
 	collections::{BTreeMap, HashMap},
 	fmt::Debug,
@@ -145,6 +147,8 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	earliest: Option<Option<u64>>,
 	#[cfg(reifydb_assertions)]
 	ungrounded: bool,
+	#[cfg(reifydb_assertions)]
+	sealed_this_pass: HashSet<GroupId>,
 	seals: bool,
 	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
@@ -241,6 +245,8 @@ where
 			earliest: None,
 			#[cfg(reifydb_assertions)]
 			ungrounded: false,
+			#[cfg(reifydb_assertions)]
+			sealed_this_pass: HashSet::new(),
 			seals: true,
 			home: SlotHome::default(),
 			_pd: PhantomData,
@@ -352,7 +358,7 @@ where
 		threshold: u64,
 		budget: usize,
 	) -> Result<Vec<GroupId>, ValueError> {
-		let due: Vec<(GroupStateKey, TumblingIndexEntry)> = self.seal.due(store, threshold, budget)?;
+		let due: Vec<(GroupStateKey, TumblingIndexEntry)> = self.seal.take_due(store, threshold, budget)?;
 
 		let mut out: Vec<GroupId> = Vec::with_capacity(due.len());
 		let mut index_keys: Vec<GroupStateKey> = Vec::with_capacity(due.len());
@@ -360,16 +366,15 @@ where
 			index_keys.push(index_key);
 			out.extend(entry.groups);
 		}
-		if !index_keys.is_empty() {
-			store.state_remove(&index_keys)?;
-		}
 		self.seal.settle(store)?;
 		self.home.sealed(threshold, &out);
 		if !out.is_empty() {
 			self.earliest = None;
 		}
 		reifydb_assertions! {
-			let sealed: std::collections::HashSet<GroupId> = out.iter().copied().collect();
+			self.sealed_this_pass.extend(out.iter().copied());
+			if index_keys.len() < budget {
+			let sealed = take(&mut self.sealed_this_pass);
 			for entry in crate::operator::state::due::due_all::<TumblingSeal, TumblingIndexEntry>(store)? {
 				assert!(
 					!entry.groups.iter().any(|group| sealed.contains(group)),
@@ -377,6 +382,7 @@ where
 					 forgetting; a window group must own exactly one index row, or forgetting it orphans \
 					 the rows left behind under a group id nothing resolves again"
 				);
+			}
 			}
 		}
 		note_when_due_capped(index_keys.len(), self.due_batch);

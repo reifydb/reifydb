@@ -309,7 +309,7 @@ impl KeyScalar for DateTime {
 
 impl KeyScalar for TimerKind {
 	const MIN: Self = TimerKind::Seal;
-	const MAX: Self = TimerKind::ForgetPass;
+	const MAX: Self = TimerKind::SealSlice;
 	const COLUMN_TYPE: KeyColumnType = KeyColumnType::U8;
 
 	fn successor(&self) -> Option<Self> {

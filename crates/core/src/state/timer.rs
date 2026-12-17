@@ -24,6 +24,7 @@ pub enum TimerKind {
 	RowTtl = 1,
 	Tick = 2,
 	ForgetPass = 3,
+	SealSlice = 4,
 }
 
 impl TimerKind {
@@ -37,6 +38,7 @@ impl TimerKind {
 			TimerKind::RowTtl => "RowTtl",
 			TimerKind::Tick => "Tick",
 			TimerKind::ForgetPass => "ForgetPass",
+			TimerKind::SealSlice => "SealSlice",
 		}
 	}
 
@@ -46,6 +48,7 @@ impl TimerKind {
 			1 => Some(TimerKind::RowTtl),
 			2 => Some(TimerKind::Tick),
 			3 => Some(TimerKind::ForgetPass),
+			4 => Some(TimerKind::SealSlice),
 			_ => None,
 		}
 	}
