@@ -141,22 +141,32 @@ pub fn decode_change<T: Resolve + ?Sized>(
 	layout: &RowLayout,
 	change: Change,
 ) -> Result<(RowLayout, Change), ValueError> {
-	decode_change_keeping(txn, layout, change, &[])
+	decode_change_where(txn, layout, change, |_, _| true)
 }
 
 pub fn decode_change_keeping<T: Resolve + ?Sized>(
 	txn: &mut T,
 	layout: &RowLayout,
-	mut change: Change,
+	change: Change,
 	kept: &[Column],
 ) -> Result<(RowLayout, Change), ValueError> {
-	let keep = keeps(kept);
+	decode_change_where(txn, layout, change, |name, id| {
+		kept.iter().any(|column| column.name == name && column.dictionary_id != Some(id))
+	})
+}
+
+fn decode_change_where<T: Resolve + ?Sized>(
+	txn: &mut T,
+	layout: &RowLayout,
+	mut change: Change,
+	decode: impl Fn(&str, DictionaryId) -> bool,
+) -> Result<(RowLayout, Change), ValueError> {
 	let mut decoded: Vec<(usize, Dictionary)> = Vec::new();
 	for (index, column) in layout.columns().iter().enumerate() {
 		let Some(id) = dictionary_column(&column.field_type) else {
 			continue;
 		};
-		if keep(&column.name, id) {
+		if !decode(&column.name, id) {
 			continue;
 		}
 		let dictionary = txn.dictionary(id)?.ok_or_else(|| {
@@ -421,8 +431,4 @@ fn column_field_type(column: &Column) -> FieldType {
 		dictionary_id: Some(id),
 		sumtype: None,
 	}
-}
-
-fn keeps(kept: &[Column]) -> impl Fn(&str, DictionaryId) -> bool + '_ {
-	move |name, id| kept.iter().any(|column| column.name == name && column.dictionary_id == Some(id))
 }
