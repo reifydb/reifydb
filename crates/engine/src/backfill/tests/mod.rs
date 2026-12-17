@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, num::NonZeroU64, ops::Deref, sync::Arc};
+use std::{
+	collections::BTreeSet,
+	num::NonZeroU64,
+	ops::Deref,
+	sync::{Arc, Weak},
+};
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
 use reifydb_codec::{
@@ -1441,7 +1446,7 @@ enum Point {
 
 #[cfg(feature = "testing")]
 struct CommitDuring {
-	db: Db,
+	db: Weak<Db>,
 	point: Point,
 	statements: &'static [&'static str],
 	landed: Mutex<Option<CommitVersion>>,
@@ -1449,10 +1454,10 @@ struct CommitDuring {
 
 #[cfg(feature = "testing")]
 impl CommitDuring {
-	fn install(db: &Db, point: Point, statements: &'static [&'static str]) -> Arc<Self> {
+	fn install(db: &Arc<Db>, point: Point, statements: &'static [&'static str]) -> Arc<Self> {
 		// Registered in the engine IoC so run() wraps the adapter exactly as the production hook path does.
 		let hook = Arc::new(Self {
-			db: db.clone(),
+			db: Arc::downgrade(db),
 			point,
 			statements,
 			landed: Mutex::new(None),
@@ -1464,7 +1469,8 @@ impl CommitDuring {
 	fn land(&self) {
 		let mut landed = self.landed.lock();
 		if landed.is_none() {
-			*landed = Some(self.db.commit(self.statements));
+			let db = self.db.upgrade().expect("the db must outlive the backfill run its hook fires in");
+			*landed = Some(db.commit(self.statements));
 		}
 	}
 
@@ -1492,7 +1498,7 @@ impl ScanHooks for CommitDuring {
 #[test]
 fn a_write_committed_between_chunks_is_invisible_to_a_query_scan() {
 	// A per-chunk re-read at latest would leak the concurrent insert, update and delete into later chunks.
-	let db = Db::new();
+	let db = Arc::new(Db::new());
 	six_rows(&db);
 	let hook = CommitDuring::install(&db, Point::Next(1), CONCURRENT);
 	let mut q = db.query();
@@ -1515,7 +1521,7 @@ fn a_write_committed_between_chunks_is_invisible_to_a_query_scan() {
 #[test]
 fn a_write_committed_between_chunks_is_invisible_to_an_admin_scan_that_still_sees_its_own_rows() {
 	// A write txn scans at its read version plus its own writes, never at latest.
-	let db = Db::new();
+	let db = Arc::new(Db::new());
 	six_rows(&db);
 	let hook = CommitDuring::install(&db, Point::Next(2), CONCURRENT);
 	let mut txn = db.admin();
@@ -1532,7 +1538,7 @@ fn a_write_committed_between_chunks_is_invisible_to_an_admin_scan_that_still_see
 #[test]
 fn a_write_committed_while_the_source_opens_is_invisible() {
 	// during_open runs after V is fixed; building the scan node must not move the read version forward.
-	let db = Db::new();
+	let db = Arc::new(Db::new());
 	six_rows(&db);
 	let hook = CommitDuring::install(&db, Point::Open, CONCURRENT);
 	let mut q = db.query();
@@ -1540,4 +1546,22 @@ fn a_write_committed_while_the_source_opens_is_invisible() {
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[t], 4);
 	assert!(hook.landed() > v, "the hook commit must land after V");
 	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 20), (3, 30), (4, 40), (5, 50), (6, 60)]));
+}
+
+#[cfg(feature = "testing")]
+#[test]
+fn the_seed_scope_shuts_down_once_a_db_with_an_installed_hook_drops() {
+	// A hook that owns its db through the engine IoC is a cycle that keeps the seed scope alive forever.
+	let db = Arc::new(Db::new());
+	six_rows(&db);
+	let hook = CommitDuring::install(&db, Point::Next(1), CONCURRENT);
+	let scope = db.multi.spawner().cancellation_token().expect("the seed scope is alive while the db is");
+	let mut q = db.query();
+	let t = db.id(&mut Transaction::Query(&mut q), Kind::Table, "t");
+	let (v, _) = db.snapshot(Transaction::Query(&mut q), &[t], 2);
+	assert!(hook.landed() > v, "the hook must fire so the test covers a used hook, not just an installed one");
+	drop(q);
+	drop(hook);
+	drop(db);
+	assert!(scope.is_cancelled(), "the seed scope must shut down once the db drops");
 }
