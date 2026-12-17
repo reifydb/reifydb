@@ -49,7 +49,7 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 50] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
 	("TIMER_WHEEL", KeyspaceId::TIMER_WHEEL, Phase::Identity, true),
@@ -80,6 +80,7 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 50] = [
 	("RINGBUFFER_META", KeyspaceId::RINGBUFFER_META, Phase::Data, true),
 	("FORGET_PASS_QUEUE", KeyspaceId::FORGET_PASS_QUEUE, Phase::Data, true),
 	("FORGET_CURSOR", KeyspaceId::FORGET_CURSOR, Phase::Data, true),
+	("FORGET_BATCH", KeyspaceId::FORGET_BATCH, Phase::Data, true),
 	("JOIN_ROW_FORGET", KeyspaceId::JOIN_ROW_FORGET, Phase::Data, true),
 	("JOIN_FORGET_DUE", KeyspaceId::JOIN_FORGET_DUE, Phase::Data, true),
 	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data, true),
@@ -623,6 +624,7 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 			KeyspaceId::SESSION_MEMBER,
 			KeyspaceId::ROLLING_PANE,
 			KeyspaceId::FORGET_CURSOR,
+			KeyspaceId::FORGET_BATCH,
 			KeyspaceId::GUEST_ROW_MAPPING,
 		]
 	);

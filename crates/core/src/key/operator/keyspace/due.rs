@@ -47,6 +47,11 @@ pub struct ForgetPassQueueKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+pub struct ForgetBatchKey {
+	pub group: Desc<GroupId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct ForgetCursorKey {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
@@ -122,6 +127,26 @@ impl Keyspace for ForgetPassQueue {
 
 	type GroupedKey = ForgetPassQueueKey;
 	type Suffix = ForgetPassQueueKey;
+
+	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
+		(GroupId::ROOT, *key)
+	}
+
+	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
+		suffix
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ForgetBatch;
+
+impl Keyspace for ForgetBatch {
+	const ID: KeyspaceId = KeyspaceId::FORGET_BATCH;
+	const NAME: &'static str = "FORGET_BATCH";
+	const RANGE_CACHED: bool = true;
+
+	type GroupedKey = ForgetBatchKey;
+	type Suffix = ForgetBatchKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
 		(GroupId::ROOT, *key)

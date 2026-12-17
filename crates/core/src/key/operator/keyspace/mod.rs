@@ -21,8 +21,8 @@ use crate::{
 			keyspace::{
 				distinct::{DistinctEntry, DistinctLayout},
 				due::{
-					CustomManagedDue, CustomManagedLatest, ForgetCursor, ForgetPassQueue,
-					RollingAgeOut, TumblingSeal,
+					CustomManagedDue, CustomManagedLatest, ForgetBatch, ForgetCursor,
+					ForgetPassQueue, RollingAgeOut, TumblingSeal,
 				},
 				extremum::Extremum,
 				join::{
@@ -197,6 +197,7 @@ catalogue!(
 	TumblingSeal,
 	ForgetPassQueue,
 	ForgetCursor,
+	ForgetBatch,
 	DistinctEntry,
 	DistinctLayout,
 	Extremum,
@@ -253,6 +254,7 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::TUMBLING_SEAL
 		| KeyspaceId::FORGET_PASS_QUEUE
 		| KeyspaceId::FORGET_CURSOR
+		| KeyspaceId::FORGET_BATCH
 		| KeyspaceId::SOURCE_WATERMARK
 		| KeyspaceId::SEAL_LEDGER
 		| KeyspaceId::NODE_COUNTER

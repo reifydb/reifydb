@@ -940,6 +940,16 @@ fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
 	rows.into_iter().map(|(_, row)| row.body().to_vec()).collect()
 }
 
+fn batched(member: &mut Carried) -> usize {
+	member.store
+		.inner
+		.state_page_inner(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_BATCH), None)
+		.expect("the batch rows read")
+		.into_iter()
+		.map(|(_, row)| decode::<Vec<u8>>(&row).expect("a batch decodes").len() / GroupId::WIDTH)
+		.sum()
+}
+
 fn cell_address(pair: u32) -> GroupStateKey {
 	cell_key(KeyspaceFamily::Host, Hash128(u128::from(pair)), &EncodedKey::new(Vec::new()))
 }

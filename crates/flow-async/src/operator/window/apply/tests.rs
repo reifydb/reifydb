@@ -192,7 +192,7 @@ fn a_forget_pass_queue_that_empties_in_one_pass_arms_nothing_further() {
 
 use std::{collections::HashMap, mem::take};
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
 	key::{
 		any::TaggedKey,
@@ -316,6 +316,15 @@ fn queued_bodies(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<Vec
 	.collect()
 }
 
+fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
+	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_BATCH), "test"))
+		.unwrap()
+		.items
+		.iter()
+		.map(|item| decode::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone())).unwrap().len() / GroupId::WIDTH)
+		.sum()
+}
+
 fn forget_pass_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
 	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
 		.unwrap()
@@ -372,9 +381,8 @@ fn a_closed_session_still_forgets_inline_because_the_flush_cannot_reach_its_root
 	seal_session_engines(&mut operator, &mut host, &[tracker_timer(Hash128::from(1u128), 1_000_000)]).unwrap();
 	drop(host);
 
-	let bodies = queued_bodies(&mut txn, id);
-	assert_eq!(bodies.len(), 2, "precondition: both sessions must have closed");
-	assert!(bodies.iter().all(|body| body.is_empty()), "a session must never carry the flush marker");
+	assert_eq!(batched_groups(&mut txn, id), 2, "precondition: both sessions must have closed");
+	assert!(queued_bodies(&mut txn, id).is_empty(), "a session must never carry the flush marker");
 	assert_eq!(forget_pass_timers(&mut txn, id), 1, "the inline forget pass needs its timer");
 }
 

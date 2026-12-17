@@ -9,7 +9,7 @@ use crate::{
 	},
 };
 
-const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
+const WINDOWED_KEYSPACES: [KeyspaceId; 16] = [
 	KeyspaceId::GUEST_ACCUMULATOR,
 	KeyspaceId::GUEST_WINDOW_CELL,
 	KeyspaceId::EMIT,
@@ -18,6 +18,7 @@ const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
 	KeyspaceId::TUMBLING_SEAL,
 	KeyspaceId::FORGET_PASS_QUEUE,
 	KeyspaceId::FORGET_CURSOR,
+	KeyspaceId::FORGET_BATCH,
 	KeyspaceId::GUEST_ROW_MAPPING,
 	KeyspaceId::ROLLING_META,
 	KeyspaceId::ROLLING_PANE,

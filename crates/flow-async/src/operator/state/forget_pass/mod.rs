@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod batch;
+
 use std::{collections::HashMap, ops::Bound, slice::from_ref};
 
+use batch::drain_batches;
 use reifydb_codec::row::{
 	operator::state::{OperatorState, decode},
 	pod::EncodedPodRow,
@@ -297,9 +300,26 @@ pub fn drain<R>(
 where
 	R: Forgetter,
 {
+	let (batch_freed, batches_left) = drain_batches(store, forgetter, budget)?;
+	let budget = budget.saturating_sub(batch_freed);
+	if batches_left || budget == 0 {
+		return Ok(DrainOutcome {
+			freed: batch_freed,
+			still_queued: Vec::new(),
+			more: true,
+		});
+	}
 	let from = read_cursor(store)?;
 	let scan = queued(store, budget, from)?;
-	let mut outcome = drain_groups(store, &scan.groups, forgetter, budget)?;
+	let mut outcome = match scan.groups.is_empty() {
+		true => DrainOutcome {
+			freed: 0,
+			still_queued: Vec::new(),
+			more: false,
+		},
+		false => drain_groups(store, &scan.groups, forgetter, budget)?,
+	};
+	outcome.freed = outcome.freed.saturating_add(batch_freed);
 	outcome.more = scan.more;
 	let next = match (outcome.still_queued.iter().max(), scan.more, from) {
 		(Some(group), _, _) => Some(*group),
@@ -321,6 +341,26 @@ pub fn drain_groups<R>(
 	groups: &[GroupId],
 	forgetter: &mut R,
 	budget: usize,
+) -> Result<DrainOutcome, ValueError>
+where
+	R: Forgetter,
+{
+	drain_groups_from(store, groups, forgetter, budget, DrainSource::Queue)
+}
+
+enum DrainSource {
+	Queue,
+	Batch {
+		spent: Option<GroupStateKey>,
+	},
+}
+
+fn drain_groups_from<R>(
+	store: &mut dyn IdentityForgetPass,
+	groups: &[GroupId],
+	forgetter: &mut R,
+	budget: usize,
+	source: DrainSource,
 ) -> Result<DrainOutcome, ValueError>
 where
 	R: Forgetter,
@@ -368,7 +408,9 @@ where
 	let mut finished: Vec<GroupStateKey> = Vec::new();
 	for (group, freed) in planned {
 		if group.is_root() {
-			finished.push(queue_key(group));
+			if matches!(source, DrainSource::Queue) {
+				finished.push(queue_key(group));
+			}
 			continue;
 		}
 		reifydb_assertions! {
@@ -392,9 +434,16 @@ where
 			spent += outcome.removed.as_u64() as usize;
 			match outcome.more {
 				true => still_queued.push(group),
-				false => finished.push(queue_key(group)),
+				false if matches!(source, DrainSource::Queue) => finished.push(queue_key(group)),
+				false => {}
 			}
 		}
+	}
+	if let DrainSource::Batch {
+		spent,
+	} = source
+	{
+		finished.extend(spent);
 	}
 	if !finished.is_empty() {
 		store.state_remove(&finished)?;

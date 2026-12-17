@@ -8,7 +8,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::state::{
-		forget_pass::{DrainOutcome, drain, enqueue, enqueue_forgotten},
+		forget_pass::{DrainOutcome, batch::enqueue_batches, drain, enqueue_forgotten},
 		seal::{
 			domain::SealDomain,
 			ledger::{FiredAt, SealLedger},
@@ -74,7 +74,7 @@ where
 		enqueue_forgotten(store, &groups)?;
 		return Ok(false);
 	}
-	enqueue(store, &groups)?;
+	enqueue_batches(store, &groups)?;
 	Ok(!groups.is_empty())
 }
 

@@ -7,8 +7,8 @@ use reifydb_core::key::operator::keyspace::due::FORGOTTEN_AT_FLUSH;
 use reifydb_value::factory::time::millis;
 
 use super::{
-	ADD, BTC, Carried, Counted, DEL, ETH, TICK, WINDOW, carried, cell, close, earliest, forget_pass, kept, mapped,
-	never_sealing, order, queue, seal_rows, staged, trade,
+	ADD, BTC, Carried, Counted, DEL, ETH, TICK, WINDOW, batched, carried, cell, close, earliest, forget_pass, kept,
+	mapped, never_sealing, order, queue, seal_rows, staged, trade,
 };
 
 const SOL: u32 = 3;
@@ -323,15 +323,12 @@ fn a_store_that_cannot_forget_at_flush_queues_no_marker_and_the_forget_pass_dele
 	let pending = close(&mut node, &mut members, 0, 5);
 
 	assert!(pending, "a store that cannot forget at flush must ask for a forget pass");
-	let queued = queue(&mut members[0]);
-	assert_eq!(queued.len(), 5, "every closed window must be queued");
-	assert!(
-		queued.iter().all(|body| body != FORGOTTEN_AT_FLUSH),
-		"a marker here leaves the rows to a flush that never comes"
-	);
+	assert_eq!(batched(&mut members[0]), 5, "every closed window must be queued");
+	assert!(queue(&mut members[0]).is_empty(), "a marker here leaves the rows to a flush that never comes");
 
 	forget_pass(&mut node, &mut members, 0);
 
+	assert_eq!(batched(&mut members[0]), 0, "the forget pass must drain every batch");
 	assert!(queue(&mut members[0]).is_empty());
 	assert_eq!(kept(&mut node, &mut members[0], BTC, 0..10), [5, 6, 7, 8, 9]);
 }
