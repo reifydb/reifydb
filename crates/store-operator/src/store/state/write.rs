@@ -11,7 +11,10 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::group::GroupId,
+	key::operator::{
+		keyspace::due::FORGOTTEN_AT_FLUSH,
+		state::{KeyspaceId, OperatorStateKey, group::GroupId},
+	},
 };
 use reifydb_value::reifydb_assertions;
 use reifydb_wal::lsn::Lsn;
@@ -124,13 +127,24 @@ impl StandardOperatorStore {
 		}
 		for run in writes.chunk_by(|left, right| run_of(left) == run_of(right)) {
 			let (operator, _) = run_of(&run[0]);
+			let (forgotten, posted): (Vec<_>, Vec<_>) =
+				posted_rows(run).into_iter().partition(|(key, post)| {
+					post.body() == FORGOTTEN_AT_FLUSH
+						&& OperatorStateKey::decode_inner(key.as_slice()).is_some_and(
+							|(_, keyspace, _)| keyspace == KeyspaceId::FORGET_PASS_QUEUE,
+						)
+				});
+			if !forgotten.is_empty() {
+				let keys: Vec<_> = forgotten.into_iter().map(|(key, _)| key).collect();
+				self.range.retract_run(operator, &keys);
+			}
 			match &run[0] {
 				OperatorWrite::Replace {
 					..
-				} => self.range.overwrite_run(operator, &posted_rows(run)),
+				} => self.range.overwrite_run(operator, &posted),
 				OperatorWrite::Insert {
 					..
-				} => self.range.insert_run(operator, &posted_rows(run)),
+				} => self.range.insert_run(operator, &posted),
 				OperatorWrite::Remove {
 					..
 				} => self.range.mark_deleted_run(operator, &run_keys(run)),

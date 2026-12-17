@@ -9,9 +9,12 @@ use std::{
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueueKey},
-		state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	key::{
+		operator::{
+			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueueKey},
+			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+		},
+		typed::direction::Desc,
 	},
 	state::typed::SuffixBytes,
 };
@@ -124,6 +127,21 @@ impl Resident {
 				for group in &groups {
 					sinks.range.invalidate_group(operator, *group, KeyspaceMask::data());
 				}
+				let queued: Vec<GroupStateKey> = groups
+					.iter()
+					.map(|group| {
+						GroupStateKey::new(
+							GroupId::ROOT,
+							KeyspaceId::FORGET_PASS_QUEUE,
+							ForgetPassQueueKey {
+								group: Desc(*group),
+							}
+							.to_suffix_bytes(),
+						)
+					})
+					.collect();
+				let keys: Vec<_> = queued.iter().map(GroupStateKey::as_encoded).collect();
+				sinks.range.retract_run(operator, &keys);
 			}
 			let Some(slot) = self.shared.slot(operator) else {
 				continue;
