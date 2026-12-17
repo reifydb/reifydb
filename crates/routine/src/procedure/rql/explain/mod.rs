@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod describe;
+mod series_scan;
 
 use std::sync::LazyLock;
 

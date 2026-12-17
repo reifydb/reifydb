@@ -121,6 +121,7 @@ mod series_delete_metadata;
 mod series_key_write;
 mod series_parameter_scan;
 mod series_scan_column_types;
+mod series_scan_explain_pruning;
 mod series_update_tag;
 mod series_write_coercion;
 mod shutdown;
