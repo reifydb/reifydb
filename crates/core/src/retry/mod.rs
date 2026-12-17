@@ -3,6 +3,7 @@
 
 pub mod attempts;
 
+#[cfg(not(reifydb_target = "wasm"))]
 use std::thread;
 
 use attempts::Attempts;
@@ -91,12 +92,20 @@ impl RetryStrategy {
 			if let Some(delay) = self.after_conflict(attempt, rng, rql)
 				&& !delay.is_zero()
 			{
-				thread::sleep(delay.to_std());
+				pause(delay);
 			}
 		}
 		last_result.unwrap()
 	}
 }
+
+#[cfg(not(reifydb_target = "wasm"))]
+fn pause(delay: Duration) {
+	thread::sleep(delay.to_std());
+}
+
+#[cfg(reifydb_target = "wasm")]
+fn pause(_delay: Duration) {}
 
 pub fn is_conflict(err: &ValueError) -> bool {
 	err.code == "TXN_001"
