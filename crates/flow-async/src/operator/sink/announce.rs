@@ -21,7 +21,7 @@ use reifydb_flow::txn::{Emit, FlowGet};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::{
-	operator::sink::ringbuffer_view::apply::stored_rows,
+	operator::sink::ringbuffer_view::stored_rows,
 	transaction::{FlowTransaction, deferred::DeferredTransaction},
 };
 

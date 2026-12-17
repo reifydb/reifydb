@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use reifydb_codec::key::{serializer::KeySerializer, value::extend_value_with_direction};
 use reifydb_core::{
@@ -13,7 +13,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		dictionary::DictionaryEntryId,
+		dictionary::{DictionaryEntryId, DictionaryId},
 		value_type::{
 			interned::{TypeEntry, TypeRef},
 			type_spec::TypeSpec,
@@ -22,6 +22,32 @@ use reifydb_value::{
 };
 
 use crate::{error::FlowSinkError, operator::source::decode_ids, txn::Intern};
+
+pub const KNOWN_IDS_CAP: usize = 4096;
+
+#[derive(Default)]
+pub struct KnownIds {
+	by_dictionary: HashMap<DictionaryId, KnownDictionaryIds>,
+}
+
+#[derive(Default)]
+struct KnownDictionaryIds {
+	set: HashSet<u128>,
+	order: VecDeque<u128>,
+}
+
+impl KnownDictionaryIds {
+	fn insert(&mut self, id: u128) {
+		if self.set.insert(id) {
+			self.order.push_back(id);
+			if self.order.len() > KNOWN_IDS_CAP
+				&& let Some(oldest) = self.order.pop_front()
+			{
+				self.set.remove(&oldest);
+			}
+		}
+	}
+}
 
 pub(crate) fn column_dictionaries<T: Intern + ?Sized>(
 	txn: &mut T,
@@ -48,6 +74,7 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	values: &[Vec<Value>],
 	dict_columns: Vec<(usize, Dictionary)>,
 	intern: bool,
+	known: &mut KnownIds,
 ) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
 	if dict_columns.is_empty() {
 		return Ok(None);
@@ -56,7 +83,7 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
 		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
-		known_ids(txn, dictionary, values.iter().map(|row| &row[*col_pos]))?;
+		known_ids(txn, dictionary, values.iter().map(|row| &row[*col_pos]), known)?;
 		let mut fresh: Vec<Value> = Vec::new();
 		for row in values {
 			if entry_id(&row[*col_pos], dictionary, decoded)?.is_none() {
@@ -115,11 +142,14 @@ fn known_ids<'a, T: Intern + ?Sized>(
 	txn: &mut T,
 	dictionary: &Dictionary,
 	cells: impl Iterator<Item = &'a Value>,
+	known: &mut KnownIds,
 ) -> Result<(), ValueError> {
+	let known = known.by_dictionary.entry(dictionary.id).or_default();
 	let mut seen: HashSet<u128> = HashSet::new();
 	let mut ids: Vec<DictionaryEntryId> = Vec::new();
 	for cell in cells {
 		if let Value::DictionaryId(id, _) = cell
+			&& !known.set.contains(&id.to_u128())
 			&& seen.insert(id.to_u128())
 		{
 			ids.push(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?);
@@ -139,7 +169,12 @@ fn known_ids<'a, T: Intern + ?Sized>(
 			dictionary.id,
 			ids[at].to_u128()
 		),
-		None => Ok(()),
+		None => {
+			for id in &ids {
+				known.insert(id.to_u128());
+			}
+			Ok(())
+		}
 	}
 }
 

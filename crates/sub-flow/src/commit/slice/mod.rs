@@ -27,7 +27,7 @@ use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_changed_objects, lift_entry_changes},
 };
-use reifydb_flow::operator::sink::table::dictionary_lookup_view_columns;
+use reifydb_flow::operator::sink::table::{dictionary::KnownIds, dictionary_lookup_view_columns};
 use reifydb_flow_async::{
 	engine::{COMPLETENESS_OBJECT, FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	transaction::{
@@ -274,7 +274,9 @@ fn as_dictionary_ids(
 			.collect::<Result<Vec<RowSlot>, ValueError>>()?;
 		let values: Vec<Vec<Value>> =
 			rows.iter().map(|row| slots.iter().map(|slot| row.value(*slot)).collect()).collect();
-		let Some(encoded) = dictionary_lookup_view_columns(txn, view.columns(), &values)? else {
+		let Some(encoded) =
+			dictionary_lookup_view_columns(txn, view.columns(), &values, &mut KnownIds::default())?
+		else {
 			return Ok(rows.to_vec());
 		};
 		let picks: Vec<Option<usize>> = border

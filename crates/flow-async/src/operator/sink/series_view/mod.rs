@@ -3,20 +3,14 @@
 
 use std::collections::HashSet;
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{
-		bytes::EncodedBytes,
-		layout::RowLayout,
-		shape::{RowFamily, RowShape},
-		view::Row,
-	},
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, RowShape},
 };
 use reifydb_core::{
 	interface::{
 		catalog::{
-			column::view_layout, flow::OperatorId, partition::PartitionColumn, series::SeriesKey,
-			storage::StorageId, view::View,
+			flow::OperatorId, partition::PartitionColumn, series::SeriesKey, storage::StorageId, view::View,
 		},
 		change::{Change, Diff},
 		flow::OperatorCapability,
@@ -28,27 +22,25 @@ use reifydb_core::{
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowWrite, RowWrites, SinkRows, encode_rows,
+		RowWrites, SinkRows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
-		sink_rows, stored_created_at,
-		table::{
-			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
-			dictionary_lookup_view_columns,
-		},
+		table::dictionary::KnownIds,
 	},
-	txn::Emit,
-	writer::series::{FlowSeriesWriter, SeriesRowAddress},
+	writer::series::SeriesRowAddress,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn},
+	value::{Value, partition::Partition, system_columns::SystemColumn},
 };
-use tracing::instrument;
 
 use super::{DurableSink, decoded_input, row_ttl::RowTtl};
 use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+
+mod delete;
+mod insert;
+mod update;
 
 pub struct SinkSeriesViewOperator {
 	operator: OperatorId,
@@ -58,6 +50,7 @@ pub struct SinkSeriesViewOperator {
 	key: SeriesKey,
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
+	known_ids: KnownIds,
 	row_ttl: Option<RowTtl>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -82,6 +75,7 @@ impl SinkSeriesViewOperator {
 			key,
 			partition_layout,
 			verified_partitions: HashSet::new(),
+			known_ids: KnownIds::default(),
 			row_ttl: None,
 			runtime_context,
 			input_layout: None,
@@ -256,222 +250,6 @@ impl DurableSink for SinkSeriesViewOperator {
 			forget_partition(txn, self.storage.into(), partition, &mut self.verified_partitions)?;
 		}
 		Ok(outcome.output)
-	}
-}
-
-impl SinkSeriesViewOperator {
-	#[inline]
-	#[instrument(name = "flow::operator::sink::series::insert", level = "trace", skip_all, fields(rows = post.len()))]
-	fn apply_series_view_insert(
-		&mut self,
-		txn: &mut DeferredTransaction,
-		view: &View,
-		shape: &RowShape,
-		object_id: StorageId,
-		layout: &RowLayout,
-		post: &[Row],
-		writes: &mut RowWrites,
-	) -> Result<(), ValueError> {
-		if post.is_empty() {
-			return Ok(());
-		}
-		let rows = sink_rows(
-			&self.view.fully_qualified_name(),
-			layout,
-			post,
-			view.columns(),
-			&self.runtime_context,
-		)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &rows.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
-		let row_count = source.len();
-		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
-		let row_numbers = rows.row_numbers()?;
-		let series_keys = self.series_keys(view, layout, &rows);
-		let encoded = encode_rows(shape, view.columns(), source, &rows, None)?;
-		let series_keys = self.checked_series_keys(&series_keys)?;
-		let partitions = self.resolved_partitions(txn, object_id, source)?;
-		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
-			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
-			let key = self.row_address(partition.clone(), series_keys[row_idx], row_number.0).encoded();
-			if self.row_ttl.is_some() {
-				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
-			}
-			keys.push(key);
-			encoded_bytes_list.push(encoded);
-		}
-		FlowSeriesWriter::new(txn).append(keys, encoded_bytes_list)?;
-		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), rows.len(), |_| {
-			Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
-		})?;
-		Ok(())
-	}
-
-	#[inline]
-	#[instrument(name = "flow::operator::sink::series::update", level = "trace", skip_all, fields(rows = post.len()))]
-	fn apply_series_view_update(
-		&mut self,
-		txn: &mut DeferredTransaction,
-		view: &View,
-		shape: &RowShape,
-		object_id: StorageId,
-		layout: &RowLayout,
-		pre: &[Row],
-		post: &[Row],
-		writes: &mut RowWrites,
-	) -> Result<(), ValueError> {
-		if pre.is_empty() && post.is_empty() {
-			return Ok(());
-		}
-		let rows_pre = sink_rows(
-			&self.view.fully_qualified_name(),
-			layout,
-			pre,
-			view.columns(),
-			&self.runtime_context,
-		)?;
-		let rows_post = sink_rows(
-			&self.view.fully_qualified_name(),
-			layout,
-			post,
-			view.columns(),
-			&self.runtime_context,
-		)?;
-		let dict_pre = if self.is_partitioned() {
-			dictionary_lookup_partition_columns(
-				txn,
-				view.columns(),
-				self.partition_layout.indices(),
-				&rows_pre.values,
-			)?
-		} else {
-			None
-		};
-		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &rows_post.values)?;
-		let source_pre = dict_pre.as_deref().unwrap_or(&rows_pre.values);
-		let source_post = dict_post.as_deref().unwrap_or(&rows_post.values);
-		let row_count = source_post.len();
-		let mut pre_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let mut post_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let pre_row_numbers = rows_pre.row_numbers()?;
-		let post_row_numbers = rows_post.row_numbers()?;
-		let pre_series_keys = self.series_keys(view, layout, &rows_pre);
-		let post_series_keys = self.series_keys(view, layout, &rows_post);
-		let pre_series_keys = self.checked_series_keys(&pre_series_keys)?;
-		let post_series_keys = self.checked_series_keys(&post_series_keys)?;
-		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(txn, &self.partition_layout, source_pre)?;
-			let post = partition_rows(txn, &self.partition_layout, source_post)?;
-			resolve_partitions_flow(txn, object_id.into(), &post.distinct, &mut self.verified_partitions)?;
-			Some((pre.rows, post.rows))
-		} else {
-			None
-		};
-		for row_idx in 0..row_count {
-			let pre_row_number = pre_row_numbers[row_idx];
-			let post_row_number = post_row_numbers[row_idx];
-
-			let pre_series_key = pre_series_keys[row_idx];
-			let post_series_key = post_series_keys[row_idx];
-
-			let (pre_partition, post_partition) = match &partitions {
-				Some((pre, post)) => (Some(pre[row_idx].clone()), Some(post[row_idx].clone())),
-				None => (None, None),
-			};
-			let pre_key = self.row_address(pre_partition, pre_series_key, pre_row_number.0).encoded();
-			let post_key = self.row_address(post_partition, post_series_key, post_row_number.0).encoded();
-			pre_keys.push(pre_key);
-			post_keys.push(post_key);
-		}
-		let reads: Vec<(EncodedKey, Option<EncodedKey>)> = pre_keys
-			.iter()
-			.zip(&post_keys)
-			.map(|(pre_key, post_key)| (post_key.clone(), (pre_key != post_key).then(|| pre_key.clone())))
-			.collect();
-		let stored = stored_created_at(txn, &reads)?;
-		let present: Vec<bool> = stored.iter().map(Option::is_some).collect();
-		let mut created: Vec<DateTime> = Vec::with_capacity(rows_post.len());
-		for (row_idx, stored) in stored.into_iter().enumerate() {
-			match stored.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) {
-				Some(at) => created.push(at),
-				None => break,
-			}
-		}
-		let encoded = encode_rows(shape, view.columns(), source_post, &rows_post, Some(&created))?;
-		if self.row_ttl.is_some() {
-			let post_partitions = partitions.as_ref().map(|(_, post)| post);
-			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
-				let partition = post_partitions.map(|rows| rows[row_idx].clone());
-				let previous = (present[row_idx] && pre_keys[row_idx] == *post_key)
-					.then(|| rows_pre.datetime(row_idx, SystemColumn::Time))
-					.flatten();
-				writes.changes.push(RowWrite::of(
-					partition,
-					post_row_numbers[row_idx],
-					post_key.clone(),
-					row,
-					previous,
-				));
-			}
-		}
-		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
-		txn.emit(view.id(), rows_post.len(), |txn| {
-			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
-			let rows_pre = rows_pre.with_values(ids_pre);
-			let rows_post = rows_post.with_values(dict_post);
-			let emit = view_layout(view)?;
-			Ok(Diff::update(
-				rows_pre.emitted(view.columns(), &emit),
-				rows_post.emitted(view.columns(), &emit),
-			))
-		})?;
-		Ok(())
-	}
-
-	#[inline]
-	#[instrument(name = "flow::operator::sink::series::remove", level = "trace", skip_all, fields(rows = pre.len()))]
-	fn apply_series_view_remove(
-		&self,
-		txn: &mut DeferredTransaction,
-		view: &View,
-		layout: &RowLayout,
-		pre: &[Row],
-	) -> Result<(), ValueError> {
-		if pre.is_empty() {
-			return Ok(());
-		}
-		let rows = sink_rows(
-			&self.view.fully_qualified_name(),
-			layout,
-			pre,
-			view.columns(),
-			&self.runtime_context,
-		)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &rows.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
-		let row_count = rows.len();
-		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let row_numbers = rows.row_numbers()?;
-		let series_keys = self.series_keys(view, layout, &rows);
-		let partitions = if self.is_partitioned() {
-			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
-		} else {
-			None
-		};
-		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
-			let series_key = self.series_key_at(&series_keys, row_idx)?;
-			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
-			let key = self.row_address(partition, series_key, row_number.0).encoded();
-			keys.push(key);
-		}
-		FlowSeriesWriter::new(txn).delete(keys)?;
-		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), rows.len(), |_| {
-			Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
-		})?;
-		Ok(())
 	}
 }
 
