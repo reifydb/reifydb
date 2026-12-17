@@ -14,12 +14,12 @@ use reifydb_value::{
 
 #[cfg(test)]
 use crate::vm::volcano::query::tests::pending::pausing;
-use crate::vm::volcano::query::{Next, QueryContext, QueryNode, WaitId};
+use crate::vm::volcano::query::{Drain, QueryContext, QueryNode, WaitId};
 
 pub(crate) struct DmlInput {
 	node: Box<dyn QueryNode>,
 	ctx: QueryContext,
-	rows: Vec<Row>,
+	drain: Drain,
 }
 
 impl DmlInput {
@@ -29,22 +29,17 @@ impl DmlInput {
 		Self {
 			node,
 			ctx,
-			rows: Vec::new(),
+			drain: Drain::default(),
 		}
 	}
 
 	pub(crate) fn fill(&mut self, txn: &mut Transaction<'_>) -> Result<Option<WaitId>, ValueError> {
-		loop {
-			match self.node.next(txn, &mut self.ctx)? {
-				Next::Row(row) => self.rows.push(row),
-				Next::Done => return Ok(None),
-				Next::Pending(wait) => return Ok(Some(wait)),
-			}
-		}
+		self.drain.fill(&mut self.node, txn, &mut self.ctx)
 	}
 
-	pub(crate) fn finish(self) -> (Box<dyn QueryNode>, Vec<Row>) {
-		(self.node, self.rows)
+	pub(crate) fn finish(mut self) -> (Box<dyn QueryNode>, Vec<Row>) {
+		let rows = self.drain.take();
+		(self.node, rows)
 	}
 }
 

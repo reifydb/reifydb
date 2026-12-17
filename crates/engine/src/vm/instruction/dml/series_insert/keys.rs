@@ -35,7 +35,7 @@ use crate::{
 	vm::{
 		instruction::dml::{columns::CastRows, context::SeriesTarget},
 		services::Services,
-		volcano::query::{QueryContext, query_budget},
+		volcano::query::{QueryContext, io::IoSlot, query_budget},
 	},
 };
 
@@ -190,6 +190,7 @@ pub(crate) fn build_insert_series_query_context(
 	symbols: &SymbolTable,
 	identity: IdentityId,
 	statement: StatementContext,
+	io: Option<IoSlot>,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -204,7 +205,7 @@ pub(crate) fn build_insert_series_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
-		io: None,
+		io,
 	})
 }
 

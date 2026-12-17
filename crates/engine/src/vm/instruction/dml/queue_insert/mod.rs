@@ -54,7 +54,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			query::{QueryContext, QueryNode, io::IoSlot, query_budget},
 		},
 	},
 };
@@ -83,6 +83,7 @@ pub(crate) fn prepare_insert_queue(
 	plan: InsertQueueNode,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, QueueInsertWrite), ValueError> {
 	let InsertQueueNode {
 		input,
@@ -101,7 +102,7 @@ pub(crate) fn prepare_insert_queue(
 
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
-	let context = build_insert_queue_query_context(services, &target_data, symbols, caller, statement);
+	let context = build_insert_queue_query_context(services, &target_data, symbols, caller, statement, io);
 	let fragments = InputFragments::of(&input);
 	let input_node = compile_queue_input(*input, txn, &context)?;
 	let input = DmlInput::new(input_node, (*context).clone());
@@ -306,6 +307,7 @@ fn build_insert_queue_query_context(
 	symbols: &SymbolTable,
 	identity: IdentityId,
 	statement: StatementContext,
+	io: Option<IoSlot>,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -320,7 +322,7 @@ fn build_insert_queue_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
-		io: None,
+		io,
 	})
 }
 

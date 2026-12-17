@@ -47,7 +47,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, query_budget},
+			query::{QueryContext, io::IoSlot, query_budget},
 		},
 	},
 };
@@ -67,6 +67,7 @@ pub(crate) fn prepare_delete_table(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, TableDeleteWrite), ValueError> {
 	let DeleteTableNode {
 		input,
@@ -84,7 +85,7 @@ pub(crate) fn prepare_delete_table(
 		identity: caller,
 		memory: query_budget(services),
 		statement: txn.context().statement,
-		io: None,
+		io,
 	};
 	let input_node = compile(*input, txn, Arc::new(context.clone()))?;
 	let input = DmlInput::new(input_node, context);

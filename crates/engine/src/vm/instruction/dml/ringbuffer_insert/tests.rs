@@ -115,6 +115,7 @@ fn test_drive_with_negative_zero_panics() {
 		&symbols,
 		IdentityId::system(),
 		txn.context().statement,
+		None,
 	);
 	let fragments = InputFragments::of(&QueryPlan::InlineData(InlineDataNode {
 		rows: vec![],

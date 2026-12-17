@@ -53,7 +53,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, query_budget},
+			query::{QueryContext, io::IoSlot, query_budget},
 		},
 	},
 };
@@ -72,12 +72,13 @@ pub(crate) fn prepare_insert_dictionary(
 	plan: InsertDictionaryNode,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, DictionaryInsertWrite), ValueError> {
 	let (namespace, dictionary) = resolve_insert_dictionary_target(services, txn, &plan.target)?;
 
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
-	let execution_context = build_insert_dictionary_query_context(services, symbols, caller, statement);
+	let execution_context = build_insert_dictionary_query_context(services, symbols, caller, statement, io);
 
 	let input_context = execution_context.clone();
 	let input_node = compile(*plan.input, txn, input_context)?;
@@ -147,6 +148,7 @@ fn build_insert_dictionary_query_context(
 	symbols: &SymbolTable,
 	identity: IdentityId,
 	statement: StatementContext,
+	io: Option<IoSlot>,
 ) -> Arc<QueryContext> {
 	Arc::new(QueryContext {
 		services: services.clone(),
@@ -157,7 +159,7 @@ fn build_insert_dictionary_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
-		io: None,
+		io,
 	})
 }
 

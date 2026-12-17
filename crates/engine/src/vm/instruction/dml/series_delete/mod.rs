@@ -60,7 +60,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			query::{QueryContext, QueryNode, io::IoSlot, query_budget},
 		},
 	},
 };
@@ -81,6 +81,7 @@ pub(crate) fn prepare_delete_series(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, SeriesDeleteWrite), ValueError> {
 	let DeleteSeriesNode {
 		input,
@@ -98,7 +99,7 @@ pub(crate) fn prepare_delete_series(
 	};
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
-	let context = build_series_delete_query_context(&exec, &target_data, &params, caller, statement);
+	let context = build_series_delete_query_context(&exec, &target_data, &params, caller, statement, io);
 	let input_node = compile_series_delete_input(txn, *input, &context)?;
 	let object = ObjectId::series(series.id);
 	let wants_diff = txn.wants_flow_diff(object);
@@ -191,6 +192,7 @@ fn build_series_delete_query_context(
 	params: &Params,
 	identity: IdentityId,
 	statement: StatementContext,
+	io: Option<IoSlot>,
 ) -> QueryContext {
 	let series = target.series;
 	let namespace_ident = Fragment::internal(target.namespace.name());
@@ -206,7 +208,7 @@ fn build_series_delete_query_context(
 		identity,
 		memory: query_budget(exec.services),
 		statement,
-		io: None,
+		io,
 	}
 }
 

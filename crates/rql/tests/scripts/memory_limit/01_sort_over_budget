@@ -1,9 +1,5 @@
 # A tiny QUERY_BYTES must reject a SORT that buffers more than a few rows.
 
-set_config QUERY_BYTES 8
----
-ok
-
 admin 'create table test::wide { n: int32 }'
 ---
 > +---------+-------------+---------+-----------+
@@ -21,6 +17,10 @@ command 'insert test::wide [{n:1},{n:2},{n:3},{n:4},{n:5},{n:6},{n:7},{n:8},{n:9
 > |    test     |  wide   |     10     |
 > +-------------+---------+------------+
 >
+
+set_config QUERY_BYTES 8
+---
+ok
 
 query_fails 'from test::wide sort {n}'
 ---

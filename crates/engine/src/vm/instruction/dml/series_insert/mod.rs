@@ -46,7 +46,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode},
+			query::{QueryContext, QueryNode, io::IoSlot},
 		},
 	},
 };
@@ -69,6 +69,7 @@ pub(crate) fn prepare_insert_series(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, SeriesInsertWrite), ValueError> {
 	let InsertSeriesNode {
 		input,
@@ -82,7 +83,8 @@ pub(crate) fn prepare_insert_series(
 	};
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
-	let context = build_insert_series_query_context(services, &target_data, &params, symbols, caller, statement);
+	let context =
+		build_insert_series_query_context(services, &target_data, &params, symbols, caller, statement, io);
 	let fragments = InputFragments::of(&input);
 	let input_node = compile_series_input(*input, txn, &context)?;
 	let tag = read_tag_sumtype(services, txn, &series)?;

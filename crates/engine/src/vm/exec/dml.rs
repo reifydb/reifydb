@@ -29,6 +29,7 @@ use crate::{
 		},
 		services::Services,
 		vm::{Vm, suspend::Suspended},
+		volcano::query::io::IoSlot,
 	},
 };
 
@@ -91,12 +92,13 @@ impl Vm {
 			&mut Transaction<'_>,
 			&SymbolTable,
 			IdentityId,
+			Option<IoSlot>,
 		) -> Result<(DmlInput, DmlWrite), ValueError>,
 	{
 		reject_query_txn(tx)?;
 		let mut txn = tx.reborrow();
 		load_flow_diff_need(&services.catalog, &mut txn)?;
-		let (input, write) = prepare(services, &mut txn, &self.symbols, self.identity)?;
+		let (input, write) = prepare(services, &mut txn, &self.symbols, self.identity, self.io.clone())?;
 		Ok(Suspended::Dml {
 			input,
 			write,
@@ -126,48 +128,48 @@ impl Vm {
 		params: &Params,
 	) -> Result<Suspended, ValueError> {
 		match instruction {
-			Instruction::Delete(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_delete_table(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::Delete(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_delete_table(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::TableDelete(write)))
 			}),
-			Instruction::DeleteRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_delete_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::DeleteRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_delete_ringbuffer(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::RingBufferDelete(write)))
 			}),
-			Instruction::DeleteSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_delete_series(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::DeleteSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_delete_series(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::SeriesDelete(write)))
 			}),
-			Instruction::Update(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_update_table(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::Update(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_update_table(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::TableUpdate(write)))
 			}),
-			Instruction::UpdateRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_update_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::UpdateRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_update_ringbuffer(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::RingBufferUpdate(write)))
 			}),
-			Instruction::UpdateSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_update_series(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::UpdateSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_update_series(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::SeriesUpdate(write)))
 			}),
-			Instruction::InsertTable(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_insert_table(s, t, n.clone(), sym, caller)
+			Instruction::InsertTable(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_insert_table(s, t, n.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::TableInsert(write)))
 			}),
-			Instruction::InsertDictionary(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_insert_dictionary(s, t, n.clone(), sym, caller)
+			Instruction::InsertDictionary(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_insert_dictionary(s, t, n.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::DictionaryInsert(write)))
 			}),
-			Instruction::InsertQueue(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_insert_queue(s, t, n.clone(), sym, caller)
+			Instruction::InsertQueue(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_insert_queue(s, t, n.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::QueueInsert(write)))
 			}),
-			Instruction::InsertRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_insert_ringbuffer(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::InsertRingBuffer(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_insert_ringbuffer(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::RingBufferInsert(write)))
 			}),
-			Instruction::InsertSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller| {
-				prepare_insert_series(s, t, n.clone(), params.clone(), sym, caller)
+			Instruction::InsertSeries(n) => self.exec_dml(services, tx, |s, t, sym, caller, io| {
+				prepare_insert_series(s, t, n.clone(), params.clone(), sym, caller, io)
 					.map(|(input, write)| (input, DmlWrite::SeriesInsert(write)))
 			}),
 			_ => Err(internal_error!("Instruction is not a DML instruction")),

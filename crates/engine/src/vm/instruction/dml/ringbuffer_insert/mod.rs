@@ -63,7 +63,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, query_budget},
+			query::{QueryContext, io::IoSlot, query_budget},
 		},
 	},
 };
@@ -87,6 +87,7 @@ pub(crate) fn prepare_insert_ringbuffer(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
+	io: Option<IoSlot>,
 ) -> Result<(DmlInput, RingBufferInsertWrite), ValueError> {
 	let InsertRingBufferNode {
 		input,
@@ -101,7 +102,7 @@ pub(crate) fn prepare_insert_ringbuffer(
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
 	let context =
-		build_insert_ringbuffer_query_context(services, &target_data, &params, symbols, caller, statement);
+		build_insert_ringbuffer_query_context(services, &target_data, &params, symbols, caller, statement, io);
 	let fragments = InputFragments::of(&input);
 	let input_context = context.clone();
 	let input_node = compile(*input, txn, input_context)?;
@@ -442,6 +443,7 @@ fn build_insert_ringbuffer_query_context(
 	symbols: &SymbolTable,
 	identity: IdentityId,
 	statement: StatementContext,
+	io: Option<IoSlot>,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -456,7 +458,7 @@ fn build_insert_ringbuffer_query_context(
 		identity,
 		memory: query_budget(services),
 		statement,
-		io: None,
+		io,
 	})
 }
 

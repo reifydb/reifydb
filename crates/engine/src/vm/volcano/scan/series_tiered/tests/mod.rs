@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod chunks;
+mod dml;
 mod pair;
 mod pool;
 mod prune;
