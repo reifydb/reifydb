@@ -48,7 +48,7 @@ pub fn scan_expired_indexed(
 		let Some(row) = txn.get(&[key.clone()])?.pop().flatten() else {
 			continue;
 		};
-		if family.updated_at(&row.bytes) < expiry_floor.instant() {
+		if family.time(&row.bytes).is_some_and(|time| time < expiry_floor.instant()) {
 			expired.push(key);
 		}
 	}
@@ -129,7 +129,7 @@ fn classify(
 	expiry_floor: InstantFloor,
 	expired: &mut Vec<MultiVersionRow<TaggedKey>>,
 ) {
-	if family.updated_at(&row.bytes) < expiry_floor.instant() {
+	if family.time(&row.bytes).is_some_and(|time| time < expiry_floor.instant()) {
 		expired.push(row);
 	}
 }

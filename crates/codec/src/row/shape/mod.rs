@@ -78,10 +78,11 @@ impl RowFamily {
 	}
 
 	#[inline]
-	pub fn updated_at(self, row: &[u8]) -> DateTime {
-		match self.system_columns().contains(&SystemColumn::UpdatedAt) {
-			true => read_updated_at(row),
-			false => panic!("{self:?} rows carry no updated_at"),
+	pub fn time(self, row: &[u8]) -> Option<DateTime> {
+		match (self.system_columns().contains(&SystemColumn::Time), self) {
+			(false, _) => None,
+			(true, RowFamily::Operator) => read_operator_time(row),
+			(true, _) => read_storage_time(row),
 		}
 	}
 

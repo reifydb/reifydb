@@ -23,24 +23,24 @@ pub(crate) fn build_create_current_sql(table_name: &str) -> String {
 			key BLOB PRIMARY KEY,\
 			version BLOB NOT NULL,\
 			value BLOB,\
-			updated_at INTEGER\
+			time INTEGER\
 		) WITHOUT ROWID;\
-		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
-			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
+		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (time) \
+			WHERE value IS NOT NULL AND time IS NOT NULL;",
 		table_name
 	)
 }
 
 pub(crate) fn build_expired_keys_sql(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
-		"SELECT key, updated_at FROM \"{0}\" \
-		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
+		"SELECT key, time FROM \"{0}\" \
+		 WHERE value IS NOT NULL AND time IS NOT NULL AND time < ?1",
 		table_name
 	);
 	if has_cursor {
-		sql.push_str(" AND (updated_at > ?2 OR (updated_at = ?2 AND key > ?3))");
+		sql.push_str(" AND (time > ?2 OR (time = ?2 AND key > ?3))");
 	}
-	sql.push_str(&format!(" ORDER BY updated_at, key LIMIT {}", limit));
+	sql.push_str(&format!(" ORDER BY time, key LIMIT {}", limit));
 	sql
 }
 
@@ -78,11 +78,11 @@ fn build_placeholders(key_count: usize) -> String {
 
 pub(crate) fn build_upsert_current_sql(table_name: &str) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES (?1, ?2, ?3, ?4) \
+		"INSERT INTO \"{0}\" (key, version, value, time) VALUES (?1, ?2, ?3, ?4) \
 		 ON CONFLICT(key) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version",
 		table_name
 	)
@@ -90,11 +90,11 @@ pub(crate) fn build_upsert_current_sql(table_name: &str) -> String {
 
 pub(crate) fn build_chunked_upsert_sql(table_name: &str, chunk: usize) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES {1} \
+		"INSERT INTO \"{0}\" (key, version, value, time) VALUES {1} \
 		 ON CONFLICT(key) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version \
 		 RETURNING key",
 		table_name,
@@ -117,10 +117,10 @@ pub(crate) fn build_create_current_sql_row(table_name: &str) -> String {
 			key INTEGER PRIMARY KEY,\
 			version BLOB NOT NULL,\
 			value BLOB,\
-			updated_at INTEGER\
+			time INTEGER\
 		);\
-		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
-			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
+		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (time) \
+			WHERE value IS NOT NULL AND time IS NOT NULL;",
 		table_name
 	)
 }
@@ -132,22 +132,22 @@ pub(crate) fn build_create_current_sql_partitioned(table_name: &str) -> String {
 			row INTEGER NOT NULL,\
 			version BLOB NOT NULL,\
 			value BLOB,\
-			updated_at INTEGER,\
+			time INTEGER,\
 			PRIMARY KEY (partition, row)\
 		) WITHOUT ROWID;\
-		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
-			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
+		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (time) \
+			WHERE value IS NOT NULL AND time IS NOT NULL;",
 		table_name
 	)
 }
 
 pub(crate) fn build_upsert_current_sql_row(table_name: &str) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES (?1, ?2, ?3, ?4) \
+		"INSERT INTO \"{0}\" (key, version, value, time) VALUES (?1, ?2, ?3, ?4) \
 		 ON CONFLICT(key) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version",
 		table_name
 	)
@@ -155,12 +155,12 @@ pub(crate) fn build_upsert_current_sql_row(table_name: &str) -> String {
 
 pub(crate) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (partition, row, version, value, updated_at) \
+		"INSERT INTO \"{0}\" (partition, row, version, value, time) \
 		 VALUES (?1, ?2, ?3, ?4, ?5) \
 		 ON CONFLICT(partition, row) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version",
 		table_name
 	)
@@ -168,11 +168,11 @@ pub(crate) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
 
 pub(crate) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES {1} \
+		"INSERT INTO \"{0}\" (key, version, value, time) VALUES {1} \
 		 ON CONFLICT(key) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version \
 		 RETURNING key",
 		table_name,
@@ -182,11 +182,11 @@ pub(crate) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> St
 
 pub(crate) fn build_chunked_upsert_sql_partitioned(table_name: &str, chunk: usize) -> String {
 	format!(
-		"INSERT INTO \"{0}\" (partition, row, version, value, updated_at) VALUES {1} \
+		"INSERT INTO \"{0}\" (partition, row, version, value, time) VALUES {1} \
 		 ON CONFLICT(partition, row) DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version \
 		 RETURNING partition, row",
 		table_name,
@@ -262,27 +262,27 @@ pub(crate) fn build_get_current_sql_partitioned(table_name: &str, key_count: usi
 
 pub(crate) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
-		"SELECT key, updated_at FROM \"{0}\" \
-		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
+		"SELECT key, time FROM \"{0}\" \
+		 WHERE value IS NOT NULL AND time IS NOT NULL AND time < ?1",
 		table_name
 	);
 	if has_cursor {
-		sql.push_str(" AND (updated_at > ?2 OR (updated_at = ?2 AND key > ?3))");
+		sql.push_str(" AND (time > ?2 OR (time = ?2 AND key > ?3))");
 	}
-	sql.push_str(&format!(" ORDER BY updated_at, key LIMIT {}", limit));
+	sql.push_str(&format!(" ORDER BY time, key LIMIT {}", limit));
 	sql
 }
 
 pub(crate) fn build_expired_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
-		"SELECT partition, row, updated_at FROM \"{0}\" \
-		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
+		"SELECT partition, row, time FROM \"{0}\" \
+		 WHERE value IS NOT NULL AND time IS NOT NULL AND time < ?1",
 		table_name
 	);
 	if has_cursor {
-		sql.push_str(" AND (updated_at > ?2 OR (updated_at = ?2 AND (partition, row) > (?3, ?4)))");
+		sql.push_str(" AND (time > ?2 OR (time = ?2 AND (partition, row) > (?3, ?4)))");
 	}
-	sql.push_str(&format!(" ORDER BY updated_at, partition, row LIMIT {}", limit));
+	sql.push_str(&format!(" ORDER BY time, partition, row LIMIT {}", limit));
 	sql
 }
 pub(crate) fn build_create_current_sql_series(table_name: &str) -> String {
@@ -293,11 +293,11 @@ pub(crate) fn build_create_current_sql_series(table_name: &str) -> String {
 			sequence INTEGER NOT NULL,\
 			version BLOB NOT NULL,\
 			value BLOB,\
-			updated_at INTEGER,\
+			time INTEGER,\
 			PRIMARY KEY (variant_tag, key, sequence)\
 		) WITHOUT ROWID;\
-		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
-			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
+		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (time) \
+			WHERE value IS NOT NULL AND time IS NOT NULL;",
 		table_name
 	)
 }
@@ -311,11 +311,11 @@ pub(crate) fn build_create_current_sql_partitioned_series(table_name: &str) -> S
 			sequence INTEGER NOT NULL,\
 			version BLOB NOT NULL,\
 			value BLOB,\
-			updated_at INTEGER,\
+			time INTEGER,\
 			PRIMARY KEY (partition, variant_tag, key, sequence)\
 		) WITHOUT ROWID;\
-		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (updated_at) \
-			WHERE value IS NOT NULL AND updated_at IS NOT NULL;",
+		CREATE INDEX IF NOT EXISTS \"{0}__expiry\" ON \"{0}\" (time) \
+			WHERE value IS NOT NULL AND time IS NOT NULL;",
 		table_name
 	)
 }

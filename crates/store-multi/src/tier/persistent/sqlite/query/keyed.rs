@@ -45,11 +45,11 @@ fn build_keyed_predicate(columns: &[&str], key_count: usize) -> String {
 
 pub(crate) fn build_upsert_current_sql_keyed(table_name: &str, columns: &[&str]) -> String {
 	format!(
-		"INSERT INTO \"{0}\" ({1}, version, value, updated_at) VALUES {2} \
+		"INSERT INTO \"{0}\" ({1}, version, value, time) VALUES {2} \
 		 ON CONFLICT{3} DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version",
 		table_name,
 		column_list(columns),
@@ -60,11 +60,11 @@ pub(crate) fn build_upsert_current_sql_keyed(table_name: &str, columns: &[&str])
 
 pub(crate) fn build_chunked_upsert_sql_keyed(table_name: &str, columns: &[&str], chunk: usize) -> String {
 	format!(
-		"INSERT INTO \"{0}\" ({1}, version, value, updated_at) VALUES {2} \
+		"INSERT INTO \"{0}\" ({1}, version, value, time) VALUES {2} \
 		 ON CONFLICT{3} DO UPDATE SET \
 		     version = excluded.version, \
 		     value = excluded.value, \
-		     updated_at = excluded.updated_at \
+		     time = excluded.time \
 		 WHERE excluded.version >= \"{0}\".version \
 		 RETURNING {1}",
 		table_name,
@@ -125,17 +125,17 @@ pub(crate) fn build_expired_keys_sql_keyed(
 ) -> String {
 	let list = column_list(columns);
 	let mut sql = format!(
-		"SELECT {1}, updated_at FROM \"{0}\" \
-		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
+		"SELECT {1}, time FROM \"{0}\" \
+		 WHERE value IS NOT NULL AND time IS NOT NULL AND time < ?1",
 		table_name, list
 	);
 	if has_cursor {
 		sql.push_str(&format!(
-			" AND (updated_at > ?2 OR (updated_at = ?2 AND {} > {}))",
+			" AND (time > ?2 OR (time = ?2 AND {} > {}))",
 			column_tuple(columns),
 			placeholder_tuple(columns.len())
 		));
 	}
-	sql.push_str(&format!(" ORDER BY updated_at, {} LIMIT {}", list, limit));
+	sql.push_str(&format!(" ORDER BY time, {} LIMIT {}", list, limit));
 	sql
 }

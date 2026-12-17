@@ -4,9 +4,9 @@
 use reifydb_codec::row::{
 	bytes::{
 		CATALOG_HEADER_SIZE, QUEUE_ATTEMPT_HEADER_SIZE, QUEUE_DEDUPLICATION_HEADER_SIZE, QUEUE_HEADER_SIZE,
-		RINGBUFFER_HEADER_SIZE, SHAPE_HEADER_SIZE, write_timestamps,
+		RINGBUFFER_HEADER_SIZE, SHAPE_HEADER_SIZE, write_storage_time, write_timestamps,
 	},
-	operator::OPERATOR_HEADER_SIZE,
+	operator::{OPERATOR_HEADER_SIZE, write_time},
 	pod::POD_HEADER_SIZE,
 	shape::{RowFamily, RowShape, RowShapeField},
 };
@@ -180,33 +180,49 @@ fn the_nine_header_widths_are_the_widths_every_stored_row_was_written_under() {
 }
 
 #[test]
-fn the_stamped_families_read_updated_at_from_one_shared_offset() {
-	// Queue, attempt and deduplication widen the header after the stamps, so their reads must not shift with it.
+fn the_stamped_families_read_time_from_one_shared_offset() {
+	// Queue, attempt and deduplication widen the header after #time, so their reads must not shift with it.
 	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
 	write_timestamps(&mut row, DateTime::from_millis(11), DateTime::from_millis(22));
+	write_storage_time(&mut row, DateTime::from_millis(33));
 
 	for family in SOURCE_FAMILIES {
-		assert_eq!(family.updated_at(&row), DateTime::from_millis(22), "{family:?} misreads updated_at");
+		assert_eq!(family.time(&row), Some(DateTime::from_millis(33)), "{family:?} misreads #time");
 	}
 }
 
 #[test]
-#[should_panic(expected = "Catalog rows carry no updated_at")]
-fn a_catalog_row_has_no_updated_at_to_read() {
-	// A catalog header is eight fingerprint bytes, so a stamp read there would hand back field data as an instant.
-	RowFamily::Catalog.updated_at(&[0u8; QUEUE_DEDUPLICATION_HEADER_SIZE]);
+fn a_stamped_row_without_its_time_flag_has_no_time() {
+	// Without the flag the slot is unset, so reading it would age a time: none row from the epoch.
+	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	write_timestamps(&mut row, DateTime::from_millis(11), DateTime::from_millis(22));
+
+	for family in SOURCE_FAMILIES {
+		assert_eq!(family.time(&row), None, "{family:?} read a #time the row never had");
+	}
 }
 
 #[test]
-#[should_panic(expected = "Operator rows carry no updated_at")]
-fn an_operator_row_keeps_its_stamps_outside_the_shared_window() {
-	// Operator packs created_at at offset zero, so the shared reader must refuse rather than read the wrong slot.
-	RowFamily::Operator.updated_at(&[0u8; QUEUE_DEDUPLICATION_HEADER_SIZE]);
+fn a_catalog_row_has_no_time_to_read() {
+	// A catalog header is eight fingerprint bytes, so a time read there would hand back field data as an instant.
+	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	write_storage_time(&mut row, DateTime::from_millis(33));
+	assert_eq!(RowFamily::Catalog.time(&row), None);
 }
 
 #[test]
-#[should_panic(expected = "Pod rows carry no updated_at")]
-fn a_pod_row_has_no_updated_at_to_read() {
-	// A pod row is payload from offset zero, so a stamp read would return interned entry bytes as a time.
-	RowFamily::Pod.updated_at(&[0u8; QUEUE_DEDUPLICATION_HEADER_SIZE]);
+fn an_operator_row_reads_time_from_its_own_slot() {
+	// Operator keeps its instant outside the shared window, so the shared slot must never be read for it.
+	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	write_storage_time(&mut row, DateTime::from_millis(33));
+	write_time(&mut row, DateTime::from_millis(44));
+	assert_eq!(RowFamily::Operator.time(&row), Some(DateTime::from_millis(44)));
+}
+
+#[test]
+fn a_pod_row_has_no_time_to_read() {
+	// A pod row is payload from offset zero, so a time read would return interned entry bytes as an instant.
+	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	write_storage_time(&mut row, DateTime::from_millis(33));
+	assert_eq!(RowFamily::Pod.time(&row), None);
 }

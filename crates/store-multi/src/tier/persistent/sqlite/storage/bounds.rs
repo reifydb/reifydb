@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::row::bytes::{SHAPE_HEADER_SIZE, read_updated_at};
+use reifydb_codec::row::bytes::{SHAPE_HEADER_SIZE, read_storage_time};
 use reifydb_core::{
 	interface::store::EntryKind,
 	key::{
@@ -20,7 +20,7 @@ pub(crate) fn expiry_stamp(table: EntryKind, value: Option<&CowVec<u8>>) -> Opti
 		(EntryKind::Source(_, _) | EntryKind::PartitionedSource(_, _), Some(row))
 			if row.len() >= SHAPE_HEADER_SIZE =>
 		{
-			Some(read_updated_at(row))
+			read_storage_time(row)
 		}
 		_ => None,
 	}

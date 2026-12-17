@@ -5,7 +5,7 @@ use std::{collections::HashMap, ops::Bound, ptr::null_mut, slice::from_ref, sync
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
-	row::bytes::SHAPE_HEADER_SIZE,
+	row::bytes::{SHAPE_HEADER_SIZE, write_storage_time, write_timestamps},
 };
 use reifydb_core::{
 	interface::{
@@ -63,8 +63,9 @@ fn row(payload: &[u8]) -> CowVec<u8> {
 }
 
 fn stamped(nanos: u64) -> CowVec<u8> {
+	// Expiry reads #time, so the fixture must stamp that slot and its flag, not updated_at.
 	let mut bytes = vec![0u8; SHAPE_HEADER_SIZE];
-	bytes[16..24].copy_from_slice(&nanos.to_le_bytes());
+	write_storage_time(&mut bytes, DateTime::from_nanos(nanos as i64));
 	CowVec::new(bytes)
 }
 
@@ -394,6 +395,17 @@ fn expired_keys_ignores_entries_whose_rows_carry_no_stamp() {
 		Vec::<u64>::new(),
 		"a non-row entry must never produce expiry candidates, whatever its bytes look like"
 	);
+}
+
+#[test]
+fn a_row_without_its_time_is_never_an_expiry_candidate() {
+	// A time: none row carries stamps but no #time; indexing its updated_at would cut it on the old rule.
+	let (s, _guard) = SqlitePersistentStorage::in_memory();
+	let mut row = vec![0u8; SHAPE_HEADER_SIZE];
+	write_timestamps(&mut row, at(100), at(100));
+	s.set(CommitVersion(1), HashMap::from([(table(), vec![(key(1), Some(CowVec::new(row)))])])).unwrap();
+
+	assert_eq!(expired_at(&s, table(), 1_001), Vec::<u64>::new());
 }
 
 #[test]
@@ -891,7 +903,7 @@ fn a_series_table_whose_layout_the_probe_cannot_place_is_refused_loudly() {
 		let conn = conn_guard.as_ref().expect("write connection is present");
 		conn.execute_batch(&format!(
 			"CREATE TABLE \"{}\" (key INTEGER PRIMARY KEY, version BLOB NOT NULL, value BLOB, \
-			 updated_at INTEGER);",
+			 time INTEGER);",
 			current_table_name(t)
 		))
 		.unwrap();

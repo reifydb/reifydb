@@ -87,7 +87,7 @@ fn cols(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 fn blob_columns() -> Vec<(String, String)> {
-	cols(&[("key", "BLOB"), ("version", "BLOB"), ("value", "BLOB"), ("updated_at", "INTEGER")])
+	cols(&[("key", "BLOB"), ("version", "BLOB"), ("value", "BLOB"), ("time", "INTEGER")])
 }
 
 fn narrow_series_columns() -> Vec<(String, String)> {
@@ -97,7 +97,7 @@ fn narrow_series_columns() -> Vec<(String, String)> {
 		("sequence", "INTEGER"),
 		("version", "BLOB"),
 		("value", "BLOB"),
-		("updated_at", "INTEGER"),
+		("time", "INTEGER"),
 	])
 }
 
@@ -109,7 +109,7 @@ fn narrow_partitioned_series_columns() -> Vec<(String, String)> {
 		("sequence", "INTEGER"),
 		("version", "BLOB"),
 		("value", "BLOB"),
-		("updated_at", "INTEGER"),
+		("time", "INTEGER"),
 	])
 }
 
