@@ -23,7 +23,7 @@ use reifydb_value::{
 
 use crate::{error::FlowSinkError, operator::source::decode_ids, txn::Intern};
 
-pub const KNOWN_IDS_CAP: usize = 4096;
+pub const KNOWN_IDS_CAP: usize = 65_536;
 
 #[derive(Default)]
 pub struct KnownIds {

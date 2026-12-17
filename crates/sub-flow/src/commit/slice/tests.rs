@@ -2024,3 +2024,147 @@ fn a_slice_that_wrote_no_view_reports_no_marker_span() {
 
 	assert!(ages.marker_spans().is_empty(), "a slice without a written view must report no marker span");
 }
+
+mod dictionary_ids {
+	use reifydb_core::interface::catalog::column::view_layout;
+	use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
+	use reifydb_value::value::{
+		dictionary::{DictionaryEntryId, DictionaryId},
+		value_type::interned::TypeRef,
+	};
+
+	use super::*;
+
+	struct Fused {
+		txn: DeferredTransaction,
+		store: Arc<SingleDictionaryStore>,
+		registry: DictionaryAllocatorRegistry,
+		view: View,
+		sol: DictionaryEntryId,
+		_engine: TestEngine,
+	}
+
+	fn fused() -> Fused {
+		let te = TestEngine::new();
+		te.admin("CREATE NAMESPACE test");
+		te.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
+		te.admin("CREATE TABLE test::src { sym: utf8 with { dictionary: test::syms } }");
+		te.admin(
+			"CREATE DEFERRED VIEW test::head { sym: utf8 with { dictionary: test::syms } } AS { FROM test::src }",
+		);
+		let engine = te.inner().clone();
+		let catalog = engine.catalog();
+		let cache = catalog.cache();
+		let namespace =
+			cache.find_namespace_by_name_at("test", CommitVersion(u64::MAX)).expect("namespace test");
+		let dictionary = cache
+			.find_dictionary_by_name_at(namespace.id(), "syms", CommitVersion(u64::MAX))
+			.expect("dictionary test::syms");
+		let view = cache
+			.find_view_by_name_at(namespace.id(), "head", CommitVersion(u64::MAX))
+			.expect("view test::head");
+		let single = engine.begin_admin(IdentityId::system()).unwrap().single.clone();
+		let store = Arc::new(SingleDictionaryStore::new(system_ctx(), single));
+		let registry = DictionaryAllocatorRegistry::new(store.clone());
+		let sol = registry.intern_batch(&dictionary, &[Value::Utf8("sol".to_string())]).unwrap().remove(0).id;
+		let version = engine.current_version().unwrap();
+		let txn = DeferredTransaction::new(DeferredParams {
+			ctx: system_ctx(),
+			version,
+			pending: Pending::new(),
+			query: Some(engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap()),
+			state_query: Some(engine
+				.multi()
+				.begin_query(engine.multi().generate_transaction_id())
+				.unwrap()),
+			catalog: engine.catalog(),
+			interceptors: engine.create_interceptors(),
+			clock: engine.clock().clone(),
+			substrate: FlowSubstrate::with_dictionary(
+				registry.clone(),
+				engine.operator_state(),
+				WriteTracker::detached(),
+			),
+			lookup: None,
+		});
+		Fused {
+			txn,
+			store,
+			registry,
+			view,
+			sol,
+			_engine: te,
+		}
+	}
+
+	fn sym(fused: &Fused, value: Value) -> Diff {
+		let layout = view_layout(&fused.view).unwrap();
+		let mut value = Some(value);
+		let cells = layout
+			.columns()
+			.iter()
+			.map(|column| match column.name == "sym" {
+				true => value.take().expect("one sym column"),
+				false => Value::none_of(column.field_type.value_type.clone()),
+			})
+			.collect();
+		Diff::Insert {
+			post: vec![Row::new(SmallVec::new(), cells)].into(),
+			origin: None,
+		}
+	}
+
+	fn sym_cell(fused: &Fused, diff: &Diff) -> Value {
+		let layout = view_layout(&fused.view).unwrap();
+		let Diff::Insert {
+			post,
+			..
+		} = diff
+		else {
+			panic!("an insert maps to an insert");
+		};
+		let border = rows_layout(&layout, post).unwrap();
+		let slot = border.columns().iter().find(|column| column.name == "sym").expect("a sym column").slot;
+		post[0].value(slot)
+	}
+
+	#[test]
+	fn a_fused_feed_reads_no_dictionary_entry_for_ids_its_head_sink_emitted() {
+		// Ids a head sink emits were checked or interned by that sink, so the feed must not read them back.
+		// Without the skip the feed checks sol again, one storage read once the shared cache is empty.
+		let mut fused = fused();
+		let emitted = sym(&fused, fused.sol.to_value(TypeRef::UTF8));
+		fused.registry.evict(fused.view_dictionary());
+		let layout = view_layout(&fused.view).unwrap();
+		let reads_before = fused.store.read_count();
+
+		let fed = as_dictionary_ids(&mut fused.txn, &fused.view.clone(), &layout, emitted).unwrap();
+
+		assert_eq!(fused.store.read_count() - reads_before, 0, "the feed re-read an id its head sink emitted");
+		assert!(
+			matches!(sym_cell(&fused, &fed), Value::DictionaryId(id, _) if id == fused.sol),
+			"the feed passes the emitted id through"
+		);
+	}
+
+	#[test]
+	fn a_fused_feed_still_turns_a_plain_value_into_its_dictionary_id() {
+		// The skip may only cover cells that are ids already, a plain value must still become its id.
+		let mut fused = fused();
+		let plain = sym(&fused, Value::Utf8("sol".to_string()));
+		let layout = view_layout(&fused.view).unwrap();
+
+		let fed = as_dictionary_ids(&mut fused.txn, &fused.view.clone(), &layout, plain).unwrap();
+
+		assert!(
+			matches!(sym_cell(&fused, &fed), Value::DictionaryId(id, _) if id == fused.sol),
+			"a plain sol must leave the feed as the id of sol"
+		);
+	}
+
+	impl Fused {
+		fn view_dictionary(&self) -> DictionaryId {
+			self.view.columns()[0].dictionary_id.expect("sym is a dictionary column")
+		}
+	}
+}

@@ -274,6 +274,17 @@ fn as_dictionary_ids(
 			.collect::<Result<Vec<RowSlot>, ValueError>>()?;
 		let values: Vec<Vec<Value>> =
 			rows.iter().map(|row| slots.iter().map(|slot| row.value(*slot)).collect()).collect();
+		let ids_already =
+			view.columns().iter().enumerate().filter(|(_, column)| column.dictionary_id.is_some()).all(
+				|(index, _)| {
+					values.iter().all(|row| {
+						matches!(row[index], Value::DictionaryId(..) | Value::None { .. })
+					})
+				},
+			);
+		if ids_already {
+			return Ok(rows.to_vec());
+		}
 		let Some(encoded) =
 			dictionary_lookup_view_columns(txn, view.columns(), &values, &mut KnownIds::default())?
 		else {
