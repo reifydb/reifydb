@@ -134,7 +134,7 @@ impl MetricsSubsystemFactory {
 			interval,
 			snapshot_interval,
 		);
-		Ok(spawner.spawn_coordination("metrics-sampler", actor))
+		Ok(spawner.spawn_maintenance("metrics-sampler", actor))
 	}
 
 	#[inline]
@@ -155,7 +155,7 @@ impl MetricsSubsystemFactory {
 			.with_config(Arc::new(engine.catalog()) as Arc<dyn GetConfig>)
 			.with_epoch_gauge(epoch_gauge);
 
-		let handle = spawner.spawn_coordination("metrics-flush", actor);
+		let handle = spawner.spawn_maintenance("metrics-flush", actor);
 		ioc.register_service(handle.actor_ref().clone());
 		Self::register_listeners(&event_bus, handle.actor_ref().clone());
 

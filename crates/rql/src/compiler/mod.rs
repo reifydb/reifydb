@@ -174,7 +174,7 @@ impl Compiler {
 
 		let plans = self.batch_compile_statements(&bump, tx, statements)?;
 		let arc_plans = Arc::new(plans);
-		if !has_ddl {
+		if !has_ddl && query.len() <= CompileCapacity::MAX_CACHED_QUERY_BYTES {
 			self.remember(&*tx, fingerprint, &arc_plans);
 		}
 		Ok(CompilationResult::Ready(arc_plans))
@@ -294,7 +294,7 @@ impl Compiler {
 		}
 
 		let plans = Arc::new(plans);
-		if cacheable && !has_ddl {
+		if cacheable && !has_ddl && query.len() <= CompileCapacity::MAX_CACHED_QUERY_BYTES {
 			self.remember(&*tx, fingerprint, &plans);
 		}
 		Ok(CompilationResult::Ready(plans))
