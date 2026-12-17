@@ -24,7 +24,7 @@ use reifydb_store_column::{
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_test_harness::{
 	block_encoding::{DELTA, DeltaEncoding},
-	engine::create_test_admin_transaction,
+	engine::{TestAdminTransaction, create_test_admin_transaction},
 };
 use reifydb_transaction::{interceptor::factory::InterceptorFactory, transaction::Transaction};
 use reifydb_value::{
@@ -60,7 +60,7 @@ fn literal(key: u64) -> String {
 	format!("@2026-01-01T00:{:02}:{:02}Z", key / 60, key % 60)
 }
 
-pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore) {
+pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore, TestAdminTransaction) {
 	// Every txn must share one store, so the seed txn only lends its store handles.
 	let store = ColumnStore::memory().unwrap();
 	let mut seed = create_test_admin_transaction();
@@ -102,7 +102,7 @@ pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore) {
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	engine.catalog().set_config(&mut admin, ConfigKey::QueryRowBatchSize, Value::Uint16(3)).unwrap();
 	admin.commit().unwrap();
-	(engine, store)
+	(engine, store, seed)
 }
 
 fn series(engine: &StandardEngine) -> Series {
@@ -229,13 +229,13 @@ fn insert(engine: &StandardEngine, keys: impl Iterator<Item = u64>, value: impl 
 	assert!(result.is_ok(), "insert failed: {:?}", result.error);
 }
 
-fn sealed_chain(encoding: Option<&str>) -> StandardEngine {
-	let (engine, store) = chain(encoding);
+fn sealed_chain(encoding: Option<&str>) -> (StandardEngine, TestAdminTransaction) {
+	let (engine, store, seed) = chain(encoding);
 	for keys in BLOCKS {
 		seal_chain(&engine, &store, keys);
 	}
 	insert(&engine, LIVE, |key| key as i64 * 10);
-	engine
+	(engine, seed)
 }
 
 pub(crate) type ChainRow = (u64, DateTime, i64);
@@ -288,7 +288,7 @@ fn oracle(engine: &StandardEngine, keep: impl Fn(&ChainRow) -> bool) -> Vec<Chai
 #[test]
 fn a_block_time_filter_opens_only_the_block_its_window_overlaps_and_keeps_every_row() {
 	// A time window inside one sealed block must leave the other blocks unread and return the unpruned rows.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let rql =
 		format!("FROM ns::chain FILTER {{ block_time >= {} and block_time < {} }}", literal(113), literal(116));
 	let pruned = scan(&engine, &rql);
@@ -300,7 +300,7 @@ fn a_block_time_filter_opens_only_the_block_its_window_overlaps_and_keeps_every_
 #[test]
 fn a_block_number_filter_skips_blocks_and_the_chunks_below_the_bound() {
 	// Chunks below 115 inside the kept block must stay unread, while every matching row still comes back.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let pruned = scan(&engine, "FROM ns::chain FILTER { block_number >= 115 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(key, _, _)| *key >= 115));
 	assert_eq!(pruned.blocks.len(), 2, "the block below 110 must not be read");
@@ -312,7 +312,7 @@ fn a_block_number_filter_skips_blocks_and_the_chunks_below_the_bound() {
 #[test]
 fn a_value_filter_prunes_blocks_and_chunks_through_the_catalog_and_header_stats() {
 	// A filter on a plain data column must prune like the key does and return exactly the unpruned rows.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let pruned = scan(&engine, "FROM ns::chain FILTER { value > 1145 and value <= 1250 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(_, _, value)| *value > 1145 && *value <= 1250));
 	assert_eq!(pruned.blocks.len(), 2, "the block with values 1000..1090 must not be read");
@@ -322,7 +322,7 @@ fn a_value_filter_prunes_blocks_and_chunks_through_the_catalog_and_header_stats(
 #[test]
 fn a_filter_that_excludes_every_sealed_row_still_returns_the_live_rows() {
 	// Live rows have no stats and must never be pruned.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let pruned = scan(&engine, "FROM ns::chain FILTER { value >= 1300 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(_, _, value)| *value >= 1300));
 	assert_eq!(pruned.rows.len(), LIVE.count());
@@ -332,7 +332,7 @@ fn a_filter_that_excludes_every_sealed_row_still_returns_the_live_rows() {
 #[test]
 fn an_unfiltered_scan_and_an_unprunable_filter_read_every_chunk() {
 	// A filter whose bounds exclude nothing must read exactly what the plain scan reads.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let plain = scan(&engine, "FROM ns::chain");
 	let unprunable = scan(&engine, "FROM ns::chain FILTER { value >= 0 }");
 	assert_eq!(unprunable.rows, plain.rows);
@@ -343,7 +343,7 @@ fn an_unfiltered_scan_and_an_unprunable_filter_read_every_chunk() {
 #[test]
 fn a_parameter_bound_prunes_like_the_constant() {
 	// A parameter resolved at run time must prune the same blocks a literal does and keep every row.
-	let engine = sealed_chain(None);
+	let (engine, _seed) = sealed_chain(None);
 	let mut run = engine.begin_query_run(
 		IdentityId::root(),
 		"FROM ns::chain FILTER { value >= $1 }",
@@ -362,7 +362,7 @@ fn a_parameter_bound_prunes_like_the_constant() {
 #[test]
 fn a_delta_encoded_block_prunes_key_chunks_and_decodes_from_the_block_start() {
 	// Delta needs every earlier row, so a pruned window must still decode its first kept row exactly.
-	let engine = sealed_chain(Some(DELTA));
+	let (engine, _seed) = sealed_chain(Some(DELTA));
 	let pruned = scan(&engine, "FROM ns::chain FILTER { block_number <= 114 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(key, _, _)| *key <= 114));
 	let whole_blocks = scan(&engine, "FROM ns::chain FILTER { block_number <= 119 }");
@@ -375,7 +375,7 @@ fn a_delta_encoded_block_prunes_key_chunks_and_decodes_from_the_block_start() {
 #[test]
 fn a_lookback_encoded_block_prunes_key_chunks_and_keeps_the_row_before_each_window() {
 	// A kept range starting mid-block needs one stored row before it, otherwise its first value decodes wrong.
-	let engine = sealed_chain(Some(PAIR));
+	let (engine, _seed) = sealed_chain(Some(PAIR));
 	let pruned = scan(&engine, "FROM ns::chain FILTER { block_number <= 114 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(key, _, _)| *key <= 114));
 	let whole_blocks = scan(&engine, "FROM ns::chain FILTER { block_number <= 119 }");
@@ -385,7 +385,7 @@ fn a_lookback_encoded_block_prunes_key_chunks_and_keeps_the_row_before_each_wind
 #[test]
 fn an_encoded_column_stored_under_its_own_name_is_never_pruned_by_its_stored_chunks() {
 	// The stored chunks hold encoded numbers, so pruning a user filter by them would drop matching rows.
-	let engine = sealed_chain(Some(PAIR));
+	let (engine, _seed) = sealed_chain(Some(PAIR));
 	let pruned = scan(&engine, "FROM ns::chain FILTER { value >= 1135 and value < 1170 }");
 	assert_eq!(pruned.rows, oracle(&engine, |(_, _, value)| *value >= 1135 && *value < 1170));
 	assert_eq!(pruned.blocks.len(), 1, "the catalog stats of the user values still prune whole blocks");
@@ -394,7 +394,7 @@ fn an_encoded_column_stored_under_its_own_name_is_never_pruned_by_its_stored_chu
 #[test]
 fn a_key_in_a_pruned_sealed_block_and_in_the_live_tier_resolves_to_the_live_row() {
 	// Pruning the sealed block must not hide the live row of the same key, nor bring back the sealed one.
-	let (engine, store) = chain(None);
+	let (engine, store, _seed) = chain(None);
 	seal_chain(&engine, &store, (110, 120));
 	insert(&engine, [115].into_iter(), |_| 9_999);
 	let pruned = scan(&engine, "FROM ns::chain FILTER { block_number == 115 and value == 9999 }");

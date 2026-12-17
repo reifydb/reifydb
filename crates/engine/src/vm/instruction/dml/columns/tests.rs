@@ -30,8 +30,8 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{nodes::InlineDataNode, query::QueryPlan};
-use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
@@ -69,7 +69,7 @@ use crate::{
 
 struct Fixture {
 	services: Arc<Services>,
-	txn: AdminTransaction,
+	txn: TestAdminTransaction,
 	table: Table,
 	shape: RowShape,
 	context: QueryContext,

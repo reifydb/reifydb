@@ -35,7 +35,7 @@ fn block_on_within<F: Future>(future: F, limit: Duration) -> F::Output {
 #[test]
 fn a_sealed_scan_through_the_async_session_reads_every_chunk_on_the_pool_and_matches_the_sync_rows() {
 	// A read on the polling thread would stall its executor, and a lost or extra read would change rows or count.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let mut requested = 0;
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
@@ -57,7 +57,7 @@ fn a_sealed_scan_through_the_async_session_reads_every_chunk_on_the_pool_and_mat
 #[test]
 fn a_read_error_on_the_pool_becomes_the_async_query_error() {
 	// A pool read error dropped on its way back would return a scan with rows silently missing.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let _fail = fail_pool_reads();
 	let session = AsyncSession::trusted(engine, IdentityId::root());
 	let result = block_on_within(session.query(SCAN, Params::None), Duration::from_secs(30));
@@ -68,7 +68,7 @@ fn a_read_error_on_the_pool_becomes_the_async_query_error() {
 #[test]
 fn dropping_an_async_query_parked_on_pool_reads_leaves_the_pool_and_engine_serving() {
 	// A pool job that panicked on the gone receiver would kill a task thread and hang every later async read.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let session = AsyncSession::trusted(engine.clone(), IdentityId::root());
 	let mut cx = Context::from_waker(Waker::noop());
@@ -88,7 +88,7 @@ fn dropping_an_async_query_parked_on_pool_reads_leaves_the_pool_and_engine_servi
 fn an_async_sealed_scan_future_is_send() {
 	// Holding the pool reads across an await must not make the query future unspawnable on a threaded executor.
 	fn assert_send<T: Send>(_: &T) {}
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let session = AsyncSession::trusted(engine, IdentityId::root());
 	let future = session.query(SCAN, Params::None);
 	assert_send(&future);

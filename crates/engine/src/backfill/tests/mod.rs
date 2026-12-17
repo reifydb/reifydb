@@ -29,7 +29,7 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
@@ -83,21 +83,24 @@ struct Db {
 	single: SingleTransaction,
 	event_bus: EventBus,
 	allocators: DictionaryAllocatorRegistry,
+	_seed: Arc<TestAdminTransaction>,
 }
 
 impl Db {
 	fn new() -> Self {
 		// Every txn of a test must share one store; the seed txn only lends its store handles.
 		let mut seed = create_test_admin_transaction();
-		let db = Self {
-			executor: Executor::testing(),
-			multi: seed.multi.clone(),
-			single: seed.single.clone(),
-			event_bus: seed.event_bus.clone(),
-			allocators: seed.dictionary_allocators().unwrap(),
-		};
+		let (multi, single, event_bus) = (seed.multi.clone(), seed.single.clone(), seed.event_bus.clone());
+		let allocators = seed.dictionary_allocators().unwrap();
 		seed.rollback().unwrap();
-		db
+		Self {
+			executor: Executor::testing(),
+			multi,
+			single,
+			event_bus,
+			allocators,
+			_seed: Arc::new(seed),
+		}
 	}
 
 	fn interceptors(&self) -> Interceptors {

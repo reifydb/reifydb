@@ -41,7 +41,7 @@ use reifydb_store_column::{
 	store::ColumnStore,
 };
 use reifydb_store_operator::store::OperatorStore;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{interceptor::factory::InterceptorFactory, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
@@ -80,7 +80,7 @@ const BLOCKS: [(u64, u64); 2] = [(1, 11), (11, 21)];
 const LIVE: [u64; 4] = [21, 22, 23, 24];
 const SCAN: &str = "FROM ns::s";
 
-fn engine(store: ColumnStore) -> StandardEngine {
+fn engine(store: ColumnStore) -> (StandardEngine, TestAdminTransaction) {
 	// Every txn must share one store, so the seed txn only lends its store handles.
 	let mut seed = create_test_admin_transaction();
 	let (multi, single, event_bus) = (seed.multi.clone(), seed.single.clone(), seed.event_bus.clone());
@@ -109,7 +109,7 @@ fn engine(store: ColumnStore) -> StandardEngine {
 		Params::None,
 	);
 	assert!(setup.is_ok(), "setup failed: {:?}", setup.error);
-	engine
+	(engine, seed)
 }
 
 fn resolved(engine: &StandardEngine, tx: &mut Transaction<'_>) -> ResolvedSeries {
@@ -175,9 +175,9 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 	admin.commit().unwrap();
 }
 
-fn tiered() -> StandardEngine {
+fn tiered() -> (StandardEngine, TestAdminTransaction) {
 	let store = ColumnStore::memory().unwrap();
-	let engine = engine(store.clone());
+	let (engine, seed) = engine(store.clone());
 	let mut query = engine.begin_query(IdentityId::root()).unwrap();
 	let series = resolved(&engine, &mut Transaction::Query(&mut query)).def().clone();
 	for keys in BLOCKS {
@@ -187,7 +187,7 @@ fn tiered() -> StandardEngine {
 	let insert =
 		engine.command_as(IdentityId::root(), &format!("INSERT ns::s [{}]", live.join(", ")), Params::None);
 	assert!(insert.is_ok(), "insert failed: {:?}", insert.error);
-	engine
+	(engine, seed)
 }
 
 fn scan(engine: &StandardEngine, oldest_first: bool) -> (Vec<Vec<Value>>, u64) {
@@ -232,7 +232,7 @@ fn keys(rows: &[Vec<Value>]) -> Vec<Value> {
 }
 
 fn assert_paused_reads_resume(oldest_first: bool) {
-	let engine = tiered();
+	let (engine, _seed) = tiered();
 	let (plain, plain_pending) = scan(&engine, oldest_first);
 	assert_eq!(plain_pending, 0, "a scan without the seam must never pause");
 	let mut want: Vec<Value> = (BLOCKS[0].0..=LIVE[LIVE.len() - 1]).map(Value::Uint64).collect();
@@ -260,14 +260,14 @@ fn an_oldest_first_tiered_scan_paused_at_every_chunk_read_matches_the_unpaused_s
 	assert_paused_reads_resume(true);
 }
 
-fn batched() -> (StandardEngine, Arc<ColumnStore>) {
+fn batched() -> (StandardEngine, Arc<ColumnStore>, TestAdminTransaction) {
 	// A batch of three splits each sealed block into several windows, so per-window pauses are countable.
-	let engine = tiered();
+	let (engine, seed) = tiered();
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	engine.catalog().set_config(&mut admin, ConfigKey::QueryRowBatchSize, Value::Uint16(BATCH as u16)).unwrap();
 	admin.commit().unwrap();
 	let store = engine.services().ioc.try_resolve::<Arc<ColumnStore>>().expect("column store");
-	(engine, store)
+	(engine, store, seed)
 }
 
 fn windows() -> usize {

@@ -181,7 +181,7 @@ macro_rules! impl_generator {
 					let count = ($start as u128).saturating_add(iterations as u128) as $prim;
 					for expected in $start..count {
 						let got = $generator::next_run(
-							&mut txn,
+							&mut *txn,
 							&seq_key("sequence"),
 							NonZeroU64::MIN,
 						)
@@ -209,8 +209,9 @@ macro_rules! impl_generator {
 					})
 					.unwrap();
 
-					let err = $generator::next_run(&mut txn, &seq_key("sequence"), NonZeroU64::MIN)
-						.unwrap_err();
+					let err =
+						$generator::next_run(&mut *txn, &seq_key("sequence"), NonZeroU64::MIN)
+							.unwrap_err();
 					assert_eq!(
 						err.diagnostic(),
 						CoreError::SequenceExhausted {
@@ -251,7 +252,7 @@ macro_rules! impl_generator {
 							.saturating_add((batch_size_1 as u128) * ((i as u128) + 1))
 							.saturating_sub(1) as $prim;
 						let got = $generator::next_run(
-							&mut txn,
+							&mut *txn,
 							&seq_key("sequence_by_5000"),
 							NonZeroU64::new(batch_size_1 as u64).unwrap(),
 						)
@@ -282,7 +283,7 @@ macro_rules! impl_generator {
 							.saturating_add((batch_size_2 as u128) * ((i as u128) + 1))
 							.saturating_sub(1) as $prim;
 						let got = $generator::next_run(
-							&mut txn,
+							&mut *txn,
 							&seq_key("sequence_by_10000"),
 							NonZeroU64::new(batch_size_2 as u64).unwrap(),
 						)
@@ -313,13 +314,14 @@ macro_rules! impl_generator {
 					})
 					.unwrap();
 
-					let result = $generator::next_run(&mut txn, &seq_key("sequence"), batch_size)
+					let result = $generator::next_run(&mut *txn, &seq_key("sequence"), batch_size)
 						.unwrap();
 					// Narrow types may not reach MAX in one batch, so only monotonicity holds here.
 					assert!(*result.end() > initial_val);
 
 					loop {
-						match $generator::next_run(&mut txn, &seq_key("sequence"), batch_size) {
+						match $generator::next_run(&mut *txn, &seq_key("sequence"), batch_size)
+						{
 							Ok(run) => {
 								if *run.end() == $max {
 									break;
@@ -329,7 +331,7 @@ macro_rules! impl_generator {
 						}
 					}
 
-					let err = $generator::next_run(&mut txn, &seq_key("sequence"), batch_size)
+					let err = $generator::next_run(&mut *txn, &seq_key("sequence"), batch_size)
 						.unwrap_err();
 					assert_eq!(
 						err.diagnostic(),
@@ -351,7 +353,7 @@ macro_rules! impl_generator {
 					})
 					.unwrap();
 
-					let err = $generator::next_run(&mut txn, &key, NonZeroU64::new(5).unwrap())
+					let err = $generator::next_run(&mut *txn, &key, NonZeroU64::new(5).unwrap())
 						.unwrap_err();
 					assert_eq!(
 						err.diagnostic(),
@@ -361,7 +363,7 @@ macro_rules! impl_generator {
 						.into_diagnostic()
 					);
 					assert_eq!(
-						$generator::next_run(&mut txn, &key, NonZeroU64::new(2).unwrap())
+						$generator::next_run(&mut *txn, &key, NonZeroU64::new(2).unwrap())
 							.unwrap(),
 						($max - 1)..=$max
 					);

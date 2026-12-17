@@ -172,7 +172,7 @@ fn find_in(multi: &MultiTransaction, single: &SingleTransaction, value: &str) ->
 
 #[test]
 fn backfill_links_a_token_stored_without_its_value_row() {
-	let (multi, single, eventbus, runtime) = create_test_transactions();
+	let (multi, single, eventbus, runtime, _scope) = create_test_transactions();
 	let mut admin = admin_of(&multi, &single, &eventbus);
 	let stored = CatalogStore::create_token(&mut admin, "rptr_old", IdentityId::root(), None, DateTime::default())
 		.unwrap();
@@ -187,7 +187,7 @@ fn backfill_links_a_token_stored_without_its_value_row() {
 
 #[test]
 fn backfill_commits_nothing_when_every_token_is_linked() {
-	let (multi, single, eventbus, runtime) = create_test_transactions();
+	let (multi, single, eventbus, runtime, _scope) = create_test_transactions();
 	let mut admin = admin_of(&multi, &single, &eventbus);
 	CatalogStore::create_token(&mut admin, "rptr_new", IdentityId::root(), None, DateTime::default()).unwrap();
 	admin.commit().unwrap();

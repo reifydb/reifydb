@@ -6,7 +6,11 @@ use std::thread::sleep;
 #[cfg(not(reifydb_dst))]
 #[allow(clippy::disallowed_types)]
 use std::time::Duration as StdDuration;
-use std::{ops::Deref, sync::Arc, thread};
+use std::{
+	ops::{Deref, DerefMut},
+	sync::Arc,
+	thread,
+};
 
 use reifydb_catalog::{
 	cache::CatalogCache,
@@ -265,7 +269,34 @@ pub struct TestEngineBuilder {
 	github_client_secret: Option<String>,
 }
 
-pub fn create_test_admin_transaction() -> AdminTransaction {
+pub struct TestAdminTransaction {
+	txn: AdminTransaction,
+	_scope: ScopeShutdown,
+}
+
+pub struct ScopeShutdown(ActorSystem);
+
+impl Drop for ScopeShutdown {
+	fn drop(&mut self) {
+		self.0.shutdown();
+	}
+}
+
+impl Deref for TestAdminTransaction {
+	type Target = AdminTransaction;
+
+	fn deref(&self) -> &AdminTransaction {
+		&self.txn
+	}
+}
+
+impl DerefMut for TestAdminTransaction {
+	fn deref_mut(&mut self) -> &mut AdminTransaction {
+		&mut self.txn
+	}
+}
+
+pub fn create_test_admin_transaction() -> TestAdminTransaction {
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
@@ -308,10 +339,13 @@ pub fn create_test_admin_transaction() -> AdminTransaction {
 		Arc::new(TransactionContext::system(runtime)),
 	);
 	txn.set_dictionary_allocators(dictionary_allocators);
-	txn
+	TestAdminTransaction {
+		txn,
+		_scope: ScopeShutdown(actor_system),
+	}
 }
 
-pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, EventBus, RuntimeContext) {
+pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, EventBus, RuntimeContext, ScopeShutdown) {
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
@@ -339,10 +373,10 @@ pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, Event
 	)
 	.unwrap();
 	let runtime = multi.runtime_context();
-	(multi, single, event_bus, runtime)
+	(multi, single, event_bus, runtime, ScopeShutdown(actor_system))
 }
 
-pub fn create_test_admin_transaction_with_internal_shape() -> AdminTransaction {
+pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransaction {
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
@@ -432,5 +466,8 @@ pub fn create_test_admin_transaction_with_internal_shape() -> AdminTransaction {
 	)
 	.unwrap();
 
-	result
+	TestAdminTransaction {
+		txn: result,
+		_scope: ScopeShutdown(actor_system),
+	}
 }

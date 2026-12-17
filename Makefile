@@ -94,6 +94,7 @@ help:
 	@printf "  %-25s %s\n" "test-reference-dev" "Run fast reference conformance tests"
 	@printf "  %-25s %s\n" "test-pkg-rust" "Run test packages (rust)"
 	@printf "  %-25s %s\n" "test-pkg-typescript" "Run test packages (typescript)"
+	@printf "  %-25s %s\n" "test-wasm-node" "Run reifydb-webassembly tests in Node.js (requires wasm-pack)"
 	@printf "  %-25s %s\n" "test-projects" "Run 'make test' in every pkg/projects/* directory"
 	@printf "  %-25s %s\n" "test-examples" "Build and run all examples"
 	@printf "  %-25s %s\n" "test-external" "Run external SLT regression tests"
@@ -335,6 +336,7 @@ include mk/test-reference.mk
 include mk/test-external.mk
 include mk/test-pkg-rust.mk
 include mk/test-pkg-typescript.mk
+include mk/test-wasm.mk
 include mk/test-projects.mk
 include mk/test-examples.mk
 include mk/test-workspace-chaos.mk

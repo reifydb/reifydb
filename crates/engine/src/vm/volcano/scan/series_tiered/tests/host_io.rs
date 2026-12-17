@@ -32,7 +32,7 @@ fn host_read(store: &ColumnStore, request: &IoRequest) -> ByteBuffer {
 #[test]
 fn a_sealed_scan_through_the_sync_driver_pauses_once_per_window_and_matches_the_inline_rows() {
 	// A driver read that lost a window, or a window that paused per chunk or never, would change rows or the count.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let (result, waits) = drive(&mut run, |run, _| run.read_requests());
@@ -45,7 +45,7 @@ fn a_sealed_scan_through_the_sync_driver_pauses_once_per_window_and_matches_the_
 #[test]
 fn a_sealed_scan_through_the_async_session_serves_every_window_and_matches_the_inline_rows() {
 	// An async driver that yielded without serving the requests would spin forever or lose the window.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let (result, _) = block_on(AsyncSession::trusted(engine, IdentityId::root()).query(SCAN, Params::None));
 	assert_eq!(user_rows(&result), want, "the async session lost, repeated or reordered rows");
@@ -54,7 +54,7 @@ fn a_sealed_scan_through_the_async_session_serves_every_window_and_matches_the_i
 #[test]
 fn an_expert_host_completing_its_own_misaligned_reads_in_reverse_order_gets_the_inline_rows() {
 	// Completions keyed by wait id must not depend on order, and host bytes must be realigned before decode.
-	let (engine, store) = batched();
+	let (engine, store, _seed) = batched();
 	let want = inline(&engine);
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let (result, waits) = drive(&mut run, |run, requests| {
@@ -69,7 +69,7 @@ fn an_expert_host_completing_its_own_misaligned_reads_in_reverse_order_gets_the_
 #[test]
 fn a_read_error_completed_by_the_host_becomes_the_query_error() {
 	// A failed chunk read swallowed at resume would return a scan with rows silently missing.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let (result, waits) = drive(&mut run, |run, requests| {
 		for (index, (id, request)) in requests.into_iter().enumerate() {
@@ -92,7 +92,7 @@ fn a_read_error_completed_by_the_host_becomes_the_query_error() {
 #[test]
 fn a_wait_left_incomplete_pauses_again_with_the_same_requests_and_loses_no_rows() {
 	// A re-step that dropped, reissued or duplicated an outstanding read would spin or change the rows.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let first = loop {
@@ -119,7 +119,7 @@ fn a_wait_left_incomplete_pauses_again_with_the_same_requests_and_loses_no_rows(
 #[test]
 fn a_sealed_scan_outside_a_query_run_reads_inline_and_never_pauses() {
 	// Executor rql has no driver, so a deferred read there would panic on the unexpected pause.
-	let (engine, _) = batched();
+	let (engine, _, _seed) = batched();
 	let want = inline(&engine);
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let (result, _) = drive(&mut run, |run, _| run.read_requests());
@@ -132,7 +132,7 @@ fn a_sealed_scan_outside_a_query_run_reads_inline_and_never_pauses() {
 #[test]
 fn a_misaligned_host_completion_is_realigned_to_the_block_alignment_before_decode() {
 	// Decoding host bytes at a misaligned address is unsound for typed buffers, so the slot must realign them.
-	let (engine, store) = batched();
+	let (engine, store, _seed) = batched();
 	let mut run = engine.begin_query_run(IdentityId::root(), SCAN, Params::None);
 	let (_, request) = loop {
 		let requests = next_wait(&mut run).expect("a sealed scan must pause");

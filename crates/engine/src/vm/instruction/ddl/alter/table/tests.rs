@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_testing_flow::rows::row_values;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
 
 use crate::vm::executor::Executor;
 
-fn setup() -> (Executor, AdminTransaction) {
+fn setup() -> (Executor, TestAdminTransaction) {
 	let instance = Executor::testing();
 	let mut txn = create_test_admin_transaction();
 

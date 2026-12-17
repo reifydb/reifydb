@@ -14,8 +14,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_value::{fragment::Fragment, util::hash::xxh3_128};
 
 use super::*;
@@ -42,7 +41,7 @@ fn chosen(keys: &[PartitionKey], values: Vec<(&str, Value)>) -> ScanPartitions {
 	choose_partition(keys, &Catalog::testing(), &mut Transaction::Admin(&mut admin), &symbols(values)).unwrap()
 }
 
-fn dictionary_fixture() -> (Catalog, AdminTransaction, Dictionary) {
+fn dictionary_fixture() -> (Catalog, TestAdminTransaction, Dictionary) {
 	let catalog = Catalog::testing();
 	let mut admin = create_test_admin_transaction();
 	let namespace = catalog

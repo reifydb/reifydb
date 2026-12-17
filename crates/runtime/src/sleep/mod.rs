@@ -97,8 +97,22 @@ impl Sleeper for SchedulerSleeper {
 	}
 }
 
-#[cfg(all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst)))]
+#[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
 pub struct TimerSleeper;
+
+#[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
+pub struct TimerSleeper {
+	clock: Clock,
+}
+
+#[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
+impl TimerSleeper {
+	pub fn new(clock: Clock) -> Self {
+		Self {
+			clock,
+		}
+	}
+}
 
 #[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
 impl Sleeper for TimerSleeper {
@@ -115,7 +129,7 @@ impl Sleeper for TimerSleeper {
 	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
 		let fire = Fire(wakeup.clone());
-		schedule_once(duration, move || fire.fire());
+		schedule_once(&self.clock, duration, move || fire.fire());
 		Ok(Box::pin(TimerSleep(wakeup)))
 	}
 }

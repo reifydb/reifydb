@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_store_column::{block::CHUNK_ROWS, device::BlockFileKey, native::column_values, store::ColumnStore};
-use reifydb_test_harness::block_encoding::DELTA;
+use reifydb_test_harness::{block_encoding::DELTA, engine::TestAdminTransaction};
 use reifydb_value::{
 	params::Params,
 	value::{
@@ -33,9 +33,9 @@ const QUERY_BYTES: u64 = 64 << 20;
 const CHUNK_START: u64 = ROWS - 1 - CHUNK_ROWS as u64;
 const MIDDLE: (u64, u64) = (ROWS - 2 * CHUNK_ROWS as u64, CHUNK_START);
 
-fn sealed(encoding: Option<&str>) -> (StandardEngine, ColumnStore, BlockFileKey) {
+fn sealed(encoding: Option<&str>) -> (StandardEngine, ColumnStore, BlockFileKey, TestAdminTransaction) {
 	// The block must go through the seal's encoder, otherwise its chunks and anchors are not the production ones.
-	let (engine, store) = chain(encoding);
+	let (engine, store, seed) = chain(encoding);
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	engine.catalog().set_config(&mut admin, ConfigKey::QueryRowBatchSize, Value::Uint16(1_000)).unwrap();
 	engine.catalog().set_config(&mut admin, ConfigKey::QueryBytes, Value::Uint64(QUERY_BYTES)).unwrap();
@@ -47,7 +47,7 @@ fn sealed(encoding: Option<&str>) -> (StandardEngine, ColumnStore, BlockFileKey)
 				.unwrap()
 		}
 	});
-	(engine, store, key)
+	(engine, store, key, seed)
 }
 
 fn expected(low: u64, high: u64) -> Vec<ChainRow> {
@@ -73,7 +73,7 @@ fn chunks_read(engine: &StandardEngine, rql: &str) -> BTreeSet<(usize, usize)> {
 fn a_filter_keeping_the_middle_chunk_reads_only_that_chunk_of_each_column_and_the_unpruned_rows() {
 	// A lookback must never cross the chunk start, otherwise the scan reads a neighbour chunk.
 	for encoding in [None, Some(DELTA), Some(PAIR)] {
-		let (engine, _, _) = sealed(encoding);
+		let (engine, _, _, _seed) = sealed(encoding);
 		assert_eq!(
 			scan(&engine, "FROM ns::chain").rows,
 			expected(0, ROWS - 1),
@@ -101,7 +101,7 @@ fn windows_at_just_after_and_across_a_chunk_start_decode_the_written_values() {
 		(CHUNK_START - 1_500, CHUNK_START + 1_500),
 	];
 	for encoding in [Some(DELTA), Some(PAIR)] {
-		let (engine, _, _) = sealed(encoding);
+		let (engine, _, _, _seed) = sealed(encoding);
 		for (low, high) in windows {
 			assert_eq!(
 				scan(&engine, &between(low, high)).rows,
@@ -116,7 +116,7 @@ fn windows_at_just_after_and_across_a_chunk_start_decode_the_written_values() {
 fn every_chunk_of_an_encoded_block_decodes_from_its_own_bytes_alone() {
 	// A chunk must decode from its own bytes, otherwise a pruned neighbour leaves it unreadable.
 	for encoding in [DELTA, PAIR] {
-		let (engine, store, key) = sealed(Some(encoding));
+		let (engine, store, key, _seed) = sealed(Some(encoding));
 		let handle = store.open(&key).unwrap().expect("sealed block");
 		let decoder = BlockDecoder::new(engine.services().block_encodings.clone());
 		let stats = handle.find_chunk_stats("block_number").unwrap();

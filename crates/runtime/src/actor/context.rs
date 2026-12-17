@@ -149,7 +149,14 @@ impl<M: Send + 'static> Context<M> {
 		factory: F,
 	) -> TimerHandle {
 		let delay = delay.into().to_std();
-		schedule_once_fn(self.self_ref.clone(), delay, factory)
+		#[cfg(reifydb_target = "wasi")]
+		{
+			schedule_once_fn(self.system.clock(), self.self_ref.clone(), delay, factory)
+		}
+		#[cfg(reifydb_target = "wasm")]
+		{
+			schedule_once_fn(self.self_ref.clone(), delay, factory)
+		}
 	}
 
 	#[cfg(reifydb_dst)]
@@ -209,7 +216,14 @@ impl<M: Send + Sync + Clone + 'static> Context<M> {
 	#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 	pub fn schedule_repeat(&self, interval: impl Into<Duration>, msg: M) -> TimerHandle {
 		let interval = interval.into().to_std();
-		schedule_repeat(self.self_ref.clone(), interval, msg)
+		#[cfg(reifydb_target = "wasi")]
+		{
+			schedule_repeat(self.system.clock(), self.self_ref.clone(), interval, msg)
+		}
+		#[cfg(reifydb_target = "wasm")]
+		{
+			schedule_repeat(self.self_ref.clone(), interval, msg)
+		}
 	}
 
 	#[cfg(reifydb_dst)]
@@ -257,7 +271,14 @@ impl<M: Send + 'static> Context<M> {
 		factory: F,
 	) -> TimerHandle {
 		let interval = interval.into().to_std();
-		schedule_repeat_fn(self.self_ref.clone(), interval, factory)
+		#[cfg(reifydb_target = "wasi")]
+		{
+			schedule_repeat_fn(self.system.clock(), self.self_ref.clone(), interval, factory)
+		}
+		#[cfg(reifydb_target = "wasm")]
+		{
+			schedule_repeat_fn(self.self_ref.clone(), interval, factory)
+		}
 	}
 
 	#[cfg(reifydb_dst)]
@@ -295,7 +316,15 @@ impl<M: Send + 'static> Context<M> {
 			self.accepted_timer(scheduled)
 		}
 
-		#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
+		#[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
+		{
+			schedule_repeat_fn(self.system.clock(), actor_ref, interval, move || {
+				let now = clock.now().to_nanos();
+				factory(now)
+			})
+		}
+
+		#[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
 		{
 			schedule_repeat_fn(actor_ref, interval, move || {
 				let now = clock.now().to_nanos();

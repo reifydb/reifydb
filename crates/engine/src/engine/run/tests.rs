@@ -7,7 +7,7 @@ use reifydb_catalog::interceptor::CatalogCacheInterceptor;
 use reifydb_codec::frame::Frame;
 use reifydb_core::{common::CommitVersion, event::EventBus, execution::ExecutionResult};
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -38,20 +38,24 @@ struct Db {
 	single: SingleTransaction,
 	event_bus: EventBus,
 	allocators: DictionaryAllocatorRegistry,
+	_seed: TestAdminTransaction,
 }
 
 impl Db {
 	fn new() -> Self {
 		// Every txn must share one store, so the seed txn only lends its store handles.
 		let mut seed = create_test_admin_transaction();
+		let (multi, single, event_bus) = (seed.multi.clone(), seed.single.clone(), seed.event_bus.clone());
+		let allocators = seed.dictionary_allocators().unwrap();
+		seed.rollback().unwrap();
 		let db = Self {
 			executor: Executor::testing(),
-			multi: seed.multi.clone(),
-			single: seed.single.clone(),
-			event_bus: seed.event_bus.clone(),
-			allocators: seed.dictionary_allocators().unwrap(),
+			multi,
+			single,
+			event_bus,
+			allocators,
+			_seed: seed,
 		};
-		seed.rollback().unwrap();
 		let result = db.run(RunTransaction::Admin(db.admin()), SETUP).run_to_end();
 		assert!(result.is_ok(), "setup failed: {:?}", result.error);
 		db

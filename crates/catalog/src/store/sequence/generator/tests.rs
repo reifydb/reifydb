@@ -20,7 +20,7 @@ fn test_ok() {
 	let iterations = 999u32.min((u64::MAX as u128).saturating_sub(1u64 as u128) as u32);
 	let count = (1u64 as u128).saturating_add(iterations as u128) as u64;
 	for expected in 1u64..count {
-		let got = GeneratorU64::next(&mut txn, &seq_key("sequence"), None).unwrap();
+		let got = GeneratorU64::next(&mut *txn, &seq_key("sequence"), None).unwrap();
 		assert_eq!(got, expected);
 	}
 
@@ -40,7 +40,7 @@ fn test_exhaustion() {
 	txn.with_single_command([&key.encode()], |tx| tx.set(vec![(key.clone(), encode(u64::MAX).into_bytes())]))
 		.unwrap();
 
-	let err = GeneratorU64::next(&mut txn, &seq_key("sequence"), None).unwrap_err();
+	let err = GeneratorU64::next(&mut *txn, &seq_key("sequence"), None).unwrap_err();
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
@@ -55,11 +55,11 @@ fn testault() {
 	let mut txn = create_test_admin_transaction();
 
 	let val_default = (1u64 as u32).saturating_add(99).min(u64::MAX as u32) as u64;
-	let got = GeneratorU64::next(&mut txn, &seq_key("sequence_with_default"), Some(val_default)).unwrap();
+	let got = GeneratorU64::next(&mut *txn, &seq_key("sequence_with_default"), Some(val_default)).unwrap();
 	assert_eq!(got, val_default);
 
 	let next_default = (1u64 as u32).saturating_add(998).min(u64::MAX as u32) as u64;
-	let got = GeneratorU64::next(&mut txn, &seq_key("sequence_with_default"), Some(next_default)).unwrap();
+	let got = GeneratorU64::next(&mut *txn, &seq_key("sequence_with_default"), Some(next_default)).unwrap();
 	assert_eq!(got, (val_default as u32).saturating_add(1).min(u64::MAX as u32) as u64);
 }
 
@@ -87,8 +87,8 @@ fn test_batched_ok() {
 		let expected = (1u64 as u128)
 			.saturating_add((batch_size_1 as u128) * ((i as u128) + 1))
 			.saturating_sub(1) as u64;
-		let got =
-			GeneratorU64::next_batched(&mut txn, &seq_key("sequence_by_5000"), None, batch_size_1).unwrap();
+		let got = GeneratorU64::next_batched(&mut *txn, &seq_key("sequence_by_5000"), None, batch_size_1)
+			.unwrap();
 		assert_eq!(got, expected, "Call {} should return {}", i + 1, expected);
 	}
 
@@ -104,7 +104,7 @@ fn test_batched_ok() {
 		let expected = (1u64 as u128)
 			.saturating_add((batch_size_2 as u128) * ((i as u128) + 1))
 			.saturating_sub(1) as u64;
-		let got = GeneratorU64::next_batched(&mut txn, &seq_key("sequence_by_10000"), None, batch_size_2)
+		let got = GeneratorU64::next_batched(&mut *txn, &seq_key("sequence_by_10000"), None, batch_size_2)
 			.unwrap();
 		assert_eq!(got, expected, "Call {} should return {}", i + 1, expected);
 	}
@@ -122,12 +122,12 @@ fn test_batched_exhaustion() {
 	txn.with_single_command([&key.encode()], |tx| tx.set(vec![(key.clone(), encode(initial_val).into_bytes())]))
 		.unwrap();
 
-	let result = GeneratorU64::next_batched(&mut txn, &seq_key("sequence"), None, batch_size).unwrap();
+	let result = GeneratorU64::next_batched(&mut *txn, &seq_key("sequence"), None, batch_size).unwrap();
 
 	assert!(result > initial_val);
 
 	loop {
-		match GeneratorU64::next_batched(&mut txn, &seq_key("sequence"), None, batch_size) {
+		match GeneratorU64::next_batched(&mut *txn, &seq_key("sequence"), None, batch_size) {
 			Ok(val) => {
 				if val == u64::MAX {
 					break;
@@ -137,7 +137,7 @@ fn test_batched_exhaustion() {
 		}
 	}
 
-	let err = GeneratorU64::next_batched(&mut txn, &seq_key("sequence"), None, batch_size).unwrap_err();
+	let err = GeneratorU64::next_batched(&mut *txn, &seq_key("sequence"), None, batch_size).unwrap_err();
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
@@ -154,7 +154,7 @@ fn a_batch_past_the_end_takes_nothing_and_leaves_the_tail_to_a_batch_that_fits()
 	txn.with_single_command([&key.encode()], |tx| tx.set(vec![(key.clone(), encode(u64::MAX - 2).into_bytes())]))
 		.unwrap();
 
-	let err = GeneratorU64::next_batched(&mut txn, &key, None, 5).unwrap_err();
+	let err = GeneratorU64::next_batched(&mut *txn, &key, None, 5).unwrap_err();
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
@@ -162,7 +162,7 @@ fn a_batch_past_the_end_takes_nothing_and_leaves_the_tail_to_a_batch_that_fits()
 		}
 		.into_diagnostic()
 	);
-	assert_eq!(GeneratorU64::next_batched(&mut txn, &key, None, 2).unwrap(), u64::MAX);
+	assert_eq!(GeneratorU64::next_batched(&mut *txn, &key, None, 2).unwrap(), u64::MAX);
 }
 
 #[test]
@@ -173,13 +173,17 @@ fn test_batched_default() {
 	let val_default = (1u64 as u128).saturating_add(99.min(type_range / 4)) as u64;
 	let batch_size = (5000u32.min((type_range / 4) as u32)) as u64;
 	let got =
-		GeneratorU64::next_batched(&mut txn, &seq_key("sequence_with_default"), Some(val_default), batch_size)
+		GeneratorU64::next_batched(&mut *txn, &seq_key("sequence_with_default"), Some(val_default), batch_size)
 			.unwrap();
 	assert_eq!(got, val_default);
 
 	let next_default = (1u64 as u128).saturating_add(998.min(type_range / 3)) as u64;
-	let got =
-		GeneratorU64::next_batched(&mut txn, &seq_key("sequence_with_default"), Some(next_default), batch_size)
-			.unwrap();
+	let got = GeneratorU64::next_batched(
+		&mut *txn,
+		&seq_key("sequence_with_default"),
+		Some(next_default),
+		batch_size,
+	)
+	.unwrap();
 	assert_eq!(got, (val_default as u128).saturating_add(batch_size as u128).min(u64::MAX as u128) as u64);
 }

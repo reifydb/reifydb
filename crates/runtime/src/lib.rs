@@ -204,9 +204,14 @@ impl Runtime {
 		Arc::new(sleep::SchedulerSleeper::new(&self.system))
 	}
 
-	#[cfg(all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst)))]
+	#[cfg(all(reifydb_target = "wasm", not(reifydb_dst)))]
 	pub fn sleeper(&self) -> Arc<dyn sleep::Sleeper> {
 		Arc::new(sleep::TimerSleeper)
+	}
+
+	#[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
+	pub fn sleeper(&self) -> Arc<dyn sleep::Sleeper> {
+		Arc::new(sleep::TimerSleeper::new(self.clock.clone()))
 	}
 
 	#[cfg(any(reifydb_dst, all(reifydb_loom, not(reifydb_single_threaded))))]

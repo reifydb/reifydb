@@ -29,7 +29,7 @@ use reifydb_runtime::{
 	sleep::{ClockSleeper, Sleep, Sleeper},
 };
 use reifydb_store_operator::store::OperatorStore;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::interceptor::factory::InterceptorFactory;
 use reifydb_value::{
 	params::Params,
@@ -52,11 +52,11 @@ const SETUP: &str = "CREATE NAMESPACE ns; \
 	 INSERT ns::u [{ k: 1, w: 10 }, { k: 2, w: 20 }, { k: 3, w: 30 }, { k: 4, w: 40 }, { k: 5, w: 50 }]; \
 	 CREATE PROCEDURE ns::p { k: int32 } AS { let $f = ($m) { FROM ns::src | map { v: n * $m } }; $f($k) }";
 
-fn engine() -> StandardEngine {
+fn engine() -> (StandardEngine, TestAdminTransaction) {
 	engine_with(Arc::new(ClockSleeper::new(Clock::Real)))
 }
 
-fn engine_with(sleeper: Arc<dyn Sleeper>) -> StandardEngine {
+fn engine_with(sleeper: Arc<dyn Sleeper>) -> (StandardEngine, TestAdminTransaction) {
 	// Every txn must share one store, so the seed txn only lends its store handles.
 	let mut seed = create_test_admin_transaction();
 	let (multi, single, event_bus) = (seed.multi.clone(), seed.single.clone(), seed.event_bus.clone());
@@ -81,7 +81,7 @@ fn engine_with(sleeper: Arc<dyn Sleeper>) -> StandardEngine {
 	);
 	let setup = engine.admin_as(IdentityId::root(), SETUP, Params::None);
 	assert!(setup.is_ok(), "setup failed: {:?}", setup.error);
-	engine
+	(engine, seed)
 }
 
 fn block_on<F: Future>(future: F) -> (F::Output, u64) {
@@ -108,7 +108,8 @@ fn query_paused(engine: &StandardEngine, rql: &str) -> (ExecutionResult, u64) {
 fn an_async_query_future_is_send() {
 	// A future that is not Send could never be spawned on a multi-threaded executor.
 	fn assert_send<T: Send>(_: &T) {}
-	let session = AsyncSession::anonymous(engine());
+	let (engine, _seed) = engine();
+	let session = AsyncSession::anonymous(engine);
 	let future = session.query("FROM ns::src", Params::None);
 	assert_send(&future);
 }
@@ -116,7 +117,7 @@ fn an_async_query_future_is_send() {
 #[test]
 fn an_async_query_paused_inside_a_function_in_a_procedure_matches_the_sync_result() {
 	// A resume through the async shell that lost or repeated nested work would change the frames.
-	let engine = engine();
+	let (engine, _seed) = engine();
 	let rql = "CALL ns::p(10)";
 	let sync = Session::trusted(engine.clone(), IdentityId::root()).query(rql, Params::None);
 	assert!(sync.is_ok(), "{:?}", sync.error);
@@ -130,7 +131,7 @@ fn an_async_query_paused_inside_a_function_in_a_procedure_matches_the_sync_resul
 #[test]
 fn an_async_query_whose_per_row_udf_body_pauses_matches_the_sync_result() {
 	// A pause inside a per-row UDF must resume that call, otherwise rows would be dropped or computed twice.
-	let engine = engine();
+	let (engine, _seed) = engine();
 	let rql = "UDF f ($x) { FROM ns::u | filter { k == $x } | map { w } }; \
 		 FROM ns::src | sort { n: ASC } | map { n, v: f(n) }";
 	let sync = Session::trusted(engine.clone(), IdentityId::root()).query(rql, Params::None);
@@ -196,7 +197,8 @@ fn table(engine: &StandardEngine, rql: &str) -> ExecutionResult {
 fn async_command_and_admin_futures_are_send() {
 	// A future that is not Send could never be spawned on a multi-threaded executor.
 	fn assert_send<T: Send>(_: &T) {}
-	let session = AsyncSession::anonymous(engine());
+	let (engine, _seed) = engine();
+	let session = AsyncSession::anonymous(engine);
 	let command = session.command("DELETE ns::src FILTER { n == 1 }", Params::None);
 	assert_send(&command);
 	let admin = session.admin("CREATE TABLE ns::t { a: int32 }", Params::None);
@@ -207,10 +209,10 @@ fn async_command_and_admin_futures_are_send() {
 fn a_paused_async_command_matches_the_sync_result_and_writes_the_same_rows() {
 	// A resumed DML drain that lost or repeated rows would change what the command wrote.
 	let rql = "UPDATE ns::u { w: w * 2 } FILTER { k > 2 }";
-	let sync_engine = engine();
+	let (sync_engine, _sync_seed) = engine();
 	let sync = Session::trusted(sync_engine.clone(), IdentityId::root()).command(rql, Params::None);
 	assert!(sync.is_ok(), "{:?}", sync.error);
-	let async_engine = engine();
+	let (async_engine, _async_seed) = engine();
 	let (paused, pending) = command_paused(&async_engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 3, "only {pending} pauses reached the async shell");
@@ -223,10 +225,10 @@ fn a_paused_async_command_matches_the_sync_result_and_writes_the_same_rows() {
 fn a_paused_async_admin_matches_the_sync_result_and_leaves_the_same_catalog() {
 	// An admin run resumed across a pause must keep its DDL and its query in one transaction.
 	let rql = "CREATE TABLE ns::t { v: int32 }; INSERT ns::t [{ v: 7 }]; CALL ns::p(3)";
-	let sync_engine = engine();
+	let (sync_engine, _sync_seed) = engine();
 	let sync = Session::trusted(sync_engine.clone(), IdentityId::root()).admin(rql, Params::None);
 	assert!(sync.is_ok(), "{:?}", sync.error);
-	let async_engine = engine();
+	let (async_engine, _async_seed) = engine();
 	let (paused, pending) = admin_paused(&async_engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 3, "only {pending} pauses reached the async shell");
@@ -238,7 +240,7 @@ fn a_paused_async_admin_matches_the_sync_result_and_leaves_the_same_catalog() {
 fn an_async_command_that_conflicts_retries_after_the_policy_backoff_from_the_sleeper() {
 	// Without the retry the commit conflict would reach the caller; without the sleeper it would retry hot.
 	let sleeper = Arc::new(RecordingSleeper::default());
-	let engine = engine_with(sleeper.clone());
+	let (engine, _seed) = engine_with(sleeper.clone());
 	let _pause = pause_every(1);
 	let session = AsyncSession::trusted(engine.clone(), IdentityId::root());
 	let mut future = pin!(session.command("UPDATE ns::u { w: w + 1 } FILTER { k == 1 }", Params::None));
@@ -280,7 +282,7 @@ fn an_async_command_that_conflicts_retries_after_the_policy_backoff_from_the_sle
 fn an_async_command_that_fails_without_a_conflict_returns_at_once_without_sleeping() {
 	// A non-conflict error is final; sleeping or retrying on it would only delay the same failure.
 	let sleeper = Arc::new(RecordingSleeper::default());
-	let engine = engine_with(sleeper.clone());
+	let (engine, _seed) = engine_with(sleeper.clone());
 	let session = AsyncSession::trusted(engine, IdentityId::root());
 	let (result, _) = block_on(session.command("DELETE ns::missing FILTER { n == 1 }", Params::None));
 	assert!(result.is_err());
@@ -291,7 +293,7 @@ fn an_async_command_that_fails_without_a_conflict_returns_at_once_without_sleepi
 #[test]
 fn an_async_command_whose_backoff_the_stopped_scheduler_refuses_fails_with_shutdown_instead_of_hanging() {
 	// A refused backoff that was ignored would await a timer that never fires and hang the retry forever.
-	let engine = engine_with(Arc::new(ShutdownSleeper));
+	let (engine, _seed) = engine_with(Arc::new(ShutdownSleeper));
 	let _pause = pause_every(1);
 	let session = AsyncSession::trusted(engine.clone(), IdentityId::root());
 	let mut future = pin!(session.command("UPDATE ns::u { w: w + 1 } FILTER { k == 1 }", Params::None));
