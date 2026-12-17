@@ -5,7 +5,12 @@ use std::{sync, thread};
 
 use super::*;
 use crate::{
-	actor::{context::Context, mailbox::ActorRef, system::ActorConfig, traits::Directive},
+	actor::{
+		context::Context,
+		mailbox::{ActorRef, SendError},
+		system::ActorConfig,
+		traits::Directive,
+	},
 	context::spawner::TaskError,
 	pool::{PoolConfig, Pools},
 };
@@ -299,4 +304,96 @@ fn a_pool_actor_that_panics_fails_its_handle_join_after_shutdown() {
 	system.shutdown();
 
 	assert!(crashed.join().is_err(), "a crashed pool actor must fail its handle join");
+}
+
+#[derive(Debug)]
+enum TimedMessage {
+	Arm(Duration),
+	Hold(sync::mpsc::Sender<()>, sync::mpsc::Receiver<()>),
+	Fired,
+}
+
+struct TimedActor {
+	contexts: sync::Mutex<sync::mpsc::Sender<Context<TimedMessage>>>,
+	capacity: usize,
+}
+
+impl Actor for TimedActor {
+	type State = ();
+	type Message = TimedMessage;
+
+	fn init(&self, ctx: &Context<Self::Message>) -> Self::State {
+		self.contexts.lock().unwrap().send(ctx.clone()).unwrap();
+	}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			TimedMessage::Arm(delay) => {
+				ctx.schedule_once(delay, || TimedMessage::Fired);
+				Directive::Stop
+			}
+			TimedMessage::Hold(started, release) => {
+				let _ = started.send(());
+				let _ = release.recv();
+				Directive::Continue
+			}
+			TimedMessage::Fired => Directive::Continue,
+		}
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new().mailbox_capacity(self.capacity)
+	}
+}
+
+fn spawn_timed(system: &ActorSystem, capacity: usize) -> (ActorRef<TimedMessage>, Context<TimedMessage>) {
+	let (contexts, ctx) = sync::mpsc::channel();
+	let handle = system.spawn_coordination(
+		"timed",
+		TimedActor {
+			contexts: sync::Mutex::new(contexts),
+			capacity,
+		},
+	);
+	let actor_ref = handle.actor_ref().clone();
+	(actor_ref, ctx.recv_timeout(Duration::from_secs(5)).expect("the actor starts"))
+}
+
+fn scheduler_still_fires(system: &ActorSystem) -> bool {
+	let (tx, rx) = sync::mpsc::channel();
+	let scheduled = system.scheduler().schedule_once(Duration::from_millis(50), move || {
+		let _ = tx.send(());
+	});
+	scheduled.is_ok() && rx.recv_timeout(Duration::from_secs(2)).is_ok()
+}
+
+#[test]
+fn a_timer_firing_into_an_actor_that_stopped_is_dropped_and_the_scheduler_keeps_running() {
+	// A closed mailbox means the actor is gone, so its pending timer must be dropped, never kill the scheduler.
+	let system = test_system();
+	let (actor_ref, _ctx) = spawn_timed(&system, 16);
+	actor_ref.send(TimedMessage::Arm(Duration::from_millis(5))).unwrap();
+	assert!(scheduler_still_fires(&system), "a timer into a stopped actor must leave every other timer running");
+	system.shutdown();
+}
+
+#[test]
+fn a_timer_firing_into_a_full_mailbox_is_dropped_and_the_scheduler_keeps_running() {
+	// A full mailbox already holds work that runs the actor, so its timer message is dropped, never kills the
+	// scheduler.
+	let system = test_system();
+	let (actor_ref, ctx) = spawn_timed(&system, 1);
+	let (started, holding) = sync::mpsc::channel();
+	let (release, held) = sync::mpsc::channel();
+	actor_ref.send(TimedMessage::Hold(started, held)).unwrap();
+	holding.recv_timeout(Duration::from_secs(5)).expect("the actor holds its worker");
+	actor_ref.send(TimedMessage::Fired).unwrap();
+	assert!(
+		matches!(actor_ref.send(TimedMessage::Fired), Err(SendError::Full(_))),
+		"precondition: the one slot mailbox is full"
+	);
+	ctx.schedule_once(Duration::ZERO, || TimedMessage::Fired);
+	assert!(scheduler_still_fires(&system), "a timer into a full mailbox must leave every other timer running");
+	release.send(()).unwrap();
+	system.shutdown();
 }

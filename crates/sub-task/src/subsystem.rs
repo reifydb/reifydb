@@ -26,7 +26,7 @@ use reifydb_runtime::{
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tokio::{runtime::Handle, sync::mpsc, task::JoinHandle};
-use tracing::{info, instrument};
+use tracing::{debug, info, instrument};
 
 use crate::{
 	coordinator,
@@ -141,6 +141,9 @@ impl TaskSubsystem {
 			coordinator_handle.map(|join_handle| handle_tokio.block_on(join_handle))
 		});
 		match worker.join() {
+			Ok(Some(Err(err))) if err.is_cancelled() => {
+				debug!("Task coordinator was cancelled by its runtime shutting down")
+			}
 			Ok(Some(Err(err))) => errors.fail("coordinator", err),
 			Ok(_) => {}
 			Err(payload) => errors

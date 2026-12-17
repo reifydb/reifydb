@@ -38,7 +38,8 @@ pub(crate) fn charge_query_memory_bytes(
 	if total > *charged {
 		let delta = (total - *charged) as u64;
 		if !budget.try_charge(ByteSize::from_bytes(delta)) {
-			return Err(error!(query::memory_limit_exceeded(budget.used(), budget.limit())));
+			let needed = ByteSize::from_bytes(budget.used().as_bytes() + delta);
+			return Err(error!(query::memory_limit_exceeded(needed, budget.limit())));
 		}
 		*charged = total;
 	}

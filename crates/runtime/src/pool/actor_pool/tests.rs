@@ -18,6 +18,10 @@ impl Runnable for Job {
 			job();
 		}
 	}
+
+	fn abandon(self: Arc<Self>) {
+		drop(self.0.lock().take());
+	}
 }
 
 fn job(f: impl FnOnce() + Send + 'static) -> Arc<dyn Runnable> {

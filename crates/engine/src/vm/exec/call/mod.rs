@@ -162,12 +162,7 @@ fn coerced_scalar(cast: &ReturnCast<'_>, value: Value, field_type: &FieldType) -
 	Ok(Variable::typed_scalar(cast.cast_value(value)?, cast.cast_field(field_type)))
 }
 
-pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Result<Variable, ValueError> {
-	let result = take_call_result(vm, func_result);
-	Ok(result)
-}
-
-fn take_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Variable {
+pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Variable {
 	let emitted = vm.emitted_scalar.take();
 	vm.call_result_column = None;
 	let control_flow = mem::replace(&mut vm.control_flow, ControlFlow::Normal);

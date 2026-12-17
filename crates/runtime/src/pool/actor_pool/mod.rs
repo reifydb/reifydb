@@ -12,10 +12,7 @@ use std::{
 };
 
 #[cfg(not(reifydb_loom))]
-use crossbeam_channel::Sender;
-
-#[cfg(not(reifydb_loom))]
-use crate::pool::task::TaskItem;
+use crate::pool::task::{TaskItem, TaskQueue};
 use crate::sync::{condvar::Condvar, mutex::Mutex};
 
 pub(crate) const COORDINATION_BATCH_SIZE: usize = 64;
@@ -26,6 +23,8 @@ pub(crate) const EPHEMERAL_BATCH_SIZE: usize = 64;
 
 pub(crate) trait Runnable: Send + Sync + 'static {
 	fn run(self: Arc<Self>);
+
+	fn abandon(self: Arc<Self>);
 }
 
 pub(crate) struct Worker {
@@ -46,9 +45,14 @@ impl Worker {
 	}
 
 	#[cfg(not(reifydb_loom))]
-	pub(crate) fn push(&self, item: Arc<dyn Runnable>) {
-		self.queue.lock().push_back(item);
+	fn push(&self, item: Arc<dyn Runnable>, shutdown: &AtomicBool) -> Result<(), Arc<dyn Runnable>> {
+		let mut queue = self.queue.lock();
+		if shutdown.load(Ordering::Acquire) {
+			return Err(item);
+		}
+		queue.push_back(item);
 		self.condvar.notify_one();
+		Ok(())
 	}
 
 	fn try_steal(&self) -> Option<Arc<dyn Runnable>> {
@@ -75,12 +79,16 @@ impl Worker {
 pub(crate) struct Pin {
 	worker: Arc<Worker>,
 	group: Arc<[Arc<Worker>]>,
+	shutdown: Arc<AtomicBool>,
 }
 
 #[cfg(not(reifydb_loom))]
 impl Pin {
 	fn push(&self, item: Arc<dyn Runnable>) {
-		self.worker.push(item);
+		if let Err(refused) = self.worker.push(item, &self.shutdown) {
+			refused.abandon();
+			return;
+		}
 		if self.worker.is_sleeping() {
 			return;
 		}
@@ -92,7 +100,7 @@ impl Pin {
 #[derive(Clone)]
 pub(crate) enum Schedule {
 	Pinned(Pin),
-	Injector(Sender<TaskItem>),
+	Injector(Arc<TaskQueue>),
 }
 
 #[cfg(not(reifydb_loom))]
@@ -100,8 +108,10 @@ impl Schedule {
 	pub(crate) fn enqueue(&self, item: Arc<dyn Runnable>) {
 		match self {
 			Schedule::Pinned(pin) => pin.push(item),
-			Schedule::Injector(tx) => {
-				let _ = tx.send(TaskItem::Actor(item));
+			Schedule::Injector(queue) => {
+				if let Err(TaskItem::Actor(refused)) = queue.send(TaskItem::Actor(item)) {
+					refused.abandon();
+				}
 			}
 		}
 	}
@@ -161,6 +171,7 @@ impl WorkerGroup {
 		Pin {
 			worker: Arc::clone(&self.workers[i]),
 			group: Arc::clone(&self.workers),
+			shutdown: Arc::clone(&self.shutdown),
 		}
 	}
 

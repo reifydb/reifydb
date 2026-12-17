@@ -11,13 +11,7 @@ use std::{
 	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
 	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
 ))]
-use std::{
-	sync::{
-		Arc,
-		atomic::{AtomicBool, Ordering},
-	},
-	task::Waker,
-};
+use std::{sync::Arc, task::Waker};
 
 #[cfg(all(reifydb_target = "wasi", not(reifydb_dst)))]
 use crate::actor::timers::wasi::schedule_once;
@@ -35,7 +29,7 @@ use crate::context::{
 ))]
 use crate::sync::mutex::Mutex;
 
-pub type Sleep = Pin<Box<dyn Future<Output = ()> + Send>>;
+pub type Sleep = Pin<Box<dyn Future<Output = Result<(), TaskError>> + Send>>;
 
 pub trait Sleeper: Send + Sync {
 	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError>;
@@ -68,11 +62,11 @@ struct ClockSleep {
 }
 
 impl Future for ClockSleep {
-	type Output = ();
+	type Output = Result<(), TaskError>;
 
-	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
 		if self.clock.instant() >= self.deadline {
-			return Poll::Ready(());
+			return Poll::Ready(Ok(()));
 		}
 		cx.waker().wake_by_ref();
 		Poll::Pending
@@ -97,7 +91,7 @@ impl SchedulerSleeper {
 impl Sleeper for SchedulerSleeper {
 	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
-		let fire = wakeup.clone();
+		let fire = Fire(wakeup.clone());
 		self.scheduler.schedule_once(duration, move || fire.fire())?;
 		Ok(Box::pin(TimerSleep(wakeup)))
 	}
@@ -110,7 +104,7 @@ pub struct TimerSleeper;
 impl Sleeper for TimerSleeper {
 	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
-		let fire = wakeup.clone();
+		let fire = Fire(wakeup.clone());
 		schedule_once(duration, move || fire.fire());
 		Ok(Box::pin(TimerSleep(wakeup)))
 	}
@@ -120,7 +114,7 @@ impl Sleeper for TimerSleeper {
 impl Sleeper for TimerSleeper {
 	fn sleep(&self, duration: Duration) -> Result<Sleep, TaskError> {
 		let wakeup = Arc::new(Wakeup::default());
-		let fire = wakeup.clone();
+		let fire = Fire(wakeup.clone());
 		schedule_once(duration, move || fire.fire());
 		Ok(Box::pin(TimerSleep(wakeup)))
 	}
@@ -131,9 +125,16 @@ impl Sleeper for TimerSleeper {
 	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
 ))]
 #[derive(Default)]
-struct Wakeup {
-	fired: AtomicBool,
-	waker: Mutex<Option<Waker>>,
+struct Wakeup(Mutex<WakeupState>);
+
+#[cfg(any(
+	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
+	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
+))]
+#[derive(Default)]
+struct WakeupState {
+	outcome: Option<Result<(), TaskError>>,
+	waker: Option<Waker>,
 }
 
 #[cfg(any(
@@ -141,11 +142,43 @@ struct Wakeup {
 	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
 ))]
 impl Wakeup {
-	fn fire(&self) {
-		self.fired.store(true, Ordering::SeqCst);
-		if let Some(waker) = self.waker.lock().take() {
+	fn settle(&self, outcome: Result<(), TaskError>) {
+		let mut state = self.0.lock();
+		if state.outcome.is_some() {
+			return;
+		}
+		state.outcome = Some(outcome);
+		let waker = state.waker.take();
+		drop(state);
+		if let Some(waker) = waker {
 			waker.wake();
 		}
+	}
+}
+
+#[cfg(any(
+	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
+	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
+))]
+struct Fire(Arc<Wakeup>);
+
+#[cfg(any(
+	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
+	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
+))]
+impl Fire {
+	fn fire(self) {
+		self.0.settle(Ok(()));
+	}
+}
+
+#[cfg(any(
+	all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)),
+	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
+))]
+impl Drop for Fire {
+	fn drop(&mut self) {
+		self.0.settle(Err(TaskError::Shutdown));
 	}
 }
 
@@ -160,16 +193,14 @@ struct TimerSleep(Arc<Wakeup>);
 	all(any(reifydb_target = "wasm", reifydb_target = "wasi"), not(reifydb_dst))
 ))]
 impl Future for TimerSleep {
-	type Output = ();
+	type Output = Result<(), TaskError>;
 
-	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
-		if self.0.fired.load(Ordering::SeqCst) {
-			return Poll::Ready(());
+	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+		let mut state = self.0.0.lock();
+		if let Some(outcome) = state.outcome {
+			return Poll::Ready(outcome);
 		}
-		*self.0.waker.lock() = Some(cx.waker().clone());
-		if self.0.fired.load(Ordering::SeqCst) {
-			return Poll::Ready(());
-		}
+		state.waker = Some(cx.waker().clone());
 		Poll::Pending
 	}
 }

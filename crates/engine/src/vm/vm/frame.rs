@@ -133,7 +133,7 @@ impl Vm {
 		let frame = self.frames.pop().ok_or_else(|| internal_error!("VM call stack underflow"))?;
 		self.params_hidden = frame.params_hidden;
 		let mut result = frame.result;
-		let returned = collect_call_result(self, &mut result)?;
+		let returned = collect_call_result(self, &mut result);
 		self.leave_body(frame.return_ip, frame.emitted_scalar)?;
 		match frame.kind {
 			CallKind::Function {

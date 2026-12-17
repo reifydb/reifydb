@@ -156,6 +156,7 @@ impl Sleeper for RecordingSleeper {
 		let slept = self.0.clone();
 		Ok(Box::pin(async move {
 			slept.lock().unwrap().push(duration);
+			Ok(())
 		}))
 	}
 }

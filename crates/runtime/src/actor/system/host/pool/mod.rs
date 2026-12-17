@@ -59,6 +59,27 @@ where
 	fn run(self: Arc<Self>) {
 		run_batch(self)
 	}
+
+	fn abandon(self: Arc<Self>) {
+		let guard = self.state.lock();
+		if matches!(*guard, CellState::Stopped) {
+			self.schedule_state.store(IDLE, Ordering::Release);
+			return;
+		}
+		debug!(actor = %self.name, "Pool actor stopped by its pool shutting down");
+		stop_cell(&self, guard);
+	}
+}
+
+fn stop_cell<A: Actor>(cell: &Arc<ActorCell<A>>, mut guard: MutexGuard<'_, CellState<A::State, A::Message>>)
+where
+	A::State: Send,
+{
+	*guard = CellState::Stopped;
+	cell.schedule_state.store(IDLE, Ordering::Release);
+	cell.ctx.system().release(cell.id);
+	let _ = cell.completion_tx.send(());
+	let _ = cell.done_tx.send(Ok(()));
 }
 
 fn notify<A: Actor>(cell: &Arc<ActorCell<A>>)
@@ -191,7 +212,7 @@ where
 #[inline]
 fn dispatch_directive<A: Actor>(
 	cell: &Arc<ActorCell<A>>,
-	mut guard: MutexGuard<'_, CellState<A::State, A::Message>>,
+	guard: MutexGuard<'_, CellState<A::State, A::Message>>,
 	flow: Directive,
 ) where
 	A::State: Send,
@@ -199,11 +220,7 @@ fn dispatch_directive<A: Actor>(
 	match flow {
 		Directive::Stop => {
 			cell.actor.post_stop();
-			*guard = CellState::Stopped;
-			cell.schedule_state.store(IDLE, Ordering::Release);
-			cell.ctx.system().release(cell.id);
-			let _ = cell.completion_tx.send(());
-			let _ = cell.done_tx.send(Ok(()));
+			stop_cell(cell, guard);
 		}
 		Directive::Park => {
 			cell.schedule_state.store(IDLE, Ordering::Release);

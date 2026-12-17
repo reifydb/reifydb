@@ -3,20 +3,16 @@
 
 #![allow(clippy::disallowed_types)]
 
-use std::{
-	mem,
-	sync::{
-		Arc,
-		atomic::{AtomicBool, Ordering},
-	},
-	thread,
-};
+use std::{mem, sync::Arc, thread};
 
-use crossbeam_channel::{Receiver, Sender, TryRecvError, select, unbounded};
+use crossbeam_channel::{Receiver, Sender, select, unbounded};
 
 #[cfg(not(reifydb_loom))]
 use crate::pool::actor_pool::Runnable;
-use crate::{context::spawner::TaskError, sync::mutex::Mutex};
+use crate::{
+	context::spawner::TaskError,
+	sync::{mutex::Mutex, rwlock::RwLock},
+};
 
 pub(crate) enum TaskItem {
 	Job(Box<dyn FnOnce() + Send + 'static>),
@@ -24,9 +20,28 @@ pub(crate) enum TaskItem {
 	Actor(Arc<dyn Runnable>),
 }
 
-pub(crate) struct TaskPool {
+pub(crate) struct TaskQueue {
 	tx: Sender<TaskItem>,
-	shutdown: Arc<AtomicBool>,
+	closed: RwLock<bool>,
+}
+
+impl TaskQueue {
+	pub(crate) fn send(&self, item: TaskItem) -> Result<(), TaskItem> {
+		let closed = self.closed.read();
+		if *closed {
+			return Err(item);
+		}
+		self.tx.send(item).map_err(|refused| refused.into_inner())
+	}
+
+	fn close(&self) -> bool {
+		let mut closed = self.closed.write();
+		!mem::replace(&mut *closed, true)
+	}
+}
+
+pub(crate) struct TaskPool {
+	queue: Arc<TaskQueue>,
 	shutdown_tx: Mutex<Option<Sender<()>>>,
 	joins: Mutex<Vec<thread::JoinHandle<()>>>,
 	threads: usize,
@@ -36,23 +51,23 @@ impl TaskPool {
 	pub(crate) fn new(threads: usize, name_prefix: &'static str) -> Self {
 		let (tx, rx) = unbounded::<TaskItem>();
 		let (shutdown_tx, shutdown_rx) = unbounded::<()>();
-		let shutdown = Arc::new(AtomicBool::new(false));
 
 		let joins = (0..threads)
 			.map(|i| {
 				let rx = rx.clone();
 				let shutdown_rx = shutdown_rx.clone();
-				let shutdown = Arc::clone(&shutdown);
 				thread::Builder::new()
 					.name(format!("{name_prefix}-{i}"))
-					.spawn(move || task_loop(rx, shutdown_rx, shutdown))
+					.spawn(move || task_loop(rx, shutdown_rx))
 					.unwrap_or_else(|_| panic!("failed to spawn {name_prefix} worker thread"))
 			})
 			.collect();
 
 		Self {
-			tx,
-			shutdown,
+			queue: Arc::new(TaskQueue {
+				tx,
+				closed: RwLock::new(false),
+			}),
 			shutdown_tx: Mutex::new(Some(shutdown_tx)),
 			joins: Mutex::new(joins),
 			threads,
@@ -60,12 +75,12 @@ impl TaskPool {
 	}
 
 	pub(crate) fn spawn(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
-		self.tx.send(TaskItem::Job(Box::new(job))).map_err(|_| TaskError::Shutdown)
+		self.queue.send(TaskItem::Job(Box::new(job))).map_err(|_| TaskError::Shutdown)
 	}
 
 	#[cfg(not(reifydb_loom))]
-	pub(crate) fn injector(&self) -> Sender<TaskItem> {
-		self.tx.clone()
+	pub(crate) fn injector(&self) -> Arc<TaskQueue> {
+		Arc::clone(&self.queue)
 	}
 
 	pub(crate) fn thread_count(&self) -> usize {
@@ -73,7 +88,7 @@ impl TaskPool {
 	}
 
 	pub(crate) fn shutdown(&self) {
-		if self.shutdown.swap(true, Ordering::AcqRel) {
+		if !self.queue.close() {
 			return;
 		}
 		drop(self.shutdown_tx.lock().take());
@@ -87,24 +102,18 @@ impl TaskPool {
 	}
 }
 
-fn task_loop(rx: Receiver<TaskItem>, shutdown_rx: Receiver<()>, shutdown: Arc<AtomicBool>) {
+fn task_loop(rx: Receiver<TaskItem>, shutdown_rx: Receiver<()>) {
 	loop {
-		match rx.try_recv() {
-			Ok(item) => run_guarded(item),
-			Err(TryRecvError::Empty) => {
-				if shutdown.load(Ordering::Acquire) {
-					return;
-				}
-				select! {
-					recv(rx) -> item => match item {
-						Ok(item) => run_guarded(item),
-						Err(_) => return,
-					},
-					recv(shutdown_rx) -> _ => return,
-				}
-			}
-			Err(TryRecvError::Disconnected) => return,
+		select! {
+			recv(rx) -> item => match item {
+				Ok(item) => run_guarded(item),
+				Err(_) => return,
+			},
+			recv(shutdown_rx) -> _ => break,
 		}
+	}
+	for item in rx.try_iter() {
+		run_guarded(item);
 	}
 }
 

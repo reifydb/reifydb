@@ -43,10 +43,12 @@ fn test_schedule_repeat() {
 	let counter = Arc::new(AtomicUsize::new(0));
 	let counter_clone = counter.clone();
 
-	let handle = scheduler.schedule_repeat(Duration::from_millis(10), move || {
-		counter_clone.fetch_add(1, Ordering::SeqCst);
-		Repeat::Keep
-	});
+	let handle = scheduler
+		.schedule_repeat(Duration::from_millis(10), move || {
+			counter_clone.fetch_add(1, Ordering::SeqCst);
+			Repeat::Keep
+		})
+		.expect("the scheduler is running");
 
 	let deadline = Instant::now() + Duration::from_secs(5);
 	while counter.load(Ordering::SeqCst) < 3 && Instant::now() < deadline {
@@ -67,14 +69,16 @@ fn test_schedule_repeat_stops_on_cancel() {
 	let counter = Arc::new(AtomicUsize::new(0));
 	let counter_clone = counter.clone();
 
-	scheduler.schedule_repeat(Duration::from_millis(10), move || {
-		let count = counter_clone.fetch_add(1, Ordering::SeqCst);
+	scheduler
+		.schedule_repeat(Duration::from_millis(10), move || {
+			let count = counter_clone.fetch_add(1, Ordering::SeqCst);
 
-		match count < 3 {
-			true => Repeat::Keep,
-			false => Repeat::Cancel,
-		}
-	});
+			match count < 3 {
+				true => Repeat::Keep,
+				false => Repeat::Cancel,
+			}
+		})
+		.expect("the scheduler is running");
 
 	thread::sleep(Duration::from_millis(100));
 
@@ -155,13 +159,16 @@ fn a_scope_shutdown_drops_its_timers_at_once_not_at_their_deadline() {
 	scoped.schedule_repeat(Duration::from_secs(3600), move || {
 		let _ = &in_stopped;
 		Repeat::Keep
-	});
+	})
+	.expect("the scheduler is running");
 	let live = Arc::new(());
 	let in_live = Arc::clone(&live);
-	scheduler.schedule_repeat(Duration::from_secs(3600), move || {
-		let _ = &in_live;
-		Repeat::Keep
-	});
+	scheduler
+		.schedule_repeat(Duration::from_secs(3600), move || {
+			let _ = &in_live;
+			Repeat::Keep
+		})
+		.expect("the scheduler is running");
 
 	scope.cancel();
 	scoped.shutdown();
@@ -211,4 +218,13 @@ fn test_drop_from_callback_detaches_instead_of_self_joining() {
 
 	rx.recv_timeout(Duration::from_secs(1)).unwrap();
 	assert!(owner.lock().is_none());
+}
+
+#[test]
+fn a_repeat_after_the_scheduler_stopped_is_refused() {
+	// A repeat the stopped scheduler accepted silently would never tick and nobody would learn why.
+	let scheduler = SchedulerHandle::new(Clock::Real);
+	scheduler.shutdown();
+	let refused = scheduler.schedule_repeat(Duration::from_millis(10), || Repeat::Keep);
+	assert_eq!(refused.err(), Some(TaskError::Shutdown));
 }

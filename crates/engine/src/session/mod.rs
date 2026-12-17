@@ -217,13 +217,12 @@ async fn retry_async(engine: &StandardEngine, rql: &str, mut begin: impl FnMut()
 			return result;
 		};
 		if !delay.is_zero() {
-			match engine.services().sleeper.sleep(delay.to_std()) {
+			let slept = match engine.services().sleeper.sleep(delay.to_std()) {
 				Ok(sleep) => sleep.await,
-				Err(TaskError::Shutdown) => {
-					return ExecutionResult::from_error(ValueError(Box::new(shutdown(
-						"timer scheduler",
-					))));
-				}
+				Err(refused) => Err(refused),
+			};
+			if let Err(TaskError::Shutdown) = slept {
+				return ExecutionResult::from_error(ValueError(Box::new(shutdown("timer scheduler"))));
 			}
 		}
 		attempt += 1;

@@ -214,7 +214,7 @@ impl SchedulerHandle {
 		Ok(handle)
 	}
 
-	pub fn schedule_repeat<F>(&self, interval: Duration, callback: F) -> TimerHandle
+	pub fn schedule_repeat<F>(&self, interval: Duration, callback: F) -> Result<TimerHandle, TaskError>
 	where
 		F: Fn() -> Repeat + Send + Sync + 'static,
 	{
@@ -235,19 +235,21 @@ impl SchedulerHandle {
 			});
 			*timer.me.lock() = Arc::downgrade(&timer);
 			clock.register_timer(deadline, timer);
-			return handle;
+			return Ok(handle);
 		}
 
-		let _ = self.command_tx.send(SchedulerCommand::ScheduleRepeat {
-			id,
-			deadline: Instant::now() + interval,
-			interval,
-			callback: Arc::new(callback),
-			cancelled,
-			scope: self.scope.clone(),
-		});
+		self.command_tx
+			.send(SchedulerCommand::ScheduleRepeat {
+				id,
+				deadline: Instant::now() + interval,
+				interval,
+				callback: Arc::new(callback),
+				cancelled,
+				scope: self.scope.clone(),
+			})
+			.map_err(|_| TaskError::Shutdown)?;
 
-		handle
+		Ok(handle)
 	}
 
 	pub fn shared(&self, scope: CancellationToken, clock: Clock) -> Self {

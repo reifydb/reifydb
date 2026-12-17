@@ -11,9 +11,12 @@ use super::SchedulerSleeper;
 use super::{ClockSleeper, Sleep, Sleeper};
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
 use crate::actor::system::ActorSystem;
-use crate::context::clock::{Clock, MockClock};
+use crate::context::{
+	clock::{Clock, MockClock},
+	spawner::TaskError,
+};
 
-fn poll(sleep: &mut Sleep) -> Poll<()> {
+fn poll(sleep: &mut Sleep) -> Poll<Result<(), TaskError>> {
 	sleep.as_mut().poll(&mut Context::from_waker(Waker::noop()))
 }
 
@@ -29,7 +32,7 @@ fn a_clock_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the_dea
 	mock.advance_millis(49);
 	assert_eq!(poll(&mut sleep), Poll::Pending);
 	mock.advance_millis(1);
-	assert_eq!(poll(&mut sleep), Poll::Ready(()));
+	assert_eq!(poll(&mut sleep), Poll::Ready(Ok(())));
 	assert_eq!(mock.now().to_nanos(), 1_050_000_000);
 }
 
@@ -45,5 +48,5 @@ fn a_scheduler_sleep_on_a_mock_clock_ends_only_once_the_driver_advances_past_the
 	mock.advance_millis(49);
 	assert_eq!(poll(&mut sleep), Poll::Pending);
 	mock.advance_millis(1);
-	assert_eq!(poll(&mut sleep), Poll::Ready(()));
+	assert_eq!(poll(&mut sleep), Poll::Ready(Ok(())));
 }

@@ -18,7 +18,10 @@ use crate::actor::timers::wasi::{schedule_once_fn, schedule_repeat, schedule_rep
 use crate::actor::timers::wasm::{schedule_once_fn, schedule_repeat, schedule_repeat_fn};
 use crate::actor::{mailbox::ActorRef, system::ActorSystem, timers::TimerHandle};
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
-use crate::{actor::timers::next_timer_id, context::spawner::TaskError};
+use crate::{
+	actor::{mailbox::SendError, timers::next_timer_id},
+	context::spawner::TaskError,
+};
 
 #[derive(Clone)]
 pub struct CancellationToken {
@@ -97,9 +100,14 @@ impl<M: Send + 'static> Context<M> {
 	) -> TimerHandle {
 		let delay = delay.into().to_std();
 		let actor_ref = self.self_ref.clone();
-		let scheduled = self.system.scheduler().schedule_once(delay, move || {
-			let _ = actor_ref.send(factory());
+		let scheduled = self.system.scheduler().schedule_once(delay, move || match actor_ref.send(factory()) {
+			Ok(()) | Err(SendError::Closed(_)) | Err(SendError::Full(_)) => {}
 		});
+		self.accepted_timer(scheduled)
+	}
+
+	#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+	fn accepted_timer(&self, scheduled: Result<TimerHandle, TaskError>) -> TimerHandle {
 		match scheduled {
 			Ok(handle) => handle,
 			Err(TaskError::Shutdown) if self.system.cancellation_token().is_cancelled() => {
@@ -154,9 +162,11 @@ impl<M: Send + Sync + Clone + 'static> Context<M> {
 	pub fn schedule_repeat(&self, interval: impl Into<Duration>, msg: M) -> TimerHandle {
 		let interval = interval.into().to_std();
 		let actor_ref = self.self_ref.clone();
-		self.system
+		let scheduled = self
+			.system
 			.scheduler()
-			.schedule_repeat(interval, move || Repeat::after_send(actor_ref.send(msg.clone())))
+			.schedule_repeat(interval, move || Repeat::after_send(actor_ref.send(msg.clone())));
+		self.accepted_timer(scheduled)
 	}
 
 	#[cfg(all(reifydb_loom, not(reifydb_single_threaded)))]
@@ -192,7 +202,11 @@ impl<M: Send + 'static> Context<M> {
 	) -> TimerHandle {
 		let interval = interval.into().to_std();
 		let actor_ref = self.self_ref.clone();
-		self.system.scheduler().schedule_repeat(interval, move || Repeat::after_send(actor_ref.send(factory())))
+		let scheduled = self
+			.system
+			.scheduler()
+			.schedule_repeat(interval, move || Repeat::after_send(actor_ref.send(factory())));
+		self.accepted_timer(scheduled)
 	}
 
 	#[cfg(all(reifydb_loom, not(reifydb_single_threaded)))]
@@ -242,10 +256,11 @@ impl<M: Send + 'static> Context<M> {
 
 		#[cfg(not(reifydb_single_threaded))]
 		{
-			self.system.scheduler().schedule_repeat(interval, move || {
+			let scheduled = self.system.scheduler().schedule_repeat(interval, move || {
 				let now = clock.now().to_nanos();
 				Repeat::after_send(actor_ref.send(factory(now)))
-			})
+			});
+			self.accepted_timer(scheduled)
 		}
 
 		#[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
