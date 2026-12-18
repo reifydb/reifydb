@@ -14,7 +14,7 @@ use reifydb_value::{params::Params, value::identity::IdentityId};
 use super::{SCAN, batched, block_on, drive, inline, user_rows};
 use crate::{
 	session::{AsyncSession, Session},
-	vm::volcano::query::tests::pool::{POOL_READ_FAILED, fail_pool_reads, readers},
+	vm::volcano::query::tests::pool::{POOL_READ_FAILED, fail_pool_reads, hold_pool_reads, readers},
 };
 
 fn block_on_within<F: Future>(future: F, limit: Duration) -> F::Output {
@@ -65,6 +65,7 @@ fn a_read_error_on_the_pool_becomes_the_async_query_error() {
 	assert!(result.frames.is_empty(), "a failed scan must not return partial rows");
 }
 
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst)))]
 #[test]
 fn dropping_an_async_query_parked_on_pool_reads_leaves_the_pool_and_engine_serving() {
 	// A pool job that panicked on the gone receiver would kill a task thread and hang every later async read.
@@ -72,10 +73,12 @@ fn dropping_an_async_query_parked_on_pool_reads_leaves_the_pool_and_engine_servi
 	let want = inline(&engine);
 	let session = AsyncSession::trusted(engine.clone(), IdentityId::root());
 	let mut cx = Context::from_waker(Waker::noop());
+	let hold = hold_pool_reads();
 	{
 		let mut parked = Box::pin(session.query(SCAN, Params::None));
 		assert!(parked.as_mut().poll(&mut cx).is_pending(), "the first poll must park on the pool reads");
 	}
+	drop(hold);
 	for _ in 0..4 {
 		let result = block_on_within(session.query(SCAN, Params::None), Duration::from_secs(30));
 		assert_eq!(user_rows(&result), want, "a dropped query left the pool or the engine in a stuck state");

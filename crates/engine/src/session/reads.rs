@@ -17,7 +17,7 @@ use reifydb_value::error::ValueError;
 use vortex_buffer::ByteBuffer;
 
 #[cfg(test)]
-use crate::vm::volcano::query::tests::pool::pool_read;
+use crate::vm::volcano::query::tests::pool::{pool_read, wait_held};
 use crate::vm::volcano::query::{WaitId, io::IoRequest};
 
 type Read = Result<ByteBuffer, ValueError>;
@@ -42,6 +42,8 @@ impl PoolReads {
 		for (id, request) in requests {
 			let pending = Arc::downgrade(&arrived);
 			let spawned = pools.spawn_task(move || {
+				#[cfg(test)]
+				wait_held(poller);
 				let Some(arrived) = pending.upgrade() else {
 					return;
 				};
