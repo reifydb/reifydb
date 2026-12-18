@@ -19,6 +19,7 @@ use reifydb_core::{
 };
 use reifydb_flow::writer::series::SeriesWriter;
 use reifydb_transaction::{
+	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},
 	transaction::Transaction,
 };
@@ -100,10 +101,17 @@ pub(crate) fn write_series_rows(
 	let written = SeriesWriter::new(&mut DmlTransaction::over(txn.reborrow()))
 		.append(write.keys.into_iter().zip(written).collect())?
 		.written;
+	track_event_time(txn, series, shape, &written);
 	if !txn.series_row_post_insert_interceptors().is_empty() {
 		SeriesRowInterceptor::post_insert(txn, series, &written)?;
 	}
 	Ok(written)
+}
+
+fn track_event_time(txn: &mut Transaction<'_>, series: &Series, shape: &RowShape, rows: &[EncodedBytes]) {
+	if let Some(advance) = EventTimeAdvance::of(ObjectId::series(series.id), &series.time, shape, rows) {
+		txn.track_row_change(&[RowChange::EventTime(advance)]);
+	}
 }
 
 fn series_key_cells(shape: &RowShape, rows: &[EncodedSeriesRowBuilder]) -> Vec<Value> {

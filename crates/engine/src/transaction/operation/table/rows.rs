@@ -20,7 +20,7 @@ use reifydb_core::{
 };
 use reifydb_flow::writer::table::TableWriter;
 use reifydb_transaction::{
-	change::{RowChange, TableRowInsertion},
+	change::{EventTimeAdvance, RowChange, TableRowInsertion},
 	interceptor::{WithInterceptors, table_row::TableRowInterceptor},
 };
 use reifydb_value::{
@@ -311,8 +311,15 @@ pub(crate) fn insert_rows<T: TableDml>(
 
 	TableRowInterceptor::post_insert(txn, table, ids, &frozen)?;
 	target.track_inserted_rows(txn, &frozen);
+	track_event_time(txn, table, shape, &frozen);
 	target.track_insert_diff(txn, &frozen);
 	Ok(())
+}
+
+fn track_event_time<T: TableDml>(txn: &mut T, table: &Table, shape: &RowShape, rows: &[EncodedBytes]) {
+	if let Some(advance) = EventTimeAdvance::of(ObjectId::Table(table.id), &table.time, shape, rows) {
+		txn.track_row_change(&[RowChange::EventTime(advance)]);
+	}
 }
 
 fn freeze_rows(rows: &[EncodedTableRowBuilder]) -> Vec<EncodedBytes> {
@@ -415,6 +422,7 @@ pub(crate) fn update_rows<T: TableDml>(
 		key_columns,
 	};
 	let posts = target.update(txn, rows, pres)?;
+	track_event_time(txn, table, &shape, &posts);
 	let versions = RowVersions {
 		pres,
 		posts: &posts,

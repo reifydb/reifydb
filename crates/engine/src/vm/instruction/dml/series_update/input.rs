@@ -29,6 +29,7 @@ use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_transaction::{
+	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},
 	transaction::Transaction,
 };
@@ -315,6 +316,7 @@ impl UpdateInput<'_> {
 		let posts = intercept_pre_update(transaction, series, stamped.builders)?;
 		self.refuse_moved_partitions(transaction, &rows.partitions, &posts)?;
 		let posts = write_posts(transaction, rows.storage_keys, posts)?;
+		track_event_time(transaction, series, self.shape, &posts);
 		intercept_post_update(transaction, series, &posts, &stamped.pres)?;
 		let updated = UpdatedSeriesRows {
 			row_numbers: rows.row_numbers,
@@ -379,6 +381,12 @@ fn intercept_pre_update(
 		SeriesRowInterceptor::pre_update(transaction, series, &mut builders)?;
 	}
 	Ok(builders.into_iter().map(|builder| builder.freeze_bytes()).collect())
+}
+
+fn track_event_time(transaction: &mut Transaction<'_>, series: &Series, shape: &RowShape, rows: &[EncodedBytes]) {
+	if let Some(advance) = EventTimeAdvance::of(ObjectId::series(series.id), &series.time, shape, rows) {
+		transaction.track_row_change(&[RowChange::EventTime(advance)]);
+	}
 }
 
 fn write_posts(

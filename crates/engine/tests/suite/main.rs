@@ -50,6 +50,7 @@ mod enum_name_in_query;
 mod enum_name_update_errors;
 mod enum_partition_column;
 mod enum_ringbuffer;
+mod event_time_advance;
 mod events;
 mod expression_row_order;
 mod extend_duplicate_column_fragment;

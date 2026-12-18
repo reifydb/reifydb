@@ -1,23 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
-	column_block::{ColumnBlock, ColumnBlockSource},
-	durable_subscription::DurableSubscription,
-	id::{
-		buffer::SeriesId,
-		column::ColumnBlockId,
-		object::{DurableSubscriptionId, NamespaceId, ViewId},
-		routine::MigrationId,
+use reifydb_codec::row::{
+	bytes::{EncodedBytes, SHAPE_HEADER_SIZE, write_storage_time},
+	shape::{RowFamily, RowShape},
+};
+use reifydb_core::{
+	common::TimeSource,
+	interface::catalog::{
+		column_block::{ColumnBlock, ColumnBlockSource},
+		durable_subscription::DurableSubscription,
+		id::{
+			buffer::SeriesId,
+			column::ColumnBlockId,
+			object::{DurableSubscriptionId, NamespaceId, ViewId},
+			routine::MigrationId,
+		},
+		migration::Migration,
+		object::ObjectId,
 	},
-	migration::Migration,
 };
 use reifydb_value::{
-	util::hash::Hash128,
+	util::{cowvec::CowVec, hash::Hash128},
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
-use super::{Change, OperationType, TransactionalCatalogChanges};
+use super::{Change, EventTimeAdvance, OperationType, TransactionalCatalogChanges};
 
 #[test]
 fn column_block_changes_alone_are_not_a_catalog_change() {
@@ -89,4 +97,51 @@ fn savepoint_rollback_restores_a_dropped_durable_subscription() {
 	assert_eq!(kept.op, OperationType::Create);
 	assert_eq!(kept.post.as_ref(), Some(&subscription));
 	assert_eq!(changes.log.len(), 1, "the operation log must drop the delete too");
+}
+
+fn timed_row(millis: i64) -> EncodedBytes {
+	let mut bytes = vec![0; SHAPE_HEADER_SIZE];
+	write_storage_time(&mut bytes, DateTime::from_millis(millis));
+	EncodedBytes(CowVec::new(bytes))
+}
+
+fn event() -> TimeSource {
+	TimeSource::Event {
+		ts: "ts".to_string(),
+	}
+}
+
+#[test]
+fn an_event_time_advance_carries_the_newest_time_of_the_write_not_its_last_row() {
+	// A watermark taken from the last row falls back whenever a write is out of order, and rows it passed revive.
+	let shape = RowShape::testing(RowFamily::Table, &[]);
+	let rows = [timed_row(5_000), timed_row(9_000), timed_row(7_000)];
+
+	let advance = EventTimeAdvance::of(ObjectId::table(1), &event(), &shape, &rows);
+
+	assert_eq!(
+		advance,
+		Some(EventTimeAdvance {
+			object: ObjectId::table(1),
+			newest: DateTime::from_millis(9_000),
+		})
+	);
+}
+
+#[test]
+fn a_processing_or_time_less_object_never_advances_event_time() {
+	// Their now is the wall clock, so a pushed advance would give them a second, conflicting floor.
+	let shape = RowShape::testing(RowFamily::Table, &[]);
+	let rows = [timed_row(5_000)];
+
+	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &TimeSource::Processing, &shape, &rows), None);
+	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &TimeSource::None, &shape, &rows), None);
+}
+
+#[test]
+fn an_empty_write_advances_nothing() {
+	// An empty write has no time, and inventing one would move the watermark to the epoch or a stale value.
+	let shape = RowShape::testing(RowFamily::Table, &[]);
+
+	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &event(), &shape, &[]), None);
 }

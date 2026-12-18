@@ -53,6 +53,7 @@ impl ScheduledWork {
 						.push(ack.clone());
 				}
 				RowChange::TableInsert(_) => {}
+				RowChange::EventTime(_) => {}
 			}
 		}
 		Self {

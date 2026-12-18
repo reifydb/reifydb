@@ -19,7 +19,10 @@ use reifydb_core::{
 	row::row_shape_from_columns,
 };
 use reifydb_flow::writer::ring::RingWriter;
-use reifydb_transaction::interceptor::ringbuffer_row::RingBufferRowInterceptor;
+use reifydb_transaction::{
+	change::{EventTimeAdvance, RowChange},
+	interceptor::ringbuffer_row::RingBufferRowInterceptor,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, row_number::RowNumber},
@@ -370,7 +373,9 @@ pub(crate) fn write_rows<T: TableDml>(
 		ids,
 		evicted,
 	};
-	write.write(txn, rows)
+	let written = write.write(txn, rows)?;
+	track_event_time(txn, ringbuffer, shape, &written);
+	Ok(written)
 }
 
 pub(crate) fn update_rows<T: TableDml>(
@@ -392,7 +397,16 @@ pub(crate) fn update_rows<T: TableDml>(
 		ids,
 		pres,
 	};
-	update.update(txn, rows)
+	let posts = update.update(txn, rows)?;
+	track_event_time(txn, ringbuffer, &shape, &posts);
+	Ok(posts)
+}
+
+fn track_event_time<T: TableDml>(txn: &mut T, ringbuffer: &RingBuffer, shape: &RowShape, rows: &[EncodedBytes]) {
+	if let Some(advance) = EventTimeAdvance::of(ObjectId::ringbuffer(ringbuffer.id), &ringbuffer.time, shape, rows)
+	{
+		txn.track_row_change(&[RowChange::EventTime(advance)]);
+	}
 }
 
 pub(crate) fn remove_rows<T: TableDml>(

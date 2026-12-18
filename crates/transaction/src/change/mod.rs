@@ -3,6 +3,7 @@
 
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_core::{
+	common::TimeSource,
 	interface::catalog::{
 		authentication::{Authentication, AuthenticationId},
 		authentication_method::AuthenticationMethod,
@@ -464,11 +465,29 @@ pub struct QueueRowAck {
 	pub transition: QueueAckTransition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventTimeAdvance {
+	pub object: ObjectId,
+	pub newest: DateTime,
+}
+
+impl EventTimeAdvance {
+	pub fn of(object: ObjectId, time: &TimeSource, shape: &RowShape, rows: &[EncodedBytes]) -> Option<Self> {
+		time.ts()?;
+		let newest = rows.iter().filter_map(|row| shape.time(row)).max()?;
+		Some(Self {
+			object,
+			newest,
+		})
+	}
+}
+
 #[derive(Debug, Clone)]
 pub enum RowChange {
 	TableInsert(TableRowInsertion),
 	QueueInsert(QueueRowInsertion),
 	QueueAck(QueueRowAck),
+	EventTime(EventTimeAdvance),
 }
 
 #[cfg(test)]
