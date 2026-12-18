@@ -6,6 +6,7 @@ use std::{fmt, str::FromStr};
 use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 
 use crate::common::CommitVersion;
+mod description;
 mod metadata;
 mod validate;
 mod values;
