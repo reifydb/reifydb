@@ -8,13 +8,12 @@ use std::{
 	hint::spin_loop,
 	ptr::null_mut,
 	sync::atomic::{AtomicPtr, AtomicU32, Ordering},
-	thread::{Thread, current, park_timeout},
-	time::Duration,
+	thread::{Thread, current, park},
 };
 #[cfg(not(reifydb_single_threaded))]
 use std::{
 	sync::{Arc, OnceLock, atomic::AtomicBool},
-	thread::{Builder, JoinHandle, park},
+	thread::{Builder, JoinHandle},
 };
 
 use reifydb_core::{common::CommitVersion, delta::Delta};
@@ -29,7 +28,6 @@ use crate::multi::{
 const QUEUED: u32 = 0;
 const DONE: u32 = 1;
 const SPIN_ROUNDS: u32 = 16;
-const WAITER_PARK: Duration = Duration::from_micros(50);
 
 struct CommitPayload {
 	version: CommitVersion,
@@ -273,7 +271,7 @@ where
 			if request.done() {
 				return request.take_result();
 			}
-			park_timeout(WAITER_PARK);
+			park();
 		}
 	}
 
