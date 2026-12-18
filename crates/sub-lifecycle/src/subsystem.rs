@@ -15,6 +15,7 @@ use reifydb_core::{
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 	lifecycle::{class::LifecycleClass, coverage::LifecycleCoverage},
 };
+use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorHandle},
 	shutdown::{Shutdown, ShutdownErrors},
@@ -24,7 +25,7 @@ use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_value::error::ValueError;
 use tracing::{debug, error, info};
 
-use crate::{actor::LifecycleMessage, plane::LifecyclePlane};
+use crate::{actor::LifecycleMessage, expire::watermark::EventTimeWatermarks, plane::LifecyclePlane};
 
 pub struct LifecycleSubsystem {
 	actor_refs: Vec<ActorRef<LifecycleMessage>>,
@@ -33,6 +34,8 @@ pub struct LifecycleSubsystem {
 	covered: HashSet<LifecycleClass>,
 	plane: LifecyclePlane,
 	running: Arc<AtomicBool>,
+	engine: StandardEngine,
+	watermarks: EventTimeWatermarks,
 }
 
 fn report_lifecycle_classes(task_names: &[&'static str], coverage: &LifecycleCoverage) {
@@ -62,6 +65,8 @@ impl LifecycleSubsystem {
 		task_names: Vec<&'static str>,
 		coverage: LifecycleCoverage,
 		plane: LifecyclePlane,
+		engine: StandardEngine,
+		watermarks: EventTimeWatermarks,
 	) -> Self {
 		report_lifecycle_classes(&task_names, &coverage);
 		let covered = LifecycleClass::all().iter().filter(|c| coverage.is_covered(**c)).copied().collect();
@@ -72,6 +77,8 @@ impl LifecycleSubsystem {
 			covered,
 			plane,
 			running: Arc::new(AtomicBool::new(true)),
+			engine,
+			watermarks,
 		}
 	}
 
@@ -117,6 +124,9 @@ impl Shutdown for LifecycleSubsystem {
 				errors.fail("actor", err);
 			}
 		}
+		self.watermarks
+			.persist(&self.engine)
+			.unwrap_or_else(|e| panic!("lifecycle shutdown cannot persist event time watermarks: {e}"));
 		debug!("Lifecycle subsystem stopped");
 		errors.finish()
 	}

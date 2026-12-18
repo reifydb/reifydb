@@ -33,7 +33,7 @@ use reifydb_value::{
 use tracing::{debug, instrument, warn};
 
 use crate::{
-	expire::{scan, scan::ExpiryCursor},
+	expire::{scan, scan::ExpiryCursor, watermark::EventTimeWatermarks},
 	plane::LifecyclePlane,
 };
 
@@ -356,18 +356,25 @@ pub struct ExpireTask {
 	evictor: Evictor,
 	state: EvictorState,
 	class: LifecycleClass,
+	watermarks: EventTimeWatermarks,
 }
 
 impl ExpireTask {
-	pub fn silent(engine: StandardEngine, plane: LifecyclePlane) -> Self {
-		Self::for_class(engine, plane, LifecycleClass::RowTtl)
+	pub fn silent(engine: StandardEngine, plane: LifecyclePlane, watermarks: EventTimeWatermarks) -> Self {
+		Self::for_class(engine, plane, LifecycleClass::RowTtl, watermarks)
 	}
 
-	fn for_class(engine: StandardEngine, plane: LifecyclePlane, class: LifecycleClass) -> Self {
+	fn for_class(
+		engine: StandardEngine,
+		plane: LifecyclePlane,
+		class: LifecycleClass,
+		watermarks: EventTimeWatermarks,
+	) -> Self {
 		Self {
 			evictor: Evictor::with_plane(engine, plane),
 			state: EvictorState::default(),
 			class,
+			watermarks,
 		}
 	}
 }
@@ -397,6 +404,9 @@ impl LifecycleTask for ExpireTask {
 
 	#[instrument(name = "lifecycle::expire::evict::slice", level = "debug", skip_all)]
 	fn run_slice(&mut self) -> Progress {
+		self.watermarks
+			.persist(&self.evictor.engine)
+			.unwrap_or_else(|e| panic!("expire task cannot persist event time watermarks: {e}"));
 		let now = self.evictor.engine.clock().now();
 		self.evictor.run_tick(&mut self.state, self.class, now)
 	}

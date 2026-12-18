@@ -4,3 +4,4 @@
 pub mod evictor;
 pub mod handoff;
 pub mod scan;
+pub mod watermark;

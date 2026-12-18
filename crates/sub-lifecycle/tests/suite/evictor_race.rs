@@ -13,7 +13,10 @@ use reifydb_core::{
 	retry::is_conflict,
 };
 use reifydb_engine::engine::StandardEngine;
-use reifydb_sub_lifecycle::{expire::evictor::ExpireTask, plane::LifecyclePlane};
+use reifydb_sub_lifecycle::{
+	expire::{evictor::ExpireTask, watermark::EventTimeWatermarks},
+	plane::LifecyclePlane,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{params::Params, value::Value};
 
@@ -38,7 +41,7 @@ fn a_writer_racing_the_evictor_never_stops_the_process() {
 
 	let engine: &StandardEngine = test.inner();
 	let plane = LifecyclePlane::for_engine(engine, LifecycleMetrics::new());
-	let mut task = ExpireTask::silent(engine.clone(), plane.clone());
+	let mut task = ExpireTask::silent(engine.clone(), plane.clone(), EventTimeWatermarks::default());
 	let clock = test.mock_clock();
 	let done = AtomicBool::new(false);
 

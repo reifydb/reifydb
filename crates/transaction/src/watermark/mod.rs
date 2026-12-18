@@ -6,7 +6,9 @@ use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	key::{any::TaggedKey, event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
 };
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::datetime::DateTime};
+
+use crate::error::TransactionError;
 
 pub mod map;
 pub mod store;
@@ -58,6 +60,24 @@ impl WatermarkKey for EventTimeWatermarkKey {
 
 	fn range() -> EncodedKeyRange {
 		EventTimeWatermarkKey::full_scan().encode()
+	}
+}
+
+impl WatermarkValue for DateTime {
+	fn merge(current: Self, _provisional: bool, next: Self) -> Option<Self> {
+		(next > current).then_some(next)
+	}
+
+	fn encode(&self) -> Vec<u8> {
+		self.to_nanos().to_be_bytes().to_vec()
+	}
+
+	fn decode(bytes: &[u8]) -> Result<Self, ValueError> {
+		let width: [u8; 8] = bytes.try_into().map_err(|_| TransactionError::WatermarkValueWidth {
+			expected: 8,
+			actual: bytes.len(),
+		})?;
+		Ok(DateTime::from_nanos(i64::from_be_bytes(width)))
 	}
 }
 

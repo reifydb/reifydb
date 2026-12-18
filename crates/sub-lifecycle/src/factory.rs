@@ -27,6 +27,7 @@ use reifydb_runtime::{
 };
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
+use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::info;
 
@@ -34,7 +35,10 @@ use tracing::info;
 use crate::store::flush::PersistentFlushTask;
 use crate::{
 	actor::{LifecycleActor, LifecycleMessage},
-	expire::evictor::ExpireTask,
+	expire::{
+		evictor::ExpireTask,
+		watermark::{EventTimeHook, EventTimeWatermarks},
+	},
 	gc::{
 		epoch::durable::{EpochLogTask, hydrate},
 		historical::actor::HistoricalGcTask,
@@ -125,6 +129,13 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			"version epoch sampling applied"
 		);
 
+		let watermarks = EventTimeWatermarks::default();
+		let hook = watermarks.clone();
+		engine.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+			interceptors.post_commit.add(Arc::new(EventTimeHook::new(hook.clone())));
+		}));
+		watermarks.hydrate(&engine)?;
+
 		let horizon = history_horizon(&catalog);
 		let samples = hydrate(&engine, horizon)?;
 		info!(samples, horizon = %horizon, "version epoch hydrated");
@@ -134,7 +145,7 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			plane.clone(),
 		)));
 		registry.register(Box::new(Measured::new(
-			Gated::new(ExpireTask::silent(engine.clone(), plane.clone()), gate.clone()),
+			Gated::new(ExpireTask::silent(engine.clone(), plane.clone(), watermarks.clone()), gate.clone()),
 			plane.clone(),
 		)));
 		let config: Arc<dyn GetConfig> = Arc::new(catalog.clone());
@@ -210,7 +221,7 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			move || settle(&settle_refs),
 		));
 
-		Ok(Box::new(LifecycleSubsystem::new(handles, task_names, coverage, plane)))
+		Ok(Box::new(LifecycleSubsystem::new(handles, task_names, coverage, plane, engine, watermarks)))
 	}
 }
 
