@@ -242,8 +242,11 @@ where
 			if self.queue.sequencer_active() {
 				self.queue.wake_sequencer();
 			} else if let Some(mut state) = self.inner.try_write() {
-				self.service_queue(&mut state);
+				self.service_queue(&mut state, Some(&request));
 				drop(state);
+				if !self.queue.is_empty() {
+					self.queue.wake_sequencer();
+				}
 				reifydb_assertions! {
 					assert!(
 						request.done(),
@@ -265,7 +268,7 @@ where
 			}
 			if self.queue.sequencer_stopped() {
 				let mut state = self.inner.write();
-				self.service_queue(&mut state);
+				self.service_queue(&mut state, None);
 			}
 			if request.done() {
 				return request.take_result();
@@ -274,13 +277,18 @@ where
 		}
 	}
 
-	fn service_queue(&self, state: &mut OracleState) {
+	fn service_queue(&self, state: &mut OracleState, own: Option<&CommitRequest>) {
 		let timing = SpanTiming::current();
+		let __t = std::time::Instant::now();
+		let mut __served = 0u64;
+		let mut __rounds = 0u64;
 		loop {
 			let mut request = self.queue.drain_fifo();
 			if request.is_null() {
+				if __t.elapsed() > std::time::Duration::from_millis(100) { eprintln!("STALL service_queue ms={} served={} rounds={} thread={}", __t.elapsed().as_millis(), __served, __rounds, current().name().unwrap_or("committer")); }
 				return;
 			}
+			__rounds += 1;
 			while !request.is_null() {
 				// SAFETY: the enqueuing thread keeps the request alive and does not
 				// touch its payload until it observes DONE; until then this thread
@@ -306,7 +314,12 @@ where
 					&mut payload.evicted,
 				);
 				complete_request(request, result);
+				__served += 1;
 				request = next;
+			}
+			if own.is_some_and(|own| own.done()) {
+				if __t.elapsed() > std::time::Duration::from_millis(100) { eprintln!("STALL service_queue ms={} served={} rounds={} thread={}", __t.elapsed().as_millis(), __served, __rounds, current().name().unwrap_or("committer")); }
+				return;
 			}
 		}
 	}
@@ -317,7 +330,7 @@ where
 		loop {
 			if self.queue.sequencer_stop.load(Ordering::SeqCst) {
 				let mut state = self.inner.write();
-				self.service_queue(&mut state);
+				self.service_queue(&mut state, None);
 				return;
 			}
 			if self.queue.is_empty() {
@@ -330,7 +343,7 @@ where
 			}
 			self.queue.sequencer_active.store(true, Ordering::Relaxed);
 			let mut state = self.inner.write();
-			self.service_queue(&mut state);
+			self.service_queue(&mut state, None);
 			drop(state);
 			self.queue.sequencer_active.store(false, Ordering::Relaxed);
 		}
