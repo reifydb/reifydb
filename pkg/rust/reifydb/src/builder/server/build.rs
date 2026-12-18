@@ -212,9 +212,11 @@ impl ServerBuilder {
 			let collector = ProfilerCollector::spawn(&spawner, actor);
 			eventbus.register::<ProfilerScopeClosedEvent, _>(ProfilerScopeClosedListener::new(
 				collector.actor_ref().clone(),
+				collector.scope(),
 			));
 			eventbus.register::<ProfilerScopeBatchEvent, _>(ProfilerScopeBatchListener::new(
 				collector.actor_ref().clone(),
+				collector.scope(),
 			));
 			let collector = Some(collector);
 			let sink: Arc<dyn ProfilerSink> =

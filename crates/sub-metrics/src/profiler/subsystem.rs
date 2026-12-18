@@ -52,6 +52,10 @@ impl ProfilerCollector {
 		&self.actor_ref
 	}
 
+	pub fn scope(&self) -> &ActorSpawner {
+		&self.scope
+	}
+
 	fn stop(&self) -> Result<(), ValueError> {
 		let mut errors = ShutdownErrors::new("profiler");
 		self.scope.shutdown();

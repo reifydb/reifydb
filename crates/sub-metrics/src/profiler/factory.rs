@@ -105,9 +105,11 @@ impl ProfilerSubsystemFactory {
 
 			event_bus.register::<ProfilerScopeClosedEvent, _>(ProfilerScopeClosedListener::new(
 				collector.actor_ref().clone(),
+				collector.scope(),
 			));
 			event_bus.register::<ProfilerScopeBatchEvent, _>(ProfilerScopeBatchListener::new(
 				collector.actor_ref().clone(),
+				collector.scope(),
 			));
 			Some(collector)
 		};

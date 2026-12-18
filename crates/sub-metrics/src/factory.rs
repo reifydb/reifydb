@@ -157,14 +157,17 @@ impl MetricsSubsystemFactory {
 
 		let handle = spawner.spawn_maintenance("metrics-flush", actor);
 		ioc.register_service(handle.actor_ref().clone());
-		Self::register_listeners(&event_bus, handle.actor_ref().clone());
+		Self::register_listeners(&event_bus, handle.actor_ref().clone(), spawner);
 
 		Ok(handle)
 	}
 
 	#[inline]
-	fn register_listeners(event_bus: &EventBus, actor_ref: ActorRef<MetricsMessage>) {
-		event_bus.register::<RequestExecutedEvent, _>(RequestMetricsEventListener::new(actor_ref.clone()));
-		event_bus.register::<VersionEpochSampledEvent, _>(VersionEpochSampledListener::new(actor_ref));
+	fn register_listeners(event_bus: &EventBus, actor_ref: ActorRef<MetricsMessage>, spawner: &ActorSpawner) {
+		event_bus.register::<RequestExecutedEvent, _>(RequestMetricsEventListener::new(
+			actor_ref.clone(),
+			spawner,
+		));
+		event_bus.register::<VersionEpochSampledEvent, _>(VersionEpochSampledListener::new(actor_ref, spawner));
 	}
 }
