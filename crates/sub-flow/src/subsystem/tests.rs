@@ -22,7 +22,7 @@ use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{
 	builder::{CustomOperatorEntry, CustomOperators, FlowConfig},
-	subsystem::FlowSubsystem,
+	subsystem::{FlowSubsystem, committer_shards},
 };
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
@@ -145,4 +145,12 @@ fn a_registered_custom_operator_is_in_the_operator_catalog_before_any_view_is_cr
 		1,
 		"the operator must be published by the time the first statement runs"
 	);
+}
+
+#[test]
+fn committer_shards_is_half_the_flow_pool_and_never_zero() {
+	// zero shards would leave flows with no committer, and a full pool of committers would starve the drains.
+	for (threads, shards) in [(1, 1), (2, 1), (3, 1), (8, 4), (9, 4)] {
+		assert_eq!(committer_shards(threads), shards, "flow pool of {threads} threads");
+	}
 }

@@ -91,7 +91,7 @@ fn test_query_memory_limit_requires_restart_and_optional() {
 #[test]
 fn test_all_contains_every_compact_key_and_has_expected_len() {
 	let all = ConfigKey::all();
-	assert_eq!(all.len(), 64);
+	assert_eq!(all.len(), 63);
 	assert!(all.contains(&ConfigKey::FlowLookupTrackerEntries));
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
@@ -122,6 +122,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::QueryRowBatchSize));
 	assert!(all.contains(&ConfigKey::ThreadsAsync));
 	assert!(!all.iter().any(|key| key.to_string() == "THREADS_COORDINATION"));
+	assert!(!all.iter().any(|key| key.to_string() == "FLOW_COMMITTER_SHARDS"));
 	assert!(all.contains(&ConfigKey::ThreadsSignal));
 	assert!(all.contains(&ConfigKey::ThreadsStorage));
 	assert!(all.contains(&ConfigKey::ThreadsRelief));
@@ -248,11 +249,9 @@ fn test_flow_full_wake_interval_keeps_production_at_the_old_constant_and_rejects
 fn test_flow_latency_knobs_default_to_the_behaviour_they_replaced() {
 	assert_eq!(ConfigKey::FlowWakeCoalesce.value_default(), Value::duration_milliseconds(20));
 	assert_eq!(ConfigKey::FlowActorBatchSize.value_default(), Value::Uint16(8));
-	assert_eq!(ConfigKey::FlowCommitterShards.value_default(), Value::Uint16(1));
 	assert_eq!(ConfigKey::FlowWakeCoalesce.expected_types(), &[ValueType::Duration]);
 	assert_eq!(ConfigKey::FlowActorBatchSize.expected_types(), &[ValueType::Uint16]);
-	assert_eq!(ConfigKey::FlowCommitterShards.expected_types(), &[ValueType::Uint16]);
-	for key in [ConfigKey::FlowWakeCoalesce, ConfigKey::FlowActorBatchSize, ConfigKey::FlowCommitterShards] {
+	for key in [ConfigKey::FlowWakeCoalesce, ConfigKey::FlowActorBatchSize] {
 		assert!(key.requires_restart(), "{key} is read once when the flow subsystem starts");
 		assert!(!key.is_optional(), "{key} has no off state");
 	}
@@ -263,7 +262,6 @@ fn test_flow_latency_knobs_round_trip_their_names() {
 	for (name, key) in [
 		("FLOW_WAKE_COALESCE", ConfigKey::FlowWakeCoalesce),
 		("FLOW_ACTOR_BATCH_SIZE", ConfigKey::FlowActorBatchSize),
-		("FLOW_COMMITTER_SHARDS", ConfigKey::FlowCommitterShards),
 	] {
 		assert_eq!(name.parse::<ConfigKey>().unwrap(), key);
 		assert_eq!(format!("{key}"), name);
@@ -279,9 +277,7 @@ fn test_flow_latency_knobs_reject_values_that_stall_or_break_the_flows() {
 		Err(AcceptError::InvalidValue(_))
 	));
 	assert!(matches!(ConfigKey::FlowActorBatchSize.accept(Value::Uint16(0)), Err(AcceptError::InvalidValue(_))));
-	assert!(matches!(ConfigKey::FlowCommitterShards.accept(Value::Uint16(0)), Err(AcceptError::InvalidValue(_))));
 	assert_eq!(ConfigKey::FlowActorBatchSize.accept(Value::Uint16(1)).unwrap(), Value::Uint16(1));
-	assert_eq!(ConfigKey::FlowCommitterShards.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
 }
 
 #[test]

@@ -224,10 +224,6 @@ impl ConfigKey {
 				Value::Uint16(0) => Err("FLOW_ACTOR_BATCH_SIZE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::FlowCommitterShards => match value {
-				Value::Uint16(0) => Err("FLOW_COMMITTER_SHARDS must be greater than zero".to_string()),
-				_ => Ok(()),
-			},
 			ConfigKey::EphemeralSubscriptionWaitTimeout => match value {
 				Value::Duration(d) => {
 					if d.is_positive() {

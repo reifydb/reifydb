@@ -40,7 +40,6 @@ impl ConfigKey {
 			ConfigKey::FlowWakeCoalesce,
 			ConfigKey::FlowFullWakeInterval,
 			ConfigKey::FlowActorBatchSize,
-			ConfigKey::FlowCommitterShards,
 			ConfigKey::CommitQueueBytes,
 			ConfigKey::FlowPullBatchBytes,
 			ConfigKey::FlowLoadBatchBytes,
@@ -143,7 +142,6 @@ impl ConfigKey {
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE),
 			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL),
 			ConfigKey::FlowActorBatchSize => Value::Uint16(default::flow::ACTOR_BATCH_SIZE),
-			ConfigKey::FlowCommitterShards => Value::Uint16(default::flow::COMMITTER_SHARDS),
 			ConfigKey::CommitQueueBytes => Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH.as_bytes()),
@@ -264,7 +262,6 @@ impl ConfigKey {
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE_TESTING),
 			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL_TESTING),
 			ConfigKey::FlowActorBatchSize => Value::Uint16(default::flow::ACTOR_BATCH_SIZE_TESTING),
-			ConfigKey::FlowCommitterShards => Value::Uint16(default::flow::COMMITTER_SHARDS_TESTING),
 			ConfigKey::CommitQueueBytes => {
 				Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT_TESTING.as_bytes())
 			}

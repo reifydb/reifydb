@@ -147,11 +147,6 @@ impl ConfigKey {
 				 other actors pinned to that thread. Smaller values let a woken flow run sooner. Must be >= 1. \
 				 Read once at boot; changing it requires a restart."
 			}
-			ConfigKey::FlowCommitterShards => {
-				"How many committer actors share the flow commits. Each flow always commits through the same \
-				 shard, so its own commits stay in order while different flows commit side by side. Must be \
-				 >= 1. Read once at boot; changing it requires a restart."
-			}
 			ConfigKey::CommitQueueBytes => {
 				"Byte ceiling of the in-memory queue of released commits that feeds flow readers. With the \
 				 commit log on, the oldest commits are evicted once the ceiling is exceeded and a reader that \

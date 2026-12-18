@@ -132,9 +132,6 @@ pub mod flow {
 	pub const ACTOR_BATCH_SIZE: u16 = 8;
 	pub const ACTOR_BATCH_SIZE_TESTING: u16 = 8;
 
-	pub const COMMITTER_SHARDS: u16 = 1;
-	pub const COMMITTER_SHARDS_TESTING: u16 = 1;
-
 	pub const PULL_BATCH: ByteSize = ByteSize::from_mib(8);
 	pub const PULL_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
 
