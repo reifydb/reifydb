@@ -30,7 +30,7 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 	let fields = ["d"].iter().zip(&types).map(|(name, ty)| RowShapeField::of(*name, ty.clone())).collect();
 	let shape = RowShape::new(RowFamily::Table, fields);
 	let mut encoded = shape.allocate_table();
-	shape.set_values(&mut encoded, &[Value::Decimal(decimal("1.25"))]);
+	shape.set_values(&mut encoded, &[Value::Decimal(decimal("1.25"))]).expect("test row value must encode");
 	let layout = RowLayout::new(vec![LayoutColumn {
 		name: "d".to_string(),
 		field_type: FieldType {

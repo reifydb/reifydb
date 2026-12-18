@@ -45,7 +45,7 @@ fn host_sample_decode_keeps_the_row_number_cache_off_the_state_total() {
 fn emitted_text(text: &str) -> (RowShape, Vec<u8>) {
 	let shape = RowShape::new(RowFamily::Operator, vec![RowShapeField::of("name", ValueType::Utf8)]);
 	let mut row = shape.allocate_operator();
-	shape.set_values(&mut row, &[Value::Utf8(text.to_string())]);
+	shape.set_values(&mut row, &[Value::Utf8(text.to_string())]).expect("test row value must encode");
 	let bytes = row.freeze().as_slice().to_vec();
 	assert!(
 		check_row(&shape, &bytes).is_ok(),

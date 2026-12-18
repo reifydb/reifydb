@@ -83,7 +83,7 @@ pub(crate) fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Result<Ve
 			let values: Vec<Value> =
 				input.columns.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
-			shape.set_values(&mut body, &values);
+			shape.set_values(&mut body, &values)?;
 			let Some(created_at) = datetime_at(row, created) else {
 				return internal_err!(
 					"row {:?} reached take without a {}",

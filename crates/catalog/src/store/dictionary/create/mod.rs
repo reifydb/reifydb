@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::typeinfo::encode_value_type;
+use reifydb_codec::{typeinfo::encode_value_type, writer::Writer};
 use reifydb_core::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::{catalog::dictionary::DictionaryKey, namespace::NamespaceDictionaryKey},
@@ -103,7 +103,7 @@ impl CatalogStore {
 
 fn type_blob(ty: &ValueType) -> Blob {
 	let mut bytes = Vec::new();
-	encode_value_type(ty, &mut bytes)
+	encode_value_type(&mut Writer::new(&mut bytes), ty)
 		.unwrap_or_else(|error| panic!("dictionary type {ty} cannot be encoded: {error}"));
 	Blob::from(bytes)
 }

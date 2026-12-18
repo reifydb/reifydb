@@ -440,7 +440,7 @@ fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, po
 			let mut row = shape.allocate_table();
 			for (index, &source) in sources.iter().enumerate() {
 				if source < from.field_count() {
-					shape.set_value(&mut row, index, &from.get_value(&entry.bytes, source));
+					shape.set_value(&mut row, index, &from.get_value(&entry.bytes, source))?;
 				} else {
 					shape.set_none(&mut row, index);
 				}

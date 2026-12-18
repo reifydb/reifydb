@@ -27,6 +27,7 @@ use crate::{
 	tag::ValueKind,
 	typeinfo::{encode_digest_params, encode_type_children},
 	unscaled::params,
+	writer::Writer,
 };
 
 pub(crate) struct EncodedColumn {
@@ -162,7 +163,11 @@ fn try_encode_with(
 				accuracy,
 			} = base_type
 			{
-				encode_digest_params(&digest_inner.spec().value_type, *accuracy, &mut extra)?;
+				encode_digest_params(
+					&mut Writer::new(&mut extra),
+					&digest_inner.spec().value_type,
+					*accuracy,
+				)?;
 			}
 			EncodedColumn {
 				type_code: plain.type_code,
@@ -212,7 +217,7 @@ fn mark_enum(enc: &mut EncodedColumn, name: &str) -> Result<(), EncodeError> {
 
 fn mark_composite(enc: &mut EncodedColumn, base_type: &ValueType) -> Result<(), EncodeError> {
 	let mut extra = Vec::new();
-	encode_type_children(base_type, &mut extra)?;
+	encode_type_children(&mut Writer::new(&mut extra), base_type)?;
 	extra.append(&mut enc.extra);
 	enc.extra = extra;
 	enc.type_code = ValueKind::of_type(base_type).byte();

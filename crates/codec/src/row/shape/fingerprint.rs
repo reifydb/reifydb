@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	constraint::encode_type_constraint_info,
 	row::shape::{RowFamily, RowShapeField},
+	writer::Writer,
 };
 
 #[repr(transparent)]
@@ -83,7 +84,7 @@ pub fn compute_fingerprint(family: RowFamily, fields: &[RowShapeField]) -> RowSh
 		buffer.extend_from_slice(&name_len.to_le_bytes());
 		buffer.extend_from_slice(name_bytes);
 
-		encode_type_constraint_info(&field.constraint, &mut buffer)
+		encode_type_constraint_info(&mut Writer::new(&mut buffer), &field.constraint)
 			.unwrap_or_else(|error| panic!("row shape field {} cannot be encoded: {error}", field.name));
 	}
 

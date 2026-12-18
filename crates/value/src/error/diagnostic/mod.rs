@@ -18,7 +18,8 @@ use crate::error::{
 			unsupported_cast, utf8_conversion,
 		},
 		encoding::{
-			column_read, dictionary_capacity_exceeded, serde_deserialize, serde_keycode, serde_serialize,
+			column_read, depth_max_exceeded, dictionary_capacity_exceeded, serde_deserialize,
+			serde_keycode, serde_serialize,
 		},
 		kind::{ast, function, procedure, runtime},
 		number::{
@@ -116,6 +117,7 @@ impl IntoDiagnostic for TypeError {
 			TypeError::SerdeKeycode {
 				message,
 			} => serde_keycode(message),
+			TypeError::MaxDepthExceeded => depth_max_exceeded(),
 			TypeError::ArrayConversion {
 				message,
 			} => array_conversion(message),

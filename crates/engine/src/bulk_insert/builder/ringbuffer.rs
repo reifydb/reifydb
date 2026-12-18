@@ -187,10 +187,10 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	let built: Vec<_> = (0..cast.len())
 		.map(|row| {
 			let mut builder = shape.allocate_ringbuffer();
-			cast.write(shape, row, &mut builder);
-			builder
+			cast.write(shape, row, &mut builder)?;
+			Ok(builder)
 		})
-		.collect();
+		.collect::<Result<_, ValueError>>()?;
 
 	let batch = row_partitions(
 		catalog,

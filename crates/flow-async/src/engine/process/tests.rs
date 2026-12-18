@@ -71,7 +71,8 @@ fn completeness_rows(rows: &[(u64, DateTime)]) -> Vec<Row> {
 		.enumerate()
 		.map(|(i, (o, at))| {
 			let mut builder = shape.allocate_table();
-			shape.set_values(&mut builder, &[Value::Uint64(*o), Value::DateTime(*at)]);
+			shape.set_values(&mut builder, &[Value::Uint64(*o), Value::DateTime(*at)])
+				.expect("test row value must encode");
 			Row::new(
 				smallvec![RowBase::new(builder.freeze_bytes(), shape.clone(), RowNumber(i as u64 + 1))],
 				SmallVec::new(),

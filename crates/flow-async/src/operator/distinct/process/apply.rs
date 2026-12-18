@@ -36,7 +36,7 @@ impl DistinctPlan {
 		}
 		let row_numbers = columns.row_numbers()?;
 		let mut encoded: Vec<Option<SerializedRow>> =
-			columns.encode(&state.layout, &row_numbers).into_iter().map(Some).collect();
+			columns.encode(&state.layout, &row_numbers)?.into_iter().map(Some).collect();
 
 		let mut order: Vec<usize> = (0..row_count).collect();
 		order.sort_by(|&a, &b| row_numbers[b].cmp(&row_numbers[a]));
@@ -126,7 +126,7 @@ impl DistinctPlan {
 		}
 		let post_row_numbers = post_columns.row_numbers()?;
 		let mut encoded: Vec<Option<SerializedRow>> =
-			post_columns.encode(&state.layout, &post_row_numbers).into_iter().map(Some).collect();
+			post_columns.encode(&state.layout, &post_row_numbers)?.into_iter().map(Some).collect();
 
 		let mut output = Output::new(pre_columns, post_columns, output_layout);
 		let mut dropped = 0u64;

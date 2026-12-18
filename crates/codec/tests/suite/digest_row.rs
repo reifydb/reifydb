@@ -65,7 +65,7 @@ fn shape_of_constraints(constraints: &[TypeConstraint]) -> RowShape {
 
 fn write_row(shape: &RowShape, values: &[Value]) -> Vec<u8> {
 	let mut row = shape.allocate_table();
-	shape.set_values(&mut row, values);
+	shape.set_values(&mut row, values).expect("test row value must encode");
 	row.to_vec()
 }
 
@@ -146,30 +146,31 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 		Value::Bool(true),
 	];
 	let mut row = shape.allocate_table();
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 	let read_all = |bytes: &[u8]| (0..shape.field_count()).map(|i| shape.get_value(bytes, i)).collect::<Vec<_>>();
 	assert_eq!(read_all(&row), values);
 
 	let mut expected = values.clone();
 	let grown = digest_of(ValueType::Float64, 10_000, spread_values(&ValueType::Float64, 3_000));
 	expected[1] = Value::Digest(Box::new(grown));
-	shape.set_value(&mut row, 1, &expected[1]);
+	shape.set_value(&mut row, 1, &expected[1]).expect("test row value must encode");
 	assert_eq!(read_all(&row), expected, "growing the first digest moved its neighbours");
 
 	expected[1] = Value::Digest(Box::new(Digest::new(ValueType::Float64, 10_000).unwrap()));
-	shape.set_value(&mut row, 1, &expected[1]);
+	shape.set_value(&mut row, 1, &expected[1]).expect("test row value must encode");
 	assert_eq!(read_all(&row), expected, "shrinking the first digest moved its neighbours");
 
 	expected[2] = Value::Utf8("a much longer string between the two digests".to_string());
-	shape.set_value(&mut row, 2, &expected[2]);
+	shape.set_value(&mut row, 2, &expected[2]).expect("test row value must encode");
 	assert_eq!(read_all(&row), expected, "growing the string lost a digest");
 
-	shape.set_value(&mut row, 1, &Value::none());
+	shape.set_value(&mut row, 1, &Value::none()).expect("test row value must encode");
 	assert!(matches!(shape.get_value(&row, 1), Value::None { .. }));
 	assert_eq!(shape.get_value(&row, 4), Value::Digest(Box::new(second.clone())));
 	assert_eq!(shape.get_value(&row, 2), expected[2]);
 
-	shape.set_value(&mut row, 4, &Value::none_of(digest_type(ValueType::Duration, 50_000)));
+	shape.set_value(&mut row, 4, &Value::none_of(digest_type(ValueType::Duration, 50_000)))
+		.expect("test row value must encode");
 	assert!(matches!(shape.get_value(&row, 4), Value::None { .. }));
 	assert_eq!(shape.get_value(&row, 2), expected[2]);
 	assert_eq!(row.len(), shape.total_static_size() + "a much longer string between the two digests".len());

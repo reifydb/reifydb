@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_type_spec};
+use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_type_spec, writer::Writer};
 use reifydb_core::{
 	interface::catalog::{object::ObjectId, property::ColumnPropertyKind},
 	key::{
@@ -26,16 +26,16 @@ fn value_type_blob(type_constraint: &TypeConstraint) -> Blob {
 		optional: type_constraint.is_optional(),
 	};
 	let mut bytes = Vec::new();
-	encode_type_spec(&item, &mut bytes)
+	encode_type_spec(&mut Writer::new(&mut bytes), &item)
 		.unwrap_or_else(|error| panic!("column type {item} cannot be encoded: {error}"));
 	Blob::from(bytes)
 }
 
 fn constraint_blob(type_constraint: &TypeConstraint) -> Blob {
 	let mut bytes = Vec::new();
-	encode_constraint_info(type_constraint.constraint().as_ref(), &mut bytes).unwrap_or_else(|error| {
-		panic!("constraint of column type {} cannot be encoded: {error}", type_constraint.get_type())
-	});
+	encode_constraint_info(&mut Writer::new(&mut bytes), type_constraint.constraint().as_ref()).unwrap_or_else(
+		|error| panic!("constraint of column type {} cannot be encoded: {error}", type_constraint.get_type()),
+	);
 	Blob::from(bytes)
 }
 

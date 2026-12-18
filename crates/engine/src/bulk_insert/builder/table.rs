@@ -173,10 +173,10 @@ impl TableInsert<'_> {
 			rows: (0..cast.len())
 				.map(|row| {
 					let mut builder = self.shape.allocate_table();
-					cast.write(self.shape, row, &mut builder);
-					builder
+					cast.write(self.shape, row, &mut builder)?;
+					Ok(builder)
 				})
-				.collect(),
+				.collect::<Result<_, ValueError>>()?,
 			..EncodedTableRows::default()
 		};
 		let times = RowTime::new(&self.table.name, &self.table.time, self.shape);

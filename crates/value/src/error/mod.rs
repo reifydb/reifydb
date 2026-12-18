@@ -387,6 +387,9 @@ pub enum TypeError {
 		message: String,
 	},
 
+	#[error("maximum nesting depth exceeded")]
+	MaxDepthExceeded,
+
 	#[error("Array conversion error: {message}")]
 	ArrayConversion {
 		message: String,

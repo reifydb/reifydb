@@ -74,7 +74,7 @@ impl TestRowBuilder {
 		};
 
 		let mut encoded = shape.allocate_table();
-		shape.set_values(&mut encoded, &self.values);
+		shape.set_values(&mut encoded, &self.values).expect("test row value must encode");
 		if let Some(time) = self.time {
 			encoded.set_time(time);
 		}
@@ -129,7 +129,7 @@ impl TestOperatorRowBuilder {
 		let shape = operator_shape(fields);
 
 		let mut encoded = shape.allocate_operator();
-		shape.set_values(&mut encoded, &self.values);
+		shape.set_values(&mut encoded, &self.values).expect("test row value must encode");
 		if let Some(time) = self.time {
 			encoded.set_time(time);
 		}

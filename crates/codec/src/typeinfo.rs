@@ -13,69 +13,72 @@ use crate::{
 	reader::Reader,
 	tag::{TypeTag, ValueKind},
 	unscaled::{decode_params, family_type},
+	writer::Writer,
 };
 
-pub fn encode_value_type(ty: &ValueType, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	encode_node(ty, false, buf)
+pub fn encode_value_type(w: &mut Writer, ty: &ValueType) -> Result<(), EncodeError> {
+	encode_node(w, ty, false)
 }
 
-pub fn encode_type_spec(item: &TypeSpec, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	encode_node(&item.value_type, item.optional, buf)
+pub fn encode_type_spec(w: &mut Writer, item: &TypeSpec) -> Result<(), EncodeError> {
+	encode_node(w, &item.value_type, item.optional)
 }
 
-fn encode_node(ty: &ValueType, optional: bool, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	buf.push(TypeTag::new(ValueKind::of_type(ty), optional).byte());
-	encode_type_children(ty, buf)
+fn encode_node(w: &mut Writer, ty: &ValueType, optional: bool) -> Result<(), EncodeError> {
+	w.nested(|w| {
+		w.u8(TypeTag::new(ValueKind::of_type(ty), optional).byte());
+		encode_type_children(w, ty)
+	})
 }
 
-pub fn encode_type_children(ty: &ValueType, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+pub fn encode_type_children(w: &mut Writer, ty: &ValueType) -> Result<(), EncodeError> {
 	match ty {
-		ValueType::List(element) | ValueType::DictionaryId(element) => encode_type_spec(&element.spec(), buf)?,
+		ValueType::List(element) | ValueType::DictionaryId(element) => encode_type_spec(w, &element.spec())?,
 		ValueType::Record(fields) => {
 			let fields = fields.fields();
-			buf.extend_from_slice(&(fields.len() as u16).to_le_bytes());
+			w.bytes(&(fields.len() as u16).to_le_bytes());
 			for (name, field_ty) in fields {
 				let name_bytes = name.as_bytes();
-				buf.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
-				buf.extend_from_slice(name_bytes);
-				encode_type_spec(field_ty, buf)?;
+				w.bytes(&(name_bytes.len() as u16).to_le_bytes());
+				w.bytes(name_bytes);
+				encode_type_spec(w, field_ty)?;
 			}
 		}
 		ValueType::Tuple(elements) => {
 			let elements = elements.elements();
-			buf.extend_from_slice(&(elements.len() as u16).to_le_bytes());
+			w.bytes(&(elements.len() as u16).to_le_bytes());
 			for element in elements {
-				encode_type_spec(element, buf)?;
+				encode_type_spec(w, element)?;
 			}
 		}
 		ValueType::Digest {
 			inner,
 			accuracy,
-		} => encode_digest_params(&inner.spec().value_type, *accuracy, buf)?,
+		} => encode_digest_params(w, &inner.spec().value_type, *accuracy)?,
 		ValueType::Decimal {
 			precision,
 			scale,
 		} => {
-			buf.push(precision.value());
-			buf.push(scale.value());
+			w.u8(precision.value());
+			w.u8(scale.value());
 		}
 		ValueType::Enum(name) => {
 			let name = name.name();
 			let len = u16::try_from(name.len()).map_err(|_| {
 				EncodeError::UnsupportedType(format!("enum name {name} is longer than 65535 bytes"))
 			})?;
-			buf.extend_from_slice(&len.to_le_bytes());
-			buf.extend_from_slice(name.as_bytes());
+			w.bytes(&len.to_le_bytes());
+			w.bytes(name.as_bytes());
 		}
 		_ => {}
 	}
 	Ok(())
 }
 
-pub fn encode_digest_params(inner: &ValueType, accuracy: u32, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+pub fn encode_digest_params(w: &mut Writer, inner: &ValueType, accuracy: u32) -> Result<(), EncodeError> {
 	Digest::new(*inner, accuracy).map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
-	buf.push(ValueKind::of_type(inner).byte());
-	buf.extend_from_slice(&accuracy.to_le_bytes());
+	w.u8(ValueKind::of_type(inner).byte());
+	w.bytes(&accuracy.to_le_bytes());
 	Ok(())
 }
 
@@ -103,15 +106,19 @@ pub fn decode_value_type(r: &mut Reader) -> Result<ValueType, DecodeError> {
 }
 
 pub fn decode_type_spec(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
+	r.nested(decode_type_spec_body)
+}
+
+fn decode_type_spec_body(r: &mut Reader) -> Result<TypeSpec, DecodeError> {
 	let first = r.u8()?;
 	let tag = TypeTag::from_byte(first)?;
 	Ok(TypeSpec {
-		value_type: decode_type_children(tag, r)?,
+		value_type: decode_type_children(r, tag)?,
 		optional: tag.optional(),
 	})
 }
 
-pub fn decode_type_children(tag: TypeTag, r: &mut Reader) -> Result<ValueType, DecodeError> {
+pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, DecodeError> {
 	let kind = tag.kind().ok_or(DecodeError::UnknownTypeCode(tag.byte()))?;
 	let value_type = match kind {
 		ValueKind::List => ValueType::list(decode_type_spec(r)?),

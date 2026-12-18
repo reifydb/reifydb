@@ -211,9 +211,10 @@ fn write_item(t: &TestEngine, queue: &Queue, row: u64, track: bool) -> EncodedBy
 	let mut admin = t.inner().begin_admin(TestEngine::identity()).unwrap();
 	let shape = catalog.get_or_create_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
 	let mut encoded = shape.allocate_queue();
-	shape.set_value(&mut encoded, 0, &Value::Int32(row as i32));
-	shape.set_value(&mut encoded, 1, &Value::Utf8("a".to_string()));
-	shape.set_value(&mut encoded, 2, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()));
+	shape.set_value(&mut encoded, 0, &Value::Int32(row as i32)).expect("test row value must encode");
+	shape.set_value(&mut encoded, 1, &Value::Utf8("a".to_string())).expect("test row value must encode");
+	shape.set_value(&mut encoded, 2, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()))
+		.expect("test row value must encode");
 	encoded.set_timestamps(DateTime::from_nanos(1), DateTime::from_nanos(1));
 	let bytes = encoded.freeze_bytes();
 	if track {

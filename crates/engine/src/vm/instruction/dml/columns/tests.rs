@@ -499,7 +499,7 @@ fn per_cell_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 				}
 				None => value,
 			};
-			fixture.shape.set_value(&mut encoded, index, &value);
+			fixture.shape.set_value(&mut encoded, index, &value).expect("test row value must encode");
 		}
 		rows.push(encoded.as_slice().to_vec());
 	}
@@ -603,7 +603,7 @@ fn stored_partitions(columns: &[PartitionColumn]) -> Vec<Partition> {
 		.map(|values| {
 			let mut row = shape.allocate_table();
 			for (index, value) in values.iter().enumerate() {
-				shape.set_value(&mut row, index, value);
+				shape.set_value(&mut row, index, value).expect("test row value must encode");
 			}
 			row.freeze().into_bytes()
 		})

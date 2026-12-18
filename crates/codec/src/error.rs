@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{
+	error::{TypeError, ValueError},
+	value::value_type::ValueType,
+};
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq)]
@@ -22,6 +25,9 @@ pub enum EncodeError {
 
 	#[error(transparent)]
 	Value(#[from] ValueError),
+
+	#[error("maximum nesting depth exceeded")]
+	MaxDepthExceeded,
 }
 
 #[derive(Debug, Error, PartialEq)]
@@ -68,6 +74,24 @@ pub enum DecodeError {
 
 	#[error("decompression failed: {0}")]
 	Decompression(String),
+
+	#[error("maximum nesting depth exceeded at byte {offset}")]
+	MaxDepthExceeded {
+		offset: usize,
+	},
+}
+
+impl From<EncodeError> for ValueError {
+	fn from(err: EncodeError) -> Self {
+		match err {
+			EncodeError::Value(error) => error,
+			EncodeError::MaxDepthExceeded => TypeError::MaxDepthExceeded.into(),
+			other => TypeError::SerdeSerialize {
+				message: other.to_string(),
+			}
+			.into(),
+		}
+	}
 }
 
 #[derive(Debug, Error, PartialEq)]

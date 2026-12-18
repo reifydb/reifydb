@@ -12,17 +12,18 @@ use crate::{
 	error::{DecodeError, EncodeError},
 	reader::Reader,
 	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
+	writer::Writer,
 };
 
-pub fn encode_type_constraint_info(tc: &TypeConstraint, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+pub fn encode_type_constraint_info(w: &mut Writer, tc: &TypeConstraint) -> Result<(), EncodeError> {
 	encode_type_spec(
+		w,
 		&TypeSpec {
 			value_type: tc.get_type(),
 			optional: tc.is_optional(),
 		},
-		buf,
 	)?;
-	encode_constraint_info(tc.constraint().as_ref(), buf)
+	encode_constraint_info(w, tc.constraint().as_ref())
 }
 
 pub fn decode_type_constraint_info(r: &mut Reader) -> Result<TypeConstraint, DecodeError> {
@@ -30,21 +31,21 @@ pub fn decode_type_constraint_info(r: &mut Reader) -> Result<TypeConstraint, Dec
 	Ok(TypeConstraint::constrained(item.value_type, decode_constraint_info(r)?).optional_if(item.optional))
 }
 
-pub fn encode_constraint_info(constraint: Option<&Constraint>, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
+pub fn encode_constraint_info(w: &mut Writer, constraint: Option<&Constraint>) -> Result<(), EncodeError> {
 	match constraint {
-		None => buf.push(0),
+		None => w.u8(0),
 		Some(Constraint::BytesMax(max)) => {
-			buf.push(1);
-			buf.extend_from_slice(&max.bytes().to_le_bytes());
+			w.u8(1);
+			w.bytes(&max.bytes().to_le_bytes());
 		}
 		Some(Constraint::Dictionary(dict_id, id_type)) => {
-			buf.push(3);
-			buf.extend_from_slice(&dict_id.to_u64().to_le_bytes());
-			encode_value_type(id_type, buf)?;
+			w.u8(3);
+			w.bytes(&dict_id.to_u64().to_le_bytes());
+			encode_value_type(w, id_type)?;
 		}
 		Some(Constraint::SumType(id)) => {
-			buf.push(4);
-			buf.extend_from_slice(&id.to_u64().to_le_bytes());
+			w.u8(4);
+			w.bytes(&id.to_u64().to_le_bytes());
 		}
 	}
 	Ok(())

@@ -213,14 +213,14 @@ impl UpdateInput<'_> {
 		compiled: &Option<CompiledWritePolicies>,
 		rows: &mut AddressedRows,
 	) -> Result<StampedRows, ValueError> {
-		let builders = self.build_rows(rows);
+		let builders = self.build_rows(rows)?;
 		rows.read_old(transaction)?;
 		self.enforce_stored_policies(transaction, compiled, rows)?;
 		let old = take(&mut rows.old);
 		self.stamp_rows(&rows.keys, builders, old)
 	}
 
-	fn build_rows(&self, rows: &AddressedRows) -> Vec<EncodedSeriesRowBuilder> {
+	fn build_rows(&self, rows: &AddressedRows) -> Result<Vec<EncodedSeriesRowBuilder>, ValueError> {
 		let series = self.target.series;
 		let key_index = series.columns.iter().position(|column| column.name == series.key.column());
 		let mut builders = Vec::with_capacity(rows.keys.len());
@@ -235,10 +235,10 @@ impl UpdateInput<'_> {
 				.filter(|(index, _)| Some(*index) != key_index)
 				.map(|(_, value)| value.clone()));
 			let mut builder = self.shape.allocate_series();
-			self.shape.set_values(&mut builder, &values);
+			self.shape.set_values(&mut builder, &values)?;
 			builders.push(builder);
 		}
-		builders
+		Ok(builders)
 	}
 
 	fn enforce_stored_policies(

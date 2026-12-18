@@ -298,7 +298,7 @@ impl QueueInput<'_> {
 		let mut encoded = Vec::with_capacity(input.cast.len());
 		for (index, earliest) in input.not_befores.iter().enumerate() {
 			let mut row: EncodedQueueRowBuilder = self.shape.allocate_queue();
-			input.cast.write(self.shape, index, &mut row);
+			input.cast.write(self.shape, index, &mut row)?;
 			if let Some(instant) = earliest {
 				row.set_not_before(*instant);
 			}

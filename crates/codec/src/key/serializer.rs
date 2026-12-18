@@ -31,6 +31,7 @@ use crate::{
 	tag::ValueKind,
 	typeinfo::encode_value_type,
 	unscaled::decimal_unscaled,
+	writer::Writer,
 };
 
 pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
@@ -446,7 +447,7 @@ impl KeySerializer {
 
 	fn extend_type(&mut self, ty: &ValueType) -> Result<(), ValueError> {
 		let mut encoded = Vec::new();
-		encode_value_type(ty, &mut encoded)
+		encode_value_type(&mut Writer::new(&mut encoded), ty)
 			.map_err(|error| key_error(format!("type {ty} cannot be written in a key: {error}")))?;
 		self.buffer.extend_from_slice(&encoded);
 		Ok(())

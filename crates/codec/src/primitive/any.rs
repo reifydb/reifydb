@@ -6,12 +6,13 @@ use reifydb_value::value::value_type::ValueType;
 use reifydb_value::{reifydb_assertions, value::Value};
 
 use crate::{
+	error::EncodeError,
 	row::{bytes::RowBuilder, shape::RowShape},
 	value::{decode_value, encode_value},
 };
 
 impl RowShape {
-	pub fn set_any(&self, row: &mut impl RowBuilder, index: usize, value: &Value) {
+	pub fn set_any(&self, row: &mut impl RowBuilder, index: usize, value: &Value) -> Result<(), EncodeError> {
 		reifydb_assertions! {
 			assert!(
 				row.len() >= self.total_static_size(),
@@ -21,8 +22,9 @@ impl RowShape {
 			);
 			assert_eq!(self.fields()[index].constraint.get_type(), ValueType::Any);
 		}
-		let encoded = encode_value(value).expect("unsupported value in any row field");
+		let encoded = encode_value(value)?;
 		self.replace_dynamic_data(row, index, &encoded);
+		Ok(())
 	}
 
 	pub fn get_any(&self, row: &[u8], index: usize) -> Value {

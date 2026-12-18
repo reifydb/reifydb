@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::error::DecodeError;
+use crate::{error::DecodeError, nesting_depth::NestingDepth};
 
 pub struct Reader<'a> {
 	bytes: &'a [u8],
 	pos: usize,
+	depth: u16,
 }
 
 impl<'a> Reader<'a> {
@@ -13,7 +14,20 @@ impl<'a> Reader<'a> {
 		Self {
 			bytes,
 			pos: 0,
+			depth: 0,
 		}
+	}
+
+	pub fn nested<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, DecodeError>) -> Result<T, DecodeError> {
+		if self.depth >= NestingDepth::MAX.depth() {
+			return Err(DecodeError::MaxDepthExceeded {
+				offset: self.pos,
+			});
+		}
+		self.depth += 1;
+		let result = f(self);
+		self.depth -= 1;
+		result
 	}
 
 	pub fn offset(&self) -> usize {

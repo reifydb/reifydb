@@ -52,6 +52,21 @@ pub(crate) fn serde_keycode(message: String) -> Diagnostic {
 	}
 }
 
+pub(crate) fn depth_max_exceeded() -> Diagnostic {
+	Diagnostic {
+		code: "SERDE_004".to_string(),
+		rql: None,
+		message: "maximum nesting depth exceeded".to_string(),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Reduce the nesting depth of the value".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn column_read(column_type: ValueType, target: &'static str, reason: ColumnReadReason) -> Diagnostic {
 	Diagnostic {
 		code: "CONV_004".to_string(),

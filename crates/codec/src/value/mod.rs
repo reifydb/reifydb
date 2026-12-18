@@ -32,101 +32,106 @@ use crate::{
 	reader::Reader,
 	tag::{TypeTag, ValueKind},
 	typeinfo::{decode_type_children, decode_value_type, encode_type_children, encode_value_type},
+	writer::Writer,
 };
 
 pub fn encode_value(value: &Value) -> Result<Vec<u8>, EncodeError> {
 	let mut buf = Vec::new();
-	encode_value_into(value, &mut buf)?;
+	encode_value_into(&mut Writer::new(&mut buf), value)?;
 	Ok(buf)
 }
 
-pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
-	buf.push(ValueKind::of_value(value).byte());
+pub fn encode_value_into(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
+	w.nested(|w| encode_value_body(w, value))
+}
+
+fn encode_value_body(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
+	w.u8(ValueKind::of_value(value).byte());
 	match value {
 		Value::None {
 			inner,
-		} => encode_value_type(inner, buf)?,
-		Value::Bool(b) => buf.push(*b as u8),
-		Value::Float32(f) => buf.extend_from_slice(&f.to_le_bytes()),
-		Value::Float64(f) => buf.extend_from_slice(&f.to_le_bytes()),
-		Value::Int8(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int16(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int32(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int64(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int128(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Utf8(s) => encode_len_prefixed(s.as_bytes(), buf),
+		} => encode_value_type(w, inner)?,
+		Value::Bool(b) => w.u8(*b as u8),
+		Value::Float32(f) => w.bytes(&f.to_le_bytes()),
+		Value::Float64(f) => w.bytes(&f.to_le_bytes()),
+		Value::Int8(v) => w.bytes(&v.to_le_bytes()),
+		Value::Int16(v) => w.bytes(&v.to_le_bytes()),
+		Value::Int32(v) => w.bytes(&v.to_le_bytes()),
+		Value::Int64(v) => w.bytes(&v.to_le_bytes()),
+		Value::Int128(v) => w.bytes(&v.to_le_bytes()),
+		Value::Utf8(s) => encode_len_prefixed(w, s.as_bytes()),
 		Value::Enum(value, _) => {
-			encode_len_prefixed(value.r#enum.as_bytes(), buf);
-			encode_len_prefixed(value.variant.as_bytes(), buf);
+			encode_len_prefixed(w, value.r#enum.as_bytes());
+			encode_len_prefixed(w, value.variant.as_bytes());
 		}
-		Value::Uint8(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint16(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint32(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint64(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint128(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Date(d) => buf.extend_from_slice(d.to_le_bytes().as_ref()),
-		Value::DateTime(dt) => buf.extend_from_slice(dt.to_le_bytes().as_ref()),
-		Value::Time(t) => buf.extend_from_slice(t.to_le_bytes().as_ref()),
-		Value::Duration(d) => buf.extend_from_slice(d.to_le_bytes().as_ref()),
-		Value::IdentityId(id) => buf.extend_from_slice(id.to_le_bytes().as_ref()),
-		Value::Uuid4(u) => buf.extend_from_slice(u.to_le_bytes().as_ref()),
-		Value::Uuid7(u) => buf.extend_from_slice(u.to_le_bytes().as_ref()),
-		Value::Blob(b) => encode_len_prefixed(b.as_bytes(), buf),
+		Value::Uint8(v) => w.bytes(&v.to_le_bytes()),
+		Value::Uint16(v) => w.bytes(&v.to_le_bytes()),
+		Value::Uint32(v) => w.bytes(&v.to_le_bytes()),
+		Value::Uint64(v) => w.bytes(&v.to_le_bytes()),
+		Value::Uint128(v) => w.bytes(&v.to_le_bytes()),
+		Value::Date(d) => w.bytes(d.to_le_bytes().as_ref()),
+		Value::DateTime(dt) => w.bytes(dt.to_le_bytes().as_ref()),
+		Value::Time(t) => w.bytes(t.to_le_bytes().as_ref()),
+		Value::Duration(d) => w.bytes(d.to_le_bytes().as_ref()),
+		Value::IdentityId(id) => w.bytes(id.to_le_bytes().as_ref()),
+		Value::Uuid4(u) => w.bytes(u.to_le_bytes().as_ref()),
+		Value::Uuid7(u) => w.bytes(u.to_le_bytes().as_ref()),
+		Value::Blob(b) => encode_len_prefixed(w, b.as_bytes()),
 		Value::Decimal(v) => {
-			buf.push(v.precision().value());
-			buf.push(v.scale());
-			buf.extend_from_slice(&v.unscaled().to_le_bytes());
+			w.u8(v.precision().value());
+			w.u8(v.scale());
+			w.bytes(&v.unscaled().to_le_bytes());
 		}
-		Value::Any(inner) => encode_value_into(inner, buf)?,
+		Value::Any(inner) => encode_value_into(w, inner)?,
 		Value::DictionaryId(id, decoded) => {
-			encode_type_children(&ValueType::DictionaryId(*decoded), buf)?;
+			encode_type_children(w, &ValueType::DictionaryId(*decoded))?;
 			match id {
 				DictionaryEntryId::U8(v) => {
-					buf.push(1);
-					buf.extend_from_slice(&v.to_le_bytes());
+					w.u8(1);
+					w.bytes(&v.to_le_bytes());
 				}
 				DictionaryEntryId::U16(v) => {
-					buf.push(2);
-					buf.extend_from_slice(&v.to_le_bytes());
+					w.u8(2);
+					w.bytes(&v.to_le_bytes());
 				}
 				DictionaryEntryId::U32(v) => {
-					buf.push(4);
-					buf.extend_from_slice(&v.to_le_bytes());
+					w.u8(4);
+					w.bytes(&v.to_le_bytes());
 				}
 				DictionaryEntryId::U64(v) => {
-					buf.push(8);
-					buf.extend_from_slice(&v.to_le_bytes());
+					w.u8(8);
+					w.bytes(&v.to_le_bytes());
 				}
 				DictionaryEntryId::U128(v) => {
-					buf.push(16);
-					buf.extend_from_slice(&v.to_le_bytes());
+					w.u8(16);
+					w.bytes(&v.to_le_bytes());
 				}
 			}
 		}
-		Value::Type(ty) => encode_value_type(ty, buf)?,
+		Value::Type(ty) => encode_value_type(w, ty)?,
 		Value::List(items, _) | Value::Tuple(items, _) => {
-			encode_type_children(&value.get_type(), buf)?;
-			buf.extend_from_slice(&(items.len() as u32).to_le_bytes());
+			encode_type_children(w, &value.get_type())?;
+			w.bytes(&(items.len() as u32).to_le_bytes());
 			for item in items {
-				encode_value_into(item, buf)?;
+				encode_value_into(w, item)?;
 			}
 		}
 		Value::Record(fields, types) => {
-			encode_type_children(&ValueType::Record(*types), buf)?;
-			buf.extend_from_slice(&(fields.len() as u32).to_le_bytes());
+			encode_type_children(w, &ValueType::Record(*types))?;
+			w.bytes(&(fields.len() as u32).to_le_bytes());
 			for (key, field_value) in fields {
-				encode_len_prefixed(key.as_bytes(), buf);
-				encode_value_into(field_value, buf)?;
+				encode_len_prefixed(w, key.as_bytes());
+				encode_value_into(w, field_value)?;
 			}
 		}
-		Value::Digest(digest) => encode_len_prefixed(&digest.encode(), buf),
+		Value::Digest(digest) => encode_len_prefixed(w, &digest.encode()),
 	}
 	Ok(())
 }
 
-fn encode_len_prefixed(bytes: &[u8], buf: &mut Vec<u8>) {
-	buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-	buf.extend_from_slice(bytes);
+fn encode_len_prefixed(w: &mut Writer, bytes: &[u8]) {
+	w.bytes(&(bytes.len() as u32).to_le_bytes());
+	w.bytes(bytes);
 }
 
 pub fn decode_value(bytes: &[u8]) -> Result<Value, DecodeError> {
@@ -139,6 +144,10 @@ pub fn decode_value(bytes: &[u8]) -> Result<Value, DecodeError> {
 }
 
 pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
+	r.nested(decode_value_body)
+}
+
+fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 	let byte = r.u8()?;
 	let kind = ValueKind::from_byte(byte).ok_or(DecodeError::UnknownTypeCode(byte))?;
 	match kind {
@@ -203,7 +212,7 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Any => Ok(Value::Any(Box::new(decode_value_from(r)?))),
 		ValueKind::DictionaryId => {
-			let decoded = decode_composite_type(kind, r)?;
+			let decoded = decode_composite_type(r, kind)?;
 			let width = r.u8()?;
 			let id = match width {
 				1 => DictionaryEntryId::U8(r.u8()?),
@@ -221,15 +230,15 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Type => Ok(Value::Type(decode_value_type(r)?)),
 		ValueKind::List => {
-			let element = decode_composite_type(kind, r)?;
+			let element = decode_composite_type(r, kind)?;
 			Ok(Value::List(decode_value_sequence(r)?, element))
 		}
 		ValueKind::Tuple => {
-			let elements = decode_composite_type(kind, r)?;
+			let elements = decode_composite_type(r, kind)?;
 			Ok(Value::Tuple(decode_value_sequence(r)?, elements))
 		}
 		ValueKind::Record => {
-			let types = decode_composite_type(kind, r)?;
+			let types = decode_composite_type(r, kind)?;
 			let count = r.u32()?;
 			let mut fields = Vec::with_capacity((count as usize).min(4096));
 			for _ in 0..count {
@@ -254,8 +263,8 @@ fn decode_i256(r: &mut Reader) -> Result<I256, DecodeError> {
 	Ok(I256::from_le_bytes(bytes))
 }
 
-fn decode_composite_type(kind: ValueKind, r: &mut Reader) -> Result<TypeRef, DecodeError> {
-	match decode_type_children(TypeTag::new(kind, false), r)? {
+fn decode_composite_type(r: &mut Reader, kind: ValueKind) -> Result<TypeRef, DecodeError> {
+	match decode_type_children(r, TypeTag::new(kind, false))? {
 		ValueType::DictionaryId(inner)
 		| ValueType::List(inner)
 		| ValueType::Record(inner)
@@ -284,21 +293,22 @@ fn decode_len_prefixed_str<'a>(r: &mut Reader<'a>) -> Result<&'a str, DecodeErro
 
 pub fn encode_params(params: &Params) -> Result<Vec<u8>, EncodeError> {
 	let mut buf = Vec::new();
+	let w = &mut Writer::new(&mut buf);
 	match params {
-		Params::None => buf.push(0),
+		Params::None => w.u8(0),
 		Params::Ordinal(values) => {
-			buf.push(1);
-			buf.extend_from_slice(&(values.len() as u32).to_le_bytes());
+			w.u8(1);
+			w.bytes(&(values.len() as u32).to_le_bytes());
 			for value in values.iter() {
-				encode_value_into(value, &mut buf)?;
+				encode_value_into(w, value)?;
 			}
 		}
 		Params::Named(map) => {
-			buf.push(2);
-			buf.extend_from_slice(&(map.len() as u32).to_le_bytes());
+			w.u8(2);
+			w.bytes(&(map.len() as u32).to_le_bytes());
 			for (key, value) in map.iter() {
-				encode_len_prefixed(key.as_bytes(), &mut buf);
-				encode_value_into(value, &mut buf)?;
+				encode_len_prefixed(w, key.as_bytes());
+				encode_value_into(w, value)?;
 			}
 		}
 	}

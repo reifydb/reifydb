@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{constraint::encode_type_constraint_info, row::shape::RowShape};
+use reifydb_codec::{constraint::encode_type_constraint_info, row::shape::RowShape, writer::Writer};
 use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
@@ -32,7 +32,7 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RowShape) -> R
 
 	for (idx, field) in shape.fields().iter().enumerate() {
 		let mut type_constraint = Vec::new();
-		encode_type_constraint_info(&field.constraint, &mut type_constraint)
+		encode_type_constraint_info(&mut Writer::new(&mut type_constraint), &field.constraint)
 			.unwrap_or_else(|error| panic!("row shape field {} cannot be encoded: {error}", field.name));
 
 		let mut field_row = shape_field::SHAPE.allocate_catalog();

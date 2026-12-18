@@ -336,7 +336,7 @@ impl UpdateInput<'_> {
 		let mut rows = Vec::with_capacity(stored.bytes.len());
 		for (index, bytes) in stored.bytes.iter().enumerate() {
 			let mut builder = self.shape.allocate_ringbuffer();
-			cast.write(self.shape, index, &mut builder);
+			cast.write(self.shape, index, &mut builder)?;
 			let old_row = EncodedRingBufferRow::view(bytes);
 			builder.set_timestamps(old_row.created_at(), now);
 			builder.set_sequence(old_row.sequence());

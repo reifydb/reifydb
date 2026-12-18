@@ -15,6 +15,7 @@ use reifydb_codec::{
 	},
 	tag::ValueKind,
 	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
+	writer::Writer,
 };
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{
@@ -85,7 +86,7 @@ fn typeinfo_carries_precision_and_scale_bare_and_optional() {
 	for base in family_types() {
 		for item in [TypeSpec::bare(base.clone()), TypeSpec::optional(base)] {
 			let mut buf = Vec::new();
-			encode_type_spec(&item, &mut buf).unwrap();
+			encode_type_spec(&mut Writer::new(&mut buf), &item).unwrap();
 			let mut reader = Reader::new(&buf);
 			assert_eq!(decode_type_spec(&mut reader).unwrap(), item, "{item}");
 			assert!(reader.is_empty(), "{item} left trailing bytes");
@@ -97,7 +98,7 @@ fn typeinfo_carries_precision_and_scale_bare_and_optional() {
 fn typeinfo_rejects_params_no_layout_can_hold() {
 	// A corrupt precision or scale byte must fail decode rather than build a type with no storage width.
 	let mut dec = Vec::new();
-	encode_value_type(&ValueType::decimal(p(5), s(2)), &mut dec).unwrap();
+	encode_value_type(&mut Writer::new(&mut dec), &ValueType::decimal(p(5), s(2))).unwrap();
 	*dec.last_mut().unwrap() = 6;
 	assert!(decode_value_type(&mut Reader::new(&dec)).is_err(), "scale past precision");
 }
@@ -108,7 +109,7 @@ fn a_family_type_constraint_round_trips_including_options() {
 	for base in family_types() {
 		for tc in [TypeConstraint::of(base.clone()), TypeConstraint::optional_of(base.clone())] {
 			let mut bytes = Vec::new();
-			encode_type_constraint_info(&tc, &mut bytes).unwrap();
+			encode_type_constraint_info(&mut Writer::new(&mut bytes), &tc).unwrap();
 			let decoded = decode_type_constraint_info(&mut Reader::new(&bytes)).unwrap();
 			assert_eq!(decoded.get_type(), base, "{base}");
 			assert_eq!(decoded.is_optional(), tc.is_optional(), "{base}");
@@ -125,7 +126,7 @@ fn row_values_round_trip_at_both_slot_widths() {
 		Value::Decimal(decimal(&format!("{}.{}", "9".repeat(72), "9".repeat(4)))),
 	];
 	let mut row = shape.allocate_pod();
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 	// Slots never spill, so the row must stay at its static size whatever the magnitude.
 	assert_eq!(row.len(), shape.total_static_size());
 	for (index, expected) in values.iter().enumerate() {
@@ -136,7 +137,7 @@ fn row_values_round_trip_at_both_slot_widths() {
 		}
 	}
 	for (index, ty) in types.iter().enumerate() {
-		shape.set_value(&mut row, index, &Value::none_of(ty.clone()));
+		shape.set_value(&mut row, index, &Value::none_of(ty.clone())).expect("test row value must encode");
 		assert!(!row.is_defined(index));
 	}
 }

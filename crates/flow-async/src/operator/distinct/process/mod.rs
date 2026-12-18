@@ -118,7 +118,11 @@ impl<'a> Side<'a> {
 		row_numbers_of(&self.layout, self.rows)
 	}
 
-	pub(crate) fn encode(&self, layout: &DistinctLayout, numbers: &[RowNumber]) -> Vec<SerializedRow> {
+	pub(crate) fn encode(
+		&self,
+		layout: &DistinctLayout,
+		numbers: &[RowNumber],
+	) -> Result<Vec<SerializedRow>, ValueError> {
 		let stamps: Vec<Option<RowSlot>> =
 			CARRIED_SYSTEM_COLUMNS.iter().map(|column| system_slot(&self.layout, *column)).collect();
 		self.rows

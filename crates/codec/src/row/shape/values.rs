@@ -18,19 +18,20 @@ use reifydb_value::{
 };
 
 use super::RowShape;
-use crate::row::bytes::RowBuilder;
+use crate::{error::EncodeError, row::bytes::RowBuilder};
 
 impl RowShape {
-	pub fn set_values(&self, row: &mut impl RowBuilder, values: &[Value]) {
+	pub fn set_values(&self, row: &mut impl RowBuilder, values: &[Value]) -> Result<(), EncodeError> {
 		reifydb_assertions! {
 			assert!(values.len() == self.fields().len());
 		}
 		for (idx, value) in values.iter().enumerate() {
-			self.set_value(row, idx, value)
+			self.set_value(row, idx, value)?;
 		}
+		Ok(())
 	}
 
-	pub fn set_value(&self, row: &mut impl RowBuilder, index: usize, val: &Value) {
+	pub fn set_value(&self, row: &mut impl RowBuilder, index: usize, val: &Value) -> Result<(), EncodeError> {
 		let field = &self.fields()[index];
 		reifydb_assertions! {
 			assert!(
@@ -257,7 +258,7 @@ impl RowShape {
 				| Value::None {
 					..
 				}),
-			) => self.set_any(row, index, value),
+			) => self.set_any(row, index, value)?,
 			(
 				ValueType::Digest {
 					..
@@ -277,6 +278,7 @@ impl RowShape {
 				field.name,
 			),
 		}
+		Ok(())
 	}
 
 	pub fn get_value(&self, row: &[u8], index: usize) -> Value {

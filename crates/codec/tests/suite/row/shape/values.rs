@@ -38,9 +38,9 @@ fn test_set_utf8_with_dynamic_content() {
 	let value2 = Value::Int32(42);
 	let value3 = Value::Utf8("world".to_string());
 
-	shape.set_value(&mut row, 0, &value1);
-	shape.set_value(&mut row, 1, &value2);
-	shape.set_value(&mut row, 2, &value3);
+	shape.set_value(&mut row, 0, &value1).expect("test row value must encode");
+	shape.set_value(&mut row, 1, &value2).expect("test row value must encode");
+	shape.set_value(&mut row, 2, &value3).expect("test row value must encode");
 
 	assert_eq!(shape.get_utf8(&row, 0), "hello");
 	assert_eq!(shape.get::<i32>(&row, 1), 42);
@@ -63,7 +63,7 @@ fn test_set_values_with_mixed_dynamic_content() {
 		Value::Int16(-100),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert!(shape.get::<bool>(&row, 0));
 	assert_eq!(shape.get_utf8(&row, 1), "first_string");
@@ -81,7 +81,7 @@ fn test_set_with_empty_and_large_utf8() {
 	let values =
 		vec![Value::Utf8("".to_string()), Value::Utf8(large_string.clone()), Value::Utf8("small".to_string())];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert_eq!(shape.get_utf8(&row, 0), "");
 	assert_eq!(shape.get_utf8(&row, 1), large_string);
@@ -123,16 +123,16 @@ fn test_set_none_with_utf8_fields() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Bool, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_value(&mut row, 0, &Value::Utf8("hello".to_string()));
-	shape.set_value(&mut row, 1, &Value::Bool(true));
-	shape.set_value(&mut row, 2, &Value::Utf8("world".to_string()));
+	shape.set_value(&mut row, 0, &Value::Utf8("hello".to_string())).expect("test row value must encode");
+	shape.set_value(&mut row, 1, &Value::Bool(true)).expect("test row value must encode");
+	shape.set_value(&mut row, 2, &Value::Utf8("world".to_string())).expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	assert!(row.is_defined(1));
 	assert!(row.is_defined(2));
 
-	shape.set_value(&mut row, 0, &Value::none());
-	shape.set_value(&mut row, 2, &Value::none());
+	shape.set_value(&mut row, 0, &Value::none()).expect("test row value must encode");
+	shape.set_value(&mut row, 2, &Value::none()).expect("test row value must encode");
 
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
@@ -202,7 +202,7 @@ fn test_set_values_sparse_with_utf8() {
 	let values =
 		vec![Value::Utf8("first".to_string()), Value::none(), Value::Utf8("third".to_string()), Value::none()];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	assert!(!row.is_defined(1));
@@ -220,7 +220,7 @@ fn test_set_values_unicode_strings() {
 
 	let values = vec![Value::Utf8("🎉🚀✨".to_string()), Value::Int32(123), Value::Utf8("Hello 世界".to_string())];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert_eq!(shape.get_utf8(&row, 0), "🎉🚀✨");
 	assert_eq!(shape.get::<i32>(&row, 1), 123);
@@ -234,7 +234,7 @@ fn test_static_fields_only_no_dynamic_with_values() {
 
 	let values = vec![Value::Bool(false), Value::Int32(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	// An all-static row must not allocate a dynamic section at all.
 	assert_eq!(shape.dynamic_section_size(&row), 0);
@@ -260,7 +260,7 @@ fn test_temporal_types_roundtrip() {
 		Value::duration_seconds(3600),
 	];
 
-	shape.set_values(&mut row, &original_values);
+	shape.set_values(&mut row, &original_values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..4).map(|i| shape.get_value(&row, i)).collect();
 
@@ -282,7 +282,7 @@ fn test_temporal_types_with_undefined() {
 		Value::none(),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	assert!(!row.is_defined(1));
@@ -323,7 +323,7 @@ fn test_mixed_temporal_and_regular_types() {
 		Value::duration_minutes(30),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..7).map(|i| shape.get_value(&row, i)).collect();
 
@@ -345,7 +345,7 @@ fn test_roundtrip_with_dynamic_content() {
 		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 	];
 
-	shape.set_values(&mut row, &original_values);
+	shape.set_values(&mut row, &original_values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..4).map(|i| shape.get_value(&row, i)).collect();
 
@@ -361,7 +361,7 @@ fn test_blob_roundtrip() {
 	let blob2 = Blob::new(vec![]);
 	let values = vec![Value::Blob(blob1.clone()), Value::Int32(42), Value::Blob(blob2.clone())];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();
 
@@ -389,7 +389,7 @@ fn test_blob_with_undefined() {
 		Value::Blob(Blob::new(vec![0xFF, 0xFE])),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	assert!(!row.is_defined(1));
@@ -412,7 +412,7 @@ fn test_uuid_roundtrip() {
 	let uuid7 = Uuid7::generate(&clock, &rng);
 	let values = vec![Value::Uuid4(uuid4), Value::Uuid7(uuid7), Value::Int32(123)];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();
 
@@ -427,7 +427,7 @@ fn test_uuid_with_undefined() {
 
 	let values = vec![Value::none(), Value::Uuid7(Uuid7::generate(&clock, &rng))];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
@@ -463,7 +463,7 @@ fn test_mixed_blob_row_number_uuid_types() {
 		Value::Int32(-999),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..6).map(|i| shape.get_value(&row, i)).collect();
 
@@ -530,7 +530,7 @@ fn test_all_types_comprehensive() {
 		])),
 	];
 
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved_values: Vec<Value> = (0..21).map(|i| shape.get_value(&row, i)).collect();
 
@@ -552,7 +552,8 @@ fn test_dictionary_id_roundtrip_u32() {
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U32(7);
-	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
+		.expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
@@ -570,7 +571,8 @@ fn test_dictionary_id_roundtrip_u16() {
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U16(500);
-	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
+		.expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
@@ -588,7 +590,8 @@ fn test_dictionary_id_roundtrip_u64() {
 
 	let mut row = shape.allocate_table();
 	let entry = DictionaryEntryId::U64(123456789);
-	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)));
+	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
+		.expect("test row value must encode");
 
 	assert!(row.is_defined(0));
 	let retrieved = shape.get_value(&row, 0);
@@ -608,8 +611,8 @@ fn test_dictionary_id_with_undefined() {
 	);
 
 	let mut row = shape.allocate_table();
-	shape.set_value(&mut row, 0, &Value::none());
-	shape.set_value(&mut row, 1, &Value::Int32(42));
+	shape.set_value(&mut row, 0, &Value::none()).expect("test row value must encode");
+	shape.set_value(&mut row, 1, &Value::Int32(42)).expect("test row value must encode");
 
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
@@ -640,7 +643,7 @@ fn test_dictionary_id_mixed_with_other_types() {
 		Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
 		Value::Utf8("test".to_string()),
 	];
-	shape.set_values(&mut row, &values);
+	shape.set_values(&mut row, &values).expect("test row value must encode");
 
 	let retrieved: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();
 	assert_eq!(retrieved, values);
@@ -653,7 +656,8 @@ fn test_any_field_stores_wrapped_none_duration() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_value(&mut row, 0, &Value::any(Value::none_of(ValueType::Duration)));
+	shape.set_value(&mut row, 0, &Value::any(Value::none_of(ValueType::Duration)))
+		.expect("test row value must encode");
 
 	assert!(row.is_defined(0), "the field holds a stored Any value, not an absent one");
 	match shape.get_value(&row, 0) {
@@ -673,7 +677,7 @@ fn a_bare_typed_none_in_an_any_field_reads_back_bare_with_its_type() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_value(&mut row, 0, &Value::none_of(ValueType::Int32));
+	shape.set_value(&mut row, 0, &Value::none_of(ValueType::Int32)).expect("test row value must encode");
 
 	assert_eq!(shape.get_value(&row, 0), Value::none_of(ValueType::Int32));
 }
@@ -684,7 +688,7 @@ fn a_plain_none_in_an_any_field_stays_an_absent_value() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_value(&mut row, 0, &Value::none());
+	shape.set_value(&mut row, 0, &Value::none()).expect("test row value must encode");
 
 	assert!(!row.is_defined(0));
 	assert_eq!(shape.get_value(&row, 0), Value::none());

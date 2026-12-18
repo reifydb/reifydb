@@ -178,8 +178,8 @@ impl<'a> CompletenessTable<'a> {
 				));
 			}
 			let mut row = self.shape.allocate_table();
-			self.shape.set_value(&mut row, self.object_column, &Value::Uint64(object.to_u64()));
-			self.shape.set_value(&mut row, self.through, &Value::DateTime(at));
+			self.shape.set_value(&mut row, self.object_column, &Value::Uint64(object.to_u64()))?;
+			self.shape.set_value(&mut row, self.through, &Value::DateTime(at))?;
 			let index_key = self.encoder.encode(&self.shape, &row);
 			let index_id = IndexId::primary(self.primary_key.id);
 			entries.push(IndexEntryKey::new(self.table.id, index_id, index_key.clone()).into());

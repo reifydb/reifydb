@@ -383,7 +383,7 @@ impl Encode<'_> {
 			.map(|(row_idx, values)| {
 				let mut encoded = allocate();
 				for (index, &pick) in self.picks.iter().enumerate() {
-					self.shape.set_value(&mut encoded, index, &values[pick]);
+					self.shape.set_value(&mut encoded, index, &values[pick])?;
 				}
 				let created_at = match self.created {
 					Some(created) => created.get(row_idx).copied(),

@@ -11,6 +11,7 @@ use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
 use reifydb_value::{
+	error::ValueError,
 	util::hash::Hash128,
 	value::{Value, datetime::DateTime, row_number::RowNumber, value_type::type_spec::TypeSpec},
 };
@@ -72,19 +73,19 @@ impl DistinctLayout {
 		number: RowNumber,
 		values: &[Value],
 		stamps: [Option<DateTime>; 3],
-	) -> SerializedRow {
+	) -> Result<SerializedRow, ValueError> {
 		let shape = self.shape(values.len());
 		let mut body = shape.allocate_pod();
-		shape.set_values(&mut body, values);
+		shape.set_values(&mut body, values)?;
 		let [created_at, updated_at, time] = stamps.map(Option::unwrap_or_default);
-		SerializedRow {
+		Ok(SerializedRow {
 			number,
 			created_at,
 			updated_at,
 			time,
 			width: values.len() as u32,
 			body: body.freeze().as_slice().to_vec(),
-		}
+		})
 	}
 
 	pub(crate) fn decode(&self, row: &SerializedRow) -> Vec<Value> {

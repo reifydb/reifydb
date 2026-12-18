@@ -35,8 +35,9 @@ fn shape() -> RowShape {
 
 fn encoded_bytes(shape: &RowShape, block_time_nanos: i64) -> EncodedBytes {
 	let mut row = shape.allocate_table();
-	shape.set_value(&mut row, 0, &Value::Utf8("sig".to_string()));
-	shape.set_value(&mut row, 1, &Value::DateTime(DateTime::from_nanos(block_time_nanos)));
+	shape.set_value(&mut row, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
+	shape.set_value(&mut row, 1, &Value::DateTime(DateTime::from_nanos(block_time_nanos)))
+		.expect("test row value must encode");
 	row.freeze_bytes()
 }
 
@@ -104,8 +105,10 @@ fn the_populator_is_resolved_by_name_not_by_index() {
 	);
 
 	let mut r = shape.allocate_table();
-	shape.set_value(&mut r, 0, &Value::DateTime(DateTime::from_nanos(BLOCK_TIME)));
-	shape.set_value(&mut r, 1, &Value::DateTime(DateTime::from_nanos(ARRIVAL)));
+	shape.set_value(&mut r, 0, &Value::DateTime(DateTime::from_nanos(BLOCK_TIME)))
+		.expect("test row value must encode");
+	shape.set_value(&mut r, 1, &Value::DateTime(DateTime::from_nanos(ARRIVAL)))
+		.expect("test row value must encode");
 
 	assert_eq!(unwrapped("trades", &event(), &shape, &r, 0), BLOCK_TIME);
 }
@@ -156,7 +159,7 @@ fn a_populator_that_is_not_a_datetime_fails_the_write() {
 fn a_none_populator_fails_the_write() {
 	let shape = shape();
 	let mut r = shape.allocate_table();
-	shape.set_value(&mut r, 0, &Value::Utf8("sig".to_string()));
+	shape.set_value(&mut r, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
 	shape.set_none(&mut r, 1);
 
 	let err = RowTime::new("trades", &event(), &shape)
@@ -243,7 +246,7 @@ fn an_unusable_populator_fails_the_update_instead_of_keeping_the_previous_time()
 	assert_eq!(err.diagnostic().code, "TIME_001");
 
 	let mut none_row = shape.allocate_table();
-	shape.set_value(&mut none_row, 0, &Value::Utf8("sig".to_string()));
+	shape.set_value(&mut none_row, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
 	shape.set_none(&mut none_row, 1);
 	let err = RowTime::new("trades", &event(), &shape)
 		.updated(&none_row, Some(at_nanos(BLOCK_TIME)))
@@ -295,7 +298,7 @@ fn filled(shape: &RowShape, mut row: impl RowBuilder, values: &[Value]) -> Vec<u
 			Value::None {
 				..
 			} => shape.set_none(&mut row, index),
-			value => shape.set_value(&mut row, index, value),
+			value => shape.set_value(&mut row, index, value).expect("test row value must encode"),
 		}
 	}
 	row.as_slice().to_vec()

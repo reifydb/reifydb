@@ -13,6 +13,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::encode_value,
+	writer::Writer,
 };
 use reifydb_testing_flow::rows::row_values;
 use reifydb_value::value::{
@@ -88,7 +89,7 @@ fn value_codec_and_row_any_field_round_trip_identically() {
 	for value in cross_codec_values() {
 		let mut row = shape.allocate_table();
 		let wrapped = Value::Any(Box::new(value.clone()));
-		shape.set_value(&mut row, 0, &wrapped);
+		shape.set_value(&mut row, 0, &wrapped).expect("test row value must encode");
 		let read = shape.get_value(&row, 0);
 		match (&wrapped, &read) {
 			(Value::Any(l), Value::Any(r)) => match (l.as_ref(), r.as_ref()) {
@@ -122,7 +123,7 @@ fn constraint_extern_c_round_trips_base_types() {
 	];
 	for tc in constraints {
 		let mut extern_c = Vec::new();
-		encode_type_constraint_info(&tc, &mut extern_c).unwrap();
+		encode_type_constraint_info(&mut Writer::new(&mut extern_c), &tc).unwrap();
 		let back = decode_type_constraint_info(&mut Reader::new(&extern_c)).unwrap();
 		assert_eq!(back.get_type(), tc.get_type(), "constraint base type must round-trip");
 		assert_eq!(back.is_optional(), tc.is_optional(), "constraint optional bit must round-trip");

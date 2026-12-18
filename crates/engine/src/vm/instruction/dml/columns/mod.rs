@@ -106,8 +106,14 @@ impl CastRows {
 		self.rows.push(values);
 	}
 
-	pub(crate) fn write<B: RowBuilder>(&self, shape: &RowShape, row: usize, builder: &mut B) {
-		shape.set_values(builder, &self.rows[row]);
+	pub(crate) fn write<B: RowBuilder>(
+		&self,
+		shape: &RowShape,
+		row: usize,
+		builder: &mut B,
+	) -> Result<(), ValueError> {
+		shape.set_values(builder, &self.rows[row])?;
+		Ok(())
 	}
 }
 

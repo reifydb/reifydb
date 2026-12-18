@@ -309,7 +309,7 @@ fn declared_composite(base_code: u8, extra: &[u8]) -> Result<(Option<ValueType>,
 	match ValueKind::from_byte(base_code) {
 		Some(ValueKind::DictionaryId | ValueKind::List | ValueKind::Record | ValueKind::Tuple) => {
 			let mut reader = Reader::new(extra);
-			let declared = decode_type_children(TypeTag::from_byte(base_code)?, &mut reader)?;
+			let declared = decode_type_children(&mut reader, TypeTag::from_byte(base_code)?)?;
 			Ok((Some(declared), &extra[reader.offset()..]))
 		}
 		_ => Ok((None, extra)),

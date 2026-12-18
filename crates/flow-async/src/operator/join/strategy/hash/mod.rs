@@ -164,7 +164,7 @@ fn encode_rows(
 		.map(|row| {
 			let values: Vec<Value> = slots.iter().map(|slot| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
-			shape.set_values(&mut body, &values);
+			shape.set_values(&mut body, &values)?;
 			Ok(stamps.stamp(base.clone(), row, batch_time)?.build(body.freeze().as_slice()))
 		})
 		.collect()

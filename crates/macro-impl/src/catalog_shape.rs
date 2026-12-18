@@ -185,7 +185,7 @@ pub fn catalog_shape(input: TokenStream) -> TokenStream {
 					#vis fn #setter(
 						row: &mut ::reifydb_codec::row::catalog::EncodedCatalogRowBuilder,
 						value: &::reifydb_value::value::Value,
-					) {
+					) -> ::core::result::Result<(), ::reifydb_codec::error::EncodeError> {
 						SHAPE.set_value(row, #index, value)
 					}
 				},

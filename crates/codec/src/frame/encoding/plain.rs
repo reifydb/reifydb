@@ -14,6 +14,7 @@ use crate::{
 	frame::encode::scratch::{Cells, Scratch},
 	tag::ValueKind,
 	value::encode_value_into,
+	writer::Writer,
 };
 
 macro_rules! encode_fixed {
@@ -84,8 +85,9 @@ pub(crate) fn encode_plain(scratch: &Scratch) -> Result<PlainEncoded, EncodeErro
 		} => encode_unscaled(values.iter().flat_map(|v: &I256| v.to_le_bytes()).collect()),
 		Cells::Any(cells) => {
 			let mut data = Vec::new();
+			let w = &mut Writer::new(&mut data);
 			for val in cells {
-				encode_value_into(val, &mut data)?;
+				encode_value_into(w, val)?;
 			}
 			PlainEncoded {
 				data,

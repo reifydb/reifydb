@@ -20,7 +20,8 @@ const OVERLAY_HEADER: usize = 16;
 fn base(text: &str, row_number: u64) -> RowBase {
 	let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int32, ValueType::Utf8]);
 	let mut builder = shape.allocate_table();
-	shape.set_values(&mut builder, &[Value::Int32(7), Value::Utf8(text.to_string())]);
+	shape.set_values(&mut builder, &[Value::Int32(7), Value::Utf8(text.to_string())])
+		.expect("test row value must encode");
 	RowBase::new(builder.freeze_bytes(), shape, RowNumber(row_number))
 }
 
@@ -94,7 +95,7 @@ fn into_parts_returns_the_bases_and_overlay_it_was_built_from() {
 fn header_row(time: bool) -> Row {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
 	let mut builder = shape.allocate_ringbuffer();
-	shape.set_values(&mut builder, &[Value::Int32(7)]);
+	shape.set_values(&mut builder, &[Value::Int32(7)]).expect("test row value must encode");
 	builder.set_timestamps(at_nanos(11), at_nanos(22));
 	if time {
 		builder.set_time(at_nanos(33));

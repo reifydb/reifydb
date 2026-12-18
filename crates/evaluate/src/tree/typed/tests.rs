@@ -171,7 +171,7 @@ fn stored(columns: &[(String, ValueType)], values: &[Value]) -> Row {
 	let types: Vec<ValueType> = columns.iter().map(|(_, value_type)| value_type.clone()).collect();
 	let shape = RowShape::testing(RowFamily::Table, &types);
 	let mut builder = shape.allocate_table();
-	shape.set_values(&mut builder, values);
+	shape.set_values(&mut builder, values).expect("test row value must encode");
 	let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
 	Row::new([base].into_iter().collect(), Default::default())
 }

@@ -99,7 +99,7 @@ fn the_shape_lifts_a_time_written_through_the_builder() {
 	// This is the carrier windowed operators read; if the shape cannot see it, every row is skipped.
 	let shape = timed_shape();
 	let mut encoded = shape.allocate_operator();
-	shape.set_values(&mut encoded, &[Value::int32(42)]);
+	shape.set_values(&mut encoded, &[Value::int32(42)]).expect("test row value must encode");
 	encoded.set_time(at_nanos(60));
 
 	let bytes = encoded.freeze_bytes();

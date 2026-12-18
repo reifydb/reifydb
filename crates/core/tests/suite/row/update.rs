@@ -651,10 +651,10 @@ fn test_set_value_update_utf8() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_value(&mut row, 0, &Value::Utf8("first".to_string()));
-	shape.set_value(&mut row, 1, &Value::Int32(10));
+	shape.set_value(&mut row, 0, &Value::Utf8("first".to_string())).expect("test row value must encode");
+	shape.set_value(&mut row, 1, &Value::Int32(10)).expect("test row value must encode");
 
-	shape.set_value(&mut row, 0, &Value::Utf8("updated".to_string()));
+	shape.set_value(&mut row, 0, &Value::Utf8("updated".to_string())).expect("test row value must encode");
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("updated".to_string()));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(10));
@@ -672,7 +672,7 @@ fn test_set_values_overwrite_entire_row() {
 
 	let values1 =
 		vec![Value::Utf8("first".to_string()), Value::Int32(10), Value::Blob(Blob::from_slice(&[1, 2, 3]))];
-	shape.set_values(&mut row, &values1);
+	shape.set_values(&mut row, &values1).expect("test row value must encode");
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("first".to_string()));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(10));
@@ -683,7 +683,7 @@ fn test_set_values_overwrite_entire_row() {
 		Value::Int32(20),
 		Value::Blob(Blob::from_slice(&[4])),
 	];
-	shape.set_values(&mut row, &values2);
+	shape.set_values(&mut row, &values2).expect("test row value must encode");
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("second, much longer".to_string()));
 	assert_eq!(shape.get_value(&row, 1), Value::Int32(20));

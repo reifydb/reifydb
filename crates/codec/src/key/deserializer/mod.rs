@@ -235,7 +235,7 @@ impl<'a> KeyDeserializer<'a> {
 
 	pub(crate) fn read_type_children(&mut self, tag: TypeTag) -> Result<ValueType, ValueError> {
 		let mut reader = Reader::new(self.remaining_bytes());
-		let ty = decode_type_children(tag, &mut reader)
+		let ty = decode_type_children(&mut reader, tag)
 			.map_err(|e| key_error(format!("invalid type in key at offset {}: {e}", self.offset)))?;
 		self.offset += reader.offset();
 		Ok(ty)

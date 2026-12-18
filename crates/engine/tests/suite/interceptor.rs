@@ -24,7 +24,8 @@ fn test_table_row_pre_insert_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.table_row_pre_insert.add(Arc::new(table_row_pre_insert(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::Table, &ctx.table.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -45,7 +46,8 @@ fn test_table_row_pre_update_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.table_row_pre_update.add(Arc::new(table_row_pre_update(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::Table, &ctx.table.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -67,7 +69,8 @@ fn test_ringbuffer_row_pre_insert_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.ringbuffer_row_pre_insert.add(Arc::new(ringbuffer_row_pre_insert(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::RingBuffer, &ctx.ringbuffer.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -88,7 +91,8 @@ fn test_ringbuffer_row_pre_update_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.ringbuffer_row_pre_update.add(Arc::new(ringbuffer_row_pre_update(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::RingBuffer, &ctx.ringbuffer.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -137,7 +141,8 @@ fn test_series_row_pre_insert_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.series_row_pre_insert.add(Arc::new(series_row_pre_insert(|ctx| {
 			let shape = series_shape();
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -158,7 +163,8 @@ fn test_series_row_pre_update_mutates_row() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.series_row_pre_update.add(Arc::new(series_row_pre_update(|ctx| {
 			let shape = series_shape();
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Int64(MUTATED_VALUE))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -183,7 +189,8 @@ fn test_table_row_pre_update_partition_change_rejected() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.table_row_pre_update.add(Arc::new(table_row_pre_update(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::Table, &ctx.table.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -204,7 +211,8 @@ fn test_ringbuffer_row_pre_update_partition_change_rejected() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.ringbuffer_row_pre_update.add(Arc::new(ringbuffer_row_pre_update(|ctx| {
 			let shape = row_shape_from_columns(RowFamily::RingBuffer, &ctx.ringbuffer.columns);
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));
@@ -239,7 +247,8 @@ fn test_series_row_pre_update_partition_change_rejected() {
 	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
 		interceptors.series_row_pre_update.add(Arc::new(series_row_pre_update(|ctx| {
 			let shape = partitioned_series_shape();
-			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()));
+			shape.set_value(&mut ctx.rows[0], 1, &Value::Utf8("eu".into()))
+				.expect("test row value must encode");
 			Ok(())
 		})));
 	}));

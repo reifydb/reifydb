@@ -319,7 +319,7 @@ fn insert_series_rows(
 			.filter(|(index, _)| *index != key_index)
 			.map(|(_, value)| value.clone()));
 		let mut builder = shape.allocate_series();
-		shape.set_values(&mut builder, &values);
+		shape.set_values(&mut builder, &values)?;
 		built.push(builder);
 	}
 	let now = writer.now;

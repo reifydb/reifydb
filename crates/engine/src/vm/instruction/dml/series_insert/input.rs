@@ -290,7 +290,7 @@ impl SeriesInput<'_> {
 				.filter(|(index, _)| Some(*index) != key_index)
 				.map(|(_, value)| value.clone()));
 			let mut builder = self.shape.allocate_series();
-			self.shape.set_values(&mut builder, &values);
+			self.shape.set_values(&mut builder, &values)?;
 			builder.set_timestamps(now, now);
 			if let Some(time) = times.inserted(&builder, now)? {
 				builder.set_time(time);

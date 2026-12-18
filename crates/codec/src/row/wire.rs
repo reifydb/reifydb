@@ -44,7 +44,7 @@ pub fn encode_values_row(shape: &RowShape, values: &[Value]) -> Result<Vec<u8>, 
 				..
 			} => shape.set_none(&mut builder, index),
 			value if discriminant(&value.get_type()) == discriminant(&field_type) => {
-				shape.set_value(&mut builder, index, value)
+				shape.set_value(&mut builder, index, value)?
 			}
 			value => {
 				return Err(EncodeError::UnsupportedType(format!(
@@ -68,7 +68,7 @@ fn encode_row(shape: &RowShape, row: &Row) -> Result<Vec<u8>, EncodeError> {
 				Some(text) => shape.set_utf8(&mut builder, index, text),
 				None => shape.set_none(&mut builder, index),
 			},
-			_ => shape.set_value(&mut builder, index, &row.value(slot)),
+			_ => shape.set_value(&mut builder, index, &row.value(slot))?,
 		}
 	}
 	Ok(builder.take_buffer())

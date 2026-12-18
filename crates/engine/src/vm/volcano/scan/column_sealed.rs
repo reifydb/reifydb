@@ -149,7 +149,7 @@ impl SealedSeriesRows {
 
 	fn encode_row(&self, def: &Series, row: &Row) -> Result<EncodedBytes, ValueError> {
 		let stamps = self.read_stamps(def, row)?;
-		let bytes = self.build_row(row, stamps);
+		let bytes = self.build_row(row, stamps)?;
 		Ok(bytes)
 	}
 
@@ -174,17 +174,17 @@ impl SealedSeriesRows {
 		Ok(time)
 	}
 
-	fn build_row(&self, row: &Row, stamps: RowStamps) -> EncodedBytes {
+	fn build_row(&self, row: &Row, stamps: RowStamps) -> Result<EncodedBytes, ValueError> {
 		let mut values = Vec::with_capacity(1 + self.data.len());
 		values.push(row.value(self.key));
 		values.extend(self.data.iter().map(|slot| row.value(*slot)));
 		let mut builder = self.shape.allocate_series();
-		self.shape.set_values(&mut builder, &values);
+		self.shape.set_values(&mut builder, &values)?;
 		builder.set_timestamps(stamps.created_at, stamps.updated_at);
 		if let Some(time) = stamps.time {
 			builder.set_time(time);
 		}
-		EncodedBytes::from(builder.freeze())
+		Ok(EncodedBytes::from(builder.freeze()))
 	}
 }
 

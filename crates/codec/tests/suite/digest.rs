@@ -16,6 +16,7 @@ use reifydb_codec::{
 	tag::ValueKind,
 	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
 	value::{decode_value, encode_value},
+	writer::Writer,
 };
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::{
@@ -170,11 +171,12 @@ fn digest_inner_tag_equals_value_kind_for_every_supported_inner_type() {
 fn typeinfo_carries_inner_kind_and_accuracy_ppm_little_endian() {
 	// The TypeScript decoder reads exactly these bytes, so the layout is pinned byte for byte.
 	let mut buf = Vec::new();
-	encode_value_type(&digest_type(ValueType::Duration, 12_345), &mut buf).unwrap();
+	encode_value_type(&mut Writer::new(&mut buf), &digest_type(ValueType::Duration, 12_345)).unwrap();
 	assert_eq!(buf, vec![30, 18, 0x39, 0x30, 0, 0]);
 
 	let mut buf = Vec::new();
-	encode_type_spec(&TypeSpec::optional(digest_type(ValueType::Float64, ACCURACY)), &mut buf).unwrap();
+	encode_type_spec(&mut Writer::new(&mut buf), &TypeSpec::optional(digest_type(ValueType::Float64, ACCURACY)))
+		.unwrap();
 	assert_eq!(buf, vec![(1 << 6) | 30, 3, 0x10, 0x27, 0, 0]);
 }
 
@@ -185,7 +187,7 @@ fn typeinfo_round_trips_every_inner_type_bare_and_optional() {
 		let ty = digest_type(inner.clone(), 1_000);
 		for item in [TypeSpec::bare(ty.clone()), TypeSpec::optional(ty)] {
 			let mut buf = Vec::new();
-			encode_type_spec(&item, &mut buf).unwrap();
+			encode_type_spec(&mut Writer::new(&mut buf), &item).unwrap();
 			let mut reader = Reader::new(&buf);
 			assert_eq!(decode_type_spec(&mut reader).unwrap(), item, "{item} did not survive typeinfo");
 		}
@@ -196,8 +198,8 @@ fn typeinfo_round_trips_every_inner_type_bare_and_optional() {
 fn typeinfo_rejects_an_unsupported_inner_type_or_accuracy_in_both_directions() {
 	// A digest type that cannot be built must never be written or accepted from the wire.
 	let mut buf = Vec::new();
-	assert!(encode_value_type(&digest_type(ValueType::Utf8, ACCURACY), &mut buf).is_err());
-	assert!(encode_value_type(&digest_type(ValueType::Float64, 999), &mut Vec::new()).is_err());
+	assert!(encode_value_type(&mut Writer::new(&mut buf), &digest_type(ValueType::Utf8, ACCURACY)).is_err());
+	assert!(encode_value_type(&mut Writer::new(&mut Vec::new()), &digest_type(ValueType::Float64, 999)).is_err());
 
 	let utf8_inner = [32, 9, 0x10, 0x27, 0, 0];
 	assert!(decode_value_type(&mut Reader::new(&utf8_inner)).is_err());

@@ -147,7 +147,7 @@ fn test_any_blob() {
 fn test_any_none_via_set_value() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
-	shape.set_value(&mut row, 0, &Value::none());
+	shape.set_value(&mut row, 0, &Value::none()).expect("test row value must encode");
 	assert!(!row.is_defined(0));
 	assert_eq!(shape.get_value(&row, 0), Value::none());
 }
@@ -162,7 +162,7 @@ fn test_any_roundtrip_via_set_get_value() {
 	for inner in cases {
 		let wrapped = Value::any(inner.clone());
 		let mut row = shape.allocate_pod();
-		shape.set_value(&mut row, 0, &wrapped);
+		shape.set_value(&mut row, 0, &wrapped).expect("test row value must encode");
 		let retrieved = shape.get_value(&row, 0);
 		assert_eq!(retrieved, wrapped, "roundtrip failed for {:?}", inner);
 	}

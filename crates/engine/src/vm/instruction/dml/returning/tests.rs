@@ -36,7 +36,7 @@ fn image(cell: &Value) -> Image {
 		)],
 	);
 	let mut row = shape.allocate_table();
-	shape.set_value(&mut row, 0, cell);
+	shape.set_value(&mut row, 0, cell).expect("test row value must encode");
 	Image {
 		row_number: RowNumber(1),
 		bytes: EncodedBytes::from(row.freeze()),

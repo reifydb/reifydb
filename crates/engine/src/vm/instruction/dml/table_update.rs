@@ -340,7 +340,7 @@ fn run_table_update(
 	let mut pre_by_row: HashMap<RowNumber, EncodedBytes> = HashMap::new();
 	for (row_idx, &row_number) in row_numbers.iter().enumerate() {
 		let mut row = shape.allocate_table();
-		cast.write(shape, row_idx, &mut row);
+		cast.write(shape, row_idx, &mut row)?;
 		let partition = sidecar_partitions[row_idx].clone();
 
 		if let Some(old) = &partition {
