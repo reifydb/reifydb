@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{
-			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueueKey},
+			keyspace::due::{ForgetPassQueueKey, decode_forget_at_flush},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::Desc,
@@ -273,12 +273,12 @@ impl Resident {
 		let mut hashes: Vec<u64> = Vec::new();
 		for (operator, keyspace, frozen) in &rows {
 			frozen.for_each(&mut |group, suffix, post| {
-				if *keyspace == KeyspaceId::FORGET_PASS_QUEUE
-					&& post.as_ref().is_some_and(|row| row.body() == FORGOTTEN_AT_FLUSH)
-				{
-					let key = <ForgetPassQueueKey as SuffixBytes>::from_suffix_bytes(suffix)
-						.expect("a forget pass queue row carries a forget pass queue key");
-					forgotten.push((*operator, key.group.0));
+				if *keyspace == KeyspaceId::FORGET_AT_FLUSH {
+					if let Some(row) = post {
+						let groups = decode_forget_at_flush(row.body())
+							.expect("an at-flush row holds whole group ids");
+						forgotten.extend(groups.into_iter().map(|group| (*operator, group)));
+					}
 					return;
 				}
 				writes.push((

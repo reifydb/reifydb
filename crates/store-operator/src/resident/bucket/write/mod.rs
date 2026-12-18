@@ -303,6 +303,28 @@ impl<K: Keyspace> StandardBucket<K> {
 		self.tombstones += mem::take(&mut self.frozen_tombstones);
 	}
 
+	pub fn forget_clean_rows(&mut self) -> (usize, ByteSize) {
+		let generations = self.generations();
+		let clean: Vec<(GroupId, K::Suffix)> = self
+			.partitions
+			.iter()
+			.flat_map(|(group, partition)| {
+				partition
+					.live
+					.iter()
+					.filter(|(_, entry)| matches!(generations.staged(entry), Staged::Clean))
+					.map(|(suffix, _)| (*group, suffix.clone()))
+			})
+			.collect();
+		let (mut entries, mut freed) = (0usize, ByteSize::ZERO);
+		for (group, suffix) in clean {
+			let (e, f) = self.forget_clean_row(group, &suffix);
+			entries += e;
+			freed = freed.saturating_add(f);
+		}
+		(entries, freed)
+	}
+
 	pub fn forget_clean_row(&mut self, group: GroupId, suffix: &K::Suffix) -> (usize, ByteSize) {
 		let generations = self.generations();
 		let Some(partition) = self.partitions.get_mut(&group) else {

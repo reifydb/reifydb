@@ -18,7 +18,10 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
+				due::{
+					ForgetAtFlush, ForgetAtFlushKey, ForgetPassQueue, ForgetPassQueueKey,
+					encode_forget_at_flush,
+				},
 				join::{JoinLeft, JoinRight},
 			},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
@@ -1422,7 +1425,7 @@ fn queue_key_of(group: u128) -> EncodedKey {
 }
 
 fn forget(buffer: &Resident, operator: OperatorId, group: u128) {
-	set(buffer, operator, queue_key_of(group), EncodedPodRow::new(FORGOTTEN_AT_FLUSH));
+	forget_batch(buffer, operator, &[group]);
 }
 
 fn flushing_buffer() -> Resident {
@@ -1436,24 +1439,13 @@ fn flushing_buffer() -> Resident {
 }
 
 #[test]
-fn a_forget_pass_marker_names_its_group_in_the_batch_and_is_never_written_as_a_row() {
-	let buffer = Resident::new();
-	forget(&buffer, OP_A, 7);
-
-	let batch = buffer.take_for_flush().expect("the marker makes a batch");
-
-	assert_eq!(batch.forgotten, vec![(OP_A, GroupId::hashed(Hash128(7)))]);
-	assert!(written(&batch, OP_A, &queue_key_of(7)).is_none(), "a marker is an instruction, not stored state");
-}
-
-#[test]
 fn a_queue_row_without_the_marker_is_written_and_forgets_nothing() {
 	let buffer = Resident::new();
 	set(&buffer, OP_A, queue_key_of(7), EncodedPodRow::new(&[]));
 
 	let batch = buffer.take_for_flush().expect("the queue row makes a batch");
 
-	assert!(batch.forgotten.is_empty(), "only the marker may forget a group");
+	assert!(batch.forgotten.is_empty(), "only an at-flush row may forget a group");
 	assert!(
 		written(&batch, OP_A, &queue_key_of(7)).is_some(),
 		"an inline forget pass needs its queue row to survive"
@@ -1481,7 +1473,7 @@ fn a_forgotten_group_leaves_no_row_no_marker_and_no_byte_in_memory() {
 		"every keyspace of the group must go, not just the first"
 	);
 	assert!(
-		!matches!(buffer.lookup_state(OP_A, &queue_key_of(7)), BufferedState::Row(_)),
+		!matches!(buffer.lookup_state(OP_A, &at_flush_key_of(7)), BufferedState::Row(_)),
 		"the marker has done its work once the flush lands and must not stay behind"
 	);
 	assert!(matches!(buffer.lookup_state(OP_A, &key_in(9, "s")), BufferedState::Row(_)), "a neighbour must stay");
@@ -1754,3 +1746,54 @@ impl Resident {
 }
 
 pub(crate) type PersistInterlock = Box<dyn Fn() + Send + Sync>;
+
+fn at_flush_key_of(head: u128) -> EncodedKey {
+	typed_key::<ForgetAtFlush>(
+		GroupId::ROOT,
+		&ForgetAtFlushKey {
+			group: Desc(GroupId::hashed(Hash128(head))),
+		},
+	)
+	.into_encoded()
+}
+
+fn forget_batch(buffer: &Resident, operator: OperatorId, groups: &[u128]) {
+	let ids: Vec<GroupId> = groups.iter().map(|seed| GroupId::hashed(Hash128(*seed))).collect();
+	set(buffer, operator, at_flush_key_of(groups[0]), EncodedPodRow::new(&encode_forget_at_flush(&ids)));
+}
+
+#[test]
+fn an_at_flush_row_names_every_group_it_holds_in_the_batch_and_is_never_written() {
+	// A group the flush misses keeps its rows in memory and on disk after its window closed.
+	let buffer = Resident::new();
+	forget_batch(&buffer, OP_A, &[7, 8, 9]);
+
+	let batch = buffer.take_for_flush().expect("the at-flush row makes a batch");
+
+	let mut forgotten = batch.forgotten.clone();
+	forgotten.sort();
+	let mut expected: Vec<(OperatorId, GroupId)> =
+		[7u128, 8, 9].iter().map(|seed| (OP_A, GroupId::hashed(Hash128(*seed)))).collect();
+	expected.sort();
+	assert_eq!(forgotten, expected);
+	assert!(
+		written(&batch, OP_A, &at_flush_key_of(7)).is_none(),
+		"an at-flush row is an instruction, not stored state"
+	);
+}
+
+#[test]
+fn at_flush_rows_of_two_operators_forget_only_their_own_groups() {
+	// Mixing operators would forget a live group of the other operator that shares the group id.
+	let buffer = Resident::new();
+	forget_batch(&buffer, OP_A, &[7]);
+	forget_batch(&buffer, OP_B, &[8]);
+
+	let batch = buffer.take_for_flush().expect("the at-flush rows make a batch");
+
+	let mut forgotten = batch.forgotten.clone();
+	forgotten.sort();
+	let mut expected = vec![(OP_A, GroupId::hashed(Hash128(7))), (OP_B, GroupId::hashed(Hash128(8)))];
+	expected.sort();
+	assert_eq!(forgotten, expected);
+}

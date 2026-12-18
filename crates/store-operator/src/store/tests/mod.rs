@@ -27,7 +27,7 @@ use reifydb_core::{
 	key::{
 		bound::TaggedKeyBoundRange,
 		operator::{
-			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
+			keyspace::due::{ForgetAtFlush, ForgetAtFlushKey, encode_forget_at_flush},
 			state::{
 				GroupStateKey, KeyspaceId,
 				group::GroupId,
@@ -714,13 +714,13 @@ fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey
 fn forget_pass_marker(group: GroupId) -> OperatorWrite {
 	OperatorWrite::Insert {
 		operator: OP,
-		key: typed_key::<ForgetPassQueue>(
+		key: typed_key::<ForgetAtFlush>(
 			GroupId::ROOT,
-			&ForgetPassQueueKey {
+			&ForgetAtFlushKey {
 				group: Desc(group),
 			},
 		),
-		post: EncodedPodRow::new(FORGOTTEN_AT_FLUSH),
+		post: EncodedPodRow::new(&encode_forget_at_flush(&[group])),
 	}
 }
 

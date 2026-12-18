@@ -49,7 +49,7 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 52] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
 	("TIMER_WHEEL", KeyspaceId::TIMER_WHEEL, Phase::Identity, true),
@@ -101,6 +101,7 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("PARTITIONED_ROW_TTL_ENTRY", KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, Phase::Data, true),
 	("ROW_TTL_ARM", KeyspaceId::ROW_TTL_ARM, Phase::Data, true),
 	("PARTITIONED_ROW_TTL_ARM", KeyspaceId::PARTITIONED_ROW_TTL_ARM, Phase::Data, true),
+	("FORGET_AT_FLUSH", KeyspaceId::FORGET_AT_FLUSH, Phase::Data, false),
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -361,7 +362,7 @@ fn every_declared_keyspace_states_whether_it_may_be_range_cached() {
 	let uncached: Vec<&str> = CENSUS.iter().filter(|(_, _, _, p)| !*p).map(|(n, ..)| *n).collect();
 	assert_eq!(
 		uncached,
-		["CUSTOM_UNMANAGED", "CUSTOM_MANAGED"],
+		["CUSTOM_UNMANAGED", "CUSTOM_MANAGED", "FORGET_AT_FLUSH"],
 		"widening the set the tier refuses turns that tier into an off switch and only shows up as a \
 		 throughput loss in a replay, so every move in or out is a measured decision"
 	);
@@ -625,6 +626,7 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 			KeyspaceId::ROLLING_PANE,
 			KeyspaceId::FORGET_CURSOR,
 			KeyspaceId::FORGET_BATCH,
+			KeyspaceId::FORGET_AT_FLUSH,
 			KeyspaceId::GUEST_ROW_MAPPING,
 		]
 	);

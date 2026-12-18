@@ -196,7 +196,7 @@ use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
 	key::{
 		any::TaggedKey,
-		operator::keyspace::{due::FORGOTTEN_AT_FLUSH, timer::TimerWheelKey},
+		operator::keyspace::{due::decode_forget_at_flush, timer::TimerWheelKey},
 	},
 	state::typed::SuffixBytes,
 };
@@ -304,16 +304,20 @@ fn tracker_timer(hash: Hash128, due_ms: i64) -> Timer {
 	}
 }
 
-fn queued_bodies(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<Vec<u8>> {
+fn at_flush_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
 	txn.state_range(
 		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_PASS_QUEUE), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_AT_FLUSH), "test"),
 	)
 	.unwrap()
 	.items
 	.iter()
-	.map(|item| EncodedPodRow::from(item.bytes.clone()).body().to_vec())
-	.collect()
+	.map(|item| {
+		decode_forget_at_flush(EncodedPodRow::from(item.bytes.clone()).body())
+			.expect("an at-flush row holds whole group ids")
+			.len()
+	})
+	.sum()
 }
 
 fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
@@ -362,9 +366,9 @@ fn a_closed_tumbling_window_is_left_for_the_flush_and_arms_no_forget_pass() {
 	drop(host);
 
 	assert_eq!(
-		queued_bodies(&mut txn, id),
-		vec![FORGOTTEN_AT_FLUSH.to_vec(), FORGOTTEN_AT_FLUSH.to_vec()],
-		"every closed window must carry the marker, or the flush never deletes it"
+		at_flush_groups(&mut txn, id),
+		2,
+		"every closed window must be named in an at-flush row, or the flush never deletes it"
 	);
 	assert_eq!(forget_pass_timers(&mut txn, id), 0);
 }
@@ -382,7 +386,7 @@ fn a_closed_session_still_forgets_inline_because_the_flush_cannot_reach_its_root
 	drop(host);
 
 	assert_eq!(batched_groups(&mut txn, id), 2, "precondition: both sessions must have closed");
-	assert!(queued_bodies(&mut txn, id).is_empty(), "a session must never carry the flush marker");
+	assert_eq!(at_flush_groups(&mut txn, id), 0, "a session must never carry the flush marker");
 	assert_eq!(forget_pass_timers(&mut txn, id), 1, "the inline forget pass needs its timer");
 }
 
@@ -463,7 +467,11 @@ fn a_window_that_nets_to_empty_in_one_batch_is_still_forgotten_once_it_seals() {
 		forget_sealed_groups(&mut operator, &mut host, seal).unwrap();
 	}
 
-	assert_eq!(accumulators(&mut txn, id, group), 0, "a sealed window must not keep its accumulator");
+	assert_eq!(
+		at_flush_groups(&mut txn, id),
+		1,
+		"a sealed window that netted to empty must still be named for the flush, or its accumulator is never forgotten"
+	);
 }
 
 fn count_of(column: &str) -> Expression {

@@ -18,8 +18,6 @@ use crate::{
 	metrics::heap::HeapSize,
 };
 
-pub const FORGOTTEN_AT_FLUSH: &[u8] = &[1];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RollingAgeOutKey {
 	pub threshold: Desc<u64>,
@@ -48,6 +46,11 @@ pub struct ForgetPassQueueKey {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct ForgetBatchKey {
+	pub group: Desc<GroupId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+pub struct ForgetAtFlushKey {
 	pub group: Desc<GroupId>,
 }
 
@@ -155,6 +158,44 @@ impl Keyspace for ForgetBatch {
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
 		suffix
 	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ForgetAtFlush;
+
+impl Keyspace for ForgetAtFlush {
+	const ID: KeyspaceId = KeyspaceId::FORGET_AT_FLUSH;
+	const NAME: &'static str = "FORGET_AT_FLUSH";
+	const RANGE_CACHED: bool = false;
+
+	type GroupedKey = ForgetAtFlushKey;
+	type Suffix = ForgetAtFlushKey;
+
+	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
+		(GroupId::ROOT, *key)
+	}
+
+	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
+		suffix
+	}
+}
+
+pub fn encode_forget_at_flush(groups: &[GroupId]) -> Vec<u8> {
+	groups.iter().flat_map(|group| group.as_bytes().iter().copied()).collect()
+}
+
+pub fn decode_forget_at_flush(body: &[u8]) -> Option<Vec<GroupId>> {
+	if body.len() % GroupId::WIDTH != 0 {
+		return None;
+	}
+	Some(body
+		.chunks_exact(GroupId::WIDTH)
+		.map(|chunk| {
+			let mut id = [0u8; GroupId::WIDTH];
+			id.copy_from_slice(chunk);
+			GroupId::from_bytes(id)
+		})
+		.collect())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

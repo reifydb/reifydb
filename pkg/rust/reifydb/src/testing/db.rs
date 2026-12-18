@@ -19,10 +19,7 @@ use reifydb_core::{
 		commit::{CommitEntry, CommitLog},
 		store::WalkStep,
 	},
-	key::operator::{
-		keyspace::due::FORGOTTEN_AT_FLUSH,
-		state::{KeyspaceId, range::node_range},
-	},
+	key::operator::state::{KeyspaceId, range::node_range},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
@@ -180,11 +177,9 @@ impl TestDb {
 			.map(|row| {
 				row.unwrap_or_else(|e| panic!("reading the state of operator {operator} failed: {e}"))
 			})
-			.filter(|(key, row)| {
+			.filter(|(key, _)| {
 				let held = key.keyspace().expect("a stored operator state key names its keyspace");
-				let forgotten =
-					held == KeyspaceId::FORGET_PASS_QUEUE && row.body() == FORGOTTEN_AT_FLUSH;
-				!forgotten && keyspace.is_none_or(|wanted| wanted == held)
+				held != KeyspaceId::FORGET_AT_FLUSH && keyspace.is_none_or(|wanted| wanted == held)
 			})
 			.count() as u64
 	}

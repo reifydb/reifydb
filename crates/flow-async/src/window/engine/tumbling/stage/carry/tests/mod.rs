@@ -14,7 +14,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::due::TumblingSeal,
+		keyspace::due::{TumblingSeal, decode_forget_at_flush},
 		state::{
 			GroupStateKey, KeyspaceId,
 			group::GroupId,
@@ -938,6 +938,21 @@ fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
 		.expect("the queue rows read");
 	assert_eq!(rows.len(), groups, "every queue row must name one group");
 	rows.into_iter().map(|(_, row)| row.body().to_vec()).collect()
+}
+
+fn at_flush(member: &mut Carried) -> (usize, usize) {
+	let rows = member
+		.store
+		.inner
+		.state_page_inner(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_AT_FLUSH), None)
+		.expect("the at-flush rows read");
+	let groups = rows
+		.iter()
+		.map(|(_, row)| {
+			decode_forget_at_flush(row.body()).expect("an at-flush row holds whole group ids").len()
+		})
+		.sum();
+	(rows.len(), groups)
 }
 
 fn batched(member: &mut Carried) -> usize {

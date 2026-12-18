@@ -3,12 +3,11 @@
 
 use std::ops::Range;
 
-use reifydb_core::key::operator::keyspace::due::FORGOTTEN_AT_FLUSH;
 use reifydb_value::factory::time::millis;
 
 use super::{
-	ADD, BTC, Carried, Counted, DEL, ETH, TICK, WINDOW, batched, carried, cell, close, earliest, forget_pass, kept,
-	mapped, never_sealing, order, queue, seal_rows, staged, trade,
+	ADD, BTC, Carried, Counted, DEL, ETH, TICK, WINDOW, at_flush, batched, carried, cell, close, earliest,
+	forget_pass, kept, mapped, never_sealing, order, queue, seal_rows, staged, trade,
 };
 
 const SOL: u32 = 3;
@@ -307,7 +306,7 @@ fn a_forgetting_store_gets_one_marker_per_closed_window_and_keeps_the_rows_for_t
 	let pending = close(&mut node, &mut members, 0, 5);
 
 	assert!(!pending, "a store that forgets at flush must not ask for a forget pass");
-	assert_eq!(queue(&mut members[0]), vec![FORGOTTEN_AT_FLUSH.to_vec(); 5], "every closed window must be named");
+	assert_eq!(at_flush(&mut members[0]), (1, 5), "every closed window must be named, in one at-flush row");
 	assert_eq!(kept(&mut node, &mut members[0], BTC, 0..10).len(), 10, "the rows belong to the flush now");
 	assert!(mapped(&mut members[0], BTC, 0..10).is_empty(), "carry writes no mapping for the flush to carry");
 	assert!(cell(&mut node, BTC).is_some(), "the group itself stays open");
@@ -324,7 +323,7 @@ fn a_store_that_cannot_forget_at_flush_queues_no_marker_and_the_forget_pass_dele
 
 	assert!(pending, "a store that cannot forget at flush must ask for a forget pass");
 	assert_eq!(batched(&mut members[0]), 5, "every closed window must be queued");
-	assert!(queue(&mut members[0]).is_empty(), "a marker here leaves the rows to a flush that never comes");
+	assert_eq!(at_flush(&mut members[0]), (0, 0), "a marker here leaves the rows to a flush that never comes");
 
 	forget_pass(&mut node, &mut members, 0);
 

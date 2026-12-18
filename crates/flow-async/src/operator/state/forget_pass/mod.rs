@@ -14,7 +14,7 @@ use reifydb_core::{
 	internal_err,
 	key::{
 		operator::{
-			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetCursor, ForgetPassQueue, ForgetPassQueueKey},
+			keyspace::due::{ForgetCursor, ForgetPassQueue, ForgetPassQueueKey},
 			state::{GroupStateKey, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::Desc,
@@ -76,18 +76,6 @@ pub fn enqueue(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), Val
 		.iter()
 		.filter(|group| !group.is_root())
 		.map(|group| (queue_key(*group), EncodedPodRow::new(&[])))
-		.collect();
-	if rows.is_empty() {
-		return Ok(());
-	}
-	store.state_set(rows)
-}
-
-pub fn enqueue_forgotten(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), ValueError> {
-	let rows: Vec<(GroupStateKey, EncodedPodRow)> = groups
-		.iter()
-		.filter(|group| !group.is_root())
-		.map(|group| (queue_key(*group), EncodedPodRow::new(FORGOTTEN_AT_FLUSH)))
 		.collect();
 	if rows.is_empty() {
 		return Ok(());

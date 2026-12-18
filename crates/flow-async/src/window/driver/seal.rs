@@ -8,7 +8,11 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::state::{
-		forget_pass::{DrainOutcome, batch::enqueue_batches, drain, enqueue_forgotten},
+		forget_pass::{
+			DrainOutcome,
+			batch::{enqueue_batches, enqueue_forgotten},
+			drain,
+		},
 		seal::{
 			domain::SealDomain,
 			ledger::{FiredAt, SealLedger},

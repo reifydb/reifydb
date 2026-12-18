@@ -14,6 +14,7 @@ use crate::{
 	key::{
 		operator::{
 			keyspace::{
+				due::{decode_forget_at_flush, encode_forget_at_flush},
 				join::{JoinRowForgetState, JoinRowForgetSuffix},
 				window::RowIndex,
 			},
@@ -86,7 +87,7 @@ fn no_two_keyspaces_claim_the_same_id() {
 	for (name, id, _) in catalogue() {
 		assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 	}
-	assert_eq!(seen.len(), 51, "a keyspace was added or removed without updating the catalogue size");
+	assert_eq!(seen.len(), 52, "a keyspace was added or removed without updating the catalogue size");
 }
 
 #[test]
@@ -105,7 +106,7 @@ fn a_group_survives_join_and_split_for_every_keyspace() {
 
 #[test]
 fn the_group_scoped_keyspace_count_is_pinned() {
-	assert_eq!(KEYSPACES.len(), 51, "a keyspace was added or removed without revisiting the group scope split");
+	assert_eq!(KEYSPACES.len(), 52, "a keyspace was added or removed without revisiting the group scope split");
 	let group_scoped_keyspaces = KEYSPACES
 		.iter()
 		.filter(|spec| group_scoped_id(spec.id).expect("every catalogued keyspace dispatches"))
@@ -228,4 +229,28 @@ fn carries_its_group<K: Keyspace>() {
 			None => break,
 		}
 	}
+}
+
+#[test]
+fn an_at_flush_body_gives_back_every_group_it_was_built_from_in_order() {
+	// A group dropped in the round trip keeps its state forever; an extra one forgets live state.
+	let groups: Vec<GroupId> = (1..=600u128).map(|seed| GroupId::hashed(Hash128(seed))).collect();
+
+	let decoded = decode_forget_at_flush(&encode_forget_at_flush(&groups));
+
+	assert_eq!(decoded, Some(groups));
+}
+
+#[test]
+fn an_at_flush_body_that_is_not_whole_group_ids_is_refused() {
+	// A torn body must surface as an error at the flush, never as a shorter list of groups.
+	let mut body = encode_forget_at_flush(&[GroupId::hashed(Hash128(1))]);
+	body.pop();
+
+	assert_eq!(decode_forget_at_flush(&body), None);
+}
+
+#[test]
+fn an_empty_at_flush_body_names_no_group() {
+	assert_eq!(decode_forget_at_flush(&encode_forget_at_flush(&[])), Some(Vec::new()));
 }

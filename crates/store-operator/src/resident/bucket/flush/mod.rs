@@ -7,7 +7,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{
-			keyspace::due::{ForgetPassQueue, ForgetPassQueueKey},
+			keyspace::due::{ForgetAtFlush, ForgetPassQueue, ForgetPassQueueKey},
 			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
@@ -83,6 +83,17 @@ impl BucketMap {
 				freed = freed.saturating_add(f);
 			}
 			self.totals.shift(before, queue.totals());
+		}
+		if let Some(spent) = self.buckets.get_mut(&(operator, ForgetAtFlush::ID)) {
+			let spent = spent
+				.as_any_mut()
+				.downcast_mut::<StandardBucket<ForgetAtFlush>>()
+				.expect("a keyspace id must map to exactly one key type");
+			let before = spent.totals();
+			let (e, f) = spent.forget_clean_rows();
+			entries += e;
+			freed = freed.saturating_add(f);
+			self.totals.shift(before, spent.totals());
 		}
 		self.buckets.retain(|_, bucket| !bucket.is_empty());
 		(entries, tombstones, freed)
