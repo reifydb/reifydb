@@ -240,7 +240,7 @@ impl AdminTransaction {
 						_ => None,
 					})
 					.collect();
-				event_bus.emit_inline(CatalogChangedEvent::new(version, payloads));
+				event_bus.emit(CatalogChangedEvent::new(version, payloads));
 			}
 		})?;
 		let _self_lease = multi.take_self_lease();

@@ -246,7 +246,7 @@ impl DeferredFlowCommit {
 			markers.insert_into_sink(version);
 		}
 		oracle.done_commit(version);
-		self.multi.event_bus.emit_inline(PostCommitEvent::new(
+		self.multi.event_bus.emit(PostCommitEvent::new(
 			deltas,
 			ChangeVersion {
 				commit: version,

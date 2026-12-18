@@ -110,10 +110,8 @@ fn testine_event_with_event_bus() {
 	event_bus.register::<DefineTestEvent, DefineTestListener>(listener.clone());
 
 	event_bus.emit(DefineTestEvent::new(vec![1, 2, 3], "test".to_string()));
-	event_bus.wait_for_completion();
 	assert_eq!(*listener.counter.lock(), 3);
 
 	event_bus.emit(DefineTestEvent::new(vec![1, 2, 3, 4, 5], "test2".to_string()));
-	event_bus.wait_for_completion();
 	assert_eq!(*listener.counter.lock(), 8);
 }

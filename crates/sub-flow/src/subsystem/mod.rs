@@ -255,7 +255,6 @@ impl FlowSubsystem {
 				entry.window,
 			));
 		}
-		event_bus.wait_for_completion();
 	}
 
 	#[inline]
@@ -269,7 +268,6 @@ impl FlowSubsystem {
 			if let Err(e) = load_extern_c_operators(operators_dir, event_bus) {
 				panic!("Failed to load extern-C operators from {:?}: {}", operators_dir, e);
 			}
-			event_bus.wait_for_completion();
 		}
 		#[cfg(not(all(reifydb_target = "host", not(reifydb_dst))))]
 		{

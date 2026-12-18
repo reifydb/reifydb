@@ -580,7 +580,6 @@ fn a_committed_rebased_write_publishes_what_it_installed() {
 	let published = Arc::new(Mutex::new(Vec::new()));
 	engine.event_bus.register::<PostCommitEvent, _>(Published(published.clone()));
 	txn.commit().unwrap();
-	engine.event_bus.wait_for_completion();
 
 	assert_eq!(
 		*published.lock(),
@@ -614,7 +613,6 @@ fn a_commit_with_one_layer_publishes_no_layers() {
 	)])
 	.unwrap();
 	commit.commit().unwrap();
-	engine.event_bus.wait_for_completion();
 
 	assert!(published.lock().is_empty());
 }

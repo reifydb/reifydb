@@ -9,7 +9,6 @@ use reifydb_core::{
 	commit::{position::ReaderPosition, queue::CommitQueue, tracker::WriteTracker},
 	common::CommitVersion,
 	error::diagnostic::engine::read_only_rejection,
-	event::Event,
 	flow::{dag::FlowDag, operator::OperatorDef},
 	util::ioc::IocContainer,
 };
@@ -109,11 +108,6 @@ impl StandardEngine {
 	#[inline]
 	pub fn single_owned(&self) -> SingleTransaction {
 		self.single.clone()
-	}
-
-	#[inline]
-	pub fn emit<E: Event>(&self, event: E) {
-		self.event_bus.emit(event)
 	}
 
 	#[inline]

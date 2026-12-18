@@ -19,9 +19,10 @@ use reifydb_benches::{
 };
 use reifydb_codec::{key as keycode, row::bytes::EncodedBytes};
 use reifydb_core::{
+	commit::queue::CommitQueue,
 	common::CommitVersion,
-	default::wal::SEGMENT_BYTES,
-	event::EventBus,
+	default::{commit::QUEUE_MEMORY_LIMIT, flow::LOOKUP_TRACKER_ENTRIES, wal::SEGMENT_BYTES},
+	event::{EventBus, transaction::PostCommitEvent},
 	interface::{
 		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, classify_key},
@@ -77,6 +78,13 @@ fn build_stack(wal_enabled: bool) -> (ActorSystem, MultiTransaction) {
 	let actor_system = ActorSystem::testing(Clock::Real);
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
+	event_bus.register::<PostCommitEvent, _>(CommitQueue::new(
+		QUEUE_MEMORY_LIMIT,
+		wal_enabled,
+		CommitVersion(0),
+		LOOKUP_TRACKER_ENTRIES as usize,
+		Clock::Real,
+	));
 	let multi_store = MultiStore::testing_memory();
 	let wal = if wal_enabled {
 		memory_wal(Clock::Real)
