@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::{
+	interface::catalog::{id::object::ViewId, object::ObjectId},
+	key::output_watermark::OutputWatermarkKey,
+};
+use reifydb_runtime::context::RuntimeContext;
+
+use super::*;
+use crate::watermark::{HydrateRule, tests::Stamp};
+
+const OBJECT: ObjectId = ObjectId::View(ViewId(42));
+
+fn system_ctx() -> Arc<TransactionContext> {
+	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
+}
+
+fn saved(single: &SingleTransaction) -> Vec<(ObjectId, Stamp)> {
+	let mut read = hydrate::<OutputWatermarkKey, Stamp>(&system_ctx(), &single.read_store()).unwrap();
+	read.sort_by_key(|(_, stamp)| stamp.0);
+	read
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Wide(u64);
+
+impl WatermarkValue for Wide {
+	fn merge(current: Self, _provisional: bool, next: Self) -> Option<Self> {
+		(next.0 > current.0).then_some(next)
+	}
+
+	fn encode(&self) -> Vec<u8> {
+		// Twice the width Stamp reads, so a hydrate as Stamp meets a value it must refuse.
+		[self.0.to_be_bytes(), self.0.to_be_bytes()].concat()
+	}
+
+	fn decode(_bytes: &[u8]) -> Result<Self, ValueError> {
+		unreachable!("only ever written, never read back")
+	}
+}
+
+#[test]
+fn a_persisted_watermark_scans_back_out_of_a_real_store() {
+	let single = SingleTransaction::testing();
+	let written = vec![(OBJECT, Stamp(9_000)), (ObjectId::table(7), Stamp(4_000))];
+
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &written).unwrap();
+
+	assert_eq!(saved(&single), vec![(ObjectId::table(7), Stamp(4_000)), (OBJECT, Stamp(9_000))]);
+}
+
+#[test]
+fn a_rewritten_watermark_replaces_its_predecessor_rather_than_accumulating() {
+	let single = SingleTransaction::testing();
+
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &[(OBJECT, Stamp(4_000))]).unwrap();
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &[(OBJECT, Stamp(9_000))]).unwrap();
+
+	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))], "the object must hold exactly one row");
+}
+
+#[test]
+fn hydrating_an_empty_store_yields_nothing_rather_than_a_spurious_epoch_entry() {
+	let single = SingleTransaction::testing();
+
+	assert!(saved(&single).is_empty());
+}
+
+#[test]
+fn persisting_nothing_touches_no_transaction_at_all() {
+	let single = SingleTransaction::testing();
+
+	persist::<OutputWatermarkKey, Stamp>(&system_ctx(), &single, &[]).unwrap();
+
+	assert!(saved(&single).is_empty());
+}
+
+#[test]
+fn a_value_of_the_wrong_width_fails_the_hydrate_rather_than_being_skipped() {
+	// A skipped row restarts its object with no watermark, which silently stalls a flow or a ttl floor.
+	let single = SingleTransaction::testing();
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &[(OBJECT, Wide(9))]).unwrap();
+
+	let error = hydrate::<OutputWatermarkKey, Stamp>(&system_ctx(), &single.read_store()).unwrap_err();
+
+	assert_eq!(error.0.code, "TXN_028");
+}
+
+#[test]
+fn a_sweep_persists_every_advanced_watermark() {
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.advance(OBJECT, Stamp(9_000));
+	map.advance(ObjectId::table(7), Stamp(4_000));
+
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert_eq!(saved(&single), vec![(ObjectId::table(7), Stamp(4_000)), (OBJECT, Stamp(9_000))]);
+}
+
+#[test]
+fn a_quiet_interval_opens_no_commit_at_all() {
+	// A row overwritten behind the sweep's back must survive, proving the quiet sweep wrote nothing.
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.advance(OBJECT, Stamp(9_000));
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &[(OBJECT, Stamp(1))]).unwrap();
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert_eq!(saved(&single), vec![(OBJECT, Stamp(1))], "the second sweep rewrote a row nothing had advanced");
+}
+
+#[test]
+fn an_advance_racing_the_persist_is_swept_on_the_next_pass() {
+	// Marking the older generation persisted must not swallow an advance that landed after the read.
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.advance(OBJECT, Stamp(4_000));
+
+	let (generation, entries) = map.unpersisted().unwrap();
+	map.advance(OBJECT, Stamp(9_000));
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &entries).unwrap();
+	map.mark_persisted(generation);
+
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))]);
+}
+
+#[test]
+fn a_hydrated_watermark_is_never_swept_back_to_the_store_it_came_from() {
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.hydrate(vec![(OBJECT, Stamp(9_000))], HydrateRule::Provisional);
+
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert!(saved(&single).is_empty());
+}
+
+#[test]
+fn a_sweep_persists_a_readvance_that_lands_after_the_previous_one() {
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.advance(OBJECT, Stamp(4_000));
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	map.advance(OBJECT, Stamp(9_000));
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))]);
+}

@@ -34,6 +34,7 @@ pub mod queue;
 pub mod single;
 pub mod transaction;
 pub mod wal;
+pub mod watermark;
 
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq, PartialOrd, Ord, Default)]

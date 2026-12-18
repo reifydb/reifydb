@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
+use reifydb_core::key::output_watermark::OutputWatermarkKey;
 use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::transaction::substrate::FlowSubstrate;
+use reifydb_flow_async::transaction::{output_watermark::Published, substrate::FlowSubstrate};
 use reifydb_runtime::context::transaction::TransactionContext;
-
-use crate::progress::output_watermark;
+use reifydb_transaction::watermark::store::sweep;
 
 pub struct FlowShutdownState {
 	engine: StandardEngine,
@@ -23,10 +23,10 @@ impl FlowShutdownState {
 	}
 
 	pub fn persist_output_watermarks(&self) {
-		if let Err(e) = output_watermark::try_sweep(
+		if let Err(e) = sweep::<OutputWatermarkKey, Published>(
 			&Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
 			self.engine.single(),
-			&self.substrate.output_watermarks,
+			self.substrate.output_watermarks.map(),
 		) {
 			panic!("flow shutdown could not persist its output watermarks: {e}");
 		}

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{ops::Bound, sync::Arc};
+
+use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
+use reifydb_core::interface::{catalog::object::ObjectId, store::SingleVersionRange};
+use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_store_single::SingleStore;
+use reifydb_value::{error::ValueError, util::hex::encode as hex_encode};
+
+use super::{WatermarkKey, WatermarkValue, map::WatermarkMap};
+use crate::{error::TransactionError, single::SingleTransaction};
+
+const HYDRATE_BATCH: u64 = 1024;
+
+pub fn persist<K: WatermarkKey, V: WatermarkValue>(
+	ctx: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+	entries: &[(ObjectId, V)],
+) -> Result<(), ValueError> {
+	if entries.is_empty() {
+		return Ok(());
+	}
+	let anchor = K::key(entries[0].0).encode();
+	let mut txn = single.begin_command_ranged(ctx, [&anchor], vec![K::range()])?;
+	txn.set(entries
+		.iter()
+		.map(|(object, value)| (K::key(*object), EncodedPodRow::new(&value.encode()).into_bytes()))
+		.collect())?;
+	txn.commit()?;
+	Ok(())
+}
+
+pub fn hydrate<K: WatermarkKey, V: WatermarkValue>(
+	ctx: &Arc<TransactionContext>,
+	store: &SingleStore,
+) -> Result<Vec<(ObjectId, V)>, ValueError> {
+	let mut out = Vec::new();
+	let mut range = K::range();
+	loop {
+		let batch = SingleVersionRange::range_batch(store, ctx, range.clone(), HYDRATE_BATCH)?;
+		for row in &batch.items {
+			let object = K::object(&row.key).ok_or_else(|| TransactionError::WatermarkKeyUndecodable {
+				key: hex_encode(row.key.as_bytes()),
+			})?;
+			out.push((object, V::decode(EncodedPodRow::view(&row.bytes).body())?));
+		}
+		match batch.items.last() {
+			Some(last) if batch.has_more => {
+				range = EncodedKeyRange::new(Bound::Excluded(last.key.clone()), range.end);
+			}
+			_ => return Ok(out),
+		}
+	}
+}
+
+pub fn sweep<K: WatermarkKey, V: WatermarkValue>(
+	ctx: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+	map: &WatermarkMap<V>,
+) -> Result<(), ValueError> {
+	let Some((generation, entries)) = map.unpersisted() else {
+		return Ok(());
+	};
+	persist::<K, V>(ctx, single, &entries)?;
+	map.mark_persisted(generation);
+	Ok(())
+}
+
+#[cfg(test)]
+mod tests;

@@ -88,6 +88,17 @@ pub enum TransactionError {
 		view: ViewId,
 	},
 
+	#[error("Watermark key {key} cannot be decoded")]
+	WatermarkKeyUndecodable {
+		key: String,
+	},
+
+	#[error("Watermark value holds {actual} bytes, expected {expected}")]
+	WatermarkValueWidth {
+		expected: usize,
+		actual: usize,
+	},
+
 	#[error(transparent)]
 	Dictionary(#[from] DictionaryError),
 }
@@ -376,6 +387,37 @@ impl IntoDiagnostic for TransactionError {
 				fragment: Fragment::None,
 				label: None,
 				help: Some("Attach the markers of a view once per transaction".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			TransactionError::WatermarkKeyUndecodable {
+				key,
+			} => Diagnostic {
+				code: "TXN_027".to_string(),
+				rql: None,
+				message: format!("Watermark key {} cannot be decoded", key),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("The stored watermark rows are corrupt; restore the single store".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			TransactionError::WatermarkValueWidth {
+				expected,
+				actual,
+			} => Diagnostic {
+				code: "TXN_028".to_string(),
+				rql: None,
+				message: format!("Watermark value holds {} bytes, expected {}", actual, expected),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("The stored watermark rows are corrupt; restore the single store".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

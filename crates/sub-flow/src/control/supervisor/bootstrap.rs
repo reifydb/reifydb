@@ -16,20 +16,23 @@ use reifydb_core::{
 		},
 		operator::FlowCheckpoint,
 	},
+	key::output_watermark::OutputWatermarkKey,
 };
+use reifydb_flow_async::transaction::output_watermark::Published;
 use reifydb_runtime::{actor::context::Context, context::transaction::TransactionContext};
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction::{
+	multi::lease::VersionLeaseGuard,
+	transaction::Transaction,
+	watermark::store::{hydrate, sweep},
+};
 use reifydb_value::value::identity::IdentityId;
 use reifydb_wal::lsn::Lsn;
 use tracing::debug;
 
-use crate::{
-	control::supervisor::{
-		FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, SupervisorState,
-		orphan::{remove_orphan_checkpoints, remove_orphan_operators, remove_orphan_view_keys},
-		owned_queues_of, stored_checkpoint, wake_sets,
-	},
-	progress::output_watermark,
+use crate::control::supervisor::{
+	FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, SupervisorState,
+	orphan::{remove_orphan_checkpoints, remove_orphan_operators, remove_orphan_view_keys},
+	owned_queues_of, stored_checkpoint, wake_sets,
 };
 
 impl FlowSupervisor {
@@ -187,26 +190,24 @@ impl FlowSupervisor {
 	}
 
 	fn hydrate_output_watermarks(&self) {
-		match output_watermark::hydrate(
+		let entries = hydrate::<OutputWatermarkKey, Published>(
 			&Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
 			&self.engine.single().read_store(),
-		) {
-			Ok(entries) => {
-				if !entries.is_empty() {
-					debug!(count = entries.len(), "hydrated output watermarks");
-				}
-				self.substrate.output_watermarks.hydrate(entries);
-			}
-			Err(e) => panic!("flow supervisor cannot hydrate output watermarks: {e}"),
+		)
+		.unwrap_or_else(|e| panic!("flow supervisor cannot hydrate output watermarks: {e}"));
+		if !entries.is_empty() {
+			debug!(count = entries.len(), "hydrated output watermarks");
 		}
+		self.substrate.output_watermarks.hydrate(entries);
 	}
 
 	pub(crate) fn handle_persist_output_watermarks(&self, ctx: &Context<FlowSupervisorMessage>) {
-		output_watermark::sweep(
+		sweep::<OutputWatermarkKey, Published>(
 			&Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
 			self.engine.single(),
-			&self.substrate.output_watermarks,
-		);
+			self.substrate.output_watermarks.map(),
+		)
+		.unwrap_or_else(|e| panic!("flow supervisor cannot persist output watermarks: {e}"));
 		ctx.schedule_once(self.output_watermark_persist, || FlowSupervisorMessage::PersistOutputWatermarks);
 	}
 }

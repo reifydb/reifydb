@@ -6,16 +6,19 @@ use reifydb_core::{
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_flow_async::transaction::output_watermark::*;
+use reifydb_transaction::watermark::WatermarkValue;
 use reifydb_value::factory::time::at_millis;
 
 const OUTPUT: ObjectId = ObjectId::View(ViewId(42));
 
-fn entry(output_watermark: i64, at: u64) -> OutputWatermarkEntry {
-	OutputWatermarkEntry {
-		output: OUTPUT,
-		output_watermark: at_millis(output_watermark),
-		at: CommitVersion(at),
-	}
+fn entry(output_watermark: i64, at: u64) -> (ObjectId, Published) {
+	(
+		OUTPUT,
+		Published {
+			output_watermark: at_millis(output_watermark),
+			at: CommitVersion(at),
+		},
+	)
 }
 
 #[test]
@@ -74,13 +77,13 @@ fn a_published_entry_is_reported_for_persistence_at_the_stamp_it_was_published_w
 	// A sweep writes whatever entries() reports, so a wrong stamp resurrects a stale output watermark on restart.
 	let output_watermarks = OutputWatermarks::default();
 
-	assert!(output_watermarks.entries().is_empty());
+	assert!(output_watermarks.map().entries().is_empty());
 
 	output_watermarks.publish(OUTPUT, at_millis(5_000), CommitVersion(10));
-	assert_eq!(output_watermarks.entries(), vec![entry(5_000, 10)]);
+	assert_eq!(output_watermarks.map().entries(), vec![entry(5_000, 10)]);
 
 	output_watermarks.publish(OUTPUT, at_millis(9_000), CommitVersion(20));
-	assert_eq!(output_watermarks.entries(), vec![entry(9_000, 20)]);
+	assert_eq!(output_watermarks.map().entries(), vec![entry(9_000, 20)]);
 }
 
 #[test]
@@ -90,8 +93,8 @@ fn a_hydrated_entry_is_readable_but_never_needs_persisting() {
 
 	output_watermarks.hydrate(vec![entry(5_000, 10)]);
 
-	assert_eq!(output_watermarks.entries(), vec![entry(5_000, 10)]);
-	assert!(output_watermarks.unpersisted().is_none());
+	assert_eq!(output_watermarks.map().entries(), vec![entry(5_000, 10)]);
+	assert!(output_watermarks.map().unpersisted().is_none());
 	assert_eq!(output_watermarks.resolve(OUTPUT, CommitVersion(11)), PublishedWatermark::Withheld);
 }
 
@@ -101,20 +104,20 @@ fn a_publish_that_changes_nothing_needs_no_persisting() {
 	let output_watermarks = OutputWatermarks::default();
 
 	output_watermarks.publish(OUTPUT, at_millis(5_000), CommitVersion(10));
-	let (generation, _) = output_watermarks.unpersisted().expect("a publish must be unpersisted");
-	output_watermarks.mark_persisted(generation);
+	let (generation, _) = output_watermarks.map().unpersisted().expect("a publish must be unpersisted");
+	output_watermarks.map().mark_persisted(generation);
 
 	output_watermarks.publish(OUTPUT, at_millis(3_000), CommitVersion(20));
 
 	assert!(
-		output_watermarks.unpersisted().is_none(),
+		output_watermarks.map().unpersisted().is_none(),
 		"a rejected lower publish changed no entry, so the next sweep must have nothing to write"
 	);
 
 	output_watermarks.publish(OUTPUT, at_millis(6_000), CommitVersion(30));
 
 	assert!(
-		output_watermarks.unpersisted().is_some(),
+		output_watermarks.map().unpersisted().is_some(),
 		"a publish that raises the entry must still be swept, or a restart resumes at a stale watermark"
 	);
 }
@@ -172,4 +175,28 @@ fn a_hydrated_output_watermark_stays_withheld_until_the_reader_passes_its_stamp(
 		output_watermarks.resolve(OUTPUT, CommitVersion(501)),
 		PublishedWatermark::Visible(at_millis(5_000))
 	);
+}
+
+#[test]
+fn a_published_watermark_round_trips_through_the_value_encoding() {
+	// A lossy encoding resumes a restarted flow at a different watermark or stamp than it saved.
+	let (_, published) = entry(1_700_000_000_123, u64::MAX);
+
+	assert_eq!(Published::decode(&published.encode()).unwrap(), published);
+}
+
+#[test]
+fn a_value_of_the_wrong_width_is_rejected_rather_than_misread() {
+	// Reading 8 or 24 bytes as 16 invents a watermark nobody published.
+	assert_eq!(Published::decode(&[0u8; 8]).unwrap_err().0.code, "TXN_028");
+	assert_eq!(Published::decode(&[0u8; 24]).unwrap_err().0.code, "TXN_028");
+}
+
+#[test]
+fn the_stamp_orders_lexicographically_the_same_as_numerically() {
+	// The saved bytes must keep the on-disk layout, watermark then stamp, both big-endian.
+	let (_, low) = entry(0, 2);
+	let (_, high) = entry(0, 256);
+
+	assert!(low.encode() < high.encode());
 }

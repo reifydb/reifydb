@@ -1256,10 +1256,11 @@ fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
 	let published = || {
 		substrate
 			.output_watermarks
+			.map()
 			.entries()
 			.into_iter()
-			.filter(|entry| matches!(entry.output, ObjectId::View(_)))
-			.map(|entry| entry.output_watermark.to_millis())
+			.filter(|(output, _)| matches!(output, ObjectId::View(_)))
+			.map(|(_, published)| published.output_watermark.to_millis())
 			.max()
 	};
 	let v0 = h.engine.current_version().expect("current version");
