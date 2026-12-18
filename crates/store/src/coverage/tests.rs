@@ -596,7 +596,8 @@ fn concurrent_fills_evictions_and_invalidates_never_overstate_coverage() {
 	let violation: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
 
 	for seed in SEEDS {
-		let cache = ModelCache::new(2);
+		// A yield before publish lets a shrink land in the gap, otherwise a starved run never races.
+		let cache = ModelCache::with_interlock(2, Box::new(|_| thread::yield_now()));
 		let barrier = Arc::new(Barrier::new(THREADS));
 		let version = Arc::new(AtomicU64::new(1));
 		let mut handles = Vec::with_capacity(THREADS);
