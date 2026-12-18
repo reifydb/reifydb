@@ -18,7 +18,7 @@ fn series_block(id: u64, series_id: u64, bucket_start: u64) -> ColumnBlock {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
+		newest_time: DateTime::default(),
 		stats: Vec::new(),
 	}
 }
@@ -35,7 +35,7 @@ fn partitioned_series_block(id: u64, series_id: u64, bucket_start: u64, partitio
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
+		newest_time: DateTime::default(),
 		stats: Vec::new(),
 	}
 }

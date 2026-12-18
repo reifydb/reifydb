@@ -185,10 +185,10 @@ impl SeriesMaterializationActor {
 				},
 				row_count,
 				partition_values: scope.values.to_vec(),
-				newest_updated_at: inputs
+				newest_time: inputs
 					.iter()
-					.map(|input| input.newest_updated_at)
-					.fold(inputs[0].newest_updated_at, Ord::max),
+					.map(|input| input.newest_time)
+					.fold(inputs[0].newest_time, Ord::max),
 				stats: encoded.stats,
 			},
 		)?;
@@ -209,7 +209,7 @@ impl SeriesMaterializationActor {
 		bucket: &Bucket,
 		keys: &[TaggedKey],
 		encoded: EncodedBlock,
-		newest_updated_at: DateTime,
+		newest_time: DateTime,
 	) -> Result<(), ValueError> {
 		let stored_partition = if series.partition_by.is_empty() {
 			None
@@ -228,7 +228,7 @@ impl SeriesMaterializationActor {
 				},
 				row_count: encoded.data.len() as u64,
 				partition_values: scope.values.to_vec(),
-				newest_updated_at,
+				newest_time,
 				stats: encoded.stats,
 			},
 		)?;

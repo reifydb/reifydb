@@ -26,7 +26,7 @@ fn test_create_series_bucket_column_block() {
 			},
 			row_count: 50,
 			partition_values: Vec::new(),
-			newest_updated_at: DateTime::default(),
+			newest_time: DateTime::default(),
 			stats: Vec::new(),
 		},
 	)

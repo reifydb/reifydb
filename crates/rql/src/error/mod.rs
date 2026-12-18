@@ -198,6 +198,11 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
+	#[error("a series must carry time")]
+	SeriesWithoutTime {
+		fragment: Fragment,
+	},
+
 	#[error("event-time column `{column}` cannot use a dictionary")]
 	TimePopulatorDictionary {
 		column: String,

@@ -87,7 +87,7 @@ impl Evictor {
 		let expired: Vec<ColumnBlock> = catalog
 			.list_column_blocks_for_series(&mut Transaction::Admin(&mut admin), id)?
 			.into_iter()
-			.filter(|block| block.newest_updated_at < expiry_floor.instant())
+			.filter(|block| block.newest_time < expiry_floor.instant())
 			.collect();
 		if expired.is_empty() {
 			return Ok(0);

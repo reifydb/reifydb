@@ -29,7 +29,7 @@ pub struct ColumnBlockToCreate {
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
-	pub newest_updated_at: DateTime,
+	pub newest_time: DateTime,
 	pub stats: Vec<ColumnStats>,
 }
 
@@ -48,7 +48,7 @@ impl CatalogStore {
 			source: to_create.source,
 			row_count: to_create.row_count,
 			partition_values: to_create.partition_values,
-			newest_updated_at: to_create.newest_updated_at,
+			newest_time: to_create.newest_time,
 			stats: to_create.stats,
 		})
 	}
@@ -79,7 +79,7 @@ impl CatalogStore {
 
 		column_block::set_row_count(&mut row, to_create.row_count);
 		column_block::set_partition_values(&mut row, &serialize_partition_values(&to_create.partition_values));
-		column_block::set_newest_updated_at(&mut row, to_create.newest_updated_at);
+		column_block::set_newest_time(&mut row, to_create.newest_time);
 		column_block::set_stats(&mut row, &serialize_column_stats(&to_create.stats));
 
 		txn.set(vec![(ColumnBlockKey::new(id).into(), row.freeze().into())])?;

@@ -89,7 +89,7 @@ fn series_materialization_populates_block_store() {
 		let schema_names: Vec<&str> = data.schema.iter().map(|(n, _, _)| n.as_str()).collect();
 		assert_eq!(
 			schema_names,
-			vec!["k", "value", "#rownum", "#created_at", "#updated_at", "#commit_version"]
+			vec!["k", "value", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"]
 		);
 
 		let layout = data.layout().expect("block layout");

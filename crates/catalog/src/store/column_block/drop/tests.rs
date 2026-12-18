@@ -29,7 +29,7 @@ fn test_drop_series_bucket_column_block_removes_link_row() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
-			newest_updated_at: DateTime::default(),
+			newest_time: DateTime::default(),
 			stats: Vec::new(),
 		},
 	)
@@ -77,7 +77,7 @@ fn test_drop_does_not_affect_other_blocks() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
-			newest_updated_at: DateTime::default(),
+			newest_time: DateTime::default(),
 			stats: Vec::new(),
 		},
 	)
@@ -94,7 +94,7 @@ fn test_drop_does_not_affect_other_blocks() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
-			newest_updated_at: DateTime::default(),
+			newest_time: DateTime::default(),
 			stats: Vec::new(),
 		},
 	)

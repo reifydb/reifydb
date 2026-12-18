@@ -24,8 +24,11 @@ fn an_undeclared_object_carries_no_time() {
 
 #[test]
 fn declaring_none_explicitly_resolves_the_same_as_silence() {
-	assert_eq!(resolve(&TimeDeclaration::None).unwrap(), TimeSource::None);
-	assert_eq!(resolve(&TimeDeclaration::None).unwrap(), resolve(&TimeDeclaration::Undeclared).unwrap());
+	let none = TimeDeclaration::None {
+		fragment: Fragment::internal("none"),
+	};
+	assert_eq!(resolve(&none).unwrap(), TimeSource::None);
+	assert_eq!(resolve(&none).unwrap(), resolve(&TimeDeclaration::Undeclared).unwrap());
 }
 
 #[test]
@@ -77,7 +80,12 @@ fn the_event_error_points_at_the_column_the_author_typed() {
 fn a_time_less_object_may_not_declare_a_row_ttl() {
 	let ttl = || Some(Fragment::statement("1m", 2, 20));
 
-	for declaration in [TimeDeclaration::Undeclared, TimeDeclaration::None] {
+	for declaration in [
+		TimeDeclaration::Undeclared,
+		TimeDeclaration::None {
+			fragment: Fragment::internal("none"),
+		},
+	] {
 		let err = resolve_declared_source_time(&declaration, columns(), ttl()).unwrap_err();
 
 		assert_eq!(err.fragment.text(), "1m", "the span must land on the ttl to remove");
@@ -99,4 +107,44 @@ fn an_object_that_carries_time_may_declare_a_row_ttl() {
 			ts: "block_time".to_string()
 		}
 	);
+}
+
+fn series(declaration: &TimeDeclaration, ttl: Option<Fragment>) -> Result<TimeSource, ValueError> {
+	resolve_declared_series_time(declaration, columns(), ttl)
+}
+
+#[test]
+fn a_series_with_no_time_clause_runs_on_the_processing_clock() {
+	// A series without time is a table, so silence must give it a clock rather than none.
+	assert_eq!(series(&TimeDeclaration::Undeclared, None).unwrap(), TimeSource::Processing);
+}
+
+#[test]
+fn a_series_with_no_time_clause_may_declare_a_row_ttl() {
+	// Otherwise the processing default would still trip TIME_005 and a plain series could never expire.
+	assert_eq!(
+		series(&TimeDeclaration::Undeclared, Some(Fragment::internal("1s"))).unwrap(),
+		TimeSource::Processing
+	);
+}
+
+#[test]
+fn a_series_that_declares_time_none_is_refused_at_the_none() {
+	// The error must point at the word the author has to change, never at the series name.
+	let err = series(
+		&TimeDeclaration::None {
+			fragment: Fragment::internal("none"),
+		},
+		None,
+	)
+	.unwrap_err();
+	let diagnostic = err.diagnostic();
+	assert_eq!(diagnostic.code, "TIME_007");
+	assert_eq!(diagnostic.fragment.text(), "none");
+}
+
+#[test]
+fn a_series_with_event_time_resolves_as_any_object_does() {
+	// The series rule must only change the none cases, never event or processing.
+	assert_eq!(series(&event("block_time"), None).unwrap(), resolve(&event("block_time")).unwrap());
 }

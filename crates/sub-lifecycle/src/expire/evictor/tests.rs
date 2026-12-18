@@ -9,7 +9,10 @@ use std::{
 	thread::scope,
 };
 
-use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
+use reifydb_catalog::{
+	cache::{CatalogCache, load::CatalogCacheLoader},
+	store::column_block::create::ColumnBlockToCreate,
+};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
@@ -17,6 +20,7 @@ use reifydb_core::{
 	delta::{Delta, RemoveVisibility},
 	interface::{
 		catalog::{
+			column_block::ColumnBlockSource,
 			flow::FlowId,
 			id::{buffer::RingBufferId, object::ViewId},
 			object::ObjectId,
@@ -1500,4 +1504,69 @@ fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition(
 	txn.commit().expect("row expiry must not lose its deletes to ingest into the same partition");
 
 	assert_eq!(row_count(&test, "FROM test::pt"), 1, "only the row the bulk wrote may be left");
+}
+
+fn seal_block(test: &TestEngine, name: &str, start: u64, newest_time: DateTime) {
+	let engine = test.inner();
+	let catalog = engine.catalog();
+	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
+	let namespace = catalog.find_namespace_by_name(&mut Transaction::Admin(&mut admin), "test").unwrap().unwrap();
+	let series = catalog
+		.find_series_by_name(&mut Transaction::Admin(&mut admin), namespace.id(), name)
+		.unwrap()
+		.unwrap();
+	catalog.create_column_block(
+		&mut admin,
+		ColumnBlockToCreate {
+			namespace: series.namespace,
+			source: ColumnBlockSource::Series {
+				series_id: series.id,
+				partition: None,
+				start,
+				end: start + 5,
+			},
+			row_count: 0,
+			partition_values: Vec::new(),
+			newest_time,
+			stats: Vec::new(),
+		},
+	)
+	.unwrap();
+	admin.commit().unwrap();
+}
+
+fn block_times(test: &TestEngine, name: &str) -> Vec<DateTime> {
+	let engine = test.inner();
+	let catalog = engine.catalog();
+	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
+	let namespace = catalog.find_namespace_by_name(&mut Transaction::Command(&mut txn), "test").unwrap().unwrap();
+	let series = catalog
+		.find_series_by_name(&mut Transaction::Command(&mut txn), namespace.id(), name)
+		.unwrap()
+		.unwrap();
+	let times = catalog
+		.list_column_blocks_for_series(&mut Transaction::Command(&mut txn), series.id)
+		.unwrap()
+		.into_iter()
+		.map(|block| block.newest_time)
+		.collect();
+	txn.rollback().unwrap();
+	times
+}
+
+#[test]
+fn a_sealed_block_older_than_the_floor_is_dropped_and_a_newer_one_stays() {
+	// The sweep must judge each block by its own newest time, otherwise one old block takes its neighbours with it.
+	let test = TestEngine::new();
+	test.admin("create namespace test;");
+	test.admin("create series test::s { k: int64, v: int32 } WITH { time: processing, key: k, row: { ttl: 1h } }");
+	seal_block(&test, "s", 0, test.mock_clock().now());
+	age_past_ttl(&test);
+	let now = test.mock_clock().now();
+	seal_block(&test, "s", 5, now);
+
+	let mut state = EvictorState::default();
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	assert_eq!(block_times(&test, "s"), vec![now]);
 }

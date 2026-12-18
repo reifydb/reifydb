@@ -31,7 +31,7 @@ fn partitioned_series_to_create(
 		},
 		row_count: 0,
 		partition_values: vec![Value::Utf8(region.to_string())],
-		newest_updated_at: DateTime::default(),
+		newest_time: DateTime::default(),
 		stats: Vec::new(),
 	}
 }
@@ -47,7 +47,7 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 		},
 		row_count: 0,
 		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
+		newest_time: DateTime::default(),
 		stats: Vec::new(),
 	}
 }

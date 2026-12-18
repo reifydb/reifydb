@@ -143,6 +143,7 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 		column(SystemColumn::RowNumbers.name(), ValueType::Uint64, (keys.0..keys.1).rev().map(Value::Uint64)),
 		column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamp()),
 		column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamp()),
+		column(SystemColumn::Time.name(), ValueType::DateTime, stamp()),
 		column(
 			SystemColumn::CommitVersion.name(),
 			ValueType::Uint64,
@@ -166,7 +167,7 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 				},
 				row_count: keys.1 - keys.0,
 				partition_values: Vec::new(),
-				newest_updated_at: DateTime::from_nanos(keys.1 as i64 * 1_000),
+				newest_time: DateTime::from_nanos(keys.1 as i64 * 1_000),
 				stats,
 			},
 		)

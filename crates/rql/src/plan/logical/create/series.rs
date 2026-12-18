@@ -26,7 +26,7 @@ use crate::{
 			reject_unsupported_partition_columns,
 		},
 		reserved::reject_reserved_column_name,
-		time_domain::{TimeDeclaration, resolve_declared_source_time},
+		time_domain::{TimeDeclaration, resolve_declared_series_time},
 	},
 };
 
@@ -192,7 +192,7 @@ impl<'bump> Compiler<'bump> {
 			None => (None, true, EvictionVisibility::Silent),
 		};
 
-		let time = resolve_declared_source_time(
+		let time = resolve_declared_series_time(
 			&TimeDeclaration::from(&ast.time_declaration),
 			columns.iter().map(|c| (c.name.text(), c.constraint.get_type(), c.dictionary_id.is_some())),
 			row_ttl,

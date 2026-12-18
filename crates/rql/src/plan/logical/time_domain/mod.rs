@@ -11,7 +11,9 @@ use crate::error::RqlError;
 pub enum TimeDeclaration {
 	#[default]
 	Undeclared,
-	None,
+	None {
+		fragment: Fragment,
+	},
 	Event {
 		column: Fragment,
 	},
@@ -22,7 +24,9 @@ impl From<&AstTimeDeclaration<'_>> for TimeDeclaration {
 	fn from(ast: &AstTimeDeclaration<'_>) -> Self {
 		match ast {
 			AstTimeDeclaration::Undeclared => TimeDeclaration::Undeclared,
-			AstTimeDeclaration::None(_) => TimeDeclaration::None,
+			AstTimeDeclaration::None(token) => TimeDeclaration::None {
+				fragment: token.fragment.to_owned(),
+			},
 			AstTimeDeclaration::Event {
 				column,
 				..
@@ -40,7 +44,10 @@ pub fn resolve_declared_source_time<'a>(
 	row_ttl: Option<Fragment>,
 ) -> Result<TimeSource, ValueError> {
 	match declaration {
-		TimeDeclaration::Undeclared | TimeDeclaration::None => match row_ttl {
+		TimeDeclaration::Undeclared
+		| TimeDeclaration::None {
+			..
+		} => match row_ttl {
 			Some(fragment) => Err(RqlError::RowTtlWithoutTimeDomain {
 				fragment,
 			}
@@ -51,6 +58,25 @@ pub fn resolve_declared_source_time<'a>(
 		TimeDeclaration::Event {
 			column,
 		} => resolve_event_column(column, columns),
+	}
+}
+
+pub fn resolve_declared_series_time<'a>(
+	declaration: &TimeDeclaration,
+	columns: impl IntoIterator<Item = (&'a str, ValueType, bool)>,
+	row_ttl: Option<Fragment>,
+) -> Result<TimeSource, ValueError> {
+	match declaration {
+		TimeDeclaration::Undeclared => {
+			resolve_declared_source_time(&TimeDeclaration::Processing, columns, row_ttl)
+		}
+		TimeDeclaration::None {
+			fragment,
+		} => Err(RqlError::SeriesWithoutTime {
+			fragment: fragment.clone(),
+		}
+		.into()),
+		_ => resolve_declared_source_time(declaration, columns, row_ttl),
 	}
 }
 

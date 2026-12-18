@@ -20,7 +20,7 @@ catalog_shape! {
 		partition: blob,
 		row_count: u64,
 		partition_values: blob,
-		newest_updated_at: DateTime,
+		newest_time: DateTime,
 		stats: blob,
 	}
 }

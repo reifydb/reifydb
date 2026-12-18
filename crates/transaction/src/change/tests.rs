@@ -37,7 +37,7 @@ fn column_block_changes_alone_are_not_a_catalog_change() {
 			},
 			row_count: 0,
 			partition_values: Vec::new(),
-			newest_updated_at: DateTime::default(),
+			newest_time: DateTime::default(),
 			stats: Vec::new(),
 		}),
 		op: OperationType::Create,

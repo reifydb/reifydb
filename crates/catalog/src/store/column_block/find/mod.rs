@@ -97,7 +97,7 @@ pub(crate) fn decode_column_block(bytes: &EncodedCatalogRow) -> Result<ColumnBlo
 		source,
 		row_count,
 		partition_values: deserialize_partition_values(&column_block::get_partition_values(bytes)),
-		newest_updated_at: column_block::get_newest_updated_at(bytes),
+		newest_time: column_block::get_newest_time(bytes),
 		stats: deserialize_column_stats(&column_block::get_stats(bytes))?,
 	})
 }

@@ -29,7 +29,7 @@ fn bucket(start: u64, width: u64) -> ColumnBlock {
 		},
 		row_count: 10,
 		partition_values: Vec::new(),
-		newest_updated_at: DateTime::default(),
+		newest_time: DateTime::default(),
 		stats: Vec::new(),
 	}
 }

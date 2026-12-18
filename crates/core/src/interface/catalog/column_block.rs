@@ -63,7 +63,7 @@ pub struct ColumnBlock {
 	pub source: ColumnBlockSource,
 	pub row_count: u64,
 	pub partition_values: Vec<Value>,
-	pub newest_updated_at: DateTime,
+	pub newest_time: DateTime,
 	pub stats: Vec<ColumnStats>,
 }
 

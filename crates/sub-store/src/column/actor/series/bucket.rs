@@ -71,7 +71,7 @@ impl SeriesMaterializationActor {
 		}
 		let resolved_series = self.resolve_series_target(&mut Transaction::Admin(&mut admin), series)?;
 		let tags = self.bucket_scan_tags(&mut Transaction::Admin(&mut admin), series)?;
-		let Some((columns, newest_updated_at)) = self.scan_bucket_columns(
+		let Some((columns, newest_time)) = self.scan_bucket_columns(
 			&mut admin,
 			resolved_series,
 			scope.partition.clone(),
@@ -123,7 +123,7 @@ impl SeriesMaterializationActor {
 			);
 		}
 
-		self.create_block_and_drain_rows(&mut admin, series, scope, bucket, &keys, block, newest_updated_at)?;
+		self.create_block_and_drain_rows(&mut admin, series, scope, bucket, &keys, block, newest_time)?;
 		commit_admin(admin)?;
 		Ok(true)
 	}
@@ -220,19 +220,19 @@ impl SeriesMaterializationActor {
 		let Some(layout) = layout.filter(|_| !rows.is_empty()) else {
 			return Ok(None);
 		};
-		let updated_at = SystemColumn::UpdatedAt.name();
-		let position = layout.position(updated_at).ok_or_else(|| SubStoreError::MissingColumnInBatch {
-			column: updated_at.to_string(),
+		let time = SystemColumn::Time.name();
+		let position = layout.position(time).ok_or_else(|| SubStoreError::MissingColumnInBatch {
+			column: time.to_string(),
 		})?;
 		let slot = layout.columns()[position].slot;
 		let missing = || SubStoreError::MissingColumnInBatch {
-			column: updated_at.to_string(),
+			column: time.to_string(),
 		};
-		let mut newest_updated_at = None;
+		let mut newest_time = None;
 		for row in &rows {
-			newest_updated_at = newest_updated_at.max(Some(row.datetime(slot).ok_or_else(missing)?));
+			newest_time = newest_time.max(Some(row.datetime(slot).ok_or_else(missing)?));
 		}
-		let newest_updated_at = newest_updated_at.ok_or_else(missing)?;
+		let newest_time = newest_time.ok_or_else(missing)?;
 
 		let schema = scan_output_schema(series);
 		let mut columns = Vec::with_capacity(schema.len());
@@ -286,7 +286,7 @@ impl SeriesMaterializationActor {
 				array: writer.finish(),
 			});
 		}
-		Ok(Some((columns, newest_updated_at)))
+		Ok(Some((columns, newest_time)))
 	}
 
 	#[inline]

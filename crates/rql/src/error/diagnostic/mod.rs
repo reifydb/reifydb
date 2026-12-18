@@ -17,8 +17,8 @@ use crate::error::{
 			missing_semicolon,
 		},
 		time::{
-			row_ttl_without_time_domain, time_populator_dictionary, time_populator_not_date_time,
-			time_populator_unknown_column,
+			row_ttl_without_time_domain, series_without_time, time_populator_dictionary,
+			time_populator_not_date_time, time_populator_unknown_column,
 		},
 		view_group::{
 			windowed_view_group_duplicate_duration, windowed_view_group_members_differ,
@@ -165,6 +165,9 @@ impl IntoDiagnostic for RqlError {
 			RqlError::RowTtlWithoutTimeDomain {
 				fragment,
 			} => row_ttl_without_time_domain(fragment),
+			RqlError::SeriesWithoutTime {
+				fragment,
+			} => series_without_time(fragment),
 			RqlError::TimePopulatorDictionary {
 				column,
 				fragment,

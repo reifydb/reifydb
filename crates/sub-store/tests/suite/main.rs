@@ -11,5 +11,6 @@ mod roundtrip_series;
 mod sealed_chunks;
 mod sealed_dml;
 mod sealed_reads;
+mod sealed_time;
 mod sealed_version_and_system_columns;
 mod time_column;

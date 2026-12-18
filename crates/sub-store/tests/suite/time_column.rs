@@ -79,16 +79,16 @@ fn datetime_at(layout: &RowLayout, row: &Row, name: &str) -> DateTime {
 }
 
 #[test]
-fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
+fn a_timed_series_block_carries_time_and_an_undeclared_one_runs_on_processing() {
 	// The series schema is built on a separate path, so without this pin it can regress while tables stay green.
 	let mut db = db();
 	db.admin(
 		"CREATE SERIES test::timed { k: uint64, at: datetime, value: float64 } WITH { key: k, time: event(at) }",
 	);
-	db.admin("CREATE SERIES test::timeless { k: uint64, at: datetime, value: float64 } WITH { key: k }");
+	db.admin("CREATE SERIES test::undeclared { k: uint64, at: datetime, value: float64 } WITH { key: k }");
 	let rows: Vec<String> =
 		(0u64..=11).map(|k| format!("{{k: {k}, at: @2020-01-01T00:00:{k:02}Z, value: {k}.0}}")).collect();
-	for series in ["timed", "timeless"] {
+	for series in ["timed", "undeclared"] {
 		db.command(&format!("INSERT test::{series} [{}]", rows.join(", ")));
 	}
 
@@ -96,7 +96,7 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 	let store = storage.block_store().clone();
 	let timeout = Duration::from_seconds(5).unwrap().to_std();
 
-	for (name, timed) in [("timed", true), ("timeless", false)] {
+	for (name, timed) in [("timed", true), ("undeclared", false)] {
 		let blocks = poll_until(
 			|| {
 				let blocks = owned_blocks(&db, &store, &Object::Series, name);
@@ -106,11 +106,8 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 		)
 		.unwrap_or_else(|| panic!("two buckets of test::{name} did not materialize within 5 seconds"));
 
-		let expected_schema: &[&str] = if timed {
-			&["k", "at", "value", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"]
-		} else {
-			&["k", "at", "value", "#rownum", "#created_at", "#updated_at", "#commit_version"]
-		};
+		let expected_schema: &[&str] =
+			&["k", "at", "value", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"];
 		let mut keys = BTreeSet::new();
 		for data in blocks {
 			assert_eq!(schema_names(&data), expected_schema, "test::{name}");
@@ -124,18 +121,11 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 			assert_eq!(batch.len(), len);
 
 			let time_name = SystemColumn::Time.name();
-			if timed {
-				assert_eq!(
-					batch.iter().map(|row| datetime_at(&layout, row, time_name)).count(),
-					len,
-					"test::{name} must read back one #time per row"
-				);
-			} else {
-				assert!(
-					layout.position(time_name).is_none(),
-					"test::{name} must read back with no #time, not a filled one"
-				);
-			}
+			assert_eq!(
+				batch.iter().map(|row| datetime_at(&layout, row, time_name)).count(),
+				len,
+				"test::{name} must read back one #time per row"
+			);
 			for (index, row) in batch.iter().enumerate() {
 				let k = match cell(&layout, row, "k") {
 					Value::Uint64(v) => v,
@@ -147,6 +137,12 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 						datetime_at(&layout, row, time_name),
 						at(k),
 						"row {index}: #time must be the event time of its row"
+					);
+				} else {
+					assert_ne!(
+						datetime_at(&layout, row, time_name),
+						at(k),
+						"row {index}: an undeclared series runs on processing, so #time is the arrival, not the populator"
 					);
 				}
 				assert!(keys.insert(k), "duplicate key {k} across buckets of test::{name}");

@@ -56,6 +56,22 @@ pub(crate) fn row_ttl_without_time_domain(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub(crate) fn series_without_time(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "TIME_007".to_string(),
+		rql: None,
+		message: "a series must carry time".to_string(),
+		column: None,
+		fragment,
+		label: Some("a series cannot be time-less".to_string()),
+		help: Some("declare `time: event(<column>)` or `time: processing`, or leave `time` out for processing"
+			.to_string()),
+		notes: vec!["a series without time is a table; create a table instead".to_string()],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn time_populator_dictionary(column: String, fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 			code: "TIME_006".to_string(),
