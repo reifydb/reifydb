@@ -120,10 +120,10 @@ fn an_advance_racing_the_persist_is_swept_on_the_next_pass() {
 	let map = WatermarkMap::<Stamp>::default();
 	map.advance(OBJECT, Stamp(4_000));
 
-	let (generation, entries) = map.unpersisted().unwrap();
+	let (generation, entries, _) = map.unpersisted().unwrap();
 	map.advance(OBJECT, Stamp(9_000));
 	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &entries).unwrap();
-	map.mark_persisted(generation);
+	map.mark_persisted(generation, &[]);
 
 	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
 
@@ -164,4 +164,24 @@ fn an_output_watermark_row_never_hydrates_as_an_event_time_watermark() {
 
 	assert!(event.is_empty());
 	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))]);
+}
+
+#[test]
+fn a_watermark_removed_while_a_sweep_is_in_flight_is_deleted_by_the_next_one() {
+	// A save that read the entries before the remove writes the key back, so the next sweep must still delete it.
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	map.advance(OBJECT, Stamp(4_000));
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	map.advance(OBJECT, Stamp(9_000));
+	let (generation, entries, removed) = map.unpersisted().unwrap();
+	map.remove(OBJECT);
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &entries).unwrap();
+	map.mark_persisted(generation, &removed);
+
+	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert!(saved(&single).is_empty(), "the removed watermark came back: {:?}", saved(&single));
+	assert_eq!(map.get(OBJECT), None);
 }

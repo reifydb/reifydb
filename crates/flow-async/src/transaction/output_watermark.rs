@@ -62,6 +62,10 @@ impl OutputWatermarks {
 		}
 	}
 
+	pub fn remove(&self, output: ObjectId) {
+		self.map.remove(output);
+	}
+
 	pub fn map(&self) -> &WatermarkMap<Published> {
 		&self.map
 	}

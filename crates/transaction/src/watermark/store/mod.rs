@@ -60,11 +60,22 @@ pub fn sweep<K: WatermarkKey, V: WatermarkValue>(
 	single: &SingleTransaction,
 	map: &WatermarkMap<V>,
 ) -> Result<(), ValueError> {
-	let Some((generation, entries)) = map.unpersisted() else {
+	let Some((generation, entries, removed)) = map.unpersisted() else {
 		return Ok(());
 	};
-	persist::<K, V>(ctx, single, &entries)?;
-	map.mark_persisted(generation);
+	let Some(first) = entries.first().map(|(object, _)| *object).or_else(|| removed.first().copied()) else {
+		map.mark_persisted(generation, &removed);
+		return Ok(());
+	};
+	let anchor = K::key(first).encode();
+	let mut txn = single.begin_command_ranged(ctx, [&anchor], vec![K::range()])?;
+	txn.set(entries
+		.iter()
+		.map(|(object, value)| (K::key(*object), EncodedPodRow::new(&value.encode()).into_bytes()))
+		.collect())?;
+	txn.remove(&removed.iter().map(|object| K::key(*object)).collect::<Vec<_>>())?;
+	txn.commit()?;
+	map.mark_persisted(generation, &removed);
 	Ok(())
 }
 

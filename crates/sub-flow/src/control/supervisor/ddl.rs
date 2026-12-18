@@ -10,7 +10,10 @@ use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	common::CommitVersion,
 	flow::dag::FlowDag,
-	interface::{catalog::flow::FlowId, commit::CommitEntry},
+	interface::{
+		catalog::{flow::FlowId, object::ObjectId},
+		commit::CommitEntry,
+	},
 };
 use reifydb_runtime::actor::context::Context;
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
@@ -257,6 +260,7 @@ impl FlowSupervisor {
 			remove_view_keys(&mut txn, item.view, item.queue).unwrap_or_else(|e| {
 				panic!("flow supervisor cannot clean up dropped view {}: {e}", item.view.0)
 			});
+			self.substrate.output_watermarks.remove(ObjectId::View(item.view));
 		}
 		if let Err(e) = txn.commit() {
 			panic!("flow supervisor cannot commit the cleanup of dropped views {ids:?}: {e}");

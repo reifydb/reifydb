@@ -104,8 +104,8 @@ fn a_publish_that_changes_nothing_needs_no_persisting() {
 	let output_watermarks = OutputWatermarks::default();
 
 	output_watermarks.publish(OUTPUT, at_millis(5_000), CommitVersion(10));
-	let (generation, _) = output_watermarks.map().unpersisted().expect("a publish must be unpersisted");
-	output_watermarks.map().mark_persisted(generation);
+	let (generation, _, _) = output_watermarks.map().unpersisted().expect("a publish must be unpersisted");
+	output_watermarks.map().mark_persisted(generation, &[]);
 
 	output_watermarks.publish(OUTPUT, at_millis(3_000), CommitVersion(20));
 

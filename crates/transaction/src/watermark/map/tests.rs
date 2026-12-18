@@ -25,14 +25,14 @@ fn a_merge_that_changes_nothing_leaves_nothing_to_persist() {
 	// A rejected advance must not count as unpersisted, otherwise an idle object rewrites every entry each sweep.
 	let map = WatermarkMap::<Stamp>::default();
 	map.advance(OBJECT, Stamp(5));
-	let (generation, _) = map.unpersisted().expect("a first advance must be unpersisted");
-	map.mark_persisted(generation);
+	let (generation, _, _) = map.unpersisted().expect("a first advance must be unpersisted");
+	map.mark_persisted(generation, &[]);
 
 	map.advance(OBJECT, Stamp(3));
 	assert!(map.unpersisted().is_none(), "a lower advance changed nothing, so there is nothing to write");
 
 	map.advance(OBJECT, Stamp(6));
-	assert_eq!(map.unpersisted().map(|(_, entries)| entries), Some(vec![(OBJECT, Stamp(6))]));
+	assert_eq!(map.unpersisted().map(|(_, entries, _)| entries), Some(vec![(OBJECT, Stamp(6))]));
 }
 
 #[test]
@@ -41,11 +41,11 @@ fn reading_the_unpersisted_entries_does_not_count_as_persisting_them() {
 	let map = WatermarkMap::<Stamp>::default();
 	map.advance(OBJECT, Stamp(9));
 
-	let (generation, entries) = map.unpersisted().expect("a fresh advance must be unpersisted");
+	let (generation, entries, _) = map.unpersisted().expect("a fresh advance must be unpersisted");
 	assert_eq!(entries, vec![(OBJECT, Stamp(9))]);
 	assert!(map.unpersisted().is_some(), "reading the entries must not mark them persisted");
 
-	map.mark_persisted(generation);
+	map.mark_persisted(generation, &[]);
 	assert!(map.unpersisted().is_none());
 }
 

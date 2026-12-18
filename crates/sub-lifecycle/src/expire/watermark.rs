@@ -10,7 +10,7 @@ use reifydb_core::{
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	change::RowChange,
+	change::{Change, OperationType, RowChange, TransactionalCatalogChanges},
 	interceptor::transaction::{PostCommitContext, PostCommitInterceptor},
 	watermark::{
 		HydrateRule,
@@ -28,6 +28,10 @@ pub struct EventTimeWatermarks {
 impl EventTimeWatermarks {
 	pub fn advance(&self, object: ObjectId, newest: DateTime) {
 		self.map.advance(object, newest);
+	}
+
+	pub fn remove(&self, object: ObjectId) {
+		self.map.remove(object);
 	}
 
 	pub fn get(&self, object: ObjectId) -> Option<DateTime> {
@@ -79,6 +83,27 @@ impl PostCommitInterceptor for EventTimeHook {
 				self.watermarks.advance(advance.object, advance.newest);
 			}
 		}
+		for object in dropped_objects(&ctx.changes) {
+			self.watermarks.remove(object);
+		}
 		Ok(())
+	}
+}
+
+fn dropped_objects(changes: &TransactionalCatalogChanges) -> Vec<ObjectId> {
+	let tables = changes.table.iter().filter_map(|change| deleted(change).map(|table| ObjectId::Table(table.id)));
+	let series =
+		changes.series.iter().filter_map(|change| deleted(change).map(|series| ObjectId::Series(series.id)));
+	let ringbuffers = changes
+		.ringbuffer
+		.iter()
+		.filter_map(|change| deleted(change).map(|ringbuffer| ObjectId::RingBuffer(ringbuffer.id)));
+	tables.chain(series).chain(ringbuffers).collect()
+}
+
+fn deleted<T>(change: &Change<T>) -> Option<&T> {
+	match change.op {
+		OperationType::Delete => change.pre.as_ref(),
+		_ => None,
 	}
 }
