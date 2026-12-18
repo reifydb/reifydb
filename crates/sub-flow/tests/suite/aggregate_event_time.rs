@@ -8,7 +8,7 @@ use reifydb_value::value::{Value, duration::Duration};
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin("CREATE DEFERRED VIEW app::agg { g: int32, n: int64, top: int32 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");

@@ -29,7 +29,7 @@ fn dictionary_entries_survive_a_reopen() {
 	let path = TempDbPath::new("dict_reopen");
 
 	{
-		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 		db.admin("create namespace app");
 		db.admin("create dictionary app::syms for utf8 as uint32");
 		db.admin("create table app::t { sym: utf8 with { dictionary: app::syms } }");
@@ -44,7 +44,7 @@ fn dictionary_entries_survive_a_reopen() {
 		db.stop();
 	}
 
-	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 	assert_eq!(
 		sorted_syms(&db.query("from app::t")),
 		usdc_and_wsol(),
@@ -63,7 +63,7 @@ fn dictionary_entries_interned_by_a_deferred_flow_sink_survive_a_reopen() {
 
 	{
 		let mut db = TestDb::builder()
-			.real_clock()
+			.running_clock()
 			.sqlite(SqliteConfig::new(&path), |builder| builder.with_flow(|f| f));
 		db.admin("create namespace app");
 		db.admin("create dictionary app::syms for utf8 as uint32");
@@ -89,7 +89,7 @@ fn dictionary_entries_interned_by_a_deferred_flow_sink_survive_a_reopen() {
 	}
 
 	let mut db =
-		TestDb::builder().real_clock().sqlite(SqliteConfig::new(&path), |builder| builder.with_flow(|f| f));
+		TestDb::builder().running_clock().sqlite(SqliteConfig::new(&path), |builder| builder.with_flow(|f| f));
 	assert_eq!(
 		sorted_syms(&db.query("from app::v")),
 		usdc_and_wsol(),

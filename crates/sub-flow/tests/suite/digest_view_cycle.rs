@@ -4,7 +4,7 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
 	Frame, SqliteConfig, Value, WithSubsystem,
-	testing::db::{TempDbPath, TestDb, await_value},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_test_harness::assert::{column_values, rows};
 use reifydb_value::value::{duration::Duration, value_type::ValueType};
@@ -74,11 +74,11 @@ impl Latency {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn declare(db: &TestDb, latency: Latency) {
@@ -201,7 +201,7 @@ fn assert_stored_views_match_batch(db: &TestDb, step: &str) {
 	for (view, view_keys, batch, batch_keys) in &digest_pairs {
 		let expected = digests(db, batch, batch_keys);
 		assert!(!expected.is_empty(), "{step}: the batch rebuild {batch} must not be empty");
-		let got = await_value(expected.clone(), TIMEOUT, || digests(db, view, view_keys));
+		let got = db.await_value(expected.clone(), TIMEOUT, || digests(db, view, view_keys));
 		assert!(
 			got == expected,
 			"{step}: {view} must equal the batch rebuild {batch}\nview:  {:?}\nbatch: {:?}",

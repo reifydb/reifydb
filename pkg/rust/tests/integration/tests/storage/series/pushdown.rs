@@ -31,7 +31,7 @@ fn collect_n(db: &TestDb, rql: &str) -> Vec<i32> {
 }
 
 fn partitioned_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("create namespace test");
 	db.admin(
 		"create series test::s { ts: int64, region: utf8, n: int32 } with { key: ts, partition: { by: { region } } }",
@@ -85,7 +85,7 @@ fn a_partitioned_series_without_a_partition_predicate_still_answers_every_partit
 }
 
 fn tagged_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("create namespace test");
 	db.admin("create enum test::kind { Alpha, Beta }");
 	db.admin("create series test::t { ts: int64, n: int32 } with { key: ts, tag: test::kind }");

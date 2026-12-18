@@ -5,10 +5,7 @@
 // is its own commit, so a wrong total means the state carried over disagrees with what was
 // committed - a double-merge, a stale high_water, or a missed eviction.
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_test_harness::assert::rows;
 use reifydb_value::{
@@ -23,7 +20,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const PPM: u32 = 10_000;
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 #[test]
@@ -308,7 +305,7 @@ fn group_rows(db: &TestDb, view: &str, g: i32, columns: &[&str]) -> Vec<Vec<Valu
 }
 
 fn await_group(db: &TestDb, view: &str, g: i32, columns: &[&str], want: Vec<Vec<Value>>, step: &str) {
-	let got = await_value(want.clone(), TIMEOUT, || group_rows(db, view, g, columns));
+	let got = db.await_value(want.clone(), TIMEOUT, || group_rows(db, view, g, columns));
 	assert_eq!(
 		got,
 		want,
@@ -548,7 +545,7 @@ fn a_rolling_group_whose_newest_row_was_removed_frees_its_meta_once_the_rest_age
 		]"#,
 	);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ROLLING_META")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ROLLING_META")),
 		1,
 		"the group's row must be visible"
 	);
@@ -559,7 +556,7 @@ fn a_rolling_group_whose_newest_row_was_removed_frees_its_meta_once_the_rest_age
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ROLLING_META")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ROLLING_META")),
 		0,
 		"the group left the frame, so its row must be freed"
 	);

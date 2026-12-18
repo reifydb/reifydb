@@ -54,7 +54,7 @@ fn every_guest_login_is_a_new_identity() {
 
 #[test]
 fn an_undeclared_guest_method_is_not_enabled() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.auth_service().authenticate("guest", HashMap::new()).unwrap().expect_method_not_enabled("guest");
 }
 
@@ -85,7 +85,7 @@ fn a_guest_credential_cannot_be_created() {
 
 #[test]
 fn the_guest_method_cannot_promote_guests() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	let err = db.try_admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: 1h, promote_guest: true }").unwrap_err();
 	assert_eq!(err.diagnostic().code, "CA_121");
 }

@@ -9,7 +9,7 @@ use crate::flow::state::{State, await_state_keys, state_keys, surface};
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn append_view(db: &TestDb) {

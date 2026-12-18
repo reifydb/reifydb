@@ -8,7 +8,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const EPOCH: &str = "1970-01-01T00:00:00Z";
 
 fn setup(window: &str) -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(&format!(r#"CREATE DEFERRED VIEW app::r {{ g: int32, total: float64 }} AS {{

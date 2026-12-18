@@ -13,7 +13,7 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 const PICK_ON_A_MISSING_COLUMN: &str = "CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_e: int32 } AS { FROM app::t INNER JOIN { FROM app::w } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }";
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
 	db.admin("CREATE TABLE app::w { a: int32, e: int32 }");

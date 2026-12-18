@@ -5,7 +5,7 @@ use reifydb::{core::common::CommitVersion, testing::db::TestDb, value::value::va
 
 #[test]
 fn create_dictionary_propagates_to_materialized_cache() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	db.admin("create dictionary demo::d for utf8 as uint32");

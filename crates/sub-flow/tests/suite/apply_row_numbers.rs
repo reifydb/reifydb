@@ -108,7 +108,7 @@ impl UnmanagedOperator for RownumProbe {
 
 fn setup() -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<RownumProbe>()))
 }
 

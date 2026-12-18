@@ -18,7 +18,7 @@ fn setup_user_and_login(db: &TestDb) -> (IdentityId, String) {
 #[test]
 fn test_disabled_identity_token_is_rejected() {
 	// Disabling only locks an account out if validation refuses the session tokens already handed out.
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder);
 	let (identity, token) = setup_user_and_login(&db);
 
 	assert!(db.auth_service().validate_token(&token).unwrap().is_some(), "a freshly minted token must validate");
@@ -38,7 +38,7 @@ fn test_disabled_identity_token_is_rejected() {
 #[test]
 fn test_reenabled_identity_token_validates_again() {
 	// Rejection must live at validation, never in a revoke-on-disable sweep that would strand live sessions.
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder);
 	let (identity, token) = setup_user_and_login(&db);
 
 	let mut txn = db.engine().begin_admin(IdentityId::root()).unwrap();

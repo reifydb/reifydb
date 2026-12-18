@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WalMode, WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{Value, WalMode, WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{id::object::ViewId, object::ObjectId},
@@ -22,14 +19,14 @@ const T0: &str = "2026-01-01T00:00:00Z";
 
 fn memory_db() -> TestDb {
 	let mut db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	db.hold_commits();
 	db
 }
 
 fn memory_db_without_commit_log() -> TestDb {
-	let mut db = TestDb::builder().real_clock().memory(|builder| {
+	let mut db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_wal(|wal| wal.mode(WalMode::Off))
 			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
 	});
@@ -72,7 +69,7 @@ fn hold(db: &TestDb, gate_name: &str) {
 	set_gate(gate_name, false);
 	write_src(db, "z", 0, true);
 	assert!(
-		poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
 		"the producer never started the step that holds the backlog"
 	);
 }
@@ -82,7 +79,7 @@ fn await_drain_pull_limits(db: &TestDb) {
 	let to = db.engine().current_version().expect("the current version after the backlog");
 	let control = db.engine().ioc().resolve::<PullLimit>().expect("the flow subsystem registers its pull limit");
 	assert!(
-		poll_until(
+		db.poll_until(
 			|| {
 				let engine = db.engine();
 				(engine.commit_released() >= to && engine.done_until() >= to && control.get() >= to)
@@ -393,7 +390,7 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 	set_gate(gate_name, false);
 	write_table(db, "app::lsrc", "z", 0, true);
 	assert!(
-		poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
 		"the left producer never started the step that holds the backlog"
 	);
 	let written: Vec<CommitVersion> = (1..=ROUNDS as i64)
@@ -525,7 +522,7 @@ fn fused_member_of(db: &TestDb, member: &str, head: &str) -> bool {
 		ids[0]
 	};
 	let (member, head) = (flow_id(member), flow_id(head));
-	poll_until(
+	db.poll_until(
 		|| {
 			db.query("FROM system::flow::units")
 				.iter()
@@ -563,7 +560,7 @@ fn a_lookup_fused_under_its_left_view_reads_each_left_row_at_its_own_source() {
 	set_gate(gate_name, false);
 	write_table(&db, "app::lsrc", "z", 0, true);
 	assert!(
-		poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
 		"the unit never started the step that holds the backlog"
 	);
 	let written: Vec<CommitVersion> = (1..=ROUNDS as i64)
@@ -602,7 +599,7 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 	assert_backlog_formed(&written);
 
 	assert_eq!(
-		poll_until(
+		db.poll_until(
 			|| {
 				let rows = cost_rows(&db);
 				(rows == vec![(Value::Int32(1), Some(Value::Int64(ROUNDS as i64 - 1)))]).then_some(rows)
@@ -690,7 +687,7 @@ fn a_latest_emit_off_join_matches_every_left_row_when_its_right_view_folds_a_bac
 	}
 	// The gate must open only after the drain pull limits passed the last round, otherwise the fold is cut short.
 	assert!(
-		poll_until(|| (db.row_count("FROM app::a") == ROUNDS).then_some(()), SETTLE).is_some(),
+		db.poll_until(|| (db.row_count("FROM app::a") == ROUNDS).then_some(()), SETTLE).is_some(),
 		"view a never saw every round, so the drain pull limits never passed the backlog"
 	);
 	set_gate(gate_name, true);

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
 	Frame, SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb, await_value},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
@@ -66,11 +66,11 @@ const PERCENTILE_CALLS: [(&str, &str); 4] = [
 type Cases<'a> = Vec<(Vec<(&'a str, &'a str)>, Value, &'a str, &'a str)>;
 
 fn memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn map_of(calls: &[(&str, &str)]) -> String {
@@ -597,7 +597,7 @@ fn assert_percentile_views_match_batch(db: &TestDb, step: &str) {
 	for (view, view_keys, batch, batch_keys) in &pairs {
 		let expected = keyed(&db.query(batch), batch_keys, &names);
 		assert!(!expected.is_empty(), "{step}: the batch query {batch} must not be empty");
-		let got = await_value(expected.clone(), TIMEOUT, || keyed(&db.query(view), view_keys, &names));
+		let got = db.await_value(expected.clone(), TIMEOUT, || keyed(&db.query(view), view_keys, &names));
 		assert_eq!(got, expected, "{step}: {view} must read the same percentiles as {batch}");
 		let frames = db.query(view);
 		assert!(
@@ -714,11 +714,11 @@ fn fixed_answers(db: &TestDb, rql: &str) -> Vec<(Vec<String>, Vec<Value>)> {
 fn assert_fixed_view_matches_batch(db: &TestDb, step: &str) -> Vec<(Vec<String>, Vec<Value>)> {
 	let batch = format!("FROM app::src | aggregate {{ {} }} by {{ g }}", map_of(&FIXED_CALLS));
 	let source_caught_up =
-		await_value(true, TIMEOUT, || db.row_count("FROM app::src") == db.row_count("FROM app::t"));
+		db.await_value(true, TIMEOUT, || db.row_count("FROM app::src") == db.row_count("FROM app::t"));
 	assert!(source_caught_up, "{step}: the source view must hold one row per source row");
 	let expected = fixed_answers(db, &batch);
 	assert!(!expected.is_empty(), "{step}: the batch query must not be empty");
-	let got = await_value(expected.clone(), TIMEOUT, || fixed_answers(db, "FROM app::fixed"));
+	let got = db.await_value(expected.clone(), TIMEOUT, || fixed_answers(db, "FROM app::fixed"));
 	assert_eq!(got, expected, "{step}: the fixed view must equal the batch query over the same rows");
 	got
 }
@@ -738,7 +738,7 @@ fn a_fixed_call_set_keeps_its_slot_layout_and_answers_across_a_restart() {
 	};
 
 	let mut db = sqlite(&path);
-	let reopened = await_value(before.clone(), TIMEOUT, || fixed_answers(&db, "FROM app::fixed"));
+	let reopened = db.await_value(before.clone(), TIMEOUT, || fixed_answers(&db, "FROM app::fixed"));
 	assert_eq!(reopened, before, "the reopened view must read back the answers stored before the restart");
 	db.command(&format!("INSERT app::t [{}]", fixed_rows(ROWS / 2, ROWS).join(", ")));
 	db.command("DELETE app::t FILTER { id >= 100 and id < 400 }");
@@ -803,8 +803,8 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	let assert_matches_batch = |step: &str| {
 		assert!(db.await_all_flows(TIMEOUT), "{step}: the flow must process every change");
 		let expected = keyed(&db.query(&batch), &["g"], &names);
-		let got =
-			await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));
+		let got = db
+			.await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));
 		assert_eq!(got, expected, "{step}: the view must equal the batch query");
 		let view_names: Vec<String> = db.query("FROM app::clash")[0]
 			.layout

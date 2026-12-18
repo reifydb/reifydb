@@ -16,7 +16,7 @@ use reifydb::{
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
-	testing::db::{TempDbPath, TestDb, await_value, poll_until},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -107,7 +107,7 @@ fn memory() -> TestDb {
 }
 
 fn memory_with(batch: u16) -> TestDb {
-	let mut db = TestDb::builder().real_clock().memory(|builder| {
+	let mut db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch)).with_flow(|f| f)
 	});
 	db.hold_commits();
@@ -116,7 +116,7 @@ fn memory_with(batch: u16) -> TestDb {
 }
 
 fn open(path: &TempDbPath, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		let mut builder = builder
 			.with_wal(|wal| wal.mode(WalMode::default()))
 			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
@@ -212,20 +212,20 @@ fn settle(db: &TestDb) {
 fn stop_without_flow(db: &mut TestDb) {
 	// A stop right after a write must not race that write's own release into the commit queue.
 	let head = db.engine().current_version().expect("the current version after the last write");
-	poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
+	db.poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
 		.expect("the last write was never released before the stop");
 	db.stop();
 }
 
 fn await_rows(db: &TestDb, rql: &str, cols: Cols, want: &[String], step: &str) {
-	let got = await_value(want.to_vec(), TIMEOUT, || rows(db, rql, cols));
+	let got = db.await_value(want.to_vec(), TIMEOUT, || rows(db, rql, cols));
 	assert_eq!(got, want, "{rql} is wrong {step}");
 }
 
 fn agree(db: &TestDb, early: &str, late: &str, cols: Cols, step: &str) {
 	settle(db);
 	let want = rows(db, &format!("FROM {early}"), cols);
-	let got = await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {late}"), cols));
+	let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {late}"), cols));
 	assert_eq!(got, want, "{late} diverged from {early} {step}");
 }
 
@@ -1276,7 +1276,7 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 		open: Mutex::new(opened),
 	});
 	let function = gate.clone();
-	let mut db = TestDb::builder().real_clock().memory(|builder| {
+	let mut db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_routines(move |routines| routines.register_function(function))
 			.with_flow(|f| f)
@@ -1297,7 +1297,7 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 	gate.armed.store(true, Ordering::SeqCst);
 	db.command("INSERT bf::src [{ id: 20, g: 2, sym: 't', v: 44 }]");
 	assert!(
-		await_value(true, TIMEOUT, || gate.held.load(Ordering::SeqCst)),
+		db.await_value(true, TIMEOUT, || gate.held.load(Ordering::SeqCst)),
 		"precondition: the producer must be held inside the slice of the write"
 	);
 	db.admin(&format!("CREATE DEFERRED VIEW bf::late {reader}"));
@@ -1345,7 +1345,7 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 		released: Mutex::new(Vec::new()),
 		release: Mutex::new(parked),
 	});
-	let mut db = TestDb::builder().real_clock().memory(|builder| {
+	let mut db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_dependency(InstalledScanHooks(hook.clone()))
 			.with_flow(|f| f)
@@ -1386,7 +1386,7 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 	*hook.target.lock() = Some(view_object(&db, "curve"));
 	db.admin(&hop("curve2", "curve"));
 	assert!(
-		await_value(true, TIMEOUT, || hook.held.load(Ordering::SeqCst)),
+		db.await_value(true, TIMEOUT, || hook.held.load(Ordering::SeqCst)),
 		"precondition: the second hop's backfill must be parked in its scan of the first hop"
 	);
 	db.admin(&cost("cost", "curve2"));
@@ -1426,7 +1426,7 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 fn follows_the_source(db: &TestDb, view: &str, source: &str, cols: Cols, step: &str) {
 	settle(db);
 	let want = rows(db, source, cols);
-	let got = await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
+	let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
 	assert_eq!(got, want, "{view} diverged from {source} {step}");
 }
 
@@ -1574,7 +1574,7 @@ fn keeps_following(db: &TestDb, view: &str, source: &str, cols: Cols) {
 		db.command(&rql);
 		settle(db);
 		let want = rows(db, source, cols);
-		let got = await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
+		let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
 		assert_eq!(got, want, "{view} diverged from {source} after the restart and: {rql}");
 	}
 }
@@ -2011,20 +2011,21 @@ fn a_source_write_committed_with_the_create_is_counted_exactly_once() {
 	db.admin(&format!(
 		"INSERT bf::src [{{ id: 10, g: 1, sym: 'j', v: 7 }}, {{ id: 11, g: 3, sym: 'k', v: 9 }}]; UPDATE bf::src {{ v: 61 }} FILTER {{ id == 1 }}; DELETE bf::src FILTER {{ id == 5 }}; CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"
 	));
-	let created = poll_until(
-		|| {
-			let commits: Vec<CommitVersion> = stamps(&db, src)
-				.into_iter()
-				.map(|stamp| stamp.commit)
-				.filter(|commit| *commit > before)
-				.collect();
-			(!commits.is_empty()).then_some(commits)
-		},
-		TIMEOUT,
-	)
-	.expect("the create commit never reached the commit queue");
+	let created = db
+		.poll_until(
+			|| {
+				let commits: Vec<CommitVersion> = stamps(&db, src)
+					.into_iter()
+					.map(|stamp| stamp.commit)
+					.filter(|commit| *commit > before)
+					.collect();
+				(!commits.is_empty()).then_some(commits)
+			},
+			TIMEOUT,
+		)
+		.expect("the create commit never reached the commit queue");
 	assert_eq!(created.len(), 1, "precondition: the writes and the create must share one commit: {created:?}");
-	let seen = await_value(1, TIMEOUT, || probe.seen.lock().len());
+	let seen = db.await_value(1, TIMEOUT, || probe.seen.lock().len());
 	assert_eq!(seen, 1, "precondition: the backfill must open its one source exactly once");
 	assert_eq!(
 		*probe.seen.lock(),
@@ -2078,13 +2079,14 @@ fn a_backfill_holds_the_lowest_checkpoint_at_v_until_its_checkpoint_commits() {
 	follows_the_source(&db, "bf::late", "FROM bf::src", Cols::WithRownum, "right after the late create");
 	let flow = only_flow(&db);
 	let committed =
-		poll_until(|| checkpoint(&db, flow), TIMEOUT).expect("the backfill never committed a checkpoint");
+		db.poll_until(|| checkpoint(&db, flow), TIMEOUT).expect("the backfill never committed a checkpoint");
 	stop.store(true, Ordering::SeqCst);
 	let changes = sampler.join().expect("the lowest checkpoint sampler");
 	lowest_checkpoints.engine.lock().take();
 
 	let late = view_object(&db, "late");
-	let first = poll_until(|| stamps(&db, late).first().copied(), TIMEOUT)
+	let first = db
+		.poll_until(|| stamps(&db, late).first().copied(), TIMEOUT)
 		.expect("the backfill commit never reached the commit queue");
 	let v = CommitVersion(first.source.0);
 	assert!(committed >= v, "precondition: the checkpoint {committed:?} must be at or past V {v:?}");
@@ -2106,7 +2108,7 @@ fn a_backfill_holds_the_lowest_checkpoint_at_v_until_its_checkpoint_commits() {
 
 	db.command("INSERT bf::src [{ id: 99, g: 1, sym: 'z', v: 99 }]");
 	settle(&db);
-	let moved = await_value(true, TIMEOUT, || {
+	let moved = db.await_value(true, TIMEOUT, || {
 		checkpoint(&db, flow)
 			.is_some_and(|checkpoint| checkpoint > v && lowest_checkpoint(&db) == Some(checkpoint))
 	});
@@ -2178,7 +2180,7 @@ impl ManagedTwins {
 }
 
 fn managed_memory(batch: u16) -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
 	});
@@ -2187,7 +2189,7 @@ fn managed_memory(batch: u16) -> TestDb {
 }
 
 fn managed_sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
 	})
@@ -2216,7 +2218,7 @@ fn managed_twins(db: &TestDb, past: &[&str], fed_live: u64) -> ManagedTwins {
 	}
 	settle(db);
 	let early = operators(db, flow_named(db, "early"));
-	let held = await_value(fed_live, TIMEOUT, || managed_keys(db, &early));
+	let held = db.await_value(fed_live, TIMEOUT, || managed_keys(db, &early));
 	assert_eq!(held, fed_live, "precondition: the early view must hold every group plus ROOT, fed live");
 	db.admin(&tally("bf::late"));
 	settle(db);
@@ -2224,9 +2226,9 @@ fn managed_twins(db: &TestDb, past: &[&str], fed_live: u64) -> ManagedTwins {
 }
 
 fn keys_agree(db: &TestDb, twins: &ManagedTwins, want: u64, step: &str) {
-	let early = await_value(want, TIMEOUT, || managed_keys(db, &twins.early));
+	let early = db.await_value(want, TIMEOUT, || managed_keys(db, &twins.early));
 	assert_eq!(early, want, "precondition: the early view holds the wrong managed key count {step}");
-	let late = await_value(early, TIMEOUT, || managed_keys(db, &twins.late));
+	let late = db.await_value(early, TIMEOUT, || managed_keys(db, &twins.late));
 	assert_eq!(late, early, "the late view's managed key count diverged from the early view's {step}");
 }
 
@@ -2279,7 +2281,7 @@ fn a_due_entry_armed_by_the_backfill_still_frees_its_group_after_a_restart() {
 		let twins = managed_twins(&db, &FOUR_GROUPS, 5);
 		keys_agree(&db, &twins, 5, "before the restart");
 		assert!(
-			poll_until(|| checkpoint(&db, flow_named(&db, "late")), TIMEOUT).is_some(),
+			db.poll_until(|| checkpoint(&db, flow_named(&db, "late")), TIMEOUT).is_some(),
 			"precondition: the late backfill must commit its checkpoint before the stop"
 		);
 		db.stop();

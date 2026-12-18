@@ -163,7 +163,7 @@ impl OperatorMetadata for GuestCarry {
 
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| f.register_carry_operator::<GuestCarry>())
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))

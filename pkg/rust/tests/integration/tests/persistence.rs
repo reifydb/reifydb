@@ -9,7 +9,7 @@ fn persistent_false_rows_are_not_durable_after_reopen() {
 	let path = TempDbPath::new("persist_durable");
 
 	{
-		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 
 		db.admin("create namespace demo");
 		db.admin("create table demo::keep { id: uint64 }");
@@ -28,7 +28,7 @@ fn persistent_false_rows_are_not_durable_after_reopen() {
 	}
 
 	{
-		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 
 		db.query("from demo::keep").assert().row_count(2);
 		// persistent: false rows were never written to sqlite, so they are gone after reopen

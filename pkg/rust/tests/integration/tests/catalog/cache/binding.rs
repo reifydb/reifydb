@@ -11,7 +11,7 @@ use reifydb::{
 
 #[test]
 fn create_binding_propagates_to_materialized_cache() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	db.admin("create namespace demo");
 	db.admin("create procedure demo::greet as { \"hi\" }");

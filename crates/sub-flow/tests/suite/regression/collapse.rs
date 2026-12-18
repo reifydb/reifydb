@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{Value, WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{id::object::ViewId, object::ObjectId},
@@ -36,7 +33,7 @@ const BACKLOG: &[&str] = &[
 
 fn memory_db() -> TestDb {
 	let mut db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	db.hold_commits();
 	db
@@ -71,7 +68,7 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 	db.command("INSERT app::src [{ k: 'z', v: 0 }]");
 	if held {
 		assert!(
-			poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
+			db.poll_until(|| gate(gate_name).entered.then_some(()), SETTLE).is_some(),
 			"the producer never started the step that holds the backlog"
 		);
 	} else {
@@ -184,7 +181,7 @@ fn assert_matches_reference(case: &Case) -> (TestDb, Vec<CommitVersion>) {
 	let (reference, _) = run_case(case, false);
 	let expected = rows(&reference, case.checked, case.columns);
 	assert!(!expected.is_empty(), "precondition: the reference {} must hold rows", case.checked);
-	let converged = poll_until(
+	let converged = held.poll_until(
 		|| {
 			(rows(&held, case.checked, case.columns) == rows(&reference, case.checked, case.columns))
 				.then_some(())

@@ -206,7 +206,7 @@ impl TestEngineBuilder {
 			engine,
 			mock_clock,
 			queue_seed,
-			_runtime: runtime,
+			runtime,
 			_operator_guard: operator_guard,
 		}
 	}

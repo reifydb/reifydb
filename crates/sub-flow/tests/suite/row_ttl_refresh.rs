@@ -7,7 +7,7 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 fn events() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::events { id: int32, v: int32, ts: datetime } WITH { time: event(ts) }");
 	db

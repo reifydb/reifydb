@@ -46,6 +46,8 @@ members = [
     "crates/testing-sdk",
     "crates/testing-scenario",
     "crates/testing-macro",
+    "crates/testkit",
+    "crates/testkit-macro",
     "crates/test-harness",
     "crates/transaction",
     "crates/value",
@@ -143,6 +145,8 @@ default-members = [
     "crates/testing-sdk",
     "crates/testing-scenario",
     "crates/testing-macro",
+    "crates/testkit",
+    "crates/testkit-macro",
     "crates/test-harness",
     "crates/transaction",
     "crates/value",
@@ -296,6 +300,8 @@ reifydb-testing-flow = { version = "0.10.6", path = "crates/testing-flow" }
 reifydb-testing-sdk = { version = "0.10.6", path = "crates/testing-sdk" }
 reifydb-testing-scenario = { version = "0.10.6", path = "crates/testing-scenario" }
 reifydb-testing-macro = { version = "0.10.6", path = "crates/testing-macro" }
+reifydb-testkit = { version = "0.10.6", path = "crates/testkit" }
+reifydb-testkit-macro = { version = "0.10.6", path = "crates/testkit-macro" }
 reifydb-routine-abi = { version = "0.10.6", path = "crates/routine-abi" }
 reifydb-test-harness = { version = "0.10.6", path = "crates/test-harness" }
 reifydb-transaction = { version = "0.10.6", path = "crates/transaction" }

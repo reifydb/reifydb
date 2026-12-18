@@ -3,7 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;
@@ -36,7 +36,7 @@ fn plain_db(keys: impl IntoIterator<Item = u64>) -> TestDb {
 }
 
 fn await_sealed(db: &TestDb, want: u64) {
-	poll_until(
+	db.poll_until(
 		|| {
 			db.progress().store().expect("materialization registers a store trigger").run();
 			(sealed_rows(db) == want).then_some(())

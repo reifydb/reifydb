@@ -26,7 +26,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn open(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
 }
 
 fn declare(db: &TestDb) {

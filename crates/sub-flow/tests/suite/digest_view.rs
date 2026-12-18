@@ -10,7 +10,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 type Groups = Vec<(String, String)>;
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, latency: Option(float64), weight: float64 }");
 	db

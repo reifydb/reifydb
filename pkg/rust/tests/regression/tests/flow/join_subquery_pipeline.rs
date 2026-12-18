@@ -5,7 +5,7 @@ use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c))
 }
 
 fn settled_row_count(db: &TestDb, rql: &str) -> usize {

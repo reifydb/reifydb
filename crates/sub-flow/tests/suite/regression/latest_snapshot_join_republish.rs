@@ -13,7 +13,7 @@ fn make_db() -> TestDb {
 	// so a join that retracts against the wrong right value is silently corrected at the view
 	// boundary and nothing downstream can see it. The aggregate applies -pre +post from the join's
 	// own diffs, so a wrong pre shows up as a drifted total.
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");

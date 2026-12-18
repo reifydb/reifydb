@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c))
 }
 
 fn agg_group(db: &TestDb, region: &str) -> Option<(i64, i32)> {
@@ -27,7 +24,7 @@ fn agg_group(db: &TestDb, region: &str) -> Option<(i64, i32)> {
 }
 
 fn await_agg_group(db: &TestDb, region: &str, want: Option<(i64, i32)>) -> Option<(i64, i32)> {
-	await_value(want, Duration::from_seconds_const(5), || agg_group(db, region))
+	db.await_value(want, Duration::from_seconds_const(5), || agg_group(db, region))
 }
 
 fn create_events_table(db: &TestDb) {

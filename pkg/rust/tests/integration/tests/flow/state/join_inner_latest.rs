@@ -18,7 +18,7 @@ const LEFT: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn latest_inner_join(db: &TestDb) {

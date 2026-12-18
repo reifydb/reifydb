@@ -10,7 +10,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_core::interface::catalog::{column_block::ColumnBlock, config::ConfigKey};
 use reifydb_runtime::{
 	io::fs::{
@@ -93,14 +93,15 @@ fn sealed(with: &str) -> Sealed {
 			.collect();
 		db.command(&format!("INSERT test::s [{}]", rows.join(", ")));
 	}
-	let block = poll_until(
-		|| {
-			db.progress().store().expect("materialization registers a store trigger").run();
-			blocks(&db).into_iter().find(|block| block.row_count == SEALED)
-		},
-		Duration::from_seconds(30).unwrap().to_std(),
-	)
-	.expect("the closed bucket never sealed");
+	let block = db
+		.poll_until(
+			|| {
+				db.progress().store().expect("materialization registers a store trigger").run();
+				blocks(&db).into_iter().find(|block| block.row_count == SEALED)
+			},
+			Duration::from_seconds(30).unwrap().to_std(),
+		)
+		.expect("the closed bucket never sealed");
 	Sealed {
 		db,
 		store,

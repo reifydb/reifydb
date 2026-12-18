@@ -93,7 +93,7 @@ fn entries(db: &TestDb, after: CommitVersion, target: CommitVersion) -> Vec<Arc<
 #[test]
 fn a_batch_sent_to_an_unreachable_worker_fails_naming_the_worker() {
 	// A batch acked Ok while a worker never received it moves the checkpoint past changes that worker never saw.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	let _position = queue(&db).position("test");

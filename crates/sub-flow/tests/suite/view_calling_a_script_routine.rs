@@ -13,7 +13,7 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 const TWICE: &str = "UDF twice ($x: int32): int32 { RETURN $x * 2 }";
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: int32 }");
 	db.admin("CREATE TABLE app::u { g: int32, c: int32 }");

@@ -15,7 +15,7 @@ use reifydb_value::{
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {

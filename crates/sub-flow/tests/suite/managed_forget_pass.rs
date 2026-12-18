@@ -3,7 +3,7 @@
 
 use reifydb::{
 	SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb, await_value},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -102,13 +102,13 @@ impl UnmanagedOperator for Untracked {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
 	})
 }
 
 fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
 	})
 }
@@ -132,7 +132,7 @@ fn managed_keys(db: &TestDb) -> u64 {
 }
 
 fn await_managed_keys(db: &TestDb, want: u64) -> u64 {
-	await_value(want, TIMEOUT, || managed_keys(db))
+	db.await_value(want, TIMEOUT, || managed_keys(db))
 }
 
 fn advance_to(db: &TestDb, instant: &str) {

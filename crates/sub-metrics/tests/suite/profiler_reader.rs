@@ -48,7 +48,7 @@ fn await_published_calls(db: &TestDb, calls: u64) {
 fn take_covers_every_sample_window_since_the_last_take() {
 	// Each span is published in its own sample window before the next one is recorded. A reader over the live
 	// window would have lost the slow first span, which is exactly the spike the profile log must show.
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_profiler(|c| c)
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
 	});

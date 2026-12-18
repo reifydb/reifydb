@@ -22,7 +22,7 @@ const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn snapshot_latest_inner_join(db: &TestDb, tail: &str) {

@@ -9,10 +9,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::{
-	SqliteConfig,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{SqliteConfig, testing::db::TestDb};
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_runtime::io::fs::{
 	Len, Open, ReadDir, Unlink,
@@ -50,11 +47,13 @@ fn idle() -> StorageConfig {
 }
 
 fn memory_db(store: ColumnStore) -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(ticking()).with_column_store(store))
+	TestDb::builder()
+		.running_clock()
+		.memory(|builder| builder.with_storage_config(ticking()).with_column_store(store))
 }
 
 fn sqlite_db(path: &Path, config: StorageConfig, store: Option<ColumnStore>) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		let builder = builder.with_storage_config(config);
 		match store {
 			Some(store) => builder.with_column_store(store),
@@ -103,7 +102,7 @@ fn series_id(db: &TestDb) -> u64 {
 }
 
 fn await_block(db: &TestDb, rows: u64) -> ColumnBlock {
-	poll_until(
+	db.poll_until(
 		|| series_blocks(db).into_iter().find(|block| block.row_count == rows),
 		Duration::from_seconds(5).unwrap().to_std(),
 	)
@@ -245,7 +244,7 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 	let memory = MemoryFs::new();
 	let (hook, pause) = PauseOnRemove::new();
 	let hook = Arc::new(hook);
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_storage_config(StorageConfig {
 			series_merge_file_delay: Duration::from_seconds(1).unwrap(),
 			..ticking()
@@ -289,7 +288,7 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 	assert_eq!(data.len(), 2, "a fresh store over the same folder must read the latest block whole");
 
 	pause.release();
-	poll_until(
+	db.poll_until(
 		|| (file_names(&memory, &folder) == BTreeSet::from([latest.name])).then_some(()),
 		Duration::from_seconds(5).unwrap().to_std(),
 	)
@@ -328,28 +327,29 @@ fn the_root_is_synced_once_per_new_object_folder_and_the_object_folder_once_per_
 	let object = PathBuf::from(MEMORY_ROOT).join(series_id(&db).to_string());
 	insert_rows(&db, 0..1);
 	await_block(&db, 1);
-	assert_folder_syncs(&log, &object);
+	assert_folder_syncs(&db, &log, &object);
 
 	insert_rows(&db, 1..2);
 	await_block(&db, 2);
-	assert_folder_syncs(&log, &object);
+	assert_folder_syncs(&db, &log, &object);
 }
 
-fn assert_folder_syncs(log: &SyncDirLog, object: &Path) {
+fn assert_folder_syncs(db: &TestDb, log: &SyncDirLog, object: &Path) {
 	// The actor writes on its own thread, so a one-shot read can land between a create and its folder sync.
-	let events = poll_until(
-		|| {
-			let events = log.events();
-			settled(&events).then_some(events)
-		},
-		Duration::from_seconds(5).unwrap().to_std(),
-	)
-	.unwrap_or_else(|| {
-		panic!(
-			"every created block must have its folder synced and the root once per new folder: {:?}",
-			log.events()
+	let events = db
+		.poll_until(
+			|| {
+				let events = log.events();
+				settled(&events).then_some(events)
+			},
+			Duration::from_seconds(5).unwrap().to_std(),
 		)
-	});
+		.unwrap_or_else(|| {
+			panic!(
+				"every created block must have its folder synced and the root once per new folder: {:?}",
+				log.events()
+			)
+		});
 	let root = Path::new(MEMORY_ROOT);
 	let folders = first_creates(&events);
 	assert!(

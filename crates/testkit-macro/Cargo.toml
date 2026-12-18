@@ -1,0 +1,15 @@
+[package]
+name = "reifydb-testkit-macro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Proc-macro backing reifydb-testkit's #[test] attribute (internal testing utility)"
+
+[lib]
+proc-macro = true
+doctest = false
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

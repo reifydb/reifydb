@@ -9,10 +9,7 @@ use std::{
 	thread::sleep,
 };
 
-use reifydb::{
-	ConfigKey, WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{ConfigKey, WithSubsystem, testing::db::TestDb};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_sub_subscription_durable::consumer::{
 	DurableSubscriptionConsumers,
@@ -87,9 +84,9 @@ impl FakeDelivery {
 		self.closed.lock().unwrap().clone()
 	}
 
-	pub fn await_batches(&self, count: usize, timeout: Duration) -> Vec<Batch> {
+	pub fn await_batches(&self, db: &TestDb, count: usize, timeout: Duration) -> Vec<Batch> {
 		// A delivery arrives from the loop task, so the test thread has to wait for it rather than read once.
-		poll_until(
+		db.poll_until(
 			|| {
 				let batches = self.batches();
 				(batches.len() >= count).then_some(batches)
@@ -99,9 +96,10 @@ impl FakeDelivery {
 		.unwrap_or_else(|| panic!("expected {count} record batches within {timeout}, got {:?}", self.batches()))
 	}
 
-	pub fn await_closed(&self, timeout: Duration) -> Diagnostic {
+	pub fn await_closed(&self, db: &TestDb, timeout: Duration) -> Diagnostic {
 		// Every close the server pushes carries a reason; a close without one would leave the client guessing.
-		let (_, reason) = poll_until(|| self.closes().into_iter().next(), timeout)
+		let (_, reason) = db
+			.poll_until(|| self.closes().into_iter().next(), timeout)
 			.unwrap_or_else(|| panic!("expected a close within {timeout}, got none"));
 		reason.expect("a pushed close must carry its reason")
 	}
@@ -180,7 +178,7 @@ pub fn harness() -> Harness {
 pub fn harness_with(lease_timeout_interval: Duration, backoff: &str) -> Harness {
 	// The lease timeout interval is read once at boot, so it has to be set before the database is built;
 	// items only reach the queue of a subscription through its flow, so the flow subsystem is required.
-	let db = TestDb::builder().real_clock().lifecycle_auto().memory(|builder| {
+	let db = TestDb::builder().running_clock().lifecycle_auto().memory(|builder| {
 		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(lease_timeout_interval))
 			.with_flow(|flow| flow)
 	});
@@ -322,7 +320,7 @@ impl Harness {
 
 	pub fn await_counters(&self, subscription: &str, want: impl Fn(&Counters) -> bool) -> Counters {
 		// Counters move in the post-commit step, so a read right after a reply may still see the old values.
-		poll_until(
+		self.db.poll_until(
 			|| {
 				let counters = self.counters(subscription);
 				want(&counters).then_some(counters)
@@ -358,8 +356,8 @@ pub fn settle_for(duration: Duration) {
 	sleep(duration.to_std());
 }
 
-pub fn await_task_end(delivery: &Arc<FakeDelivery>) {
+pub fn await_task_end(db: &TestDb, delivery: &Arc<FakeDelivery>) {
 	// The loop task owns the consumer state, which owns the delivery; one owner left means the task is gone.
-	poll_until(|| (Arc::strong_count(delivery) == 1).then_some(()), TIMEOUT)
+	db.poll_until(|| (Arc::strong_count(delivery) == 1).then_some(()), TIMEOUT)
 		.unwrap_or_else(|| panic!("the consumer task must end, {} owners left", Arc::strong_count(delivery)));
 }

@@ -13,7 +13,7 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_runtime_refresh() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
 	})
 }

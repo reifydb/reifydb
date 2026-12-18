@@ -13,7 +13,7 @@ use reifydb_value::{
 };
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	db

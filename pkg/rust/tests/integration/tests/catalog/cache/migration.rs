@@ -5,7 +5,7 @@ use reifydb::testing::db::TestDb;
 
 #[test]
 fn create_migration_propagates_to_materialized_cache() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	db.admin("create migration 'm1' { create namespace demo };");
 	db.admin("migrate;");

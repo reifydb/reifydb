@@ -116,7 +116,7 @@ impl UnmanagedOperator for UnmanagedProbe {
 
 fn memory() -> TestDb {
 	// Every class the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_nostate_operator::<NostateProbe>()
 				.register_managed_operator::<ManagedProbe>()
@@ -471,7 +471,7 @@ window_probe!(TopKProbe, "top_k_probe", ByDateTime, AllKinds, BTreeMap<u32, Rank
 
 fn windowed_memory() -> TestDb {
 	// Every window shape the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_nostate_operator::<NostateProbe>()
 				.register_managed_operator::<ManagedProbe>()
@@ -835,7 +835,7 @@ impl CarryEmit for CarryProbe {
 }
 
 fn forget_memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_windowed_operator::<TimeWindowProbe>()
 				.register_windowed_operator::<RefusingWindowProbe>()
@@ -947,7 +947,7 @@ impl CarryEmit for SlotCarryProbe {
 }
 
 fn closing_memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_carry_operator::<CarryProbe>()
 				.register_carry_operator::<SlotCarryProbe>()

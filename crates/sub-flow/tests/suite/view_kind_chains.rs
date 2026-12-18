@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	db
@@ -43,7 +40,7 @@ fn follows_the_source(up: &str, down: &str) {
 		("DELETE ns::src FILTER { id == 1 }", vec![]),
 	] {
 		db.command(rql);
-		let got = await_value(want.clone(), TIMEOUT, || pairs(&db.query("FROM ns::down")));
+		let got = db.await_value(want.clone(), TIMEOUT, || pairs(&db.query("FROM ns::down")));
 		assert_eq!(got, want, "{down} view over {up} view diverged after: {rql}");
 	}
 }

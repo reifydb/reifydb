@@ -21,7 +21,7 @@ fn materialize_off_keeps_series_rows_and_writes_no_block() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(config));
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

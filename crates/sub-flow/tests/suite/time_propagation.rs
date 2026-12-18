@@ -23,7 +23,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const BLOCK_TIME: &str = "2020-01-01T00:00:00Z";
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {

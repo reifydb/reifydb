@@ -5,7 +5,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
@@ -26,7 +26,7 @@ fn db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(config));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(config));
 	db.admin("CREATE NAMESPACE test");
 	db
 }
@@ -97,14 +97,15 @@ fn a_timed_series_block_carries_time_and_an_undeclared_one_runs_on_processing() 
 	let timeout = Duration::from_seconds(5).unwrap().to_std();
 
 	for (name, timed) in [("timed", true), ("undeclared", false)] {
-		let blocks = poll_until(
-			|| {
-				let blocks = owned_blocks(&db, &store, &Object::Series, name);
-				(blocks.len() >= 2).then_some(blocks)
-			},
-			timeout,
-		)
-		.unwrap_or_else(|| panic!("two buckets of test::{name} did not materialize within 5 seconds"));
+		let blocks = db
+			.poll_until(
+				|| {
+					let blocks = owned_blocks(&db, &store, &Object::Series, name);
+					(blocks.len() >= 2).then_some(blocks)
+				},
+				timeout,
+			)
+			.unwrap_or_else(|| panic!("two buckets of test::{name} did not materialize within 5 seconds"));
 
 		let expected_schema: &[&str] = &["k", "at", "value", "#rownum", "#time", "#commit_version"];
 		let mut keys = BTreeSet::new();

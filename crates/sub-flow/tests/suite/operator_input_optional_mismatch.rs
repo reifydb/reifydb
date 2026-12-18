@@ -87,7 +87,7 @@ impl NostateOperator for StrictProbe {
 
 fn open<O: NostateOperator + OperatorMetadata + 'static>(path: &TempDbPath) -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f.register_nostate_operator::<O>()))
 }
 
@@ -149,7 +149,7 @@ fn an_operator_upgraded_to_require_an_optional_input_poisons_with_the_real_messa
 fn creating_a_view_whose_operator_requires_an_optional_input_is_refused_with_flow_100() {
 	// The create check must refuse the mismatch as a user error naming operator and column, never INTERNAL_ERROR.
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_nostate_operator::<StrictProbe>()));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: Option(int32) }");

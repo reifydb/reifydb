@@ -10,7 +10,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_runtime::io::fs::memory::MemoryFs;
 use reifydb_store_column::testing::NoFaults;
 use reifydb_sub_store::subsystem::StorageConfig;
@@ -45,14 +45,14 @@ fn db_whose_column_store_cannot_persist(series_tick: Duration) -> TestDb {
 	let store =
 		memory_store(MemoryFs::new(), Arc::new(FailWrites), Arc::new(NoFaults)).expect("build column store");
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.fatal_armed()
 		.memory(|builder| builder.with_storage_config(config).with_column_store(store))
 }
 
 fn stay_alive_then_stop(mut db: TestDb) {
 	// Without the abort the child reaches here and exits cleanly, which the parent must read as the bug.
-	let _ = poll_until(|| None::<()>, Duration::from_seconds(3).unwrap().to_std());
+	let _ = db.poll_until(|| None::<()>, Duration::from_seconds(3).unwrap().to_std());
 	db.stop();
 }
 

@@ -15,7 +15,7 @@ use reifydb_value::value::{Value, duration::Duration};
 fn setup() -> TestDb {
 	// FLOW_TICK = 1h so the per-flow tick cannot fire during the test, leaving a routed push as the
 	// only thing that can advance a flow. `with_config` seeds it before any flow actor spawns.
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::FlowTick, Value::duration_seconds(3600)).with_flow(|f| f)
 	})
 }

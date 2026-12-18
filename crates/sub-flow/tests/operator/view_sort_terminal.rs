@@ -7,7 +7,7 @@
 use reifydb::{WithSubsystem, testing::db::TestDb};
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c));
 	db.admin("CREATE NAMESPACE v");
 	db.admin("CREATE TABLE v::base { id: int32, qty: int32 }");
 	db

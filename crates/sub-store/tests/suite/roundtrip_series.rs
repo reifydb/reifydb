@@ -5,7 +5,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_transaction::transaction::Transaction;
@@ -24,7 +24,7 @@ fn series_materialization_populates_block_store() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -40,45 +40,46 @@ fn series_materialization_populates_block_store() {
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 	let block_store = storage.block_store().clone();
 
-	let blocks = poll_until(
-		|| {
-			let engine = db.engine();
-			let catalog = engine.catalog();
-			let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
-			let mut tx = Transaction::Query(&mut txn);
-			let namespace = catalog
-				.find_namespace_by_name(&mut tx, "test")
-				.expect("find namespace")
-				.expect("namespace test");
-			let series = catalog
-				.find_series_by_name(&mut tx, namespace.id(), "s")
-				.expect("find series")
-				.expect("series test::s");
-			let entries: Vec<_> = catalog
-				.list_column_blocks_for_series(&mut tx, series.id)
-				.expect("list series blocks")
-				.into_iter()
-				.map(|block| {
-					let data = Arc::new(
-						block_store
-							.open(&BlockFileKey::of(&block))
-							.expect("open block")
-							.expect("a cataloged block must have a block file")
-							.read(None)
-							.expect("read block"),
-					);
-					(block.id, data)
-				})
-				.collect();
-			if entries.len() >= 2 {
-				Some(entries)
-			} else {
-				None
-			}
-		},
-		Duration::from_seconds(5).unwrap().to_std(),
-	)
-	.expect("at least two series buckets did not materialize within 5 seconds");
+	let blocks = db
+		.poll_until(
+			|| {
+				let engine = db.engine();
+				let catalog = engine.catalog();
+				let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
+				let mut tx = Transaction::Query(&mut txn);
+				let namespace = catalog
+					.find_namespace_by_name(&mut tx, "test")
+					.expect("find namespace")
+					.expect("namespace test");
+				let series = catalog
+					.find_series_by_name(&mut tx, namespace.id(), "s")
+					.expect("find series")
+					.expect("series test::s");
+				let entries: Vec<_> = catalog
+					.list_column_blocks_for_series(&mut tx, series.id)
+					.expect("list series blocks")
+					.into_iter()
+					.map(|block| {
+						let data = Arc::new(
+							block_store
+								.open(&BlockFileKey::of(&block))
+								.expect("open block")
+								.expect("a cataloged block must have a block file")
+								.read(None)
+								.expect("read block"),
+						);
+						(block.id, data)
+					})
+					.collect();
+				if entries.len() >= 2 {
+					Some(entries)
+				} else {
+					None
+				}
+			},
+			Duration::from_seconds(5).unwrap().to_std(),
+		)
+		.expect("at least two series buckets did not materialize within 5 seconds");
 
 	assert!(blocks.len() >= 2, "expected >= 2 blocks for closed buckets, got {}", blocks.len());
 

@@ -19,7 +19,7 @@ use super::{StubGithubApi, octocat};
 const CLIENT_SECRET: &str = "test-client-secret";
 
 fn github_db() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)))
+	TestDb::builder().running_clock().memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)))
 }
 
 fn configured_service(db: &TestDb, api: StubGithubApi) -> AuthService {
@@ -180,7 +180,7 @@ fn test_replayed_challenge_fails() {
 #[test]
 fn test_unconfigured_github_fails() {
 	// Without a host secret the method must be refused at declaration, never stored to fail at login.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	let err = db
 		.try_admin("CREATE AUTHENTICATION METHOD github WITH { ttl: forever, client_id: 'test-client-id', redirect_uri: 'http://localhost:8080/auth/github/callback' }")
 		.unwrap_err();

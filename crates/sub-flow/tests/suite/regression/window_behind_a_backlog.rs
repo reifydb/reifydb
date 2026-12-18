@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
@@ -192,7 +189,7 @@ impl OperatorMetadata for FoldWindowProbe {
 }
 
 fn memory_db() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_flow(|f| {
 			f.register_unmanaged_operator::<GatedPassThroughTimed>()
 				.register_windowed_operator::<FoldWindowProbe>()
@@ -308,7 +305,7 @@ fn backlog_run(window: Window, timing: &Timing) -> Vec<Vec<String>> {
 	settle(&db);
 	insert(&db, "z", 1, PRIMER_TS);
 	assert!(
-		poll_until(|| gate(&gate_name).entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate(&gate_name).entered.then_some(()), SETTLE).is_some(),
 		"{}: the producer never started the step that holds the backlog",
 		timing.name
 	);

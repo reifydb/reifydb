@@ -13,7 +13,7 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 /// An event-time ring buffer whose capacity is far above anything the tests insert, so every

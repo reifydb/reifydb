@@ -41,7 +41,7 @@ fn token_row_exists(db: &TestDb, token: &str) -> bool {
 #[test]
 fn test_auth_cleanup_task_is_registered() {
 	// expired tokens and challenges accumulate forever unless the scheduler is handed this task
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder);
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	let tasks = create_system_tasks(db.engine().ioc()).unwrap();
 	let task = tasks.iter().find(|task| task.name == AUTH_CLEANUP);

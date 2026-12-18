@@ -5,10 +5,10 @@ use reifydb::{ExportOptions, ObjectKind, testing::db::TestDb};
 use reifydb_test_harness::assert::{assert_same_rows, rows};
 
 fn prepare(setup: &str) -> (TestDb, TestDb, String) {
-	let a = TestDb::builder().real_clock().memory(|builder| builder);
+	let a = TestDb::builder().running_clock().memory(|builder| builder);
 	a.admin(setup);
 	let dump = a.export(&ExportOptions::all()).expect("export failed");
-	let b = TestDb::builder().real_clock().memory(|builder| builder);
+	let b = TestDb::builder().running_clock().memory(|builder| builder);
 	if let Err(e) = b.import(&dump) {
 		panic!("import failed: {e}\n=== DUMP ===\n{dump}\n=== END DUMP ===");
 	}
@@ -126,7 +126,7 @@ INSERT rt::items [
     { id: 3, state: 'active' }
 ];
 "#;
-	let a = TestDb::builder().real_clock().memory(|builder| builder);
+	let a = TestDb::builder().running_clock().memory(|builder| builder);
 	a.admin(setup);
 	let dump = a.export(&ExportOptions::all()).expect("export failed");
 
@@ -135,7 +135,7 @@ INSERT rt::items [
 		"export rendered the physical tag column instead of the logical enum column;\ndump:\n{dump}"
 	);
 
-	let b = TestDb::builder().real_clock().memory(|builder| builder);
+	let b = TestDb::builder().running_clock().memory(|builder| builder);
 	b.import(&dump).unwrap_or_else(|e| panic!("import of the enum-column dump failed: {e}\ndump:\n{dump}"));
 
 	assert_same_rows(&a.query("from rt::items"), &b.query("from rt::items"));
@@ -174,7 +174,7 @@ CREATE NAMESPACE rt;
 CREATE TABLE rt::t { id: int32, name: utf8 };
 INSERT rt::t [{ id: 1, name: 'x' }];
 "#;
-	let a = TestDb::builder().real_clock().memory(|builder| builder);
+	let a = TestDb::builder().running_clock().memory(|builder| builder);
 	a.admin(setup);
 
 	let schema = a.export(&ExportOptions::all().schema_only()).expect("schema export");
@@ -185,7 +185,7 @@ INSERT rt::t [{ id: 1, name: 'x' }];
 	assert!(data.contains("INSERT rt::t"), "{data}");
 	assert!(!data.contains("CREATE TABLE"), "data-only must not contain DDL:\n{data}");
 
-	let b = TestDb::builder().real_clock().memory(|builder| builder);
+	let b = TestDb::builder().running_clock().memory(|builder| builder);
 	b.import(&schema).expect("import schema");
 	b.import(&data).expect("import data");
 	assert_same_rows(&a.query("from rt::t"), &b.query("from rt::t"));
@@ -198,7 +198,7 @@ CREATE NAMESPACE rt;
 CREATE TABLE rt::t { id: int32 };
 CREATE RINGBUFFER rt::rb { id: int32 } WITH { capacity: 4 };
 "#;
-	let a = TestDb::builder().real_clock().memory(|builder| builder);
+	let a = TestDb::builder().running_clock().memory(|builder| builder);
 	a.admin(setup);
 	let dump = a.export(&ExportOptions::all().kind(ObjectKind::Table)).expect("export");
 	assert!(dump.contains("CREATE TABLE rt::t"), "{dump}");

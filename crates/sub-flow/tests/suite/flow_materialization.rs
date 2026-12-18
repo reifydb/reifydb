@@ -35,7 +35,7 @@ fn await_caught_up(db: &TestDb) {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::FlowTick, Value::duration_milliseconds(2)).with_flow(|f| f)
 	})
 }

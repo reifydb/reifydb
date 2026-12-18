@@ -14,7 +14,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(15);
 const ACCUMULATORS: State = State::Everywhere(KeyspaceId::ACCUMULATOR);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn window_operator(db: &TestDb) -> u64 {

@@ -151,7 +151,7 @@ impl OperatorMetadata for GuestTumbling {
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling>()))
 }
 

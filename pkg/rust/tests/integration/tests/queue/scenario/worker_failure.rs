@@ -5,8 +5,11 @@ use std::{mem::take, sync::Barrier, thread, thread::sleep};
 
 use reifydb::{
 	ConfigKey, Frame, IdentityId, Params, Value,
-	runtime::sync::mutex::Mutex,
-	testing::db::{TestDb, poll_until},
+	runtime::{
+		context::clock::Clock,
+		sync::{mutex::Mutex, waiter::WaiterHandle},
+	},
+	testing::db::TestDb,
 	value::value::duration::Duration,
 };
 use reifydb_routine_abi::value_call::rows_layout;
@@ -19,10 +22,11 @@ const ORDERED: &str = r#"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WIT
 }"#;
 
 const RACERS: usize = 8;
+const POLL_STEP: Duration = Duration::from_milliseconds_const(20);
 
 fn built_db() -> TestDb {
 	// the lease timeout interval must be set before boot: the lifecycle actor reads it once to schedule its timer.
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::duration_milliseconds(50))
 	})
 }
@@ -114,7 +118,8 @@ fn a_late_ack_after_lease_expiry_and_reassignment_is_rejected_as_stale() {
 	assert_eq!(uint32(&first, "attempt"), 1);
 
 	// the lease timeout task (sped up above) must return the expired lease to the ready set on its own.
-	let second = poll_until(|| try_claim(&db, "worker-b", 30_000), Duration::from_seconds_const(5))
+	let second = db
+		.poll_until(|| try_claim(&db, "worker-b", 30_000), Duration::from_seconds_const(5))
 		.expect("the lease timeout task must return the expired lease within the timeout");
 	assert_eq!(uint32(&second, "attempt"), 2, "reassignment must be recorded as a fresh attempt");
 
@@ -141,14 +146,15 @@ fn repeated_crashes_exhaust_the_retry_budget_and_an_operator_replays_the_dead_it
 	let first = try_claim(&db, "doomed-1", 100).expect("must claim the only item");
 	let item = uint64(&first, "item");
 	assert_eq!(uint32(&first, "attempt"), 1);
-	let second = poll_until(|| try_claim(&db, "doomed-2", 100), Duration::from_seconds_const(5))
+	let second = db
+		.poll_until(|| try_claim(&db, "doomed-2", 100), Duration::from_seconds_const(5))
 		.expect("the first crash must time out and be redelivered");
 	assert_eq!(uint32(&second, "attempt"), 2);
 
 	// attempt 2 crashes too - the budget of 2 is spent, so the lease timeout task must bury the item, not retry
 	// again.
 	assert!(
-		poll_until(|| (depth_and_in_flight(&db) == (0, 0)).then_some(()), Duration::from_seconds_const(5))
+		db.poll_until(|| (depth_and_in_flight(&db) == (0, 0)).then_some(()), Duration::from_seconds_const(5))
 			.is_some(),
 		"the second crash must spend the last of the retry budget"
 	);
@@ -159,7 +165,8 @@ fn repeated_crashes_exhaust_the_retry_budget_and_an_operator_replays_the_dead_it
 	assert_eq!(utf8(&replayed, "state"), "ready", "a replayed item must return to the ready set");
 
 	// a third worker now completes it normally, proving the replay is a real second chance.
-	let third = poll_until(|| try_claim(&db, "worker-final", 30_000), Duration::from_seconds_const(5))
+	let third = db
+		.poll_until(|| try_claim(&db, "worker-final", 30_000), Duration::from_seconds_const(5))
 		.expect("the replayed item must be claimable again");
 	assert_eq!(ack(&db, &utf8(&third, "token")), "ok");
 	assert_eq!(depth_and_in_flight(&db), (0, 0));
@@ -201,26 +208,34 @@ fn several_workers_racing_a_timed_out_lease_receive_it_exactly_once() {
 			let (winners, barrier) = (&winners, &barrier);
 			scope.spawn(move || {
 				barrier.wait();
-				let won = poll_until(
-					|| {
-						let r = engine.command_as(
-							IdentityId::system(),
-							&format!(
-								r#"CALL queue::claim("racer-{racer}", "test::jobs", 1, duration::millis(30000))"#
-							),
-							Params::None,
-						);
-						if let Some(e) = r.error {
-							panic!("command failed: {e:?}");
-						}
-						if r.frames.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
-							None
-						} else {
-							Some(r.frames)
-						}
-					},
-					Duration::from_seconds_const(2),
-				);
+				let claim = || {
+					let r = engine.command_as(
+						IdentityId::system(),
+						&format!(
+							r#"CALL queue::claim("racer-{racer}", "test::jobs", 1, duration::millis(30000))"#
+						),
+						Params::None,
+					);
+					if let Some(e) = r.error {
+						panic!("command failed: {e:?}");
+					}
+					if r.frames.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
+						None
+					} else {
+						Some(r.frames)
+					}
+				};
+				let pause = WaiterHandle::on_clock(Clock::Real);
+				let deadline = Clock::Real.instant() + Duration::from_seconds_const(2);
+				let won = loop {
+					if let Some(frames) = claim() {
+						break Some(frames);
+					}
+					if Clock::Real.instant() >= deadline {
+						break None;
+					}
+					pause.wait_timeout(POLL_STEP);
+				};
 				if let Some(frames) = won {
 					winners.lock().push(uint32(&frames, "attempt"));
 				}
@@ -244,14 +259,16 @@ fn a_crashed_worker_holding_the_head_of_a_key_keeps_its_sibling_parked_until_tim
 	assert!(try_claim(&db, "worker-b", 30_000).is_none(), "a parked sibling must never bypass a live head lease");
 
 	// the lease timeout task settles the crashed head - redelivery, not promotion, since the head never finished.
-	let redelivered = poll_until(|| try_claim(&db, "worker-c", 30_000), Duration::from_seconds_const(5))
+	let redelivered = db
+		.poll_until(|| try_claim(&db, "worker-c", 30_000), Duration::from_seconds_const(5))
 		.expect("the lease timeout task must return the head's expired lease");
 	assert_eq!(uint32(&redelivered, "attempt"), 2, "redelivery of the head must be recorded as a fresh attempt");
 	assert_eq!(int32(&redelivered, "id"), 1, "the redelivered item must be the original head, never its sibling");
 
 	// only a terminal transition on the head may promote the parked sibling.
 	assert_eq!(ack(&db, &utf8(&redelivered, "token")), "ok");
-	let sibling = poll_until(|| try_claim(&db, "worker-d", 30_000), Duration::from_seconds_const(5))
+	let sibling = db
+		.poll_until(|| try_claim(&db, "worker-d", 30_000), Duration::from_seconds_const(5))
 		.expect("the sibling must be promoted once the head is done");
 	assert_eq!(int32(&sibling, "id"), 2, "the promoted item must be the previously parked sibling");
 }

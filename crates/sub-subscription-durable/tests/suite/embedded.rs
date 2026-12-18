@@ -9,7 +9,7 @@ use std::{
 	thread,
 };
 
-use reifydb::{DurableAcknowledge, DurableConsumeOptions, DurableMark, DurableRecord, testing::db::poll_until};
+use reifydb::{DurableAcknowledge, DurableConsumeOptions, DurableMark, DurableRecord, testing::db::TestDb};
 use reifydb_value::value::{Value, duration::Duration, queue::claim_count::ClaimCount};
 
 use crate::support::{FEED, LONG_LEASE, TIMEOUT, harness, settle_for};
@@ -33,8 +33,8 @@ fn id_and_attempt(record: &DurableRecord) -> (i32, u32) {
 	}
 }
 
-fn await_seen(seen: &Seen, count: usize) -> Vec<(i32, u32)> {
-	poll_until(
+fn await_seen(db: &TestDb, seen: &Seen, count: usize) -> Vec<(i32, u32)> {
+	db.poll_until(
 		|| {
 			let seen = seen.lock().unwrap().clone();
 			(seen.len() >= count).then_some(seen)
@@ -190,13 +190,13 @@ fn dropping_the_handle_keeps_consuming_and_cancel_stops_it() {
 	};
 	drop(consume(seen.clone()));
 	h.insert(&[1]);
-	assert_eq!(await_seen(&seen, 1), [(1, 1)]);
+	assert_eq!(await_seen(&h.db, &seen, 1), [(1, 1)]);
 	h.await_counters("feed", |counters| counters.done == 1);
 
 	let second = Seen::default();
 	let consumer = consume(second.clone());
 	h.insert(&[2]);
-	assert_eq!(await_seen(&second, 1), [(2, 1)]);
+	assert_eq!(await_seen(&h.db, &second, 1), [(2, 1)]);
 	h.await_counters("feed", |counters| counters.done == 2);
 
 	consumer.durable_cancel();
@@ -235,7 +235,8 @@ fn a_replaced_consumer_learns_why_it_was_closed() {
 
 	let second = h.db.durable_consume_as_root(FEED, "w2", DurableConsumeOptions::default(), accept).unwrap();
 
-	let reason = poll_until(|| first.durable_close_reason().cloned(), TIMEOUT).expect("the takeover must be told");
+	let reason =
+		h.db.poll_until(|| first.durable_close_reason().cloned(), TIMEOUT).expect("the takeover must be told");
 	assert_eq!(reason.code, "DSUBS_006");
 	assert!(second.durable_close_reason().is_none());
 	assert_eq!(h.live_consumers(), 1);

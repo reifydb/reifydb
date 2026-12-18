@@ -104,7 +104,7 @@ fn description(status: &HealthStatus) -> Option<&str> {
 #[test]
 fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_failure() {
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32 }");
@@ -135,7 +135,7 @@ fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_f
 #[test]
 fn a_registered_custom_operator_is_in_the_operator_catalog_before_any_view_is_created() {
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
 
 	assert_eq!(

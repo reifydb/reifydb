@@ -13,7 +13,7 @@ use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
 	// `.with_flow(...)` installs the subsystem that registers the caught-up position.
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 #[test]

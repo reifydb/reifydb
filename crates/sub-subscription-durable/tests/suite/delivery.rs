@@ -20,7 +20,7 @@ fn an_accepted_batch_is_followed_by_the_next_batch() {
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 2, LONG_LEASE);
 
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	assert_eq!(first.ids, [1, 2]);
 	assert_eq!(first.attempts, [1, 1]);
 	assert_eq!(
@@ -32,7 +32,7 @@ fn an_accepted_batch_is_followed_by_the_next_batch() {
 	let stale = h.accept(connection, consumer, &first.tokens);
 	assert!(stale.is_empty(), "both leases are live: {stale:?}");
 
-	let second = delivery.await_batches(2, TIMEOUT).remove(1);
+	let second = delivery.await_batches(&h.db, 2, TIMEOUT).remove(1);
 	assert_eq!(second.ids, [3, 4]);
 	assert_eq!(h.await_counters("feed", |counters| counters.done == 2).in_flight, 2);
 }
@@ -44,7 +44,7 @@ fn no_second_batch_while_the_first_is_unsettled() {
 	h.insert(&[1, 2, 3, 4]);
 	let (_, delivery) = h.consume(h.connection(), FEED, 2, LONG_LEASE);
 
-	delivery.await_batches(1, TIMEOUT);
+	delivery.await_batches(&h.db, 1, TIMEOUT);
 	settle_for(Duration::from_seconds_const(1));
 
 	assert_eq!(delivery.batches().len(), 1, "the second batch must wait for the first to settle");
@@ -58,7 +58,7 @@ fn a_released_item_is_delivered_again() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	let stale = h
 		.acknowledge(
@@ -72,7 +72,7 @@ fn a_released_item_is_delivered_again() {
 		.unwrap();
 	assert!(stale.is_empty(), "{stale:?}");
 
-	let second = delivery.await_batches(2, TIMEOUT).remove(1);
+	let second = delivery.await_batches(&h.db, 2, TIMEOUT).remove(1);
 	assert_eq!(second.items, first.items);
 	assert_eq!(second.attempts, [2]);
 	assert_eq!(h.counters("feed").done, 0, "a released item is not done");
@@ -85,7 +85,7 @@ fn a_rejected_item_is_dead() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	let stale = h
 		.acknowledge(
@@ -113,7 +113,7 @@ fn an_item_due_later_is_delivered_at_its_due_time() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	h.acknowledge(
 		connection,
@@ -125,7 +125,7 @@ fn an_item_due_later_is_delivered_at_its_due_time() {
 	)
 	.unwrap();
 
-	let second = delivery.await_batches(2, Duration::from_seconds_const(5)).remove(1);
+	let second = delivery.await_batches(&h.db, 2, Duration::from_seconds_const(5)).remove(1);
 	assert_eq!(second.attempts, [2]);
 }
 
@@ -141,9 +141,9 @@ fn a_blocked_key_does_not_spin_the_loop() {
 	assert_eq!(h.await_counters("feed", |counters| counters.depth == 2).depth, 2);
 
 	let (_, holder) = h.consume(h.connection(), FEED, 1, LONG_LEASE);
-	holder.await_batches(1, TIMEOUT);
+	holder.await_batches(&h.db, 1, TIMEOUT);
 	let (_, blocked) = h.consume(h.connection(), FEED, 1, LONG_LEASE);
-	assert_eq!(holder.await_closed(TIMEOUT).code, "DSUBS_006");
+	assert_eq!(holder.await_closed(&h.db, TIMEOUT).code, "DSUBS_006");
 	settle_for(Duration::from_milliseconds_const(300));
 
 	let commands = Arc::new(AtomicUsize::new(0));

@@ -5,7 +5,7 @@ use reifydb::{core::common::CommitVersion, testing::db::TestDb};
 
 #[test]
 fn grant_role_propagates_to_materialized_cache() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	db.admin("create user alice");
 	db.admin("create role analyst");

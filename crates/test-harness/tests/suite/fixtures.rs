@@ -11,7 +11,7 @@ use reifydb_value::value::{Value, value_type::ValueType};
 
 #[test]
 fn table_builder_creates_a_working_table() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	// The builder must create both the namespace (auto-ensured) and the typed columns,
 	// so a subsequent insert + query round-trips through the real catalog.
@@ -23,7 +23,7 @@ fn table_builder_creates_a_working_table() {
 
 #[test]
 fn view_builder_creates_a_view_in_an_auto_ensured_namespace() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	// A deferred view is not queryable until a flow materializes it, so the fixture can only
 	// promise the catalog object exists under the requested name.
@@ -34,7 +34,7 @@ fn view_builder_creates_a_view_in_an_auto_ensured_namespace() {
 #[test]
 fn identity_builder_writes_lookup_and_display_attributes() {
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_auth(|a| a.github_client_secret("test-secret")));
 	db.admin(
 		"CREATE AUTHENTICATION METHOD github WITH { ttl: forever, client_id: 'test', redirect_uri: 'http://localhost/cb' }",

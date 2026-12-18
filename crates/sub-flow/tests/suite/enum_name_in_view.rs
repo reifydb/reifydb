@@ -19,7 +19,7 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 }
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE s");
 	db.admin("CREATE ENUM s::status { Active, Inactive }");
 	db.admin("CREATE TABLE s::t { a: int32 }");

@@ -3,10 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::{
-	Frame, WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{Frame, WithSubsystem, testing::db::TestDb};
 use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
@@ -86,7 +83,7 @@ fn blocks(db: &TestDb) -> Vec<ColumnBlock> {
 }
 
 fn await_blocks(db: &TestDb, what: &str, done: impl Fn(&[ColumnBlock]) -> bool) -> Vec<ColumnBlock> {
-	poll_until(
+	db.poll_until(
 		|| {
 			db.progress().store().expect("materialization registers a store trigger").run();
 			let found = blocks(db);

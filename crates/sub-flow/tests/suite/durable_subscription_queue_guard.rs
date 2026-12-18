@@ -29,7 +29,7 @@ const REFUSED: &str = "queue access refused: queue `system::subscription::queue:
 
 fn setup() -> TestDb {
 	// Two source rows, so the durable queue holds two items before any test body runs.
-	let db = TestDb::builder().real_clock().lifecycle_auto().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().lifecycle_auto().memory(|builder| builder.with_flow(|f| f));
 	db.admin("create namespace test");
 	db.admin("create table test::src { id: int32, kind: utf8 } with { time: processing }");
 	db.admin("create queue test::jobs { id: int32 } with { fifo: {} }");

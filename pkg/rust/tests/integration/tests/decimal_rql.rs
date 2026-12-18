@@ -12,7 +12,7 @@ fn decimal(text: &str) -> Value {
 }
 
 fn equal_decimals_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create table app::t { id: int32, d: decimal }");
 	db.command("insert app::t [{ id: 1, d: 1.5 }, { id: 2, d: 1.50 }]");
@@ -53,7 +53,7 @@ fn group_by_puts_decimals_that_differ_only_in_trailing_zeros_in_one_group() {
 #[test]
 fn insert_refuses_a_decimal_whose_scale_hides_in_exponent_form() {
 	// Scale is a property of the value, so exponent display must never bypass decimal(10, 2).
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("create namespace app");
 	db.admin("create table app::prices { amount: decimal(10, 2) }");
 
@@ -69,7 +69,7 @@ fn insert_refuses_a_decimal_whose_scale_hides_in_exponent_form() {
 #[test]
 fn round_breaks_a_tie_away_from_zero() {
 	// Banker's rounding would send 0.125 to 0.12 and disagree with the scale a decimal column rounds to.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	let frames = db.query("from [{ v: 0.125 }, { v: 0.135 }] map { r: math::round(v, 2) }");
 
@@ -83,7 +83,7 @@ fn round_breaks_a_tie_away_from_zero() {
 #[test]
 fn round_keeps_every_digit_of_a_wide_decimal() {
 	// Rounding a decimal must stay exact, never pass through f64 which holds only about 16 digits.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	let frames = db.query("from [{ v: 12345678901234567.4 }] map { r: math::round(v) }");
 

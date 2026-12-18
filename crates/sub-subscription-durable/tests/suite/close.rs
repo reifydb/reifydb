@@ -18,12 +18,12 @@ fn cancel_stops_the_consumer_without_acking() {
 	h.insert(&[1, 2]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	delivery.await_batches(1, TIMEOUT);
+	delivery.await_batches(&h.db, 1, TIMEOUT);
 
 	h.consumers.cancel(connection, &[DurableConsumerId(99), consumer]);
 
 	assert_eq!(h.live_consumers(), 0, "a cancelled consumer must leave the registry at once");
-	await_task_end(&delivery);
+	await_task_end(&h.db, &delivery);
 	settle_for(Duration::from_milliseconds_const(500));
 	assert_eq!(delivery.batches().len(), 1, "no records after cancel");
 	assert!(delivery.closes().is_empty(), "the cancel reply is the confirmation; no close push");
@@ -42,11 +42,11 @@ fn a_dropped_subscription_closes_its_consumer() {
 
 	h.db.admin("drop durable subscription app::feed");
 
-	let reason = delivery.await_closed(Duration::from_seconds_const(3));
+	let reason = delivery.await_closed(&h.db, Duration::from_seconds_const(3));
 	assert_eq!(reason.code, "DSUBS_005");
 	assert_eq!(reason.message, "durable subscription `app::feed` was dropped");
 	assert_eq!(h.live_consumers(), 0);
-	await_task_end(&delivery);
+	await_task_end(&h.db, &delivery);
 }
 
 #[test]
@@ -57,13 +57,13 @@ fn a_drop_mid_batch_closes_after_the_batch() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	h.db.admin("drop durable subscription app::feed");
 	let stale = h.accept(connection, consumer, &first.tokens);
 
 	assert_eq!(stale, first.tokens, "nothing was applied, so every token is stale");
-	assert_eq!(delivery.await_closed(TIMEOUT).code, "DSUBS_005");
+	assert_eq!(delivery.await_closed(&h.db, TIMEOUT).code, "DSUBS_005");
 }
 
 #[test]
@@ -76,16 +76,16 @@ fn a_new_consume_takes_over() {
 	let second = Arc::new(FakeDelivery::default());
 	h.try_consume(h.connection(), IdentityId::root(), FEED, "w2", options(1, LONG_LEASE), second.clone()).unwrap();
 
-	let reason = first.await_closed(TIMEOUT);
+	let reason = first.await_closed(&h.db, TIMEOUT);
 	assert_eq!(reason.code, "DSUBS_006");
 	assert_eq!(
 		reason.message,
 		"consumer `d-1` of durable subscription `app::feed` was taken over by a newer consumer"
 	);
-	await_task_end(&first);
+	await_task_end(&h.db, &first);
 
 	h.insert(&[1]);
-	second.await_batches(1, TIMEOUT);
+	second.await_batches(&h.db, 1, TIMEOUT);
 	assert!(first.batches().is_empty(), "the taken over consumer must get no records");
 
 	let stats = h.consumers.consumer_stats();
@@ -112,13 +112,13 @@ fn a_poisoned_flow_closes_after_the_queue_is_drained() {
 
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 2, LONG_LEASE);
-	let batch = delivery.await_batches(1, TIMEOUT).remove(0);
+	let batch = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	assert_eq!(batch.ids, [1, 2], "queued items are delivered although the flow is poisoned");
 	assert!(delivery.closes().is_empty(), "no close while items are queued");
 
 	h.accept(connection, consumer, &batch.tokens);
 
-	let reason = delivery.await_closed(TIMEOUT);
+	let reason = delivery.await_closed(&h.db, TIMEOUT);
 	assert_eq!(reason.code, "DSUBS_010");
 	assert!(reason.message.contains("operator blew up"), "{}", reason.message);
 	assert_eq!(h.counters("feed").done, 2);
@@ -136,10 +136,10 @@ fn an_encode_failure_closes_the_consumer() {
 
 	h.insert(&[1, 2]);
 
-	let reason = delivery.await_closed(TIMEOUT);
+	let reason = delivery.await_closed(&h.db, TIMEOUT);
 	assert_eq!(reason.code, "DSUBS_011");
 	assert!(reason.message.contains("the fake cannot encode"), "{}", reason.message);
-	await_task_end(&delivery);
+	await_task_end(&h.db, &delivery);
 	assert_eq!(delivery.closes().len(), 1);
 	assert_eq!(h.counters("feed").in_flight, 1, "only the batch that failed to encode was leased");
 	assert_eq!(h.live_consumers(), 0);
@@ -156,7 +156,7 @@ fn a_disconnected_delivery_ends_the_consumer_silently() {
 
 	h.insert(&[1, 2]);
 
-	await_task_end(&delivery);
+	await_task_end(&h.db, &delivery);
 	assert!(delivery.closes().is_empty());
 	assert_eq!(h.live_consumers(), 0);
 	assert_eq!(h.counters("feed").in_flight, 1);
@@ -174,8 +174,8 @@ fn shutdown_ends_every_consumer_silently() {
 	h.consumers.close_all();
 
 	assert_eq!(h.live_consumers(), 0);
-	await_task_end(&first);
-	await_task_end(&second);
+	await_task_end(&h.db, &first);
+	await_task_end(&h.db, &second);
 	assert!(first.closes().is_empty() && second.closes().is_empty(), "shutdown pushes no close");
 
 	h.insert(&[1]);

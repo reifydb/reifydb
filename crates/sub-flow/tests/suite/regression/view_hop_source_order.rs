@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	SqliteConfig, Value, WalMode, WithSubsystem,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{SqliteConfig, Value, WalMode, WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	common::{ChangeVersion, SourceVersion},
 	interface::catalog::{
@@ -22,20 +19,20 @@ const SETTLE: Duration = Duration::from_seconds_const(10);
 const LIVE_ROUNDS: usize = 50;
 
 fn memory_db() -> TestDb {
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.hold_commits();
 	db
 }
 
 fn sqlite_db(config: &SqliteConfig) -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())).with_flow(|f| f))
 }
 
 fn sqlite_db_without_flow(config: &SqliteConfig) -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())))
 }
 
@@ -180,7 +177,7 @@ fn stamps(db: &TestDb, object: ObjectId) -> Vec<ChangeVersion> {
 
 fn await_level_commits(db: &TestDb, want: usize) -> Vec<ChangeVersion> {
 	let level = level_table(db);
-	poll_until(
+	db.poll_until(
 		|| {
 			let got = stamps(db, level);
 			(got.len() == want).then_some(got)
@@ -515,7 +512,7 @@ fn a_view_with_downstream_readers_keeps_each_source_version() {
 		insert_rung(&db, "b", 30);
 		// A stop right after the rungs must not race their release into the commit queue.
 		let head = db.engine().current_version().expect("the current version after the rungs");
-		poll_until(|| (db.engine().commit_released() >= head).then_some(()), SETTLE)
+		db.poll_until(|| (db.engine().commit_released() >= head).then_some(()), SETTLE)
 			.expect("the rungs were never released before the stop");
 		db.stop();
 	}

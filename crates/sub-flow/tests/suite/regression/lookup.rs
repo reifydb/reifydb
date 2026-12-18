@@ -3,11 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb::{
-	SqliteConfig, Value, WithSubsystem,
-	multi_storage::MultiStore,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{SqliteConfig, Value, WithSubsystem, multi_storage::MultiStore, testing::db::TestDb};
 use reifydb_core::{common::CommitVersion, lifecycle::task::LifecycleTask};
 use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
@@ -24,7 +20,7 @@ const T0: &str = "2026-01-01T00:00:00Z";
 
 fn memory_db() -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()))
 }
 
@@ -124,7 +120,7 @@ fn total(db: &TestDb) -> Option<i64> {
 }
 
 fn await_total(db: &TestDb, want: i64) -> Option<i64> {
-	poll_until(|| (total(db) == Some(want)).then_some(want), SETTLE).or_else(|| total(db))
+	db.poll_until(|| (total(db) == Some(want)).then_some(want), SETTLE).or_else(|| total(db))
 }
 
 #[test]
@@ -279,7 +275,7 @@ fn a_lagging_producer_holds_the_lookup_then_the_price_its_commit_made_comes_out(
 
 	put_price(&db, "src", "a", 10);
 	assert!(
-		poll_until(|| gate("lt3").entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate("lt3").entered.then_some(()), SETTLE).is_some(),
 		"the producer never started its step"
 	);
 	insert_level(&db, 1, "a", T0);
@@ -314,7 +310,7 @@ fn a_looked_up_view_with_a_backlog_pairs_each_left_row_with_its_own_price() {
 
 	put_price(&db, "src", "z", 1);
 	assert!(
-		poll_until(|| gate("backlog").entered.then_some(()), SETTLE).is_some(),
+		db.poll_until(|| gate("backlog").entered.then_some(()), SETTLE).is_some(),
 		"the producer never started the step that holds the backlog"
 	);
 	put_price(&db, "src", "a", 10);
@@ -402,7 +398,7 @@ fn the_lookup_lease_moves_past_the_read_versions_of_forgotten_left_rows() {
 	insert_level(&db, 3, "a", "2026-01-01T00:02:00Z");
 	settle(&db);
 
-	let moved = poll_until(|| leases.active_min().filter(|lease| *lease > first), SETTLE);
+	let moved = db.poll_until(|| leases.active_min().filter(|lease| *lease > first), SETTLE);
 	assert!(
 		moved.is_some(),
 		"the lease must move above {first:?} once row 1 was forgotten, still at {:?}",
@@ -427,7 +423,7 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 	// LT9 (MD29): even after GC and flush past the published read, the retraction must carry the published price.
 	let (config, _guard) = SqliteConfig::in_memory();
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.sqlite(config, |builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
 	create_level(&db);
 	create_price_view(&db, "MAP { k, v }");

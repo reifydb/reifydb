@@ -5,10 +5,7 @@
 // slide sequence. These tests pin the three places that distinction is observable: which windows
 // a row lands in, what a window stamps #time with, and when a window seals.
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::assert::{column_values, timed_rows};
 use reifydb_value::{
@@ -21,7 +18,7 @@ use crate::state_keys::keyspace_keys;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -162,7 +159,7 @@ fn a_time_sliding_row_leaves_no_row_index_once_its_windows_seal() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(4, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(4, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		4,
 		"the row must land in the four windows covering it"
 	);
@@ -171,7 +168,7 @@ fn a_time_sliding_row_leaves_no_row_index_once_its_windows_seal() {
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		0,
 		"every window covering the row sealed, so their accumulators must be forgotten"
 	);

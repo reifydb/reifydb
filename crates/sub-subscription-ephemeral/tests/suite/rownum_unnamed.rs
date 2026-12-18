@@ -43,7 +43,7 @@ fn table(db: &TestDb) {
 #[test]
 fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 	// Clients key subscription rows by #rownum, so the live feed must carry it although the query never names it.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	table(&db);
 	let options = EphemeralSubscribeOptions {
 		hydration: HydrationConfig {
@@ -85,7 +85,7 @@ fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 #[test]
 fn hydration_carries_rownum_it_never_names() {
 	// Hydration answers through a plain query, which must still carry the row numbers the feed keys on.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	table(&db);
 	db.command("INSERT app::t [{id: 10, qty: 1}, {id: 20, qty: 2}]");
 

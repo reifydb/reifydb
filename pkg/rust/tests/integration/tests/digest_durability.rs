@@ -41,7 +41,7 @@ fn a_stored_digest_gives_the_same_percentile_after_a_reopen() {
 	let path = TempDbPath::new("digest_reopen");
 
 	let before = {
-		let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 		populate(&db);
 		let before = columns(&db.query(PERCENTILES));
 		assert_eq!(before.0.len(), 3, "precondition: one stored digest per key");
@@ -54,7 +54,7 @@ fn a_stored_digest_gives_the_same_percentile_after_a_reopen() {
 		before
 	};
 
-	let mut db = TestDb::builder().real_clock().sqlite_at(&path, |builder| builder);
+	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
 	let after = columns(&db.query(PERCENTILES));
 	assert_eq!(after, before);
 	db.stop();

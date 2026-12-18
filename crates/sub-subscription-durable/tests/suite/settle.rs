@@ -21,7 +21,7 @@ fn a_token_outside_the_batch_rejects_the_whole_request() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	let good = first.tokens[0].clone();
 	let mixed = vec![good.clone(), foreign(&good)];
 
@@ -81,7 +81,7 @@ fn a_consumer_of_another_connection_is_unknown() {
 	h.insert(&[1]);
 	let owner = h.connection();
 	let (consumer, delivery) = h.consume(owner, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	let stale = h.accept(h.connection(), consumer, &first.tokens);
 
@@ -96,7 +96,7 @@ fn a_token_sent_twice_in_one_request_settles_once() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	let token = first.tokens[0].clone();
 
 	let stale = h
@@ -123,7 +123,7 @@ fn a_repeated_accept_is_not_stale() {
 	h.insert(&[1, 2]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 2, LONG_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	assert!(h.accept(connection, consumer, &first.tokens[..1]).is_empty());
 	h.await_counters("feed", |counters| counters.done == 1);

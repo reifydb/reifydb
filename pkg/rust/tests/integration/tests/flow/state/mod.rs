@@ -9,7 +9,7 @@ use reifydb::{
 			state::KeyspaceId,
 		},
 	},
-	testing::db::{TestDb, await_value},
+	testing::db::TestDb,
 	value::value::duration::Duration,
 };
 use reifydb_store_operator::api::StateRead;
@@ -53,7 +53,7 @@ pub fn state_keys(db: &TestDb, state: State) -> u64 {
 }
 
 pub fn await_state_keys(db: &TestDb, state: State, want: u64, timeout: Duration) -> u64 {
-	await_value(want, timeout, || state_keys(db, state))
+	db.await_value(want, timeout, || state_keys(db, state))
 }
 
 pub fn surface_of(db: &TestDb, operator: u64) -> Vec<(&'static str, u64)> {

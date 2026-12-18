@@ -8,7 +8,6 @@ use std::{
 	path::{Path, PathBuf},
 	process,
 	sync::Arc,
-	thread::sleep,
 };
 
 use reifydb_core::{
@@ -30,6 +29,7 @@ use reifydb_runtime::{
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_operator::api::StateRead;
 use reifydb_test_harness::engine::AsEngine;
+use reifydb_testkit::seed::Seeds;
 use reifydb_transaction::wal::WalCommitLog;
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -38,7 +38,12 @@ use reifydb_value::{
 };
 use reifydb_wal::lsn::Lsn;
 
+use self::wait::Wait;
+#[cfg(not(reifydb_dst))]
+use self::wait::advance_mock;
 use crate::{Database, EmbeddedBuilder, Engine, Frame, Memory, Sqlite, SqliteConfig, embedded};
+
+mod wait;
 
 const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 const POLL_STEP: ValueDuration = ValueDuration::from_milliseconds_const(20);
@@ -151,19 +156,51 @@ impl TestDb {
 	}
 
 	pub fn await_row_count(&self, rql: &str, want: usize, timeout: impl Into<ValueDuration>) -> usize {
-		let deadline = Clock::Real.instant() + timeout.into();
+		let mut wait = Wait::new(&self.db, timeout.into(), true);
 		loop {
 			let got = self.row_count(rql);
-			if got >= want || Clock::Real.instant() >= deadline {
+			if got >= want || wait.expired() {
 				return got;
 			}
-			sleep(POLL_STEP.to_std());
-			advance_mock(&self.db);
+			wait.step();
 		}
 	}
 
 	pub fn await_exact_row_count(&self, rql: &str, want: usize, timeout: impl Into<ValueDuration>) -> usize {
-		await_value(want, timeout, || self.row_count(rql))
+		self.await_value(want, timeout, || self.row_count(rql))
+	}
+
+	pub fn await_value<T: PartialEq>(
+		&self,
+		want: T,
+		timeout: impl Into<ValueDuration>,
+		mut poll: impl FnMut() -> T,
+	) -> T {
+		let mut wait = Wait::new(&self.db, timeout.into(), false);
+		loop {
+			let got = poll();
+			if got == want || wait.expired() {
+				return got;
+			}
+			wait.step();
+		}
+	}
+
+	pub fn poll_until<T>(
+		&self,
+		mut poll: impl FnMut() -> Option<T>,
+		timeout: impl Into<ValueDuration>,
+	) -> Option<T> {
+		let mut wait = Wait::new(&self.db, timeout.into(), false);
+		loop {
+			if let Some(value) = poll() {
+				return Some(value);
+			}
+			if wait.expired() {
+				return None;
+			}
+			wait.step();
+		}
 	}
 
 	pub fn await_all_flows(&self, timeout: impl Into<ValueDuration>) -> bool {
@@ -229,7 +266,7 @@ impl TestDbBuilder {
 		self
 	}
 
-	pub fn real_clock(mut self) -> Self {
+	pub fn running_clock(mut self) -> Self {
 		self.clock = TestClock::Real;
 		self
 	}
@@ -239,9 +276,9 @@ impl TestDbBuilder {
 		self
 	}
 
-	pub fn schedule(mut self, seed: u64) -> Self {
-		self.schedule = Some(seed);
-		self
+	pub fn seeds(mut self, seeds: Seeds) -> Self {
+		self.schedule = Some(seeds.schedule);
+		self.seeded(seeds.workload)
 	}
 
 	pub fn fatal_armed(mut self) -> Self {
@@ -268,7 +305,10 @@ impl TestDbBuilder {
 				u64::try_from(at.to_nanos()).expect("mock clock cannot start before the Unix epoch"),
 			))),
 			TestClock::Shared(clock) => config.clock(Clock::Mock(clock.clone())),
+			#[cfg(not(reifydb_dst))]
 			TestClock::Real => config.clock(Clock::Real),
+			#[cfg(reifydb_dst)]
+			TestClock::Real => config.clock(Clock::Mock(MockClock::new(MOCK_EPOCH_NANOS as u64))),
 		};
 		match self.schedule {
 			Some(seed) => config.schedule(seed),
@@ -369,12 +409,7 @@ impl AsEngine for Database {
 	}
 }
 
-fn advance_mock(db: &Database) {
-	if let Some(mock) = db.engine().clock().as_mock() {
-		mock.advance_millis(POLL_STEP.to_std().as_millis() as u64);
-	}
-}
-
+#[cfg(not(reifydb_dst))]
 pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -> Result<bool, ValueError> {
 	let progress = db.progress();
 	let target = progress.tx().current()?;
@@ -390,27 +425,19 @@ pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -
 	}
 }
 
-pub fn await_value<T: PartialEq>(want: T, timeout: impl Into<ValueDuration>, mut poll: impl FnMut() -> T) -> T {
-	let deadline = Clock::Real.instant() + timeout.into();
+#[cfg(reifydb_dst)]
+pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -> Result<bool, ValueError> {
+	let progress = db.progress();
+	let target = progress.tx().current()?;
+	let mut wait = Wait::new(db, timeout.into(), true);
 	loop {
-		let got = poll();
-		if got == want || Clock::Real.instant() >= deadline {
-			return got;
+		if progress.reader().wait_for_flow_caught_up(target, ValueDuration::from_milliseconds_const(0))? {
+			return Ok(true);
 		}
-		sleep(ValueDuration::from_milliseconds_const(20).to_std());
-	}
-}
-
-pub fn poll_until<T>(mut poll: impl FnMut() -> Option<T>, timeout: impl Into<ValueDuration>) -> Option<T> {
-	let deadline = Clock::Real.instant() + timeout.into();
-	loop {
-		if let Some(value) = poll() {
-			return Some(value);
+		if wait.expired() {
+			return Ok(false);
 		}
-		if Clock::Real.instant() >= deadline {
-			return None;
-		}
-		sleep(ValueDuration::from_milliseconds_const(20).to_std());
+		wait.step();
 	}
 }
 
@@ -457,3 +484,6 @@ impl Drop for TempDbPath {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

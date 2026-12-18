@@ -4,10 +4,7 @@
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{
-	Frame, WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{Frame, WithSubsystem, testing::db::TestDb};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
@@ -310,7 +307,7 @@ struct Model {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn literal(latency: Option<f64>) -> String {
@@ -448,7 +445,7 @@ fn assert_views_match_the_frame(db: &TestDb, model: &Model, kind: FrameKind, ste
 		let whole =
 			keyed(&db.query(&format!("FROM app::t | aggregate {{ {} }} by {{ g }}", view.calls())), &names);
 		assert_ne!(expected, whole, "{step}: the frame must have dropped rows, or eviction goes untested");
-		let got = await_value(expected.clone(), TIMEOUT, || {
+		let got = db.await_value(expected.clone(), TIMEOUT, || {
 			keyed(&db.query(&format!("FROM app::{}", view.name)), &names)
 		});
 		assert_eq!(got, expected, "{step}: app::{} must equal {batch}", view.name);

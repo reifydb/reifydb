@@ -16,7 +16,7 @@ const CLIENT_SECRET: &str = "test-client-secret";
 fn a_promotion_onto_a_taken_name_fails_and_leaves_the_guest_intact() {
 	// A half-applied rename would leave a guest that is neither its old self nor the new account.
 	let db = TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)));
 	db.admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: forever }");
 	db.admin("CREATE AUTHENTICATION METHOD github WITH { ttl: forever, promote_guest: true, client_id: 'id', redirect_uri: 'http://app/cb' }");

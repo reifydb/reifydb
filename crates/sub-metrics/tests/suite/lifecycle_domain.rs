@@ -14,7 +14,7 @@ use reifydb_value::value::duration::Duration;
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 fn db_with_refresh() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| {
+	TestDb::builder().running_clock().memory(|builder| {
 		// The default cadence is 10s. A short one keeps the assertions well inside TIMEOUT.
 		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	})
@@ -55,7 +55,7 @@ fn lifecycle_current_populates_without_per_domain_opt_in() {
 	// Sampling is always on: the old none-is-off contract let a domain go silently unsampled,
 	// which is the failure the sampler redesign removed. Only the cadence is configured here,
 	// to keep the poll inside TIMEOUT; there is no per-domain switch left to miss.
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	});
 

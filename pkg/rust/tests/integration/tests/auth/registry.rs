@@ -59,7 +59,7 @@ fn engine_and_auth_service_share_one_provider_registry() {
 	// Credential creation reads the engine registry, login reads the auth service one.
 	// A provider present in only one of them is half-installed, so both halves must
 	// resolve providers from the very same registry instance.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 
 	let engine_registry = db.engine().services().auth_registry.clone();
 	let service_registry = db.auth_service().auth_registry().clone();
@@ -74,7 +74,7 @@ fn engine_and_auth_service_share_one_provider_registry() {
 fn a_registered_provider_serves_both_credential_creation_and_login() {
 	// One registration must reach both halves of the credential life.
 	// Creating the credential proves the engine half, logging in proves the service half.
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_auth_provider(PinProvider));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_auth_provider(PinProvider));
 
 	db.admin("CREATE USER bob");
 	db.admin("CREATE AUTHENTICATION METHOD pin WITH { ttl: forever }");

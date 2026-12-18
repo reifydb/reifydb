@@ -7,7 +7,7 @@ use reifydb_value::value::duration::Duration;
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
 	db.admin("CREATE TABLE app::u { c: int32, e: int32 }");

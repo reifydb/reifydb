@@ -13,7 +13,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 #[test]
 fn instruments_current_serves_every_registered_reporter() {
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_profiler(|c| c)
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
 	});

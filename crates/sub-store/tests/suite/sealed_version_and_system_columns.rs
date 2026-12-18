@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::common::CommitVersion;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
@@ -50,7 +50,7 @@ fn series_block_records_sealed_at_commit_version() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -69,7 +69,7 @@ fn series_block_records_sealed_at_commit_version() {
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 	let block_store = storage.block_store().clone();
 
-	poll_until(
+	db.poll_until(
 		|| {
 			if !series_blocks(&db, &block_store, "s").is_empty() {
 				Some(())
@@ -106,7 +106,7 @@ fn series_block_system_columns_match_row_metadata() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -122,11 +122,12 @@ fn series_block_system_columns_match_row_metadata() {
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 	let block_store = storage.block_store().clone();
 
-	let data = poll_until(
-		|| series_blocks(&db, &block_store, "s").into_iter().find(|b| !b.is_empty()),
-		Duration::from_seconds(5).unwrap().to_std(),
-	)
-	.expect("series block did not materialize within 5 seconds");
+	let data = db
+		.poll_until(
+			|| series_blocks(&db, &block_store, "s").into_iter().find(|b| !b.is_empty()),
+			Duration::from_seconds(5).unwrap().to_std(),
+		)
+		.expect("series block did not materialize within 5 seconds");
 
 	let layout = data.layout().expect("block layout");
 	let mut reader = BlockReader::new(Arc::clone(&data), 100, block_store.session().clone());

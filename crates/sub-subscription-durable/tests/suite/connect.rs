@@ -23,14 +23,14 @@ fn a_revoked_policy_closes_before_the_next_batch() {
 	let consuming = h.try_consume(connection, alice, FEED, "w1", options(1, LONG_LEASE), delivery.clone()).unwrap();
 
 	h.insert(&[1]);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	h.accept(connection, consuming.consumer, &first.tokens);
 	settle_for(Duration::from_milliseconds_const(200));
 
 	h.db.admin("drop durable subscription policy feed_connect");
 	h.insert(&[2]);
 
-	let reason = delivery.await_closed(TIMEOUT);
+	let reason = delivery.await_closed(&h.db, TIMEOUT);
 	assert_eq!(reason.code, "DSUBS_008");
 	assert_eq!(reason.cause.as_ref().map(|cause| cause.code.as_str()), Some("POLICY_002"));
 	assert_eq!(delivery.batches().len(), 1, "row 2 must not reach an identity that may no longer connect");
@@ -69,7 +69,7 @@ fn a_connect_policy_admits_a_plain_identity() {
 	h.try_consume(h.connection(), alice, FEED, "w1", options(1, LONG_LEASE), delivery.clone()).unwrap();
 	h.insert(&[1]);
 
-	assert_eq!(delivery.await_batches(1, TIMEOUT)[0].ids, [1]);
+	assert_eq!(delivery.await_batches(&h.db, 1, TIMEOUT)[0].ids, [1]);
 	assert_eq!(h.consumers.consumer_stats()[0].identity, alice);
 }
 
@@ -104,7 +104,11 @@ fn the_seventeenth_consumer_is_refused() {
 
 	h.insert(&[1]);
 	for (_, delivery) in &live {
-		assert_eq!(delivery.await_batches(1, TIMEOUT)[0].ids, [1], "the 16 live consumers keep delivering");
+		assert_eq!(
+			delivery.await_batches(&h.db, 1, TIMEOUT)[0].ids,
+			[1],
+			"the 16 live consumers keep delivering"
+		);
 	}
 
 	let (again, _) = h.consume(connection, FEED, 1, LONG_LEASE);
@@ -182,7 +186,7 @@ fn a_consume_without_options_uses_the_configured_defaults() {
 		.try_consume(connection, IdentityId::root(), FEED, "w1", ConsumeOptions::default(), delivery.clone())
 		.unwrap();
 
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	assert_eq!(first.ids.len(), 100);
 	let lease = first.deadlines[0].saturating_duration_since(before);
 	assert!(

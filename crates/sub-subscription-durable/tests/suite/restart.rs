@@ -15,7 +15,7 @@ const LEASE: Duration = Duration::from_seconds_const(3);
 
 fn boot(config: SqliteConfig) -> Harness {
 	// Both boots must use the same file, otherwise the second one starts empty and proves nothing.
-	let db = TestDb::builder().real_clock().lifecycle_auto().sqlite(config, |builder| {
+	let db = TestDb::builder().running_clock().lifecycle_auto().sqlite(config, |builder| {
 		builder.with_config(
 			ConfigKey::QueueLeaseTimeoutInterval,
 			Value::Duration(Duration::from_milliseconds_const(50)),
@@ -50,7 +50,7 @@ fn a_restart_delivers_every_record_that_was_not_accepted_and_no_accepted_one() {
 
 		let connection = h.connection();
 		let (consumer, delivery) = h.consume(connection, FEED, 3, LEASE);
-		let first = delivery.await_batches(1, TIMEOUT).remove(0);
+		let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 		assert_eq!(first.ids, [1, 2, 3], "row 4 must still wait in the queue at the restart");
 
 		let stale = h.accept(connection, consumer, &first.tokens[..1]);
@@ -71,7 +71,7 @@ fn a_restart_delivers_every_record_that_was_not_accepted_and_no_accepted_one() {
 	let mut batches = 0;
 	while delivered.len() < 3 {
 		batches += 1;
-		let batch = delivery.await_batches(batches, TIMEOUT).remove(batches - 1);
+		let batch = delivery.await_batches(&h.db, batches, TIMEOUT).remove(batches - 1);
 		for (index, id) in batch.ids.iter().enumerate() {
 			let again = delivered.insert(*id, (batch.items[index], batch.attempts[index]));
 			assert_eq!(again, None, "row {id} must be delivered once, it is accepted right away");

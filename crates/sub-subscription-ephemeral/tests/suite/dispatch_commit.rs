@@ -123,7 +123,7 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		info: RoutineInfo::new("latch::pass"),
 		latch: latch.clone(),
 	});
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_routines(move |routines| routines.register_function(function))
 			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(1))
 	});

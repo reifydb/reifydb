@@ -46,7 +46,7 @@ fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	// A view's operators and a subscription's both number from 1, so an unsubscribe that drops state by operator id
 	// alone resets the view's limit.
 	let timeout = Duration::from_seconds_const(10);
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	db.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t TAKE 2 MAP { id } }");

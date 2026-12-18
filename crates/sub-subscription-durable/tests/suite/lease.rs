@@ -13,13 +13,13 @@ fn a_disconnect_returns_the_items_after_the_lease() {
 	h.insert(&[1, 2]);
 	let connection = h.connection();
 	let (_, delivery) = h.consume(connection, FEED, 2, SHORT_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	h.consumers.close_connection(connection);
 	assert_eq!(h.live_consumers(), 0);
 
 	let (_, again) = h.consume(h.connection(), FEED, 2, SHORT_LEASE);
-	let redelivered = again.await_batches(1, TIMEOUT).remove(0);
+	let redelivered = again.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	assert_eq!(redelivered.items, first.items);
 	assert_eq!(redelivered.attempts, [2, 2]);
 	assert!(delivery.closes().is_empty(), "a disconnected consumer gets no close push");
@@ -34,7 +34,7 @@ fn an_extended_item_is_not_redelivered() {
 	h.insert(&[1]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, SHORT_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
 	let stale = h.extend(connection, consumer, &first.tokens, Duration::from_seconds_const(5)).unwrap();
 	assert!(stale.is_empty(), "{stale:?}");
@@ -55,7 +55,7 @@ fn the_lease_timer_follows_an_extend() {
 	h.insert(&[1, 2]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, SHORT_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	assert_eq!(first.ids, [1]);
 
 	h.extend(connection, consumer, &first.tokens, Duration::from_seconds_const(3)).unwrap();
@@ -63,7 +63,7 @@ fn the_lease_timer_follows_an_extend() {
 	assert_eq!(delivery.batches().len(), 1, "row 2 must wait while the extended lease of row 1 is unsettled");
 
 	h.accept(connection, consumer, &first.tokens);
-	let second = delivery.await_batches(2, TIMEOUT).remove(1);
+	let second = delivery.await_batches(&h.db, 2, TIMEOUT).remove(1);
 	assert_eq!(second.ids, [2]);
 }
 
@@ -75,9 +75,9 @@ fn a_late_ack_for_the_previous_batch_is_answered_not_refused() {
 	h.insert(&[1, 2]);
 	let connection = h.connection();
 	let (consumer, delivery) = h.consume(connection, FEED, 1, SHORT_LEASE);
-	let first = delivery.await_batches(1, TIMEOUT).remove(0);
+	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 
-	let second = delivery.await_batches(2, TIMEOUT).remove(1);
+	let second = delivery.await_batches(&h.db, 2, TIMEOUT).remove(1);
 	assert_ne!(second.tokens, first.tokens, "the next batch is out before the late ack");
 
 	let stale = h

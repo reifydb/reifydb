@@ -8,7 +8,7 @@
 use reifydb::{WithSubsystem, testing::db::TestDb};
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::orders { id: int32, total: int64 }");
 	db.admin(

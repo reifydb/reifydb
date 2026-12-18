@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
@@ -80,7 +80,7 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		};
 		let store = ColumnStore::host(column_dir.path().to_path_buf()).expect("open column dir");
 		let mut db = TestDb::builder()
-			.real_clock()
+			.running_clock()
 			.memory(|builder| builder.with_storage_config(storage_config).with_column_store(store));
 
 		db.admin("CREATE NAMESPACE test");
@@ -92,11 +92,12 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 		let block_store = storage.block_store().clone();
 
-		let (block, data) = poll_until(
-			|| series_blocks(&db, &block_store, "s").into_iter().find(|(_, b)| b.len() == ROWS),
-			Duration::from_seconds(5).unwrap().to_std(),
-		)
-		.expect("a 3-row block did not materialize within 5 seconds");
+		let (block, data) = db
+			.poll_until(
+				|| series_blocks(&db, &block_store, "s").into_iter().find(|(_, b)| b.len() == ROWS),
+				Duration::from_seconds(5).unwrap().to_std(),
+			)
+			.expect("a 3-row block did not materialize within 5 seconds");
 
 		let compressed = assert_encodings(&data, "after compression");
 

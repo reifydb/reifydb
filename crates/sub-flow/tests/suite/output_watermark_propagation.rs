@@ -5,14 +5,14 @@
 
 use reifydb::{
 	SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb, poll_until},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 /// One commit plus a barrier on the flow consumer watermark. An output watermark crosses exactly one hop per
@@ -196,7 +196,7 @@ fn a_output_watermark_converges_down_a_two_hop_chain() {
 }
 
 fn open(path: &TempDbPath, flow: bool) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		if flow {
 			builder.with_flow(|f| f)
 		} else {
@@ -211,7 +211,7 @@ fn fused_two_view_chain(path: &TempDbPath) -> TestDb {
 	let mut db = open(path, false);
 	window_behind_a_two_view_chain(&db);
 	let head = db.engine().current_version().expect("the current version after the last create");
-	poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
+	db.poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
 		.expect("the commit log of the last create was never written before the stop");
 	db.stop();
 	open(path, true)

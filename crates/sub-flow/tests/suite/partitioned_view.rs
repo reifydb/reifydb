@@ -14,7 +14,7 @@ use reifydb_value::{
 };
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|c| c))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c))
 }
 
 fn err_code(db: &TestDb, rql: &str) -> String {

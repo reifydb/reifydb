@@ -3,7 +3,7 @@
 
 use reifydb::{
 	SqliteConfig, WalMode, WithSubsystem,
-	testing::db::{TempDbPath, TestDb, await_value, poll_until},
+	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
@@ -45,7 +45,7 @@ const CHAIN: [&str; 3] = [
 ];
 
 fn open(path: &TempDbPath, flow: bool) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		let builder = builder.with_wal(|wal| wal.mode(WalMode::default()));
 		if flow {
 			builder.with_flow(|f| f)
@@ -62,7 +62,7 @@ fn settle(db: &TestDb) {
 fn stop_without_flow(db: &mut TestDb) {
 	// A stop right after a write must not race that write's own release into the commit queue.
 	let head = db.engine().current_version().expect("the current version after the last write");
-	poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
+	db.poll_until(|| (db.engine().commit_released() >= head).then_some(()), TIMEOUT)
 		.expect("the last write was never released before the stop");
 	db.stop();
 }
@@ -120,7 +120,7 @@ fn groups(frames: &[Frame]) -> Vec<(i32, i64, i32)> {
 }
 
 fn await_groups(db: &TestDb, view: &str, want: &[(i32, i64, i32)], step: &str) {
-	let got = await_value(want.to_vec(), TIMEOUT, || groups(&db.query(&format!("FROM {view}"))));
+	let got = db.await_value(want.to_vec(), TIMEOUT, || groups(&db.query(&format!("FROM {view}"))));
 	assert_eq!(got, want, "{view} is wrong {step}");
 }
 
@@ -189,7 +189,7 @@ fn units(db: &TestDb) -> Vec<(u64, u64)> {
 }
 
 fn await_units(db: &TestDb, member: u64, head: u64) -> Vec<(u64, u64)> {
-	poll_until(
+	db.poll_until(
 		|| {
 			let units = units(db);
 			units.contains(&(member, head)).then_some(units)
@@ -313,7 +313,7 @@ impl UnmanagedOperator for SymIds {
 }
 
 fn open_with_sym_ids(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_wal(|wal| wal.mode(WalMode::default()))
 			.with_flow(|f| f.register_unmanaged_operator::<SymIds>())
 	})
@@ -420,7 +420,7 @@ fn dropping_a_fused_member_leaves_its_siblings_running() {
 	db.admin("DROP VIEW fu::c");
 	let mut want = vec![(a, a), (b, a)];
 	want.sort_unstable();
-	let got = await_value(want.clone(), TIMEOUT, || units(&db));
+	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
 	assert_eq!(got, want, "the re-formed unit must list a and b under a, and no longer c");
 
 	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
@@ -440,9 +440,9 @@ fn dropping_every_member_of_a_unit_leaves_its_head_running_alone() {
 	db.admin("DROP VIEW fu::c");
 	let a = ids(&db, &["a"])[0];
 	let b = ids(&db, &["b"])[0];
-	await_value(vec![(a, a), (b, a)], TIMEOUT, || units(&db));
+	db.await_value(vec![(a, a), (b, a)], TIMEOUT, || units(&db));
 	db.admin("DROP VIEW fu::b");
-	let got = await_value(Vec::new(), TIMEOUT, || units(&db));
+	let got = db.await_value(Vec::new(), TIMEOUT, || units(&db));
 	assert_eq!(got, Vec::new(), "a lone head is no unit, so the table must list nothing");
 
 	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
@@ -463,7 +463,7 @@ fn a_view_created_at_runtime_joins_its_parents_unit() {
 	settle(&db);
 	await_groups(&db, "fu::d", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
 	let want = under(&db, "a", &["a", "b", "c", "d"]);
-	let got = await_value(want.clone(), TIMEOUT, || units(&db));
+	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
 	assert_eq!(got, want, "d must join a's unit without a restart");
 
 	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
@@ -500,7 +500,7 @@ fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_
 	}
 	let mut db = open(&path, true);
 	let want = under(&db, "a", &["a", "b"]);
-	let got = await_value(want.clone(), TIMEOUT, || units(&db));
+	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
 	assert_eq!(got, want, "b now has two readers, so only a and b may fuse at the next start");
 	settle(&db);
 	db.command("INSERT fu::src [{ id: 5, g: 1, v: 30 }]");
@@ -521,7 +521,7 @@ fn a_quiet_fused_member_follows_its_head_past_writes_the_unit_does_not_read() {
 		db.command(&format!("INSERT fu::other [{{ id: {id} }}]"));
 	}
 	let written = db.engine().current_version().expect("the current version after the unrelated writes");
-	poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
+	db.poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
 		.expect("the quiet head never saved a position past the unrelated writes");
 	for member in ["b", "c"] {
 		let at = checkpoint(&db, member);
@@ -622,7 +622,7 @@ fn dictionary_columns_reach_a_fused_child_as_they_reach_an_unfused_child() {
 		db.command(rql);
 		settle(&db);
 		let want: Vec<(i32, String)> = want.into_iter().map(|(id, sym)| (id, sym.to_string())).collect();
-		assert_eq!(await_value(want.clone(), TIMEOUT, syms), want, "fu::b after: {rql}");
+		assert_eq!(db.await_value(want.clone(), TIMEOUT, syms), want, "fu::b after: {rql}");
 	}
 	let (a, b) = (view_object(&db, "a"), view_object(&db, "b"));
 	assert_eq!(commits(&db, a), commits(&db, b), "precondition: fu::b must run fused with fu::a");

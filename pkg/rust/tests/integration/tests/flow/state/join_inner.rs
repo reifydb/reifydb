@@ -26,7 +26,7 @@ const RIGHT_ONLY: &str = "with { forget: { right: 1s } }";
 const LEFT_SHORT_RIGHT_LONG: &str = "with { forget: { left: 1s, right: 30s } }";
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 fn inner_join(db: &TestDb, with_clause: &str) {

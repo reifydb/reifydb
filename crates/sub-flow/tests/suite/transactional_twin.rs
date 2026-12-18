@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_value::value::{Value, duration::Duration};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
@@ -12,7 +9,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const COLUMNS: &str = "id: int32, sym: utf8, v: int32";
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE tw");
 	db.admin("CREATE DICTIONARY tw::syms FOR utf8 AS uint32");
 	db.admin("CREATE TABLE tw::src { id: int32, sym: utf8, v: int32 }");
@@ -58,7 +55,7 @@ fn check_twins(db: &TestDb, statements: &[String], transactional: &str, deferred
 		db.command(rql);
 		assert!(db.await_all_flows(TIMEOUT), "deferred flows did not catch up after: {rql}");
 		let want = rows(db, transactional);
-		let got = await_value(want.clone(), TIMEOUT, || rows(db, deferred));
+		let got = db.await_value(want.clone(), TIMEOUT, || rows(db, deferred));
 		assert_eq!(got, want, "{deferred} diverged from {transactional} after: {rql}");
 	}
 }

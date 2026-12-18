@@ -5,10 +5,7 @@
 
 use std::thread::sleep;
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_test_harness::assert::{assert_same_timed_rows, timed_rows};
 use reifydb_value::value::duration::Duration;
 
@@ -24,7 +21,7 @@ const ORDERING_CORPUS: [(i32, i32, i32, &str); 4] = [
 ];
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
 }
 
 /// Two tables feeding one tumbling window through APPEND, so the flow watermark is a real
@@ -530,7 +527,7 @@ fn a_tumbling_window_emptied_by_retraction_frees_its_accumulator_once_it_seals()
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the window's accumulator must be visible"
 	);
@@ -541,7 +538,7 @@ fn a_tumbling_window_emptied_by_retraction_frees_its_accumulator_once_it_seals()
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		0,
 		"the emptied window sealed, so its accumulator must be forgotten"
 	);
@@ -555,7 +552,7 @@ fn a_tumbling_window_keeps_no_group_meta() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the window's accumulator must be visible"
 	);
@@ -576,7 +573,7 @@ fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the session's accumulator must be visible"
 	);
@@ -587,7 +584,7 @@ fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		0,
 		"the emptied session sealed, so its accumulator must be forgotten"
 	);
@@ -608,7 +605,7 @@ fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the session's accumulator must be visible"
 	);
@@ -617,7 +614,7 @@ fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		0,
 		"the zero gap session sealed, so its accumulator must be forgotten"
 	);
@@ -638,7 +635,7 @@ fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the session's accumulator must be visible"
 	);
@@ -648,7 +645,7 @@ fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "SESSION")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "SESSION")),
 		0,
 		"every session of the group sealed, so its tracker must be dropped"
 	);
@@ -669,7 +666,7 @@ fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T10:00:10Z" }]"#);
 	assert_eq!(
-		await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
+		db.await_value(1, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
 		1,
 		"the session's accumulator must be visible"
 	);
@@ -679,7 +676,7 @@ fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
 
 	assert_eq!(
-		await_value(0, TIMEOUT, || keyspace_keys(&db, "ROW_INDEX")),
+		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ROW_INDEX")),
 		0,
 		"the row's session sealed, so its index entry must be dropped"
 	);

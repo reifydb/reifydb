@@ -13,7 +13,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 #[test]
 fn epoch_current_reports_the_durable_sample_count_over_the_event_bus() {
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::EpochBucketInterval, Value::duration_seconds(1))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	});
@@ -35,7 +35,7 @@ fn epoch_current_reports_the_durable_sample_count_over_the_event_bus() {
 fn epoch_current_reports_coverage_the_epoch_can_actually_resolve() {
 	// guaranteed_coverage is how far back the map promises to resolve. It is read live from the epoch rather
 	// than arriving over the bus, so it needs its own assertion.
-	let db = TestDb::builder().real_clock().memory(|builder| {
+	let db = TestDb::builder().running_clock().memory(|builder| {
 		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 	});
 

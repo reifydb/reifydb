@@ -139,7 +139,9 @@ impl UnmanagedOperator for Alarm {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>()))
+	TestDb::builder()
+		.running_clock()
+		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>()))
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -355,7 +357,7 @@ impl UnmanagedOperator for Snooze {
 
 fn setup_snooze() -> TestDb {
 	TestDb::builder()
-		.real_clock()
+		.running_clock()
 		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Snooze>()))
 }
 
@@ -419,7 +421,7 @@ fn a_guest_disarm_must_match_the_exact_instant_it_armed() {
 }
 
 fn open_with_alarm(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite(SqliteConfig::new(path), |builder| {
+	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
 		builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
 	})
 }

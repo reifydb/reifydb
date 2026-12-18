@@ -3,10 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::{
-	Frame,
-	testing::db::{TestDb, poll_until},
-};
+use reifydb::{Frame, testing::db::TestDb};
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing_flow::rows::row_values;
@@ -38,7 +35,7 @@ fn series_blocks(db: &TestDb, name: &str) -> Vec<ColumnBlock> {
 }
 
 fn await_sealed_rows(db: &TestDb, name: &str, want: u64) -> Vec<ColumnBlock> {
-	poll_until(
+	db.poll_until(
 		|| {
 			db.progress().store().expect("materialization registers a store trigger").run();
 			let blocks = series_blocks(db, name);
@@ -77,7 +74,7 @@ fn an_inverted_series_key_range_answers_no_rows() {
 #[test]
 fn a_never_written_series_reads_as_empty() {
 	// A never-written series must still answer one empty frame carrying its headers and #rownum.
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 

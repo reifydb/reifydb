@@ -74,11 +74,11 @@ fn configured<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
 }
 
 pub fn memory() -> TestDb {
-	TestDb::builder().real_clock().memory(configured)
+	TestDb::builder().running_clock().memory(configured)
 }
 
 pub fn sqlite_at(path: &TempDbPath) -> TestDb {
-	TestDb::builder().real_clock().sqlite_at(path, configured)
+	TestDb::builder().running_clock().sqlite_at(path, configured)
 }
 
 pub fn create_input(db: &TestDb) {

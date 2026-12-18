@@ -71,7 +71,7 @@ pub struct TestEngine {
 	engine: StandardEngine,
 	mock_clock: MockClock,
 	queue_seed: (CommitVersion, Lsn),
-	_runtime: Runtime,
+	runtime: Runtime,
 	_operator_guard: SqliteTempPathGuard,
 }
 
@@ -189,6 +189,10 @@ impl TestEngine {
 		self.mock_clock.clone()
 	}
 
+	pub fn actor_system(&self) -> ActorSystem {
+		self.runtime.actor_system()
+	}
+
 	pub fn commit_entries(&self) -> Vec<Arc<CommitEntry>> {
 		let released = self.await_released();
 		let queue = self.engine.ioc().resolve::<CommitQueue>().expect("commit_entries needs with_commit_queue");
@@ -300,7 +304,7 @@ pub fn create_test_admin_transaction() -> TestAdminTransaction {
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
-	let actor_system = ActorSystem::testing(Clock::Real);
+	let actor_system = ActorSystem::testing(harness_actor_clock());
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
@@ -349,7 +353,7 @@ pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, Event
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
-	let actor_system = ActorSystem::testing(Clock::Real);
+	let actor_system = ActorSystem::testing(harness_actor_clock());
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
@@ -380,7 +384,7 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
-	let actor_system = ActorSystem::testing(Clock::Real);
+	let actor_system = ActorSystem::testing(harness_actor_clock());
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
@@ -470,4 +474,14 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 		txn: result,
 		_scope: ScopeShutdown(actor_system),
 	}
+}
+
+#[cfg(not(reifydb_dst))]
+fn harness_actor_clock() -> Clock {
+	Clock::Real
+}
+
+#[cfg(reifydb_dst)]
+fn harness_actor_clock() -> Clock {
+	Clock::Mock(MockClock::from_millis(1000))
 }

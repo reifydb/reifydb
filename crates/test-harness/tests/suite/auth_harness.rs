@@ -11,7 +11,7 @@ use reifydb_test_harness::{
 
 #[test]
 fn password_identity_authenticates_through_the_service() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("CREATE AUTHENTICATION METHOD password WITH { ttl: forever }");
 
 	// Provisioning and authentication go through separate paths, so only driving both proves
@@ -36,7 +36,7 @@ fn password_identity_authenticates_through_the_service() {
 
 #[test]
 fn wrong_password_fails_closed() {
-	let db = TestDb::builder().real_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory(|builder| builder);
 	db.admin("CREATE AUTHENTICATION METHOD password WITH { ttl: forever }");
 	identity("alice").password("secret").create(&db);
 

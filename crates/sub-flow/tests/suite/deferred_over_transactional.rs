@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	WithSubsystem,
-	testing::db::{TestDb, await_value},
-};
+use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
 use reifydb_value::{
 	params::Params,
@@ -14,7 +11,7 @@ use reifydb_value::{
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | filter { v > 10 } }");
@@ -33,7 +30,7 @@ fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
 }
 
 fn await_pairs(db: &TestDb, rql: &str, want: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
-	await_value(want, TIMEOUT, || pairs(&db.query(rql)))
+	db.await_value(want, TIMEOUT, || pairs(&db.query(rql)))
 }
 
 fn run_in_txn(db: &TestDb, statements: &[&str], commit: bool) {
@@ -100,7 +97,7 @@ fn a_deferred_view_reads_the_end_of_a_two_hop_transactional_chain() {
 #[test]
 fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 	// commit log carries t's stored dictionary ids, so d must resolve them back to text, never show the ids.
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint32");
 	db.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
@@ -125,14 +122,14 @@ fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 	] {
 		db.command(rql);
 		let want: Vec<String> = want.into_iter().map(String::from).collect();
-		assert_eq!(await_value(want.clone(), TIMEOUT, syms), want, "d after: {rql}");
+		assert_eq!(db.await_value(want.clone(), TIMEOUT, syms), want, "d after: {rql}");
 	}
 }
 
 #[test]
 fn a_sort_value_change_upstream_reaches_the_deferred_reader_as_one_row() {
 	// The sort value moves t's key; d must replace the row, not keep the old one or lose it.
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | sort { v } }");
@@ -167,6 +164,6 @@ fn a_deferred_aggregate_over_a_transactional_view_counts_right() {
 		("UPDATE ns::src { v: 5 } FILTER { id == 3 }", vec![(60, 1)]),
 	] {
 		db.command(rql);
-		assert_eq!(await_value(want.clone(), TIMEOUT, counts), want, "n after: {rql}");
+		assert_eq!(db.await_value(want.clone(), TIMEOUT, counts), want, "n after: {rql}");
 	}
 }
