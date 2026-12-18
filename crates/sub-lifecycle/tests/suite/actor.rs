@@ -9,7 +9,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+use reifydb_core::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 use reifydb_runtime::{
 	actor::{testing::TestHarness, traits::Directive},
 	sync::{mutex::Mutex, waiter::WaiterHandle},
@@ -40,6 +44,10 @@ impl ScriptedTask {
 impl LifecycleTask for ScriptedTask {
 	fn name(&self) -> &'static str {
 		self.name
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

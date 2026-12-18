@@ -52,7 +52,7 @@ fn delete_config(buffer: &CommitStore, key: ConfigKey, version: CommitVersion) {
 
 #[test]
 fn returns_defaults_when_no_tiers_configured() {
-	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsCoordination, ConfigKey::ThreadsTask];
+	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsSignal, ConfigKey::ThreadsTask];
 	let out = read_configs(&system_ctx(), None, None, &keys).unwrap();
 	for key in keys {
 		assert_eq!(out[&key], key.value_default(), "{key} must fall back to its own default");
@@ -62,7 +62,7 @@ fn returns_defaults_when_no_tiers_configured() {
 #[test]
 fn returns_defaults_when_buffer_is_empty() {
 	let buffer = CommitStore::new();
-	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsCoordination, ConfigKey::ThreadsTask];
+	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsSignal, ConfigKey::ThreadsTask];
 	let out = read_configs(&system_ctx(), Some(&buffer), None, &keys).unwrap();
 	for key in keys {
 		assert_eq!(out[&key], key.value_default(), "{key} must fall back to its own default");
@@ -88,13 +88,13 @@ fn reads_persisted_value_from_buffer() {
 #[test]
 fn latest_version_wins() {
 	let buffer = CommitStore::new();
-	write_config(&buffer, ConfigKey::ThreadsCoordination, Value::Uint16(4), CommitVersion(1));
-	write_config(&buffer, ConfigKey::ThreadsCoordination, Value::Uint16(16), CommitVersion(5));
-	write_config(&buffer, ConfigKey::ThreadsCoordination, Value::Uint16(8), CommitVersion(3));
+	write_config(&buffer, ConfigKey::ThreadsSignal, Value::Uint16(4), CommitVersion(1));
+	write_config(&buffer, ConfigKey::ThreadsSignal, Value::Uint16(16), CommitVersion(5));
+	write_config(&buffer, ConfigKey::ThreadsSignal, Value::Uint16(8), CommitVersion(3));
 
-	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsCoordination]).unwrap();
+	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsSignal]).unwrap();
 
-	assert_eq!(out[&ConfigKey::ThreadsCoordination], Value::Uint16(16));
+	assert_eq!(out[&ConfigKey::ThreadsSignal], Value::Uint16(16));
 }
 
 #[test]
@@ -142,13 +142,13 @@ fn shape_stays_in_sync_with_set_config_path() {
 	let mut row = config::allocate();
 	config::set_value(&mut row, &Value::any(Value::Uint16(5)));
 
-	let key_bytes = ConfigStorageKey::for_key(ConfigKey::ThreadsCoordination);
+	let key_bytes = ConfigStorageKey::for_key(ConfigKey::ThreadsSignal);
 	let mut batches = HashMap::new();
 	batches.insert(EntryKind::Multi, vec![(key_bytes, Some(row.freeze_bytes().0))]);
 	buffer.set(CommitVersion(1), batches);
 
-	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsCoordination]).unwrap();
-	assert_eq!(out[&ConfigKey::ThreadsCoordination], Value::Uint16(5));
+	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsSignal]).unwrap();
+	assert_eq!(out[&ConfigKey::ThreadsSignal], Value::Uint16(5));
 }
 
 fn admin_of(multi: &MultiTransaction, single: &SingleTransaction, eventbus: &EventBus) -> AdminTransaction {

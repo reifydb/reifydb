@@ -127,7 +127,7 @@ impl SubsystemFactory for StorageSubsystemFactory {
 			self.config.series_merge_file_delay,
 		);
 		let ready = series_actor.ready();
-		let series = spawner.spawn_coordination("storage-materialize-series", series_actor);
+		let series = spawner.spawn_storage("storage-materialize-series", series_actor);
 		assert!(
 			ready.wait_timeout(START_TIMEOUT),
 			"the series materialization actor did not start within {START_TIMEOUT:?}"

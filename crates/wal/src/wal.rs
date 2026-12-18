@@ -276,7 +276,7 @@ impl<T: Body + Send + Sync + 'static, L: Append + Flush> Wal<T, L> {
 		match self.mode() {
 			WalMode::Async {
 				interval,
-			} => Some(spawner.spawn_coordination("wal-sync", SyncActor::new(self.clone(), interval))),
+			} => Some(spawner.spawn_wal("wal-sync", SyncActor::new(self.clone(), interval))),
 			WalMode::Sync | WalMode::CheckpointSync | WalMode::Off => None,
 		}
 	}

@@ -61,12 +61,7 @@ impl Default for Pools {
 
 impl Pools {
 	pub fn new(config: PoolConfig) -> Self {
-		let actors = ActorPool::new(
-			config.coordination_threads,
-			config.flow_threads,
-			config.subscription_threads,
-			config.maintenance_threads,
-		);
+		let actors = ActorPool::new(&config);
 		let task = TaskPool::new(config.task_threads, "task");
 		let compute = ComputePool::new(config.compute_threads, "compute");
 		let (tokio_handle, tokio) = Self::build_async_runtime(config.async_threads);

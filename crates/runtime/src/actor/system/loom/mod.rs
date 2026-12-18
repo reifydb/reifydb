@@ -68,7 +68,28 @@ impl ActorSystem {
 		&self.inner.clock
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message>
+	pub fn spawn_signal<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.park(actor)
+	}
+
+	pub fn spawn_wal<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.park(actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.park(actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,
 	{
@@ -115,11 +136,32 @@ impl ActorSpawner {
 		self.inner.upgrade().map(|inner| inner.cancel.clone())
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,
 	{
-		self.system().spawn_coordination(name, actor)
+		self.system().spawn_signal(name, actor)
+	}
+
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_wal(name, actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_storage(name, actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_relief(name, actor)
 	}
 
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>

@@ -181,7 +181,7 @@ impl TestEngineBuilder {
 			);
 			ioc_for_queue.register_service(FlowQueuePosition(commit_queue.position("flow")));
 			ioc_for_queue.register_service(commit_queue.clone());
-			ioc_for_queue.register_service(flow_wal(engine.multi().wal()));
+			ioc_for_queue.register_service(flow_wal(engine.multi().wal(), &spawner));
 			eventbus.register::<PostCommitEvent, _>(commit_queue);
 		}
 
@@ -203,7 +203,9 @@ fn make_test_runtime(mock_clock: &MockClock) -> Runtime {
 		..config
 	};
 	let pools = PoolConfig {
-		coordination_threads: 2,
+		signal_threads: 2,
+		storage_threads: 1,
+		relief_threads: 1,
 		flow_threads: 2,
 		subscription_threads: 2,
 		maintenance_threads: 1,

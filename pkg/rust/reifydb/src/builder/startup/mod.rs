@@ -20,7 +20,9 @@ use reifydb_value::{
 
 const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::ThreadsAsync,
-	ConfigKey::ThreadsCoordination,
+	ConfigKey::ThreadsSignal,
+	ConfigKey::ThreadsStorage,
+	ConfigKey::ThreadsRelief,
 	ConfigKey::ThreadsFlow,
 	ConfigKey::ThreadsSubscription,
 	ConfigKey::ThreadsTask,
@@ -108,7 +110,9 @@ pub(crate) fn resolve_startup_configs(
 	};
 
 	let pools = PoolConfig {
-		coordination_threads: threads(ConfigKey::ThreadsCoordination),
+		signal_threads: threads(ConfigKey::ThreadsSignal),
+		storage_threads: threads(ConfigKey::ThreadsStorage),
+		relief_threads: threads(ConfigKey::ThreadsRelief),
 		flow_threads: threads(ConfigKey::ThreadsFlow),
 		subscription_threads: threads(ConfigKey::ThreadsSubscription),
 		maintenance_threads: threads(ConfigKey::ThreadsMaintenance),

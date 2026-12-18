@@ -128,13 +128,21 @@ fn drains_the_registry_so_the_subsystem_is_the_sole_owner_of_every_task() {
 fn tasks_registered_by_other_crates_are_adopted_by_the_plane() {
 	// The registry lets other subsystems put work on this lane instead of spawning their own timer; ignoring
 	// pre-registered tasks sends every such crate back to running maintenance out-of-band.
-	use reifydb_core::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+	use reifydb_core::lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	};
 	use reifydb_value::value::duration::Duration;
 
 	struct ForeignTask;
 	impl LifecycleTask for ForeignTask {
 		fn name(&self) -> &'static str {
 			"foreign-class"
+		}
+
+		fn lane(&self) -> LifecycleLane {
+			LifecycleLane::Maintenance
 		}
 
 		fn interval(&self) -> Duration {

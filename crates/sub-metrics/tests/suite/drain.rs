@@ -55,7 +55,7 @@ fn executed_requests_drain_into_both_ringbuffers() {
 	let actor = MetricsFlushActor::new(Arc::clone(&accumulator))
 		.with_drain(engine.clone(), Clock::Real)
 		.with_flush_interval(Duration::from_milliseconds(10).unwrap());
-	let handle = spawner.spawn_coordination("metrics-flush", actor);
+	let handle = spawner.spawn_signal("metrics-flush", actor);
 	eventbus.register::<RequestExecutedEvent, _>(RequestMetricsEventListener::new(handle.actor_ref().clone()));
 
 	eventbus.emit(RequestExecutedEvent::new(

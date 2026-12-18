@@ -160,7 +160,7 @@ impl EventBus {
 			registrations: AtomicU64::new(0),
 			stopped: AtomicBool::new(false),
 		});
-		let handle = spawner.spawn_coordination(
+		let handle = spawner.spawn_signal(
 			"event-bus",
 			EventBusActor {
 				listeners: listeners.clone(),
@@ -234,6 +234,16 @@ impl EventBus {
 	where
 		E: Event,
 	{
+		if self.listeners.stopped.load(Ordering::SeqCst) {
+			let shutting_down = self.spawner.cancellation_token().is_none_or(|token| token.is_cancelled());
+			assert!(
+				shutting_down,
+				"the event bus is stopped while the system is running, so a {} raised inline reaches \
+				 no listener and its update is lost silently",
+				type_name::<E>()
+			);
+			return;
+		}
 		let list = {
 			let map = self.listeners.map.read();
 			map.get(&TypeId::of::<E>()).cloned()

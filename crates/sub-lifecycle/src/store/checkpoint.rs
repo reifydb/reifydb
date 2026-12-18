@@ -5,7 +5,11 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::store::WalCheckpoint,
-	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 };
 use reifydb_value::value::duration::Duration;
 
@@ -26,6 +30,10 @@ impl CommitLogCheckpointTask {
 impl LifecycleTask for CommitLogCheckpointTask {
 	fn name(&self) -> &'static str {
 		"commit-log-checkpoint"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Wal
 	}
 
 	fn interval(&self) -> Duration {

@@ -5,8 +5,19 @@ use reifydb_value::value::duration::Duration;
 
 use crate::lifecycle::{class::LifecycleClass, progress::Progress};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LifecycleLane {
+	Storage,
+
+	Wal,
+
+	Maintenance,
+}
+
 pub trait LifecycleTask: Send + 'static {
 	fn name(&self) -> &'static str;
+
+	fn lane(&self) -> LifecycleLane;
 
 	fn interval(&self) -> Duration;
 

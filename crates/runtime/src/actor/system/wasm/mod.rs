@@ -122,7 +122,7 @@ impl ActorSystem {
 		Ok(())
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
 		let actor_ref = create_actor_ref::<A::Message>();
 
 		let actor = Rc::new(actor);
@@ -228,20 +228,32 @@ impl ActorSystem {
 		}
 	}
 
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 }
 
@@ -293,8 +305,20 @@ impl ActorSpawner {
 		}
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.system().spawn_coordination(name, actor)
+	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.system().spawn_signal(name, actor)
+	}
+
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.system().spawn_wal(name, actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.system().spawn_storage(name, actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.system().spawn_relief(name, actor)
 	}
 
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {

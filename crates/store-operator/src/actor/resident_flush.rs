@@ -48,7 +48,7 @@ impl ResidentFlushActor {
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn spawn(spawner: &ActorSpawner, buffer: Resident, interval: Duration) -> ActorRef<FlushMessage> {
 		let actor = Self::new(buffer, interval);
-		spawner.spawn_maintenance("operator-persistent-flush", actor).actor_ref().clone()
+		spawner.spawn_storage("operator-persistent-flush", actor).actor_ref().clone()
 	}
 
 	fn drain(&self) {

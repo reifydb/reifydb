@@ -257,7 +257,7 @@ impl ActorSystem {
 		Ok(())
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message> {
+	pub fn spawn_signal<A: Actor>(&self, _name: &str, actor: A) -> ActorHandle<A::Message> {
 		let (actor_ref, queue) = create_dst_mailbox::<A::Message>();
 
 		if self.is_cancelled() {
@@ -306,20 +306,32 @@ impl ActorSystem {
 		}
 	}
 
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
+		self.spawn_signal(name, actor)
+	}
+
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 
 	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.spawn_coordination(name, actor)
+		self.spawn_signal(name, actor)
 	}
 }
 

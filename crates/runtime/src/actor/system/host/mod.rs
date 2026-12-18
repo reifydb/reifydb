@@ -208,12 +208,57 @@ impl ActorSystem {
 		&self.inner.clock
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,
 	{
-		let group = self.inner.pools.actor_pool().coordination();
-		pool::spawn_on_schedule(self, name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		let group = self.inner.pools.actor_pool().signal();
+		pool::spawn_on_schedule(
+			self,
+			"signal",
+			name,
+			actor,
+			Schedule::Pinned(group.assign()),
+			group.batch_size(),
+		)
+	}
+
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		let group = self.inner.pools.actor_pool().wal();
+		pool::spawn_on_schedule(self, "wal", name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		let group = self.inner.pools.actor_pool().storage();
+		pool::spawn_on_schedule(
+			self,
+			"storage",
+			name,
+			actor,
+			Schedule::Pinned(group.assign()),
+			group.batch_size(),
+		)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		let group = self.inner.pools.actor_pool().relief();
+		pool::spawn_on_schedule(
+			self,
+			"relief",
+			name,
+			actor,
+			Schedule::Pinned(group.assign()),
+			group.batch_size(),
+		)
 	}
 
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -221,7 +266,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().flow();
-		pool::spawn_on_schedule(self, name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		pool::spawn_on_schedule(self, "flow", name, actor, Schedule::Pinned(group.assign()), group.batch_size())
 	}
 
 	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -229,7 +274,14 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().subscription();
-		pool::spawn_on_schedule(self, name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		pool::spawn_on_schedule(
+			self,
+			"subscription",
+			name,
+			actor,
+			Schedule::Pinned(group.assign()),
+			group.batch_size(),
+		)
 	}
 
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -237,14 +289,28 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().maintenance();
-		pool::spawn_on_schedule(self, name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		pool::spawn_on_schedule(
+			self,
+			"maintenance",
+			name,
+			actor,
+			Schedule::Pinned(group.assign()),
+			group.batch_size(),
+		)
 	}
 
 	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,
 	{
-		pool::spawn_on_schedule(self, name, actor, self.inner.pools.task_injector(), EPHEMERAL_BATCH_SIZE)
+		pool::spawn_on_schedule(
+			self,
+			"ephemeral",
+			name,
+			actor,
+			self.inner.pools.task_injector(),
+			EPHEMERAL_BATCH_SIZE,
+		)
 	}
 }
 
@@ -296,11 +362,32 @@ impl ActorSpawner {
 		}
 	}
 
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,
 	{
-		self.system().spawn_coordination(name, actor)
+		self.system().spawn_signal(name, actor)
+	}
+
+	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_wal(name, actor)
+	}
+
+	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_storage(name, actor)
+	}
+
+	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
+	where
+		A::State: Send,
+	{
+		self.system().spawn_relief(name, actor)
 	}
 
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>

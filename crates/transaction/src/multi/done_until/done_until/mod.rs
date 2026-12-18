@@ -64,7 +64,7 @@ impl DoneUntil {
 		let advancer_name = format!("{task_name}-advancer");
 		let done_until = Self::new(task_name);
 		let actor = DoneUntilAdvancer::new(done_until.state.clone(), done_until.shared.clone());
-		let actor_ref = spawner.spawn_coordination(&advancer_name, actor).actor_ref().clone();
+		let actor_ref = spawner.spawn_signal(&advancer_name, actor).actor_ref().clone();
 		Self {
 			advancer: AdvancerHandle::Actor(actor_ref),
 			..done_until

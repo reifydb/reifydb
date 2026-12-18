@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TempDbPath;
+use reifydb::{ConfigKey, Value, testing::db::TempDbPath};
 
 use crate::storage::ttl::{
 	STRADDLE_TTL_SECS, age_past, age_past_ttl, assert_evictor_ran, await_evicted, await_survivor, flush_to_disk,
@@ -73,10 +73,10 @@ fn only_the_aged_rows_are_evicted_when_writes_straddle_the_ttl() {
 
 #[test]
 fn a_row_flushed_after_the_scan_passed_its_slot_is_still_evicted() {
-	// The scan cursor must not outlive a drained pass, or an entry flushed behind it is never evicted.
+	// The scan cursor must not outlive a drained pass; auto flush stays off since it races expire on its own lane.
 	let path = TempDbPath::new("ttl_table_late_flush");
 
-	let mut db = ttl_db(&path, []);
+	let mut db = ttl_db(&path, [(ConfigKey::MultiFlushInterval, Value::duration_seconds(3600))]);
 	db.admin("create namespace test");
 	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 1s } }");
 	db.command("insert test::t [{ n: 1 }]");

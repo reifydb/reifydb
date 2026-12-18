@@ -8,7 +8,11 @@ use std::sync::{
 
 use reifydb_core::{
 	common::CommitVersion,
-	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 };
 use reifydb_runtime::version_epoch::VersionEpoch;
 use reifydb_value::value::duration::Duration;
@@ -43,6 +47,10 @@ struct TwoClassTask {
 impl LifecycleTask for TwoClassTask {
 	fn name(&self) -> &'static str {
 		"two-class"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {
@@ -104,6 +112,10 @@ fn a_task_owning_no_class_records_nothing() {
 	impl LifecycleTask for Bystander {
 		fn name(&self) -> &'static str {
 			"bystander"
+		}
+
+		fn lane(&self) -> LifecycleLane {
+			LifecycleLane::Maintenance
 		}
 
 		fn interval(&self) -> Duration {

@@ -205,10 +205,19 @@ impl ConfigKey {
 				"Number of worker threads for the async runtime. Must be >= 1. \
 				 Read at boot before the runtime starts; changes require restart."
 			}
-			ConfigKey::ThreadsCoordination => {
-				"Number of worker threads for the coordination group (long-lived actors with \
-				 tiny high-frequency handlers and periodic background actors); pinned dispatch. \
+			ConfigKey::ThreadsSignal => {
+				"Number of worker threads for the signal group (tiny high-frequency handlers: the event \
+				 bus and the transaction watermark advancers); pinned dispatch with stealing. \
 				 Must be >= 1. Changes require restart."
+			}
+			ConfigKey::ThreadsStorage => {
+				"Number of worker threads for the storage group (persistent flush, series materialization, \
+				 commit merge and historical gc writers); pinned dispatch with stealing. \
+				 Must be >= 1. Changes require restart."
+			}
+			ConfigKey::ThreadsRelief => {
+				"Number of worker threads for the relief group (operator resident and range evictors); \
+				 pinned dispatch with stealing. Must be >= 1. Changes require restart."
 			}
 			ConfigKey::ThreadsFlow => {
 				"Number of worker threads for the flow group (long-lived heavy-handler actors: \
@@ -332,7 +341,9 @@ impl ConfigKey {
 			ConfigKey::FlowLookupTrackerEntries => true,
 			ConfigKey::FlowLookupCacheEntries => false,
 			ConfigKey::ThreadsAsync => true,
-			ConfigKey::ThreadsCoordination => true,
+			ConfigKey::ThreadsSignal => true,
+			ConfigKey::ThreadsStorage => true,
+			ConfigKey::ThreadsRelief => true,
 			ConfigKey::ThreadsFlow => true,
 			ConfigKey::ThreadsSubscription => true,
 			ConfigKey::ThreadsTask => true,
@@ -399,7 +410,9 @@ impl ConfigKey {
 			ConfigKey::FlowLookupTrackerEntries => &[ValueType::Uint64],
 			ConfigKey::FlowLookupCacheEntries => &[ValueType::Uint64],
 			ConfigKey::ThreadsAsync => &[ValueType::Uint16],
-			ConfigKey::ThreadsCoordination => &[ValueType::Uint16],
+			ConfigKey::ThreadsSignal => &[ValueType::Uint16],
+			ConfigKey::ThreadsStorage => &[ValueType::Uint16],
+			ConfigKey::ThreadsRelief => &[ValueType::Uint16],
 			ConfigKey::ThreadsFlow => &[ValueType::Uint16],
 			ConfigKey::ThreadsSubscription => &[ValueType::Uint16],
 			ConfigKey::ThreadsTask => &[ValueType::Uint16],
@@ -466,7 +479,9 @@ impl ConfigKey {
 			ConfigKey::FlowLookupTrackerEntries => false,
 			ConfigKey::FlowLookupCacheEntries => false,
 			ConfigKey::ThreadsAsync => false,
-			ConfigKey::ThreadsCoordination => false,
+			ConfigKey::ThreadsSignal => false,
+			ConfigKey::ThreadsStorage => false,
+			ConfigKey::ThreadsRelief => false,
 			ConfigKey::ThreadsFlow => false,
 			ConfigKey::ThreadsSubscription => false,
 			ConfigKey::ThreadsTask => false,

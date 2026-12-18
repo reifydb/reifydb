@@ -5,7 +5,11 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::config::{ConfigKey, GetConfig},
-	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_store_multi::flush::engine::FlushEngine;
@@ -43,6 +47,10 @@ impl PersistentFlushTask {
 impl LifecycleTask for PersistentFlushTask {
 	fn name(&self) -> &'static str {
 		"persistent-flush"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Storage
 	}
 
 	fn interval(&self) -> Duration {

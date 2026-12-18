@@ -4,7 +4,7 @@
 use reifydb_value::value::duration::Duration;
 
 use super::*;
-use crate::lifecycle::{class::LifecycleClass, progress::Progress};
+use crate::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleLane};
 
 struct CountingTask {
 	remaining: usize,
@@ -14,6 +14,10 @@ struct CountingTask {
 impl LifecycleTask for CountingTask {
 	fn name(&self) -> &'static str {
 		"counting"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

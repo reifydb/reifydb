@@ -390,7 +390,13 @@ impl MultiWriteTransaction {
 			commit: commit_version,
 			source: SourceVersion::from(commit_version),
 		};
-		self.engine.event_bus.emit(PostCommitEvent::new(deltas, version, lsn, at, CowVec::new(Vec::new())));
+		self.engine.event_bus.emit_inline(PostCommitEvent::new(
+			deltas,
+			version,
+			lsn,
+			at,
+			CowVec::new(Vec::new()),
+		));
 	}
 }
 

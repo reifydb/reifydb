@@ -9,7 +9,9 @@ fn test_config() -> RuntimeConfig {
 
 fn test_pools() -> PoolConfig {
 	PoolConfig {
-		coordination_threads: 2,
+		signal_threads: 2,
+		storage_threads: 1,
+		relief_threads: 1,
 		flow_threads: 2,
 		subscription_threads: 2,
 		maintenance_threads: 1,

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+use reifydb_core::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 use reifydb_value::value::duration::Duration;
 
 use crate::plane::LifecyclePlane;
@@ -23,6 +27,10 @@ impl<T: LifecycleTask> Measured<T> {
 impl<T: LifecycleTask> LifecycleTask for Measured<T> {
 	fn name(&self) -> &'static str {
 		self.inner.name()
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		self.inner.lane()
 	}
 
 	fn interval(&self) -> Duration {

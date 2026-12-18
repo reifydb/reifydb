@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_core::lifecycle::{progress::Progress, task::LifecycleTask};
+use reifydb_core::lifecycle::{
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -70,7 +73,11 @@ impl LifecycleActor {
 		name: &str,
 		task: Box<dyn LifecycleTask>,
 	) -> ActorHandle<LifecycleMessage> {
-		spawner.spawn_maintenance(name, Self::new(task))
+		match task.lane() {
+			LifecycleLane::Storage => spawner.spawn_storage(name, Self::new(task)),
+			LifecycleLane::Wal => spawner.spawn_wal(name, Self::new(task)),
+			LifecycleLane::Maintenance => spawner.spawn_maintenance(name, Self::new(task)),
+		}
 	}
 }
 

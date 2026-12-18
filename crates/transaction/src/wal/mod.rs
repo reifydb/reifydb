@@ -4,7 +4,7 @@
 use std::{
 	collections::VecDeque,
 	path::Path,
-	sync::{Arc, Weak},
+	sync::{Arc, Weak, atomic::AtomicU64},
 };
 
 use reifydb_codec::log::{LogOffset, record::HEADER_BYTES};
@@ -17,6 +17,7 @@ use reifydb_core::{
 	wal::WalRecord,
 };
 use reifydb_runtime::{
+	actor::{mailbox::ActorRef, system::ActorSpawner},
 	context::clock::Clock,
 	io::fs::{Fs, ReadDir, RemoveDir, SyncDir, memory::MemoryFs},
 };
@@ -427,22 +428,32 @@ struct WalFloorCheckpointer {
 	floor: LogFloor<WalRecord, CommitDevice>,
 }
 
-pub fn flow_wal(wal: &CommitWal) -> FlowWal {
+pub fn flow_wal(wal: &CommitWal, spawner: &ActorSpawner) -> FlowWal {
 	let log_floor = wal
 		.floor(FLOW_READER)
 		.unwrap_or_else(|err| panic!("commit log floor {FLOW_READER} could not be taken: {err}"));
 	FlowWal {
 		log: Arc::new(WalCommitLog::new(wal.clone(), FLOW_READER)),
-		floor: Arc::new(WalCommitFloor {
-			wal: wal.clone(),
-			floor: log_floor,
-		}),
+		floor: Arc::new(WalCommitFloor::spawn(wal.clone(), log_floor, spawner)),
 	}
 }
 
 struct WalCommitFloor {
+	target: Arc<FloorTarget>,
+	advancer: ActorRef<FloorKick>,
+	spawner: ActorSpawner,
+}
+
+struct FloorTarget {
 	wal: CommitWal,
 	floor: LogFloor<WalRecord, CommitDevice>,
+	requested: AtomicU64,
+}
+
+struct FloorKick;
+
+struct FloorAdvancer {
+	target: Arc<FloorTarget>,
 }
 
 pub struct WalCommitLog {

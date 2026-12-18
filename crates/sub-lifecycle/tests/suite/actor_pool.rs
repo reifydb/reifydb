@@ -10,7 +10,11 @@ use std::{
 	time::Duration as StdDuration,
 };
 
-use reifydb_core::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+use reifydb_core::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::clock::Clock,
@@ -28,6 +32,10 @@ struct Fast {
 impl LifecycleTask for Fast {
 	fn name(&self) -> &'static str {
 		"fast"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {
@@ -60,6 +68,10 @@ struct Stall {
 impl LifecycleTask for Stall {
 	fn name(&self) -> &'static str {
 		"stall"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {
@@ -148,4 +160,67 @@ fn a_task_keeps_slicing_after_a_neighbour_outlasts_its_mailbox() {
 		stuck, 0,
 		"{stuck}/6 attempts stopped with work left (work left, slices, slices 300ms later): {outcomes:?}"
 	);
+}
+
+struct OnLane {
+	lane: LifecycleLane,
+	ran_on: Arc<Mutex<Option<String>>>,
+}
+
+impl LifecycleTask for OnLane {
+	fn name(&self) -> &'static str {
+		"on-lane"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		self.lane
+	}
+
+	fn interval(&self) -> Duration {
+		Duration::from_milliseconds(1).unwrap()
+	}
+
+	fn classes(&self) -> &'static [LifecycleClass] {
+		&[]
+	}
+
+	fn run_slice(&mut self) -> Progress {
+		*self.ran_on.lock() = thread::current().name().map(str::to_string);
+		Progress::Exhausted
+	}
+}
+
+#[test]
+fn a_task_runs_on_the_thread_group_its_lane_names() {
+	// A storage task left on maintenance would queue the metrics and queue expiry behind a 1 s merge,
+	// and a wal task left elsewhere would put fsync on a latency lane; the lane must pick the group.
+	for (lane, prefix) in [
+		(LifecycleLane::Storage, "storage-"),
+		(LifecycleLane::Wal, "wal-"),
+		(LifecycleLane::Maintenance, "maintenance-"),
+	] {
+		let system = ActorSystem::new(Pools::default(), Clock::Real);
+		let ran_on = Arc::new(Mutex::new(None));
+		let actor = LifecycleActor::spawn(
+			&system.spawner(),
+			"on-lane",
+			Box::new(OnLane {
+				lane,
+				ran_on: ran_on.clone(),
+			}),
+		);
+		for _ in 0..200 {
+			if ran_on.lock().is_some() {
+				break;
+			}
+			thread::sleep(StdDuration::from_millis(5));
+		}
+		let seen = ran_on.lock().clone();
+		let _ = actor.actor_ref().send(LifecycleMessage::Shutdown);
+		system.shutdown();
+		assert!(
+			seen.as_deref().is_some_and(|name| name.starts_with(prefix)),
+			"a {lane:?} task must run on a {prefix} thread, ran on {seen:?}"
+		);
+	}
 }

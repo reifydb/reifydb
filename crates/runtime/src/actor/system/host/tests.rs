@@ -52,7 +52,7 @@ impl Actor for CounterActor {
 #[test]
 fn test_spawn_and_send() {
 	let system = test_system();
-	let handle = system.spawn_coordination("counter", CounterActor);
+	let handle = system.spawn_signal("counter", CounterActor);
 
 	let actor_ref = handle.actor_ref().clone();
 	actor_ref.send(CounterMessage::Inc).unwrap();
@@ -74,7 +74,7 @@ fn test_shutdown_join() {
 	let system = test_system();
 
 	for i in 0..5 {
-		system.spawn_coordination(&format!("counter-{i}"), CounterActor);
+		system.spawn_signal(&format!("counter-{i}"), CounterActor);
 	}
 
 	system.shutdown();
@@ -131,7 +131,7 @@ fn an_actor_that_stops_is_freed_while_a_live_one_is_kept() {
 
 	let system = test_system();
 	let held = Arc::new(());
-	let live = system.spawn_coordination("live", Holder(held.clone()));
+	let live = system.spawn_signal("live", Holder(held.clone()));
 
 	for i in 0..100 {
 		let handle = system.spawn_ephemeral(&format!("short-{i}"), Holder(held.clone()));
@@ -348,7 +348,7 @@ impl Actor for TimedActor {
 
 fn spawn_timed(system: &ActorSystem, capacity: usize) -> (ActorRef<TimedMessage>, Context<TimedMessage>) {
 	let (contexts, ctx) = sync::mpsc::channel();
-	let handle = system.spawn_coordination(
+	let handle = system.spawn_signal(
 		"timed",
 		TimedActor {
 			contexts: sync::Mutex::new(contexts),
@@ -443,7 +443,7 @@ fn a_cancelled_timer_stops_retrying_into_a_full_mailbox_while_a_live_one_is_deli
 	let system = test_system();
 	let fired = Arc::new(sync::atomic::AtomicUsize::new(0));
 	let (contexts, ctx) = sync::mpsc::channel();
-	let handle = system.spawn_coordination(
+	let handle = system.spawn_signal(
 		"tally",
 		TallyActor {
 			contexts: sync::Mutex::new(contexts),

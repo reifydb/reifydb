@@ -171,8 +171,14 @@ pub mod threads {
 	pub const ASYNC: u16 = 1;
 	pub const ASYNC_TESTING: u16 = 1;
 
-	pub const COORDINATION: u16 = 2;
-	pub const COORDINATION_TESTING: u16 = 1;
+	pub const SIGNAL: u16 = 2;
+	pub const SIGNAL_TESTING: u16 = 1;
+
+	pub const STORAGE: u16 = 6;
+	pub const STORAGE_TESTING: u16 = 1;
+
+	pub const RELIEF: u16 = 1;
+	pub const RELIEF_TESTING: u16 = 1;
 
 	pub const FLOW: u16 = 2;
 	pub const FLOW_TESTING: u16 = 2;

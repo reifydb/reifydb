@@ -13,9 +13,16 @@ use std::{
 
 #[cfg(not(reifydb_loom))]
 use crate::pool::task::{TaskItem, TaskQueue};
-use crate::sync::{condvar::Condvar, mutex::Mutex};
+use crate::{
+	pool::PoolConfig,
+	sync::{condvar::Condvar, mutex::Mutex},
+};
 
-pub(crate) const COORDINATION_BATCH_SIZE: usize = 64;
+pub(crate) const SIGNAL_BATCH_SIZE: usize = 64;
+pub(crate) const WAL_BATCH_SIZE: usize = 8;
+pub(crate) const STORAGE_BATCH_SIZE: usize = 8;
+pub(crate) const RELIEF_BATCH_SIZE: usize = 8;
+pub(crate) const MAINTENANCE_BATCH_SIZE: usize = 64;
 pub(crate) const FLOW_BATCH_SIZE: usize = 8;
 pub(crate) const SUBSCRIPTION_BATCH_SIZE: usize = 8;
 #[cfg(not(reifydb_loom))]
@@ -203,33 +210,50 @@ impl WorkerGroup {
 }
 
 pub(crate) struct ActorPool {
-	coordination: WorkerGroup,
+	signal: WorkerGroup,
+	wal: WorkerGroup,
+	storage: WorkerGroup,
+	relief: WorkerGroup,
 	flow: WorkerGroup,
 	subscription: WorkerGroup,
 	maintenance: WorkerGroup,
 }
 
 impl ActorPool {
-	pub(crate) fn new(
-		coordination_threads: usize,
-		flow_threads: usize,
-		subscription_threads: usize,
-		maintenance_threads: usize,
-	) -> Self {
+	pub(crate) fn new(config: &PoolConfig) -> Self {
 		Self {
-			coordination: WorkerGroup::new(coordination_threads, "coordination", COORDINATION_BATCH_SIZE),
-			flow: WorkerGroup::new(flow_threads, "flow", FLOW_BATCH_SIZE),
-			subscription: WorkerGroup::new(subscription_threads, "subscription", SUBSCRIPTION_BATCH_SIZE),
+			signal: WorkerGroup::new(config.signal_threads.max(1), "signal", SIGNAL_BATCH_SIZE),
+			wal: WorkerGroup::new(1, "wal", WAL_BATCH_SIZE),
+			storage: WorkerGroup::new(config.storage_threads.max(1), "storage", STORAGE_BATCH_SIZE),
+			relief: WorkerGroup::new(config.relief_threads.max(1), "relief", RELIEF_BATCH_SIZE),
+			flow: WorkerGroup::new(config.flow_threads, "flow", FLOW_BATCH_SIZE),
+			subscription: WorkerGroup::new(
+				config.subscription_threads,
+				"subscription",
+				SUBSCRIPTION_BATCH_SIZE,
+			),
 			maintenance: WorkerGroup::new(
-				maintenance_threads.max(1),
+				config.maintenance_threads.max(1),
 				"maintenance",
-				COORDINATION_BATCH_SIZE,
+				MAINTENANCE_BATCH_SIZE,
 			),
 		}
 	}
 
-	pub(crate) fn coordination(&self) -> &WorkerGroup {
-		&self.coordination
+	pub(crate) fn signal(&self) -> &WorkerGroup {
+		&self.signal
+	}
+
+	pub(crate) fn wal(&self) -> &WorkerGroup {
+		&self.wal
+	}
+
+	pub(crate) fn storage(&self) -> &WorkerGroup {
+		&self.storage
+	}
+
+	pub(crate) fn relief(&self) -> &WorkerGroup {
+		&self.relief
 	}
 
 	pub(crate) fn flow(&self) -> &WorkerGroup {
@@ -245,7 +269,10 @@ impl ActorPool {
 	}
 
 	pub(crate) fn shutdown(&self) {
-		self.coordination.shutdown_and_join();
+		self.signal.shutdown_and_join();
+		self.wal.shutdown_and_join();
+		self.storage.shutdown_and_join();
+		self.relief.shutdown_and_join();
 		self.flow.shutdown_and_join();
 		self.subscription.shutdown_and_join();
 		self.maintenance.shutdown_and_join();

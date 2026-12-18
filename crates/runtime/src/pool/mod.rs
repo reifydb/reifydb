@@ -23,7 +23,11 @@ pub use wasm::Pools;
 
 #[derive(Debug, Clone)]
 pub struct PoolConfig {
-	pub coordination_threads: usize,
+	pub signal_threads: usize,
+
+	pub storage_threads: usize,
+
+	pub relief_threads: usize,
 
 	pub flow_threads: usize,
 
@@ -41,7 +45,9 @@ pub struct PoolConfig {
 impl Default for PoolConfig {
 	fn default() -> Self {
 		Self {
-			coordination_threads: 2,
+			signal_threads: 2,
+			storage_threads: 6,
+			relief_threads: 1,
 			flow_threads: 2,
 			subscription_threads: 2,
 			maintenance_threads: 1,
@@ -55,7 +61,9 @@ impl Default for PoolConfig {
 impl PoolConfig {
 	pub fn sync_only() -> Self {
 		Self {
-			coordination_threads: 1,
+			signal_threads: 1,
+			storage_threads: 1,
+			relief_threads: 1,
 			flow_threads: 1,
 			subscription_threads: 1,
 			maintenance_threads: 1,

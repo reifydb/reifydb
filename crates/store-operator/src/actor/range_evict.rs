@@ -38,7 +38,7 @@ impl RangeEvictActor {
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn spawn(spawner: &ActorSpawner, tiers: RangeTiers, interval: Duration) -> ActorRef<RangeEvictMessage> {
 		let actor = Self::new(tiers, interval);
-		spawner.spawn_maintenance("operator-range-evict", actor).actor_ref().clone()
+		spawner.spawn_relief("operator-range-evict", actor).actor_ref().clone()
 	}
 
 	fn arm(&self, ctx: &Context<RangeEvictMessage>) -> TimerHandle {

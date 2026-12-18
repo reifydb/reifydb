@@ -91,7 +91,7 @@ fn test_query_memory_limit_requires_restart_and_optional() {
 #[test]
 fn test_all_contains_every_compact_key_and_has_expected_len() {
 	let all = ConfigKey::all();
-	assert_eq!(all.len(), 62);
+	assert_eq!(all.len(), 64);
 	assert!(all.contains(&ConfigKey::FlowLookupTrackerEntries));
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
@@ -121,7 +121,10 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::FlowLoadBatchBytes));
 	assert!(all.contains(&ConfigKey::QueryRowBatchSize));
 	assert!(all.contains(&ConfigKey::ThreadsAsync));
-	assert!(all.contains(&ConfigKey::ThreadsCoordination));
+	assert!(!all.iter().any(|key| key.to_string() == "THREADS_COORDINATION"));
+	assert!(all.contains(&ConfigKey::ThreadsSignal));
+	assert!(all.contains(&ConfigKey::ThreadsStorage));
+	assert!(all.contains(&ConfigKey::ThreadsRelief));
 	assert!(all.contains(&ConfigKey::ThreadsFlow));
 	assert!(all.contains(&ConfigKey::ThreadsSubscription));
 	assert!(all.contains(&ConfigKey::ThreadsTask));
@@ -307,14 +310,18 @@ fn test_metrics_flush_interval_accepts_positive_rejects_zero() {
 #[test]
 fn test_threads_keys_round_trip() {
 	assert_eq!("THREADS_ASYNC".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsAsync);
-	assert_eq!("THREADS_COORDINATION".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsCoordination);
+	assert_eq!("THREADS_SIGNAL".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsSignal);
+	assert_eq!("THREADS_STORAGE".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsStorage);
+	assert_eq!("THREADS_RELIEF".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsRelief);
 	assert_eq!("THREADS_FLOW".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsFlow);
 	assert_eq!("THREADS_SUBSCRIPTION".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsSubscription);
 	assert_eq!("THREADS_TASK".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsTask);
 	assert_eq!("THREADS_COMPUTE".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsCompute);
 	assert_eq!("THREADS_MAINTENANCE".parse::<ConfigKey>().unwrap(), ConfigKey::ThreadsMaintenance);
 	assert_eq!(format!("{}", ConfigKey::ThreadsAsync), "THREADS_ASYNC");
-	assert_eq!(format!("{}", ConfigKey::ThreadsCoordination), "THREADS_COORDINATION");
+	assert_eq!(format!("{}", ConfigKey::ThreadsSignal), "THREADS_SIGNAL");
+	assert_eq!(format!("{}", ConfigKey::ThreadsStorage), "THREADS_STORAGE");
+	assert_eq!(format!("{}", ConfigKey::ThreadsRelief), "THREADS_RELIEF");
 	assert_eq!(format!("{}", ConfigKey::ThreadsFlow), "THREADS_FLOW");
 	assert_eq!(format!("{}", ConfigKey::ThreadsSubscription), "THREADS_SUBSCRIPTION");
 	assert_eq!(format!("{}", ConfigKey::ThreadsTask), "THREADS_TASK");
@@ -325,7 +332,9 @@ fn test_threads_keys_round_trip() {
 #[test]
 fn test_threads_defaults() {
 	assert_eq!(ConfigKey::ThreadsAsync.production_value(), Value::Uint16(1));
-	assert_eq!(ConfigKey::ThreadsCoordination.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsSignal.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsStorage.production_value(), Value::Uint16(6));
+	assert_eq!(ConfigKey::ThreadsRelief.production_value(), Value::Uint16(1));
 	assert_eq!(ConfigKey::ThreadsFlow.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsSubscription.production_value(), Value::Uint16(2));
 	assert_eq!(ConfigKey::ThreadsTask.production_value(), Value::Uint16(2));
@@ -337,7 +346,9 @@ fn test_threads_defaults() {
 fn test_threads_reject_zero() {
 	for key in [
 		ConfigKey::ThreadsAsync,
-		ConfigKey::ThreadsCoordination,
+		ConfigKey::ThreadsSignal,
+		ConfigKey::ThreadsStorage,
+		ConfigKey::ThreadsRelief,
 		ConfigKey::ThreadsFlow,
 		ConfigKey::ThreadsSubscription,
 		ConfigKey::ThreadsTask,
@@ -356,7 +367,9 @@ fn test_threads_reject_zero() {
 #[test]
 fn test_threads_accept_positive() {
 	assert_eq!(ConfigKey::ThreadsAsync.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
-	assert_eq!(ConfigKey::ThreadsCoordination.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
+	assert_eq!(ConfigKey::ThreadsSignal.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
+	assert_eq!(ConfigKey::ThreadsStorage.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
+	assert_eq!(ConfigKey::ThreadsRelief.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
 	assert_eq!(ConfigKey::ThreadsFlow.accept(Value::Uint16(16)).unwrap(), Value::Uint16(16));
 	assert_eq!(ConfigKey::ThreadsSubscription.accept(Value::Uint16(16)).unwrap(), Value::Uint16(16));
 	assert_eq!(ConfigKey::ThreadsTask.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
@@ -372,7 +385,9 @@ fn test_threads_reject_int32_for_uint16_key() {
 #[test]
 fn test_threads_require_restart() {
 	assert!(ConfigKey::ThreadsAsync.requires_restart());
-	assert!(ConfigKey::ThreadsCoordination.requires_restart());
+	assert!(ConfigKey::ThreadsSignal.requires_restart());
+	assert!(ConfigKey::ThreadsStorage.requires_restart());
+	assert!(ConfigKey::ThreadsRelief.requires_restart());
 	assert!(ConfigKey::ThreadsFlow.requires_restart());
 	assert!(ConfigKey::ThreadsSubscription.requires_restart());
 	assert!(ConfigKey::ThreadsTask.requires_restart());

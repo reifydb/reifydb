@@ -9,7 +9,11 @@ use std::sync::{
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::duration::Duration;
 
-use crate::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+use crate::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 
 #[derive(Clone)]
 pub struct LifecycleStartupGate {
@@ -77,6 +81,10 @@ impl<T: LifecycleTask> Gated<T> {
 impl<T: LifecycleTask> LifecycleTask for Gated<T> {
 	fn name(&self) -> &'static str {
 		self.inner.name()
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		self.inner.lane()
 	}
 
 	fn interval(&self) -> Duration {

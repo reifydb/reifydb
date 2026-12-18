@@ -181,7 +181,7 @@ impl FlushActor {
 		flush_interval: Duration,
 	) -> ActorRef<FlushMessage> {
 		let actor = Self::new(flusher, flush_interval);
-		spawner.spawn_coordination("single-persistent-flush", actor).actor_ref().clone()
+		spawner.spawn_storage("single-persistent-flush", actor).actor_ref().clone()
 	}
 }
 

@@ -10,7 +10,11 @@ use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_value::value::duration::Duration;
 
 use super::{Gated, LifecycleStartupGate};
-use crate::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask};
+use crate::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
+};
 
 fn mock() -> (Clock, MockClock) {
 	let mock = MockClock::from_millis(0);
@@ -65,6 +69,10 @@ struct CountingTask {
 impl LifecycleTask for CountingTask {
 	fn name(&self) -> &'static str {
 		"counting"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

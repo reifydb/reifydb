@@ -17,7 +17,11 @@ use reifydb_core::{
 		},
 	},
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
-	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 	retry::is_conflict,
 	return_internal_error,
 };
@@ -289,6 +293,10 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 impl<E: LifecycleEngine> LifecycleTask for QueueLeaseTimeoutTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-lease-timeout"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

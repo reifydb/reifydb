@@ -75,7 +75,9 @@ impl WasmDB {
 		let runtime = Runtime::from_config(
 			config,
 			PoolConfig {
-				coordination_threads: 1,
+				signal_threads: 1,
+				storage_threads: 1,
+				relief_threads: 1,
 				flow_threads: 1,
 				subscription_threads: 1,
 				maintenance_threads: 1,

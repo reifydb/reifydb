@@ -5,7 +5,12 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	event::lifecycle::VersionEpochSampledEvent,
 	interface::catalog::config::{ConfigKey, GetConfig},
-	lifecycle::{class::LifecycleClass, gate::LifecycleStartupGate, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		gate::LifecycleStartupGate,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::version_epoch::{EpochSeconds, VersionEpoch};
@@ -123,6 +128,10 @@ impl<E: LifecycleEngine> EpochLogTask<E> {
 impl<E: LifecycleEngine> LifecycleTask for EpochLogTask<E> {
 	fn name(&self) -> &'static str {
 		"epoch-log"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

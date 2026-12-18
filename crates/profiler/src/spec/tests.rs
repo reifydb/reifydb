@@ -41,6 +41,7 @@ fn only_a_deliberate_span_overrides_its_own_duration() {
 		vec![
 			"flow::engine::apply",
 			"actor::mailbox::wait",
+			"actor::handle",
 			"transaction::commit::queue::parked",
 			"flow::marker::hop",
 			"flow::marker::read_to_commit",

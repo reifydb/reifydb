@@ -315,3 +315,38 @@ fn a_register_on_a_stopped_bus_during_shutdown_installs_nothing() {
 
 	assert_eq!(*listener.0.counter.lock(), 0, "a register on a stopped bus must install nothing");
 }
+
+#[test]
+#[should_panic(expected = "while the system is running")]
+fn an_inline_emit_on_a_stopped_bus_panics_while_the_system_runs() {
+	// PostCommitEvent is raised inline; a stopped bus in a running system would drop every commit
+	// notification with no error, so flows and subscriptions would silently stop advancing.
+	let actor_system = test_actor_system();
+	let event_bus = EventBus::new(&actor_system.spawner());
+	event_bus.register::<TestEvent, TestEventListener>(TestEventListener::default());
+	EventBusActor {
+		listeners: event_bus.listeners.clone(),
+	}
+	.post_stop();
+
+	event_bus.emit_inline(TestEvent::new());
+}
+
+#[test]
+fn an_inline_emit_on_a_stopped_bus_during_shutdown_reaches_no_listener() {
+	// During shutdown a stopped bus is expected; an inline emit must neither panic nor run a
+	// listener whose downstream actors are already gone.
+	let actor_system = test_actor_system();
+	let event_bus = EventBus::new(&actor_system.spawner());
+	let listener = TestEventListener::default();
+	event_bus.register::<TestEvent, TestEventListener>(listener.clone());
+	actor_system.shutdown();
+	EventBusActor {
+		listeners: event_bus.listeners.clone(),
+	}
+	.post_stop();
+
+	event_bus.emit_inline(TestEvent::new());
+
+	assert_eq!(*listener.0.counter.lock(), 0, "an inline emit on a stopped bus must reach no listener");
+}

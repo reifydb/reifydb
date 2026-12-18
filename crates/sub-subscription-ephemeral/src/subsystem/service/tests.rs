@@ -56,7 +56,7 @@ struct Fixture {
 }
 
 fn fixture(t: &TestEngine, spawner: ActorSpawner) -> Fixture {
-	let worker = spawner.spawn_coordination("reply-dropping-worker", ReplyDroppingWorker);
+	let worker = spawner.spawn_signal("reply-dropping-worker", ReplyDroppingWorker);
 	let state = Arc::new(EphemeralSubscriptionState {
 		store: Arc::new(EphemeralSubscriptionStore::new(StoreCapacity::new(16))),
 		workers: vec![worker.actor_ref().clone()],
@@ -292,7 +292,7 @@ fn an_ephemeral_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_
 	let t = TestEngine::new();
 	let spawner = t.inner().spawner();
 	let flows: Arc<Mutex<BTreeSet<FlowId>>> = Arc::new(Mutex::new(BTreeSet::new()));
-	let worker = spawner.spawn_coordination(
+	let worker = spawner.spawn_signal(
 		"recording-worker",
 		RecordingWorker {
 			flows: flows.clone(),

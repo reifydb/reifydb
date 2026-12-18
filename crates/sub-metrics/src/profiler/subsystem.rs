@@ -40,7 +40,7 @@ pub struct ProfilerCollector {
 impl ProfilerCollector {
 	pub fn spawn(spawner: &ActorSpawner, actor: ProfilerCollectorActor) -> Self {
 		let scope = spawner.scope();
-		let handle = scope.spawn_coordination("profile-collector", actor);
+		let handle = scope.spawn_maintenance("profile-collector", actor);
 		Self {
 			scope,
 			actor_ref: handle.actor_ref().clone(),

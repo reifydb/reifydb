@@ -39,6 +39,7 @@ enum CellState<S, M> {
 struct ActorCell<A: Actor> {
 	id: ActorId,
 	actor: A,
+	lane: &'static str,
 	name: String,
 	state: Mutex<CellState<A::State, A::Message>>,
 	tx: Sender<(Instant, A::Message)>,
@@ -166,6 +167,11 @@ fn report_mailbox_wait(actor: &str, clock: &Clock, sent_at: &Instant) {
 	drop(trace_span!("actor::mailbox::wait", actor, waited_us));
 }
 
+fn report_handle(lane: &str, actor: &str, clock: &Clock, started_at: &Instant) {
+	let handled_us = u64::try_from(clock.instant().duration_since(started_at).as_micros()).unwrap_or(u64::MAX);
+	drop(trace_span!("actor::handle", lane, actor, handled_us));
+}
+
 #[inline]
 fn process_message_batch<A: Actor>(
 	cell: &Arc<ActorCell<A>>,
@@ -188,7 +194,9 @@ where
 			Ok((sent_at, msg)) => {
 				report_mailbox_wait(&cell.name, &cell.clock, &sent_at);
 				processed += 1;
+				let started_at = cell.clock.instant();
 				flow = cell.actor.handle(state, msg, &cell.ctx);
+				report_handle(cell.lane, &cell.name, &cell.clock, &started_at);
 				match flow {
 					Directive::Continue => continue,
 					Directive::Yield | Directive::Park | Directive::Stop => break,
@@ -282,6 +290,7 @@ impl<M> PoolActorHandle<M> {
 
 pub(crate) fn spawn_on_schedule<A: Actor>(
 	system: &ActorSystem,
+	lane: &'static str,
 	name: &str,
 	actor: A,
 	schedule: Schedule,
@@ -304,6 +313,7 @@ where
 	let cell = Arc::new(ActorCell {
 		id,
 		actor,
+		lane,
 		name: name.to_string(),
 		state: Mutex::new(CellState::Uninit(mailbox.rx)),
 		tx: mailbox.tx,

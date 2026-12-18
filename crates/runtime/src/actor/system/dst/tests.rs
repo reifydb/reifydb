@@ -120,7 +120,7 @@ fn test_system() -> ActorSystem {
 #[test]
 fn test_basic_step() {
 	let system = test_system();
-	let handle = system.spawn_coordination("counter", CounterActor);
+	let handle = system.spawn_signal("counter", CounterActor);
 
 	handle.actor_ref.send(CounterMessage::Inc).unwrap();
 	handle.actor_ref.send(CounterMessage::Inc).unwrap();
@@ -144,13 +144,13 @@ fn test_strict_global_fifo() {
 
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));
 
-	let a = system.spawn_coordination(
+	let a = system.spawn_signal(
 		"a",
 		LogActor {
 			log: log.clone(),
 		},
 	);
-	let b = system.spawn_coordination(
+	let b = system.spawn_signal(
 		"b",
 		LogActor {
 			log: log.clone(),
@@ -169,7 +169,7 @@ fn test_strict_global_fifo() {
 #[test]
 fn test_timer_advance() {
 	let system = test_system();
-	let handle = system.spawn_coordination("order", OrderActor);
+	let handle = system.spawn_signal("order", OrderActor);
 
 	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
 	ctx.schedule_once(Duration::from_milliseconds(100).unwrap(), || OrderMessage(42));
@@ -191,7 +191,7 @@ fn test_timer_advance() {
 fn test_timer_deadline_ordering() {
 	let system = test_system();
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));
-	let handle = system.spawn_coordination(
+	let handle = system.spawn_signal(
 		"log",
 		LogActor {
 			log: log.clone(),
@@ -214,7 +214,7 @@ fn test_timer_deadline_ordering() {
 fn test_timer_repeat() {
 	let system = test_system();
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));
-	let handle = system.spawn_coordination(
+	let handle = system.spawn_signal(
 		"log",
 		LogActor {
 			log: log.clone(),
@@ -234,13 +234,13 @@ fn test_timer_repeat() {
 fn test_run_until_idle_with_forwarding() {
 	let system = test_system();
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));
-	let log_handle = system.spawn_coordination(
+	let log_handle = system.spawn_signal(
 		"log",
 		LogActor {
 			log: log.clone(),
 		},
 	);
-	let fwd_handle = system.spawn_coordination(
+	let fwd_handle = system.spawn_signal(
 		"fwd",
 		ForwardActor {
 			target: log_handle.actor_ref.clone(),
@@ -256,7 +256,7 @@ fn test_run_until_idle_with_forwarding() {
 #[test]
 fn test_panic_handling() {
 	let system = test_system();
-	let handle = system.spawn_coordination("panic", PanicActor);
+	let handle = system.spawn_signal("panic", PanicActor);
 
 	handle.actor_ref.send(PanicMessage::Ok).unwrap();
 	handle.actor_ref.send(PanicMessage::Boom).unwrap();
@@ -283,7 +283,7 @@ fn test_panic_handling() {
 #[test]
 fn test_actor_stop() {
 	let system = test_system();
-	let handle = system.spawn_coordination("counter", CounterActor);
+	let handle = system.spawn_signal("counter", CounterActor);
 
 	handle.actor_ref.send(CounterMessage::Inc).unwrap();
 	handle.actor_ref.send(CounterMessage::Stop).unwrap();
@@ -313,19 +313,19 @@ fn test_multiple_actors_fifo() {
 	let system = test_system();
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));
 
-	let a = system.spawn_coordination(
+	let a = system.spawn_signal(
 		"a",
 		LogActor {
 			log: log.clone(),
 		},
 	);
-	let b = system.spawn_coordination(
+	let b = system.spawn_signal(
 		"b",
 		LogActor {
 			log: log.clone(),
 		},
 	);
-	let c = system.spawn_coordination(
+	let c = system.spawn_signal(
 		"c",
 		LogActor {
 			log: log.clone(),
@@ -361,7 +361,7 @@ fn test_spawner_spawns_onto_the_same_system() {
 	let system = test_system();
 	let spawner = system.spawner();
 
-	let handle = spawner.spawn_coordination("via-spawner", CounterActor);
+	let handle = spawner.spawn_signal("via-spawner", CounterActor);
 	handle.actor_ref.send(CounterMessage::Inc).unwrap();
 	handle.actor_ref.send(CounterMessage::Inc).unwrap();
 	system.run_until_idle();
@@ -394,7 +394,7 @@ fn seeded_log(seed: u64) -> Vec<String> {
 	let actors: Vec<_> = ["a", "b", "c"]
 		.into_iter()
 		.map(|name| {
-			system.spawn_coordination(
+			system.spawn_signal(
 				name,
 				LogActor {
 					log: log.clone(),
@@ -442,13 +442,13 @@ fn test_seeded_order_picks_among_child_scopes() {
 		let system = test_system();
 		system.seed_schedule(seed);
 		let log = Arc::new(Mutex::new(Vec::<String>::new()));
-		let one = system.scope().spawn_coordination(
+		let one = system.scope().spawn_signal(
 			"one",
 			LogActor {
 				log: log.clone(),
 			},
 		);
-		let two = system.scope().spawn_coordination(
+		let two = system.scope().spawn_signal(
 			"two",
 			LogActor {
 				log: log.clone(),

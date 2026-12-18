@@ -13,7 +13,7 @@ use reifydb_core::{
 		class::{Floor, FloorTerm, LifecycleClass},
 		metrics::GcMetrics,
 		progress::Progress,
-		task::LifecycleTask,
+		task::{LifecycleLane, LifecycleTask},
 	},
 };
 use reifydb_runtime::context::clock::Clock;
@@ -129,6 +129,10 @@ impl HistoricalGcTask {
 impl LifecycleTask for HistoricalGcTask {
 	fn name(&self) -> &'static str {
 		"historical-gc"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Storage
 	}
 
 	fn interval(&self) -> Duration {

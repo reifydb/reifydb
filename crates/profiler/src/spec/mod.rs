@@ -116,6 +116,13 @@ static SPECS: &[SpanSpec] = &[
 		render: None,
 	},
 	SpanSpec {
+		name: "actor::handle",
+		duration_override: Some("handled_us"),
+		dims: &[DimSource::Text("lane"), DimSource::Text("actor")],
+		extras: &[],
+		render: None,
+	},
+	SpanSpec {
 		name: "transaction::commit::queue::parked",
 		duration_override: Some("parked_us"),
 		dims: &[],

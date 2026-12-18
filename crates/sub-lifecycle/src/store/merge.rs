@@ -5,7 +5,11 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::config::{ConfigKey, GetConfig},
-	lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleTask},
+	lifecycle::{
+		class::LifecycleClass,
+		progress::Progress,
+		task::{LifecycleLane, LifecycleTask},
+	},
 };
 use reifydb_store_multi::store::StandardMultiStore;
 use reifydb_value::value::duration::Duration;
@@ -28,6 +32,10 @@ impl CommitMergeTask {
 impl LifecycleTask for CommitMergeTask {
 	fn name(&self) -> &'static str {
 		"commit-merge"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Storage
 	}
 
 	fn interval(&self) -> Duration {

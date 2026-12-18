@@ -23,7 +23,7 @@ use reifydb_core::{
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
 		progress::Progress,
-		task::LifecycleTask,
+		task::{LifecycleLane, LifecycleTask},
 	},
 	retry::is_conflict,
 	return_internal_error,
@@ -285,6 +285,10 @@ impl<E: LifecycleEngine> QueueExpireTask<E> {
 impl<E: LifecycleEngine> LifecycleTask for QueueExpireTask<E> {
 	fn name(&self) -> &'static str {
 		"queue-expire"
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

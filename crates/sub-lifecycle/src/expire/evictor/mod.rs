@@ -18,7 +18,7 @@ use reifydb_core::{
 		class::{Floor, FloorTerm, InstantFloor, LifecycleClass},
 		metrics::LifecycleMetrics,
 		progress::Progress,
-		task::LifecycleTask,
+		task::{LifecycleLane, LifecycleTask},
 	},
 	retry::is_conflict,
 	row::Ttl,
@@ -378,6 +378,10 @@ impl LifecycleTask for ExpireTask {
 			LifecycleClass::RowTtl => "expire-silent",
 			_ => "expire",
 		}
+	}
+
+	fn lane(&self) -> LifecycleLane {
+		LifecycleLane::Maintenance
 	}
 
 	fn interval(&self) -> Duration {

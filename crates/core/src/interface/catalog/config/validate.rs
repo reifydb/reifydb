@@ -258,8 +258,16 @@ impl ConfigKey {
 				Value::Uint16(0) => Err("THREADS_ASYNC must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::ThreadsCoordination => match value {
-				Value::Uint16(0) => Err("THREADS_COORDINATION must be greater than zero".to_string()),
+			ConfigKey::ThreadsSignal => match value {
+				Value::Uint16(0) => Err("THREADS_SIGNAL must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::ThreadsStorage => match value {
+				Value::Uint16(0) => Err("THREADS_STORAGE must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::ThreadsRelief => match value {
+				Value::Uint16(0) => Err("THREADS_RELIEF must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsFlow => match value {

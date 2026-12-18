@@ -34,7 +34,7 @@ impl ResidentEvictActor {
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn spawn(spawner: &ActorSpawner, buffer: Resident) -> ActorRef<EvictMessage> {
 		let actor = Self::new(buffer);
-		spawner.spawn_coordination("operator-resident-evict", actor).actor_ref().clone()
+		spawner.spawn_relief("operator-resident-evict", actor).actor_ref().clone()
 	}
 }
 

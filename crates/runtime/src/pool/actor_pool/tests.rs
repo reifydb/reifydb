@@ -36,7 +36,7 @@ fn report_thread(tx: StdSender<String>) -> impl FnOnce() + Send + 'static {
 
 #[test]
 fn work_queued_behind_a_blocked_thread_runs_on_a_sleeping_sibling() {
-	let group = WorkerGroup::new(2, "starve", COORDINATION_BATCH_SIZE);
+	let group = WorkerGroup::new(2, "starve", SIGNAL_BATCH_SIZE);
 	let (started_tx, started_rx) = channel();
 	let (release_tx, release_rx) = channel::<()>();
 	group.assign().push(job(move || {
@@ -65,7 +65,7 @@ fn work_queued_behind_a_blocked_thread_runs_on_a_sleeping_sibling() {
 
 #[test]
 fn work_queued_on_a_sleeping_thread_runs() {
-	let group = WorkerGroup::new(2, "own", COORDINATION_BATCH_SIZE);
+	let group = WorkerGroup::new(2, "own", SIGNAL_BATCH_SIZE);
 	for worker in group.workers.iter() {
 		while !worker.is_sleeping() {
 			thread::yield_now();
