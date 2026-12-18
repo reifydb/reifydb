@@ -24,11 +24,11 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
-    "@types/node": "^24.0.10",
-    "@vitest/coverage-v8": "^2.1.8",
-    "tsup": "^8.5.0",
-    "typescript": "^5.8.3",
-    "vitest": "^2.1.8"
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=16.0.0"

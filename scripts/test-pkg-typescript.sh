@@ -21,6 +21,8 @@ until (echo > /dev/tcp/127.0.0.1/18090) 2>/dev/null; do
 	sleep 1
 done
 
+limit=(systemd-run --user --scope --quiet -p MemoryHigh=24G -p MemoryMax=32G -p MemorySwapMax=0)
+
 cd pkg/typescript
-pnpm -r --if-present --stream test
-pnpm -r --stream test:integration
+"${limit[@]}" pnpm -r --if-present --stream test
+"${limit[@]}" pnpm -r --stream test:integration

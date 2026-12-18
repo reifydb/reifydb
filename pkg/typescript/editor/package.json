@@ -32,14 +32,14 @@
   },
   "devDependencies": {
     "@monaco-editor/react": "^4.7.0",
-    "@types/react": "^19.2.5",
-    "@types/react-dom": "^19.2.3",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "monaco-editor": "^0.55.1",
-    "react": "^19.2.0",
+    "react": "catalog:",
     "react-dom": "^19.2.0",
-    "tsup": "^8.5.0",
-    "typescript": "^5.8.3",
-    "vitest": "^3.2.4"
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=16.0.0"

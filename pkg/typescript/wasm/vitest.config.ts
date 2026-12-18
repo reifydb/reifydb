@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
+import shared from '../vitest.shared';
 import { resolve } from 'path';
 
-export default defineConfig({
+export default mergeConfig(shared, defineConfig({
     test: {
         globals: true,
         environment: 'node',
@@ -37,4 +38,4 @@ export default defineConfig({
             '@tests': resolve(__dirname, './tests')
         }
     },
-});
+}));

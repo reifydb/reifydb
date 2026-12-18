@@ -28,15 +28,15 @@
     "@solana/wallet-adapter-base": "^0.9.23",
     "@solana/wallet-adapter-react": "^0.15.36",
     "@solana/web3.js": "^1.95.0",
-    "@testing-library/react": "^16.3.0",
-    "@types/react": "^19.1.12",
-    "@vitest/coverage-v8": "^3.2.4",
-    "happy-dom": "^18.0.1",
-    "react": "^19.1.1",
-    "tsup": "^8.5.0",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "happy-dom": "catalog:",
+    "react": "catalog:",
+    "tsup": "catalog:",
     "tweetnacl": "^1.0.3",
-    "typescript": "^5.9.2",
-    "vitest": "^3.2.4"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=16.0.0"
