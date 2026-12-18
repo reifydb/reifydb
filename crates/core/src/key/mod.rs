@@ -9,6 +9,7 @@ pub mod bound;
 pub mod catalog;
 pub mod column;
 pub mod config;
+pub mod event_time_watermark;
 pub mod flow;
 pub mod identity;
 pub mod namespace;

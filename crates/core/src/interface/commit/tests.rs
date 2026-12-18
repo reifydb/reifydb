@@ -70,6 +70,7 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::TokenByValue => {}
 		KeyTag::Test => {}
 		KeyTag::NamespaceTest => {}
+		KeyTag::EventTimeWatermark => {}
 		KeyTag::Source => {}
 		KeyTag::NamespaceSource => {}
 		KeyTag::Sink => {}

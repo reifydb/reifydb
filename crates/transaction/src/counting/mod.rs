@@ -12,7 +12,7 @@ use std::{
 
 use reifydb_core::key::tag::KeyTag;
 
-pub const TAG_SLOTS: usize = 0x6B + 1;
+pub const TAG_SLOTS: usize = 0x6C + 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeyCounts {

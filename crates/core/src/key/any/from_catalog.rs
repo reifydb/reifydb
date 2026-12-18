@@ -10,6 +10,7 @@ use crate::key::{
 		object::{ColumnPropertyKey, SumTypeKey, TableKey, ViewKey, ViewQueueKey, ViewRingBufferKey},
 	},
 	column::{ColumnKey, ColumnSequenceKey, ColumnsKey},
+	event_time_watermark::EventTimeWatermarkKey,
 	flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 	namespace::{
 		NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey, NamespaceKey, NamespaceRingBufferKey,
@@ -202,6 +203,12 @@ impl From<FlowEdgeByFlowKey> for TaggedKey {
 impl From<OutputWatermarkKey> for TaggedKey {
 	fn from(key: OutputWatermarkKey) -> Self {
 		TaggedKey::OutputWatermark(key)
+	}
+}
+
+impl From<EventTimeWatermarkKey> for TaggedKey {
+	fn from(key: EventTimeWatermarkKey) -> Self {
+		TaggedKey::EventTimeWatermark(key)
 	}
 }
 

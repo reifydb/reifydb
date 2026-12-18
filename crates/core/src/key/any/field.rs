@@ -141,6 +141,7 @@ impl KeyFields for TaggedKey {
 			TaggedKey::FlowEdge(key) => key.fields(),
 			TaggedKey::FlowEdgeByFlow(key) => key.fields(),
 			TaggedKey::OutputWatermark(key) => key.fields(),
+			TaggedKey::EventTimeWatermark(key) => key.fields(),
 			TaggedKey::Dictionary(key) => key.fields(),
 			TaggedKey::DictionaryEntry(key) => key.fields(),
 			TaggedKey::DictionaryEntryIndex(key) => key.fields(),

@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::{id::object::ViewId, object::ObjectId},
-	key::output_watermark::OutputWatermarkKey,
+	key::{event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
 };
 use reifydb_runtime::context::RuntimeContext;
 
@@ -151,5 +151,17 @@ fn a_sweep_persists_a_readvance_that_lands_after_the_previous_one() {
 	map.advance(OBJECT, Stamp(9_000));
 	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
 
+	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))]);
+}
+
+#[test]
+fn an_output_watermark_row_never_hydrates_as_an_event_time_watermark() {
+	// The lifecycle hydrates its own range only, so a flow row read there would cut rows by a view's progress.
+	let single = SingleTransaction::testing();
+	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &[(OBJECT, Stamp(9_000))]).unwrap();
+
+	let event = hydrate::<EventTimeWatermarkKey, Stamp>(&system_ctx(), &single.read_store()).unwrap();
+
+	assert!(event.is_empty());
 	assert_eq!(saved(&single), vec![(OBJECT, Stamp(9_000))]);
 }

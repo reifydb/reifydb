@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-const DECLARED_KINDS: usize = 96;
+const DECLARED_KINDS: usize = 97;
 
 #[test]
 fn test_table_columns() {
@@ -294,6 +294,7 @@ use crate::{
 		},
 		column::{ColumnBlockKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
+		event_time_watermark::EventTimeWatermarkKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
@@ -582,6 +583,10 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		KeyTag::NamespaceTest => NamespaceTestKey {
 			namespace: NamespaceId(1),
 			test: TestId(1),
+		}
+		.encode(),
+		KeyTag::EventTimeWatermark => EventTimeWatermarkKey {
+			object: ObjectId::table(TableId(1)),
 		}
 		.encode(),
 		KeyTag::TokenByValue => TokenByValueKey {

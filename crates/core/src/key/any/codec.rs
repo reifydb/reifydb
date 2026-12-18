@@ -18,6 +18,7 @@ use crate::{
 		},
 		column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
+		event_time_watermark::EventTimeWatermarkKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
@@ -89,6 +90,7 @@ impl TaggedKey {
 			TaggedKey::FlowEdge(_) => KeyTag::FlowEdge,
 			TaggedKey::FlowEdgeByFlow(_) => KeyTag::FlowEdgeByFlow,
 			TaggedKey::OutputWatermark(_) => KeyTag::OutputWatermark,
+			TaggedKey::EventTimeWatermark(_) => KeyTag::EventTimeWatermark,
 			TaggedKey::Dictionary(_) => KeyTag::Dictionary,
 			TaggedKey::DictionaryEntry(_) => KeyTag::DictionaryEntry,
 			TaggedKey::DictionaryEntryIndex(_) => KeyTag::DictionaryEntryIndex,
@@ -205,6 +207,7 @@ impl TaggedKey {
 			TaggedKey::FlowEdge(key) => key.encode(),
 			TaggedKey::FlowEdgeByFlow(key) => key.encode(),
 			TaggedKey::OutputWatermark(key) => key.encode(),
+			TaggedKey::EventTimeWatermark(key) => key.encode(),
 			TaggedKey::Dictionary(key) => key.encode(),
 			TaggedKey::DictionaryEntry(key) => key.encode(),
 			TaggedKey::DictionaryEntryIndex(key) => key.encode(),
@@ -310,6 +313,9 @@ impl TaggedKey {
 			KeyTag::FlowEdge => FlowEdgeKey::decode(key).map(TaggedKey::FlowEdge),
 			KeyTag::FlowEdgeByFlow => FlowEdgeByFlowKey::decode(key).map(TaggedKey::FlowEdgeByFlow),
 			KeyTag::OutputWatermark => OutputWatermarkKey::decode(key).map(TaggedKey::OutputWatermark),
+			KeyTag::EventTimeWatermark => {
+				EventTimeWatermarkKey::decode(key).map(TaggedKey::EventTimeWatermark)
+			}
 			KeyTag::Dictionary => DictionaryKey::decode(key).map(TaggedKey::Dictionary),
 			KeyTag::DictionaryEntry => DictionaryEntryKey::decode(key).map(TaggedKey::DictionaryEntry),
 			KeyTag::DictionaryEntryIndex => {

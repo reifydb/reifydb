@@ -44,6 +44,7 @@ use crate::{
 		},
 		column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 		config::ConfigStorageKey,
+		event_time_watermark::EventTimeWatermarkKey,
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
@@ -950,6 +951,9 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			namespace: NamespaceId(136),
 			windowed_view_group: WindowedViewGroupId(137),
 		}),
+		probe(EventTimeWatermarkKey {
+			object: ObjectId::view(138),
+		}),
 	]
 }
 
@@ -1049,7 +1053,7 @@ fn test_probes_cover_every_live_kind() {
 	let mut kinds: Vec<u8> = all_probes().iter().map(|(key, _)| key.kind() as u8).collect();
 	kinds.sort_unstable();
 	kinds.dedup();
-	assert_eq!(kinds.len(), 88);
+	assert_eq!(kinds.len(), 89);
 }
 
 #[test]

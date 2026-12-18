@@ -4,7 +4,7 @@
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
-	key::{any::TaggedKey, output_watermark::OutputWatermarkKey},
+	key::{any::TaggedKey, event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
 };
 use reifydb_value::error::ValueError;
 
@@ -44,6 +44,20 @@ impl WatermarkKey for OutputWatermarkKey {
 
 	fn range() -> EncodedKeyRange {
 		OutputWatermarkKey::full_scan().encode()
+	}
+}
+
+impl WatermarkKey for EventTimeWatermarkKey {
+	fn key(object: ObjectId) -> TaggedKey {
+		EventTimeWatermarkKey::new(object).into()
+	}
+
+	fn object(key: &EncodedKey) -> Option<ObjectId> {
+		EventTimeWatermarkKey::decode(key).map(|key| key.object)
+	}
+
+	fn range() -> EncodedKeyRange {
+		EventTimeWatermarkKey::full_scan().encode()
 	}
 }
 

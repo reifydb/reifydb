@@ -65,6 +65,7 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::IndexEntry => ReadFrom::Query,
 			KeyTag::ColumnSequence => ReadFrom::Query,
 			KeyTag::OutputWatermark => ReadFrom::Query,
+			KeyTag::EventTimeWatermark => ReadFrom::Query,
 			KeyTag::View => ReadFrom::Query,
 			KeyTag::ViewRingBuffer => ReadFrom::Query,
 			KeyTag::ViewQueue => ReadFrom::Query,

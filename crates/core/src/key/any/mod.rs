@@ -13,6 +13,7 @@ use crate::key::{
 	},
 	column::{ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey},
 	config::ConfigStorageKey,
+	event_time_watermark::EventTimeWatermarkKey,
 	flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 	identity::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
@@ -85,6 +86,7 @@ pub enum TaggedKey {
 	FlowEdge(FlowEdgeKey),
 	FlowEdgeByFlow(FlowEdgeByFlowKey),
 	OutputWatermark(OutputWatermarkKey),
+	EventTimeWatermark(EventTimeWatermarkKey),
 	Dictionary(DictionaryKey),
 	DictionaryEntry(DictionaryEntryKey),
 	DictionaryEntryIndex(DictionaryEntryIndexKey),

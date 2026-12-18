@@ -56,6 +56,9 @@ impl Ord for TaggedKey {
 			(TaggedKey::FlowEdge(left), TaggedKey::FlowEdge(right)) => left.cmp_fields(right),
 			(TaggedKey::FlowEdgeByFlow(left), TaggedKey::FlowEdgeByFlow(right)) => left.cmp_fields(right),
 			(TaggedKey::OutputWatermark(left), TaggedKey::OutputWatermark(right)) => left.cmp_fields(right),
+			(TaggedKey::EventTimeWatermark(left), TaggedKey::EventTimeWatermark(right)) => {
+				left.cmp_fields(right)
+			}
 			(TaggedKey::Dictionary(left), TaggedKey::Dictionary(right)) => left.cmp_fields(right),
 			(TaggedKey::DictionaryEntry(left), TaggedKey::DictionaryEntry(right)) => left.cmp_fields(right),
 			(TaggedKey::DictionaryEntryIndex(left), TaggedKey::DictionaryEntryIndex(right)) => {
