@@ -6,7 +6,7 @@ use std::{borrow::Cow, sync::Arc};
 use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,
-	value::{digest::Digest, duration::Duration},
+	value::{datetime::DateTime, digest::Digest, duration::Duration},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +48,7 @@ pub enum Reading {
 	Ratio(f64),
 	Version(u64),
 	Duration(Duration),
+	DateTime(DateTime),
 	Digest(Arc<Digest>),
 }
 
@@ -175,6 +176,7 @@ impl Reading {
 			Reading::Ratio(ratio) => *ratio,
 			Reading::Version(version) => *version as f64,
 			Reading::Duration(duration) => duration.to_std().as_micros() as f64,
+			Reading::DateTime(_) => panic!("a datetime reading has no single number"),
 			Reading::Digest(_) => panic!("a digest reading has no single number"),
 		}
 	}
@@ -186,6 +188,7 @@ impl Reading {
 			Reading::Ratio(_) => "ratio",
 			Reading::Version(_) => "versions",
 			Reading::Duration(_) => "us",
+			Reading::DateTime(_) => "datetime",
 			Reading::Digest(_) => "digest",
 		}
 	}

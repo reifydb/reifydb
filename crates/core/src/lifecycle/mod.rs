@@ -3,6 +3,7 @@
 
 pub mod class;
 pub mod coverage;
+pub mod event_time;
 pub mod floor;
 pub mod gate;
 pub mod metrics;

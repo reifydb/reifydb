@@ -340,6 +340,14 @@ fn reading_value(reading: &Reading, target: &ValueType) -> Result<Value, ValueEr
 			Reading::Duration(duration) => Ok(Value::Duration(*duration)),
 			other => Ok(Value::Duration(micros_duration(other.as_f64())?)),
 		},
+		ValueType::DateTime => match reading {
+			Reading::DateTime(time) => Ok(Value::DateTime(*time)),
+			other => Err(internal_error!(
+				"a {} reading cannot fill the datetime column {}",
+				other.unit(),
+				target
+			)),
+		},
 		ValueType::Digest {
 			..
 		} => match reading {
@@ -382,6 +390,7 @@ fn delta_reading(total: &Reading, baseline: Option<f64>) -> Result<Reading, Valu
 		Reading::Ratio(_) => Reading::Ratio(delta),
 		Reading::Version(_) => Reading::Version(delta as u64),
 		Reading::Duration(_) => Reading::Duration(micros_duration(delta)?),
+		Reading::DateTime(_) => return Err(internal_error!("a datetime reading has no delta")),
 		Reading::Digest(_) => return Err(internal_error!("a digest reading has no delta")),
 	})
 }

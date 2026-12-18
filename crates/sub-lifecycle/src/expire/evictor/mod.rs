@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowFamily};
 use reifydb_core::{
+	common::TimeSource,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -96,15 +97,16 @@ pub struct Evictor {
 	engine: StandardEngine,
 	plane: LifecyclePlane,
 	store: StandardMultiStore,
+	watermarks: EventTimeWatermarks,
 }
 
 impl Evictor {
 	pub fn new(engine: StandardEngine) -> Self {
 		let plane = LifecyclePlane::for_engine(&engine, LifecycleMetrics::new());
-		Self::with_plane(engine, plane)
+		Self::with_plane(engine, plane, EventTimeWatermarks::default())
 	}
 
-	pub fn with_plane(engine: StandardEngine, plane: LifecyclePlane) -> Self {
+	pub fn with_plane(engine: StandardEngine, plane: LifecyclePlane, watermarks: EventTimeWatermarks) -> Self {
 		let store = match engine.multi_owned().store() {
 			MultiStore::Standard(store) => store.clone(),
 		};
@@ -112,6 +114,7 @@ impl Evictor {
 			engine,
 			plane,
 			store,
+			watermarks,
 		}
 	}
 
@@ -135,21 +138,15 @@ impl Evictor {
 		let mut tally = ClassTally::default();
 		let mut unvisited_eligible = false;
 
-		let mut eligible: Vec<(StorageId, Ttl)> = catalog
-			.list_row_settings()
-			.into_iter()
-			.filter_map(|(storage, settings)| {
-				let ttl = settings.ttl?;
-				(LifecycleClass::RowTtl == target && !matches!(storage, StorageId::View(_)))
-					.then_some((storage, ttl))
-			})
-			.collect();
+		let mut eligible = self
+			.eligible(target)
+			.unwrap_or_else(|e| panic!("expire tick cannot read the time domain of its objects: {e}"));
 
-		eligible.sort_unstable_by_key(|(storage, _)| *storage);
+		eligible.sort_unstable_by_key(|(storage, _, _)| *storage);
 
 		let start = state
 			.resume
-			.and_then(|last| eligible.iter().position(|(storage, _)| *storage > last))
+			.and_then(|last| eligible.iter().position(|(storage, _, _)| *storage > last))
 			.unwrap_or(0);
 		let mut resume_after = None;
 
@@ -158,9 +155,14 @@ impl Evictor {
 				unvisited_eligible = true;
 				break;
 			}
-			let (storage, ttl) = &eligible[(start + offset) % eligible.len()];
+			let (storage, ttl, time) = &eligible[(start + offset) % eligible.len()];
 			let storage = *storage;
-			let Some((expiry_floor, _)) = self.instant_floor(now, ttl) else {
+			let Some(clock) = self.clock_for(storage, time, now) else {
+				stats.objects_skipped += 1;
+				resume_after = Some(storage);
+				continue;
+			};
+			let Some((expiry_floor, _)) = self.instant_floor(clock, ttl) else {
 				stats.objects_skipped += 1;
 				resume_after = Some(storage);
 				continue;
@@ -212,9 +214,53 @@ impl Evictor {
 		}
 	}
 
-	fn class_floor(&self, eligible: &[(StorageId, Ttl)], now: DateTime) -> Option<(Floor, FloorTerm)> {
+	fn eligible(&self, target: LifecycleClass) -> Result<Vec<(StorageId, Ttl, TimeSource)>, ValueError> {
+		if target != LifecycleClass::RowTtl {
+			return Ok(Vec::new());
+		}
+		let catalog = self.engine.catalog();
+		let mut txn = self.engine.begin_command(IdentityId::system())?;
+		let mut eligible = Vec::new();
+		for (storage, settings) in catalog.list_row_settings() {
+			let Some(ttl) = settings.ttl else {
+				continue;
+			};
+			let mut tx = Transaction::Command(&mut txn);
+			let time = match storage {
+				StorageId::Table(id) => catalog.find_table(&mut tx, id)?.map(|table| table.time),
+				StorageId::Series(id) => catalog.find_series(&mut tx, id)?.map(|series| series.time),
+				StorageId::RingBuffer(id) => {
+					catalog.find_ringbuffer(&mut tx, id)?.map(|ringbuffer| ringbuffer.time)
+				}
+				StorageId::Queue(_) => Some(TimeSource::Processing),
+				StorageId::View(_) => None,
+			};
+			if let Some(time) = time {
+				eligible.push((storage, ttl, time));
+			}
+		}
+		txn.rollback()?;
+		Ok(eligible)
+	}
+
+	fn clock_for(&self, storage: StorageId, time: &TimeSource, now: DateTime) -> Option<DateTime> {
+		match time {
+			TimeSource::Event {
+				..
+			} => self.watermarks.get(storage.into()),
+			TimeSource::None | TimeSource::Processing => Some(now),
+		}
+	}
+
+	fn class_floor(&self, eligible: &[(StorageId, Ttl, TimeSource)], now: DateTime) -> Option<(Floor, FloorTerm)> {
 		let mut floor: Option<(Floor, FloorTerm)> = None;
-		for (_, ttl) in eligible {
+		for (_, ttl, time) in eligible {
+			if let TimeSource::Event {
+				..
+			} = time
+			{
+				continue;
+			}
 			let Some((expiry_floor, binding)) = self.instant_floor(now, ttl) else {
 				continue;
 			};
@@ -356,7 +402,6 @@ pub struct ExpireTask {
 	evictor: Evictor,
 	state: EvictorState,
 	class: LifecycleClass,
-	watermarks: EventTimeWatermarks,
 }
 
 impl ExpireTask {
@@ -371,10 +416,9 @@ impl ExpireTask {
 		watermarks: EventTimeWatermarks,
 	) -> Self {
 		Self {
-			evictor: Evictor::with_plane(engine, plane),
+			evictor: Evictor::with_plane(engine, plane, watermarks),
 			state: EvictorState::default(),
 			class,
-			watermarks,
 		}
 	}
 }
@@ -404,7 +448,8 @@ impl LifecycleTask for ExpireTask {
 
 	#[instrument(name = "lifecycle::expire::evict::slice", level = "debug", skip_all)]
 	fn run_slice(&mut self) -> Progress {
-		self.watermarks
+		self.evictor
+			.watermarks
 			.persist(&self.evictor.engine)
 			.unwrap_or_else(|e| panic!("expire task cannot persist event time watermarks: {e}"));
 		let now = self.evictor.engine.clock().now();

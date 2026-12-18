@@ -5,7 +5,13 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
-	lifecycle::{metrics::LifecycleMetrics, registry::LifecycleRegistry, task::LifecycleTask},
+	lifecycle::{
+		class::{Floor, LifecycleClass},
+		metrics::LifecycleMetrics,
+		progress::Progress,
+		registry::LifecycleRegistry,
+		task::LifecycleTask,
+	},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_sub_api::subsystem::SubsystemFactory;
@@ -19,7 +25,7 @@ use reifydb_sub_lifecycle::{
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
-use reifydb_value::value::datetime::DateTime;
+use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 const EVENT_TABLE: &str = "CREATE TABLE test::t { id: int32, ts: datetime } WITH { time: event(ts) }";
 
@@ -144,4 +150,68 @@ fn a_clean_shutdown_saves_what_the_last_tick_did_not() {
 	lifecycle.shutdown().expect("the lifecycle subsystem stops");
 
 	assert_eq!(cold(&engine, table(&t)), Some(seconds(9)));
+}
+
+fn rows(t: &TestEngine, rql: &str) -> usize {
+	TestEngine::row_count(&t.query(rql))
+}
+
+fn run_to_exhaustion(task: &mut ExpireTask) {
+	for _ in 0..64 {
+		if task.run_slice() == Progress::Exhausted {
+			return;
+		}
+	}
+	panic!("the expire task did not exhaust within 64 slices");
+}
+
+#[test]
+fn an_event_object_with_no_watermark_is_skipped_not_cut_by_the_wall_clock() {
+	// With no watermark the wall clock would stand in and cut rows early, which the crash gap promises never
+	// happens.
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::e { id: int32, ts: datetime } WITH { time: event(ts), row: { ttl: 1s } }");
+	t.admin("CREATE TABLE test::p { id: int32 } WITH { time: processing, row: { ttl: 1s } }");
+	t.command("INSERT test::e [{ id: 1, ts: '1970-01-01T00:00:01Z' }]");
+	t.command("INSERT test::p [{ id: 1 }]");
+	t.mock_clock().advance_secs(3600);
+	let engine = t.inner().clone();
+	let mut task = ExpireTask::silent(
+		engine.clone(),
+		LifecyclePlane::for_engine(&engine, LifecycleMetrics::new()),
+		EventTimeWatermarks::default(),
+	);
+
+	run_to_exhaustion(&mut task);
+
+	assert_eq!(rows(&t, "from test::p"), 0, "precondition: the tick ran and cut the processing row");
+	assert_eq!(rows(&t, "from test::e"), 1);
+}
+
+#[test]
+fn a_quiet_event_object_does_not_hold_back_the_class_floor() {
+	// An event floor sits in its own time domain; taking it as the class minimum freezes the reported floor in the
+	// past.
+	let (t, watermarks) =
+		hooked("CREATE TABLE test::t { id: int32, ts: datetime } WITH { time: event(ts), row: { ttl: 2h } }");
+	t.admin("CREATE TABLE test::p { id: int32 } WITH { time: processing, row: { ttl: 1s } }");
+	t.command("INSERT test::t [{ id: 1, ts: '1970-01-01T00:00:05Z' }]");
+	t.command("INSERT test::p [{ id: 1 }]");
+	t.mock_clock().advance_secs(3600);
+	let engine = t.inner().clone();
+	let plane = LifecyclePlane::for_engine(&engine, LifecycleMetrics::new());
+	let mut task = ExpireTask::silent(engine.clone(), plane.clone(), watermarks);
+	let now = t.mock_clock().now();
+
+	run_to_exhaustion(&mut task);
+
+	let processing_floor = now
+		.checked_sub(Duration::from_seconds_const(1))
+		.and_then(|floor| floor.checked_add(Duration::from_nanoseconds_const(1)))
+		.expect("the processing floor is in range");
+	assert_eq!(
+		plane.snapshot(LifecycleClass::RowTtl).floor_version,
+		Floor::Instant(processing_floor).monotonic_key()
+	);
 }

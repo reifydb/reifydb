@@ -335,6 +335,23 @@ impl MetricsDomain {
 				],
 				has_total: true,
 			},
+			MetricsDomain::LifecycleEventTime => DomainSpec {
+				domain: self,
+				namespace: NamespaceId::SYSTEM_METRIC_LIFECYCLE_EVENT_TIME,
+				shape: DomainShape::Wide,
+				dimensions: vec![
+					dim("object_id", ValueType::Uint64),
+					dim("name", ValueType::Utf8),
+					dim("kind", ValueType::Utf8),
+				],
+				measures: vec![
+					level_optional("watermark", ValueType::DateTime),
+					level("ttl", ValueType::Duration),
+					level_optional("floor", ValueType::DateTime),
+					level_optional("lag", ValueType::Duration),
+				],
+				has_total: false,
+			},
 			MetricsDomain::FlowLatency => DomainSpec {
 				domain: self,
 				namespace: NamespaceId::SYSTEM_METRIC_FLOW_LATENCY,

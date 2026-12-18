@@ -12,6 +12,7 @@ use reifydb_core::{
 	lifecycle::{
 		class::LifecycleClass,
 		coverage::LifecycleCoverage,
+		event_time::EventTimeReader,
 		gate::{Gated, LifecycleStartupGate},
 		metrics::LifecycleMetrics,
 		registry::LifecycleRegistry,
@@ -135,6 +136,7 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			interceptors.post_commit.add(Arc::new(EventTimeHook::new(hook.clone())));
 		}));
 		watermarks.hydrate(&engine)?;
+		ioc.register_service::<Arc<dyn EventTimeReader>>(Arc::new(watermarks.clone()));
 
 		let horizon = history_horizon(&catalog);
 		let samples = hydrate(&engine, horizon)?;

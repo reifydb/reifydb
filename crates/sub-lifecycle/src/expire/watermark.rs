@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{interface::catalog::object::ObjectId, key::event_time_watermark::EventTimeWatermarkKey};
+use reifydb_core::{
+	interface::catalog::object::ObjectId, key::event_time_watermark::EventTimeWatermarkKey,
+	lifecycle::event_time::EventTimeReader,
+};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
@@ -49,6 +52,12 @@ impl EventTimeWatermarks {
 
 fn system_context(engine: &StandardEngine) -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(engine.runtime_context().clone()))
+}
+
+impl EventTimeReader for EventTimeWatermarks {
+	fn watermark(&self, object: ObjectId) -> Option<DateTime> {
+		self.get(object)
+	}
 }
 
 pub struct EventTimeHook {

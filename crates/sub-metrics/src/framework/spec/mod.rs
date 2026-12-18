@@ -32,6 +32,7 @@ pub enum MetricsDomain {
 	Instruments,
 	Epoch,
 	Lifecycle,
+	LifecycleEventTime,
 	ProfilerSpans,
 	FlowLatency,
 }
@@ -158,7 +159,7 @@ fn long_columns() -> Vec<UserVTableColumn> {
 }
 
 impl MetricsDomain {
-	pub const ALL: [MetricsDomain; 24] = [
+	pub const ALL: [MetricsDomain; 25] = [
 		MetricsDomain::RuntimeMemory,
 		MetricsDomain::RuntimeMvcc,
 		MetricsDomain::RuntimeOperators,
@@ -181,6 +182,7 @@ impl MetricsDomain {
 		MetricsDomain::Instruments,
 		MetricsDomain::Epoch,
 		MetricsDomain::Lifecycle,
+		MetricsDomain::LifecycleEventTime,
 		MetricsDomain::ProfilerSpans,
 		MetricsDomain::FlowLatency,
 	];
@@ -188,6 +190,7 @@ impl MetricsDomain {
 	pub fn push_kind(self) -> PushKind {
 		match self {
 			MetricsDomain::FlowLatency
+			| MetricsDomain::LifecycleEventTime
 			| MetricsDomain::StoreMultiObject
 			| MetricsDomain::ProcProcessIo
 			| MetricsDomain::ProcProcessMemory
@@ -224,7 +227,8 @@ impl MetricsDomain {
 			MetricsDomain::Lifecycle => Some("system::metric::lifecycle::snapshots"),
 			MetricsDomain::ProfilerSpans => Some("system::metric::profiler::span::snapshots"),
 			MetricsDomain::FlowLatency => Some("system::metric::flow::latency::snapshots"),
-			MetricsDomain::ProcProcessIo
+			MetricsDomain::LifecycleEventTime
+			| MetricsDomain::ProcProcessIo
 			| MetricsDomain::ProcProcessMemory
 			| MetricsDomain::ProcProcessSched
 			| MetricsDomain::ProcCgroupIo

@@ -42,7 +42,7 @@ use crate::{
 		surfaces::MetricsSurfaces,
 	},
 	sampler::{
-		engine_rows::{epoch_rows, latency_rows, lifecycle_rows, sweep_markers},
+		engine_rows::{epoch_rows, event_time_rows, latency_rows, lifecycle_rows, sweep_markers},
 		store_rows::{
 			multi_commit_rows, multi_object_rows, multi_persistent_rows, multi_point_rows,
 			multi_range_rows, operator_persistent_rows, operator_range_keyspace_rows, single_commit_rows,
@@ -234,6 +234,11 @@ impl MetricsSamplerActor {
 			epoch_rows(&self.collectors.engine, &self.epoch_gauge),
 		);
 		accumulator.push(MetricsDomain::Lifecycle, Surface::Current, lifecycle_rows(&self.lifecycle_metrics));
+		accumulator.replace(
+			MetricsDomain::LifecycleEventTime,
+			Surface::Current,
+			event_time_rows(&self.collectors.engine)?,
+		);
 		accumulator.replace(
 			MetricsDomain::FlowLatency,
 			Surface::Current,

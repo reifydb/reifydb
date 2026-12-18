@@ -49,6 +49,7 @@ impl NamespaceId {
 	pub const STORAGE: NamespaceId = NamespaceId(42);
 	pub const SYSTEM_METRIC_FLOW: NamespaceId = NamespaceId(43);
 	pub const SYSTEM_METRIC_FLOW_LATENCY: NamespaceId = NamespaceId(60);
+	pub const SYSTEM_METRIC_LIFECYCLE_EVENT_TIME: NamespaceId = NamespaceId(62);
 	pub const SYSTEM_METRIC_STORE_OPERATOR_RANGE: NamespaceId = NamespaceId(46);
 	pub const SYSTEM_METRIC_STORE_OPERATOR_RANGE_KEYSPACE: NamespaceId = NamespaceId(47);
 	pub const SYSTEM_METRIC_STORE_MULTI_RANGE: NamespaceId = NamespaceId(52);

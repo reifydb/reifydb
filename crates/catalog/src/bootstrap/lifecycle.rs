@@ -53,6 +53,14 @@ pub fn bootstrap_lifecycle(
 		lifecycle_snapshot_columns(),
 		&ColumnId::LIFECYCLE_SNAPSHOTS_COLUMNS,
 	)?;
+	ensure_namespace(
+		&catalog_api,
+		&mut admin,
+		NamespaceId::SYSTEM_METRIC_LIFECYCLE_EVENT_TIME,
+		"system::metric::lifecycle::event_time",
+		"event_time",
+		NamespaceId::SYSTEM_METRIC_LIFECYCLE,
+	)?;
 
 	admin.commit()?;
 	Ok(())

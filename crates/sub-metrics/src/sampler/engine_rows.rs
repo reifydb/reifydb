@@ -4,9 +4,10 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_core::{
-	interface::catalog::id::object::ViewId,
+	common::TimeSource,
+	interface::catalog::{id::object::ViewId, storage::StorageId},
 	internal_error,
-	lifecycle::{floor::ConsumerPositions, metrics::LifecycleMetrics},
+	lifecycle::{event_time::EventTimeReader, floor::ConsumerPositions, metrics::LifecycleMetrics},
 	marker::{LatencyReader, MarkerSweep, ViewLatency},
 	metrics::sample::{MetricKind, Reading},
 };
@@ -14,7 +15,10 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, digest::Digest, duration::Duration, identity::IdentityId, value_type::ValueType},
+	value::{
+		Value, datetime::DateTime, digest::Digest, duration::Duration, identity::IdentityId,
+		value_type::ValueType,
+	},
 };
 
 use crate::{
@@ -115,6 +119,76 @@ pub(crate) fn latency_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>, V
 		});
 	}
 	Ok(rows)
+}
+
+pub(crate) fn event_time_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>, ValueError> {
+	let Some(reader) = engine.ioc().try_resolve::<Arc<dyn EventTimeReader>>() else {
+		return Ok(Vec::new());
+	};
+	let catalog = engine.catalog();
+	let now = engine.clock().now();
+	let mut query = engine.begin_query(IdentityId::system())?;
+	let mut txn = Transaction::Query(&mut query);
+	let mut rows = Vec::new();
+	for (storage, settings) in catalog.list_row_settings() {
+		let Some(ttl) = settings.ttl else {
+			continue;
+		};
+		let (object_id, kind, namespace, name, time) = match storage {
+			StorageId::Table(id) => match catalog.find_table(&mut txn, id)? {
+				Some(table) => (id.0, "table", table.namespace, table.name, table.time),
+				None => continue,
+			},
+			StorageId::Series(id) => match catalog.find_series(&mut txn, id)? {
+				Some(series) => (id.0, "series", series.namespace, series.name, series.time),
+				None => continue,
+			},
+			StorageId::RingBuffer(id) => match catalog.find_ringbuffer(&mut txn, id)? {
+				Some(ringbuffer) => {
+					(id.0, "ringbuffer", ringbuffer.namespace, ringbuffer.name, ringbuffer.time)
+				}
+				None => continue,
+			},
+			StorageId::View(_) | StorageId::Queue(_) => continue,
+		};
+		let TimeSource::Event {
+			..
+		} = time
+		else {
+			continue;
+		};
+		let Some(owner) = catalog.find_namespace(&mut txn, namespace)? else {
+			return Err(internal_error!("{kind} {name} has no namespace {namespace:?}"));
+		};
+		let mut measures = vec![level_duration("ttl", ttl.duration)];
+		if let Some(watermark) = reader.watermark(storage.into()) {
+			measures.push(level_datetime("watermark", watermark));
+			if let Some(floor) = watermark
+				.checked_sub(ttl.duration)
+				.and_then(|floor| floor.checked_add(Duration::from_nanoseconds_const(1)))
+			{
+				measures.push(level_datetime("floor", floor));
+			}
+			measures.push(level_duration("lag", now - watermark));
+		}
+		rows.push(MetricsRow {
+			dimensions: vec![
+				Value::Uint64(object_id),
+				Value::Utf8(format!("{}::{}", owner.name(), name)),
+				Value::Utf8(kind.to_string()),
+			],
+			measures,
+		});
+	}
+	Ok(rows)
+}
+
+fn level_datetime(metric: &'static str, time: DateTime) -> Measure {
+	Measure {
+		metric,
+		reading: Reading::DateTime(time),
+		kind: MetricKind::Level,
+	}
 }
 
 pub(crate) fn latency_measures(latency: ViewLatency) -> Result<Vec<Measure>, ValueError> {
