@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
-		floor::ConsumerPositions,
+		floor::{ConsumerPositions, row_expiry_floor},
 	},
 };
 use reifydb_engine::engine::StandardEngine;
@@ -43,13 +43,9 @@ impl FloorResolver {
 		self.epoch.version_at_or_before(EpochSeconds::from_datetime(expires_before)).map(CommitVersion)
 	}
 
-	pub fn row_expiry_floor(&self, now: DateTime, ttl: Duration) -> Option<DateTime> {
-		now.checked_sub(ttl)?.checked_add(Duration::from_nanoseconds_const(1))
-	}
-
 	pub fn term(&self, term: FloorTerm, now: DateTime, ttl: Option<Duration>) -> Option<Floor> {
 		match term {
-			FloorTerm::RowExpiry => self.row_expiry_floor(now, ttl?).map(Floor::Instant),
+			FloorTerm::RowExpiry => row_expiry_floor(now, ttl?).map(Floor::Instant),
 			FloorTerm::Horizon => self.expiry_cutoff(now, ttl?).map(Floor::Version),
 			FloorTerm::QueryDoneUntil => Some(Floor::Version(self.source.query_done_until())),
 			FloorTerm::LeaseMin => Some(Floor::Version(self.source.lease_min())),

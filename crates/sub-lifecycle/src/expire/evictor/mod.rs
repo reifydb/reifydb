@@ -17,7 +17,6 @@ use reifydb_core::{
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 	lifecycle::{
 		class::{Floor, FloorTerm, InstantFloor, LifecycleClass},
-		metrics::LifecycleMetrics,
 		progress::Progress,
 		task::{LifecycleLane, LifecycleTask},
 	},
@@ -101,11 +100,6 @@ pub struct Evictor {
 }
 
 impl Evictor {
-	pub fn new(engine: StandardEngine) -> Self {
-		let plane = LifecyclePlane::for_engine(&engine, LifecycleMetrics::new());
-		Self::with_plane(engine, plane, EventTimeWatermarks::default())
-	}
-
 	pub fn with_plane(engine: StandardEngine, plane: LifecyclePlane, watermarks: EventTimeWatermarks) -> Self {
 		let store = match engine.multi_owned().store() {
 			MultiStore::Standard(store) => store.clone(),
@@ -232,8 +226,7 @@ impl Evictor {
 				StorageId::RingBuffer(id) => {
 					catalog.find_ringbuffer(&mut tx, id)?.map(|ringbuffer| ringbuffer.time)
 				}
-				StorageId::Queue(_) => Some(TimeSource::Processing),
-				StorageId::View(_) => None,
+				StorageId::View(_) | StorageId::Queue(_) => None,
 			};
 			if let Some(time) = time {
 				eligible.push((storage, ttl, time));

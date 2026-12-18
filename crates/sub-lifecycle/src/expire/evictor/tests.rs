@@ -36,6 +36,7 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
+	lifecycle::metrics::LifecycleMetrics,
 	partition::partition_of_exact_values,
 };
 use reifydb_runtime::{
@@ -62,12 +63,17 @@ const FOUR_HOURS: EpochSpan = EpochSpan::new(4 * 3_600);
 
 const HOUR_NANOS: i64 = 3_600 * 1_000_000_000;
 
+fn evictor(engine: StandardEngine) -> Evictor {
+	let plane = LifecyclePlane::for_engine(&engine, LifecycleMetrics::new());
+	Evictor::with_plane(engine, plane, EventTimeWatermarks::default())
+}
+
 fn age_past_ttl(test: &TestEngine) {
 	test.mock_clock().advance_secs(HOUR.seconds() + 1);
 }
 
 fn tick_now(test: &TestEngine, state: &mut EvictorState, class: LifecycleClass) -> Progress {
-	Evictor::new(test.inner().clone()).run_tick(state, class, test.mock_clock().now())
+	evictor(test.inner().clone()).run_tick(state, class, test.mock_clock().now())
 }
 
 fn row_count(test: &TestEngine, rql: &str) -> usize {
@@ -214,7 +220,7 @@ fn two_rows_a_millisecond_apart_expire_independently() {
 	test.command("INSERT test::t [{ v: 2 }]");
 
 	let mut state = EvictorState::default();
-	Evictor::new((*test).clone()).run_tick(
+	evictor((*test).clone()).run_tick(
 		&mut state,
 		LifecycleClass::RowTtl,
 		first_write.checked_add(HOUR.to_duration()).unwrap(),
@@ -244,7 +250,7 @@ fn a_row_one_nanosecond_inside_its_ttl_survives_the_boundary_tick() {
 	test.command("INSERT test::t [{ v: 2 }]");
 
 	let mut state = EvictorState::default();
-	Evictor::new((*test).clone()).run_tick(
+	evictor((*test).clone()).run_tick(
 		&mut state,
 		LifecycleClass::RowTtl,
 		first_write.checked_add(HOUR.to_duration()).unwrap(),
@@ -740,7 +746,7 @@ fn a_row_expiry_floor_the_clock_cannot_place_evicts_nothing() {
 	);
 
 	let mut state = EvictorState::default();
-	Evictor::new((*test).clone()).run_tick(&mut state, LifecycleClass::RowTtl, now);
+	evictor((*test).clone()).run_tick(&mut state, LifecycleClass::RowTtl, now);
 
 	assert_eq!(row_count(&test, "from test::t"), 2, "nothing may be evicted on a guess about age");
 }
@@ -1053,7 +1059,7 @@ fn the_reported_floor_spans_every_eligible_object_not_only_the_visited_ones() {
 	test.command("INSERT test::long [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
 
-	let evictor = Evictor::new(test.inner().clone());
+	let evictor = evictor(test.inner().clone());
 	let now = test.mock_clock().now();
 	let mut state = EvictorState::default();
 	let progress = evictor.run_tick(&mut state, LifecycleClass::RowTtl, now);
@@ -1089,7 +1095,7 @@ fn the_reported_floor_does_not_regress_when_the_rotation_reaches_a_longer_ttl() 
 	test.command("INSERT test::long [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
 
-	let evictor = Evictor::new(test.inner().clone());
+	let evictor = evictor(test.inner().clone());
 	let mut state = EvictorState::default();
 	evictor.run_tick(&mut state, LifecycleClass::RowTtl, test.mock_clock().now());
 
@@ -1140,7 +1146,7 @@ fn unresolvable_floor_returns_exhausted_not_yielded() {
 	);
 
 	let mut state = EvictorState::default();
-	let progress = Evictor::new((*test).clone()).run_tick(&mut state, LifecycleClass::RowTtl, now);
+	let progress = evictor((*test).clone()).run_tick(&mut state, LifecycleClass::RowTtl, now);
 
 	assert_eq!(progress, Progress::Exhausted, "an unresolvable floor must not spin the lane");
 	assert_eq!(row_count(&test, "from test::t"), 2, "and nothing may be evicted on a guess about age");
@@ -1327,7 +1333,7 @@ fn the_evictor_never_touches_an_expired_view() {
 	age_past_ttl(&test);
 	let before = test.current_version().unwrap();
 
-	let evictor = Evictor::new(test.inner().clone());
+	let evictor = evictor(test.inner().clone());
 	let mut state = EvictorState::default();
 	let progress = evictor.run_tick(&mut state, LifecycleClass::RowTtl, test.mock_clock().now());
 
@@ -1346,7 +1352,7 @@ fn a_view_with_no_flow_and_no_expired_rows_reports_no_backlog() {
 	let (test, bytes) = view_test();
 	ttl_view(&test, "v", "", 1, &bytes);
 
-	let evictor = Evictor::new(test.inner().clone());
+	let evictor = evictor(test.inner().clone());
 	let mut state = EvictorState::default();
 	evictor.run_tick(&mut state, LifecycleClass::RowTtl, test.mock_clock().now());
 

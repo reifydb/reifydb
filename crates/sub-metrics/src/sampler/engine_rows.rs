@@ -7,7 +7,11 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{id::object::ViewId, storage::StorageId},
 	internal_error,
-	lifecycle::{event_time::EventTimeReader, floor::ConsumerPositions, metrics::LifecycleMetrics},
+	lifecycle::{
+		event_time::EventTimeReader,
+		floor::{ConsumerPositions, row_expiry_floor},
+		metrics::LifecycleMetrics,
+	},
 	marker::{LatencyReader, MarkerSweep, ViewLatency},
 	metrics::sample::{MetricKind, Reading},
 };
@@ -163,10 +167,7 @@ pub(crate) fn event_time_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>
 		let mut measures = vec![level_duration("ttl", ttl.duration)];
 		if let Some(watermark) = reader.watermark(storage.into()) {
 			measures.push(level_datetime("watermark", watermark));
-			if let Some(floor) = watermark
-				.checked_sub(ttl.duration)
-				.and_then(|floor| floor.checked_add(Duration::from_nanoseconds_const(1)))
-			{
+			if let Some(floor) = row_expiry_floor(watermark, ttl.duration) {
 				measures.push(level_datetime("floor", floor));
 			}
 			measures.push(level_duration("lag", now - watermark));
