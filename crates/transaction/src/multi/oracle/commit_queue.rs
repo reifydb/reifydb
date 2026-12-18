@@ -279,16 +279,11 @@ where
 
 	fn service_queue(&self, state: &mut OracleState, own: Option<&CommitRequest>) {
 		let timing = SpanTiming::current();
-		let __t = std::time::Instant::now();
-		let mut __served = 0u64;
-		let mut __rounds = 0u64;
 		loop {
 			let mut request = self.queue.drain_fifo();
 			if request.is_null() {
-				if __t.elapsed() > std::time::Duration::from_millis(100) { eprintln!("STALL service_queue ms={} served={} rounds={} thread={}", __t.elapsed().as_millis(), __served, __rounds, current().name().unwrap_or("committer")); }
 				return;
 			}
-			__rounds += 1;
 			while !request.is_null() {
 				// SAFETY: the enqueuing thread keeps the request alive and does not
 				// touch its payload until it observes DONE; until then this thread
@@ -314,11 +309,9 @@ where
 					&mut payload.evicted,
 				);
 				complete_request(request, result);
-				__served += 1;
 				request = next;
 			}
 			if own.is_some_and(|own| own.done()) {
-				if __t.elapsed() > std::time::Duration::from_millis(100) { eprintln!("STALL service_queue ms={} served={} rounds={} thread={}", __t.elapsed().as_millis(), __served, __rounds, current().name().unwrap_or("committer")); }
 				return;
 			}
 		}
