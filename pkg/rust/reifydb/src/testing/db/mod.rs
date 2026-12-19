@@ -429,16 +429,7 @@ pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -
 pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -> Result<bool, ValueError> {
 	let progress = db.progress();
 	let target = progress.tx().current()?;
-	let mut wait = Wait::new(db, timeout.into(), true);
-	loop {
-		if progress.reader().wait_for_flow_caught_up(target, ValueDuration::from_milliseconds_const(0))? {
-			return Ok(true);
-		}
-		if wait.expired() {
-			return Ok(false);
-		}
-		wait.step();
-	}
+	progress.reader().wait_for_flow_caught_up(target, timeout.into())
 }
 
 pub struct TempDbPath {

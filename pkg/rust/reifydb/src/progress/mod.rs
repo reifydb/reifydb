@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{marker::PhantomData, thread};
+use std::marker::PhantomData;
+#[cfg(not(reifydb_dst))]
+use std::thread;
 
 use reifydb_core::{
 	commit::position::FlowCaughtUpPosition,
@@ -14,10 +16,13 @@ use reifydb_core::{
 		store_trigger::StoreTrigger,
 	},
 };
+#[cfg(not(reifydb_dst))]
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::Database;
+
+const POLL_EVERY: Duration = Duration::from_milliseconds_const(2);
 
 pub struct Progress<'a> {
 	db: &'a Database,
@@ -39,6 +44,7 @@ impl<'a> Progress<'a> {
 	pub fn reader(&self) -> ReaderProgress<'a> {
 		ReaderProgress {
 			db: self.db,
+			#[cfg(not(reifydb_dst))]
 			clock: Clock::Real,
 		}
 	}
@@ -109,6 +115,7 @@ impl TxProgress<'_> {
 
 pub struct ReaderProgress<'a> {
 	db: &'a Database,
+	#[cfg(not(reifydb_dst))]
 	clock: Clock,
 }
 
@@ -142,6 +149,7 @@ impl ReaderProgress<'_> {
 	/// `RuntimeConfig::seeded(..)` gets a stopped `MockClock`, and a deadline derived from it can
 	/// never be reached, turning a position that never arrives into a permanent hang instead of
 	/// a bounded `false`.
+	#[cfg(not(reifydb_dst))]
 	pub fn wait_for_ephemeral_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
 		if self.ephemeral_subscription() >= version {
 			return true;
@@ -154,13 +162,14 @@ impl ReaderProgress<'_> {
 			if self.clock.instant() >= deadline {
 				return self.ephemeral_subscription() >= version;
 			}
-			thread::sleep(Duration::from_milliseconds(2).unwrap().to_std());
+			thread::sleep(POLL_EVERY.to_std());
 		}
 	}
 
 	/// Waits for every deferred flow to have materialized output covering `version`, returning
 	/// whether they got there. Wall-clock `timeout`, for the reason given on
 	/// [`Self::wait_for_ephemeral_subscription`].
+	#[cfg(not(reifydb_dst))]
 	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
 		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
 		let deadline = self.clock.instant() + timeout.to_std();
@@ -174,9 +183,46 @@ impl ReaderProgress<'_> {
 			if self.clock.instant() >= deadline {
 				return Ok(self.flow_caught_up() >= version);
 			}
-			thread::sleep(Duration::from_milliseconds(2).unwrap().to_std());
+			thread::sleep(POLL_EVERY.to_std());
 		}
 	}
+
+	#[cfg(reifydb_dst)]
+	pub fn wait_for_ephemeral_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
+		for _ in 0..timeout.to_std().as_nanos() / POLL_EVERY.to_std().as_nanos() {
+			if self.ephemeral_subscription() >= version {
+				return true;
+			}
+			drive(self.db);
+		}
+		self.ephemeral_subscription() >= version
+	}
+
+	#[cfg(reifydb_dst)]
+	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
+		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
+		for _ in 0..timeout.to_std().as_nanos() / POLL_EVERY.to_std().as_nanos() {
+			if let Some(caught_up) = &caught_up {
+				caught_up.ensure_healthy()?;
+			}
+			if self.flow_caught_up() >= version {
+				return Ok(true);
+			}
+			drive(self.db);
+		}
+		if let Some(caught_up) = &caught_up {
+			caught_up.ensure_healthy()?;
+		}
+		Ok(self.flow_caught_up() >= version)
+	}
+}
+
+#[cfg(reifydb_dst)]
+fn drive(db: &Database) {
+	let system = db.spawner().system();
+	system.run_until_idle_or_panic();
+	system.advance_time(POLL_EVERY);
+	system.run_until_idle_or_panic();
 }
 
 pub struct FlowPositions<'a> {
@@ -234,3 +280,6 @@ pub struct ReaderSnapshot {
 	pub subscription: CommitVersion,
 	pub flow_caught_up: CommitVersion,
 }
+
+#[cfg(all(test, feature = "testing", reifydb_dst))]
+mod tests;

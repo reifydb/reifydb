@@ -3,7 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::testing::db::{TestDb, poll_until};
+use reifydb::testing::db::TestDb;
 use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_transaction::transaction::Transaction;
@@ -18,33 +18,35 @@ fn sealing_db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().real_clock().memory(|builder| builder.with_storage_config(config));
+	let db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(config));
 	db.admin("CREATE NAMESPACE test");
 	db
 }
 
 fn sealed_blocks(db: &TestDb) -> Vec<ColumnBlock> {
-	let mut blocks = poll_until(
-		|| {
-			let engine = db.engine();
-			let catalog = engine.catalog();
-			let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
-			let mut tx = Transaction::Query(&mut txn);
-			let namespace = catalog
-				.find_namespace_by_name(&mut tx, "test")
-				.expect("find namespace")
-				.expect("namespace test");
-			let series = catalog
-				.find_series_by_name(&mut tx, namespace.id(), "s")
-				.expect("find series")
-				.expect("series test::s");
-			let blocks =
-				catalog.list_column_blocks_for_series(&mut tx, series.id).expect("list series blocks");
-			(blocks.len() >= 2).then_some(blocks)
-		},
-		Duration::from_seconds(5).unwrap().to_std(),
-	)
-	.expect("two series buckets did not seal within 5 seconds");
+	let mut blocks = db
+		.poll_until(
+			|| {
+				let engine = db.engine();
+				let catalog = engine.catalog();
+				let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
+				let mut tx = Transaction::Query(&mut txn);
+				let namespace = catalog
+					.find_namespace_by_name(&mut tx, "test")
+					.expect("find namespace")
+					.expect("namespace test");
+				let series = catalog
+					.find_series_by_name(&mut tx, namespace.id(), "s")
+					.expect("find series")
+					.expect("series test::s");
+				let blocks = catalog
+					.list_column_blocks_for_series(&mut tx, series.id)
+					.expect("list series blocks");
+				(blocks.len() >= 2).then_some(blocks)
+			},
+			Duration::from_seconds(5).unwrap().to_std(),
+		)
+		.expect("two series buckets did not seal within 5 seconds");
 	blocks.sort_by_key(|block| {
 		let ColumnBlockSource::Series {
 			start,

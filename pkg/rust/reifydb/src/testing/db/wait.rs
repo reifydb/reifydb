@@ -63,14 +63,19 @@ impl<'a> Wait<'a> {
 
 	#[cfg(reifydb_dst)]
 	pub(crate) fn step(&mut self) {
-		self.db.spawner().system().run_until_idle_or_panic();
-		if self.moves_time {
-			advance_mock(self.db);
-		}
+		let system = self.db.spawner().system();
+		system.run_until_idle_or_panic();
+		system.advance_time(if self.moves_time {
+			POLL_STEP
+		} else {
+			ValueDuration::from_milliseconds_const(0)
+		});
+		system.run_until_idle_or_panic();
 		self.steps_left -= 1;
 	}
 }
 
+#[cfg(not(reifydb_dst))]
 pub(crate) fn advance_mock(db: &Database) {
 	if let Some(mock) = db.engine().clock().as_mock() {
 		mock.advance_millis(POLL_STEP.to_std().as_millis() as u64);
