@@ -12,7 +12,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{KeyspaceId, OperatorStateKey},
+	key::operator::state::OperatorStateKey,
 	state::timer::TimerKind,
 };
 use reifydb_flow::context::FlowContext;
@@ -24,7 +24,7 @@ use reifydb_routine::{function::in_process_functions_default, procedure::in_proc
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_testing_flow::{generator, harness::Harness};
-use reifydb_testing_sdk::builders::row_layout;
+use reifydb_testing_sdk::{builders::row_layout, in_process::harness::ArmedTimer};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{duration::Duration, row_number::RowNumber},
@@ -71,25 +71,21 @@ fn input() -> RowLayout {
 
 /// What one run leaves behind: every state key, the value bytes of every data-keyspace row (the
 /// rows the operator itself writes; identity rows carry substrate bookkeeping stamps and are
-/// compared by key only), and the armed timer count.
+/// compared by key only), and the armed timers.
 struct Snapshot {
 	keys: Vec<Vec<u8>>,
 	data_values: Vec<(Vec<u8>, Vec<u8>)>,
-	armed_timers: usize,
+	armed_timers: Vec<ArmedTimer>,
 }
 
 fn snapshot(h: &mut Harness<WindowOperator>) -> Snapshot {
 	let mut keys = Vec::new();
 	let mut data_values = Vec::new();
-	let mut armed_timers = 0usize;
 	for (key, row) in h.state_items().expect("the state range reads") {
 		keys.push(key.to_vec());
 		let Some(keyspace) = OperatorStateKey::decode(&key).map(|state| state.keyspace) else {
 			continue;
 		};
-		if keyspace == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
-			armed_timers += 1;
-		}
 		if keyspace.is_data() {
 			data_values.push((key.to_vec(), row.to_vec()));
 		}
@@ -97,7 +93,7 @@ fn snapshot(h: &mut Harness<WindowOperator>) -> Snapshot {
 	Snapshot {
 		keys,
 		data_values,
-		armed_timers,
+		armed_timers: h.armed_timers().expect("the timer wheel reads"),
 	}
 }
 
@@ -137,19 +133,19 @@ fn drive_sealing(clock_ms: u64) -> (Vec<String>, Snapshot) {
 fn sealing_is_identical_under_wildly_different_wall_clocks() {
 	// The replay-determinism contract for a time-based window: two runs over the same rows, one
 	// with a live clock and one replaying a century later, must arm the same seal timers at the
-	// same data-derived instants, emit the same diffs, and leave the same state. The armed timer
-	// instant is part of its TIMER_WHEEL key, so a clock-derived seal instant shows up as a key
-	// mismatch; a clock stamped into accumulators, meta, or the seal ledger shows up in the
-	// data-keyspace bytes.
+	// same data-derived instants, emit the same diffs, and leave the same state. A clock-derived
+	// seal instant shows up as an armed timer mismatch; a clock stamped into accumulators, meta,
+	// or the seal ledger shows up in the data-keyspace bytes.
 	let (live_emitted, live) = drive_sealing(CLOCK_LIVE_MS);
 	let (replay_emitted, replay) = drive_sealing(CLOCK_REPLAY_MS);
 
-	assert!(live.armed_timers > 0, "no seal timer was armed, so this run proves nothing about seal timing");
+	assert!(!live.armed_timers.is_empty(), "no seal timer was armed, so this run proves nothing about seal timing");
 	assert!(!live.data_values.is_empty(), "no data-keyspace state survived, so the byte comparison is vacuous");
 	assert_eq!(live_emitted, replay_emitted, "the emitted diffs must not depend on the wall clock");
+	assert_eq!(live.keys, replay.keys, "the state keys must derive from row time, not the clock");
 	assert_eq!(
-		live.keys, replay.keys,
-		"the state keys (including armed timer instants) must derive from row time, not the clock"
+		live.armed_timers, replay.armed_timers,
+		"the armed timer instants must derive from row time, not the clock"
 	);
 	assert_eq!(
 		live.data_values, replay.data_values,

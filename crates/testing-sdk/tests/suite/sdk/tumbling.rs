@@ -8,7 +8,7 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		flow::{OperatorCapability, from_bitmask},
 	},
-	key::operator::state::{KeyspaceId, OperatorStateKey},
+	key::operator::state::KeyspaceId,
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
@@ -915,21 +915,15 @@ fn windows_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
 		h.apply(TestChangeBuilder::new().insert(input_row(group + 1, &format!("G{group}"), 0, 1.0)).build())
 			.expect("apply");
 	}
-	let seal_rows = |h: &InProcessOperatorHarness<RowDriver<SealedVolume>>| {
-		h.snapshot_state()
-			.keys()
-			.filter(|key| {
-				OperatorStateKey::decode(key)
-					.is_some_and(|key| key.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
-			})
-			.count()
+	let seal_rows = |h: &mut InProcessOperatorHarness<RowDriver<SealedVolume>>| {
+		h.operator_queue_len(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
 	};
-	assert_eq!(seal_rows(&h), 300, "precondition: one due row per window");
+	assert_eq!(seal_rows(&mut h), 300, "precondition: one due row per window");
 
 	let fired = h.advance_flow_watermark(DateTime::from_millis(121)).expect("advance flow watermark");
 
 	assert_eq!(
-		(fired, seal_rows(&h)),
+		(fired, seal_rows(&mut h)),
 		(38, 0),
 		"300 due windows must be sealed in slices of eight index rows with none left behind"
 	);

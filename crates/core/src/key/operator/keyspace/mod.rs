@@ -24,15 +24,11 @@ use crate::{
 		operator::{
 			keyspace::{
 				distinct::{DistinctEntry, DistinctLayout},
-				due::{
-					CustomManagedDue, CustomManagedLatest, ForgetBatch, ForgetPassQueue,
-					RollingAgeOut, TumblingSeal,
-				},
+				due::CustomManagedLatest,
 				extremum::Extremum,
 				join::{
-					JoinForgetDue, JoinForgetDueKey, JoinLeft, JoinPin, JoinPublished, JoinRight,
-					JoinRowForget, JoinRowForgetState, JoinRowForgetSuffix, JoinRowMapping,
-					JoinSchema,
+					JoinForgetDueKey, JoinLeft, JoinPin, JoinPublished, JoinRight, JoinRowForget,
+					JoinRowForgetState, JoinRowForgetSuffix, JoinRowMapping, JoinSchema,
 				},
 				lookup::LookupRead,
 				ringbuffer::{
@@ -43,8 +39,6 @@ use crate::{
 					CustomManaged, CustomUnmanaged, GateVisibility, GroupRowMapping,
 					GuestRowMapping, NodeCounter, SealLedger, SourceWatermark, TakeRow,
 				},
-				row_ttl::{PartitionedRowTtlEntry, RowTtlEntry},
-				timer::TimerWheel,
 				window::{
 					Accumulator, Emit, EngineMeta, GuestAccumulator, GuestWindowCell, RollingMeta,
 					RollingPane, RowIndex, Session, SessionMember, WindowCell,
@@ -183,7 +177,6 @@ catalogue!(
 	JoinPin,
 	JoinSchema,
 	JoinRowForget,
-	JoinForgetDue,
 	JoinRowMapping,
 	RingbufferForward,
 	RingbufferEntry,
@@ -191,13 +184,6 @@ catalogue!(
 	RingbufferNextRow,
 	PartitionedRingbufferEntry,
 	PartitionedRingbufferMeta,
-	RowTtlEntry,
-	PartitionedRowTtlEntry,
-	TimerWheel,
-	RollingAgeOut,
-	TumblingSeal,
-	ForgetPassQueue,
-	ForgetBatch,
 	DistinctEntry,
 	DistinctLayout,
 	Extremum,
@@ -209,7 +195,6 @@ catalogue!(
 	GuestRowMapping,
 	CustomUnmanaged,
 	CustomManaged,
-	CustomManagedDue,
 	CustomManagedLatest,
 	LookupRead,
 	RollingPane,
@@ -249,15 +234,10 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		KeyspaceId::JOIN_PUBLISHED
 		| KeyspaceId::JOIN_PIN
 		| KeyspaceId::JOIN_SCHEMA
-		| KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE
 		| KeyspaceId::LOOKUP_READ
 		| KeyspaceId::JOIN_ROW_MAPPING
 		| KeyspaceId::DISTINCT_ENTRY
 		| KeyspaceId::DISTINCT_LAYOUT
-		| KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT
-		| KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL
-		| KeyspaceId::OPERATOR_QUEUE_FORGET_PASS
-		| KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH
 		| KeyspaceId::SOURCE_WATERMARK
 		| KeyspaceId::SEAL_LEDGER
 		| KeyspaceId::NODE_COUNTER
@@ -267,17 +247,13 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::GUEST_ROW_MAPPING
 		| KeyspaceId::CUSTOM_UNMANAGED
 		| KeyspaceId::CUSTOM_MANAGED
-		| KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE
 		| KeyspaceId::CUSTOM_MANAGED_LATEST
 		| KeyspaceId::RINGBUFFER_FORWARD
 		| KeyspaceId::RINGBUFFER_ENTRY
 		| KeyspaceId::RINGBUFFER_META
 		| KeyspaceId::RINGBUFFER_NEXT_ROW
 		| KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY
-		| KeyspaceId::PARTITIONED_RINGBUFFER_META
-		| KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY
-		| KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY
-		| KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL => RootSibling::None,
+		| KeyspaceId::PARTITIONED_RINGBUFFER_META => RootSibling::None,
 
 		other => panic!(
 			"keyspace {} answers nothing about root siblings; a keyspace that reaches a group sweep \

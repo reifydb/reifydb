@@ -12,7 +12,7 @@ use reifydb_core::{
 				KEYSPACES,
 				join::{JoinLeft, JoinLeftKey, JoinRight, JoinRightKey},
 				ringbuffer::{RingbufferNextRow, RingbufferNextRowKey},
-				timer::TimerWheel,
+				root::SourceWatermark,
 			},
 			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
@@ -351,11 +351,14 @@ fn a_u64_key_column_is_eight_bytes_wide() {
 
 #[test]
 fn a_keyspace_with_no_suffix_columns_still_addresses_one_row_per_group() {
-	let ddl = create_table(KEYSPACES.iter().find(|spec| spec.name == TimerWheel::NAME).unwrap(), OperatorId(1));
+	let ddl =
+		create_table(KEYSPACES.iter().find(|spec| spec.name == SourceWatermark::NAME).unwrap(), OperatorId(1));
 	let conn = Connection::open_in_memory().unwrap();
 	conn.execute_batch(&ddl).unwrap();
 	assert!(ddl.contains("PRIMARY KEY"), "{ddl}");
-	assert!(conn.prepare(&format!(r#"SELECT * FROM "{}""#, <TimerWheel as SqlKey>::table(OperatorId(1)))).is_ok());
+	assert!(conn
+		.prepare(&format!(r#"SELECT * FROM "{}""#, <SourceWatermark as SqlKey>::table(OperatorId(1))))
+		.is_ok());
 }
 
 #[test]

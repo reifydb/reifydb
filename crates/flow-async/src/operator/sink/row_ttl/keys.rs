@@ -29,7 +29,7 @@ impl RowTtl {
 		}
 		RowTtlTimerKey::from_suffix_bytes(key.as_slice()).map(|key| Some(key.partition.0)).ok_or_else(|| {
 			ValueError::from(FlowAsyncError::Decode {
-				state: "RowTtlArm",
+				state: "RowTtlTimer",
 				cause: "a row ttl timer key must decode as a partition".to_string(),
 			})
 		})

@@ -132,14 +132,14 @@ fn a_bounded_identity_forget_pass_reports_that_rows_remain() {
 
 #[test]
 fn a_budget_stopping_between_keyspaces_resumes_where_it_left_off() {
-	// mappings sort before timers, so a pass that ends mid-range must not skip the tail on the next pass
+	// Guest mappings sort before group mappings, so a pass ending mid-range must never skip the tail.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	let id = GroupId::of(&EncodedKey::new(b"outlives-its-budget"));
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 1);
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 2);
-	write(&mut txn, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, 1);
-	write(&mut txn, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, 2);
+	write(&mut txn, id, KeyspaceId::GROUP_ROW_MAPPING, 1);
+	write(&mut txn, id, KeyspaceId::GROUP_ROW_MAPPING, 2);
 
 	let partial = txn.forget_group_identity(NODE, id, 3).unwrap();
 

@@ -205,9 +205,8 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 	assert_eq!(wheel.unique_due(TimerKind::Seal, &[2; 16]), None, "a non-unique kind never enters the map");
 	let other = reloaded.snapshot(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
 	assert_eq!(other.unique_due(TimerKind::ForgetPass, &[3; 16]), Some(DateTime::from_order(300)));
-	let mut wheels = reloaded.wheels();
-	wheels.sort();
-	assert_eq!(wheels, vec![OP, OTHER]);
+	assert!(reloaded.has_wheel(OP) && reloaded.has_wheel(OTHER), "both loaded wheels must be marked");
+	assert!(!reloaded.has_wheel(OperatorId(9)), "an operator with no wheel rows must not be marked");
 	let mut before = queues.metrics();
 	let mut after = reloaded.metrics();
 	before.sort_by_key(|metric| (metric.operator, metric.queue));

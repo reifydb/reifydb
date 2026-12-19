@@ -54,6 +54,11 @@ impl<O: HostOperator> Harness<O> {
 		};
 		for item in &items {
 			if let TaggedKey::OperatorState(state) = &item.key
+				&& state.keyspace.is_operator_queue()
+			{
+				continue;
+			}
+			if let TaggedKey::OperatorState(state) = &item.key
 				&& SESSION_KEYSPACES.contains(&state.keyspace)
 			{
 				footprint.session_rows += 1;
@@ -77,6 +82,9 @@ impl<O: HostOperator> Harness<O> {
 		let mut txn = self.begin(DateTime::default());
 		let items = txn
 			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
+			.filter(|item| {
+				!matches!(item, Ok(item) if matches!(&item.key, TaggedKey::OperatorState(state) if state.keyspace.is_operator_queue()))
+			})
 			.map(|item| item.map(|item| (item.key.encode(), item.bytes)))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		self.end(txn);

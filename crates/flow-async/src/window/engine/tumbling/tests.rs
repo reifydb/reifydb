@@ -419,20 +419,22 @@ fn a_seal_backlog_drains_in_budgeted_batches_and_leaves_nothing_due() {
 }
 
 #[test]
-fn a_budgeted_seal_round_visits_one_index_row_per_window_on_the_mock_store() {
+fn a_budgeted_seal_backlog_seals_every_window_once_in_the_fewest_rounds() {
+	// A round that pops a seal entry twice or leaves one behind shows as a wrong total, round count or leftover.
 	for windows in [256u32, 4_096, 16_384] {
 		let mut store = MockStore::default();
 		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
 		seed_due_windows(&mut engine, &mut store, windows, 500);
-		let visited_before = store.limited_rows_visited();
-		let reads_before = store.limited_range_reads();
 
-		let rounds = seal_backlog(&mut engine, &mut store, 500).len();
+		let rounds = seal_backlog(&mut engine, &mut store, 500);
 
-		let visited = store.limited_rows_visited() - visited_before;
-		let reads = store.limited_range_reads() - reads_before;
-		assert_eq!(visited, windows as usize, "{windows} windows sealed in {rounds} rounds");
-		assert!(reads <= rounds + 1, "{windows} windows sealed in {rounds} rounds made {reads} budgeted reads");
+		assert_eq!(rounds.iter().sum::<usize>(), windows as usize, "{windows} windows sealed in {rounds:?}");
+		assert_eq!(
+			rounds.len(),
+			(windows as usize).div_ceil(SEAL_BUDGET),
+			"{windows} windows sealed in {rounds:?}"
+		);
+		assert!(seal_queue(&mut store).is_empty(), "{windows} windows left seal entries behind");
 	}
 }
 
@@ -453,13 +455,12 @@ fn a_window_due_later_is_not_read_while_an_earlier_backlog_seals() {
 		})
 		.collect();
 	engine.reindex_windows(&mut store, &entries).expect("reindex");
-	let visited_before = store.limited_rows_visited();
 
 	let rounds = seal_backlog(&mut engine, &mut store, 500);
 
 	assert_eq!(rounds, vec![100]);
-	let visited = store.limited_rows_visited() - visited_before;
-	assert_eq!(visited, 100, "sealing 100 due windows beside 4096 later ones");
+	let left: usize = seal_queue(&mut store).iter().map(|(_, groups)| groups.len()).sum();
+	assert_eq!(left, 4_096, "sealing 100 due windows must leave every one of the 4096 later ones queued");
 	assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(9_000));
 }
 

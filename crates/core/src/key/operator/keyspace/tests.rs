@@ -95,7 +95,7 @@ fn no_two_keyspaces_claim_the_same_id() {
 	for (name, id, _) in catalogue() {
 		assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 	}
-	assert_eq!(seen.len(), 47, "a keyspace was added or removed without updating the catalogue size");
+	assert_eq!(seen.len(), 38, "a keyspace was added or removed without updating the catalogue size");
 }
 
 #[test]
@@ -114,12 +114,12 @@ fn a_group_survives_join_and_split_for_every_keyspace() {
 
 #[test]
 fn the_group_scoped_keyspace_count_is_pinned() {
-	assert_eq!(KEYSPACES.len(), 47, "a keyspace was added or removed without revisiting the group scope split");
+	assert_eq!(KEYSPACES.len(), 38, "a keyspace was added or removed without revisiting the group scope split");
 	let group_scoped_keyspaces = KEYSPACES
 		.iter()
 		.filter(|spec| group_scoped_id(spec.id).expect("every catalogued keyspace dispatches"))
 		.count();
-	assert_eq!(group_scoped_keyspaces, 24, "a keyspace changed group scope; confirm its key layout meant to");
+	assert_eq!(group_scoped_keyspaces, 23, "a keyspace changed group scope; confirm its key layout meant to");
 }
 
 #[test]
@@ -140,10 +140,10 @@ fn the_catalogue_covers_every_id_the_substrate_declares() {
 		})
 		.count();
 	assert_eq!(
-		catalogue().len(),
+		catalogue().len() + OPERATOR_QUEUES.len(),
 		declared,
-		"the substrate declares {declared} keyspace ids and the catalogue types {}",
-		catalogue().len()
+		"the substrate declares {declared} keyspace ids and the catalogue plus the queues type {}",
+		catalogue().len() + OPERATOR_QUEUES.len()
 	);
 }
 
@@ -260,11 +260,15 @@ fn the_queue_ids_fill_0xe0_to_0xe8_in_slot_order() {
 fn every_queue_and_only_a_queue_carries_the_queue_prefix() {
 	// The name is the sqlite table and the metric label; a queue without the prefix reads as state in both.
 	for spec in OPERATOR_QUEUES {
-		assert!(spec.name.starts_with("QUEUE_"), "{} must carry the QUEUE_ prefix", spec.name);
+		assert!(
+			spec.name.starts_with("OPERATOR_QUEUE_"),
+			"{} must carry the OPERATOR_QUEUE_ prefix",
+			spec.name
+		);
 		assert_eq!(spec.id.name(), spec.name, "{} and its id disagree on the name", spec.name);
 	}
 	for spec in KEYSPACES.iter().filter(|spec| !spec.id.is_operator_queue()) {
-		assert!(!spec.name.starts_with("QUEUE_"), "{} is state but named like a queue", spec.name);
+		assert!(!spec.name.starts_with("OPERATOR_QUEUE_"), "{} is state but named like a queue", spec.name);
 	}
 }
 

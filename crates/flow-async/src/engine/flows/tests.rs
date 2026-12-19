@@ -204,8 +204,13 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 	.unwrap();
 	assert_eq!(
 		occupied_keyspaces(&store, operator),
-		vec![KeyspaceId::JOIN_ROW_FORGET, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE],
-		"precondition: an arm occupies a group scoped keyspace and a root scoped one"
+		vec![KeyspaceId::JOIN_ROW_FORGET],
+		"precondition: an arm occupies a group scoped state keyspace"
+	);
+	assert_eq!(
+		store.operator_queue_snapshot(operator, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE).entries(),
+		1,
+		"precondition: and one entry in the join forget due queue"
 	);
 
 	inner.remove_flow(FlowId(1));
@@ -214,6 +219,10 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 		occupied_keyspaces(&store, operator),
 		Vec::new(),
 		"the retired operator must be left holding neither keyspace"
+	);
+	assert!(
+		store.operator_queue_snapshot(operator, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE).is_empty(),
+		"nor any entry in its join forget due queue"
 	);
 	assert_eq!(held(&store, operator), Vec::new(), "the retired operator's join forget entries must be dropped");
 	assert!(

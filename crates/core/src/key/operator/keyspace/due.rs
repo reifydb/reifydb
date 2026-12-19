@@ -25,14 +25,6 @@ pub struct RollingAgeOutKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct TumblingSealKey {
-	pub group: Desc<GroupId>,
-	pub threshold: Asc<u64>,
-	pub owner: Desc<Hash128>,
-	pub window_start: Desc<u64>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct TumblingSealSuffix {
 	pub threshold: Asc<u64>,
 	pub owner: Desc<Hash128>,
@@ -63,114 +55,17 @@ pub struct CustomManagedLatestKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RollingAgeOut;
 
-impl Keyspace for RollingAgeOut {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
-	const NAME: &'static str = "OPERATOR_QUEUE_ROLLING_AGE_OUT";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = RollingAgeOutKey;
-	type Suffix = RollingAgeOutKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TumblingSeal;
-
-impl Keyspace for TumblingSeal {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL;
-	const NAME: &'static str = "OPERATOR_QUEUE_TUMBLING_SEAL";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = TumblingSealKey;
-	type Suffix = TumblingSealSuffix;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(
-			key.group.0,
-			TumblingSealSuffix {
-				threshold: key.threshold,
-				owner: key.owner,
-				window_start: key.window_start,
-			},
-		)
-	}
-
-	fn join(group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		TumblingSealKey {
-			group: Desc(group),
-			threshold: suffix.threshold,
-			owner: suffix.owner,
-			window_start: suffix.window_start,
-		}
-	}
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgetPassQueue;
 
-impl Keyspace for ForgetPassQueue {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_FORGET_PASS;
-	const NAME: &'static str = "OPERATOR_QUEUE_FORGET_PASS";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = ForgetPassQueueKey;
-	type Suffix = ForgetPassQueueKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgetBatch;
 
-impl Keyspace for ForgetBatch {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH;
-	const NAME: &'static str = "OPERATOR_QUEUE_FORGET_BATCH";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = ForgetBatchKey;
-	type Suffix = ForgetBatchKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CustomManagedDue;
-
-impl Keyspace for CustomManagedDue {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE;
-	const NAME: &'static str = "OPERATOR_QUEUE_CUSTOM_MANAGED_DUE";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = CustomManagedDueKey;
-	type Suffix = CustomManagedDueKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CustomManagedLatest;

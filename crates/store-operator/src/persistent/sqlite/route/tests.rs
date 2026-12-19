@@ -10,7 +10,7 @@ use reifydb_core::{
 		operator::{
 			keyspace::{
 				distinct::{DistinctEntry, DistinctEntryKey},
-				due::{RollingAgeOut, RollingAgeOutKey},
+				due::{CustomManagedLatest, CustomManagedLatestKey},
 				join::{JoinLeft, JoinLeftKey, JoinRight, JoinRightKey},
 			},
 			state::{KeyspaceId, group::GroupId, mask::KeyspaceMask, range::group_inner_range},
@@ -78,14 +78,13 @@ fn seed(store: &SqlitePersistent, groups: &[GroupId]) {
 }
 
 fn seed_groupless(store: &SqlitePersistent) {
-	set_one::<RollingAgeOut>(
+	set_one::<CustomManagedLatest>(
 		store,
 		OPERATOR,
-		&RollingAgeOutKey {
-			threshold: Asc(7),
-			owner: Desc(Hash128(9)),
+		&CustomManagedLatestKey {
+			group: Desc(GroupId::hashed(Hash128(9))),
 		},
-		b"age_out",
+		b"latest",
 	);
 }
 
@@ -149,10 +148,10 @@ fn a_groupless_keyspace_answers_only_when_root_is_in_the_set() {
 	seed(&store, &groups);
 	seed_groupless(&store);
 
-	let rolling = |key: &EncodedKey| parts(key).1 == KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
+	let latest = |key: &EncodedKey| parts(key).1 == KeyspaceId::CUSTOM_MANAGED_LATEST;
 
-	assert!(!sweep(&store, &groups).iter().any(rolling));
-	assert!(sweep(&store, &[GroupId::ROOT, group(11)]).iter().any(rolling));
+	assert!(!sweep(&store, &groups).iter().any(latest));
+	assert!(sweep(&store, &[GroupId::ROOT, group(11)]).iter().any(latest));
 }
 
 #[test]

@@ -4,7 +4,10 @@
 use reifydb::{
 	core::{
 		interface::catalog::flow::OperatorId,
-		key::operator::{keyspace::KEYSPACES, state::KeyspaceId},
+		key::operator::{
+			keyspace::{KEYSPACES, operator_queue::OPERATOR_QUEUES},
+			state::KeyspaceId,
+		},
 	},
 	testing::db::{TestDb, await_value},
 	value::value::duration::Duration,
@@ -56,6 +59,9 @@ pub fn surface_of(db: &TestDb, operator: u64) -> Vec<(&'static str, u64)> {
 	let mut held: Vec<(&'static str, u64)> = KEYSPACES
 		.iter()
 		.map(|keyspace| (keyspace.name, db.state_keys(OperatorId(operator), Some(keyspace.id))))
+		.chain(OPERATOR_QUEUES
+			.iter()
+			.map(|queue| (queue.name, db.operator_queue_entries(OperatorId(operator), queue.id))))
 		.filter(|(_, keys)| *keys > 0)
 		.collect();
 	held.sort_unstable();

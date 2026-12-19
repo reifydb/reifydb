@@ -289,6 +289,14 @@ mod time_window {
 	}
 
 	fn drive(clock_ms: u64, slices: &[usize]) -> Run {
+		drive_inspecting(clock_ms, slices, |_| ()).0
+	}
+
+	fn drive_inspecting<T>(
+		clock_ms: u64,
+		slices: &[usize],
+		mut inspect: impl FnMut(&mut Harness<WindowOperator>) -> T,
+	) -> (Run, T, T) {
 		let mut h = window_harness(
 			WindowKind::Tumbling {
 				size: WindowSize::Duration(Duration::from_seconds(2).expect("representable")),
@@ -299,40 +307,39 @@ mod time_window {
 		let events = events();
 		let mut emitted = feed(&mut h, &events, slices);
 		let pre_settle = h.state_items().expect("the state range reads");
+		let before = inspect(&mut h);
 		for change in h.settle_timers(600_000).expect("the wheel settles") {
 			emitted.extend(change.diffs);
 		}
-		Run {
+		let after = inspect(&mut h);
+		let run = Run {
 			emitted: render(&h, emitted),
 			state: h.state_items().expect("the state range reads"),
 			pre_settle: Some(pre_settle),
-		}
+		};
+		(run, before, after)
 	}
 
+	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 	#[test]
 	fn time_window_state_is_identical_across_wall_clocks() {
-		// The pre-settle snapshot is compared too: armed seal and seal timers are state (the
-		// wheel keyspace), and their rows are written while timers are still outstanding. A
-		// clock read stamped at arm time only exists BEFORE the wheel drains, so comparing
-		// only the settled state would let it escape.
-		let live = drive(CLOCK_LIVE_MS, ALL);
-		let replay = drive(CLOCK_REPLAY_MS, ALL);
+		// A clock stamped at arm time is gone after settling, so pre-settle state and armed timers must match.
+		let armed = |h: &mut Harness<WindowOperator>| h.armed_timers().expect("the timer wheel reads");
+		let (live, live_armed, live_armed_after) = drive_inspecting(CLOCK_LIVE_MS, ALL, armed);
+		let (replay, replay_armed, _) = drive_inspecting(CLOCK_REPLAY_MS, ALL, armed);
 
 		let live_pre = live.pre_settle.as_ref().expect("the drive snapshots before settling");
 		let replay_pre = replay.pre_settle.as_ref().expect("the drive snapshots before settling");
 		assert!(
-			count_keyspace(live_pre, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL) > 0,
+			!live_armed.is_empty(),
 			"no timer was armed before settling, so the wheel comparison is vacuous"
 		);
+		assert_eq!(live_armed, replay_armed, "armed timer instants must not depend on the wall clock");
 		assert_identical_bytes("time-window/clock/pre-settle", live_pre, replay_pre);
 
 		assert_eq!(live.emitted, replay.emitted, "emitted diffs must not depend on the wall clock");
 		assert_identical_bytes("time-window/clock", &live.state, &replay.state);
-		assert_eq!(
-			count_keyspace(&live.state, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL),
-			0,
-			"settling must drain the wheel to quiescence"
-		);
+		assert!(live_armed_after.is_empty(), "settling must drain the wheel to quiescence");
 	}
 
 	#[test]

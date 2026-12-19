@@ -57,7 +57,7 @@ pub(crate) fn class_framed(class: OperatorClass, key: &GroupStateKey) -> Result<
 }
 
 pub(crate) fn class_keyspace(class: OperatorClass, keyspace: KeyspaceId) -> Result<(), SdkError> {
-	if guest_may_address(class, keyspace) {
+	if guest_may_address(class, keyspace) && !keyspace.is_operator_queue() {
 		return Ok(());
 	}
 	Err(SdkError::Other(format!("a {class:?} guest may not read keyspace {}", keyspace.name())))

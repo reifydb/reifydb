@@ -56,7 +56,7 @@ pub(crate) extern "C" fn host_state_range(
 	unsafe {
 		let ctx_handle = &mut *ctx;
 		let keyspace = KeyspaceId(keyspace);
-		if !guest_may_address(guest_class(ctx_handle), keyspace) {
+		if keyspace.is_operator_queue() || !guest_may_address(guest_class(ctx_handle), keyspace) {
 			return EXTERN_C_ERROR_INTERNAL;
 		}
 		let Some(host) = target_host(ctx_handle, operator_id) else {

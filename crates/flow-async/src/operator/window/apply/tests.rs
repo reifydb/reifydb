@@ -61,7 +61,7 @@ fn output_watermark_goes_pre_epoch_for_young_watermarks() {
 	);
 }
 
-use std::sync::Arc;
+use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -102,6 +102,7 @@ use crate::{
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
+		operator_queue::OperatorQueueExtension,
 		state::{StateExtension, StateRange},
 		tests::FlowTxn,
 	},
@@ -146,13 +147,7 @@ fn the_window_sample_carries_its_runner_drop_reasons() {
 }
 
 fn armed_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(
-		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
-	)
-	.unwrap()
-	.items
-	.len()
+	txn.operator_queue_peek(operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX).len()
 }
 
 fn fired() -> FiredAt {
@@ -195,11 +190,8 @@ fn a_forget_pass_queue_that_empties_in_one_pass_arms_nothing_further() {
 
 use std::{collections::HashMap, mem::take};
 
-use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
-use reifydb_core::{
-	key::{any::TaggedKey, operator::keyspace::timer::TimerWheelKey},
-	state::typed::SuffixBytes,
-};
+use reifydb_codec::row::operator::state::decode;
+use reifydb_core::{key::operator::keyspace::timer::TimerWheelKey, state::typed::SuffixBytes};
 
 use crate::{
 	operator::{
@@ -237,21 +229,14 @@ fn seal_arm_window() -> WindowOperator {
 }
 
 fn seal_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<DateTime> {
-	txn.state_range(
-		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
-	)
-	.unwrap()
-	.items
-	.iter()
-	.filter_map(|item| {
-		let TaggedKey::OperatorState(decoded) = &item.key else {
-			panic!("a wheel row must decode");
-		};
-		let suffix = TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
-		(suffix.kind.0 == TimerKind::Seal).then_some(suffix.due.0)
-	})
-	.collect()
+	txn.operator_queue_peek(operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX)
+		.iter()
+		.filter_map(|(key, _)| {
+			let suffix =
+				TimerWheelKey::from_suffix_bytes(key.as_slice()).expect("a wheel entry must decode");
+			(suffix.kind.0 == TimerKind::Seal).then_some(suffix.due.0)
+		})
+		.collect()
 }
 
 fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, starts: &[u64]) {
@@ -311,33 +296,20 @@ fn at_flush_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize
 }
 
 fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(
-		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH), "test"),
-	)
-	.unwrap()
-	.items
-	.iter()
-	.map(|item| decode::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone())).unwrap().len() / GroupId::WIDTH)
-	.sum()
+	txn.operator_queue_peek(operator, KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, Bound::Unbounded, usize::MAX)
+		.iter()
+		.map(|(_, row)| decode::<Vec<u8>>(row).unwrap().len() / GroupId::WIDTH)
+		.sum()
 }
 
 fn forget_pass_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(
-		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
-	)
-	.unwrap()
-	.items
-	.iter()
-	.filter(|item| {
-		let TaggedKey::OperatorState(decoded) = &item.key else {
-			panic!("a wheel row must decode");
-		};
-		TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode").kind.0
-			== TimerKind::ForgetPass
-	})
-	.count()
+	txn.operator_queue_peek(operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX)
+		.iter()
+		.filter(|(key, _)| {
+			TimerWheelKey::from_suffix_bytes(key.as_slice()).expect("a wheel entry must decode").kind.0
+				== TimerKind::ForgetPass
+		})
+		.count()
 }
 
 #[test]

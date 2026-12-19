@@ -11,7 +11,7 @@ use super::{SuffixBytes, typed_key};
 use crate::key::{
 	operator::{
 		keyspace::{
-			due::{RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix},
+			due::{CustomManagedLatest, CustomManagedLatestKey, RollingAgeOutKey, TumblingSealSuffix},
 			join::{JoinLeft, JoinRight},
 			row_ttl::PartitionedRowTtlEntryKey,
 		},
@@ -25,11 +25,10 @@ use crate::key::{
 #[cfg(reifydb_assertions)]
 #[should_panic(expected = "is not group-scoped but was written at group")]
 fn a_root_only_keyspace_written_at_a_real_group_is_refused() {
-	typed_key::<RollingAgeOut>(
+	typed_key::<CustomManagedLatest>(
 		GroupId::hashed(Hash128(1)),
-		&RollingAgeOutKey {
-			threshold: Asc(1),
-			owner: Desc(Hash128(2)),
+		&CustomManagedLatestKey {
+			group: Desc(GroupId::hashed(Hash128(2))),
 		},
 	);
 }
@@ -98,26 +97,6 @@ fn a_due_suffix_of_the_wrong_width_is_refused_rather_than_read_short() {
 
 	assert_eq!(RollingAgeOutKey::from_suffix_bytes(&full[..full.len() - 1]), None);
 	assert_eq!(RollingAgeOutKey::from_suffix_bytes(&[full.as_slice(), &[0u8]].concat()), None);
-}
-
-#[test]
-fn the_two_due_keyspaces_never_address_the_same_row() {
-	let rolling = typed_key::<RollingAgeOut>(
-		GroupId::ROOT,
-		&RollingAgeOutKey {
-			threshold: Asc(5),
-			owner: Desc(Hash128(1)),
-		},
-	);
-	let tumbling = typed_key::<TumblingSeal>(
-		GroupId::ROOT,
-		&TumblingSealSuffix {
-			threshold: Asc(5),
-			owner: Desc(Hash128(1)),
-			window_start: Desc(0),
-		},
-	);
-	assert_ne!(rolling.as_slice(), tumbling.as_slice());
 }
 
 #[test]

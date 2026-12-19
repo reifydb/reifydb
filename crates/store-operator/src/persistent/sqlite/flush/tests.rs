@@ -9,10 +9,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				due::{
-					CustomManagedLatest, CustomManagedLatestKey, ForgetPassQueue,
-					ForgetPassQueueKey,
-				},
+				due::{CustomManagedLatest, CustomManagedLatestKey},
 				join::{JoinLeft, JoinRight},
 			},
 			state::group::GroupId,
@@ -200,19 +197,10 @@ fn forget(store: &SqlitePersistent, groups: impl IntoIterator<Item = u128>) {
 
 #[test]
 fn a_forgotten_group_leaves_the_row_count_with_every_row_sqlite_deletes_for_it() {
-	// Queue and latest rows are encoded under the root group, so matching on that group must miss them and the
-	// count never comes down.
+	// Latest rows sit under the root group, so matching that group must miss them and never lower the count.
 	let store = open();
 	for n in [7, 9] {
 		set_one::<JoinLeft>(&store, OP, &JoinLeft::join(group(n), suffix(1)), b"row");
-		set_one::<ForgetPassQueue>(
-			&store,
-			OP,
-			&ForgetPassQueueKey {
-				group: Desc(group(n)),
-			},
-			b"queued",
-		);
 		set_one::<CustomManagedLatest>(
 			&store,
 			OP,
@@ -223,16 +211,15 @@ fn a_forgotten_group_leaves_the_row_count_with_every_row_sqlite_deletes_for_it()
 		);
 	}
 	set_one::<JoinLeft>(&store, OperatorId(2), &JoinLeft::join(group(7), suffix(1)), b"neighbour");
-	assert_eq!(store.estimated_rows(), 7);
+	assert_eq!(store.estimated_rows(), 5);
 
 	forget(&store, [7]);
 
 	let left = scan::<JoinLeft>(&store, OP).len()
-		+ scan::<ForgetPassQueue>(&store, OP).len()
 		+ scan::<CustomManagedLatest>(&store, OP).len()
 		+ scan::<JoinLeft>(&store, OperatorId(2)).len();
-	assert_eq!(left, 4, "precondition: sqlite deletes all three rows of the group");
-	assert_eq!(store.estimated_rows(), 4);
+	assert_eq!(left, 3, "precondition: sqlite deletes both rows of the group");
+	assert_eq!(store.estimated_rows(), 3);
 }
 
 #[test]

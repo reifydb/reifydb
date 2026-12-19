@@ -245,16 +245,17 @@ fn no_queue_but_the_wheel_keeps_a_unique_map() {
 fn the_wheels_set_names_exactly_the_operators_with_a_non_empty_wheel() {
 	// Dispatch walks only these operators; a missing one never fires, an extra one costs a snapshot.
 	let store = OperatorQueueStore::default();
-	assert!(store.wheels().is_empty());
+	assert!(!store.has_wheel(OP));
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
-	assert!(store.wheels().is_empty(), "a push to another queue must not mark a wheel");
+	assert!(!store.has_wheel(OP), "a push to another queue must not mark a wheel");
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1), row(b"s"));
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Seal, 2), row(b"s"));
-	assert_eq!(store.wheels(), vec![OP]);
+	assert!(store.has_wheel(OP));
+	assert!(!store.has_wheel(OTHER), "only the operator that pushed a wheel entry may be marked");
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1));
-	assert_eq!(store.wheels(), vec![OP], "a wheel with an entry left stays");
+	assert!(store.has_wheel(OP), "a wheel with an entry left stays");
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Seal, 2));
-	assert!(store.wheels().is_empty(), "an emptied wheel must leave the set");
+	assert!(!store.has_wheel(OP), "an emptied wheel must leave the set");
 }
 
 #[test]
@@ -649,7 +650,7 @@ fn dropping_an_operator_clears_its_queues_and_its_pending_changes() {
 
 	assert!(store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).is_empty());
 	assert!(store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL).is_empty());
-	assert!(store.wheels().is_empty(), "a dropped operator's wheel must leave the set");
+	assert!(!store.has_wheel(OP), "a dropped operator's wheel must leave the set");
 	assert!(store.metrics().iter().all(|metric| metric.operator != OP));
 	let flushes = flush_cycle(&store);
 	assert!(flushes.iter().all(|flush| flush.operator != OP), "nothing of the dropped operator may be written");

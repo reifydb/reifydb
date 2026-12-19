@@ -29,7 +29,6 @@ use reifydb_core::{
 		queue::QueueDeduplicationKey,
 		row::RowKey,
 	},
-	metrics::scan::DeadEntries,
 	state::timer::sweep_order,
 };
 use reifydb_flow::txn::FlowGet;
@@ -717,44 +716,6 @@ fn two_reads_by_one_operator_add_up_in_the_transaction() {
 
 	assert_eq!(twice.stored_rows_read, once.stored_rows_read * 2);
 	assert_eq!(twice.page_requests, once.page_requests * 2);
-}
-
-#[test]
-fn a_state_first_walks_a_tombstone_head_once_and_returns_the_row_behind_it() {
-	// A finder that loses its walk position between store trips walks the same dead entries again on each trip.
-	let engine = TestEngine::new();
-	let operator = OperatorId(1);
-	for index in 0..200 {
-		seed_state_tombstone(&engine, operator, &make_key(&format!("a{index:03}")));
-	}
-	seed_state_row(&engine, operator, &make_key("zzzz"), make_value("behind"));
-
-	let mut txn = deferred_shared(&engine);
-	let range = key_range(Bound::Included("a000"), Bound::Included("zzzz"));
-	let dead = DeadEntries::sample();
-	let first = txn.state_first(operator, range, "test").unwrap();
-
-	assert_eq!(first.map(|row| row.key), Some(full_key(operator, &make_key("zzzz"))), "the live row must be found");
-	assert_eq!(dead.since(), 200, "each of the 200 dead entries must be walked exactly once");
-}
-
-#[test]
-fn a_state_first_sees_a_row_the_transaction_wrote_and_skips_one_it_removed() {
-	// A finder that reads the store alone returns a row this transaction already removed.
-	let engine = TestEngine::new();
-	let operator = OperatorId(1);
-	seed_state_row(&engine, operator, &make_key("b"), make_value("stored"));
-	seed_state_row(&engine, operator, &make_key("d"), make_value("stored"));
-
-	let mut txn = deferred_shared(&engine);
-	let range = key_range(Bound::Included("a"), Bound::Included("z"));
-	txn.state_remove(operator, &[make_key("b")]).unwrap();
-	let after_remove = txn.state_first(operator, range.clone(), "test").unwrap();
-	txn.state_set(operator, vec![(make_key("c"), make_value("pending"))]).unwrap();
-	let after_set = txn.state_first(operator, range, "test").unwrap();
-
-	assert_eq!(after_remove.map(|row| row.key), Some(full_key(operator, &make_key("d"))));
-	assert_eq!(after_set.map(|row| row.key), Some(full_key(operator, &make_key("c"))));
 }
 
 #[test]

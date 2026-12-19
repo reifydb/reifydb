@@ -235,10 +235,6 @@ pub trait TypedStateStore: StateStore {
 	where
 		K: Keyspace;
 
-	fn state_set_in<K>(&mut self, group: GroupId, rows: Vec<(K::Suffix, EncodedPodRow)>) -> Result<(), ValueError>
-	where
-		K: Keyspace;
-
 	fn state_remove_in<K>(&mut self, group: GroupId, suffixes: &[K::Suffix]) -> Result<(), ValueError>
 	where
 		K: Keyspace;
@@ -271,13 +267,6 @@ impl<T: StateStore + ?Sized> TypedStateStore for T {
 		K: Keyspace,
 	{
 		self.state_batch(suffixes.iter().map(|suffix| typed_key::<K>(group, suffix)).collect())
-	}
-
-	fn state_set_in<K>(&mut self, group: GroupId, rows: Vec<(K::Suffix, EncodedPodRow)>) -> Result<(), ValueError>
-	where
-		K: Keyspace,
-	{
-		self.state_set(rows.into_iter().map(|(suffix, row)| (typed_key::<K>(group, &suffix), row)).collect())
 	}
 
 	fn state_remove_in<K>(&mut self, group: GroupId, suffixes: &[K::Suffix]) -> Result<(), ValueError>

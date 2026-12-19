@@ -198,6 +198,7 @@ impl KeyspaceId {
 
 	pub const fn is_known(&self) -> bool {
 		REGISTERED[(self.0 >> 6) as usize] & (1u64 << (self.0 & 63)) != 0
+			|| (self.0 >= Self::LOWEST_OPERATOR_QUEUE && self.0 <= Self::HIGHEST_OPERATOR_QUEUE)
 	}
 }
 

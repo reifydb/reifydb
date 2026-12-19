@@ -244,23 +244,6 @@ impl Keyspace for JoinRowForget {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JoinForgetDue;
 
-impl Keyspace for JoinForgetDue {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE;
-	const NAME: &'static str = "OPERATOR_QUEUE_JOIN_FORGET_DUE";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = JoinForgetDueKey;
-	type Suffix = JoinForgetDueKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JoinRowMapping;
 

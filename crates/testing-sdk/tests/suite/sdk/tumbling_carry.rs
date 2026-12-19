@@ -7,7 +7,7 @@ use reifydb_codec::row::shape::RowShapeField;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::{KeyspaceId, OperatorStateKey},
+	key::operator::state::KeyspaceId,
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
@@ -693,16 +693,10 @@ fn pairs_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
 		h.apply(TestChangeBuilder::new().insert(input_row(group + 1, &format!("G{group}"), 0, 1.0)).build())
 			.expect("apply");
 	}
-	let seal_rows = |h: &InProcessOperatorHarness<RowDriver<SealedCarry, Carry>>| {
-		h.snapshot_state()
-			.keys()
-			.filter(|key| {
-				OperatorStateKey::decode(key)
-					.is_some_and(|key| key.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
-			})
-			.count()
+	let seal_rows = |h: &mut InProcessOperatorHarness<RowDriver<SealedCarry, Carry>>| {
+		h.operator_queue_len(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
 	};
-	assert_eq!(seal_rows(&h), 300, "precondition: one due row per pair");
+	assert_eq!(seal_rows(&mut h), 300, "precondition: one due row per pair");
 
 	// The watermark must stop at the seal instant, otherwise the forget pass ticks count as seal fires.
 	let seal = h
@@ -714,7 +708,7 @@ fn pairs_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
 	let fired = h.advance_flow_watermark(seal.due).expect("advance flow watermark");
 
 	assert_eq!(
-		(fired, seal_rows(&h)),
+		(fired, seal_rows(&mut h)),
 		(38, 0),
 		"300 due pairs must be sealed in slices of eight index rows with none left behind"
 	);

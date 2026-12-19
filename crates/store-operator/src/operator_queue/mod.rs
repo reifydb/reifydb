@@ -123,10 +123,6 @@ impl OperatorQueueStore {
 		self.wheels.contains(&operator)
 	}
 
-	pub fn wheels(&self) -> Vec<OperatorId> {
-		self.wheels.iter().map(|operator| *operator).collect()
-	}
-
 	pub fn freeze(&self) -> Vec<FrozenOperatorQueues> {
 		let dirty: Vec<OperatorId> = self.dirty.iter().map(|operator| *operator).collect();
 		let mut frozen = Vec::with_capacity(dirty.len());

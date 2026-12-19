@@ -19,7 +19,6 @@ use reifydb_core::{
 		},
 		row::RowKey,
 	},
-	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 	state::typed::SuffixBytes,
 };
 use reifydb_flow::operator::sink::RowWrite;
@@ -266,7 +265,7 @@ fn assert_armed_is_earliest(ttl: &RowTtl, txn: &mut DeferredTransaction) {
 }
 
 #[test]
-fn a_write_that_leaves_the_armed_row_alone_reads_no_range() {
+fn a_write_that_leaves_the_armed_row_alone_keeps_its_timer() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
@@ -274,9 +273,7 @@ fn a_write_that_leaves_the_armed_row_alone_reads_no_range() {
 	track(&mut ttl, &mut txn, written(2, T0 + HALF));
 	track(&mut ttl, &mut txn, written(3, T0 + HOUR));
 
-	let before = PageRequests::sample();
 	track(&mut ttl, &mut txn, written(3, T0 + HOUR + HALF));
-	assert_eq!(before.since(), 0, "a write away from the armed row must request no range page");
 
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay on the untouched earliest row");
 	assert_armed_is_earliest(&ttl, &mut txn);
@@ -417,7 +414,7 @@ fn assert_armed_is_earliest_in(ttl: &RowTtl, txn: &mut DeferredTransaction, part
 }
 
 #[test]
-fn a_partitioned_write_away_from_the_armed_row_reads_no_range() {
+fn a_partitioned_write_away_from_the_armed_row_keeps_both_timers() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let mut ttl = partitioned_row_ttl();
@@ -425,9 +422,7 @@ fn a_partitioned_write_away_from_the_armed_row_reads_no_range() {
 	track(&mut ttl, &mut txn, written_in(p2(), 2, T0 + HALF));
 	track(&mut ttl, &mut txn, written_in(p2(), 3, T0 + HOUR));
 
-	let before = PageRequests::sample();
 	track(&mut ttl, &mut txn, written_in(p2(), 3, T0 + HOUR + HALF));
-	assert_eq!(before.since(), 0, "a write away from the armed row must request no range page");
 
 	assert_eq!(armed_in(&ttl, &mut txn, p1()), Some(T0 + HOUR), "the other partition must keep its timer");
 	assert_eq!(armed_in(&ttl, &mut txn, p2()), Some(T0 + HALF + HOUR), "the written partition must keep its timer");
@@ -571,9 +566,7 @@ fn a_row_moved_later_leaves_its_index_entry_alone() {
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
 	track(&mut ttl, &mut txn, written(1, T0));
 
-	let before = PageRequests::sample();
 	track(&mut ttl, &mut txn, written(1, T0 + HALF));
-	assert_eq!(before.since(), 0, "a move to a later time must request no range page");
 
 	assert_eq!(entry_dues(&ttl, &mut txn), vec![(T0 + HOUR, 1)], "the entry must stay at its first due");
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "the timer must stay at the first due");
@@ -662,7 +655,10 @@ fn a_page_full_of_stale_entries_keeps_a_timer_for_the_entries_left() {
 	assert_armed_is_earliest(&ttl, &mut txn);
 }
 
-fn rows_read_by_a_next_due_lookup(entries: u64) -> u64 {
+#[test]
+fn a_next_due_lookup_cuts_the_one_due_row_and_leaves_every_later_entry_queued() {
+	// A fire that pops past its due, or drops an entry it did not cut, leaves the wrong count behind.
+	let entries = 4_096u64;
 	let engine = TestEngine::new();
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
@@ -674,23 +670,16 @@ fn rows_read_by_a_next_due_lookup(entries: u64) -> u64 {
 	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	let before = StoredRowsRead::sample();
 	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
-	let read = before.since();
 	assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 2 + HOUR), "the timer must move to the second row");
-	read
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), entries as usize - 1);
 }
 
 #[test]
-fn a_next_due_lookup_reads_no_more_rows_as_the_index_fills() {
-	let small = rows_read_by_a_next_due_lookup(64);
-	let large = rows_read_by_a_next_due_lookup(4_096);
-
-	assert!(large <= small, "64 entries read {small} rows, 4,096 entries read {large}");
-}
-
-fn rows_read_by_a_lookup_beside_a_neighbour(neighbour_entries: u64) -> u64 {
+fn a_partitions_fire_cuts_its_own_row_and_leaves_its_full_neighbour_queued() {
+	// A partition fire that pops across into its neighbour leaves fewer than the neighbour's entries behind.
+	let neighbour_entries = 4_096u64;
 	let engine = TestEngine::new();
 	let mut ttl = partitioned_row_ttl();
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
@@ -707,23 +696,20 @@ fn rows_read_by_a_lookup_beside_a_neighbour(neighbour_entries: u64) -> u64 {
 		kind: TimerKind::RowTtl,
 		key: ttl.timer_key(&Some(p1())),
 	};
-	let before = StoredRowsRead::sample();
 	assert!(ttl.on_timer(&mut txn, &timer).unwrap().output.is_some(), "the fire must cut the partition's row");
-	let read = before.since();
 	assert_eq!(row_removes(&txn).len(), 1, "only the fired partition's row must be cut");
 	assert_eq!(armed_in(&ttl, &mut txn, p1()), None, "the emptied partition must hold no timer");
-	read
+	assert_eq!(
+		entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY),
+		neighbour_entries as usize,
+		"every entry of the neighbour must stay queued"
+	);
 }
 
 #[test]
-fn a_partitions_next_due_lookup_reads_no_more_rows_as_its_neighbour_fills() {
-	let small = rows_read_by_a_lookup_beside_a_neighbour(64);
-	let large = rows_read_by_a_lookup_beside_a_neighbour(4_096);
-
-	assert!(large <= small, "a neighbour of 64 entries read {small} rows, one of 4,096 read {large}");
-}
-
-fn entries_walked_past_moved_rows(moved: u64) -> u64 {
+fn a_fire_beside_many_moved_rows_cuts_one_row_and_keeps_one_entry_per_moved_row() {
+	// A fire that drops or duplicates the stale entries of moved rows leaves a count other than one per moved row.
+	let moved = 4_096u64;
 	let engine = TestEngine::new();
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
@@ -744,28 +730,21 @@ fn entries_walked_past_moved_rows(moved: u64) -> u64 {
 	flush_now(engine.inner().operator_state().resident());
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	let rows = StoredRowsRead::sample();
-	let dead = DeadEntries::sample();
 	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
-	let walked = rows.since() + dead.since();
 	assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
 	assert_eq!(
 		armed(&ttl, &mut txn),
 		Some(T0 + HOUR + 2),
 		"the timer must move to the stale entry of the earliest moved row"
 	);
-	walked
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), moved as usize);
+	assert_armed_is_earliest(&ttl, &mut txn);
 }
 
 #[test]
-fn a_next_due_lookup_walks_no_more_entries_as_more_rows_are_moved() {
-	let small = entries_walked_past_moved_rows(64);
-	let large = entries_walked_past_moved_rows(4_096);
-
-	assert!(large <= small, "64 moved rows walked {small} entries, 4,096 moved rows walked {large}");
-}
-
-fn rows_read_by_a_fire_with_rows_not_yet_due(later: u64) -> u64 {
+fn a_fire_cuts_only_the_due_rows_and_leaves_every_row_not_yet_due_queued() {
+	// A fire that pops entries not yet due loses them, so the count left falls below the later rows.
+	let later = 4_096u64;
 	let engine = TestEngine::new();
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
@@ -780,20 +759,14 @@ fn rows_read_by_a_fire_with_rows_not_yet_due(later: u64) -> u64 {
 	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	let before = StoredRowsRead::sample();
 	assert!(fire(&mut ttl, &mut txn, T0 + 3 + HOUR).is_some(), "the fire must cut the three due rows");
-	let read = before.since();
 	assert_eq!(row_removes(&txn).len(), 3, "only the rows due by the timer must be cut");
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 3 * HOUR + 4), "the timer must move to the earliest later row");
-	read
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), later as usize);
 }
 
-#[test]
-fn a_fire_reads_no_more_rows_as_the_rows_not_yet_due_grow() {
-	let small = rows_read_by_a_fire_with_rows_not_yet_due(64);
-	let large = rows_read_by_a_fire_with_rows_not_yet_due(4_096);
-
-	assert!(large <= small, "64 later rows read {small} rows, 4,096 later rows read {large}");
+fn entries_in(ttl: &RowTtl, txn: &mut DeferredTransaction, queue: KeyspaceId) -> usize {
+	txn.operator_queue_peek(ttl.operator, queue, Bound::Unbounded, usize::MAX).len()
 }
 
 fn fire_in(ttl: &mut RowTtl, txn: &mut DeferredTransaction, partition: Partition, due: i64) -> TimerOutcome {

@@ -9,7 +9,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				due::{RollingAgeOut, RollingAgeOutKey},
+				due::{CustomManagedLatest, CustomManagedLatestKey},
 				join::{JoinLeft, JoinLeftKey},
 				operator_queue::OPERATOR_QUEUES,
 			},
@@ -61,17 +61,16 @@ fn a_read_for_an_operator_without_a_table_answers_empty() {
 fn every_keyspace_holding_rows_is_reported_occupied() {
 	let store = open();
 	set_one::<JoinLeft>(&store, OWNER, &key(), b"left");
-	set_one::<RollingAgeOut>(
+	set_one::<CustomManagedLatest>(
 		&store,
 		OWNER,
-		&RollingAgeOutKey {
-			threshold: Asc(7),
-			owner: Desc(Hash128(9)),
+		&CustomManagedLatestKey {
+			group: Desc(GroupId::hashed(Hash128(9))),
 		},
-		b"age_out",
+		b"latest",
 	);
 	let occupied = store.occupied_keyspaces(OWNER).unwrap();
-	assert!(occupied.contains(&JoinLeft::ID) && occupied.contains(&RollingAgeOut::ID), "{occupied:?}");
+	assert!(occupied.contains(&JoinLeft::ID) && occupied.contains(&CustomManagedLatest::ID), "{occupied:?}");
 }
 
 #[test]

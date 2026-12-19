@@ -50,16 +50,14 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 47] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 38] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
-	("OPERATOR_QUEUE_TIMER_WHEEL", KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Phase::Identity, true),
 	("JOIN_ROW_MAPPING", KeyspaceId::JOIN_ROW_MAPPING, Phase::Identity, true),
 	("GROUP_ROW_MAPPING", KeyspaceId::GROUP_ROW_MAPPING, Phase::Identity, true),
 	("GUEST_ROW_MAPPING", KeyspaceId::GUEST_ROW_MAPPING, Phase::Identity, true),
 	("ACCUMULATOR", KeyspaceId::ACCUMULATOR, Phase::Data, true),
 	("EMIT", KeyspaceId::EMIT, Phase::Data, true),
-	("OPERATOR_QUEUE_ROLLING_AGE_OUT", KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT, Phase::Identity, true),
 	("ROW_INDEX", KeyspaceId::ROW_INDEX, Phase::Data, true),
 	("SESSION", KeyspaceId::SESSION, Phase::Data, true),
 	("ROLLING_META", KeyspaceId::ROLLING_META, Phase::Data, true),
@@ -78,31 +76,19 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 47] = [
 	("JOIN_PUBLISHED", KeyspaceId::JOIN_PUBLISHED, Phase::Data, true),
 	("JOIN_PIN", KeyspaceId::JOIN_PIN, Phase::Data, true),
 	("RINGBUFFER_META", KeyspaceId::RINGBUFFER_META, Phase::Data, true),
-	("OPERATOR_QUEUE_FORGET_PASS", KeyspaceId::OPERATOR_QUEUE_FORGET_PASS, Phase::Identity, true),
-	("OPERATOR_QUEUE_FORGET_BATCH", KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, Phase::Identity, true),
 	("JOIN_ROW_FORGET", KeyspaceId::JOIN_ROW_FORGET, Phase::Data, true),
-	("OPERATOR_QUEUE_JOIN_FORGET_DUE", KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, Phase::Identity, true),
 	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data, true),
-	("OPERATOR_QUEUE_TUMBLING_SEAL", KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, Phase::Identity, true),
 	("PARTITIONED_RINGBUFFER_ENTRY", KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, Phase::Data, true),
 	("GUEST_WINDOW_CELL", KeyspaceId::GUEST_WINDOW_CELL, Phase::Data, true),
 	("PARTITIONED_RINGBUFFER_META", KeyspaceId::PARTITIONED_RINGBUFFER_META, Phase::Data, true),
 	("CUSTOM_UNMANAGED", KeyspaceId::CUSTOM_UNMANAGED, Phase::Data, false),
 	("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data, false),
-	("OPERATOR_QUEUE_CUSTOM_MANAGED_DUE", KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE, Phase::Identity, true),
 	("CUSTOM_MANAGED_LATEST", KeyspaceId::CUSTOM_MANAGED_LATEST, Phase::Data, true),
 	("LOOKUP_READ", KeyspaceId::LOOKUP_READ, Phase::Data, true),
 	("SESSION_MEMBER", KeyspaceId::SESSION_MEMBER, Phase::Data, true),
 	("ROLLING_PANE", KeyspaceId::ROLLING_PANE, Phase::Data, true),
 	("TAKE_ROW", KeyspaceId::TAKE_ROW, Phase::Data, true),
 	("RINGBUFFER_NEXT_ROW", KeyspaceId::RINGBUFFER_NEXT_ROW, Phase::Data, true),
-	("OPERATOR_QUEUE_ROW_TTL_ENTRY", KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, Phase::Identity, true),
-	(
-		"OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY",
-		KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
-		Phase::Identity,
-		true,
-	),
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -121,7 +107,7 @@ fn declared_keyspaces() -> usize {
 	body.lines()
 		.filter(|line| {
 			let line = line.trim_start();
-			line.starts_with("pub const") && line.contains("Self(")
+			line.starts_with("pub const") && line.contains("Self(") && !line.contains("OPERATOR_QUEUE_")
 		})
 		.count()
 }
@@ -645,7 +631,13 @@ fn a_class_framed_key_must_name_an_owned_keyspace_at_its_exact_width() {
 	for class in [OperatorClass::Unmanaged, OperatorClass::Nostate, OperatorClass::Windowed] {
 		assert!(!is_class_framed_inner(class, managed.as_slice()), "{class:?} must not address a managed key");
 	}
+	// A queue key is not a state key, so even a windowed guest's own queue must never frame as one.
 	for keyspace in (0..=u8::MAX).map(KeyspaceId).filter(|id| guest_may_address(OperatorClass::Windowed, *id)) {
+		if keyspace.is_operator_queue() {
+			let queue = OperatorStateKey::inner_encoded(group, keyspace, vec![0u8; 8]);
+			assert!(!is_class_framed_inner(OperatorClass::Windowed, queue.as_slice()), "{keyspace:?}");
+			continue;
+		}
 		assert!(is_class_framed_inner(OperatorClass::Windowed, at_width(keyspace).as_slice()), "{keyspace:?}");
 	}
 	let narrow = OperatorStateKey::inner_encoded(group, KeyspaceId::GUEST_ACCUMULATOR, []);

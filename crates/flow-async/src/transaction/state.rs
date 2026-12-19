@@ -295,39 +295,6 @@ pub trait StateExtension: FlowTransaction {
 		})
 	}
 
-	#[instrument(name = "flow::state::range", level = "trace", skip(self, range), fields(
-		operator_id = id.0,
-		site = site,
-		rows_read = field::Empty,
-		rows_tombstoned = field::Empty
-	))]
-	fn state_first(
-		&mut self,
-		id: OperatorId,
-		range: GroupStateRange,
-		site: &'static str,
-	) -> Result<Option<MultiVersionRow<TaggedKey>>, ValueError> {
-		deny_operator_queue_range(&range);
-		let read = StoredRowsRead::sample();
-		let memory = MemoryRowsRead::sample();
-		let dead = DeadEntries::sample();
-		let pages = PageRequests::sample();
-		let first = self.range(range.for_operator(id), RangeScope::All, SCAN_PAGE).next().transpose()?;
-		let totals = ReadTotals {
-			stored_rows_read: read.since(),
-			memory_rows_read: memory.since(),
-			dead_entries_walked: dead.since(),
-			page_requests: pages.since(),
-		};
-		let span = Span::current();
-		span.record("rows_read", totals.stored_rows_read);
-		span.record("rows_tombstoned", totals.dead_entries_walked);
-		if let Some(reads) = self.read_totals_mut() {
-			reads.entry(id).or_default().add(totals);
-		}
-		Ok(first)
-	}
-
 	#[instrument(name = "flow::state::group_range", level = "debug", skip(self, groups), fields(
 		operator_id = id.0,
 		groups = groups.len()

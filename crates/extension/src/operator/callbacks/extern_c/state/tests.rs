@@ -805,7 +805,12 @@ fn a_windowed_guest_reads_its_window_and_identity_keyspaces_and_nothing_else() {
 	let range =
 		|keyspace| with_class_context(OperatorClass::Windowed, |ctx| guest_range(ctx, keyspace, None, None)).0;
 	assert_eq!(range(KeyspaceId::GUEST_ROW_MAPPING), EXTERN_C_OK);
-	assert_eq!(range(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL), EXTERN_C_OK);
+	assert_eq!(range(KeyspaceId::SEAL_LEDGER), EXTERN_C_OK);
+	assert_eq!(
+		range(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL),
+		EXTERN_C_ERROR_INTERNAL,
+		"a queue is never a state range"
+	);
 	assert_eq!(range(KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), EXTERN_C_ERROR_INTERNAL);
 	assert_eq!(range(KeyspaceId::CUSTOM_MANAGED), EXTERN_C_ERROR_INTERNAL);
 }

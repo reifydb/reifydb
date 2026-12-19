@@ -39,7 +39,7 @@ use crate::{
 		forget_pass::{Forgetter, IdentityForgetPass, drain, queued},
 		forget_pass_outcome::ForgetPassOutcome,
 		seal::coord::Coord,
-		tests::{MockStore, whole_keyspace},
+		tests::MockStore,
 	},
 	window::{
 		accumulator::{AccumulatorEvents, AccumulatorOp, invertible::entry_map::EntryMapAccumulator},
@@ -975,7 +975,7 @@ fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
 	let rows = member
 		.store
 		.inner
-		.state_page_inner(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_FORGET_PASS), None)
+		.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_FORGET_PASS, Bound::Unbounded, usize::MAX)
 		.expect("the queue rows read");
 	assert_eq!(rows.len(), groups, "every queue row must name one group");
 	rows.into_iter().map(|(_, row)| row.body().to_vec()).collect()
@@ -988,7 +988,7 @@ fn at_flush(member: &mut Carried) -> usize {
 fn batched(member: &mut Carried) -> usize {
 	member.store
 		.inner
-		.state_page_inner(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH), None)
+		.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, Bound::Unbounded, usize::MAX)
 		.expect("the batch rows read")
 		.into_iter()
 		.map(|(_, row)| decode::<Vec<u8>>(&row).expect("a batch decodes").len() / GroupId::WIDTH)

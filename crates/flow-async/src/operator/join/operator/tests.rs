@@ -243,13 +243,7 @@ fn due_index_rows(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
 }
 
 fn armed_timers(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
-	txn.state_range(
-		op.operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
-	)
-	.unwrap()
-	.items
-	.len()
+	txn.operator_queue_peek(op.operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX).len()
 }
 
 fn slot_row(op: &JoinOperator, txn: &mut DeferredTransaction, group: GroupId) -> Option<(RowNumber, Vec<u8>)> {

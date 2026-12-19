@@ -67,8 +67,8 @@ use crate::{
 	},
 	timer::Timer,
 	transaction::{
-		FlowTransaction, deferred::tests::StorageCounts, scope::scoped_key, substrate::tests::persist,
-		tests::FlowTxn,
+		FlowTransaction, deferred::tests::StorageCounts, operator_queue::OperatorQueueExtension,
+		scope::scoped_key, substrate::tests::persist, tests::FlowTxn,
 	},
 };
 
@@ -1033,7 +1033,14 @@ fn a_partially_expired_partition_keeps_its_registry_row() {
 }
 
 fn row_ttl_entries(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usize {
-	keyspace_count(engine, op, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, None)
+	deferred_txn(engine)
+		.operator_queue_peek(
+			op.operator,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			Bound::Unbounded,
+			usize::MAX,
+		)
+		.len()
 }
 
 #[test]

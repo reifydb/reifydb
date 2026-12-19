@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, marker::PhantomData, ops::Index};
+use std::{
+	collections::{BTreeMap, HashMap},
+	marker::PhantomData,
+	ops::{Bound, Index},
+};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -20,7 +24,7 @@ use reifydb_core::{
 	},
 	metrics::heap::OperatorSample,
 	operator_with::ApplyWith,
-	state::{timer::TimerKind, typed::SuffixBytes},
+	state::{operator_queue::OperatorQueueEntry, timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_flow_async::{
 	operator::{
@@ -28,7 +32,10 @@ use reifydb_flow_async::{
 		apply::{ApplyOperator, output_layout_of},
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
-	transaction::{FlowTransaction, operator_queue::TxnOperatorQueues},
+	transaction::{
+		FlowTransaction,
+		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
+	},
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -145,30 +152,30 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		Ok(output)
 	}
 
-	pub fn armed_timers(&self) -> Vec<ArmedTimer> {
-		self.txn.pending()
-			.iter_sorted()
-			.filter_map(|(key, write)| {
-				let PendingWrite::Set(bytes) = write else {
-					return None;
-				};
-				let decoded = OperatorStateKey::decode(key)?;
-				if decoded.operator != self.operator_id
-					|| !decoded.group.is_root() || decoded.keyspace
-					!= KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
-				{
-					return None;
-				}
-				let wheel = TimerWheelKey::from_suffix_bytes(&decoded.suffix)?;
-				let key = decode_payload::<Vec<u8>>(&EncodedPodRow::from(bytes.clone()))
-					.expect("an armed timer row must carry the key it was armed with");
-				Some(ArmedTimer {
-					due: wheel.due.0,
-					kind: wheel.kind.0,
-					key,
-				})
-			})
-			.collect()
+	pub fn armed_timers(&mut self) -> Vec<ArmedTimer> {
+		self.txn.operator_queue_peek(
+			self.operator_id,
+			KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
+			Bound::Unbounded,
+			usize::MAX,
+		)
+		.into_iter()
+		.map(|(key, row)| {
+			let wheel = TimerWheelKey::from_suffix_bytes(key.as_slice())
+				.expect("a wheel entry must decode as a wheel key");
+			let key = decode_payload::<Vec<u8>>(&row)
+				.expect("an armed timer entry must carry the key it was armed with");
+			ArmedTimer {
+				due: wheel.due.0,
+				kind: wheel.kind.0,
+				key,
+			}
+		})
+		.collect()
+	}
+
+	pub fn operator_queue_len(&mut self, queue: KeyspaceId) -> usize {
+		self.txn.operator_queue_peek(self.operator_id, queue, Bound::Unbounded, usize::MAX).len()
 	}
 
 	pub fn set_flow_watermark(&mut self, at: DateTime) {
@@ -302,18 +309,27 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.snapshot_state()
 			.into_iter()
 			.filter(|(key, _)| {
-				OperatorStateKey::decode(key).is_none_or(|decoded| {
-					decoded.keyspace != KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
-				})
+				OperatorStateKey::decode(key)
+					.is_none_or(|decoded| !decoded.keyspace.is_operator_queue())
 			})
 			.collect()
 	}
 
 	pub fn restore_state(&mut self, snapshot: HashMap<EncodedKey, EncodedBytes>) {
-		let pending = self.txn.pending_mut();
-		*pending = Pending::new();
+		*self.txn.pending_mut() = Pending::new();
+		*self.txn.operator_queues_mut() = TxnOperatorQueues::default();
+		let mut queued: BTreeMap<(OperatorId, KeyspaceId), Vec<OperatorQueueEntry>> = BTreeMap::new();
 		for (key, value) in snapshot {
-			pending.insert(vec![key], vec![value]);
+			match OperatorStateKey::decode(&key).filter(|decoded| decoded.keyspace.is_operator_queue()) {
+				Some(decoded) => queued
+					.entry((decoded.operator, decoded.keyspace))
+					.or_default()
+					.push((EncodedKey::new(decoded.suffix), EncodedPodRow::from(value))),
+				None => self.txn.pending_mut().insert(vec![key], vec![value]),
+			}
+		}
+		for ((operator, queue), rows) in queued {
+			self.txn.operator_queue_push(operator, queue, rows);
 		}
 	}
 

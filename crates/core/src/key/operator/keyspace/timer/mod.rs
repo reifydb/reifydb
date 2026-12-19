@@ -4,16 +4,10 @@
 use reifydb_value::{util::hash::xxh3_128, value::datetime::DateTime};
 
 use crate::{
-	key::{
-		operator::{
-			state::{KeyspaceId, group::GroupId},
-			traits::Keyspace,
-		},
-		typed::{
-			BoundedKey, DenseKey, KeyLayout,
-			direction::{Asc, Direction, KeyField},
-			layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues},
-		},
+	key::typed::{
+		BoundedKey, DenseKey, KeyLayout,
+		direction::{Asc, Direction, KeyField},
+		layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues},
 	},
 	metrics::heap::HeapSize,
 	state::timer::TimerKind,
@@ -32,23 +26,6 @@ pub fn timer_id(bytes: &[u8]) -> [u8; 16] {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimerWheel;
-
-impl Keyspace for TimerWheel {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL;
-	const NAME: &'static str = "OPERATOR_QUEUE_TIMER_WHEEL";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = TimerWheelKey;
-	type Suffix = TimerWheelKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
 
 #[cfg(test)]
 mod tests;

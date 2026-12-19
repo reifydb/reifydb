@@ -288,15 +288,6 @@ fn state_range_on_a_queue_range_panics() {
 
 #[test]
 #[should_panic(expected = "queue keyspace")]
-fn state_first_on_a_queue_range_panics() {
-	// d14: state_first over a queue would answer from state, not from the copy.
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let _ = txn.state_first(OP, whole_queue_range(), "test");
-}
-
-#[test]
-#[should_panic(expected = "queue keyspace")]
 fn state_last_on_a_queue_range_panics() {
 	// d14: state_last over a queue was the old earliest lookup; it must fail loud, not answer none.
 	let engine = TestEngine::new();

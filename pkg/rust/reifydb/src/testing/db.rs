@@ -184,6 +184,10 @@ impl TestDb {
 			.count() as u64
 	}
 
+	pub fn operator_queue_entries(&self, operator: OperatorId, queue: KeyspaceId) -> u64 {
+		self.db.engine().operator_state().operator_queue_snapshot(operator, queue).entries() as u64
+	}
+
 	pub fn stop(&mut self) {
 		self.db.stop().unwrap()
 	}

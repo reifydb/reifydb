@@ -19,13 +19,12 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				due::{ForgetPassQueue, ForgetPassQueueKey},
 				join::{JoinLeft, JoinRight},
 				row_ttl::RowTtlEntryKey,
 			},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 		},
-		typed::direction::{Asc, Desc},
+		typed::direction::Asc,
 	},
 	state::typed::{SuffixBytes, typed_key},
 };
@@ -1091,8 +1090,7 @@ impl RangeSink for RecordingRange {
 #[test]
 fn a_flush_hands_the_range_tier_each_unbroken_run_of_removals_in_batch_order() {
 	let group = GroupId::hashed(Hash128(7));
-	let staged =
-		|name: &str| GroupStateKey::new(group, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, name.as_bytes());
+	let staged = |name: &str| GroupStateKey::new(group, KeyspaceId::JOIN_ROW_FORGET, name.as_bytes());
 	let batch = FlushBatch {
 		writes: vec![
 			(OP_A, staged("a1"), StagedWrite::Set(row("v"))),
@@ -1420,16 +1418,6 @@ fn a_remove_during_the_swap_is_never_lost_to_the_filter_gap() {
 	);
 }
 
-fn queue_key_of(group: u128) -> EncodedKey {
-	typed_key::<ForgetPassQueue>(
-		GroupId::ROOT,
-		&ForgetPassQueueKey {
-			group: Desc(GroupId::hashed(Hash128(group))),
-		},
-	)
-	.into_encoded()
-}
-
 fn forget(buffer: &Resident, operator: OperatorId, group: u128) {
 	forget_batch(buffer, operator, &[group]);
 }
@@ -1442,20 +1430,6 @@ fn flushing_buffer() -> Resident {
 		None,
 	);
 	buffer
-}
-
-#[test]
-fn a_queue_row_without_the_marker_is_written_and_forgets_nothing() {
-	let buffer = Resident::new();
-	set(&buffer, OP_A, queue_key_of(7), EncodedPodRow::new(&[]));
-
-	let batch = buffer.take_for_flush().expect("the queue row makes a batch");
-
-	assert!(batch.forgotten.is_empty(), "only an at-flush row may forget a group");
-	assert!(
-		written(&batch, OP_A, &queue_key_of(7)).is_some(),
-		"an inline forget pass needs its queue row to survive"
-	);
 }
 
 #[test]
@@ -1534,7 +1508,6 @@ fn a_crash_before_the_flush_keeps_the_index_row_and_the_group_on_the_device() {
 	};
 	assert!(stored(&index), "the index row must still be due after a restart");
 	assert!(stored(&key_in(7, "a")), "the group must still be there for the index row to close again");
-	assert!(!stored(&queue_key_of(7)), "no marker may be on the device");
 }
 
 fn measured_row_bytes() -> u64 {

@@ -109,15 +109,20 @@ fn a_carry_view_and_a_carry_group_hold_one_cell_row_per_pair() {
 	}
 	assert_eq!(
 		held(&db, solo),
-		["GUEST_WINDOW_CELL", "NODE_COUNTER", "TIMER_WHEEL", "TUMBLING_SEAL"],
+		["GUEST_WINDOW_CELL", "NODE_COUNTER", "OPERATOR_QUEUE_TIMER_WHEEL", "OPERATOR_QUEUE_TUMBLING_SEAL"],
 		"a carry view keeps nothing per pair outside its cell: {:?}",
 		surface(&db)
 	);
-	assert_eq!(held(&db, node), ["GUEST_WINDOW_CELL", "TIMER_WHEEL"], "a carry group node: {:?}", surface(&db));
+	assert_eq!(
+		held(&db, node),
+		["GUEST_WINDOW_CELL", "OPERATOR_QUEUE_TIMER_WHEEL"],
+		"a carry group node: {:?}",
+		surface(&db)
+	);
 	for state in &members {
 		assert_eq!(
 			held(&db, *state),
-			["NODE_COUNTER", "TUMBLING_SEAL"],
+			["NODE_COUNTER", "OPERATOR_QUEUE_TUMBLING_SEAL"],
 			"member {}: {:?}",
 			state.0,
 			surface(&db)
@@ -156,18 +161,29 @@ fn a_carry_view_and_a_carry_group_keep_their_carry_and_their_state_rows_across_a
 	assert_eq!(moved, [1, 0, 0], "the rolled over window stays under its member: {:?}", surface(&db));
 	assert_eq!(
 		held(&db, solo),
-		["GUEST_ACCUMULATOR", "GUEST_WINDOW_CELL", "NODE_COUNTER", "TIMER_WHEEL", "TUMBLING_SEAL"],
+		[
+			"GUEST_ACCUMULATOR",
+			"GUEST_WINDOW_CELL",
+			"NODE_COUNTER",
+			"OPERATOR_QUEUE_TIMER_WHEEL",
+			"OPERATOR_QUEUE_TUMBLING_SEAL"
+		],
 		"after a restart a carry view keeps only its cell and its rolled over window: {:?}",
 		surface(&db)
 	);
-	assert_eq!(held(&db, node), ["GUEST_WINDOW_CELL", "TIMER_WHEEL"], "a carry group node: {:?}", surface(&db));
+	assert_eq!(
+		held(&db, node),
+		["GUEST_WINDOW_CELL", "OPERATOR_QUEUE_TIMER_WHEEL"],
+		"a carry group node: {:?}",
+		surface(&db)
+	);
 	let member_sets: Vec<Vec<&str>> = members.iter().map(|state| held(&db, *state)).collect();
 	assert_eq!(
 		member_sets,
 		[
-			vec!["GUEST_ACCUMULATOR", "NODE_COUNTER", "TUMBLING_SEAL"],
-			vec!["NODE_COUNTER", "TUMBLING_SEAL"],
-			vec!["NODE_COUNTER", "TUMBLING_SEAL"]
+			vec!["GUEST_ACCUMULATOR", "NODE_COUNTER", "OPERATOR_QUEUE_TUMBLING_SEAL"],
+			vec!["NODE_COUNTER", "OPERATOR_QUEUE_TUMBLING_SEAL"],
+			vec!["NODE_COUNTER", "OPERATOR_QUEUE_TUMBLING_SEAL"]
 		],
 		"members keep only their rolled over window and bookkeeping: {:?}",
 		surface(&db)

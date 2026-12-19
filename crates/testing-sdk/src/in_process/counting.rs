@@ -86,6 +86,7 @@ impl<T: FlowTransaction> TimerStore for CountingHost<'_, T> {
 
 impl<T: FlowTransaction> OperatorQueueAccess for CountingHost<'_, T> {
 	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		self.record("operator_queue_push", rows.len());
 		self.inner.operator_queue_push(queue, rows)
 	}
 
@@ -96,7 +97,9 @@ impl<T: FlowTransaction> OperatorQueueAccess for CountingHost<'_, T> {
 		through: &[u8],
 		limit: usize,
 	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
-		self.inner.operator_queue_pop(queue, from, through, limit)
+		let popped = self.inner.operator_queue_pop(queue, from, through, limit)?;
+		self.record("operator_queue_pop", popped.len());
+		Ok(popped)
 	}
 
 	fn operator_queue_first(
@@ -104,6 +107,7 @@ impl<T: FlowTransaction> OperatorQueueAccess for CountingHost<'_, T> {
 		queue: KeyspaceId,
 		from: Bound<&[u8]>,
 	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		self.record("operator_queue_first", 1);
 		self.inner.operator_queue_first(queue, from)
 	}
 
@@ -113,10 +117,13 @@ impl<T: FlowTransaction> OperatorQueueAccess for CountingHost<'_, T> {
 		from: Bound<&[u8]>,
 		limit: usize,
 	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
-		self.inner.operator_queue_peek(queue, from, limit)
+		let peeked = self.inner.operator_queue_peek(queue, from, limit)?;
+		self.record("operator_queue_peek", peeked.len());
+		Ok(peeked)
 	}
 
 	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.record("operator_queue_remove", keys.len());
 		self.inner.operator_queue_remove(queue, keys)
 	}
 }

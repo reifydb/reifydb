@@ -4,16 +4,10 @@
 use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
 
 use crate::{
-	key::{
-		operator::{
-			state::{KeyspaceId, group::GroupId},
-			traits::Keyspace,
-		},
-		typed::{
-			BoundedKey, DenseKey, KeyLayout,
-			direction::{Asc, Direction, KeyField},
-			layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues},
-		},
+	key::typed::{
+		BoundedKey, DenseKey, KeyLayout,
+		direction::{Asc, Direction, KeyField},
+		layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues},
 	},
 	metrics::heap::HeapSize,
 };
@@ -39,39 +33,5 @@ pub struct RowTtlTimerKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RowTtlEntry;
 
-impl Keyspace for RowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
-	const NAME: &'static str = "OPERATOR_QUEUE_ROW_TTL_ENTRY";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = RowTtlEntryKey;
-	type Suffix = RowTtlEntryKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PartitionedRowTtlEntry;
-
-impl Keyspace for PartitionedRowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY;
-	const NAME: &'static str = "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = PartitionedRowTtlEntryKey;
-	type Suffix = PartitionedRowTtlEntryKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, key.clone())
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
