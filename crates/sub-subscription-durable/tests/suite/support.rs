@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	sync::{
-		Arc, Mutex,
-		atomic::{AtomicBool, Ordering},
-	},
-	thread::sleep,
+use std::sync::{
+	Arc, Mutex,
+	atomic::{AtomicBool, Ordering},
 };
 
 use reifydb::{ConfigKey, WithSubsystem, testing::db::TestDb};
@@ -349,11 +346,6 @@ pub fn options(batch: u32, lease_ttl: Duration) -> ConsumeOptions {
 		batch: Some(ClaimCount::new(batch)),
 		lease_ttl: Some(lease_ttl),
 	}
-}
-
-pub fn settle_for(duration: Duration) {
-	// Used only to prove that something does NOT happen within a window.
-	sleep(duration.to_std());
 }
 
 pub fn await_task_end(db: &TestDb, delivery: &Arc<FakeDelivery>) {

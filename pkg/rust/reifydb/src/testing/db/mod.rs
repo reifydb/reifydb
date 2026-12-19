@@ -203,6 +203,13 @@ impl TestDb {
 		}
 	}
 
+	pub fn idle_for(&self, window: impl Into<ValueDuration>) {
+		let mut wait = Wait::new(&self.db, window.into(), true);
+		while !wait.expired() {
+			wait.step();
+		}
+	}
+
 	pub fn await_all_flows(&self, timeout: impl Into<ValueDuration>) -> bool {
 		await_flows_caught_up(&self.db, timeout)
 			.unwrap_or_else(|e| panic!("awaiting deferred flows failed: {e}"))

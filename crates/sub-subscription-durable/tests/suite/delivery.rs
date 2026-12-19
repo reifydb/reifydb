@@ -9,7 +9,7 @@ use std::sync::{
 use reifydb_sub_subscription_durable::consumer::request::Acknowledgement;
 use reifydb_value::value::duration::Duration;
 
-use crate::support::{FEED, LONG_LEASE, TIMEOUT, harness, harness_with, settle_for};
+use crate::support::{FEED, LONG_LEASE, TIMEOUT, harness, harness_with};
 
 #[test]
 fn an_accepted_batch_is_followed_by_the_next_batch() {
@@ -45,7 +45,7 @@ fn no_second_batch_while_the_first_is_unsettled() {
 	let (_, delivery) = h.consume(h.connection(), FEED, 2, LONG_LEASE);
 
 	delivery.await_batches(&h.db, 1, TIMEOUT);
-	settle_for(Duration::from_seconds_const(1));
+	h.db.idle_for(Duration::from_seconds_const(1));
 
 	assert_eq!(delivery.batches().len(), 1, "the second batch must wait for the first to settle");
 	assert_eq!(h.counters("feed").in_flight, 2, "only the delivered batch may be leased");
@@ -101,7 +101,7 @@ fn a_rejected_item_is_dead() {
 
 	let counters = h.await_counters("feed", |counters| counters.dead == 1);
 	assert_eq!((counters.done, counters.in_flight, counters.depth), (0, 0, 0));
-	settle_for(Duration::from_milliseconds_const(500));
+	h.db.idle_for(Duration::from_milliseconds_const(500));
 	assert_eq!(delivery.batches().len(), 1, "a dead item must not be delivered again");
 }
 
@@ -144,14 +144,14 @@ fn a_blocked_key_does_not_spin_the_loop() {
 	holder.await_batches(&h.db, 1, TIMEOUT);
 	let (_, blocked) = h.consume(h.connection(), FEED, 1, LONG_LEASE);
 	assert_eq!(holder.await_closed(&h.db, TIMEOUT).code, "DSUBS_006");
-	settle_for(Duration::from_milliseconds_const(300));
+	h.db.idle_for(Duration::from_milliseconds_const(300));
 
 	let commands = Arc::new(AtomicUsize::new(0));
 	let counted = commands.clone();
 	h.db.engine().add_interceptor_factory(Arc::new(move |_| {
 		counted.fetch_add(1, Ordering::SeqCst);
 	}));
-	settle_for(Duration::from_milliseconds_const(500));
+	h.db.idle_for(Duration::from_milliseconds_const(500));
 
 	let begun = commands.load(Ordering::SeqCst);
 	assert!(begun <= 2, "a parked loop must not keep claiming, saw {begun} command transactions in 500 ms");

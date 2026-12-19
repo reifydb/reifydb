@@ -4,7 +4,7 @@
 use reifydb_sub_subscription_durable::consumer::request::Acknowledgement;
 use reifydb_value::value::duration::Duration;
 
-use crate::support::{FEED, SHORT_LEASE, TIMEOUT, harness, settle_for};
+use crate::support::{FEED, SHORT_LEASE, TIMEOUT, harness};
 
 #[test]
 fn a_disconnect_returns_the_items_after_the_lease() {
@@ -39,7 +39,7 @@ fn an_extended_item_is_not_redelivered() {
 	let stale = h.extend(connection, consumer, &first.tokens, Duration::from_seconds_const(5)).unwrap();
 	assert!(stale.is_empty(), "{stale:?}");
 
-	settle_for(Duration::from_milliseconds_const(1500));
+	h.db.idle_for(Duration::from_milliseconds_const(1500));
 	assert_eq!(delivery.batches().len(), 1, "the extended lease must hold past the original 300 ms");
 
 	let stale = h.accept(connection, consumer, &first.tokens);
@@ -59,7 +59,7 @@ fn the_lease_timer_follows_an_extend() {
 	assert_eq!(first.ids, [1]);
 
 	h.extend(connection, consumer, &first.tokens, Duration::from_seconds_const(3)).unwrap();
-	settle_for(Duration::from_milliseconds_const(1200));
+	h.db.idle_for(Duration::from_milliseconds_const(1200));
 	assert_eq!(delivery.batches().len(), 1, "row 2 must wait while the extended lease of row 1 is unsettled");
 
 	h.accept(connection, consumer, &first.tokens);

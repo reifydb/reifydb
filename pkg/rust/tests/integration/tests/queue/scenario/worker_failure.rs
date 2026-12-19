@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{mem::take, sync::Barrier, thread, thread::sleep};
+use std::{mem::take, sync::Barrier, thread};
 
 use reifydb::{
 	ConfigKey, Frame, IdentityId, Params, Value,
@@ -182,7 +182,7 @@ fn a_worker_that_extends_before_the_deadline_survives_the_lease_timeout_sweep() 
 	extend(&db, &token, 5_000);
 
 	// several lease timeout sweeps must cross the ORIGINAL deadline without touching the extended lease.
-	sleep(Duration::from_milliseconds_const(400).to_std());
+	db.idle_for(Duration::from_milliseconds_const(400));
 	assert!(try_claim(&db, "worker-b", 30_000).is_none(), "an extended lease must never be claimed again early");
 
 	// worker-a finishes normally, proving the lease and its attempt count survived untouched.

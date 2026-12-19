@@ -99,6 +99,39 @@ fn await_value_and_poll_until_never_move_the_mock_clock() {
 }
 
 #[test]
+fn idle_for_lets_the_actors_run_through_the_window() {
+	// A window that runs nothing proves nothing: the view must fill while the test only waits.
+	let db = flow_db();
+	db.command("INSERT test::src [{ id: 1 }, { id: 2 }]");
+	db.idle_for(ValueDuration::from_seconds(1).unwrap());
+	assert_eq!(db.row_count("FROM test::v"), 2, "the flow actors must have run during the window");
+}
+
+#[cfg(reifydb_dst)]
+#[test]
+fn under_dst_idle_for_moves_the_mock_clock_by_exactly_the_window() {
+	// Timers due inside the window must fire, so the mock clock must end exactly one window later.
+	let db = flow_db();
+	let before = mock_now(&db);
+	db.idle_for(ValueDuration::from_milliseconds(300).unwrap());
+	let moved = mock_now(&db).to_nanos() - before.to_nanos();
+	assert_eq!(moved, 300_000_000, "fifteen steps of 20 ms");
+}
+
+#[cfg(not(reifydb_dst))]
+#[test]
+fn on_real_threads_idle_for_lasts_at_least_the_window() {
+	// A window cut short lets a test claim nothing happened before the thing had time to happen.
+	let db = flow_db();
+	let start = Clock::Real.instant();
+	db.idle_for(ValueDuration::from_milliseconds(200).unwrap());
+	assert!(
+		Clock::Real.instant() >= start + ValueDuration::from_milliseconds(200).unwrap(),
+		"the window was cut short"
+	);
+}
+
+#[test]
 fn poll_until_runs_the_actors_before_it_probes() {
 	// The probe reads only the view, so it turns true only if poll_until let the flow actors run.
 	let db = flow_db();

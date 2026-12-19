@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_sub_subscription_durable::consumer::request::ConsumeOptions;
 use reifydb_value::value::{duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount};
 
-use crate::support::{FEED, FakeDelivery, LONG_LEASE, TIMEOUT, feed_ddl, harness, options, settle_for};
+use crate::support::{FEED, FakeDelivery, LONG_LEASE, TIMEOUT, feed_ddl, harness, options};
 
 const CONNECT_POLICY: &str =
 	"create durable subscription policy feed_connect on app::feed { connect: { filter { true } } }";
@@ -25,7 +25,7 @@ fn a_revoked_policy_closes_before_the_next_batch() {
 	h.insert(&[1]);
 	let first = delivery.await_batches(&h.db, 1, TIMEOUT).remove(0);
 	h.accept(connection, consuming.consumer, &first.tokens);
-	settle_for(Duration::from_milliseconds_const(200));
+	h.db.idle_for(Duration::from_milliseconds_const(200));
 
 	h.db.admin("drop durable subscription policy feed_connect");
 	h.insert(&[2]);

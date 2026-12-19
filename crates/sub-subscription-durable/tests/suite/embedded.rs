@@ -12,7 +12,7 @@ use std::{
 use reifydb::{DurableAcknowledge, DurableConsumeOptions, DurableMark, DurableRecord, testing::db::TestDb};
 use reifydb_value::value::{Value, duration::Duration, queue::claim_count::ClaimCount};
 
-use crate::support::{FEED, LONG_LEASE, TIMEOUT, harness, settle_for};
+use crate::support::{FEED, LONG_LEASE, TIMEOUT, harness};
 
 const QUIET: Duration = Duration::from_milliseconds_const(300);
 
@@ -119,7 +119,7 @@ fn per_batch_saves_nothing_until_the_batch_ends() {
 	gate.await_record(1);
 	gate.pass();
 	gate.await_record(2);
-	settle_for(QUIET);
+	h.db.idle_for(QUIET);
 	let counters = h.counters("feed");
 	assert_eq!((counters.done, counters.in_flight, counters.depth), (0, 2, 1));
 
@@ -202,7 +202,7 @@ fn dropping_the_handle_keeps_consuming_and_cancel_stops_it() {
 	consumer.durable_cancel();
 	assert_eq!(h.live_consumers(), 0);
 	h.insert(&[3]);
-	settle_for(QUIET);
+	h.db.idle_for(QUIET);
 	assert_eq!(second.lock().unwrap().len(), 1, "a cancelled consumer must get no record");
 	assert_eq!(h.counters("feed").depth, 1, "the record must wait for the next consumer");
 	assert!(consumer.durable_close_reason().is_none(), "the caller asked for the close, so it needs no reason");
