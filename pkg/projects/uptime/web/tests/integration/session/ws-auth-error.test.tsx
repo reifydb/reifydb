@@ -46,7 +46,7 @@ function RegionsProbe() {
 }
 
 function refusal(code: string, message: string): ReifyError {
-  return new ReifyError({ payload: { diagnostic: { code, message, notes: [] } } })
+  return ReifyError.fromDiagnostic({ code, message, notes: [] })
 }
 
 function socketAnswering(code: string, message: string) {
@@ -488,7 +488,7 @@ class ScriptedSocket {
 
   refuseBatch(code: string) {
     const [request] = this.batches()
-    this.receive({ id: request.id, type: 'Err', payload: { diagnostic: { code, message: code, notes: [] } } })
+    this.receive({ id: request.id, type: 'Err', payload: { diagnostic: { sources: [], value: { code, message: code, notes: [] } } } })
   }
 
   ephemeralSubscriptionId(table: string): string {

@@ -2,42 +2,42 @@
 // Copyright (c) 2026 ReifyDB
 import {Diagnostic, DiagnosticColumn, Fragment} from './types';
 
-export interface WireRange {
+export interface ByteRange {
     start: number;
     end: number;
 }
 
-export type WireFragment =
+export type SourcedFragment =
     | 'None'
-    | {Statement: {source_id: number, range: WireRange, line: number, column: number}}
+    | {Statement: {sourceId: number, range: ByteRange, line: number, column: number}}
     | {Internal: {text: string}};
 
-export interface WireDiagnosticValue {
+export interface SourcedDiagnosticValue {
     code: string,
     rql?: string;
     message: string,
     column?: DiagnosticColumn,
-    fragment?: WireFragment,
+    fragment?: SourcedFragment,
     label?: string,
     help?: string,
     notes: Array<string>,
-    cause?: WireDiagnosticValue,
+    cause?: SourcedDiagnosticValue,
 }
 
-export interface WireDiagnostic {
+export interface SourcedDiagnostic {
     sources: string[];
-    value: WireDiagnosticValue;
+    value: SourcedDiagnosticValue;
 }
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
 
-export function readDiagnostic(raw: WireDiagnostic): Diagnostic {
+export function readDiagnostic(raw: SourcedDiagnostic): Diagnostic {
     const sources = raw.sources.map(source => encoder.encode(source));
     return readValue(raw.value, sources);
 }
 
-function readValue(value: WireDiagnosticValue, sources: Uint8Array[]): Diagnostic {
+function readValue(value: SourcedDiagnosticValue, sources: Uint8Array[]): Diagnostic {
     const {fragment, cause, ...rest} = value;
     const diagnostic: Diagnostic = {...rest};
     const read = readFragment(fragment, sources);
@@ -50,17 +50,17 @@ function readValue(value: WireDiagnosticValue, sources: Uint8Array[]): Diagnosti
     return diagnostic;
 }
 
-function readFragment(fragment: WireFragment | undefined, sources: Uint8Array[]): Fragment | undefined {
+function readFragment(fragment: SourcedFragment | undefined, sources: Uint8Array[]): Fragment | undefined {
     if (fragment === undefined || fragment === 'None') {
         return undefined;
     }
     if ('Internal' in fragment) {
         return {text: fragment.Internal.text};
     }
-    const {source_id, range, line, column} = fragment.Statement;
-    const source = sources[source_id];
+    const {sourceId, range, line, column} = fragment.Statement;
+    const source = sources[sourceId];
     if (source === undefined) {
-        throw new Error(`unknown fragment source id ${source_id}`);
+        throw new Error(`unknown fragment source id ${sourceId}`);
     }
     if (range.start > range.end || range.end > source.length) {
         throw new Error(`fragment range ${range.start}..${range.end} outside its source`);

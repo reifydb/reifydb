@@ -265,10 +265,23 @@ impl Fragment {
 		} else {
 			last.end
 		};
+		let (balanced_start, balanced_end) = balance(bytes, start as usize, end as usize);
+		let mut line = *line;
+		if balanced_start < start as usize {
+			let between = &shared[balanced_start..start as usize];
+			let newlines = between.matches('\n').count() as u32;
+			if newlines == 0 {
+				column = StatementColumn(column.0.saturating_sub(between.chars().count() as u32));
+			} else {
+				line = StatementLine(line.0.saturating_sub(newlines));
+				let line_start = shared[..balanced_start].rfind('\n').map_or(0, |newline| newline + 1);
+				column = StatementColumn(shared[line_start..balanced_start].chars().count() as u32 + 1);
+			}
+		}
 		Some(Fragment::Statement {
 			source: shared.clone(),
-			range: start..end,
-			line: *line,
+			range: balanced_start as u32..balanced_end as u32,
+			line,
 			column,
 		})
 	}
@@ -276,6 +289,83 @@ impl Fragment {
 	pub fn fragment(&self) -> &str {
 		self.text()
 	}
+}
+
+fn balance(bytes: &[u8], start: usize, end: usize) -> (usize, usize) {
+	let mut open = 0usize;
+	let mut unopened = 0usize;
+	let mut i = start;
+	while i < end {
+		match bytes[i] {
+			b'"' | b'\'' => i = skip_forward(bytes, i),
+			b'(' | b'[' | b'{' => open += 1,
+			b')' | b']' | b'}' if open > 0 => open -= 1,
+			b')' | b']' | b'}' => unopened += 1,
+			_ => {}
+		}
+		i += 1;
+	}
+
+	let mut balanced_end = end;
+	let mut i = end;
+	while open > 0 && i < bytes.len() {
+		match bytes[i] {
+			b'"' | b'\'' => i = skip_forward(bytes, i),
+			b'(' | b'[' | b'{' => open += 1,
+			b')' | b']' | b'}' => open -= 1,
+			_ => {}
+		}
+		i += 1;
+		if open == 0 {
+			balanced_end = i;
+		}
+	}
+
+	let mut balanced_start = start;
+	let mut i = start;
+	while unopened > 0 && i > 0 {
+		i -= 1;
+		match bytes[i] {
+			b'"' | b'\'' => i = skip_backward(bytes, i),
+			b')' | b']' | b'}' => unopened += 1,
+			b'(' | b'[' | b'{' => {
+				unopened -= 1;
+				if unopened == 0 {
+					balanced_start = i;
+					if bytes[i] == b'(' {
+						while balanced_start > 0
+							&& (bytes[balanced_start - 1].is_ascii_alphanumeric()
+								|| matches!(bytes[balanced_start - 1], b'_' | b':'))
+						{
+							balanced_start -= 1;
+						}
+					}
+				}
+			}
+			_ => {}
+		}
+	}
+
+	(balanced_start, balanced_end)
+}
+
+fn skip_forward(bytes: &[u8], quote: usize) -> usize {
+	let mut i = quote + 1;
+	while i < bytes.len() && bytes[i] != bytes[quote] {
+		i += 1;
+	}
+	i.min(bytes.len().saturating_sub(1))
+}
+
+fn skip_backward(bytes: &[u8], quote: usize) -> usize {
+	let mut i = quote;
+	while i > 0 {
+		i -= 1;
+		if bytes[i] == bytes[quote] {
+			return i;
+		}
+	}
+	0
 }
 
 impl AsRef<str> for Fragment {

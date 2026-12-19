@@ -143,15 +143,11 @@ describe('monitor detail writes', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await renderDetail(id)
     vi.mocked(client.command).mockRejectedValueOnce(
-      new ReifyError({
-        payload: {
-          diagnostic: {
-            code: 'ASSERT',
-            message: 'monitor not found',
-            label: 'this expression is false: is::some($monitor.id)',
-            notes: [],
-          },
-        },
+      ReifyError.fromDiagnostic({
+        code: 'ASSERT',
+        message: 'monitor not found',
+        label: 'this expression is false: is::some($monitor.id)',
+        notes: [],
       }),
     )
 

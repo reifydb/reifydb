@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {Type, TypeValuePair, WireCellValue} from './value';
 import {ShapeNode, InferShape} from './shape';
-import {WireDiagnostic, WireDiagnosticValue, readDiagnostic} from './diagnostic';
+import {SourcedDiagnostic, SourcedDiagnosticValue, readDiagnostic} from './diagnostic';
 
 export type Params = (TypeValuePair | null)[] | Record<string, TypeValuePair | null>;
 
@@ -43,7 +43,7 @@ export interface ErrorResponse {
     id: string;
     type: "Err";
     payload: {
-        diagnostic: WireDiagnostic;
+        diagnostic: SourcedDiagnostic;
         index?: number;
     };
 }
@@ -83,7 +83,7 @@ export class ReifyError extends Error {
 
     static fromDiagnostic(diagnostic: Diagnostic, index?: number): ReifyError {
         const sources: string[] = [];
-        return new ReifyError({payload: {diagnostic: {sources, value: toWire(diagnostic, sources)}, index}});
+        return new ReifyError({payload: {diagnostic: {sources, value: toSourced(diagnostic, sources)}, index}});
     }
 
     toString(): string {
@@ -103,18 +103,18 @@ export class ReifyError extends Error {
     }
 }
 
-function toWire(diagnostic: Diagnostic, sources: string[]): WireDiagnosticValue {
+function toSourced(diagnostic: Diagnostic, sources: string[]): SourcedDiagnosticValue {
     const {fragment, cause, ...rest} = diagnostic;
-    const value: WireDiagnosticValue = {...rest};
+    const value: SourcedDiagnosticValue = {...rest};
     if (fragment && fragment.line !== undefined && fragment.column !== undefined) {
         const end = new TextEncoder().encode(fragment.text).length;
         sources.push(fragment.text);
-        value.fragment = {Statement: {source_id: sources.length - 1, range: {start: 0, end}, line: fragment.line, column: fragment.column}};
+        value.fragment = {Statement: {sourceId: sources.length - 1, range: {start: 0, end}, line: fragment.line, column: fragment.column}};
     } else if (fragment) {
         value.fragment = {Internal: {text: fragment.text}};
     }
     if (cause) {
-        value.cause = toWire(cause, sources);
+        value.cause = toSourced(cause, sources);
     }
     return value;
 }

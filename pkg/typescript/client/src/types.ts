@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import type { Params, Frame, Column, Diagnostic, ErrorResponse, ShapeNode, DurationValue, WireType, WireDiagnostic } from "@reifydb/core";
+import type { Params, Frame, Column, Diagnostic, ErrorResponse, ShapeNode, DurationValue, WireType, SourcedDiagnostic } from "@reifydb/core";
 import { ReifyError } from "@reifydb/core";
 import { encodeParams } from "./encoder";
 
@@ -154,7 +154,7 @@ export interface EphemeralSubscriptionClosedMessage {
     type: "EphemeralSubscriptionClosed";
     payload: {
         ephemeralSubscriptionId: string;
-        reason?: WireDiagnostic;
+        reason?: SourcedDiagnostic;
     };
 }
 

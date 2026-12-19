@@ -9,7 +9,7 @@ import { SESSION_NAMESPACE, SESSION_TTL_SECONDS, guestSession, openConnection, s
 const NOW = 1_800_000_000_000
 
 function refused(code: string): ReifyError {
-  return new ReifyError({ payload: { diagnostic: { code, message: 'InvalidToken', notes: [] } } })
+  return ReifyError.fromDiagnostic({ code, message: 'InvalidToken', notes: [] })
 }
 
 beforeEach(() => {

@@ -69,7 +69,7 @@ function renderLayout() {
 }
 
 function refusal(code: string, message: string): ReifyError {
-  return new ReifyError({ payload: { diagnostic: { code, message, notes: [] } } })
+  return ReifyError.fromDiagnostic({ code, message, notes: [] })
 }
 
 function scriptedStore(query: StoreClient['query']): Store {

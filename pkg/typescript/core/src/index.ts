@@ -24,6 +24,6 @@ export {
     ReifyError,
     asFrameResults
 } from './types';
-export type {WireDiagnostic, WireDiagnosticValue, WireFragment, WireRange} from './diagnostic';
+export type {SourcedDiagnostic, SourcedDiagnosticValue, SourcedFragment, ByteRange} from './diagnostic';
 export {readDiagnostic} from './diagnostic';
 
