@@ -4,7 +4,6 @@
 use reifydb_codec::key::encode_u64;
 use reifydb_value::value::dictionary::DictionaryId;
 
-use super::*;
 use crate::{
 	interface::catalog::vtable::VTableId,
 	key::{

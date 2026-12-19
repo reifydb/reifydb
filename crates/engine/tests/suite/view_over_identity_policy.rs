@@ -27,30 +27,30 @@ fn engine(from: &str) -> (TestEngine, IdentityId) {
 	(t, alice)
 }
 
-fn refused(create: &str) {
+fn refused(create: &str, catalog: &str) {
 	// a pasted $identity has no caller once the view runs alone, so CREATE must refuse a non-root creator.
 	let (t, alice) = engine("filter { owner == $identity.name }");
 	let r = t.inner().admin_as(alice, create, Params::None);
 	let err = format!("{:?}", r.error.unwrap_or_else(|| panic!("{create} by a non-root creator was accepted")));
 	assert!(err.contains("POLICY_006"), "{create}: expected POLICY_006, got {err}");
 	// a refused CREATE must leave nothing behind that a later write could fill.
-	let read = t.query_err("FROM test::v");
-	assert!(!read.contains("POLICY_006"), "the refused object must not exist: {read}");
+	let rows = t.query(&format!("FROM {catalog} FILTER {{ name == 'v' }}"));
+	assert_eq!(TestEngine::row_count(&rows), 0, "{create}: the refused object was still created");
 }
 
 #[test]
 fn a_transactional_view_by_a_non_root_creator_over_an_identity_policy_is_refused() {
-	refused(TRANSACTIONAL);
+	refused(TRANSACTIONAL, "system::views");
 }
 
 #[test]
 fn a_deferred_view_by_a_non_root_creator_over_an_identity_policy_is_refused() {
-	refused(DEFERRED);
+	refused(DEFERRED, "system::views");
 }
 
 #[test]
 fn a_durable_subscription_by_a_non_root_creator_over_an_identity_policy_is_refused() {
-	refused(SUBSCRIPTION);
+	refused(SUBSCRIPTION, "system::subscriptions");
 }
 
 #[test]

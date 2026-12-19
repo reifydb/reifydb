@@ -261,7 +261,7 @@ fn test_update_mixed_dynamic_types_each_in_turn() {
 	shape.set_utf8(&mut row, 0, "text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3]));
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("1.5").unwrap());
-	shape.set_any(&mut row, 3, &Value::Int32(42));
+	shape.set_any(&mut row, 3, &Value::Int32(42)).unwrap();
 
 	shape.set_utf8(&mut row, 0, "longer text value");
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
@@ -281,7 +281,7 @@ fn test_update_mixed_dynamic_types_each_in_turn() {
 	assert_eq!(shape.get_decimal(&row, 2).to_string(), "99999.1234500000");
 	assert_eq!(shape.get_any(&row, 3), Value::Int32(42));
 
-	shape.set_any(&mut row, 3, &Value::Utf8("now a string".to_string()));
+	shape.set_any(&mut row, 3, &Value::Utf8("now a string".to_string())).unwrap();
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[10]));
 	assert_eq!(shape.get_decimal(&row, 2).to_string(), "99999.1234500000");
@@ -291,7 +291,7 @@ fn test_update_mixed_dynamic_types_each_in_turn() {
 	shape.set_utf8(&mut fresh, 0, "longer text value");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[10]));
 	shape.set_decimal(&mut fresh, 2, &Decimal::from_str("99999.12345").unwrap());
-	shape.set_any(&mut fresh, 3, &Value::Utf8("now a string".to_string()));
+	shape.set_any(&mut fresh, 3, &Value::Utf8("now a string".to_string())).unwrap();
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -468,11 +468,11 @@ fn test_any_cycle_all_types() {
 	];
 
 	for val in &values {
-		shape.set_any(&mut row, 0, val);
+		shape.set_any(&mut row, 0, val).unwrap();
 		assert_eq!(shape.get_any(&row, 0), *val);
 
 		let mut fresh = shape.allocate_pod();
-		shape.set_any(&mut fresh, 0, val);
+		shape.set_any(&mut fresh, 0, val).unwrap();
 		assert_eq!(row.len(), fresh.len());
 	}
 }
@@ -483,16 +483,16 @@ fn test_any_small_to_large_encoding() {
 	let mut row = shape.allocate_pod();
 
 	// Bool = 2 bytes encoded
-	shape.set_any(&mut row, 0, &Value::Bool(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 
 	// Utf8 with long string = 5 + len bytes encoded
 	let long_str = Value::Utf8("x".repeat(1000));
-	shape.set_any(&mut row, 0, &long_str);
+	shape.set_any(&mut row, 0, &long_str).unwrap();
 	assert_eq!(shape.get_any(&row, 0), long_str);
 
 	let mut fresh = shape.allocate_pod();
-	shape.set_any(&mut fresh, 0, &long_str);
+	shape.set_any(&mut fresh, 0, &long_str).unwrap();
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -502,16 +502,16 @@ fn test_any_large_to_small_encoding() {
 	let mut row = shape.allocate_pod();
 
 	let long_str = Value::Utf8("x".repeat(1000));
-	shape.set_any(&mut row, 0, &long_str);
+	shape.set_any(&mut row, 0, &long_str).unwrap();
 	assert_eq!(shape.get_any(&row, 0), long_str);
 
-	shape.set_any(&mut row, 0, &Value::Bool(false));
+	shape.set_any(&mut row, 0, &Value::Bool(false)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Bool(false));
 	// Dynamic section should have shrunk
 	assert_eq!(row.len(), shape.total_static_size() + 2);
 
 	let mut fresh = shape.allocate_pod();
-	shape.set_any(&mut fresh, 0, &Value::Bool(false));
+	shape.set_any(&mut fresh, 0, &Value::Bool(false)).unwrap();
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -521,21 +521,21 @@ fn test_any_same_size_encoding() {
 	let mut row = shape.allocate_pod();
 
 	// Int32 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Int32(42));
+	shape.set_any(&mut row, 0, &Value::Int32(42)).unwrap();
 	let size = row.len();
 
 	// Uint32 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Uint32(42));
+	shape.set_any(&mut row, 0, &Value::Uint32(42)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Uint32(42));
 	assert_eq!(row.len(), size);
 
 	// Float32 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
+	shape.set_any(&mut row, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap())).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
 	assert_eq!(row.len(), size);
 
 	let mut fresh = shape.allocate_pod();
-	shape.set_any(&mut fresh, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
+	shape.set_any(&mut fresh, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap())).unwrap();
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -545,23 +545,23 @@ fn test_any_update_with_other_dynamic_fields() {
 	let mut row = shape.allocate_pod();
 
 	shape.set_utf8(&mut row, 0, "prefix");
-	shape.set_any(&mut row, 1, &Value::Int32(1));
+	shape.set_any(&mut row, 1, &Value::Int32(1)).unwrap();
 	shape.set_blob(&mut row, 2, &Blob::from_slice(&[1, 2, 3]));
 
-	shape.set_any(&mut row, 1, &Value::Utf8("a much longer value stored in any".to_string()));
+	shape.set_any(&mut row, 1, &Value::Utf8("a much longer value stored in any".to_string())).unwrap();
 
 	assert_eq!(shape.get_utf8(&row, 0), "prefix");
 	assert_eq!(shape.get_any(&row, 1), Value::Utf8("a much longer value stored in any".to_string()));
 	assert_eq!(shape.get_blob(&row, 2), Blob::from_slice(&[1, 2, 3]));
 
-	shape.set_any(&mut row, 1, &Value::Bool(true));
+	shape.set_any(&mut row, 1, &Value::Bool(true)).unwrap();
 	assert_eq!(shape.get_utf8(&row, 0), "prefix");
 	assert_eq!(shape.get_any(&row, 1), Value::Bool(true));
 	assert_eq!(shape.get_blob(&row, 2), Blob::from_slice(&[1, 2, 3]));
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "prefix");
-	shape.set_any(&mut fresh, 1, &Value::Bool(true));
+	shape.set_any(&mut fresh, 1, &Value::Bool(true)).unwrap();
 	shape.set_blob(&mut fresh, 2, &Blob::from_slice(&[1, 2, 3]));
 	assert_eq!(row.len(), fresh.len());
 }
@@ -620,14 +620,14 @@ fn test_all_dynamic_types_in_one_row() {
 	shape.set_utf8(&mut row, 0, "text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3]));
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("1.5").unwrap());
-	shape.set_any(&mut row, 3, &Value::Int32(7));
+	shape.set_any(&mut row, 3, &Value::Int32(7)).unwrap();
 	shape.set::<bool>(&mut row, 4, true);
 	shape.set::<i32>(&mut row, 5, 999i32);
 
 	shape.set_utf8(&mut row, 0, "updated text that is longer");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[10, 20]));
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("99999.99").unwrap());
-	shape.set_any(&mut row, 3, &Value::Utf8("now a string".to_string()));
+	shape.set_any(&mut row, 3, &Value::Utf8("now a string".to_string())).unwrap();
 
 	assert_eq!(shape.get_utf8(&row, 0), "updated text that is longer");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[10, 20]));
@@ -640,7 +640,7 @@ fn test_all_dynamic_types_in_one_row() {
 	shape.set_utf8(&mut fresh, 0, "updated text that is longer");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[10, 20]));
 	shape.set_decimal(&mut fresh, 2, &Decimal::from_str("99999.99").unwrap());
-	shape.set_any(&mut fresh, 3, &Value::Utf8("now a string".to_string()));
+	shape.set_any(&mut fresh, 3, &Value::Utf8("now a string".to_string())).unwrap();
 	shape.set::<bool>(&mut fresh, 4, true);
 	shape.set::<i32>(&mut fresh, 5, 999i32);
 	assert_eq!(row.len(), fresh.len());
@@ -877,7 +877,7 @@ fn test_no_orphan_data_mixed_types() {
 
 	shape.set_utf8(&mut row, 0, "hello"); // 5 bytes
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3])); // 3 bytes
-	shape.set_any(&mut row, 2, &Value::Int32(42)); // 5 bytes (1 type + 4 data)
+	shape.set_any(&mut row, 2, &Value::Int32(42)).unwrap(); // 5 bytes (1 type + 4 data)
 
 	let expected = shape.total_static_size() + 5 + 3 + 5;
 	assert_eq!(row.len(), expected);
@@ -890,14 +890,14 @@ fn test_no_orphan_data_mixed_types() {
 	let expected = shape.total_static_size() + 2 + 7 + 5;
 	assert_eq!(row.len(), expected);
 
-	shape.set_any(&mut row, 2, &Value::Bool(true)); // 2 bytes (1 type + 1 bool)
+	shape.set_any(&mut row, 2, &Value::Bool(true)).unwrap(); // 2 bytes (1 type + 1 bool)
 	let expected = shape.total_static_size() + 2 + 7 + 2;
 	assert_eq!(row.len(), expected);
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "hi");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[1, 2, 3, 4, 5, 6, 7]));
-	shape.set_any(&mut fresh, 2, &Value::Bool(true));
+	shape.set_any(&mut fresh, 2, &Value::Bool(true)).unwrap();
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -970,7 +970,7 @@ fn test_repeated_set_unset_mixed_dynamic() {
 		shape.set_utf8(&mut row, 0, &text);
 		shape.set_blob(&mut row, 1, &blob);
 		shape.set_decimal(&mut row, 2, &decimal);
-		shape.set_any(&mut row, 3, &any_val);
+		shape.set_any(&mut row, 3, &any_val).unwrap();
 
 		assert_eq!(shape.get_utf8(&row, 0), text);
 		assert_eq!(shape.get_blob(&row, 1), blob);
@@ -980,7 +980,7 @@ fn test_repeated_set_unset_mixed_dynamic() {
 		shape.set_utf8(&mut fresh, 0, &text);
 		shape.set_blob(&mut fresh, 1, &blob);
 		shape.set_decimal(&mut fresh, 2, &decimal);
-		shape.set_any(&mut fresh, 3, &any_val);
+		shape.set_any(&mut fresh, 3, &any_val).unwrap();
 		assert_eq!(row.len(), fresh.len());
 
 		// Unset in different order each round
@@ -1028,7 +1028,7 @@ fn test_set_unset_all_fields_then_reset() {
 
 	shape.set_utf8(&mut row, 0, "first");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3]));
-	shape.set_any(&mut row, 2, &Value::Utf8("any_first".to_string()));
+	shape.set_any(&mut row, 2, &Value::Utf8("any_first".to_string())).unwrap();
 	shape.set_decimal(&mut row, 3, &Decimal::from_str("123.456").unwrap());
 	assert!(row.len() > shape.total_static_size());
 
@@ -1042,7 +1042,7 @@ fn test_set_unset_all_fields_then_reset() {
 
 	shape.set_utf8(&mut row, 0, "second, much longer text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[10, 20]));
-	shape.set_any(&mut row, 2, &Value::Bool(true));
+	shape.set_any(&mut row, 2, &Value::Bool(true)).unwrap();
 	shape.set_decimal(&mut row, 3, &Decimal::from_str("0.001").unwrap());
 
 	assert_eq!(shape.get_utf8(&row, 0), "second, much longer text");
@@ -1052,7 +1052,7 @@ fn test_set_unset_all_fields_then_reset() {
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "second, much longer text");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[10, 20]));
-	shape.set_any(&mut fresh, 2, &Value::Bool(true));
+	shape.set_any(&mut fresh, 2, &Value::Bool(true)).unwrap();
 	shape.set_decimal(&mut fresh, 3, &Decimal::from_str("0.001").unwrap());
 	assert_eq!(row.len(), fresh.len());
 }

@@ -36,7 +36,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn write_config(buffer: &CommitStore, key: ConfigKey, value: Value, version: CommitVersion) {
 	let mut row = config::allocate();
-	config::set_value(&mut row, &Value::any(value));
+	config::set_value(&mut row, &Value::any(value)).unwrap();
 	let key_bytes = ConfigStorageKey::for_key(key);
 	let mut batches = HashMap::new();
 	batches.insert(EntryKind::Multi, vec![(key_bytes, Some(row.freeze_bytes().0))]);
@@ -140,7 +140,7 @@ fn unrequested_keys_are_ignored() {
 fn shape_stays_in_sync_with_set_config_path() {
 	let buffer = CommitStore::new();
 	let mut row = config::allocate();
-	config::set_value(&mut row, &Value::any(Value::Uint16(5)));
+	config::set_value(&mut row, &Value::any(Value::Uint16(5))).unwrap();
 
 	let key_bytes = ConfigStorageKey::for_key(ConfigKey::ThreadsSignal);
 	let mut batches = HashMap::new();

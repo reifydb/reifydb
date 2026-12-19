@@ -539,7 +539,7 @@ fn pipeline_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 	(0..cast.len())
 		.map(|row| {
 			let mut encoded = fixture.shape.allocate_table();
-			cast.write(&fixture.shape, row, &mut encoded);
+			cast.write(&fixture.shape, row, &mut encoded).unwrap();
 			encoded.as_slice().to_vec()
 		})
 		.collect()

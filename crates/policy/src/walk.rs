@@ -52,7 +52,7 @@ pub(crate) fn inject_plans<'a>(
 				inject_scan_with_policies(scan, &mut result, bump, catalog, tx, walk)?
 			}
 			image @ LogicalPlan::ReturningScan(_) => {
-				inject_image_with_policies(image, &mut result, bump, catalog, tx, walk)?
+				inject_returning_scan_with_policies(image, &mut result, bump, catalog, tx, walk)?
 			}
 			other => result.push(inject_plan(other, bump, catalog, tx, walk)?),
 		}
@@ -210,7 +210,7 @@ fn inject_plan<'a>(
 		}
 		LogicalPlan::ReturningScan(image) => {
 			let mut steps = BumpVec::with_capacity_in(4, bump);
-			inject_image_with_policies(
+			inject_returning_scan_with_policies(
 				LogicalPlan::ReturningScan(image),
 				&mut steps,
 				bump,
@@ -381,7 +381,7 @@ fn inject_returning<'a>(
 	returning.map(|plans| inject_plans(plans, bump, catalog, tx, walk)).transpose()
 }
 
-fn inject_image_with_policies<'a>(
+fn inject_returning_scan_with_policies<'a>(
 	step: LogicalPlan<'a>,
 	result: &mut BumpVec<'a, LogicalPlan<'a>>,
 	bump: &'a Bump,
@@ -390,7 +390,7 @@ fn inject_image_with_policies<'a>(
 	walk: Walk,
 ) -> Result<(), ValueError> {
 	let LogicalPlan::ReturningScan(image) = step else {
-		unreachable!("inject_image_with_policies called with non-ReturningScan");
+		unreachable!("inject_returning_scan_with_policies called with non-ReturningScan");
 	};
 	let source = image.source.clone();
 	inject_read(LogicalPlan::ReturningScan(image), &source, result, bump, catalog, tx, walk)

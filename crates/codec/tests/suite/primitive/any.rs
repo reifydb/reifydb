@@ -41,7 +41,7 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 fn test_any_boolean() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &Value::Bool(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 }
 
@@ -64,7 +64,7 @@ fn test_any_integers() {
 
 	for case in cases {
 		let mut row = shape.allocate_pod();
-		shape.set_any(&mut row, 0, case);
+		shape.set_any(&mut row, 0, case).unwrap();
 		assert_eq!(&shape.get_any(&row, 0), case);
 	}
 }
@@ -75,12 +75,12 @@ fn test_any_floats() {
 
 	let f4 = Value::Float32(OrderedF32::try_from(PI).unwrap());
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &f4);
+	shape.set_any(&mut row, 0, &f4).unwrap();
 	assert_eq!(shape.get_any(&row, 0), f4);
 
 	let f8 = Value::Float64(OrderedF64::try_from(E).unwrap());
 	let mut row2 = shape.allocate_pod();
-	shape.set_any(&mut row2, 0, &f8);
+	shape.set_any(&mut row2, 0, &f8).unwrap();
 	assert_eq!(shape.get_any(&row2, 0), f8);
 }
 
@@ -90,22 +90,22 @@ fn test_any_temporal() {
 
 	let date = Value::Date(Date::new(2025, 7, 4).unwrap());
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &date);
+	shape.set_any(&mut row, 0, &date).unwrap();
 	assert_eq!(shape.get_any(&row, 0), date);
 
 	let dt = Value::DateTime(DateTime::new(2025, 1, 1, 12, 0, 0, 0).unwrap());
 	let mut row2 = shape.allocate_pod();
-	shape.set_any(&mut row2, 0, &dt);
+	shape.set_any(&mut row2, 0, &dt).unwrap();
 	assert_eq!(shape.get_any(&row2, 0), dt);
 
 	let t = Value::Time(Time::new(14, 30, 45, 123456789).unwrap());
 	let mut row3 = shape.allocate_pod();
-	shape.set_any(&mut row3, 0, &t);
+	shape.set_any(&mut row3, 0, &t).unwrap();
 	assert_eq!(shape.get_any(&row3, 0), t);
 
 	let dur = Value::duration_seconds(3600);
 	let mut row4 = shape.allocate_pod();
-	shape.set_any(&mut row4, 0, &dur);
+	shape.set_any(&mut row4, 0, &dur).unwrap();
 	assert_eq!(shape.get_any(&row4, 0), dur);
 }
 
@@ -116,12 +116,12 @@ fn test_any_uuid() {
 
 	let u4 = Value::Uuid4(Uuid4::generate());
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &u4);
+	shape.set_any(&mut row, 0, &u4).unwrap();
 	assert_eq!(shape.get_any(&row, 0), u4);
 
 	let u7 = Value::Uuid7(Uuid7::generate(&clock, &rng));
 	let mut row2 = shape.allocate_pod();
-	shape.set_any(&mut row2, 0, &u7);
+	shape.set_any(&mut row2, 0, &u7).unwrap();
 	assert_eq!(shape.get_any(&row2, 0), u7);
 }
 
@@ -130,7 +130,7 @@ fn test_any_utf8() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let v = Value::Utf8("hello, world!".to_string());
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &v);
+	shape.set_any(&mut row, 0, &v).unwrap();
 	assert_eq!(shape.get_any(&row, 0), v);
 }
 
@@ -139,7 +139,7 @@ fn test_any_blob() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let v = Value::Blob(Blob::from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]));
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &v);
+	shape.set_any(&mut row, 0, &v).unwrap();
 	assert_eq!(shape.get_any(&row, 0), v);
 }
 
@@ -173,9 +173,9 @@ fn test_any_multiple_fields() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any, ValueType::Int32, ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::Utf8("first".to_string()));
+	shape.set_any(&mut row, 0, &Value::Utf8("first".to_string())).unwrap();
 	shape.set::<i32>(&mut row, 1, 99i32);
-	shape.set_any(&mut row, 2, &Value::Bool(true));
+	shape.set_any(&mut row, 2, &Value::Bool(true)).unwrap();
 
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("first".to_string()));
 	assert_eq!(shape.get::<i32>(&row, 1), 99);
@@ -187,15 +187,15 @@ fn test_update_any() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::Int32(42));
+	shape.set_any(&mut row, 0, &Value::Int32(42)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Int32(42));
 
 	// An Any field is dynamic, so overwriting it with a different type must resize the
 	// stored slice rather than reinterpret the old bytes.
-	shape.set_any(&mut row, 0, &Value::Utf8("hello".to_string()));
+	shape.set_any(&mut row, 0, &Value::Utf8("hello".to_string())).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("hello".to_string()));
 
-	shape.set_any(&mut row, 0, &Value::Bool(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true)).unwrap();
 	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 }
 
@@ -204,12 +204,12 @@ fn test_update_any_with_other_dynamic_fields() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any, ValueType::Utf8, ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::Int32(1));
+	shape.set_any(&mut row, 0, &Value::Int32(1)).unwrap();
 	shape.set_utf8(&mut row, 1, "middle");
-	shape.set_any(&mut row, 2, &Value::Bool(false));
+	shape.set_any(&mut row, 2, &Value::Bool(false)).unwrap();
 
 	// Growing the first dynamic field must shift the later ones' offsets, not corrupt them.
-	shape.set_any(&mut row, 0, &Value::Utf8("a long string value".to_string()));
+	shape.set_any(&mut row, 0, &Value::Utf8("a long string value".to_string())).unwrap();
 
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("a long string value".to_string()));
 	assert_eq!(shape.get_utf8(&row, 1), "middle");
@@ -249,7 +249,7 @@ fn test_any_set_get_none_duration() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::none_of(ValueType::Duration));
+	shape.set_any(&mut row, 0, &Value::none_of(ValueType::Duration)).unwrap();
 
 	assert!(row.is_defined(0), "an Any field holding a None-of-Duration is a stored value, not an unset field");
 	match shape.get_any(&row, 0) {
