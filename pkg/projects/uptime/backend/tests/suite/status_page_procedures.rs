@@ -103,6 +103,15 @@ fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &st
 	}
 }
 
+fn expect_no_rows_changed(result: Result<Vec<Frame>, ValueError>, changed_column: &str) {
+	let frames = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
+	assert_eq!(
+		values(&frames, changed_column),
+		vec![Value::Uint64(0)],
+		"the read policy must hide every foreign row from the write"
+	);
+}
+
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
 	let frames = root_query(
 		db,
@@ -355,15 +364,14 @@ fn another_owner_cannot_update_a_page() {
 		"ASSERT",
 		"status page not found",
 	);
-	expect_error(
+	expect_no_rows_changed(
 		command_as(
 			&db,
 			bob,
 			"update uptime::status_pages { title: \"Hijacked\" } filter { id == $id }",
 			id_params(id),
 		),
-		"POLICY_001",
-		"denied update",
+		"updated",
 	);
 
 	let row = page_row(&db, id);
@@ -520,15 +528,14 @@ fn another_owner_cannot_clear_a_page() {
 	add(&db, alice, page, &[m]);
 
 	expect_error(command_as(&db, bob, CLEAR, page_id_params(page)), "ASSERT", "status page not found");
-	expect_error(
+	expect_no_rows_changed(
 		command_as(
 			&db,
 			bob,
 			"delete uptime::status_page_monitors filter { status_page_id == $status_page_id }",
 			page_id_params(page),
 		),
-		"POLICY_001",
-		"denied delete",
+		"deleted",
 	);
 
 	assert_eq!(members(&db, page), vec![(Value::Int16(0), m.into_value())], "alice's member must survive");
@@ -574,7 +581,7 @@ fn owner_deletes_one_page_with_its_members_only() {
 
 #[test]
 fn another_owner_cannot_delete_a_page() {
-	// A denied delete must fail loudly and leave the page and its members in place.
+	// A foreign delete must match no rows and leave the page and its members in place.
 	let db = build();
 	let alice = new_user(&db, "alice");
 	let bob = new_user(&db, "bob");
@@ -582,10 +589,9 @@ fn another_owner_cannot_delete_a_page() {
 	add(&db, alice, page, &[monitor(&db, alice)]);
 
 	expect_error(command_as(&db, bob, DELETE, id_params(page)), "ASSERT", "status page not found");
-	expect_error(
+	expect_no_rows_changed(
 		command_as(&db, bob, "delete uptime::status_pages filter { id == $id }", id_params(page)),
-		"POLICY_001",
-		"denied delete",
+		"deleted",
 	);
 
 	assert_eq!(rows(&page_row(&db, page)), 1);
@@ -782,22 +788,22 @@ fn service_is_denied_every_status_page_procedure() {
 
 #[test]
 fn direct_update_cannot_take_another_owners_page() {
-	// The update policy must hold on the old row, or rewriting owner hands any page and its slug to the caller.
+	// The read policy must hide foreign rows from the write, or rewriting owner hands any page and its slug to the
+	// caller.
 	let db = build();
 	let alice = new_user(&db, "alice");
 	let bob = new_user(&db, "bob");
 	let id = create(&db, alice, "status");
 
 	for filter in ["filter { id == $id }", "filter { true }"] {
-		expect_error(
+		expect_no_rows_changed(
 			command_as(
 				&db,
 				bob,
 				&format!("update uptime::status_pages {{ owner: $identity.id }} {filter}"),
 				id_params(id),
 			),
-			"POLICY_001",
-			"denied update",
+			"updated",
 		);
 	}
 
@@ -836,18 +842,15 @@ fn direct_update_cannot_move_members_between_owners() {
 	add(&db, alice, page, &[monitor(&db, alice)]);
 	let reassign = "update uptime::status_page_monitors { owner: $owner } filter { status_page_id == $id }";
 
-	for (caller, new_owner) in [(bob, bob), (alice, bob)] {
-		expect_error(
-			command_as(
-				&db,
-				caller,
-				reassign,
-				params(&[("id", page.into_value()), ("owner", new_owner.into_value())]),
-			),
-			"POLICY_002",
-			"No update policy defined for update on uptime::status_page_monitors",
-		);
-	}
+	expect_no_rows_changed(
+		command_as(&db, bob, reassign, params(&[("id", page.into_value()), ("owner", bob.into_value())])),
+		"updated",
+	);
+	expect_error(
+		command_as(&db, alice, reassign, params(&[("id", page.into_value()), ("owner", bob.into_value())])),
+		"POLICY_002",
+		"No update policy defined for update on uptime::status_page_monitors",
+	);
 
 	assert_eq!(member_owners(&db, page), vec![Value::IdentityId(alice)], "the member must still be alice's");
 }

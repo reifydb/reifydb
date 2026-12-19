@@ -111,6 +111,15 @@ fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &st
 	}
 }
 
+fn expect_no_rows_changed(result: Result<Vec<Frame>, ValueError>, changed_column: &str) {
+	let frames = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
+	assert_eq!(
+		values(&frames, changed_column),
+		vec![Value::Uint64(0)],
+		"the read policy must hide every foreign row from the write"
+	);
+}
+
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
 	let frames = root_query(
 		db,
@@ -302,15 +311,14 @@ fn another_owner_cannot_update_a_monitor() {
 
 	let hijack = with(monitor_input(id), "name", text("hijacked"));
 	expect_error(command_as(&db, bob, UPDATE, params(&hijack)), "ASSERT", "monitor not found");
-	expect_error(
+	expect_no_rows_changed(
 		command_as(
 			&db,
 			bob,
 			"update uptime::monitors { name: \"hijacked\" } filter { id == $id }",
 			id_params(id),
 		),
-		"POLICY_001",
-		"denied update",
+		"updated",
 	);
 
 	assert_eq!(column(&monitor_row(&db, id), "name"), text("Home page"), "alice's monitor must be untouched");
@@ -403,15 +411,14 @@ fn another_owner_cannot_add_or_remove_regions_on_a_monitor() {
 
 	expect_error(command_as(&db, bob, ADD_REGION, region_params(id, eu)), "ASSERT", "monitor not found");
 	expect_error(command_as(&db, bob, REMOVE_REGION, region_params(id, us)), "ASSERT", "monitor not found");
-	expect_error(
+	expect_no_rows_changed(
 		command_as(
 			&db,
 			bob,
 			"delete uptime::monitor_regions filter { monitor_id == $monitor_id }",
 			region_params(id, us),
 		),
-		"POLICY_001",
-		"denied delete",
+		"deleted",
 	);
 
 	assert_eq!(monitor_regions(&db, id), vec![us.into_value()], "alice's regions must be untouched");
@@ -509,7 +516,7 @@ fn owner_deletes_a_monitor_with_its_regions_results_and_page_memberships() {
 
 #[test]
 fn another_owner_cannot_delete_a_monitor() {
-	// A denied delete must fail loudly and leave every related row in place.
+	// A foreign delete must match no rows and leave every related row in place.
 	let db = build();
 	let alice = new_user(&db, "alice");
 	let bob = new_user(&db, "bob");
@@ -519,15 +526,13 @@ fn another_owner_cannot_delete_a_monitor() {
 	insert_result(&db, id, alice, us);
 
 	expect_error(command_as(&db, bob, DELETE, id_params(id)), "ASSERT", "monitor not found");
-	expect_error(
+	expect_no_rows_changed(
 		command_as(&db, bob, "delete uptime::monitors filter { id == $id }", id_params(id)),
-		"POLICY_001",
-		"denied delete",
+		"deleted",
 	);
-	expect_error(
+	expect_no_rows_changed(
 		command_as(&db, bob, "delete uptime::results filter { monitor_id == $id }", id_params(id)),
-		"POLICY_001",
-		"denied delete",
+		"deleted",
 	);
 
 	assert_eq!(count(&db, "monitors", "id", id), 1);
@@ -695,22 +700,21 @@ fn region_owners(db: &Database, monitor_id: Uuid7) -> Vec<Value> {
 
 #[test]
 fn direct_update_cannot_take_another_owners_monitor() {
-	// The update policy must hold on the old row, or rewriting owner hands any monitor to the caller.
+	// The read policy must hide foreign rows from the write, or rewriting owner hands any monitor to the caller.
 	let db = build();
 	let alice = new_user(&db, "alice");
 	let bob = new_user(&db, "bob");
 	let id = create(&db, alice);
 
 	for filter in ["filter { id == $id }", "filter { true }"] {
-		expect_error(
+		expect_no_rows_changed(
 			command_as(
 				&db,
 				bob,
 				&format!("update uptime::monitors {{ owner: $identity.id }} {filter}"),
 				id_params(id),
 			),
-			"POLICY_001",
-			"denied update",
+			"updated",
 		);
 	}
 
@@ -757,18 +761,15 @@ fn direct_update_cannot_move_region_rows_between_owners() {
 	command_as(&db, alice, ADD_REGION, region_params(id, region(&db, "US East"))).expect("add region");
 	let reassign = "update uptime::monitor_regions { owner: $owner } filter { monitor_id == $id }";
 
-	for (caller, new_owner) in [(bob, bob), (alice, bob)] {
-		expect_error(
-			command_as(
-				&db,
-				caller,
-				reassign,
-				params(&[("id", id.into_value()), ("owner", new_owner.into_value())]),
-			),
-			"POLICY_001",
-			"denied update",
-		);
-	}
+	expect_no_rows_changed(
+		command_as(&db, bob, reassign, params(&[("id", id.into_value()), ("owner", bob.into_value())])),
+		"updated",
+	);
+	expect_error(
+		command_as(&db, alice, reassign, params(&[("id", id.into_value()), ("owner", bob.into_value())])),
+		"POLICY_001",
+		"denied update",
+	);
 
 	assert_eq!(region_owners(&db, id), vec![Value::IdentityId(alice)], "the region row must still be alice's");
 }
