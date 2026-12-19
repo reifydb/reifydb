@@ -105,7 +105,7 @@ impl<O: HostOperator> Harness<O> {
 			let Some(wheel) = TimerWheelKey::from_suffix_bytes(wheel_key.as_slice()) else {
 				return internal_err!("a timer wheel row carries no due, kind and key");
 			};
-			let key = wheel.timer_key().to_vec();
+			let key = wheel.key.0.as_bytes().to_vec();
 			armed.push(ArmedTimer {
 				due: wheel.due.0,
 				kind: wheel.kind.0,

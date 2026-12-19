@@ -76,7 +76,7 @@ pub const fn columns_width(columns: &[KeyColumn]) -> usize {
 pub const fn columns_fixed_width(columns: &[KeyColumn]) -> Option<usize> {
 	let mut index = 0;
 	while index < columns.len() {
-		if matches!(columns[index].ty, KeyColumnType::Bytes) {
+		if matches!(columns[index].ty, KeyColumnType::Bytes | KeyColumnType::Tail) {
 			return None;
 		}
 		index += 1;
@@ -128,8 +128,8 @@ macro_rules! catalogue {
 
 		const _: () = {
 			$(
-				KeyColumn::assert_layout(<<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS);
-				KeyColumn::assert_layout(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS);
+				KeyColumn::assert_keyspace_layout(<<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS);
+				KeyColumn::assert_keyspace_layout(<<$keyspace as Keyspace>::Suffix as KeyLayout>::COLUMNS);
 			)*
 		};
 

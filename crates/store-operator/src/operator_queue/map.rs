@@ -55,7 +55,7 @@ impl OperatorQueue {
 		if let Some(unique) = self.unique.as_mut() {
 			let timer = wheel_key(key);
 			if timer.kind.0.is_unique() {
-				unique.insert((timer.kind.0, timer_id(timer.timer_key())), timer.due.0);
+				unique.insert((timer.kind.0, timer_id(timer.key.0.as_bytes())), timer.due.0);
 			}
 		}
 	}
@@ -76,7 +76,7 @@ impl OperatorQueue {
 		self.bytes -= key.len() + row.len();
 		if let Some(unique) = self.unique.as_mut() {
 			let timer = wheel_key(key);
-			let id = (timer.kind.0, timer_id(timer.timer_key()));
+			let id = (timer.kind.0, timer_id(timer.key.0.as_bytes()));
 			if unique.get(&id) == Some(&timer.due.0) {
 				unique.remove(&id);
 			}

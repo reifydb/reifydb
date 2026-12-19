@@ -137,6 +137,55 @@ impl KeyScalar for KeyBytes {
 	}
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TailBytes(Cow<'static, [u8]>);
+
+impl TailBytes {
+	pub fn new(bytes: Vec<u8>) -> Self {
+		Self(Cow::Owned(bytes))
+	}
+
+	pub fn as_bytes(&self) -> &[u8] {
+		&self.0
+	}
+}
+
+impl HeapSize for TailBytes {
+	fn heap_size(&self) -> usize {
+		match &self.0 {
+			Cow::Borrowed(_) => 0,
+			Cow::Owned(bytes) => bytes.capacity(),
+		}
+	}
+}
+
+impl KeyScalar for TailBytes {
+	const MIN: Self = TailBytes(Cow::Borrowed(&[]));
+	const MAX: Self = TailBytes(Cow::Borrowed(&[0xff]));
+	const COLUMN_TYPE: KeyColumnType = KeyColumnType::Tail;
+
+	fn successor(&self) -> Option<Self> {
+		let mut out = self.0.to_vec();
+		out.push(0x00);
+		Some(Self(Cow::Owned(out)))
+	}
+
+	fn predecessor(&self) -> Option<Self> {
+		None
+	}
+
+	fn to_key_value(&self) -> KeyValue {
+		KeyValue::Tail(self.0.to_vec())
+	}
+
+	fn from_key_value(value: KeyValue) -> Option<Self> {
+		match value {
+			KeyValue::Tail(v) => Some(Self::new(v)),
+			_ => None,
+		}
+	}
+}
+
 impl<T: KeyScalar> BoundedKey for Asc<T> {
 	fn low() -> Self {
 		Asc(T::MIN)

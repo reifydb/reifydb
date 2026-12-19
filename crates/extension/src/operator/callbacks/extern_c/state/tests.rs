@@ -17,20 +17,23 @@ use reifydb_core::{
 	interface::catalog::{
 		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
 	},
-	key::operator::{
-		keyspace::{
-			join::JoinRowMappingKey,
-			operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
-			suffix_width_of,
-			timer::TimerWheelKey,
+	key::{
+		operator::{
+			keyspace::{
+				join::JoinRowMappingKey,
+				operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
+				suffix_width_of,
+				timer::TimerWheelKey,
+			},
+			state::{
+				KeyspaceId, OperatorStateKey,
+				group::GroupId,
+				group_key::GroupStateRange,
+				mask::KeyspaceMask,
+				range::{inner_range, keyspace_inner_range, keyspace_inner_range_split},
+			},
 		},
-		state::{
-			KeyspaceId, OperatorStateKey,
-			group::GroupId,
-			group_key::GroupStateRange,
-			mask::KeyspaceMask,
-			range::{inner_range, keyspace_inner_range, keyspace_inner_range_split},
-		},
+		typed::direction::{Asc, TailBytes},
 	},
 	state::{
 		batch::StateBatch,
@@ -153,8 +156,12 @@ impl OperatorQueueAccess for RecordingHost {
 
 fn queue_key(queue: KeyspaceId) -> Vec<u8> {
 	if queue == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
-		return TimerWheelKey::new(DateTime::from_order(3), TimerKind::Seal, &EncodedKey::new([3u8; 16]))
-			.to_suffix_bytes();
+		return TimerWheelKey {
+			due: Asc(DateTime::from_order(3)),
+			kind: Asc(TimerKind::Seal),
+			key: Asc(TailBytes::new(vec![3u8; 16])),
+		}
+		.to_suffix_bytes();
 	}
 	let width = OPERATOR_QUEUES[operator_queue_slot(queue).expect("a fixture queue is a queue")]
 		.width

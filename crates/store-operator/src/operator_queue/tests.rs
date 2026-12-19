@@ -16,7 +16,7 @@ use reifydb_core::{
 			},
 			state::{KeyspaceId, group::GroupId},
 		},
-		typed::direction::{Asc, Desc},
+		typed::direction::{Asc, Desc, TailBytes},
 	},
 	state::{timer::TimerKind, typed::SuffixBytes},
 };
@@ -44,7 +44,12 @@ fn row_ttl_key(due: u64, row: u64) -> Vec<u8> {
 }
 
 fn wheel_key(due: u64, kind: TimerKind, id: u8) -> Vec<u8> {
-	TimerWheelKey::new(DateTime::from_order(due), kind, &EncodedKey::new(vec![id; 16])).to_suffix_bytes()
+	TimerWheelKey {
+		due: Asc(DateTime::from_order(due)),
+		kind: Asc(kind),
+		key: Asc(TailBytes::new(vec![id; 16])),
+	}
+	.to_suffix_bytes()
 }
 
 fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {

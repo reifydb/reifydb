@@ -4,9 +4,12 @@
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::timer::{TimerWheel as TimerWheelQueue, TimerWheelKey, timer_id},
-		state::KeyspaceId,
+	key::{
+		operator::{
+			keyspace::timer::{TimerWheel as TimerWheelQueue, TimerWheelKey, timer_id},
+			state::KeyspaceId,
+		},
+		typed::direction::{Asc, TailBytes},
 	},
 	state::{
 		operator_queue::DueOperatorQueue,
@@ -37,13 +40,24 @@ impl TimerWheel {
 			if let Some(previous) = previous {
 				DueOperatorQueue::<TimerWheelQueue>::remove(
 					&mut queue(txn, operator),
-					&[TimerWheelKey::new(previous, timer.kind, &timer.key)],
+					&[TimerWheelKey {
+						due: Asc(previous),
+						kind: Asc(timer.kind),
+						key: Asc(TailBytes::new(timer.key.as_slice().to_vec())),
+					}],
 				)?;
 			}
 		}
 		DueOperatorQueue::<TimerWheelQueue>::arm(
 			&mut queue(txn, operator),
-			vec![(TimerWheelKey::new(timer.due, timer.kind, &timer.key), EncodedPodRow::new(&[]))],
+			vec![(
+				TimerWheelKey {
+					due: Asc(timer.due),
+					kind: Asc(timer.kind),
+					key: Asc(TailBytes::new(timer.key.as_slice().to_vec())),
+				},
+				EncodedPodRow::new(&[]),
+			)],
 		)
 	}
 
@@ -75,7 +89,7 @@ impl TimerWheel {
 			.map(|(key, _)| Timer {
 				due: key.due.0,
 				kind: key.kind.0,
-				key: EncodedKey::new(key.timer_key()),
+				key: EncodedKey::new(key.key.0.as_bytes()),
 			})
 			.collect())
 	}
@@ -83,7 +97,11 @@ impl TimerWheel {
 	pub fn disarm(operator: OperatorId, txn: &mut impl FlowTransaction, timer: &Timer) -> Result<(), ValueError> {
 		DueOperatorQueue::<TimerWheelQueue>::remove(
 			&mut queue(txn, operator),
-			&[TimerWheelKey::new(timer.due, timer.kind, &timer.key)],
+			&[TimerWheelKey {
+				due: Asc(timer.due),
+				kind: Asc(timer.kind),
+				key: Asc(TailBytes::new(timer.key.as_slice().to_vec())),
+			}],
 		)
 	}
 
@@ -115,12 +133,25 @@ impl TimerWheel {
 		}
 		let removes: Vec<TimerWheelKey> = moving
 			.iter()
-			.filter_map(|timer| timer.before.map(|due| TimerWheelKey::new(due, kind, &timer.key)))
+			.filter_map(|timer| {
+				timer.before.map(|due| TimerWheelKey {
+					due: Asc(due),
+					kind: Asc(kind),
+					key: Asc(TailBytes::new(timer.key.as_slice().to_vec())),
+				})
+			})
 			.collect();
 		let mut sets = Vec::new();
 		for timer in &moving {
 			if let Some(due) = timer.after {
-				sets.push((TimerWheelKey::new(due, kind, &timer.key), EncodedPodRow::new(&[])));
+				sets.push((
+					TimerWheelKey {
+						due: Asc(due),
+						kind: Asc(kind),
+						key: Asc(TailBytes::new(timer.key.as_slice().to_vec())),
+					},
+					EncodedPodRow::new(&[]),
+				));
 			}
 		}
 		DueOperatorQueue::<TimerWheelQueue>::remove(&mut queue(txn, operator), &removes)?;
@@ -148,7 +179,11 @@ impl TimerWheel {
 		};
 		DueOperatorQueue::<TimerWheelQueue>::remove(
 			&mut queue(txn, operator),
-			&[TimerWheelKey::new(due, kind, key)],
+			&[TimerWheelKey {
+				due: Asc(due),
+				kind: Asc(kind),
+				key: Asc(TailBytes::new(key.as_slice().to_vec())),
+			}],
 		)
 	}
 
@@ -166,7 +201,7 @@ impl TimerWheel {
 			if due > through {
 				return false;
 			}
-			let slot = split_member_timer_key(wheel.timer_key())
+			let slot = split_member_timer_key(wheel.key.0.as_bytes())
 				.and_then(|(member, _)| earliest.get_mut(usize::from(member)));
 			if let Some(slot) = slot
 				&& slot.is_none()

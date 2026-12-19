@@ -49,6 +49,14 @@ impl<T: KeyLayout> SuffixBytes for T {
 		let mut values = Vec::with_capacity(T::COLUMNS.len());
 		let mut rest = bytes;
 		for column in T::COLUMNS {
+			if column.ty == KeyColumnType::Tail {
+				if column.direction == Direction::Desc {
+					return None;
+				}
+				values.push(KeyValue::Tail(rest.to_vec()));
+				rest = &[];
+				continue;
+			}
 			if column.ty == KeyColumnType::Bytes {
 				if column.direction == Direction::Desc {
 					return None;
@@ -77,6 +85,18 @@ impl<T: KeyLayout> SuffixBytes for T {
 		let mut rest = prefix;
 		let mut cut = false;
 		for column in T::COLUMNS {
+			if column.ty == KeyColumnType::Tail {
+				if column.direction == Direction::Desc {
+					return None;
+				}
+				match cut {
+					true => values.push(KeyValue::Tail(filled_bytes(fill))),
+					false => values.push(KeyValue::Tail(rest.to_vec())),
+				}
+				cut = true;
+				rest = &[];
+				continue;
+			}
 			if column.ty == KeyColumnType::Bytes {
 				if column.direction == Direction::Desc {
 					return None;
@@ -155,6 +175,10 @@ fn push_key_value(out: &mut Vec<u8>, value: &KeyValue, direction: Direction) {
 			assert!(direction == Direction::Asc, "a variable-length key column must be ascending");
 			encode_sort_run(v, out);
 		}
+		KeyValue::Tail(v) => {
+			assert!(direction == Direction::Asc, "a variable-length key column must be ascending");
+			out.extend_from_slice(v);
+		}
 	}
 	if direction == Direction::Desc {
 		for byte in &mut out[start..] {
@@ -205,6 +229,7 @@ fn key_value_from_bytes(ty: KeyColumnType, direction: Direction, bytes: &[u8]) -
 			Some(KeyValue::Blob24(out))
 		}
 		KeyColumnType::Bytes => None,
+		KeyColumnType::Tail => None,
 	}
 }
 

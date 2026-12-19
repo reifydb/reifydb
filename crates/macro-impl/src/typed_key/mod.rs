@@ -214,6 +214,7 @@ fn column_type(inner: &[TokenTree]) -> Option<&'static str> {
 		"Partition" => Some("Bytes"),
 		"GroupId" => Some("Blob24"),
 		"KeyBytes" => Some("Bytes"),
+		"TailBytes" => Some("Tail"),
 		_ => None,
 	}
 }

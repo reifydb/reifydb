@@ -912,7 +912,7 @@ fn wheel(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<(i64, Vec<u8>)> {
 		.into_iter()
 		.map(|(key, _)| TimerWheelKey::from_suffix_bytes(key.as_slice()).unwrap())
 		.filter(|key| key.kind.0 == TimerKind::RowTtl)
-		.map(|key| (key.due.0.to_nanos(), key.timer_key().to_vec()))
+		.map(|key| (key.due.0.to_nanos(), key.key.0.as_bytes().to_vec()))
 		.collect()
 }
 

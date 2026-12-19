@@ -33,5 +33,5 @@ fn a_timer_id_is_stable_across_calls() {
 fn the_wheel_leads_on_due_time() {
 	assert_eq!(TimerWheelKey::COLUMNS[0].name, "due");
 	assert_eq!(TimerWheelKey::COLUMNS[0].direction, Direction::Asc);
-	assert_eq!(TimerWheelKey::COLUMNS[2].ty, KeyColumnType::Bytes);
+	assert_eq!(TimerWheelKey::COLUMNS[2].ty, KeyColumnType::Tail);
 }

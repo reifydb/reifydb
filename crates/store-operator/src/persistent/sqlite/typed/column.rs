@@ -18,6 +18,7 @@ pub(crate) fn sql_type(ty: KeyColumnType) -> &'static str {
 	match ty {
 		KeyColumnType::U8 => "INTEGER",
 		KeyColumnType::U64 | KeyColumnType::Blob16 | KeyColumnType::Blob24 | KeyColumnType::Bytes => "BLOB",
+		KeyColumnType::Tail => panic!("a tail key column never reaches a keyspace table"),
 	}
 }
 
@@ -42,6 +43,7 @@ pub fn to_sql(value: KeyValue, direction: Direction) -> Value {
 			assert_eq!(direction, Direction::Asc, "a variable-length key column must be ascending");
 			Value::Blob(v)
 		}
+		KeyValue::Tail(_) => panic!("a tail key column never reaches a keyspace table"),
 	}
 }
 
@@ -67,5 +69,6 @@ pub fn from_sql(row: &Row<'_>, at: usize, column: &KeyColumn) -> Option<KeyValue
 			<[u8; 24]>::try_from(flipped(column.direction, &blob).as_slice()).ok().map(KeyValue::Blob24)
 		}
 		KeyColumnType::Bytes => row.get::<_, Vec<u8>>(at).ok().map(KeyValue::Bytes),
+		KeyColumnType::Tail => panic!("a tail key column never reaches a keyspace table"),
 	}
 }

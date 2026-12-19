@@ -163,7 +163,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		.map(|(key, _)| {
 			let wheel = TimerWheelKey::from_suffix_bytes(key.as_slice())
 				.expect("a wheel entry must decode as a wheel key");
-			let key = wheel.timer_key().to_vec();
+			let key = wheel.key.0.as_bytes().to_vec();
 			ArmedTimer {
 				due: wheel.due.0,
 				kind: wheel.kind.0,

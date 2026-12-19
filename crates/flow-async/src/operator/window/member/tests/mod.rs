@@ -284,7 +284,7 @@ fn armed(txn: &mut DeferredTransaction, node: OperatorId) -> Vec<(DateTime, Time
 		.map(|(key, _)| {
 			let suffix =
 				TimerWheelKey::from_suffix_bytes(key.as_slice()).expect("a wheel entry must decode");
-			let key = suffix.timer_key().to_vec();
+			let key = suffix.key.0.as_bytes().to_vec();
 			(suffix.due.0, suffix.kind.0, key)
 		})
 		.collect()

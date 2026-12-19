@@ -142,6 +142,7 @@ fn column_hash(column: &KeyValue) -> u64 {
 		KeyValue::Blob16(value) => xxh3_64(value),
 		KeyValue::Blob24(value) => xxh3_64(value),
 		KeyValue::Bytes(value) => xxh3_64(value),
+		KeyValue::Tail(_) => panic!("a tail key column never reaches a keyspace table"),
 	}
 	.0
 }

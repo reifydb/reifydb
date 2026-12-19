@@ -98,6 +98,7 @@ pub enum KeyColumnType {
 	Blob16,
 	Blob24,
 	Bytes,
+	Tail,
 }
 
 impl KeyColumnType {
@@ -108,17 +109,20 @@ impl KeyColumnType {
 			KeyColumnType::Blob16 => 16,
 			KeyColumnType::Blob24 => 24,
 			KeyColumnType::Bytes => 0,
+			KeyColumnType::Tail => 0,
 		}
 	}
 
 	pub const fn is_variable(self) -> bool {
-		matches!(self, KeyColumnType::Bytes)
+		matches!(self, KeyColumnType::Bytes | KeyColumnType::Tail)
 	}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LayoutFault {
 	VariableDescending,
+	TailNotLast,
+	TailInKeyspace,
 }
 
 impl KeyColumn {
@@ -131,6 +135,9 @@ impl KeyColumn {
 					return Some(LayoutFault::VariableDescending);
 				}
 			}
+			if matches!(column.ty, KeyColumnType::Tail) && index + 1 < columns.len() {
+				return Some(LayoutFault::TailNotLast);
+			}
 			index += 1;
 		}
 		None
@@ -142,6 +149,33 @@ impl KeyColumn {
 			Some(LayoutFault::VariableDescending) => {
 				panic!("a variable width key column must be ascending")
 			}
+			Some(LayoutFault::TailNotLast) => panic!("a tail key column must be the last column"),
+			Some(LayoutFault::TailInKeyspace) => panic!("a keyspace cannot hold a tail key column"),
+		}
+	}
+
+	pub const fn keyspace_layout_fault(columns: &[KeyColumn]) -> Option<LayoutFault> {
+		if let Some(fault) = Self::layout_fault(columns) {
+			return Some(fault);
+		}
+		let mut index = 0;
+		while index < columns.len() {
+			if matches!(columns[index].ty, KeyColumnType::Tail) {
+				return Some(LayoutFault::TailInKeyspace);
+			}
+			index += 1;
+		}
+		None
+	}
+
+	pub const fn assert_keyspace_layout(columns: &[KeyColumn]) {
+		match Self::keyspace_layout_fault(columns) {
+			None => {}
+			Some(LayoutFault::VariableDescending) => {
+				panic!("a variable width key column must be ascending")
+			}
+			Some(LayoutFault::TailNotLast) => panic!("a tail key column must be the last column"),
+			Some(LayoutFault::TailInKeyspace) => panic!("a keyspace cannot hold a tail key column"),
 		}
 	}
 }
@@ -153,6 +187,7 @@ pub enum KeyValue {
 	Blob16([u8; 16]),
 	Blob24([u8; 24]),
 	Bytes(Vec<u8>),
+	Tail(Vec<u8>),
 }
 
 impl KeyValue {
@@ -163,6 +198,7 @@ impl KeyValue {
 			KeyValue::Blob16(_) => KeyColumnType::Blob16,
 			KeyValue::Blob24(_) => KeyColumnType::Blob24,
 			KeyValue::Bytes(_) => KeyColumnType::Bytes,
+			KeyValue::Tail(_) => KeyColumnType::Tail,
 		}
 	}
 }
