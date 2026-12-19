@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, HashSet, VecDeque},
+	hash::{BuildHasherDefault, Hasher},
 	ops::Deref,
 	sync::Arc,
 };
@@ -89,7 +90,24 @@ impl SpanTiming {
 pub(crate) type OracleLock = RwLock<OracleState>;
 
 pub(crate) struct ModifiedKeyIndex {
-	hashes: HashSet<u64>,
+	hashes: HashSet<u64, BuildHasherDefault<PrehashedHasher>>,
+}
+
+#[derive(Default)]
+pub(crate) struct PrehashedHasher(u64);
+
+impl Hasher for PrehashedHasher {
+	fn finish(&self) -> u64 {
+		self.0
+	}
+
+	fn write(&mut self, _bytes: &[u8]) {
+		unreachable!("prehashed sets only take u64 hashes")
+	}
+
+	fn write_u64(&mut self, hash: u64) {
+		self.0 = hash;
+	}
 }
 
 pub(crate) struct CommittedWindow {

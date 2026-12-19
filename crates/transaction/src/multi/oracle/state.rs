@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
+use std::{collections::HashSet, hash::BuildHasherDefault};
 
 use reifydb_core::{common::CommitVersion, key::any::TaggedKey, util::bloom::hash_item};
 use reifydb_wal::lsn::Lsn;
@@ -17,7 +17,10 @@ use crate::multi::{
 impl ModifiedKeyIndex {
 	pub(crate) fn with_capacity(capacity: usize) -> Self {
 		Self {
-			hashes: HashSet::with_capacity(capacity.clamp(WINDOW_KEY_CAPACITY, WINDOW_KEY_CAPACITY_MAX)),
+			hashes: HashSet::with_capacity_and_hasher(
+				capacity.clamp(WINDOW_KEY_CAPACITY, WINDOW_KEY_CAPACITY_MAX),
+				BuildHasherDefault::default(),
+			),
 		}
 	}
 
