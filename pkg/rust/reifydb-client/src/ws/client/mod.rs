@@ -196,7 +196,7 @@ impl WsClient {
 				*self.token.lock().await = Some(token.to_string());
 				Ok(())
 			}
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => {
 				Err(ClientError::UnexpectedResponse("unexpected response type for auth".to_string())
 					.into())
@@ -257,7 +257,7 @@ impl WsClient {
 					.into())
 				}
 			}
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse("unexpected response type for login".to_string())
 				.into()),
 		}
@@ -282,7 +282,7 @@ impl WsClient {
 				*self.token.lock().await = None;
 				Ok(())
 			}
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse("unexpected response type for logout".to_string())
 				.into()),
 		}

@@ -29,7 +29,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.procedure.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.procedure.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -48,7 +48,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateProcedure(nodes::create::CreateProcedureNode {
 			namespace,
-			name: self.interner.intern_fragment(&create.procedure.name),
+			name: create.procedure.name.to_owned(),
 			params,
 			body_source: create.body_source,
 			trigger: RqlTrigger::Call,

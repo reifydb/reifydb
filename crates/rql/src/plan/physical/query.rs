@@ -397,7 +397,7 @@ impl<'bump> Compiler<'bump> {
 		generator: logical::GeneratorNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::Generator(GeneratorNode {
-			name: self.interner.intern_fragment(&generator.name),
+			name: generator.name.to_owned(),
 			expressions: generator.expressions,
 		}));
 	}

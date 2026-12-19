@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -15,7 +17,8 @@ use crate::{
 fn test_function_no_params() {
 	let bump = Bump::new();
 	let source = "UDF hello () { MAP { \"message\": \"Hello\" } }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -32,7 +35,8 @@ fn test_function_no_params() {
 fn test_function_with_params() {
 	let bump = Bump::new();
 	let source = "UDF greet ($name) { MAP { \"message\": $name } }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -50,7 +54,8 @@ fn test_function_with_params() {
 fn test_function_with_typed_params() {
 	let bump = Bump::new();
 	let source = "UDF add ($a: int32, $b: int32) { $a + $b }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -78,7 +83,8 @@ fn test_function_with_typed_params() {
 fn test_function_with_return_type() {
 	let bump = Bump::new();
 	let source = "UDF add ($a: int32, $b: int32) : int32 { $a + $b }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -97,7 +103,8 @@ fn test_function_with_return_type() {
 fn test_function_mixed_typed_params() {
 	let bump = Bump::new();
 	let source = "UDF example ($x, $y: int32) { $x + $y }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -119,7 +126,8 @@ fn test_function_mixed_typed_params() {
 fn test_return_with_value() {
 	let bump = Bump::new();
 	let source = "RETURN 42";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -134,7 +142,8 @@ fn test_return_with_value() {
 fn test_return_without_value() {
 	let bump = Bump::new();
 	let source = "RETURN;";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

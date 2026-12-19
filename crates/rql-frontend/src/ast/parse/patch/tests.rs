@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -13,7 +15,8 @@ use crate::{
 fn test_patch_colon_syntax() {
 	let bump = Bump::new();
 	let source = "PATCH {status: \"active\"}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -34,7 +37,8 @@ fn test_patch_colon_syntax() {
 fn test_patch_multiple_assignments() {
 	let bump = Bump::new();
 	let source = "PATCH {status: \"active\", score: 100}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -61,7 +65,8 @@ fn test_patch_multiple_assignments() {
 fn test_patch_without_braces_fails() {
 	let bump = Bump::new();
 	let source = "PATCH 1";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 
 	let result = parser.parse().unwrap_err();

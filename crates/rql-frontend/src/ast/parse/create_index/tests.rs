@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_core::{common::IndexType, sort::SortDirection};
 
@@ -14,7 +16,8 @@ use crate::ast::{
 fn test_create_index() {
 	let bump = Bump::new();
 	let source = r#"create index idx_email on test::users {email}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -50,7 +53,8 @@ fn test_create_index() {
 fn test_create_unique_index() {
 	let bump = Bump::new();
 	let source = r#"create unique index idx_email on test::users {email}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -85,7 +89,8 @@ fn test_create_unique_index() {
 fn test_create_composite_index() {
 	let bump = Bump::new();
 	let source = r#"create index idx_name on test::users {last_name, first_name}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -115,7 +120,8 @@ fn test_create_composite_index() {
 fn test_create_index_with_ordering() {
 	let bump = Bump::new();
 	let source = r#"create index idx_status on test::users {created_at:desc, status:asc}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -147,7 +153,8 @@ fn test_create_index_with_ordering() {
 fn test_create_index_with_single_filter() {
 	let bump = Bump::new();
 	let source = r#"create index idx_active_email on test::users {email} filter active == true"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -177,7 +184,8 @@ fn test_create_index_with_single_filter() {
 fn test_create_index_with_multiple_filters() {
 	let bump = Bump::new();
 	let source = r#"create index idx_filtered on test::users {email} filter active == true filter age > 18 filter country == "US""#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -209,7 +217,8 @@ fn test_create_index_with_multiple_filters() {
 fn test_create_index_with_filters_and_map() {
 	let bump = Bump::new();
 	let source = r#"create index idx_comptokenize on test::users {email} filter active == true filter age > 18 map email"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);

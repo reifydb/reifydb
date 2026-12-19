@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -15,7 +17,8 @@ use crate::{
 fn test_empty() {
 	let bump = Bump::new();
 	let source = "[]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -31,7 +34,8 @@ fn test_empty() {
 fn test_single() {
 	let bump = Bump::new();
 	let source = "[ 'ReifyDB' ]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -52,7 +56,8 @@ fn test_single() {
 fn test_numbers() {
 	let bump = Bump::new();
 	let source = "[1, 2.2 , 2.34142]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -83,7 +88,8 @@ fn test_numbers() {
 fn test_row() {
 	let bump = Bump::new();
 	let source = "[ { field: 'value' }]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);

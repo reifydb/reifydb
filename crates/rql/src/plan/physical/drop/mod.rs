@@ -31,7 +31,7 @@ impl<'bump> Compiler<'bump> {
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let full_name: String = drop.segments.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
 		let ns_segments: Vec<&str> = drop.segments.iter().map(|s| s.text()).collect();
-		let namespace_name = self.interner.intern_fragment(drop.segments.last().unwrap()).with_text(&full_name);
+		let namespace_name = drop.segments.last().unwrap().to_owned().with_text(&full_name);
 
 		match self.catalog.find_namespace_by_segments(rx, &ns_segments)? {
 			Some(def) => Ok(PhysicalPlan::DropNamespace(nodes::drop::DropNamespaceNode {
@@ -61,16 +61,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.table.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let table_name = self.interner.intern_fragment(&drop.table.name);
+		let table_name = drop.table.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.table.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -105,16 +105,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.view.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let view_name = self.interner.intern_fragment(&drop.view.name);
+		let view_name = drop.view.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.view.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -149,16 +149,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.ringbuffer.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let rb_name = self.interner.intern_fragment(&drop.ringbuffer.name);
+		let rb_name = drop.ringbuffer.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.ringbuffer.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -197,16 +197,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.queue.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let queue_name = self.interner.intern_fragment(&drop.queue.name);
+		let queue_name = drop.queue.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.queue.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -254,16 +254,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.dictionary.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let dict_name = self.interner.intern_fragment(&drop.dictionary.name);
+		let dict_name = drop.dictionary.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.dictionary.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -302,16 +302,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.sumtype.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let sumtype_name = self.interner.intern_fragment(&drop.sumtype.name);
+		let sumtype_name = drop.sumtype.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.sumtype.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
@@ -350,16 +350,16 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.series.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let series_name = self.interner.intern_fragment(&drop.series.name);
+		let series_name = drop.series.name.to_owned();
 		let ns_fragment = if let Some(n) = drop.series.namespace.first() {
-			self.interner.intern_fragment(n).with_text(namespace.name())
+			n.to_owned().with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};

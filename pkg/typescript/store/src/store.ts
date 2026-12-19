@@ -169,7 +169,7 @@ export class Store {
                 if (!sub.closed) {
                     sub.id = undefined;
                     const error = reason
-                        ? new ReifyError({payload: {diagnostic: reason}})
+                        ? ReifyError.fromDiagnostic(reason)
                         : new Error('the server closed this subscription');
                     this.update(key, entry => withStatus(entry, 'error', error));
                 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -19,7 +21,8 @@ use crate::{
 fn test_from_shape_and_table() {
 	let bump = Bump::new();
 	let source = "FROM reifydb::users";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -47,7 +50,8 @@ fn test_from_shape_and_table() {
 fn test_from_table_without_shape() {
 	let bump = Bump::new();
 	let source = "FROM users";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -75,7 +79,8 @@ fn test_from_table_without_shape() {
 fn test_from_static_empty() {
 	let bump = Bump::new();
 	let source = "FROM []";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -101,7 +106,8 @@ fn test_from_static_empty() {
 fn test_from_static() {
 	let bump = Bump::new();
 	let source = "FROM [ { field: 'value' }]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -139,7 +145,8 @@ fn test_from_static_multiple() {
 	let source = "FROM [ { field: 'value' },\
         { field: 'value2' }\
         ]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -186,7 +193,8 @@ fn test_from_static_multiple() {
 fn test_from_with_index_directive() {
 	let bump = Bump::new();
 	let source = "FROM users USING user_id_pk";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -214,7 +222,8 @@ fn test_from_with_index_directive() {
 fn test_from_namespace_table_with_index_directive() {
 	let bump = Bump::new();
 	let source = "FROM company::employees USING employee_email_pk";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -242,7 +251,8 @@ fn test_from_namespace_table_with_index_directive() {
 fn test_from_table_with_alias() {
 	let bump = Bump::new();
 	let source = "FROM orders o";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -271,7 +281,8 @@ fn test_from_table_with_alias() {
 fn test_from_namespace_table_with_alias() {
 	let bump = Bump::new();
 	let source = "FROM test::orders o";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -300,7 +311,8 @@ fn test_from_namespace_table_with_alias() {
 fn test_from_static_trailing_comma() {
 	let bump = Bump::new();
 	let source = "FROM [ { field: 'value' }, ]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -336,7 +348,8 @@ fn test_from_static_trailing_comma() {
 fn test_parse_static_with_tuples() {
 	let bump = Bump::new();
 	let source = "FROM [(1, \"a\"), (2, \"b\")]";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -371,7 +384,8 @@ fn test_parse_static_with_tuples() {
 fn test_from_generator_simple() {
 	let bump = Bump::new();
 	let source = "FROM series::generate { start: 1, end: 100 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -414,7 +428,8 @@ fn test_from_generator_simple() {
 fn test_from_generator_complex() {
 	let bump = Bump::new();
 	let source = "FROM data_loader { endpoint: '/api/v1', timeout: 30 * 1000 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -468,7 +483,8 @@ fn test_from_table_with_hyphens() {
 	let bump = Bump::new();
 
 	let source = "FROM my-table";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_from().unwrap();
 
@@ -488,7 +504,8 @@ fn test_from_table_with_hyphens() {
 fn test_from_namespace_table_with_hyphens() {
 	let bump = Bump::new();
 	let source = "FROM test::even-numbers";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_from().unwrap();
 
@@ -509,7 +526,8 @@ fn test_from_hyphenated_with_alias() {
 	let bump = Bump::new();
 
 	let source = "FROM my-table t";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_from().unwrap();
 
@@ -529,7 +547,8 @@ fn test_from_hyphenated_with_alias() {
 fn test_from_namespace_hyphens_with_alias() {
 	let bump = Bump::new();
 	let source = "FROM test::even-numbers nums";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_from().unwrap();
 
@@ -550,7 +569,8 @@ fn test_from_namespace_hyphens_with_alias() {
 fn test_from_source_named_like_the_durable_keyword() {
 	let bump = Bump::new();
 	let source = "from system::subscription::durable";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);

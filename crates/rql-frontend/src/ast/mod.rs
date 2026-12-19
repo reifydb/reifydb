@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
@@ -12,9 +14,9 @@ pub mod ast;
 pub mod identifier;
 pub(crate) mod parse;
 
-#[instrument(name = "rql::parse", level = "trace", skip(bump, str))]
-pub fn parse_str<'b>(bump: &'b Bump, str: &'b str) -> Result<Vec<AstStatement<'b>>, ValueError> {
-	let tokens = tokenize(bump, str)?;
-	let statements = parse::parse(bump, str, tokens.into_iter().collect())?;
+#[instrument(name = "rql::parse", level = "trace", skip(bump, source))]
+pub fn parse_str<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<Vec<AstStatement<'b>>, ValueError> {
+	let tokens = tokenize(bump, source)?;
+	let statements = parse::parse(bump, source, tokens.into_iter().collect())?;
 	Ok(statements)
 }

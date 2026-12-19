@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -9,7 +11,8 @@ use crate::token::tokenize;
 #[test]
 fn test_desc() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "desc").unwrap();
+	let shared_source: Arc<str> = Arc::from("desc");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Desc));
 }
@@ -23,7 +26,8 @@ fn check_keyword(keyword: Keyword, repr: &str) {
 			format!("{} rest", repr.to_lowercase())
 		};
 
-		let tokens = tokenize(&bump, &input_str).unwrap();
+		let shared_source: Arc<str> = Arc::from(&*input_str);
+		let tokens = tokenize(&bump, &shared_source).unwrap();
 		assert!(tokens.len() >= 2);
 		assert_eq!(TokenKind::Keyword(keyword), tokens[0].kind, "type mismatch for keyword: {}", repr);
 		assert_eq!(tokens[0].fragment.text().to_lowercase(), repr.to_lowercase());
@@ -157,7 +161,8 @@ fn check_no_keyword(repr: &str) {
 
 	for input_str in test_cases {
 		let input = format!("{input_str} rest");
-		let tokens = tokenize(&bump, &input).unwrap();
+		let shared_source: Arc<str> = Arc::from(&*input);
+		let tokens = tokenize(&bump, &shared_source).unwrap();
 		assert!(!tokens.is_empty());
 		assert_eq!(
 			tokens[0].kind,
@@ -169,7 +174,8 @@ fn check_no_keyword(repr: &str) {
 	}
 
 	let input = format!("{repr} rest");
-	let tokens = tokenize(&bump, &input).unwrap();
+	let shared_source: Arc<str> = Arc::from(&*input);
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert!(tokens.len() >= 2);
 	assert!(
 		matches!(tokens[0].kind, TokenKind::Keyword(_)),
@@ -298,7 +304,8 @@ fn test_is_keyword() {
 fn test_select_is_not_keyword() {
 	let bump = Bump::new();
 	for input in ["SELECT rest", "select rest"] {
-		let tokens = tokenize(&bump, input).unwrap();
+		let shared_source: Arc<str> = Arc::from(input);
+		let tokens = tokenize(&bump, &shared_source).unwrap();
 		assert!(tokens.len() >= 2);
 		assert_eq!(
 			tokens[0].kind,

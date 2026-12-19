@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_value::{
 	fragment::{StatementColumn, StatementLine},
 	value::system_columns::SystemColumn,
@@ -9,6 +11,7 @@ use reifydb_value::{
 use crate::bump::BumpFragment;
 
 pub struct Cursor<'bump> {
+	source: &'bump Arc<str>,
 	input: &'bump str,
 	pos: usize,
 	line: u32,
@@ -20,7 +23,8 @@ pub struct Cursor<'bump> {
 }
 
 impl<'bump> Cursor<'bump> {
-	pub fn new(input: &'bump str) -> Self {
+	pub fn new(source: &'bump Arc<str>) -> Self {
+		let input: &'bump str = source;
 		let (current_char, current_char_len) = if input.is_empty() {
 			(None, 0)
 		} else {
@@ -29,6 +33,7 @@ impl<'bump> Cursor<'bump> {
 		};
 
 		Self {
+			source,
 			input,
 			pos: 0,
 			line: 1,
@@ -186,6 +191,7 @@ impl<'bump> Cursor<'bump> {
 
 	pub fn make_fragment(&self, start_pos: usize, start_line: u32, start_column: u32) -> BumpFragment<'bump> {
 		BumpFragment::Statement {
+			source: self.source,
 			text: &self.input[start_pos..self.pos],
 			offset: start_pos,
 			source_end: self.pos,
@@ -203,6 +209,7 @@ impl<'bump> Cursor<'bump> {
 		token_offset: usize,
 	) -> BumpFragment<'bump> {
 		BumpFragment::Statement {
+			source: self.source,
 			text: &self.input[text_start..text_end],
 			offset: token_offset,
 			source_end: self.pos,

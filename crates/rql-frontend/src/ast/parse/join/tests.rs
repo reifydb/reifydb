@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::common::JoinType;
 
 use crate::{
@@ -20,7 +22,8 @@ use crate::{
 fn test_left_join_with_using() {
 	let bump = Bump::new();
 	let source = "left join { from namespace::orders } as orders using (id, orders.user_id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -72,7 +75,8 @@ fn test_left_join_with_using() {
 fn test_left_join_with_alias() {
 	let bump = Bump::new();
 	let source = "left join { from test::customers } as c using (id, c.customer_id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -122,7 +126,8 @@ fn test_left_join_with_alias() {
 fn test_complex_query_with_aliases() {
 	let bump = Bump::new();
 	let source = "from test::orders left join { from test::customers } as c using (customer_id, c.id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -188,7 +193,8 @@ fn test_complex_query_with_aliases() {
 fn test_left_join_with_multiple_conditions() {
 	let bump = Bump::new();
 	let source = "left join { from orders } as o using (id, o.user_id) and (tenant, o.tenant)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -247,7 +253,8 @@ fn test_left_join_with_multiple_conditions() {
 fn test_left_join_with_or_connector() {
 	let bump = Bump::new();
 	let source = "left join { from orders } as o using (id, o.user_id) or (tenant, o.tenant)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -273,7 +280,8 @@ fn test_left_join_with_or_connector() {
 fn test_using_with_literal_expression() {
 	let bump = Bump::new();
 	let source = "left join { from orders } as o using (id, o.type) and (category, 123)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -311,7 +319,8 @@ fn test_using_with_literal_expression() {
 fn test_natural_join_simple() {
 	let bump = Bump::new();
 	let source = "natural join { from orders } as o";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -350,7 +359,8 @@ fn test_natural_join_simple() {
 fn test_natural_join_with_alias() {
 	let bump = Bump::new();
 	let source = "natural join { from orders } as ord";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -376,7 +386,8 @@ fn test_natural_join_with_alias() {
 fn test_natural_left_join() {
 	let bump = Bump::new();
 	let source = "natural left join { from orders } as o";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -404,7 +415,8 @@ fn test_natural_left_join() {
 fn test_natural_inner_join() {
 	let bump = Bump::new();
 	let source = "natural inner join { from orders } as o";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -432,7 +444,8 @@ fn test_natural_inner_join() {
 fn test_inner_join_with_using() {
 	let bump = Bump::new();
 	let source = "inner join { from orders } as o using (id, o.user_id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -473,7 +486,8 @@ fn test_inner_join_with_using() {
 fn test_join_implicit_inner_with_using() {
 	let bump = Bump::new();
 	let source = "join { from orders } as o using (id, o.user_id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);

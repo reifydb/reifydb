@@ -69,7 +69,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateRelationship(CreateRelationshipNode {
 			namespace,
-			name: self.interner.intern_fragment(&create.name),
+			name: create.name.to_owned(),
 			source_table,
 			source_column,
 			target_table,

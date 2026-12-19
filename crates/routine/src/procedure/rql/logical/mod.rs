@@ -3,7 +3,7 @@
 
 mod describe;
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use bumpalo::Bump;
 use reifydb_routine_abi::{
@@ -59,8 +59,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlLogical {
 	) -> Result<ProcedureOutput, RoutineError> {
 		let query = extract_query(ctx.params, "rql::logical")?;
 
+		let source: Arc<str> = Arc::from(query.as_str());
 		let bump = Bump::new();
-		let statements = parse_str(&bump, query.as_str())?;
+		let statements = parse_str(&bump, &source)?;
 
 		let mut walker = LogicalWalker::default();
 		for statement in statements {

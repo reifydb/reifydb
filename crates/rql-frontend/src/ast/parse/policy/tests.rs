@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -23,7 +25,8 @@ fn test_create_table_policy() {
 	let src = r#"CREATE TABLE POLICY tenant_isolation ON app::projects {
     from: { filter { org_id == $identity.org_id } }
 }"#;
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -47,7 +50,8 @@ fn test_create_namespace_policy() {
 	let src = r#"CREATE NAMESPACE POLICY finance_access ON finance {
     from: { filter { true } }
 }"#;
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -67,7 +71,8 @@ fn test_create_session_policy() {
 	let src = r#"CREATE SESSION POLICY session_control {
     query: { filter { true } }
 }"#;
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -86,7 +91,8 @@ fn test_create_procedure_policy() {
 	let src = r#"CREATE PROCEDURE POLICY ON finance::close_quarter {
     execute: { filter { true } }
 }"#;
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -104,7 +110,8 @@ fn test_create_procedure_policy() {
 fn test_drop_table_policy() {
 	let bump = Bump::new();
 	let source = "DROP TABLE POLICY tenant_isolation";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -124,7 +131,8 @@ fn test_drop_table_policy() {
 fn test_drop_table_policy_if_exists() {
 	let bump = Bump::new();
 	let source = "DROP TABLE POLICY IF EXISTS tenant_isolation";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -144,7 +152,8 @@ fn test_create_durable_subscription_policy() {
 	let src = r#"create durable subscription policy orders_connect on app::orders {
     connect: { filter { $identity.name == "alice" } }
 }"#;
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -172,7 +181,8 @@ fn test_create_durable_subscription_policy() {
 fn test_create_durable_subscription_policy_upper_case() {
 	let bump = Bump::new();
 	let src = "CREATE DURABLE SUBSCRIPTION POLICY p { connect: { filter { true } } }";
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -191,7 +201,8 @@ fn test_create_durable_subscription_policy_upper_case() {
 fn test_create_durable_policy_without_subscription_is_rejected() {
 	let bump = Bump::new();
 	let src = "create durable policy p { connect: { filter { true } } }";
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	assert!(parser.parse().is_err());
 }
@@ -203,7 +214,8 @@ fn test_alter_durable_subscription_policy() {
 		("ALTER DURABLE SUBSCRIPTION POLICY orders_connect ENABLE", AstAlterPolicyAction::Enable),
 	] {
 		let bump = Bump::new();
-		let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+		let shared_source: Arc<str> = Arc::from(src);
+		let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 		let mut parser = Parser::new(&bump, src, tokens);
 		let stmts = parser.parse().unwrap();
 		let node = stmts[0].nodes.first().unwrap();
@@ -223,7 +235,8 @@ fn test_alter_durable_subscription_policy() {
 fn test_alter_durable_policy_without_subscription_is_rejected() {
 	let bump = Bump::new();
 	let src = "alter durable policy p disable";
-	let tokens = tokenize(&bump, src).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(src);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, src, tokens);
 	assert!(parser.parse().is_err());
 }
@@ -232,7 +245,8 @@ fn test_alter_durable_policy_without_subscription_is_rejected() {
 fn test_drop_durable_subscription_policy() {
 	let bump = Bump::new();
 	let source = "drop durable subscription policy orders_connect";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -248,7 +262,8 @@ fn test_drop_durable_subscription_policy() {
 fn test_drop_durable_subscription_policy_if_exists() {
 	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION POLICY IF EXISTS orders_connect";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -264,7 +279,8 @@ fn test_drop_durable_subscription_policy_if_exists() {
 fn test_drop_durable_policy_without_subscription_is_rejected() {
 	let bump = Bump::new();
 	let source = "drop durable policy p";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
 }

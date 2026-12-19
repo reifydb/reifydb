@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
@@ -15,7 +17,8 @@ use crate::plan::logical::Compiler;
 
 fn apply_with(source: &str) -> Result<ApplyWith, ValueError> {
 	let bump = Bump::new();
-	let statements = parse_str(&bump, source)?;
+	let shared_source: Arc<str> = Arc::from(source);
+	let statements = parse_str(&bump, &shared_source)?;
 	let Some(Ast::Apply(apply)) = statements[0].nodes.first() else {
 		panic!("not apply")
 	};

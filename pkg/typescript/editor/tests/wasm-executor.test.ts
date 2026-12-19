@@ -13,13 +13,16 @@ describe('wasm executor diagnostics', () => {
     // the binding throws an Error whose parts sit under .diagnostic; missing it leaves the card with only flat text
     const error = Object.assign(new Error('Error AST_005\n  Unexpected token'), {
       diagnostic: {
-        code: 'AST_005',
-        message: 'Unexpected token',
-        rql: 'from t filter { a && b }',
-        fragment: { text: '&&', line: 1, column: 18 },
-        label: 'found `&&`',
-        help: 'Use Operator(CloseCurly) instead',
-        notes: [],
+        sources: ['from t filter { a && b }'],
+        value: {
+          code: 'AST_005',
+          message: 'Unexpected token',
+          rql: 'from t filter { a && b }',
+          fragment: { Statement: { source_id: 0, range: { start: 18, end: 20 }, line: 1, column: 18 } },
+          label: 'found `&&`',
+          help: 'Use Operator(CloseCurly) instead',
+          notes: [],
+        },
       },
     });
 

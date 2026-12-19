@@ -34,7 +34,7 @@ pub fn parse_admin_response(response: Response) -> Result<AdminResult, ValueErro
 			meta: cmd_response.meta,
 		}),
 		ResponsePayload::Err(err) => {
-			err!(err.diagnostic)
+			err!(err.diagnostic.value)
 		}
 		other => Err(unexpected_response("admin", other)),
 	}
@@ -47,7 +47,7 @@ pub fn parse_command_response(response: Response) -> Result<CommandResult, Value
 			meta: cmd_response.meta,
 		}),
 		ResponsePayload::Err(err) => {
-			err!(err.diagnostic)
+			err!(err.diagnostic.value)
 		}
 		other => Err(unexpected_response("command", other)),
 	}
@@ -63,7 +63,7 @@ pub fn parse_query_response(response: Response) -> Result<QueryResult, ValueErro
 			})
 		}
 		ResponsePayload::Err(err) => {
-			err!(err.diagnostic)
+			err!(err.diagnostic.value)
 		}
 		other => Err(unexpected_response("query", other)),
 	}
@@ -76,7 +76,7 @@ pub fn parse_call_response(response: Response) -> Result<CommandResult, ValueErr
 			meta: call_response.meta,
 		}),
 		ResponsePayload::Err(err) => {
-			err!(err.diagnostic)
+			err!(err.diagnostic.value)
 		}
 		other => Err(unexpected_response("call", other)),
 	}

@@ -293,9 +293,12 @@ export class JsonWsClient {
             throw new ReifyError({
                 payload: {
                     diagnostic: {
-                        code: "CONNECTION_LOST",
-                        message: "Connection lost",
-                        notes: []
+                        sources: [],
+                        value: {
+                            code: "CONNECTION_LOST",
+                            message: "Connection lost",
+                            notes: []
+                        },
                     }
                 }
             });
@@ -617,9 +620,12 @@ export class JsonWsClient {
             type: "Err",
             payload: {
                 diagnostic: {
-                    code: "CONNECTION_LOST",
-                    message: "Connection lost",
-                    notes: []
+                    sources: [],
+                    value: {
+                        code: "CONNECTION_LOST",
+                        message: "Connection lost",
+                        notes: []
+                    },
                 }
             }
         };

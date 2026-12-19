@@ -19,7 +19,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.table.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -28,7 +28,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let namespace_id = if let Some(n) = create.table.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
@@ -37,7 +37,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateTable(CreateTableNode {
 			namespace: resolved_namespace,
-			table: self.interner.intern_fragment(&create.table.name),
+			table: create.table.name.to_owned(),
 			if_not_exists: create.if_not_exists,
 			columns: create.columns,
 			partition_by: create.partition_by,

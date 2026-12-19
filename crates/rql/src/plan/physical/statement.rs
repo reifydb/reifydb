@@ -120,7 +120,7 @@ impl<'bump> Compiler<'bump> {
 			LogicalPlan::CreateIdentityAttribute(node) => self.compile_create_identity_attribute(node),
 			LogicalPlan::CreateRole(node) => {
 				return Ok(PhysicalPlan::CreateRole(nodes::security::CreateRoleNode {
-					name: self.interner.intern_fragment(&node.name),
+					name: node.name.to_owned(),
 				}));
 			}
 			LogicalPlan::Grant(node) => self.compile_grant(node),
@@ -210,7 +210,7 @@ impl<'bump> Compiler<'bump> {
 				let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)?
 				else {
 					let ns_fragment = if let Some(n) = ns.segments.first() {
-						let interned = self.interner.intern_fragment(n);
+						let interned = n.to_owned();
 						interned.with_text(&namespace_name)
 					} else {
 						Fragment::internal("default")
@@ -218,7 +218,7 @@ impl<'bump> Compiler<'bump> {
 					return_error!(namespace_not_found(ns_fragment, &namespace_name));
 				};
 				let namespace_id = if let Some(n) = ns.segments.first() {
-					let interned = self.interner.intern_fragment(n);
+					let interned = n.to_owned();
 					interned.with_text(&namespace_name)
 				} else {
 					Fragment::internal(namespace_name)
@@ -238,7 +238,7 @@ impl<'bump> Compiler<'bump> {
 				let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)?
 				else {
 					let ns_fragment = if let Some(n) = test.namespace.first() {
-						let interned = self.interner.intern_fragment(n);
+						let interned = n.to_owned();
 						interned.with_text(&namespace_name)
 					} else {
 						Fragment::internal("default")
@@ -246,7 +246,7 @@ impl<'bump> Compiler<'bump> {
 					return_error!(namespace_not_found(ns_fragment, &namespace_name));
 				};
 				let namespace_id = if let Some(n) = test.namespace.first() {
-					let interned = self.interner.intern_fragment(n);
+					let interned = n.to_owned();
 					interned.with_text(&namespace_name)
 				} else {
 					Fragment::internal(namespace_name)
@@ -255,7 +255,7 @@ impl<'bump> Compiler<'bump> {
 				return Ok(PhysicalPlan::RunTests(nodes::RunTestsNode {
 					scope: nodes::RunTestsScope::Single(
 						resolved_namespace,
-						self.interner.intern_fragment(&test.name).text().to_string(),
+						test.name.to_owned().text().to_string(),
 					),
 				}));
 			}
@@ -283,7 +283,7 @@ impl<'bump> Compiler<'bump> {
 		let namespace = Fragment::internal(ns_name);
 		return Ok(PhysicalPlan::AlterRemoteNamespace(nodes::create::AlterRemoteNamespaceNode {
 			namespace,
-			grpc: self.interner.intern_fragment(&alter.grpc),
+			grpc: alter.grpc.to_owned(),
 		}));
 	}
 }

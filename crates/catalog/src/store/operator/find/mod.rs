@@ -10,7 +10,7 @@ use reifydb_core::{
 	key::operator::key::OperatorKey,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 
 use crate::{CatalogStore, store::operator::shape::operator};
 
@@ -25,8 +25,9 @@ impl CatalogStore {
 
 		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
 		let id = OperatorId(operator::get_id(&bytes));
-		let ty: OperatorDef = from_bytes(operator::get_data(&bytes).as_ref())
-			.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?;
+		let ty = from_bytes::<WithSources<OperatorDef>>(operator::get_data(&bytes).as_ref())
+			.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?
+			.value;
 
 		Ok(Some(FlowNode::new(id, ty)))
 	}

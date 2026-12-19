@@ -27,7 +27,7 @@ fn a_type_mismatch_on_an_all_none_column_points_at_the_compare() {
 	let diagnostic = query_err(&t, "FROM test::t FILTER a == \"x\"");
 
 	assert_eq!(diagnostic.code, "OPERATOR_022", "got: {diagnostic:?}");
-	assert_eq!(diagnostic.fragment.text(), "a==x", "got: {diagnostic:?}");
+	assert_eq!(diagnostic.fragment.text(), "a == \"x\"", "got: {diagnostic:?}");
 	assert_eq!(diagnostic.fragment.line(), StatementLine(1), "got: {diagnostic:?}");
 	assert_eq!(diagnostic.fragment.column(), StatementColumn(21), "got: {diagnostic:?}");
 }

@@ -29,11 +29,11 @@ fn window_refusal(t: &TestEngine, rql: &str) -> Diagnostic {
 fn assert_points_at_window(diagnostic: &Diagnostic, line: u32, column: u32) {
 	match &diagnostic.fragment {
 		Fragment::Statement {
-			text,
 			line: at_line,
 			column: at_column,
+			..
 		} => {
-			assert_eq!(&**text, "window", "{diagnostic:?}");
+			assert_eq!(diagnostic.fragment.text(), "window", "{diagnostic:?}");
 			assert_eq!(
 				(*at_line, *at_column),
 				(StatementLine(line), StatementColumn(column)),

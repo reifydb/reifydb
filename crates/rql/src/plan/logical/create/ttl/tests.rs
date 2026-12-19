@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_rql_frontend::{bump::Bump, token::tokenize};
 use reifydb_runtime::version_epoch::EpochSampling;
 
@@ -9,7 +11,8 @@ use super::*;
 #[test]
 fn compile_ttl_accepts_compound_duration() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "2d2h").unwrap();
+	let shared_source: Arc<str> = Arc::from("2d2h");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	let duration = tokens.into_iter().next().unwrap();
 	let ttl = Compiler::<'_>::compile_ttl(AstTtl {
 		duration,
@@ -21,7 +24,8 @@ fn compile_ttl_accepts_compound_duration() {
 
 fn compile(literal: &str) -> Result<Ttl, ValueError> {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, literal).unwrap();
+	let shared_source: Arc<str> = Arc::from(literal);
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	let duration = tokens.into_iter().next().unwrap();
 	Compiler::<'_>::compile_ttl(AstTtl {
 		duration,

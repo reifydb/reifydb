@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -9,14 +11,16 @@ use crate::token::tokenize;
 #[test]
 fn test_parse_separator_invalid() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "foobar rest").unwrap();
+	let shared_source: Arc<str> = Arc::from("foobar rest");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 }
 
 fn check_separator(op: Separator, symbol: &str) {
 	let bump = Bump::new();
 	let input_str = format!("{symbol} rest");
-	let tokens = tokenize(&bump, &input_str).unwrap();
+	let shared_source: Arc<str> = Arc::from(&*input_str);
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 
 	assert!(tokens.len() >= 2);
 	assert_eq!(TokenKind::Separator(op), tokens[0].kind, "type mismatch for symbol: {}", symbol);
@@ -44,7 +48,8 @@ generate_test! {
 #[test]
 fn test_separator_new_line() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "\n rest").unwrap();
+	let shared_source: Arc<str> = Arc::from("\n rest");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "rest");

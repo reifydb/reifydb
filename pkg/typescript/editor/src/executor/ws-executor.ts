@@ -24,29 +24,12 @@ export interface WsClient {
   ): Promise<unknown[][]>;
 }
 
-function normalizeFragment(raw: unknown): Diagnostic['fragment'] {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const obj = raw as Record<string, unknown>;
-  if ('Statement' in obj && obj.Statement && typeof obj.Statement === 'object') {
-    const s = obj.Statement as Record<string, unknown>;
-    return { text: String(s.text ?? ''), line: s.line as number, column: s.column as number };
-  }
-  if ('Internal' in obj && obj.Internal && typeof obj.Internal === 'object') {
-    const s = obj.Internal as Record<string, unknown>;
-    return { text: String(s.text ?? '') };
-  }
-  if ('text' in obj) {
-    return { text: String(obj.text), line: obj.line as number | undefined, column: obj.column as number | undefined };
-  }
-  return undefined;
-}
-
 function toDiagnostic(error: ReifyError): Diagnostic {
   return {
     code: error.code,
     rql: error.rql,
     message: error.message.replace(/^\[.*?\]\s*/, ''),
-    fragment: normalizeFragment(error.fragment),
+    fragment: error.fragment,
     label: error.label,
     help: error.help,
     notes: error.notes,

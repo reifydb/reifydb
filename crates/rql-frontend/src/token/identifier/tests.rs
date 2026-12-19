@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::token::{
@@ -11,7 +13,8 @@ use crate::token::{
 #[test]
 fn test_identifier() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "user_referral").unwrap();
+	let shared_source: Arc<str> = Arc::from("user_referral");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "user_referral");
@@ -20,7 +23,8 @@ fn test_identifier() {
 #[test]
 fn test_quoted_identifier_simple() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "`my-identifier`").unwrap();
+	let shared_source: Arc<str> = Arc::from("`my-identifier`");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "my-identifier");
@@ -29,7 +33,8 @@ fn test_quoted_identifier_simple() {
 #[test]
 fn test_quoted_identifier_with_spaces() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "`my table name`").unwrap();
+	let shared_source: Arc<str> = Arc::from("`my table name`");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "my table name");
@@ -38,7 +43,8 @@ fn test_quoted_identifier_with_spaces() {
 #[test]
 fn test_quoted_identifier_with_special_chars() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "`user@domain.com`").unwrap();
+	let shared_source: Arc<str> = Arc::from("`user@domain.com`");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "user@domain.com");
@@ -47,7 +53,8 @@ fn test_quoted_identifier_with_special_chars() {
 #[test]
 fn test_quoted_identifier_starting_with_digit() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "`123-table`").unwrap();
+	let shared_source: Arc<str> = Arc::from("`123-table`");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "123-table");
@@ -56,7 +63,8 @@ fn test_quoted_identifier_starting_with_digit() {
 #[test]
 fn test_quoted_identifier_empty() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "``").unwrap();
+	let shared_source: Arc<str> = Arc::from("``");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "");
@@ -65,14 +73,16 @@ fn test_quoted_identifier_empty() {
 #[test]
 fn test_quoted_identifier_unterminated() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "`unclosed");
+	let shared_source: Arc<str> = Arc::from("`unclosed");
+	let tokens = tokenize(&bump, &shared_source);
 	assert!(tokens.is_err() || tokens.unwrap().iter().all(|t| !matches!(t.kind, TokenKind::Identifier)));
 }
 
 #[test]
 fn test_digit_starting_identifier_10min() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "10min").unwrap();
+	let shared_source: Arc<str> = Arc::from("10min");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "10min");
@@ -81,7 +91,8 @@ fn test_digit_starting_identifier_10min() {
 #[test]
 fn test_digit_starting_identifier_5sec() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "5sec").unwrap();
+	let shared_source: Arc<str> = Arc::from("5sec");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "5sec");
@@ -90,7 +101,8 @@ fn test_digit_starting_identifier_5sec() {
 #[test]
 fn test_digit_starting_identifier_with_underscore() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "10_min").unwrap();
+	let shared_source: Arc<str> = Arc::from("10_min");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].fragment.text(), "10_min");
@@ -99,7 +111,8 @@ fn test_digit_starting_identifier_with_underscore() {
 #[test]
 fn test_pure_number_still_number() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "42").unwrap();
+	let shared_source: Arc<str> = Arc::from("42");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "42");
@@ -108,7 +121,8 @@ fn test_pure_number_still_number() {
 #[test]
 fn test_hex_still_number() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "0xFF").unwrap();
+	let shared_source: Arc<str> = Arc::from("0xFF");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0xFF");
@@ -117,7 +131,8 @@ fn test_hex_still_number() {
 #[test]
 fn test_binary_still_number() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "0b1010").unwrap();
+	let shared_source: Arc<str> = Arc::from("0b1010");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0b1010");
@@ -126,7 +141,8 @@ fn test_binary_still_number() {
 #[test]
 fn test_scientific_still_number() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "1.23e10").unwrap();
+	let shared_source: Arc<str> = Arc::from("1.23e10");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "1.23e10");
@@ -136,7 +152,8 @@ fn test_scientific_still_number() {
 fn test_float_with_trailing_identifier() {
 	let bump = Bump::new();
 
-	let tokens = tokenize(&bump, "3.14px").unwrap();
+	let shared_source: Arc<str> = Arc::from("3.14px");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 2);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "3.14");

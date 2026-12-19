@@ -31,7 +31,7 @@ impl<'bump> Compiler<'bump> {
 		name: &BumpFragment<'bump>,
 		operation: &'static str,
 	) -> Result<ValueError, ValueError> {
-		let fragment = self.interner.intern_fragment(name);
+		let fragment = name.to_owned();
 		if let Some(refusal) =
 			view_not_writable(&self.catalog, rx, namespace, name.text(), operation, fragment.clone())?
 		{

@@ -119,14 +119,7 @@ impl<'bump> Parser<'bump> {
 			joined.push_str(segment.text());
 		}
 
-		let text = self.bump().alloc_str(&joined);
-		let fragment = BumpFragment::Statement {
-			text,
-			offset: 0,
-			source_end: 0,
-			line,
-			column,
-		};
+		let fragment = BumpFragment::derived(self.bump(), &joined, line, column);
 
 		Ok(Ast::Literal(AstLiteral::Text(AstLiteralText(Token {
 			kind: TokenKind::Literal(Literal::Text),

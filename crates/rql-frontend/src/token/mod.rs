@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 pub mod cursor;
@@ -59,8 +61,9 @@ fn scan_system_column<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 	None
 }
 
-pub fn tokenize<'b>(bump: &'b Bump, input: &'b str) -> Result<BumpVec<'b, Token<'b>>, ValueError> {
-	let mut cursor = Cursor::new(input);
+pub fn tokenize<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<BumpVec<'b, Token<'b>>, ValueError> {
+	let input: &'b str = source;
+	let mut cursor = Cursor::new(source);
 
 	let estimated_tokens = (input.len() / 6).clamp(8, 2048);
 	let mut tokens = BumpVec::with_capacity_in(estimated_tokens, bump);

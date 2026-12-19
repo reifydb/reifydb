@@ -180,7 +180,7 @@ describe('pushes are routed per subscription', () => {
                 type: 'EphemeralSubscriptionClosed',
                 payload: {
                     ephemeral_subscription_id: 's1',
-                    reason: {code: 'ESUBS_005', message: 'subscription s1 overran', label: 'too slow', help: 'resubscribe', notes: []}
+                    reason: {sources: [], value: {code: 'ESUBS_005', message: 'subscription s1 overran', label: 'too slow', help: 'resubscribe', notes: []}}
                 }
             })
         });

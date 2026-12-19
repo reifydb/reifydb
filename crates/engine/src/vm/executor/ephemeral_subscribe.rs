@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_core::{
 	error::diagnostic::ephemeral_subscription,
@@ -13,7 +15,7 @@ use reifydb_core::{
 use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::query::QueryPlan;
-use reifydb_rql_frontend::ast::parse_str;
+use reifydb_rql_frontend::{ast::parse_str, bump::Sources};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -46,8 +48,10 @@ impl Executor {
 		if let Some(linger) = options.linger.filter(Duration::is_negative) {
 			return Err(ValueError(Box::new(ephemeral_subscription::negative_linger(linger))));
 		}
+		let source: Arc<str> = Arc::from(query);
 		let bump = Bump::new();
-		let mut statements = parse_str(&bump, query)?;
+		let sources = Sources::new();
+		let mut statements = parse_str(&bump, &source)?;
 		if statements.len() != 1 {
 			return Err(ValueError(Box::new(ephemeral_subscription::single_statement_required(
 				"Ephemeral subscription endpoint requires exactly one statement",
@@ -62,8 +66,13 @@ impl Executor {
 		)?;
 
 		let mut tx = Transaction::Query(txn);
-		let Some((plan, named_system_columns)) =
-			self.compiler.compile_query_plan(&bump, &mut tx, statements.remove(0), inject_from_policies)?
+		let Some((plan, named_system_columns)) = self.compiler.compile_query_plan(
+			&bump,
+			&sources,
+			&mut tx,
+			statements.remove(0),
+			inject_from_policies,
+		)?
 		else {
 			return Err(ValueError(Box::new(ephemeral_subscription::single_statement_required(
 				"Ephemeral subscription endpoint requires exactly one statement",

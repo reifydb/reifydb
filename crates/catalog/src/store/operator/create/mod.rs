@@ -9,7 +9,7 @@ use reifydb_core::{
 	key::operator::key::{OperatorByFlowKey, OperatorKey},
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;
-use reifydb_value::{error::ValueError, value::blob::Blob};
+use reifydb_value::{error::ValueError, fragment::sources::WithSources, value::blob::Blob};
 
 use crate::{
 	CatalogStore,
@@ -22,8 +22,10 @@ impl CatalogStore {
 		flow: FlowId,
 		node: &FlowNode,
 	) -> Result<(), ValueError> {
-		let data = to_stdvec(&node.ty)
-			.map_err(|e| ValueError(Box::new(internal!("Failed to serialize OperatorDef: {}", e))))?;
+		let data = to_stdvec(&WithSources {
+			value: &node.ty,
+		})
+		.map_err(|e| ValueError(Box::new(internal!("Failed to serialize OperatorDef: {}", e))))?;
 
 		let mut row = operator::allocate();
 		operator::set_id(&mut row, u64::from(node.id));

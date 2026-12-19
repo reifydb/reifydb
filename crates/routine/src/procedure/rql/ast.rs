@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use bumpalo::Bump;
 use reifydb_routine_abi::{
@@ -64,8 +64,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlAst {
 	) -> Result<ProcedureOutput, RoutineError> {
 		let query = extract_query(ctx.params, "rql::ast")?;
 
+		let source: Arc<str> = Arc::from(query.as_str());
 		let bump = Bump::new();
-		let statements = parse_str(&bump, query.as_str())?;
+		let statements = parse_str(&bump, &source)?;
 
 		let mut walker = AstWalker::default();
 		for statement in &statements {

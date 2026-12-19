@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -16,7 +18,8 @@ use crate::{
 fn identifier() {
 	let bump = Bump::new();
 	let source = "x";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -30,7 +33,8 @@ fn identifier() {
 fn identifier_with_underscore() {
 	let bump = Bump::new();
 	let source = "some_identifier";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -44,7 +48,8 @@ fn identifier_with_underscore() {
 fn identifier_with_hyphen_context_aware() {
 	let bump = Bump::new();
 	let source = "CREATE NAMESPACE my-identifier";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -63,7 +68,8 @@ fn identifier_with_hyphen_context_aware() {
 fn identifier_with_multiple_hyphens() {
 	let bump = Bump::new();
 	let source = "CREATE NAMESPACE user-profile-data";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -83,7 +89,8 @@ fn identifier_with_double_hyphens_should_fail() {
 	let bump = Bump::new();
 
 	let source = "CREATE NAMESPACE name--space";
-	let tokens: Vec<_> = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens: Vec<_> = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	assert_eq!(tokens.len(), 6);
 
 	let result = parse(&bump, source, tokens);
@@ -104,7 +111,8 @@ fn identifier_with_double_hyphens_should_fail() {
 fn identifier_backtick_with_hyphen() {
 	let bump = Bump::new();
 	let source = "`my-identifier`";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -118,7 +126,8 @@ fn identifier_backtick_with_hyphen() {
 fn identifier_backtick_without_hyphen() {
 	let bump = Bump::new();
 	let source = "`myidentifier`";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -132,7 +141,8 @@ fn identifier_backtick_without_hyphen() {
 fn identifier_backtick_with_underscore() {
 	let bump = Bump::new();
 	let source = "`my_identifier`";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -147,7 +157,8 @@ fn identifier_with_hyphen_and_number_suffix() {
 	let bump = Bump::new();
 
 	let source = "CREATE NAMESPACE twap-10min";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -167,7 +178,8 @@ fn identifier_with_hyphen_and_number_middle() {
 	let bump = Bump::new();
 
 	let source = "CREATE NAMESPACE avg-10min-window";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -186,7 +198,8 @@ fn identifier_with_hyphen_and_number_middle() {
 fn identifier_with_keyword_and_number() {
 	let bump = Bump::new();
 	let source = "CREATE NAMESPACE create-2024-table";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -205,7 +218,8 @@ fn identifier_with_keyword_and_number() {
 fn identifier_digit_starting() {
 	let bump = Bump::new();
 	let source = "CREATE NAMESPACE 10min";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -224,7 +238,8 @@ fn identifier_digit_starting() {
 fn identifier_digit_starting_with_hyphen() {
 	let bump = Bump::new();
 	let source = "CREATE NAMESPACE 10min-window";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use thiserror::Error;
 
@@ -25,9 +27,9 @@ pub struct Lexer<'bump> {
 }
 
 impl<'bump> Lexer<'bump> {
-	pub fn new(bump: &'bump Bump, input: &'bump str) -> Self {
+	pub fn new(bump: &'bump Bump, source: &'bump Arc<str>) -> Self {
 		Self {
-			cursor: Cursor::new(input),
+			cursor: Cursor::new(source),
 			bump,
 		}
 	}

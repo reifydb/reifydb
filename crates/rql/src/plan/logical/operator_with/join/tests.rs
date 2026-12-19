@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::{
 	operator_with::{Emit, JoinWith},
 	sort::SortDirection,
@@ -21,7 +23,8 @@ use crate::plan::logical::Compiler;
 
 fn join_with(source: &str) -> Result<JoinWith, ValueError> {
 	let bump = Bump::new();
-	let statements = parse_str(&bump, source)?;
+	let shared_source: Arc<str> = Arc::from(source);
+	let statements = parse_str(&bump, &shared_source)?;
 	let Some(Ast::Join(join)) = statements[0].nodes.first() else {
 		panic!("not join")
 	};

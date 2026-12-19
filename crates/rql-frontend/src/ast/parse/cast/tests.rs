@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -15,7 +17,8 @@ use crate::{
 fn test_cast() {
 	let bump = Bump::new();
 	let source = "cast(9924, int64)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

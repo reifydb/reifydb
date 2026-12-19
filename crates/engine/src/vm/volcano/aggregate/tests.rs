@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -12,7 +10,7 @@ use reifydb_core::{
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_routine_abi::{LiteralArgument, LiteralKind, literal_arguments::LiteralArguments};
-use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
+use reifydb_value::fragment::Fragment;
 
 use super::parse::literal_arguments;
 
@@ -33,11 +31,7 @@ fn column(name: &str) -> Expression {
 }
 
 fn located(text: &str, column: u32) -> Fragment {
-	Fragment::Statement {
-		text: Arc::from(text),
-		line: StatementLine(1),
-		column: StatementColumn(column),
-	}
+	Fragment::statement(text, 1, column)
 }
 
 fn number(text: &str, column: u32) -> Expression {

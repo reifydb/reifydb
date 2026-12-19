@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use super::{
 	keyword::Keyword,
 	operator::Operator,
@@ -13,7 +15,8 @@ use crate::bump::Bump;
 #[test]
 fn test_tokenize_simple() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "MAP * FROM users").unwrap();
+	let shared_source: Arc<str> = Arc::from("MAP * FROM users");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 4);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Asterisk));
@@ -24,7 +27,8 @@ fn test_tokenize_simple() {
 #[test]
 fn test_tokenize_with_whitespace() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "   MAP   *   FROM   users   ").unwrap();
+	let shared_source: Arc<str> = Arc::from("   MAP   *   FROM   users   ");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 4);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Asterisk));
@@ -35,7 +39,8 @@ fn test_tokenize_with_whitespace() {
 #[test]
 fn test_tokenize_numbers() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "42 3.14 0x2A 0b1010 0o777").unwrap();
+	let shared_source: Arc<str> = Arc::from("42 3.14 0x2A 0b1010 0o777");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 5);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].value(), "42");
@@ -52,7 +57,8 @@ fn test_tokenize_numbers() {
 #[test]
 fn test_tokenize_strings() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "'hello' \"world\"").unwrap();
+	let shared_source: Arc<str> = Arc::from("'hello' \"world\"");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 2);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].value(), "hello");
@@ -63,7 +69,8 @@ fn test_tokenize_strings() {
 #[test]
 fn test_tokenize_variables() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "$1 + $user_id").unwrap();
+	let shared_source: Arc<str> = Arc::from("$1 + $user_id");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 3);
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Plus));
@@ -73,7 +80,8 @@ fn test_tokenize_variables() {
 #[test]
 fn test_tokenize_operators() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "a >= b && c != d").unwrap();
+	let shared_source: Arc<str> = Arc::from("a >= b && c != d");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 7);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::RightAngleEqual));
@@ -87,7 +95,8 @@ fn test_tokenize_operators() {
 #[test]
 fn test_tokenize_keywords_case_insensitive() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "map Map MAP").unwrap();
+	let shared_source: Arc<str> = Arc::from("map Map MAP");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 3);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Keyword(Keyword::Map));
@@ -98,7 +107,8 @@ fn test_tokenize_keywords_case_insensitive() {
 fn test_tokenize_comptokenize_query() {
 	let bump = Bump::new();
 	let query = "MAP name, age FROM users WHERE age > 18 AND status = 'active'";
-	let tokens = tokenize(&bump, query).unwrap();
+	let shared_source: Arc<str> = Arc::from(query);
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Identifier);
@@ -120,7 +130,8 @@ fn test_tokenize_comptokenize_query() {
 #[test]
 fn test_tokenize_desc_keyword() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "DESC").unwrap();
+	let shared_source: Arc<str> = Arc::from("DESC");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Desc));
 }
@@ -128,7 +139,8 @@ fn test_tokenize_desc_keyword() {
 #[test]
 fn test_tokenize_single_char_identifier() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "a").unwrap();
+	let shared_source: Arc<str> = Arc::from("a");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Identifier);
 	assert_eq!(tokens[0].value(), "a");
@@ -137,7 +149,8 @@ fn test_tokenize_single_char_identifier() {
 #[test]
 fn test_tokenize_boolean_literals() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "true false TRUE FALSE").unwrap();
+	let shared_source: Arc<str> = Arc::from("true false TRUE FALSE");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 4);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::True));
 	assert_eq!(tokens[1].kind, TokenKind::Literal(Literal::False));
@@ -148,7 +161,8 @@ fn test_tokenize_boolean_literals() {
 #[test]
 fn test_tokenize_inline_comment() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "MAP * FROM users # comment").unwrap();
+	let shared_source: Arc<str> = Arc::from("MAP * FROM users # comment");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 4);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Asterisk));
@@ -159,14 +173,16 @@ fn test_tokenize_inline_comment() {
 #[test]
 fn test_tokenize_comment_only() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "# just a comment").unwrap();
+	let shared_source: Arc<str> = Arc::from("# just a comment");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 0);
 }
 
 #[test]
 fn test_tokenize_hash_in_string_literal() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "'hello # world'").unwrap();
+	let shared_source: Arc<str> = Arc::from("'hello # world'");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 1);
 	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].value(), "hello # world");
@@ -175,7 +191,8 @@ fn test_tokenize_hash_in_string_literal() {
 #[test]
 fn test_tokenize_comment_between_lines() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "MAP *\n# comment\nFROM users").unwrap();
+	let shared_source: Arc<str> = Arc::from("MAP *\n# comment\nFROM users");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 4);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Asterisk));
@@ -186,7 +203,8 @@ fn test_tokenize_comment_between_lines() {
 #[test]
 fn test_tokenize_empty_comment() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "#\nMAP *").unwrap();
+	let shared_source: Arc<str> = Arc::from("#\nMAP *");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens.len(), 2);
 	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Map));
 	assert_eq!(tokens[1].kind, TokenKind::Operator(Operator::Asterisk));

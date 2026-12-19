@@ -58,7 +58,7 @@ impl WsClient {
 				records_rx,
 				close_reason,
 			}),
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => {
 				self.shared.pending_durable_consumes.lock().await.remove(&req_id);
 				Err(ClientError::UnexpectedResponse(
@@ -85,7 +85,7 @@ impl WsClient {
 		let response = self.send_request_json(request).await?;
 		match response.payload {
 			ResponsePayload::DurableSubscriptionAcknowledged(acknowledged) => Ok(acknowledged.stale),
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse(
 				"unexpected response type for durable acknowledge".to_string(),
 			)
@@ -106,7 +106,7 @@ impl WsClient {
 		let response = self.send_request_json(request).await?;
 		match response.payload {
 			ResponsePayload::DurableSubscriptionExtended(extended) => Ok(extended.stale),
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse(
 				"unexpected response type for durable extend".to_string(),
 			)
@@ -132,7 +132,7 @@ impl WsClient {
 		let response = self.send_request_json(request).await?;
 		match response.payload {
 			ResponsePayload::DurableSubscriptionCancelled(_) => Ok(()),
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse(
 				"unexpected response type for durable cancel".to_string(),
 			)

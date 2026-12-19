@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
 use reifydb_rql_frontend::{
 	ast::{ast::Ast, parse_str},
@@ -12,7 +14,8 @@ use crate::plan::logical::Compiler;
 
 fn changes_with(source: &str) -> Result<ChangesWith, ValueError> {
 	let bump = Bump::new();
-	let statements = parse_str(&bump, source)?;
+	let shared_source: Arc<str> = Arc::from(source);
+	let statements = parse_str(&bump, &shared_source)?;
 	let Some(Ast::Changes(changes)) = statements[0].nodes.first() else {
 		panic!("expected a changes node in: {source}");
 	};

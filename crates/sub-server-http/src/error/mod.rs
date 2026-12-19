@@ -9,7 +9,7 @@ use axum::{
 	response::{IntoResponse, Response},
 };
 use reifydb_sub_server::{auth::AuthError, execute::ExecuteError};
-use reifydb_value::error::Diagnostic;
+use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
 use serde::Serialize;
 use tracing::{debug, error};
 
@@ -31,7 +31,7 @@ impl ErrorResponse {
 
 #[derive(Debug, Serialize)]
 pub struct DiagnosticResponse {
-	pub diagnostic: Diagnostic,
+	pub diagnostic: WithSources<Diagnostic>,
 }
 
 #[derive(Debug)]
@@ -97,7 +97,9 @@ impl IntoResponse for SubServerHttpError {
 				StatusCode::BAD_REQUEST
 			};
 			let body = Json(DiagnosticResponse {
-				diagnostic: diag,
+				diagnostic: WithSources {
+					value: diag,
+				},
 			});
 			return (status, body).into_response();
 		}

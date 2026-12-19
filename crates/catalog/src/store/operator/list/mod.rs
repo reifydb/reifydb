@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 
 use crate::{
 	CatalogStore,
@@ -53,14 +53,13 @@ impl CatalogStore {
 			if let TaggedKey::Operator(operator_key) = &entry.key {
 				let operator_id = operator_key.operator;
 				let flow_id = FlowId(operator::get_flow(EncodedCatalogRow::view(&entry.bytes)));
-				let ty: OperatorDef =
-					from_bytes(operator::get_data(EncodedCatalogRow::view(&entry.bytes)).as_ref())
-						.map_err(|e| {
-							ValueError(Box::new(internal!(
-								"Failed to deserialize OperatorDef: {}",
-								e
-							)))
-						})?;
+				let ty = from_bytes::<WithSources<OperatorDef>>(
+					operator::get_data(EncodedCatalogRow::view(&entry.bytes)).as_ref(),
+				)
+				.map_err(|e| {
+					ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e)))
+				})?
+				.value;
 
 				result.push((flow_id, FlowNode::new(operator_id, ty)));
 			}

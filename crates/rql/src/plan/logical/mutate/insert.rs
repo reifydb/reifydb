@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_core::expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_frontend::{
 	ast::{
@@ -252,11 +250,11 @@ impl<'bump> Compiler<'bump> {
 			for (i, value_ast) in tuple.nodes.into_iter().enumerate() {
 				let col_name = &column_names[i];
 				let value_token_fragment = &value_ast.token().fragment;
-				let fragment = Fragment::Statement {
-					text: Arc::from(col_name.as_str()),
-					line: value_token_fragment.line(),
-					column: value_token_fragment.column(),
-				};
+				let fragment = Fragment::statement(
+					col_name.as_str(),
+					*value_token_fragment.line(),
+					*value_token_fragment.column(),
+				);
 				let alias = IdentExpression(fragment.clone());
 				let expr = ExpressionCompiler::compile(value_ast)?;
 

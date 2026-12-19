@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use bumpalo::Bump;
 use reifydb_core::common::JoinType;
@@ -92,9 +92,10 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			}
 		};
 
+		let source: Arc<str> = Arc::from(query.as_str());
 		let bump = Bump::new();
 		let tokens =
-			Lexer::new(&bump, &query).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
+			Lexer::new(&bump, &source).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("graphql::explain"),
 				reason: format!("{e}"),
 			})?;

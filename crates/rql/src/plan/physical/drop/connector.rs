@@ -23,7 +23,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.source.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -33,7 +33,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(PhysicalPlan::DropSource(nodes::drop::DropSourceNode {
 			if_exists: drop.if_exists,
 			namespace,
-			name: self.interner.intern_fragment(&drop.source.name),
+			name: drop.source.name.to_owned(),
 			cascade: drop.cascade,
 		}))
 	}
@@ -47,7 +47,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.sink.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -57,7 +57,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(PhysicalPlan::DropSink(nodes::drop::DropSinkNode {
 			if_exists: drop.if_exists,
 			namespace,
-			name: self.interner.intern_fragment(&drop.sink.name),
+			name: drop.sink.name.to_owned(),
 			cascade: drop.cascade,
 		}))
 	}
@@ -71,7 +71,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.binding.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -80,7 +80,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::DropBinding(nodes::drop::DropBindingNode {
 			namespace,
-			name: self.interner.intern_fragment(&drop.binding.name),
+			name: drop.binding.name.to_owned(),
 			if_exists: drop.if_exists,
 		}))
 	}
@@ -94,7 +94,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.group.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -104,7 +104,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(PhysicalPlan::DropWindowedViewGroup(nodes::drop::DropWindowedViewGroupNode {
 			if_exists: drop.if_exists,
 			namespace,
-			group: self.interner.intern_fragment(&drop.group.name),
+			group: drop.group.name.to_owned(),
 		}))
 	}
 
@@ -117,7 +117,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.subscription.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -127,7 +127,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(PhysicalPlan::DropDurableSubscription(nodes::drop::DropDurableSubscriptionNode {
 			if_exists: drop.if_exists,
 			namespace,
-			subscription: self.interner.intern_fragment(&drop.subscription.name),
+			subscription: drop.subscription.name.to_owned(),
 		}))
 	}
 
@@ -140,7 +140,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = drop.source.namespace.first() {
-				self.interner.intern_fragment(n).with_text(&ns_name)
+				n.to_owned().with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
 			};
@@ -148,14 +148,14 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let Some(table) = self.catalog.find_table_by_name(rx, namespace.id(), drop.source.name.text())? else {
-			let table_name = self.interner.intern_fragment(&drop.source.name);
+			let table_name = drop.source.name.to_owned();
 			return_error!(table_not_found(table_name, namespace.name(), drop.source.name.text()));
 		};
 
 		Ok(PhysicalPlan::DropRelationship(nodes::drop::DropRelationshipNode {
 			namespace: namespace.id(),
 			source_table: table.id,
-			name: self.interner.intern_fragment(&drop.name),
+			name: drop.name.to_owned(),
 			if_exists: drop.if_exists,
 		}))
 	}

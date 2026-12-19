@@ -7,7 +7,7 @@ use reifydb_core::{
 	flow::operator::{LookupObject, OperatorDef},
 	internal,
 	operator_with::ChangesWith,
-	sort::SortKey,
+	sort::{SortDirection, SortKey},
 };
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
@@ -15,10 +15,26 @@ use reifydb_routine_abi::{
 use reifydb_rql::expression::json::JsonExpression;
 use reifydb_value::{
 	error::ValueError,
+	fragment::sources::WithSources,
 	value::{Value, value_type::ValueType},
 };
 use serde::Serialize;
 use serde_json::{Value as JsonValue, to_string, to_value};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct JsonSortKey {
+	column: String,
+	direction: SortDirection,
+}
+
+impl From<&SortKey> for JsonSortKey {
+	fn from(key: &SortKey) -> Self {
+		JsonSortKey {
+			column: key.column.text().to_string(),
+			direction: key.direction.clone(),
+		}
+	}
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct JsonMember {
@@ -72,7 +88,7 @@ pub enum JsonOperatorDef {
 	},
 	Append,
 	Sort {
-		by: Vec<SortKey>,
+		by: Vec<JsonSortKey>,
 	},
 	Take {
 		limit: usize,
@@ -188,7 +204,7 @@ impl From<&OperatorDef> for JsonOperatorDef {
 			OperatorDef::Sort {
 				by,
 			} => JsonOperatorDef::Sort {
-				by: by.clone(),
+				by: by.iter().map(JsonSortKey::from).collect(),
 			},
 			OperatorDef::Take {
 				limit,
@@ -284,8 +300,9 @@ impl OperatorDefToJson {
 }
 
 fn operator_json(bytes: &[u8]) -> Result<String, RoutineError> {
-	let node_type: OperatorDef = from_bytes(bytes)
-		.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?;
+	let node_type = from_bytes::<WithSources<OperatorDef>>(bytes)
+		.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?
+		.value;
 
 	let json_node_type: JsonOperatorDef = (&node_type).into();
 

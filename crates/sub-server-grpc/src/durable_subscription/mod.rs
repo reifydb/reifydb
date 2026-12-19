@@ -12,7 +12,7 @@ use reifydb_sub_subscription_durable::consumer::request::{Acknowledgement, Consu
 use reifydb_subscription::delivery::{DurableConsumerId, DurableDelivery, DurableSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,
-	fragment::Fragment,
+	fragment::{Fragment, sources::WithSources},
 	value::{
 		duration::Duration,
 		identity::IdentityId,
@@ -121,7 +121,14 @@ impl DurableSubscriptionDelivery for GrpcDurableDelivery {
 	}
 
 	fn deliver_closed(&self, consumer: DurableConsumerId, reason: Option<Diagnostic>) -> DurableDelivery {
-		let reason = match reason.as_ref().map(to_json).transpose() {
+		let reason = match reason
+			.map(|value| WithSources {
+				value,
+			})
+			.as_ref()
+			.map(to_json)
+			.transpose()
+		{
 			Ok(reason) => reason,
 			Err(error) => {
 				return DurableDelivery::EncodeFailed {

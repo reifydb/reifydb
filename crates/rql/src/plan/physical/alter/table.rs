@@ -22,7 +22,7 @@ impl<'bump> Compiler<'bump> {
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
 			let ns_fragment = if let Some(n) = alter.table.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(&ns_name)
 			} else {
 				Fragment::internal("default")
@@ -31,7 +31,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let namespace_id = if let Some(n) = alter.table.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
@@ -47,14 +47,14 @@ impl<'bump> Compiler<'bump> {
 			LogicalAlterTableAction::DropColumn {
 				column,
 			} => AlterTableAction::DropColumn {
-				column: self.interner.intern_fragment(&column),
+				column: column.to_owned(),
 			},
 			LogicalAlterTableAction::RenameColumn {
 				old_name,
 				new_name,
 			} => AlterTableAction::RenameColumn {
-				old_name: self.interner.intern_fragment(&old_name),
-				new_name: self.interner.intern_fragment(&new_name),
+				old_name: old_name.to_owned(),
+				new_name: new_name.to_owned(),
 			},
 			LogicalAlterTableAction::DropPartition {
 				values,
@@ -67,7 +67,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::AlterTable(AlterTableNode {
 			namespace: resolved_namespace,
-			table: self.interner.intern_fragment(&alter.table.name),
+			table: alter.table.name.to_owned(),
 			action,
 			_phantom: PhantomData,
 		}))

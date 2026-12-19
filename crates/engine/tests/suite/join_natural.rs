@@ -92,11 +92,11 @@ fn natural_join_without_a_common_column_is_an_error_naming_both_sides_at_the_nat
 	assert_no_shared_column(&diagnostic, "t", "s");
 	match &diagnostic.fragment {
 		Fragment::Statement {
-			text,
 			line,
 			column,
+			..
 		} => {
-			assert_eq!(&**text, "NATURAL", "{diagnostic:?}");
+			assert_eq!(diagnostic.fragment.text(), "NATURAL", "{diagnostic:?}");
 			assert_eq!((*line, *column), (StatementLine(1), StatementColumn(14)), "{diagnostic:?}");
 		}
 		other => panic!("the fragment must point at the NATURAL JOIN in the statement, got {other:?}"),

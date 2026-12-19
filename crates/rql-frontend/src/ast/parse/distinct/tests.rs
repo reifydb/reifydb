@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -10,7 +12,8 @@ use crate::{ast::parse::Ast, token::tokenize};
 fn test_distinct_empty_braces() {
 	let bump = Bump::new();
 	let source = "DISTINCT {}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -26,7 +29,8 @@ fn test_distinct_empty_braces() {
 fn test_distinct_single_column() {
 	let bump = Bump::new();
 	let source = "DISTINCT {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -43,7 +47,8 @@ fn test_distinct_single_column() {
 fn test_distinct_multiple_columns() {
 	let bump = Bump::new();
 	let source = "DISTINCT {name, age}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -61,7 +66,8 @@ fn test_distinct_multiple_columns() {
 fn test_distinct_bare_at_eof() {
 	let bump = Bump::new();
 	let source = "DISTINCT";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -77,7 +83,8 @@ fn test_distinct_bare_at_eof() {
 fn test_distinct_bare_followed_by_operator() {
 	let bump = Bump::new();
 	let source = "DISTINCT FROM users";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 
@@ -94,7 +101,8 @@ fn test_distinct_bare_followed_by_operator() {
 fn test_distinct_no_ttl_when_with_clause_absent() {
 	let bump = Bump::new();
 	let source = "DISTINCT { x }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 

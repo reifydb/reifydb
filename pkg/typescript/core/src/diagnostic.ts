@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+import {Diagnostic, DiagnosticColumn, Fragment} from './types';
+
+export interface WireRange {
+    start: number;
+    end: number;
+}
+
+export type WireFragment =
+    | 'None'
+    | {Statement: {source_id: number, range: WireRange, line: number, column: number}}
+    | {Internal: {text: string}};
+
+export interface WireDiagnosticValue {
+    code: string,
+    rql?: string;
+    message: string,
+    column?: DiagnosticColumn,
+    fragment?: WireFragment,
+    label?: string,
+    help?: string,
+    notes: Array<string>,
+    cause?: WireDiagnosticValue,
+}
+
+export interface WireDiagnostic {
+    sources: string[];
+    value: WireDiagnosticValue;
+}
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', {fatal: true});
+
+export function readDiagnostic(raw: WireDiagnostic): Diagnostic {
+    const sources = raw.sources.map(source => encoder.encode(source));
+    return readValue(raw.value, sources);
+}
+
+function readValue(value: WireDiagnosticValue, sources: Uint8Array[]): Diagnostic {
+    const {fragment, cause, ...rest} = value;
+    const diagnostic: Diagnostic = {...rest};
+    const read = readFragment(fragment, sources);
+    if (read) {
+        diagnostic.fragment = read;
+    }
+    if (cause) {
+        diagnostic.cause = readValue(cause, sources);
+    }
+    return diagnostic;
+}
+
+function readFragment(fragment: WireFragment | undefined, sources: Uint8Array[]): Fragment | undefined {
+    if (fragment === undefined || fragment === 'None') {
+        return undefined;
+    }
+    if ('Internal' in fragment) {
+        return {text: fragment.Internal.text};
+    }
+    const {source_id, range, line, column} = fragment.Statement;
+    const source = sources[source_id];
+    if (source === undefined) {
+        throw new Error(`unknown fragment source id ${source_id}`);
+    }
+    if (range.start > range.end || range.end > source.length) {
+        throw new Error(`fragment range ${range.start}..${range.end} outside its source`);
+    }
+    return {text: decoder.decode(source.subarray(range.start, range.end)), line, column};
+}

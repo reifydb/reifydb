@@ -1,21 +1,42 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{
+	convert::Infallible,
+	future::{Ready, ready},
+	sync::Arc,
+	task::{Context, Poll},
+};
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, HttpClient, WireFormat, ws::WsClient};
+use reifydb_client::{
+	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, HttpClient, WireFormat, ws::WsClient,
+};
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{
-	Value as RowValue,
-	duration::Duration,
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	error::Diagnostic,
+	fragment::{Fragment, sources::WithSources},
+	value::{
+		Value as RowValue,
+		duration::Duration,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use rustls::crypto::ring::default_provider;
-use serde_json::{Value, from_str, json};
+use serde_json::{Value, from_str, json, to_string};
 use tokio::{net::TcpListener, spawn, time::timeout};
 use tokio_tungstenite::{accept_async, tungstenite::Message};
+use tonic::{
+	Code, Status,
+	body::Body,
+	codegen::{
+		Service,
+		http::{Request as GrpcRequest, Response as GrpcResponse},
+	},
+	server::NamedService,
+	transport::{Server, server::TcpIncoming},
+};
 
 const WAIT: Duration = Duration::from_seconds_const(5);
 
@@ -231,4 +252,98 @@ fn int32_frame() -> Frame {
 		rows,
 		op: None,
 	}
+}
+
+#[derive(Clone)]
+struct StatusOnlyGrpcServer {
+	code: Code,
+	message: String,
+}
+
+impl NamedService for StatusOnlyGrpcServer {
+	const NAME: &'static str = "reifydb.v1.ReifyDB";
+}
+
+impl Service<GrpcRequest<Body>> for StatusOnlyGrpcServer {
+	type Response = GrpcResponse<Body>;
+	type Error = Infallible;
+	type Future = Ready<Result<Self::Response, Infallible>>;
+
+	fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Infallible>> {
+		Poll::Ready(Ok(()))
+	}
+
+	fn call(&mut self, _: GrpcRequest<Body>) -> Self::Future {
+		ready(Ok(Status::new(self.code, self.message.clone()).into_http()))
+	}
+}
+
+async fn grpc_server_failing_with(code: Code, message: String) -> String {
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let address = listener.local_addr().unwrap();
+	let service = StatusOnlyGrpcServer {
+		code,
+		message,
+	};
+	spawn(async move {
+		Server::builder().add_service(service).serve_with_incoming(TcpIncoming::from(listener)).await.unwrap();
+	});
+	format!("http://{address}")
+}
+
+async fn grpc_admin_error(code: Code, message: String) -> Diagnostic {
+	let url = grpc_server_failing_with(code, message).await;
+	let client = GrpcClient::connect(&url, WireFormat::Rbcf).await.unwrap();
+	match timeout(WAIT.to_std(), client.admin("from t", None)).await {
+		Ok(Err(error)) => *error.0,
+		Ok(Ok(frames)) => panic!("expected the admin call to fail, it returned {frames:?}"),
+		Err(_) => panic!("the admin call did not finish"),
+	}
+}
+
+#[tokio::test]
+async fn a_grpc_status_carrying_json_that_is_not_a_diagnostic_is_a_decode_error() {
+	// A JSON body that fails to decode must say DECODE, not hide behind a generic transport error.
+	let diagnostic = grpc_admin_error(Code::Internal, r#"{"code":"X","message":"no sources"}"#.to_string()).await;
+	assert_eq!(diagnostic.code, "DECODE", "got {diagnostic:?}");
+}
+
+#[tokio::test]
+async fn a_grpc_status_carrying_plain_text_is_a_transport_error() {
+	// Plain text was never a diagnostic, so it must not be reported as a decode failure.
+	let diagnostic = grpc_admin_error(Code::Internal, "boom".to_string()).await;
+	assert_eq!(diagnostic.code, "TRANSPORT", "got {diagnostic:?}");
+}
+
+#[tokio::test]
+async fn an_unavailable_grpc_status_is_connection_lost() {
+	// Unavailable means the link dropped; callers retry on CONNECTION_LOST and must not see TRANSPORT.
+	let diagnostic = grpc_admin_error(Code::Unavailable, "gone".to_string()).await;
+	assert_eq!(diagnostic.code, "CONNECTION_LOST", "got {diagnostic:?}");
+}
+
+#[tokio::test]
+async fn a_grpc_status_carrying_a_diagnostic_with_sources_yields_that_diagnostic_and_its_fragment_text() {
+	// The fragment is a range into the sources table, so losing the table would lose the text "t".
+	let sent = Diagnostic {
+		code: "TEST_001".to_string(),
+		rql: Some("from t".to_string()),
+		message: "unknown table".to_string(),
+		column: None,
+		fragment: Fragment::statement("t", 1, 6),
+		label: None,
+		help: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	};
+	let message = to_string(&WithSources {
+		value: sent.clone(),
+	})
+	.unwrap();
+	let diagnostic = grpc_admin_error(Code::InvalidArgument, message).await;
+	assert_eq!(diagnostic.code, "TEST_001");
+	assert_eq!(diagnostic.message, "unknown table");
+	assert_eq!(diagnostic.fragment.text(), "t");
+	assert_eq!(diagnostic, sent);
 }

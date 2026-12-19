@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -17,7 +19,8 @@ fn test_insert_with_inline_array() {
 	let source = r#"
         INSERT users [{ id: 1, name: "Alice" }]
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -39,7 +42,8 @@ fn test_insert_with_namespace() {
 	let source = r#"
         INSERT test::users [{ id: 1, name: "Bob" }]
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -59,7 +63,8 @@ fn test_insert_from_source_table() {
 	let source = r#"
         INSERT target_table FROM source_table
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -89,7 +94,8 @@ fn test_insert_variable() {
 	let source = r#"
         INSERT users $data
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -111,7 +117,8 @@ fn test_insert_missing_source_fails() {
 	let source = r#"
         INSERT users
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
@@ -123,7 +130,8 @@ fn test_insert_missing_target_fails() {
 	let source = r#"
         INSERT [{ id: 1 }]
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
@@ -139,7 +147,8 @@ fn test_insert_multiple_rows() {
           { id: 3, name: "Charlie" }
         ]
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -164,7 +173,8 @@ fn test_insert_multiple_rows() {
 fn test_insert_ordinal_single_row() {
 	let bump = Bump::new();
 	let source = r#"INSERT users [(1, "Alice")]"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -201,7 +211,8 @@ fn test_insert_ordinal_multiple_rows() {
 		  (2, "Bob", "bob@example.com", false)
 		]
 		"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -234,7 +245,8 @@ fn test_insert_ordinal_multiple_rows() {
 fn test_insert_ordinal_with_namespace() {
 	let bump = Bump::new();
 	let source = r#"INSERT test::users [(1, "Alice")]"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -259,7 +271,7 @@ fn test_insert_ordinal_with_namespace() {
 	}
 }
 
-fn parse_one_statement<'b>(bump: &'b Bump, source: &'b str) -> AstStatement<'b> {
+fn parse_one_statement<'b>(bump: &'b Bump, source: &'b Arc<str>) -> AstStatement<'b> {
 	let tokens = tokenize(bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -268,7 +280,8 @@ fn parse_one_statement<'b>(bump: &'b Bump, source: &'b str) -> AstStatement<'b> 
 
 fn parse_insert_error(source: &str) -> String {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	format!("{:?}", parser.parse().unwrap_err())
 }
@@ -276,10 +289,9 @@ fn parse_insert_error(source: &str) -> String {
 #[test]
 fn test_insert_with_parses_both_options() {
 	let bump = Bump::new();
-	let statement = parse_one_statement(
-		&bump,
-		r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k", not_before: n }"#,
-	);
+	let shared_source: Arc<str> =
+		Arc::from(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k", not_before: n }"#);
+	let statement = parse_one_statement(&bump, &shared_source);
 	let Some(Ast::Insert(insert)) = statement.nodes.first() else {
 		panic!("not insert")
 	};
@@ -292,7 +304,8 @@ fn test_insert_with_parses_both_options() {
 #[test]
 fn test_insert_with_parses_a_single_option() {
 	let bump = Bump::new();
-	let statement = parse_one_statement(&bump, r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k" }"#);
+	let shared_source: Arc<str> = Arc::from(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k" }"#);
+	let statement = parse_one_statement(&bump, &shared_source);
 	let Some(Ast::Insert(insert)) = statement.nodes.first() else {
 		panic!("not insert")
 	};
@@ -305,7 +318,8 @@ fn test_insert_with_parses_a_single_option() {
 #[test]
 fn test_insert_without_with_has_no_options() {
 	let bump = Bump::new();
-	let statement = parse_one_statement(&bump, "INSERT test::jobs [{ id: 1 }]");
+	let shared_source: Arc<str> = Arc::from("INSERT test::jobs [{ id: 1 }]");
+	let statement = parse_one_statement(&bump, &shared_source);
 	let Some(Ast::Insert(insert)) = statement.nodes.first() else {
 		panic!("not insert")
 	};
@@ -316,10 +330,9 @@ fn test_insert_without_with_has_no_options() {
 #[test]
 fn test_insert_with_precedes_returning() {
 	let bump = Bump::new();
-	let statement = parse_one_statement(
-		&bump,
-		r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k" } RETURNING { id }"#,
-	);
+	let shared_source: Arc<str> =
+		Arc::from(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k" } RETURNING { id }"#);
+	let statement = parse_one_statement(&bump, &shared_source);
 	let Some(Ast::Insert(insert)) = statement.nodes.first() else {
 		panic!("not insert")
 	};

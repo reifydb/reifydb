@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -10,7 +12,8 @@ use crate::{ast::parse::Parser, token::tokenize};
 fn test_drop_table_basic() {
 	let bump = Bump::new();
 	let source = "DROP TABLE users";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -27,7 +30,8 @@ fn test_drop_table_basic() {
 fn test_drop_table_if_exists_qualified() {
 	let bump = Bump::new();
 	let source = "DROP TABLE IF EXISTS analytics::users CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -44,7 +48,8 @@ fn test_drop_table_if_exists_qualified() {
 fn test_drop_view_basic() {
 	let bump = Bump::new();
 	let source = "DROP VIEW my_view";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -61,7 +66,8 @@ fn test_drop_view_basic() {
 fn test_drop_view_if_exists_qualified() {
 	let bump = Bump::new();
 	let source = "DROP VIEW IF EXISTS ns::my_view CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -78,7 +84,8 @@ fn test_drop_view_if_exists_qualified() {
 fn test_drop_ringbuffer_basic() {
 	let bump = Bump::new();
 	let source = "DROP RINGBUFFER my_buffer";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -95,7 +102,8 @@ fn test_drop_ringbuffer_basic() {
 fn test_drop_ringbuffer_if_exists_qualified() {
 	let bump = Bump::new();
 	let source = "DROP RINGBUFFER IF EXISTS ns::my_buffer";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -111,7 +119,8 @@ fn test_drop_ringbuffer_if_exists_qualified() {
 fn test_drop_queue_basic() {
 	let bump = Bump::new();
 	let source = "DROP QUEUE my_queue";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -128,7 +137,8 @@ fn test_drop_queue_basic() {
 fn test_drop_queue_if_exists_qualified_cascade() {
 	let bump = Bump::new();
 	let source = "DROP QUEUE IF EXISTS ns::my_queue CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -145,7 +155,8 @@ fn test_drop_queue_if_exists_qualified_cascade() {
 fn test_drop_namespace_basic() {
 	let bump = Bump::new();
 	let source = "DROP NAMESPACE analytics";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -162,7 +173,8 @@ fn test_drop_namespace_basic() {
 fn test_drop_namespace_if_exists_cascade() {
 	let bump = Bump::new();
 	let source = "DROP NAMESPACE IF EXISTS analytics CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -178,7 +190,8 @@ fn test_drop_namespace_if_exists_cascade() {
 fn test_drop_dictionary_basic() {
 	let bump = Bump::new();
 	let source = "DROP DICTIONARY my_dict";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -195,7 +208,8 @@ fn test_drop_dictionary_basic() {
 fn test_drop_dictionary_if_exists_qualified() {
 	let bump = Bump::new();
 	let source = "DROP DICTIONARY IF EXISTS ns::my_dict CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -212,7 +226,8 @@ fn test_drop_dictionary_if_exists_qualified() {
 fn test_drop_enum_basic() {
 	let bump = Bump::new();
 	let source = "DROP ENUM my_enum";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -229,7 +244,8 @@ fn test_drop_enum_basic() {
 fn test_drop_enum_if_exists_qualified() {
 	let bump = Bump::new();
 	let source = "DROP ENUM IF EXISTS ns::my_enum CASCADE";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -246,7 +262,8 @@ fn test_drop_enum_if_exists_qualified() {
 fn test_drop_durable_subscription_basic() {
 	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION alice::orders_feed";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -262,7 +279,8 @@ fn test_drop_durable_subscription_basic() {
 fn test_drop_durable_subscription_if_exists() {
 	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION IF EXISTS alice::orders_feed";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 
@@ -277,7 +295,8 @@ fn test_drop_durable_subscription_if_exists() {
 fn test_drop_durable_subscription_policy_stays_a_policy_drop() {
 	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION POLICY orders_connect";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_drop().unwrap();
 

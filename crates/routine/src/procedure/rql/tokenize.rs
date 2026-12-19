@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use bumpalo::Bump;
 use reifydb_routine_abi::{
@@ -51,8 +51,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlTokenize {
 	) -> Result<ProcedureOutput, RoutineError> {
 		let query = extract_query(ctx.params, "rql::tokenize")?;
 
+		let source: Arc<str> = Arc::from(query.as_str());
 		let bump = Bump::new();
-		let tokens = tokenize(&bump, query.as_str())?;
+		let tokens = tokenize(&bump, &source)?;
 
 		let rows = tokens
 			.iter()

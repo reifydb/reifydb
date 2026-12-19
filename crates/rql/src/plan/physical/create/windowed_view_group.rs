@@ -46,7 +46,7 @@ impl<'bump> Compiler<'bump> {
 			let as_clause = self.compile(rx, member.as_clause)?.unwrap();
 			members.push(WindowedViewGroupMember {
 				namespace: member_namespace,
-				view: self.interner.intern_fragment(&member.view.name),
+				view: member.view.name.to_owned(),
 				duration: member.duration,
 				ttl: member.ttl,
 				persistent: member.persistent,
@@ -57,7 +57,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode {
 			namespace,
-			group: self.interner.intern_fragment(&create.group.name),
+			group: create.group.name.to_owned(),
 			columns: create.columns,
 			storage_kind: create.storage_kind,
 			members,
@@ -74,7 +74,7 @@ impl<'bump> Compiler<'bump> {
 			return Ok(namespace);
 		}
 		let ns_fragment = if let Some(n) = identifier.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(ns_segments.join("::"))
 		} else {
 			Fragment::internal("default")

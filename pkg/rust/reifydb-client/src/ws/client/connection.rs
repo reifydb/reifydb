@@ -4,7 +4,10 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_value::error::{Diagnostic, ValueError};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	fragment::sources::WithSources,
+};
 use serde_json::{from_str, to_string};
 use tokio::{
 	pin, select,
@@ -169,7 +172,9 @@ impl WsClient {
 		let _ = tx.send(ClientResponse::Json(Box::new(Response {
 			id,
 			payload: ResponsePayload::Err(ErrResponse {
-				diagnostic: *error.0,
+				diagnostic: WithSources {
+					value: *error.0,
+				},
 			}),
 		})));
 	}
@@ -225,7 +230,12 @@ impl WsClient {
 				Self::route_durable_records(shared, durable_records_from_json(wire)).await
 			}
 			ServerPush::DurableSubscriptionClosed(closed) => {
-				Self::close_durable_consumer(shared, &closed.consumer_id, closed.reason).await
+				Self::close_durable_consumer(
+					shared,
+					&closed.consumer_id,
+					closed.reason.map(|carried| carried.value),
+				)
+				.await
 			}
 		}
 	}

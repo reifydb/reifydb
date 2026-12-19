@@ -8,7 +8,7 @@ use reifydb_codec::{
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	fragment::Fragment,
+	fragment::{Fragment, sources::WithSources},
 	params::Params,
 	value::{duration::Duration, temporal::parse::duration::parse_duration},
 };
@@ -70,7 +70,7 @@ struct HttpErrorResponse {
 	code: String,
 	error: String,
 	#[serde(default)]
-	diagnostic: Option<Diagnostic>,
+	diagnostic: Option<WithSources<Diagnostic>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -385,7 +385,7 @@ impl HttpClient {
 
 	fn parse_error_response(&self, body: &str) -> ValueError {
 		if let Ok(http_err) = from_str::<HttpErrorResponse>(body) {
-			let diag = http_err.diagnostic.unwrap_or_else(|| Diagnostic {
+			let diag = http_err.diagnostic.map(|carried| carried.value).unwrap_or_else(|| Diagnostic {
 				code: http_err.code,
 				message: http_err.error,
 				..Default::default()
@@ -394,7 +394,7 @@ impl HttpClient {
 		}
 
 		if let Ok(err_response) = from_str::<ErrResponse>(body) {
-			return ValueError(Box::new(err_response.diagnostic));
+			return ValueError(Box::new(err_response.diagnostic.value));
 		}
 
 		ClientError::Decode(format!("failed to parse response: {}", excerpt(body))).into()

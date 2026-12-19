@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_rql_frontend::ast::{ast::Ast, parse_str};
 
@@ -10,7 +12,8 @@ use crate::plan::logical::Compiler;
 fn an_aggregate_with_a_with_clause_after_its_by_clause_is_rejected() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } BY { slot } WITH { drop: 1m }";
-	let mut result = parse_str(&bump, source).unwrap();
+	let shared_source: Arc<str> = Arc::from(source);
+	let mut result = parse_str(&bump, &shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Aggregate(aggregate)) = result.nodes.first() else {
@@ -26,7 +29,8 @@ fn an_aggregate_with_a_with_clause_after_its_by_clause_is_rejected() {
 fn test_distinct_with_drop_duration_only_is_rejected() {
 	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { drop: 1h }";
-	let mut result = parse_str(&bump, source).unwrap();
+	let shared_source: Arc<str> = Arc::from(source);
+	let mut result = parse_str(&bump, &shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {
@@ -42,7 +46,8 @@ fn test_distinct_with_drop_duration_only_is_rejected() {
 fn test_distinct_with_drop_full_config_is_rejected() {
 	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { drop: 5m, on: updated }";
-	let mut result = parse_str(&bump, source).unwrap();
+	let shared_source: Arc<str> = Arc::from(source);
+	let mut result = parse_str(&bump, &shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {
@@ -58,7 +63,8 @@ fn test_distinct_with_drop_full_config_is_rejected() {
 fn test_distinct_with_unknown_key_errors() {
 	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { unknown: 'foo' }";
-	let mut result = parse_str(&bump, source).unwrap();
+	let shared_source: Arc<str> = Arc::from(source);
+	let mut result = parse_str(&bump, &shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {

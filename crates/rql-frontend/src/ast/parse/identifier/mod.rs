@@ -59,14 +59,12 @@ impl<'bump> Parser<'bump> {
 			|| self.token_index + 1 >= self.tokens.len()
 			|| !is_identifier_like(&self.tokens[self.token_index + 1])
 		{
-			let text = self.bump().alloc_str(first_token.fragment.text());
-			let fragment = BumpFragment::Statement {
-				text,
-				offset: 0,
-				source_end: 0,
-				line: start_line,
-				column: start_column,
-			};
+			let fragment = BumpFragment::derived(
+				self.bump(),
+				first_token.fragment.text(),
+				start_line,
+				start_column,
+			);
 			return Ok(UnqualifiedIdentifier::from_fragment(fragment));
 		}
 
@@ -91,14 +89,7 @@ impl<'bump> Parser<'bump> {
 			.into());
 		}
 
-		let text = self.bump().alloc_str(&combined);
-		let fragment = BumpFragment::Statement {
-			text,
-			offset: 0,
-			source_end: 0,
-			line: start_line,
-			column: start_column,
-		};
+		let fragment = BumpFragment::derived(self.bump(), &combined, start_line, start_column);
 
 		Ok(UnqualifiedIdentifier::from_fragment(fragment))
 	}

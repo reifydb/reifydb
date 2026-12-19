@@ -9,6 +9,7 @@ use reifydb_codec::{
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
+	fragment::sources::WithSources,
 	params::Params,
 	value::{Value, ephemeral_subscription::hydration_rows::HydrationRows},
 };
@@ -77,11 +78,14 @@ fn value_to_typed_value(value: Value) -> Result<TypedValue, ValueError> {
 }
 
 pub(crate) fn status_to_error(status: Status) -> ValueError {
-	if let Ok(diag) = serde_json_from_str::<Diagnostic>(status.message()) {
-		return ValueError(Box::new(diag));
+	match serde_json_from_str::<WithSources<Diagnostic>>(status.message()) {
+		Ok(carried) => ValueError(Box::new(carried.value)),
+		Err(e) if status.message().trim_start().starts_with('{') => {
+			ClientError::Decode(format!("failed to decode gRPC diagnostic: {}", e)).into()
+		}
+		Err(_) if matches!(status.code(), Code::Unavailable | Code::Cancelled | Code::Unknown) => {
+			ClientError::ConnectionLost.into()
+		}
+		Err(_) => ClientError::Transport(format!("gRPC {:?}: {}", status.code(), status.message())).into(),
 	}
-	if matches!(status.code(), Code::Unavailable | Code::Cancelled | Code::Unknown) {
-		return ClientError::ConnectionLost.into();
-	}
-	ClientError::Transport(format!("gRPC {:?}: {}", status.code(), status.message())).into()
 }

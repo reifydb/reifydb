@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{frame::decode::decode_frames, json::from::frames_from_envelope};
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 use serde_json::{Value, from_str};
 
 use crate::{
@@ -83,7 +83,9 @@ pub(crate) fn query_response_from_rbcf(id: String, rbcf: &[u8], meta: Option<Res
 			ClientResponse::Json(Box::new(Response {
 				id,
 				payload: ResponsePayload::Err(ErrResponse {
-					diagnostic: *error.0,
+					diagnostic: WithSources {
+						value: *error.0,
+					},
 				}),
 			}))
 		}

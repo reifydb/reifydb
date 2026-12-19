@@ -189,7 +189,7 @@ impl<'bump> Compiler<'bump> {
 		source: logical::VariableSourceNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let variable_expr = VariableExpression {
-			fragment: self.interner.intern_fragment(&source.name),
+			fragment: source.name.to_owned(),
 		};
 
 		return Ok(PhysicalPlan::Variable(VariableNode {
@@ -206,7 +206,7 @@ impl<'bump> Compiler<'bump> {
 			logical::ScalarNode::Expression(expression) => nodes::ScalarNode::Expression(expression),
 			logical::ScalarNode::Variable(source) => nodes::ScalarNode::Variable(VariableNode {
 				variable_expr: VariableExpression {
-					fragment: self.interner.intern_fragment(&source.name),
+					fragment: source.name.to_owned(),
 				},
 			}),
 		}))
@@ -223,7 +223,7 @@ impl<'bump> Compiler<'bump> {
 		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
 		return Ok(PhysicalPlan::Append(AppendPhysicalNode::Query {
-			fragment: self.interner.intern_fragment(&fragment),
+			fragment: fragment.to_owned(),
 			left: self.bump_box(left),
 			right: self.bump_box(right),
 		}));

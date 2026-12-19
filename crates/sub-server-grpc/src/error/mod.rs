@@ -5,7 +5,7 @@ use std::{error, fmt};
 
 use reifydb_codec::error::DecodeError;
 use reifydb_sub_server::{auth::AuthError, execute::ExecuteError};
-use reifydb_value::error::Diagnostic;
+use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
 use serde_json::to_string as to_json;
 use tonic::{Code, Status, metadata::MetadataValue};
 
@@ -22,12 +22,18 @@ pub(crate) fn diagnostic_status(code: Code, diagnostic_code: &str, message: Stri
 		message,
 		..Default::default()
 	};
-	let json = to_json(&diagnostic).unwrap_or_else(|_| diagnostic.message.clone());
+	let json = to_json(&WithSources {
+		value: diagnostic,
+	})
+	.expect("failed to serialize gRPC diagnostic");
 	Status::new(code, json)
 }
 
 pub(crate) fn refusal_status(refusal: Diagnostic) -> Status {
-	let json = to_json(&refusal).unwrap_or_else(|_| refusal.message.clone());
+	let json = to_json(&WithSources {
+		value: refusal,
+	})
+	.expect("failed to serialize gRPC diagnostic");
 	Status::invalid_argument(json)
 }
 
@@ -126,7 +132,10 @@ impl From<SubServerGrpcError> for Status {
 					if diag.rql.is_none() && !rql.is_empty() {
 						diag.with_rql(rql.clone());
 					}
-					let json = to_json(&diag).unwrap_or_else(|_| diagnostic.message.clone());
+					let json = to_json(&WithSources {
+						value: diag,
+					})
+					.expect("failed to serialize gRPC diagnostic");
 					Status::invalid_argument(json)
 				}
 				ExecuteError::Rejected {

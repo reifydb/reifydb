@@ -34,16 +34,14 @@ impl<'bump> Parser<'bump> {
 		if matches!(operator, AstPrefixOperator::Negate(_))
 			&& let Ast::Literal(AstLiteral::Number(literal)) = &expr
 		{
-			let text = self.bump().alloc_str(&format!("-{}", literal.0.fragment.text()));
 			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber(Token {
 				kind: TokenKind::Literal(Literal::Number),
-				fragment: BumpFragment::Statement {
-					column: operator.token().fragment.column(),
-					line: operator.token().fragment.line(),
-					offset: 0,
-					source_end: 0,
-					text,
-				},
+				fragment: BumpFragment::derived(
+					self.bump(),
+					&format!("-{}", literal.0.fragment.text()),
+					operator.token().fragment.line(),
+					operator.token().fragment.column(),
+				),
 			}))));
 		}
 

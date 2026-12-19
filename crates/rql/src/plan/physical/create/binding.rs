@@ -131,7 +131,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateBinding(CreateBindingNode {
 			namespace,
-			name: self.interner.intern_fragment(&create.name.name),
+			name: create.name.name.to_owned(),
 			procedure_id: procedure.id(),
 			protocol,
 			format,

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::wire::WireFormat;
-use reifydb_value::{error::Diagnostic, value::queue::claim_count::ClaimCount};
+use reifydb_value::{error::Diagnostic, fragment::sources::WithSources, value::queue::claim_count::ClaimCount};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
@@ -98,5 +98,5 @@ pub struct WireDurableSubscriptionRecordsPayload {
 pub struct WireDurableSubscriptionClosedPayload {
 	pub consumer_id: String,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub reason: Option<Diagnostic>,
+	pub reason: Option<WithSources<Diagnostic>>,
 }

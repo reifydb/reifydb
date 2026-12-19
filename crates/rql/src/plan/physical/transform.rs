@@ -118,11 +118,7 @@ impl<'bump> Compiler<'bump> {
 				dictionary_id: None,
 			};
 
-			resolved_columns.push(ResolvedColumn::new(
-				self.interner.intern_fragment(&col.name),
-				resolved_source,
-				column_def,
-			));
+			resolved_columns.push(ResolvedColumn::new(col.name.to_owned(), resolved_source, column_def));
 		}
 
 		return Ok(PhysicalPlan::Distinct(DistinctNode {
@@ -241,7 +237,7 @@ impl<'bump> Compiler<'bump> {
 		}
 
 		return Ok(PhysicalPlan::Apply(ApplyNode {
-			operator: self.interner.intern_fragment(&apply.operator),
+			operator: apply.operator.to_owned(),
 			params: apply.params,
 			with: apply.with,
 			input,

@@ -29,7 +29,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.series.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.series.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -38,7 +38,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let namespace_id = if let Some(n) = create.series.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
@@ -53,7 +53,7 @@ impl<'bump> Compiler<'bump> {
 			};
 			let Some(tag_ns) = self.catalog.find_namespace_by_segments(rx, &tag_ns_segments)? else {
 				let ns_fragment = if let Some(n) = tag_ident.namespace.first() {
-					let interned = self.interner.intern_fragment(n);
+					let interned = n.to_owned();
 					interned.with_text(tag_ns_segments.join("::"))
 				} else {
 					Fragment::internal(tag_ns_segments.join("::"))
@@ -73,7 +73,7 @@ impl<'bump> Compiler<'bump> {
 					kind: CatalogObjectKind::Enum,
 					namespace: tag_ns_segments.join("::"),
 					name: tag_name.to_string(),
-					fragment: self.interner.intern_fragment(&tag_ident.name),
+					fragment: tag_ident.name.to_owned(),
 				}
 				.into());
 			};
@@ -85,7 +85,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateSeries(CreateSeriesNode {
 			namespace: resolved_namespace,
-			series: self.interner.intern_fragment(&create.series.name),
+			series: create.series.name.to_owned(),
 			columns: create.columns,
 			tag,
 			key: create.key,
@@ -95,7 +95,7 @@ impl<'bump> Compiler<'bump> {
 			persistent: create.persistent,
 			time: create.time,
 			encoding: create.encoding.map(|encoding| {
-				let name = self.interner.intern_fragment(&encoding.name);
+				let name = encoding.name.to_owned();
 				let config: Vec<(String, Value)> = encoding
 					.params
 					.iter()

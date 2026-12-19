@@ -37,11 +37,7 @@ impl<'bump> Compiler<'bump> {
 
 		let table_name = alter.sequence.name.text();
 		let Some(table) = self.catalog.find_table_by_name(rx, namespace.id(), table_name)? else {
-			return_error!(table_not_found(
-				self.interner.intern_fragment(&alter.sequence.name),
-				namespace.name(),
-				table_name
-			));
+			return_error!(table_not_found(alter.sequence.name.to_owned(), namespace.name(), table_name));
 		};
 
 		let column_name = alter.column.name.text();
@@ -60,18 +56,14 @@ impl<'bump> Compiler<'bump> {
 			current_value: 1,
 			increment: 1,
 		};
-		let resolved_sequence = ResolvedSequence::new(
-			self.interner.intern_fragment(&alter.sequence.name),
-			resolved_namespace.clone(),
-			sequence_def,
-		);
+		let resolved_sequence =
+			ResolvedSequence::new(alter.sequence.name.to_owned(), resolved_namespace.clone(), sequence_def);
 
 		let table_fragment = Fragment::internal(table_name);
 		let resolved_table = ResolvedTable::new(table_fragment, resolved_namespace, table);
 
 		let resolved_source = ResolvedObject::Table(resolved_table);
-		let resolved_column =
-			ResolvedColumn::new(self.interner.intern_fragment(&alter.column.name), resolved_source, column);
+		let resolved_column = ResolvedColumn::new(alter.column.name.to_owned(), resolved_source, column);
 
 		Ok(PhysicalPlan::AlterSequence(AlterSequenceNode {
 			sequence: resolved_sequence,

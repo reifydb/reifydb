@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::common::JoinType;
 
 use crate::{
@@ -27,7 +29,8 @@ fn only_lookup<'a, 'b>(nodes: &'a [Ast<'b>]) -> &'a AstLookup<'b> {
 fn test_inner_lookup_with_forget() {
 	let bump = Bump::new();
 	let source = "inner lookup { from polaris::pool } as info using (pool, info.pool) and (pair, info.pair) with { forget: { left: 10s } }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -74,7 +77,8 @@ fn test_inner_lookup_with_forget() {
 fn test_left_lookup_with_forget() {
 	let bump = Bump::new();
 	let source = "left lookup { from polaris::price::usd } as base using (info_base_mint, base.mint) with { emit: false, forget: { left: 10s } }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -91,7 +95,8 @@ fn test_left_lookup_with_forget() {
 fn test_lookup_after_from_in_pipeline() {
 	let bump = Bump::new();
 	let source = "from test::orders inner lookup { from test::users } as u using (user_id, u.id) with { emit: false, forget: { left: 1m } }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -106,7 +111,8 @@ fn test_lookup_after_from_in_pipeline() {
 fn test_inner_join_still_parses_as_join() {
 	let bump = Bump::new();
 	let source = "inner join { from test::users } as u using (user_id, u.id)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap();
 	assert!(matches!(result[0].nodes.first(), Some(Ast::Join(_))));
@@ -116,7 +122,8 @@ fn test_inner_join_still_parses_as_join() {
 fn test_lookup_without_alias_fails() {
 	let bump = Bump::new();
 	let source = "inner lookup { from test::users } using (user_id, u.id) with { emit: false }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
 }
@@ -125,7 +132,8 @@ fn test_lookup_without_alias_fails() {
 fn test_lookup_without_using_fails() {
 	let bump = Bump::new();
 	let source = "inner lookup { from test::users } as u with { emit: false }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
 }

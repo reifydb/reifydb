@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use crate::{
 	error::{IntoDiagnostic, TypeError, ValueError},
-	fragment::{Fragment, StatementColumn, StatementLine},
+	fragment::Fragment,
 };
 
 #[test]
@@ -47,11 +45,7 @@ fn test_err_macro() {
 
 #[test]
 fn test_error_macro_with_fragment() {
-	let fragment = Fragment::Statement {
-		line: StatementLine(42),
-		column: StatementColumn(10),
-		text: Arc::from("test fragment"),
-	};
+	let fragment = Fragment::statement("test fragment", 42, 10);
 
 	let err = error!(TypeError::NanNotAllowed.into_diagnostic(), fragment.clone());
 
@@ -74,11 +68,7 @@ fn test_error_macro_with_fragment() {
 #[test]
 fn test_return_error_macro_with_fragment() {
 	fn test_fn() -> Result<(), ValueError> {
-		let fragment = Fragment::Statement {
-			line: StatementLine(100),
-			column: StatementColumn(25),
-			text: Arc::from("error location"),
-		};
+		let fragment = Fragment::statement("error location", 100, 25);
 		return_error!(TypeError::NanNotAllowed.into_diagnostic(), fragment);
 	}
 
@@ -103,11 +93,7 @@ fn test_return_error_macro_with_fragment() {
 
 #[test]
 fn test_err_macro_with_fragment() {
-	let fragment = Fragment::Statement {
-		line: StatementLine(200),
-		column: StatementColumn(50),
-		text: Arc::from("err fragment test"),
-	};
+	let fragment = Fragment::statement("err fragment test", 200, 50);
 
 	let result: Result<(), ValueError> = err!(TypeError::NanNotAllowed.into_diagnostic(), fragment);
 
@@ -131,11 +117,7 @@ fn test_err_macro_with_fragment() {
 
 #[test]
 fn test_macros_with_closure_fragment() {
-	let get_fragment = || Fragment::Statement {
-		line: StatementLine(300),
-		column: StatementColumn(75),
-		text: Arc::from("closure fragment"),
-	};
+	let get_fragment = || Fragment::statement("closure fragment", 300, 75);
 
 	let err = error!(TypeError::NanNotAllowed.into_diagnostic(), get_fragment());
 	let diagnostic = err.diagnostic();

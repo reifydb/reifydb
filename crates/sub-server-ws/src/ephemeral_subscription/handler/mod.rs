@@ -171,7 +171,7 @@ fn ephemeral_subscribe_error_to_response(request_id: &str, err: EphemeralSubscri
 
 fn hydration_close_reason(err: EphemeralSubscribeError<ExecuteError>) -> Diagnostic {
 	match ephemeral_subscribe_error_response("", err).payload {
-		ResponsePayload::Err(err) => err.diagnostic,
+		ResponsePayload::Err(err) => err.diagnostic.value,
 		other => panic!("a subscribe error must build an error reply, got {other:?}"),
 	}
 }

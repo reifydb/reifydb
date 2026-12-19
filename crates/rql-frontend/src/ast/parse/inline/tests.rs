@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -15,7 +17,8 @@ use crate::{
 fn test_empty_inline() {
 	let bump = Bump::new();
 	let source = "{}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -29,7 +32,8 @@ fn test_empty_inline() {
 fn test_single_keyed_value() {
 	let bump = Bump::new();
 	let source = "{id: 1}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -50,7 +54,8 @@ fn test_single_keyed_value() {
 fn test_keyword() {
 	let bump = Bump::new();
 	let source = "{value: 1}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -71,7 +76,8 @@ fn test_keyword() {
 fn test_text() {
 	let bump = Bump::new();
 	let source = r#"{text: 'Ada'}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -92,7 +98,8 @@ fn test_text() {
 fn test_multiple_keyed_values() {
 	let bump = Bump::new();
 	let source = r#"{id: 1, name: 'Ada'}"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -120,7 +127,8 @@ fn test_multiple_keyed_values() {
 fn test_identifier_value() {
 	let bump = Bump::new();
 	let source = "{keyed_value: someVariable}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -145,7 +153,8 @@ fn test_multiline_inline() {
             name: 'Database',
             active: true
         }"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -177,7 +186,8 @@ fn test_multiline_inline() {
 fn test_trailing_comma() {
 	let bump = Bump::new();
 	let source = "{id: 1, name: 'Test'}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -197,7 +207,8 @@ fn test_trailing_comma() {
 fn test_comptokenize_values() {
 	let bump = Bump::new();
 	let source = "{result: (1 + 2), enabled: !false}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -219,7 +230,8 @@ fn test_comptokenize_values() {
 fn test_nested_inline() {
 	let bump = Bump::new();
 	let source = "{user: {id: 1, name: 'John'}}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

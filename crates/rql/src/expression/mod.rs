@@ -24,8 +24,9 @@ use reifydb_rql_frontend::{
 use crate::convert_data_type_with_constraints;
 
 pub fn parse_expression(rql: &str) -> Result<Vec<Expression>, ValueError> {
+	let source: Arc<str> = Arc::from(rql);
 	let bump = Bump::new();
-	let statements = parse_str(&bump, rql)?;
+	let statements = parse_str(&bump, &source)?;
 	if statements.is_empty() {
 		return Ok(vec![]);
 	}

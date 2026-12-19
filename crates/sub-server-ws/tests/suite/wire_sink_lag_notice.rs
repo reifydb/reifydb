@@ -90,6 +90,6 @@ fn a_lagged_ephemeral_subscription_is_closed_with_its_diagnostic_and_no_pending_
 		&ServerPush::ephemeral_subscription_closed(ephemeral_subscription_id.to_string(), reason).to_json(),
 	)
 	.unwrap();
-	assert_eq!(wire["payload"]["reason"]["code"], json!("ESUBS_005"));
-	assert_eq!(wire["payload"]["reason"]["help"], json!(diagnostic.help));
+	assert_eq!(wire["payload"]["reason"]["value"]["code"], json!("ESUBS_005"));
+	assert_eq!(wire["payload"]["reason"]["value"]["help"], json!(diagnostic.help));
 }

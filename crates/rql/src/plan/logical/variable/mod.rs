@@ -329,20 +329,17 @@ impl<'bump> Compiler<'bump> {
 				qualified.push_str("::");
 			}
 			qualified.push_str(ast.function.name.text());
-			let qualified_text = self.bump.alloc_str(&qualified);
 			match first_ns {
 				BumpFragment::Statement {
-					offset,
 					line,
 					column,
 					..
-				} => BumpFragment::Statement {
-					text: qualified_text,
-					offset: *offset,
-					source_end: ast.function.name.source_end(),
-					line: *line,
-					column: *column,
-				},
+				}
+				| BumpFragment::Derived {
+					line,
+					column,
+					..
+				} => BumpFragment::derived(self.bump, &qualified, *line, *column),
 				_ => BumpFragment::internal(self.bump, &qualified),
 			}
 		};
@@ -370,20 +367,17 @@ impl<'bump> Compiler<'bump> {
 				qualified.push_str("::");
 			}
 			qualified.push_str(ast.function.name.text());
-			let qualified_text = self.bump.alloc_str(&qualified);
 			match first_ns {
 				BumpFragment::Statement {
-					offset,
 					line,
 					column,
 					..
-				} => BumpFragment::Statement {
-					text: qualified_text,
-					offset: *offset,
-					source_end: ast.function.name.source_end(),
-					line: *line,
-					column: *column,
-				},
+				}
+				| BumpFragment::Derived {
+					line,
+					column,
+					..
+				} => BumpFragment::derived(self.bump, &qualified, *line, *column),
 				_ => BumpFragment::internal(self.bump, &qualified),
 			}
 		};

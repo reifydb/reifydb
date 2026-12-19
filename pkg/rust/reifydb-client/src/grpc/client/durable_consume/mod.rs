@@ -6,6 +6,7 @@ use std::sync::{Arc, OnceLock};
 use reifydb_codec::frame::decode::decode_frames;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
+	fragment::sources::WithSources,
 	value::{duration::Duration, queue::claim_count::ClaimCount},
 };
 use serde_json::{Value as JsonValue, from_str};
@@ -172,11 +173,12 @@ impl DurableStreamReader {
 		let Some(reason) = closed.reason else {
 			return;
 		};
-		let reason = from_str::<Diagnostic>(&reason).unwrap_or_else(|e| {
-			let undecodable: ValueError =
-				ClientError::Decode(format!("failed to decode the close reason: {}", e)).into();
-			*undecodable.0
-		});
+		let reason =
+			from_str::<WithSources<Diagnostic>>(&reason).map(|carried| carried.value).unwrap_or_else(|e| {
+				let undecodable: ValueError =
+					ClientError::Decode(format!("failed to decode the close reason: {}", e)).into();
+				*undecodable.0
+			});
 		let _ = self.close_reason.set(reason);
 	}
 }

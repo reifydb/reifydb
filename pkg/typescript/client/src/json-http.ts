@@ -343,9 +343,12 @@ export class JsonHttpClient {
                     throw new ReifyError({
                         payload: {
                             diagnostic: {
-                                code: errBody.code,
-                                message: errBody.error || `HTTP ${response.status}: ${responseBody}`,
-                                notes: []
+                                sources: [],
+                                value: {
+                                    code: errBody.code,
+                                    message: errBody.error || `HTTP ${response.status}: ${responseBody}`,
+                                    notes: []
+                                },
                             }
                         }
                     });
@@ -376,9 +379,12 @@ function throwIfMethodNotEnabled(body: any): void {
         throw new ReifyError({
             payload: {
                 diagnostic: {
-                    code: "AUTH_METHOD_NOT_ENABLED",
-                    message: body.reason || "Authentication method is not enabled",
-                    notes: []
+                    sources: [],
+                    value: {
+                        code: "AUTH_METHOD_NOT_ENABLED",
+                        message: body.reason || "Authentication method is not enabled",
+                        notes: []
+                    },
                 }
             }
         });

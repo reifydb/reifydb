@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -17,7 +19,8 @@ fn test_basic_update_syntax() {
 	let source = r#"
         UPDATE users { name: 'alice' } FILTER {id == 1}
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -45,7 +48,8 @@ fn test_update_with_namespace() {
 	let source = r#"
         UPDATE test::users { name: 'alice' } FILTER {id == 1}
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -65,7 +69,8 @@ fn test_update_multiple_assignments() {
 	let source = r#"
         UPDATE users { name: 'alice', age: 30, active: true } FILTER {id == 1}
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -84,7 +89,8 @@ fn test_update_complex_filter() {
 	let source = r#"
         UPDATE users { status: 'inactive' } FILTER {age > 18 and active == true}
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -109,7 +115,8 @@ fn test_update_with_take() {
 	let source = r#"
         UPDATE users { x: 1 } FILTER {id > 0} TAKE 10
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -131,7 +138,8 @@ fn test_update_with_take_variable() {
 	let source = r#"
         UPDATE users { x: 1 } FILTER {id > 0} TAKE $limit
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -153,7 +161,8 @@ fn test_update_without_take() {
 	let source = r#"
         UPDATE users { x: 1 } FILTER {id > 0}
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -172,7 +181,8 @@ fn test_update_missing_filter_fails() {
 	let source = r#"
         UPDATE users { name: 'alice' }
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
@@ -184,7 +194,8 @@ fn test_update_missing_assignments_fails() {
 	let source = r#"
         UPDATE users FILTER id == 1
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
@@ -196,7 +207,8 @@ fn test_update_empty_assignments_fails() {
 	let source = r#"
         UPDATE users { } FILTER id == 1
     "#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
@@ -206,7 +218,8 @@ fn test_update_empty_assignments_fails() {
 fn test_update_with_as_alias_is_refused_at_as() {
 	let bump = Bump::new();
 	let source = "UPDATE test::t { 5 as v } FILTER { id == 1 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let error = parser.parse().unwrap_err();
 	assert_eq!(error.code, "AST_005");

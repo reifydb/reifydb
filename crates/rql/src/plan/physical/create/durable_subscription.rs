@@ -40,7 +40,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.subscription.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -58,7 +58,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateDurableSubscription(CreateDurableSubscriptionNode {
 			namespace,
-			subscription: self.interner.intern_fragment(&create.subscription.name),
+			subscription: create.subscription.name.to_owned(),
 			columns: create.columns,
 			as_clause: self.bump_box(physical_plan),
 			partition_by: create.partition_by,

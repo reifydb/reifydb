@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { readDiagnostic } from '@reifydb/core';
+import type { WireDiagnostic } from '@reifydb/core';
 import type { Executor, ExecutionResult, Diagnostic } from '../types';
 
 export interface WasmDB {
@@ -35,9 +37,10 @@ export class WasmExecutor implements Executor {
       const executionTime = Math.round(performance.now() - startTime);
       let diagnostic: Diagnostic | undefined;
       const nested = error && typeof error === 'object' ? (error as { diagnostic?: unknown }).diagnostic : undefined;
-      const source = nested && typeof nested === 'object' ? nested : error;
-      if (source && typeof source === 'object' && 'code' in source) {
-        const e = source as Record<string, unknown>;
+      if (nested && typeof nested === 'object') {
+        diagnostic = readDiagnostic(nested as WireDiagnostic);
+      } else if (error && typeof error === 'object' && 'code' in error) {
+        const e = error as Record<string, unknown>;
         diagnostic = {
           code: String(e.code),
           message: String(e.message ?? ''),

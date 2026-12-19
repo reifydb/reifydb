@@ -22,7 +22,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.name.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -39,7 +39,7 @@ impl<'bump> Compiler<'bump> {
 		let target_ns_segments: Vec<&str> = create.target.namespace.iter().map(|n| n.text()).collect();
 		let Some(target_namespace) = self.catalog.find_namespace_by_segments(rx, &target_ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.target.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(target_ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -57,18 +57,18 @@ impl<'bump> Compiler<'bump> {
 			.config
 			.iter()
 			.map(|pair| ConfigPair {
-				key: self.interner.intern_fragment(&pair.key),
+				key: pair.key.to_owned(),
 				value: Fragment::internal(pair.value.value().to_string()),
 			})
 			.collect();
 
 		Ok(PhysicalPlan::CreateSource(CreateSourceNode {
 			namespace,
-			name: self.interner.intern_fragment(&create.name.name),
-			connector: self.interner.intern_fragment(&create.connector),
+			name: create.name.name.to_owned(),
+			connector: create.connector.to_owned(),
 			config,
 			target_namespace,
-			target_name: self.interner.intern_fragment(&create.target.name),
+			target_name: create.target.name.to_owned(),
 		}))
 	}
 }

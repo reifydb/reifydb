@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -21,7 +23,8 @@ fn test_create_sink_basic() {
 			table: "exported_orders"
 		}
 	}"#;
-	let tokens = tokenize(&bump, input).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(input);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, input, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -55,7 +58,8 @@ fn test_create_sink_no_namespace() {
 			topic: "exported-events"
 		}
 	}"#;
-	let tokens = tokenize(&bump, input).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(input);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, input, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);

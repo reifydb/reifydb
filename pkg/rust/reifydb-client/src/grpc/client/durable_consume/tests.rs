@@ -3,9 +3,12 @@
 
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::sources::WithSources,
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 use serde_json::to_string;
 
@@ -71,7 +74,10 @@ fn a_close_reason_is_kept_and_a_close_without_one_keeps_none() {
 		message: "dropped".to_string(),
 		..Default::default()
 	};
-	with_reason.close(closed(Some(&to_string(&sent).unwrap())));
+	with_reason.close(closed(Some(&to_string(&WithSources {
+		value: sent.clone(),
+	})
+	.unwrap())));
 	assert_eq!(kept.get(), Some(&sent));
 
 	let (without_reason, kept) = reader();

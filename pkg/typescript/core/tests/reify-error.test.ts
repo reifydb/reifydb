@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {ReifyError} from '../src';
 
-const diagnostic = {code: 'QUERY_TIMEOUT', message: 'Query execution timed out', notes: []};
+const diagnostic = {sources: [], value: {code: 'QUERY_TIMEOUT', message: 'Query execution timed out', notes: []}};
 
 describe('ReifyError index', () => {
     it('carries the index of the subscribe item that failed', () => {

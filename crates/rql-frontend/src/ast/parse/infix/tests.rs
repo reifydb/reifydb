@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Deref;
+use std::{ops::Deref, sync::Arc};
 
 use bumpalo::Bump;
 
@@ -21,7 +21,8 @@ use crate::{
 fn test_as_alias_is_refused_at_as() {
 	let bump = Bump::new();
 	let source = "1 as one";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let error = parse(&bump, source, tokens).unwrap_err();
 	assert_eq!(error.code, "AST_006");
 	assert_eq!(error.fragment.text(), "as");
@@ -32,7 +33,8 @@ fn test_as_alias_is_refused_at_as() {
 fn test_add() {
 	let bump = Bump::new();
 	let source = "1 + 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -63,7 +65,8 @@ fn test_add() {
 fn test_cast_infix() {
 	let bump = Bump::new();
 	let source = "cast(-1, int8) < cast(1, int128)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -86,7 +89,8 @@ fn test_cast_infix() {
 fn test_subtract() {
 	let bump = Bump::new();
 	let source = "1 - 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -117,7 +121,8 @@ fn test_subtract() {
 fn test_subtract_negative() {
 	let bump = Bump::new();
 	let source = "-1 -2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -148,7 +153,8 @@ fn test_subtract_negative() {
 fn test_multiply() {
 	let bump = Bump::new();
 	let source = "1 * 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -179,7 +185,8 @@ fn test_multiply() {
 fn test_divide() {
 	let bump = Bump::new();
 	let source = "1 / 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -210,7 +217,8 @@ fn test_divide() {
 fn test_remainder() {
 	let bump = Bump::new();
 	let source = "1 % 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -241,7 +249,8 @@ fn test_remainder() {
 fn test_greater_than() {
 	let bump = Bump::new();
 	let source = "1 > 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -272,7 +281,8 @@ fn test_greater_than() {
 fn test_greater_than_or_equal() {
 	let bump = Bump::new();
 	let source = "1 >= 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -303,7 +313,8 @@ fn test_greater_than_or_equal() {
 fn test_less_than() {
 	let bump = Bump::new();
 	let source = "1 < 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -334,7 +345,8 @@ fn test_less_than() {
 fn test_less_than_or_equal() {
 	let bump = Bump::new();
 	let source = "1 <= 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -365,7 +377,8 @@ fn test_less_than_or_equal() {
 fn test_equal() {
 	let bump = Bump::new();
 	let source = "1 == 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -396,7 +409,8 @@ fn test_equal() {
 fn test_not_equal() {
 	let bump = Bump::new();
 	let source = "1 != 2";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

@@ -128,7 +128,9 @@ async fn a_close_carries_its_reason_and_ends_the_stream() {
 	match next_event(&mut rx) {
 		Event::DurableSubscriptionClosed(event) => {
 			assert_eq!(event.consumer_id, "d-1");
-			let sent: Diagnostic = from_str(&event.reason.expect("a reason")).expect("reason must be JSON");
+			let sent: Diagnostic = from_str::<WithSources<Diagnostic>>(&event.reason.expect("a reason"))
+				.expect("reason must be JSON")
+				.value;
 			assert_eq!((sent.code.as_str(), sent.message.as_str()), ("DSUBS_005", "dropped"));
 		}
 		other => panic!("expected closed, got {other:?}"),

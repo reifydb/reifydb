@@ -28,12 +28,12 @@ impl<'bump> Compiler<'bump> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
 			attributes.push(nodes::security::IdentityAttributeAssignment {
-				name: self.interner.intern_fragment(&entry.key),
+				name: entry.key.to_owned(),
 				value: ExpressionCompiler::compile(entry.value)?,
 			});
 		}
 		return Ok(PhysicalPlan::CreateIdentity(nodes::security::CreateIdentityNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			kind: node.kind,
 			attributes,
 		}));
@@ -47,12 +47,12 @@ impl<'bump> Compiler<'bump> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
 			attributes.push(nodes::security::IdentityAttributeAssignment {
-				name: self.interner.intern_fragment(&entry.key),
+				name: entry.key.to_owned(),
 				value: ExpressionCompiler::compile(entry.value)?,
 			});
 		}
 		return Ok(PhysicalPlan::AlterIdentity(nodes::security::AlterIdentityNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			attributes,
 		}));
 	}
@@ -66,13 +66,13 @@ impl<'bump> Compiler<'bump> {
 		if constraint.is_optional() {
 			return Err(CatalogError::IdentityAttributeOptional {
 				name: node.name.text().to_string(),
-				fragment: self.interner.intern_fragment(&node.name),
+				fragment: node.name.to_owned(),
 			}
 			.into());
 		}
 		let value_type = constraint.get_type();
 		return Ok(PhysicalPlan::CreateIdentityAttribute(nodes::security::CreateIdentityAttributeNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			value_type,
 		}));
 	}
@@ -83,8 +83,8 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::GrantNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::Grant(nodes::security::GrantNode {
-			role: self.interner.intern_fragment(&node.role),
-			user: self.interner.intern_fragment(&node.user),
+			role: node.role.to_owned(),
+			user: node.user.to_owned(),
 		}));
 	}
 
@@ -94,8 +94,8 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::RevokeNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::Revoke(nodes::security::RevokeNode {
-			role: self.interner.intern_fragment(&node.role),
-			user: self.interner.intern_fragment(&node.user),
+			role: node.role.to_owned(),
+			user: node.user.to_owned(),
 		}));
 	}
 
@@ -105,7 +105,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::DropIdentityNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropIdentity(nodes::security::DropIdentityNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			kind: node.kind,
 			if_exists: node.if_exists,
 		}));
@@ -117,7 +117,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::DropIdentityAttributeNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropIdentityAttribute(nodes::security::DropIdentityAttributeNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			if_exists: node.if_exists,
 		}));
 	}
@@ -128,7 +128,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::DropRoleNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropRole(nodes::security::DropRoleNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			if_exists: node.if_exists,
 		}));
 	}
@@ -150,7 +150,7 @@ impl<'bump> Compiler<'bump> {
 			}
 		}
 		return Ok(PhysicalPlan::CreateAuthentication(nodes::security::CreateAuthenticationNode {
-			user: self.interner.intern_fragment(&node.user),
+			user: node.user.to_owned(),
 			method: Fragment::internal(&method_str),
 			config,
 		}));
@@ -162,8 +162,8 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::DropAuthenticationNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropAuthentication(nodes::security::DropAuthenticationNode {
-			user: self.interner.intern_fragment(&node.user),
-			method: self.interner.intern_fragment(&node.method),
+			user: node.user.to_owned(),
+			method: node.method.to_owned(),
 			if_exists: node.if_exists,
 		}));
 	}
@@ -174,7 +174,7 @@ impl<'bump> Compiler<'bump> {
 		rx: &mut Transaction<'_>,
 		node: logical::security::CreatePolicyNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let name = node.name.map(|n| self.interner.intern_fragment(&n));
+		let name = node.name.map(|n| n.to_owned());
 		let target_type = node.target_type.as_str().to_string();
 		let (scope_namespace, scope_object) = match &node.scope {
 			AstPolicyScope::Specific(segments) => {
@@ -183,15 +183,13 @@ impl<'bump> Compiler<'bump> {
 					let full_path = seg_strs.join("::");
 					let parent_segs = &seg_strs[..seg_strs.len() - 1];
 					let parent_path = parent_segs.join("::");
-					let ns_fragment = self.interner.intern_fragment(&segments[0]);
+					let ns_fragment = segments[0].to_owned();
 					if self.catalog.find_namespace_by_segments(rx, &seg_strs)?.is_some() {
 						(Some(ns_fragment.with_text(&full_path)), None)
 					} else if self.catalog.find_namespace_by_segments(rx, parent_segs)?.is_some() {
 						(
 							Some(ns_fragment.with_text(&parent_path)),
-							Some(self
-								.interner
-								.intern_fragment(&segments[segments.len() - 1])),
+							Some(segments[segments.len() - 1].to_owned()),
 						)
 					} else {
 						return_error!(namespace_not_found(
@@ -200,12 +198,12 @@ impl<'bump> Compiler<'bump> {
 						));
 					}
 				} else if segments.len() == 1 {
-					(Some(self.interner.intern_fragment(&segments[0])), None)
+					(Some(segments[0].to_owned()), None)
 				} else {
 					(None, None)
 				}
 			}
-			AstPolicyScope::NamespaceWide(ns) => (Some(self.interner.intern_fragment(ns)), None),
+			AstPolicyScope::NamespaceWide(ns) => (Some(ns.to_owned()), None),
 			AstPolicyScope::Global => (None, None),
 		};
 		let operations = node
@@ -233,7 +231,7 @@ impl<'bump> Compiler<'bump> {
 		let enable = node.action == AstAlterPolicyAction::Enable;
 		return Ok(PhysicalPlan::AlterPolicy(nodes::security::AlterPolicyNode {
 			target_type: node.target_type.as_str().to_string(),
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			enable,
 		}));
 	}
@@ -245,7 +243,7 @@ impl<'bump> Compiler<'bump> {
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropPolicy(nodes::security::DropPolicyNode {
 			target_type: node.target_type.as_str().to_string(),
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			if_exists: node.if_exists,
 		}));
 	}
@@ -256,7 +254,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::CreateAuthenticationMethodNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::CreateAuthenticationMethod(nodes::security::CreateAuthenticationMethodNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			ttl: node.ttl,
 			promote_guest: node.promote_guest,
 			properties: node.properties,
@@ -269,7 +267,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::AlterAuthenticationMethodNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::AlterAuthenticationMethod(nodes::security::AlterAuthenticationMethodNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			ttl: node.ttl,
 			promote_guest: node.promote_guest,
 			properties: node.properties,
@@ -282,7 +280,7 @@ impl<'bump> Compiler<'bump> {
 		node: logical::security::DropAuthenticationMethodNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::DropAuthenticationMethod(nodes::security::DropAuthenticationMethodNode {
-			name: self.interner.intern_fragment(&node.name),
+			name: node.name.to_owned(),
 			if_exists: node.if_exists,
 		}));
 	}

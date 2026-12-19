@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -16,7 +18,8 @@ use crate::{
 fn test_closure_simple() {
 	let bump = Bump::new();
 	let source = "let $double = ($x) { $x * 2 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -35,7 +38,8 @@ fn test_closure_simple() {
 fn test_closure_multi_param() {
 	let bump = Bump::new();
 	let source = "let $add = ($a, $b) { $a + $b }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -61,7 +65,8 @@ fn test_closure_multi_param() {
 fn test_closure_empty_params() {
 	let bump = Bump::new();
 	let source = "let $greet = () { 42 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

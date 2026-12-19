@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -12,7 +14,8 @@ use crate::{
 fn test_namespaced_call() {
 	let bump = Bump::new();
 	let source = "CALL ns::greet()";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 	let Some(Ast::Call(call)) = result[0].nodes.first() else {
@@ -27,7 +30,8 @@ fn test_namespaced_call() {
 fn test_simple_call() {
 	let bump = Bump::new();
 	let source = "CALL greet()";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 	let Some(Ast::Call(call)) = result[0].nodes.first() else {
@@ -41,7 +45,8 @@ fn test_simple_call() {
 fn test_simple_function_call() {
 	let bump = Bump::new();
 	let source = "func()";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -57,7 +62,8 @@ fn test_simple_function_call() {
 fn test_function_call_with_args() {
 	let bump = Bump::new();
 	let source = "func('arg')";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -73,7 +79,8 @@ fn test_function_call_with_args() {
 fn test_namespaced_function_call() {
 	let bump = Bump::new();
 	let source = "blob::hex('deadbeef')";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -90,7 +97,8 @@ fn test_namespaced_function_call() {
 fn test_deeply_nested_function_call() {
 	let bump = Bump::new();
 	let source = "ext::crypto::hash::sha256('data')";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -109,7 +117,8 @@ fn test_deeply_nested_function_call() {
 fn test_identifier_without_parens_not_function_call() {
 	let bump = Bump::new();
 	let source = "identifier";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -120,7 +129,8 @@ fn test_identifier_without_parens_not_function_call() {
 fn test_namespaced_function_call_with_keyword_name() {
 	let bump = Bump::new();
 	let source = "clock::set(1000)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -136,7 +146,8 @@ fn test_namespaced_function_call_with_keyword_name() {
 fn test_namespace_access_without_parens_not_function_call() {
 	let bump = Bump::new();
 	let source = "namespace::identifier";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

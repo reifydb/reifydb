@@ -134,6 +134,7 @@ impl<'bump> Parser<'bump> {
 			let start = open.fragment.offset();
 			let end = close.fragment.source_end();
 			let fragment = BumpFragment::Statement {
+				source: self.shared.expect("a parsed token carries the query source"),
 				text: &self.source[start..end],
 				offset: start,
 				source_end: end,

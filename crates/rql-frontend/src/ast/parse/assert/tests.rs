@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -12,7 +14,8 @@ use crate::{
 fn test_assert_simple() {
 	let bump = Bump::new();
 	let source = "ASSERT { 1 + 1 == 2 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -30,7 +33,8 @@ fn test_assert_simple() {
 fn test_assert_with_message() {
 	let bump = Bump::new();
 	let source = r#"ASSERT { x > 0 } "must be positive""#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -45,7 +49,8 @@ fn test_assert_with_message() {
 fn test_assert_in_pipeline() {
 	let bump = Bump::new();
 	let source = "FROM users | ASSERT { count(*) > 0 } | MAP { name }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -60,7 +65,8 @@ fn test_assert_in_pipeline() {
 fn test_assert_multi_statement() {
 	let bump = Bump::new();
 	let source = "ASSERT { LET $x = 5; $x > 3 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -79,7 +85,8 @@ fn test_assert_multi_statement() {
 fn test_assert_error() {
 	let bump = Bump::new();
 	let source = "ASSERT ERROR { INSERT test::nonexistent [{ id: 1 }] }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -95,7 +102,8 @@ fn test_assert_error() {
 fn test_assert_error_with_message() {
 	let bump = Bump::new();
 	let source = r#"ASSERT ERROR { INSERT test::nonexistent [{ id: 1 }] } "should fail""#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

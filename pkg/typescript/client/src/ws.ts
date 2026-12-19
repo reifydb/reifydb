@@ -4,7 +4,8 @@ import {
     columnsToRows,
     framesFromWire,
     transformFrames,
-    checkFrames
+    checkFrames,
+    readDiagnostic
 } from "@reifydb/core";
 import type {
     ShapeNode,
@@ -92,9 +93,12 @@ const CONNECTION_LOST: ErrorResponse = {
     type: "Err",
     payload: {
         diagnostic: {
-            code: "CONNECTION_LOST",
-            message: "Connection lost",
-            notes: []
+            sources: [],
+            value: {
+                code: "CONNECTION_LOST",
+                message: "Connection lost",
+                notes: []
+            },
         }
     }
 };
@@ -538,9 +542,12 @@ export class WsClient {
             throw new ReifyError({
                 payload: {
                     diagnostic: {
-                        code: "CONNECTION_LOST",
-                        message: "Connection lost",
-                        notes: []
+                        sources: [],
+                        value: {
+                            code: "CONNECTION_LOST",
+                            message: "Connection lost",
+                            notes: []
+                        },
                     }
                 }
             });
@@ -987,7 +994,7 @@ export class WsClient {
         if (!state) return;
         this.unregister(state.ephemeralSubscriptionId);
         try {
-            state.callbacks.onClosed?.(msg.payload.reason);
+            state.callbacks.onClosed?.(msg.payload.reason && readDiagnostic(msg.payload.reason));
         } catch (error) {
             reportEphemeralSubscriptionError(state, error);
         }
@@ -1069,7 +1076,7 @@ export class WsClient {
             id: id!,
             type: "Err",
             payload: {
-                diagnostic: { code: "RBCF_DECODE", message, notes: [] }
+                diagnostic: { sources: [], value: { code: "RBCF_DECODE", message, notes: [] } }
             }
         } as ErrorResponse);
     }
@@ -1102,7 +1109,7 @@ export class WsClient {
                 id,
                 type: "Err",
                 payload: {
-                    diagnostic: { code: "RBCF_DECODE", message: msg, notes: [] }
+                    diagnostic: { sources: [], value: { code: "RBCF_DECODE", message: msg, notes: [] } }
                 }
             } as ErrorResponse);
             return;

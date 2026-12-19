@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 
 use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
 
@@ -14,9 +14,15 @@ pub enum BumpFragment<'bump> {
 	#[default]
 	None,
 	Statement {
+		source: &'bump Arc<str>,
 		text: &'bump str,
 		offset: usize,
 		source_end: usize,
+		line: StatementLine,
+		column: StatementColumn,
+	},
+	Derived {
+		text: &'bump str,
 		line: StatementLine,
 		column: StatementColumn,
 	},
@@ -29,6 +35,24 @@ impl<'bump> BumpFragment<'bump> {
 	pub fn internal(bump: &'bump Bump, text: &str) -> Self {
 		BumpFragment::Internal {
 			text: bump.alloc_str(text),
+		}
+	}
+
+	pub fn derived(bump: &'bump Bump, text: &str, line: StatementLine, column: StatementColumn) -> Self {
+		BumpFragment::Derived {
+			text: bump.alloc_str(text),
+			line,
+			column,
+		}
+	}
+
+	pub fn source(&self) -> Option<&'bump Arc<str>> {
+		match self {
+			BumpFragment::Statement {
+				source,
+				..
+			} => Some(source),
+			_ => None,
 		}
 	}
 
@@ -58,6 +82,10 @@ impl<'bump> BumpFragment<'bump> {
 			BumpFragment::Statement {
 				text,
 				..
+			}
+			| BumpFragment::Derived {
+				text,
+				..
 			} => text,
 			BumpFragment::Internal {
 				text,
@@ -70,6 +98,10 @@ impl<'bump> BumpFragment<'bump> {
 			BumpFragment::Statement {
 				line,
 				..
+			}
+			| BumpFragment::Derived {
+				line,
+				..
 			} => *line,
 			_ => StatementLine(1),
 		}
@@ -78,6 +110,10 @@ impl<'bump> BumpFragment<'bump> {
 	pub fn column(&self) -> StatementColumn {
 		match self {
 			BumpFragment::Statement {
+				column,
+				..
+			}
+			| BumpFragment::Derived {
 				column,
 				..
 			} => *column,
@@ -89,21 +125,53 @@ impl<'bump> BumpFragment<'bump> {
 		match self {
 			BumpFragment::None => Fragment::None,
 			BumpFragment::Statement {
+				source,
 				text,
-				offset: _,
-				source_end: _,
 				line,
 				column,
-			} => Fragment::Statement {
-				text: Arc::from(*text),
-				line: *line,
-				column: *column,
-			},
+				..
+			} => {
+				let start = (text.as_ptr() as usize)
+					.checked_sub(source.as_ptr() as usize)
+					.filter(|start| start + text.len() <= source.len())
+					.expect("a statement fragment's text lies inside its source");
+				Fragment::Statement {
+					source: Arc::clone(source),
+					range: start as u32..(start + text.len()) as u32,
+					line: *line,
+					column: *column,
+				}
+			}
+			BumpFragment::Derived {
+				text,
+				line,
+				column,
+			} => Fragment::statement(text, line.0, column.0),
 			BumpFragment::Internal {
 				text,
 			} => Fragment::Internal {
 				text: Arc::from(*text),
 			},
 		}
+	}
+}
+
+pub struct Sources {
+	list: RefCell<Vec<Box<Arc<str>>>>,
+}
+
+impl Sources {
+	pub fn new() -> Self {
+		Sources {
+			list: RefCell::new(Vec::new()),
+		}
+	}
+
+	pub fn add(&self, text: &str) -> &Arc<str> {
+		let boxed = Box::new(Arc::<str>::from(text));
+		let pointer: *const Arc<str> = &*boxed;
+		self.list.borrow_mut().push(boxed);
+		// SAFETY: boxes are never removed before `self` drops, so the heap address outlives the borrow.
+		unsafe { &*pointer }
 	}
 }

@@ -25,7 +25,8 @@ fn a_deferred_view_applying_an_unknown_operator_is_rejected_at_create_and_leaves
 	let diagnostic = err.diagnostic();
 	assert!(diagnostic.message.contains("no_such_op"), "the error must name the unknown operator: {diagnostic:?}");
 	assert!(
-		matches!(&diagnostic.fragment, Fragment::Statement { text, .. } if &**text == "no_such_op"),
+		matches!(&diagnostic.fragment, Fragment::Statement { .. })
+			&& diagnostic.fragment.text() == "no_such_op",
 		"the fragment must be the operator name in the statement: {diagnostic:?}"
 	);
 	assert_eq!(

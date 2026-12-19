@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{fmt::Display, sync::Arc};
+use std::fmt::Display;
 
 use reifydb_value::{
 	error::{TypeError, ValueError},
@@ -36,11 +36,7 @@ pub(crate) fn value_to_bool(value: &Value, lazy_fragment: &impl LazyFragment) ->
 
 fn invalid_number_boolean(value: impl Display, lazy_fragment: &impl LazyFragment) -> ValueError {
 	let base_fragment = lazy_fragment.fragment();
-	let error_fragment = Fragment::Statement {
-		text: Arc::from(value.to_string()),
-		line: base_fragment.line(),
-		column: base_fragment.column(),
-	};
+	let error_fragment = Fragment::statement(value.to_string(), *base_fragment.line(), *base_fragment.column());
 	TypeError::InvalidNumberBoolean {
 		fragment: error_fragment,
 	}

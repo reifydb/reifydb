@@ -86,7 +86,7 @@ impl WsClient {
 			}
 			ResponsePayload::Err(err) => {
 				self.unregister(&cids, &req_id).await;
-				Err(ValueError(Box::new(err.diagnostic)))
+				Err(ValueError(Box::new(err.diagnostic.value)))
 			}
 			_ => {
 				self.unregister(&cids, &req_id).await;
@@ -130,7 +130,7 @@ impl WsClient {
 		let response = self.send_request_json(request).await?;
 		match response.payload {
 			ResponsePayload::EphemeralSubscriptionUnsubscribed(_) => Ok(()),
-			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic))),
+			ResponsePayload::Err(err) => Err(ValueError(Box::new(err.diagnostic.value))),
 			_ => Err(ClientError::UnexpectedResponse(
 				"unexpected response type for unsubscribe".to_string(),
 			)

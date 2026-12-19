@@ -393,7 +393,7 @@ pub struct AdminResponse {
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
-use reifydb_value::error::Diagnostic;
+use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
@@ -409,7 +409,7 @@ pub struct AuthResponse {
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ErrResponse {
-	pub diagnostic: Diagnostic,
+	pub diagnostic: WithSources<Diagnostic>,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]

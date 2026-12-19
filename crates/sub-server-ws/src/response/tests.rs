@@ -83,10 +83,10 @@ fn an_ephemeral_subscription_closed_push_carries_its_reason() {
 
 	assert_eq!(sent["type"], json!("EphemeralSubscriptionClosed"));
 	assert_eq!(sent["payload"]["ephemeral_subscription_id"], json!("7"));
-	assert_eq!(sent["payload"]["reason"]["code"], json!("ESUBS_005"));
-	assert_eq!(sent["payload"]["reason"]["message"], json!("subscription 7 overran"));
-	assert_eq!(sent["payload"]["reason"]["label"], json!("too slow"));
-	assert_eq!(sent["payload"]["reason"]["help"], json!("resubscribe"));
+	assert_eq!(sent["payload"]["reason"]["value"]["code"], json!("ESUBS_005"));
+	assert_eq!(sent["payload"]["reason"]["value"]["message"], json!("subscription 7 overran"));
+	assert_eq!(sent["payload"]["reason"]["value"]["label"], json!("too slow"));
+	assert_eq!(sent["payload"]["reason"]["value"]["help"], json!("resubscribe"));
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn a_durable_closed_push_carries_its_reason() {
 
 	assert_eq!(push["type"], "DurableSubscriptionClosed");
 	assert_eq!(push["payload"]["consumer_id"], "d-1");
-	assert_eq!(push["payload"]["reason"]["code"], "DSUBS_005");
+	assert_eq!(push["payload"]["reason"]["value"]["code"], "DSUBS_005");
 	assert!(push.get("id").is_none(), "{push}");
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -9,15 +11,18 @@ use crate::token::tokenize;
 #[test]
 fn test_variable_basic() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "$name").unwrap();
+	let shared_source: Arc<str> = Arc::from("$name");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$name");
 
-	let tokens = tokenize(&bump, "$user_id").unwrap();
+	let shared_source: Arc<str> = Arc::from("$user_id");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$user_id");
 
-	let tokens = tokenize(&bump, "$_private").unwrap();
+	let shared_source: Arc<str> = Arc::from("$_private");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$_private");
 }
@@ -25,11 +30,13 @@ fn test_variable_basic() {
 #[test]
 fn test_variable_with_numbers() {
 	let bump = Bump::new();
-	let tokens = tokenize(&bump, "$var123").unwrap();
+	let shared_source: Arc<str> = Arc::from("$var123");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$var123");
 
-	let tokens = tokenize(&bump, "$test_2").unwrap();
+	let shared_source: Arc<str> = Arc::from("$test_2");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$test_2");
 }
@@ -38,11 +45,13 @@ fn test_variable_with_numbers() {
 fn test_numeric_variables() {
 	let bump = Bump::new();
 
-	let tokens = tokenize(&bump, "$1").unwrap();
+	let shared_source: Arc<str> = Arc::from("$1");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$1");
 
-	let tokens = tokenize(&bump, "$42").unwrap();
+	let shared_source: Arc<str> = Arc::from("$42");
+	let tokens = tokenize(&bump, &shared_source).unwrap();
 	assert_eq!(tokens[0].kind, TokenKind::Variable);
 	assert_eq!(tokens[0].fragment.text(), "$42");
 }

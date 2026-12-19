@@ -62,11 +62,10 @@ impl DefaultRenderer {
 		if let Fragment::Statement {
 			line,
 			column,
-			text,
 			..
 		} = &diagnostic.fragment
 		{
-			let fragment = text;
+			let fragment = diagnostic.fragment.text();
 			let line = line.0;
 			let col = column.0;
 			let rql = diagnostic.rql.as_deref().unwrap_or("");
@@ -172,11 +171,10 @@ impl DefaultRenderer {
 		if let Fragment::Statement {
 			line,
 			column,
-			text,
 			..
 		} = &diagnostic.fragment
 		{
-			let fragment = text;
+			let fragment = diagnostic.fragment.text();
 			let line = line.0;
 			let col = column.0;
 			let rql = diagnostic.rql.as_deref().unwrap_or("");

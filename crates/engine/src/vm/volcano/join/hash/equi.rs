@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_core::{
 	expression::{
 		Expression, binary::AndExpression, constant::AccessObjectExpression, reference::ColumnExpression,
@@ -121,9 +119,9 @@ fn access_fragment(acc: &AccessObjectExpression) -> Fragment {
 		} => name,
 		ColumnObject::Alias(alias) => alias,
 	};
-	Fragment::Statement {
-		column: acc.column.name.column(),
-		line: acc.column.name.line(),
-		text: Arc::from(format!("{}.{}", source.text(), acc.column.name.text())),
-	}
+	Fragment::statement(
+		format!("{}.{}", source.text(), acc.column.name.text()),
+		*acc.column.name.line(),
+		*acc.column.name.column(),
+	)
 }

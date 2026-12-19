@@ -90,7 +90,7 @@ export class ScriptedSocket {
 
     failAuth(code: string): void {
         const request = this.requests('Auth').pop();
-        this.receive({id: request.id, type: 'Err', payload: {diagnostic: {code, message: 'InvalidToken', notes: []}}});
+        this.receive({id: request.id, type: 'Err', payload: {diagnostic: {sources: [], value: {code, message: 'InvalidToken', notes: []}}}});
     }
 
     unsubscribed(): string[][] {

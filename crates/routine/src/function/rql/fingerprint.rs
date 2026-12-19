@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
@@ -42,12 +44,14 @@ impl<'a> Routine<FunctionContext<'a>> for RqlFingerprint {
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match &args[0] {
 			Value::Utf8(query) => {
+				let source: Arc<str> = Arc::from(query.as_str());
 				let bump = Bump::new();
-				let stmts =
-					parse_str(&bump, query).map_err(|e| RoutineError::FunctionExecutionFailed {
+				let stmts = parse_str(&bump, &source).map_err(|e| {
+					RoutineError::FunctionExecutionFailed {
 						function: ctx.fragment.clone(),
 						reason: format!("{e}"),
-					})?;
+					}
+				})?;
 				let fps: Vec<_> = stmts.iter().map(|s| fingerprint_statement(s)).collect();
 				Ok(Value::Utf8(fingerprint_request(&fps).to_hex()))
 			}

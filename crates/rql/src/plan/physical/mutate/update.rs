@@ -46,7 +46,7 @@ impl<'bump> Compiler<'bump> {
 			let fragment = table_id
 				.namespace
 				.first()
-				.map(|n| self.interner.intern_fragment(n))
+				.map(|n| n.to_owned())
 				.unwrap_or_else(|| Fragment::internal(&ns_name));
 			return_error!(namespace_not_found(fragment, &ns_name));
 		};
@@ -55,17 +55,13 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		let namespace_id = if let Some(n) = table_id.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
 		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
-		let target = ResolvedTable::new(
-			self.interner.intern_fragment(&table_id.name),
-			resolved_namespace,
-			table_def,
-		);
+		let target = ResolvedTable::new(table_id.name.to_owned(), resolved_namespace, table_def);
 
 		return Ok(PhysicalPlan::Update(UpdateTableNode {
 			input,
@@ -93,7 +89,7 @@ impl<'bump> Compiler<'bump> {
 			let fragment = ringbuffer_id
 				.namespace
 				.first()
-				.map(|n| self.interner.intern_fragment(n))
+				.map(|n| n.to_owned())
 				.unwrap_or_else(|| Fragment::internal(&ns_name));
 			return_error!(namespace_not_found(fragment, &ns_name));
 		};
@@ -101,24 +97,20 @@ impl<'bump> Compiler<'bump> {
 			self.catalog.find_ringbuffer_by_name(rx, namespace.id(), ringbuffer_id.name.text())?
 		else {
 			return_error!(ringbuffer_not_found(
-				self.interner.intern_fragment(&ringbuffer_id.name),
+				ringbuffer_id.name.to_owned(),
 				namespace.name(),
 				ringbuffer_id.name.text()
 			));
 		};
 
 		let namespace_id = if let Some(n) = ringbuffer_id.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
 		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
-		let target = ResolvedRingBuffer::new(
-			self.interner.intern_fragment(&ringbuffer_id.name),
-			resolved_namespace,
-			ringbuffer_def,
-		);
+		let target = ResolvedRingBuffer::new(ringbuffer_id.name.to_owned(), resolved_namespace, ringbuffer_def);
 
 		return Ok(PhysicalPlan::UpdateRingBuffer(UpdateRingBufferNode {
 			input,
@@ -146,31 +138,27 @@ impl<'bump> Compiler<'bump> {
 			let fragment = series_id
 				.namespace
 				.first()
-				.map(|n| self.interner.intern_fragment(n))
+				.map(|n| n.to_owned())
 				.unwrap_or_else(|| Fragment::internal(&ns_name));
 			return_error!(namespace_not_found(fragment, &ns_name));
 		};
 		let Some(series_def) = self.catalog.find_series_by_name(rx, namespace.id(), series_id.name.text())?
 		else {
 			return_error!(series_not_found(
-				self.interner.intern_fragment(&series_id.name),
+				series_id.name.to_owned(),
 				namespace.name(),
 				series_id.name.text()
 			));
 		};
 
 		let namespace_id = if let Some(n) = series_id.namespace.first() {
-			let interned = self.interner.intern_fragment(n);
+			let interned = n.to_owned();
 			interned.with_text(namespace.name())
 		} else {
 			Fragment::internal(namespace.name())
 		};
 		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
-		let target = ResolvedSeries::new(
-			self.interner.intern_fragment(&series_id.name),
-			resolved_namespace,
-			series_def,
-		);
+		let target = ResolvedSeries::new(series_id.name.to_owned(), resolved_namespace, series_def);
 
 		return Ok(PhysicalPlan::UpdateSeries(UpdateSeriesNode {
 			input,

@@ -59,7 +59,7 @@ pub mod tuple;
 pub mod update;
 pub mod window;
 
-use std::cmp::PartialOrd;
+use std::{cmp::PartialOrd, sync::Arc};
 
 use bumpalo::Bump;
 use parse_depth::ParseDepth;
@@ -152,6 +152,7 @@ pub(crate) fn reject_duplicate_aliases(nodes: &[Ast<'_>]) -> Result<(), ValueErr
 pub(crate) struct Parser<'bump> {
 	bump: &'bump Bump,
 	source: &'bump str,
+	shared: Option<&'bump Arc<str>>,
 	tokens: Vec<Token<'bump>>,
 	token_index: usize,
 	depth: usize,
@@ -159,9 +160,12 @@ pub(crate) struct Parser<'bump> {
 
 impl<'bump> Parser<'bump> {
 	fn new(bump: &'bump Bump, source: &'bump str, tokens: Vec<Token<'bump>>) -> Self {
+		let shared = tokens.iter().find_map(|token| token.fragment.source());
+		let source = shared.map(|shared| &**shared).unwrap_or(source);
 		Self {
 			bump,
 			source,
+			shared,
 			tokens,
 			token_index: 0,
 			depth: 0,
@@ -186,6 +190,7 @@ impl<'bump> Parser<'bump> {
 	pub(crate) fn span_since(&self, start: &BumpFragment<'bump>) -> BumpFragment<'bump> {
 		let text = self.source_since(start.offset());
 		BumpFragment::Statement {
+			source: self.shared.expect("a parsed token carries the query source"),
 			text,
 			offset: start.offset(),
 			source_end: start.offset() + text.len(),

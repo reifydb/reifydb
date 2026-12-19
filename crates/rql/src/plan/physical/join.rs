@@ -40,7 +40,7 @@ impl<'bump> Compiler<'bump> {
 			return Ok(PhysicalPlan::RemoteScan(pushed));
 		}
 
-		let alias = alias.map(|a| self.interner.intern_fragment(&a));
+		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinInner(JoinInnerNode {
 			left: self.bump_box(left),
 			right: self.bump_box(right),
@@ -73,7 +73,7 @@ impl<'bump> Compiler<'bump> {
 			return Ok(PhysicalPlan::RemoteScan(pushed));
 		}
 
-		let alias = alias.map(|a| self.interner.intern_fragment(&a));
+		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinLeft(JoinLeftNode {
 			left: self.bump_box(left),
 			right: self.bump_box(right),
@@ -107,12 +107,12 @@ impl<'bump> Compiler<'bump> {
 			return Ok(PhysicalPlan::RemoteScan(pushed));
 		}
 
-		let alias = alias.map(|a| self.interner.intern_fragment(&a));
+		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinNatural(JoinNaturalNode {
 			left: self.bump_box(left),
 			right: self.bump_box(right),
 			join_type,
-			fragment: self.interner.intern_fragment(&fragment),
+			fragment: fragment.to_owned(),
 			alias,
 			with,
 		}));
@@ -129,7 +129,7 @@ impl<'bump> Compiler<'bump> {
 		input: BumpBox<'bump, QueryTree<'bump>>,
 		right: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let alias = self.interner.intern_fragment(&alias);
+		let alias = alias.to_owned();
 		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
 		if let PhysicalPlan::RemoteScan(remote) = &right {

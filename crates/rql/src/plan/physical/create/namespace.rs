@@ -19,7 +19,7 @@ impl<'bump> Compiler<'bump> {
 		create: logical::create::node::CreateNamespaceNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		Ok(PhysicalPlan::CreateNamespace(CreateNamespaceNode {
-			segments: create.segments.iter().map(|s| self.interner.intern_fragment(s)).collect(),
+			segments: create.segments.iter().map(|s| s.to_owned()).collect(),
 			if_not_exists: create.if_not_exists,
 		}))
 	}
@@ -30,10 +30,10 @@ impl<'bump> Compiler<'bump> {
 		create: logical::create::node::CreateRemoteNamespaceNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		Ok(PhysicalPlan::CreateRemoteNamespace(CreateRemoteNamespaceNode {
-			segments: create.segments.iter().map(|s| self.interner.intern_fragment(s)).collect(),
+			segments: create.segments.iter().map(|s| s.to_owned()).collect(),
 			if_not_exists: create.if_not_exists,
-			grpc: self.interner.intern_fragment(&create.grpc),
-			token: create.token.as_ref().map(|t| self.interner.intern_fragment(t)),
+			grpc: create.grpc.to_owned(),
+			token: create.token.as_ref().map(|t| t.to_owned()),
 		}))
 	}
 }

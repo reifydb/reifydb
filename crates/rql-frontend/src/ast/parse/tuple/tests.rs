@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -19,7 +21,8 @@ use crate::{
 fn test_empty_tuple() {
 	let bump = Bump::new();
 	let source = "()";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -33,7 +36,8 @@ fn test_empty_tuple() {
 fn test_tuple_with_number() {
 	let bump = Bump::new();
 	let source = "(9924)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -53,7 +57,8 @@ fn test_tuple_with_number() {
 fn test_nested_tuple() {
 	let bump = Bump::new();
 	let source = "(1 * ( 2 + 3 ))";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -107,7 +112,8 @@ fn test_nested_tuple() {
 fn test_tuple_with_identifier() {
 	let bump = Bump::new();
 	let source = "(u)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -127,7 +133,8 @@ fn test_tuple_with_identifier() {
 fn test_tuple_with_identifier_and_type() {
 	let bump = Bump::new();
 	let source = "(u: Bool)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -157,7 +164,8 @@ fn test_tuple_with_identifier_and_type() {
 fn test_tuple_with_multiple_identifiers() {
 	let bump = Bump::new();
 	let source = "(u,v)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -180,7 +188,8 @@ fn test_tuple_with_multiple_identifiers() {
 fn test_tuple_with_identifiers_and_types() {
 	let bump = Bump::new();
 	let source = "(u: Bool, v: Text)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -233,7 +242,8 @@ fn test_tuple_with_identifiers_and_types() {
 fn test_tuple_with_identifiers_and_declaration() {
 	let bump = Bump::new();
 	let source = "(u = 1, v = 2)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -290,7 +300,8 @@ fn test_tuple_with_identifiers_and_declaration() {
 fn test_tuple_named_args_unaffected_by_variable_assign() {
 	let bump = Bump::new();
 	let source = "(u = 1, v = 2)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -312,7 +323,8 @@ fn test_multiline_tuple() {
         u: Bool,
         v: Text
         )"#;
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -365,7 +377,8 @@ fn test_multiline_tuple() {
 fn test_regression() {
 	let bump = Bump::new();
 	let source = "(-1 -2)";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 

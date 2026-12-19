@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {Type, TypeValuePair, WireCellValue} from './value';
 import {ShapeNode, InferShape} from './shape';
+import {WireDiagnostic, WireDiagnosticValue, readDiagnostic} from './diagnostic';
 
 export type Params = (TypeValuePair | null)[] | Record<string, TypeValuePair | null>;
 
@@ -42,7 +43,7 @@ export interface ErrorResponse {
     id: string;
     type: "Err";
     payload: {
-        diagnostic: Diagnostic;
+        diagnostic: WireDiagnostic;
         index?: number;
     };
 }
@@ -59,7 +60,7 @@ export class ReifyError extends Error {
     public readonly index?: number;
 
     constructor(response: Pick<ErrorResponse, "payload">) {
-        const diagnostic = response.payload.diagnostic;
+        const diagnostic = readDiagnostic(response.payload.diagnostic);
         const message = `[${diagnostic.code}] ${diagnostic.message}` +
             (diagnostic.label ? ` — ${diagnostic.label}` : "");
 
@@ -80,6 +81,11 @@ export class ReifyError extends Error {
         Object.setPrototypeOf(this, new.target.prototype);
     }
 
+    static fromDiagnostic(diagnostic: Diagnostic, index?: number): ReifyError {
+        const sources: string[] = [];
+        return new ReifyError({payload: {diagnostic: {sources, value: toWire(diagnostic, sources)}, index}});
+    }
+
     toString(): string {
         const location = this.fragment
             ? `line ${this.fragment.line}, offset ${this.fragment.column}`
@@ -95,6 +101,22 @@ export class ReifyError extends Error {
 
         return `${this.name}: ${this.message}\nAt ${location}${help}${notes}`;
     }
+}
+
+function toWire(diagnostic: Diagnostic, sources: string[]): WireDiagnosticValue {
+    const {fragment, cause, ...rest} = diagnostic;
+    const value: WireDiagnosticValue = {...rest};
+    if (fragment && fragment.line !== undefined && fragment.column !== undefined) {
+        const end = new TextEncoder().encode(fragment.text).length;
+        sources.push(fragment.text);
+        value.fragment = {Statement: {source_id: sources.length - 1, range: {start: 0, end}, line: fragment.line, column: fragment.column}};
+    } else if (fragment) {
+        value.fragment = {Internal: {text: fragment.text}};
+    }
+    if (cause) {
+        value.cause = toWire(cause, sources);
+    }
+    return value;
 }
 
 /**

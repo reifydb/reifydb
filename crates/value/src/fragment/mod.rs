@@ -3,18 +3,22 @@
 
 use std::{
 	cell::RefCell,
-	cmp,
 	cmp::Ordering,
 	collections::HashMap,
 	fmt,
 	fmt::{Display, Formatter},
-	ops::Deref,
+	hash::{Hash, Hasher},
+	ops::{Deref, Range},
 	sync::Arc,
 };
 
-use serde::{Deserialize, Serialize};
+use serde::{
+	Deserialize, Serialize, Serializer,
+	ser::{self, SerializeStructVariant},
+};
 
 mod deserialize;
+pub mod sources;
 const INTERN_CAP: usize = 4096;
 
 thread_local! {
@@ -72,13 +76,14 @@ impl PartialEq<i32> for StatementLine {
 	}
 }
 
-#[derive(Debug, Clone, PartialEq, Hash, Serialize, Default)]
+#[derive(Clone, Default)]
 pub enum Fragment {
 	#[default]
 	None,
 
 	Statement {
-		text: Arc<str>,
+		source: Arc<str>,
+		range: Range<u32>,
 		line: StatementLine,
 		column: StatementColumn,
 	},
@@ -93,12 +98,12 @@ impl Fragment {
 		match self {
 			Fragment::None => "",
 			Fragment::Statement {
-				text,
+				source,
+				range,
 				..
-			}
-			| Fragment::Internal {
+			} => &source[range.start as usize..range.end as usize],
+			Fragment::Internal {
 				text,
-				..
 			} => text,
 		}
 	}
@@ -125,51 +130,42 @@ impl Fragment {
 
 	pub fn sub_fragment(&self, offset: usize, length: usize) -> Fragment {
 		let text = self.text();
-		let end = cmp::min(offset + length, text.len());
-		let sub_text = if offset < text.len() {
-			&text[offset..end]
-		} else {
-			""
-		};
+		let start = offset.min(text.len());
+		let end = offset.saturating_add(length).min(text.len());
 
 		match self {
 			Fragment::None => Fragment::None,
 			Fragment::Statement {
+				source,
+				range,
 				line,
 				column,
-				..
 			} => Fragment::Statement {
-				text: Arc::from(sub_text),
+				source: source.clone(),
+				range: range.start + start as u32..range.start + end as u32,
 				line: *line,
 				column: StatementColumn(column.0 + offset as u32),
 			},
 			Fragment::Internal {
 				..
 			} => Fragment::Internal {
-				text: Arc::from(sub_text),
+				text: Arc::from(&text[start..end]),
 			},
 		}
 	}
 
 	pub fn with_text(&self, text: impl AsRef<str>) -> Fragment {
-		let text = Arc::from(text.as_ref());
 		match self {
 			Fragment::Statement {
 				line,
 				column,
 				..
-			} => Fragment::Statement {
-				text,
-				line: *line,
-				column: *column,
-			},
+			} => Fragment::statement(text, line.0, column.0),
 			Fragment::Internal {
 				..
-			} => Fragment::Internal {
-				text,
-			},
-			Fragment::None => Fragment::Internal {
-				text,
+			}
+			| Fragment::None => Fragment::Internal {
+				text: Arc::from(text.as_ref()),
 			},
 		}
 	}
@@ -183,11 +179,7 @@ impl Fragment {
 	}
 
 	pub fn testing(text: impl AsRef<str>) -> Self {
-		Fragment::Statement {
-			text: Arc::from(text.as_ref()),
-			line: StatementLine(1),
-			column: StatementColumn(0),
-		}
+		Self::statement(text, 1, 0)
 	}
 
 	pub fn testing_empty() -> Self {
@@ -200,28 +192,22 @@ impl Fragment {
 
 		fragments.sort();
 
-		if let Some(spanning) = Self::spanning(&fragments) {
-			return spanning;
+		if let Some(merged) = Self::merge_ranges(&fragments) {
+			return merged;
 		}
-
-		let first = fragments.first().unwrap();
 
 		let mut text = String::with_capacity(fragments.iter().map(|f| f.text().len()).sum());
 		for fragment in &fragments {
 			text.push_str(fragment.text());
 		}
 
-		match first {
+		match &fragments[0] {
 			Fragment::None => Fragment::None,
 			Fragment::Statement {
 				line,
 				column,
 				..
-			} => Fragment::Statement {
-				text: Arc::from(text),
-				line: *line,
-				column: *column,
-			},
+			} => Fragment::statement(text, line.0, column.0),
 			Fragment::Internal {
 				..
 			} => Fragment::Internal {
@@ -230,37 +216,61 @@ impl Fragment {
 		}
 	}
 
-	fn spanning(fragments: &[Fragment]) -> Option<Fragment> {
-		let mut line: Option<u32> = None;
-		let mut start = u32::MAX;
-		let mut end = 0;
+	fn merge_ranges(fragments: &[Fragment]) -> Option<Fragment> {
+		let Fragment::Statement {
+			source: shared,
+			line,
+			column,
+			..
+		} = &fragments[0]
+		else {
+			return None;
+		};
+		let mut first = u32::MAX..0;
+		let mut last = 0..0;
 		for fragment in fragments {
 			let Fragment::Statement {
-				text,
-				line: fragment_line,
-				column,
+				source,
+				range,
+				..
 			} = fragment
 			else {
 				return None;
 			};
-			if *line.get_or_insert(fragment_line.0) != fragment_line.0 {
+			if !Arc::ptr_eq(source, shared) {
 				return None;
 			}
-			start = start.min(column.0);
-			end = end.max(column.0 + text.chars().count() as u32);
+			if range.start < first.start {
+				first = range.clone();
+			}
+			if range.end >= last.end {
+				last = range.clone();
+			}
 		}
-
-		fragments
-			.iter()
-			.find(|fragment| match fragment {
-				Fragment::Statement {
-					text,
-					column,
-					..
-				} => column.0 == start && column.0 + text.chars().count() as u32 >= end,
-				_ => false,
-			})
-			.cloned()
+		let bytes = shared.as_bytes();
+		let quoted = |range: &Range<u32>| {
+			let (start, end) = (range.start as usize, range.end as usize);
+			start > 0
+				&& end < bytes.len() && matches!(bytes[start - 1], b'"' | b'\'')
+				&& bytes[end] == bytes[start - 1]
+		};
+		let mut column = *column;
+		let mut start = first.start;
+		if quoted(&first) {
+			start -= 1;
+			column = StatementColumn(column.0.saturating_sub(1));
+		}
+		let end = if quoted(&last) {
+			last.end + 1
+		} else {
+			last.end
+		};
+		Some(Fragment::Statement {
+			source: shared.clone(),
+			range: start..end,
+			line: *line,
+			column,
+		})
 	}
 
 	pub fn fragment(&self) -> &str {
@@ -280,6 +290,28 @@ impl Display for Fragment {
 	}
 }
 
+impl fmt::Debug for Fragment {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		match self {
+			Fragment::None => f.write_str("None"),
+			Fragment::Statement {
+				range,
+				line,
+				column,
+				..
+			} => f.debug_struct("Statement")
+				.field("text", &self.text())
+				.field("range", range)
+				.field("line", line)
+				.field("column", column)
+				.finish(),
+			Fragment::Internal {
+				text,
+			} => f.debug_struct("Internal").field("text", text).finish(),
+		}
+	}
+}
+
 impl PartialOrd for Fragment {
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
 		Some(self.cmp(other))
@@ -288,11 +320,56 @@ impl PartialOrd for Fragment {
 
 impl Ord for Fragment {
 	fn cmp(&self, other: &Self) -> Ordering {
-		self.column().cmp(&other.column()).then(self.line().cmp(&other.line()))
+		self.line().cmp(&other.line()).then(self.column().cmp(&other.column()))
+	}
+}
+
+impl PartialEq for Fragment {
+	fn eq(&self, other: &Self) -> bool {
+		self.text() == other.text()
 	}
 }
 
 impl Eq for Fragment {}
+
+impl Hash for Fragment {
+	fn hash<H: Hasher>(&self, state: &mut H) {
+		self.text().hash(state)
+	}
+}
+
+impl Serialize for Fragment {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: Serializer,
+	{
+		match self {
+			Fragment::None => serializer.serialize_unit_variant("Fragment", 0, "None"),
+			Fragment::Statement {
+				source,
+				range,
+				line,
+				column,
+			} => {
+				let source_id = sources::source_id(source)
+					.ok_or_else(|| ser::Error::custom("fragment serialized outside WithSources"))?;
+				let mut state = serializer.serialize_struct_variant("Fragment", 1, "Statement", 4)?;
+				state.serialize_field("source_id", &source_id)?;
+				state.serialize_field("range", range)?;
+				state.serialize_field("line", line)?;
+				state.serialize_field("column", column)?;
+				state.end()
+			}
+			Fragment::Internal {
+				text,
+			} => {
+				let mut state = serializer.serialize_struct_variant("Fragment", 2, "Internal", 1)?;
+				state.serialize_field("text", &**text)?;
+				state.end()
+			}
+		}
+	}
+}
 
 impl From<String> for Fragment {
 	fn from(s: String) -> Self {
@@ -312,8 +389,10 @@ impl From<&str> for Fragment {
 
 impl Fragment {
 	pub fn statement(text: impl AsRef<str>, line: u32, column: u32) -> Self {
+		let source: Arc<str> = Arc::from(text.as_ref());
 		Fragment::Statement {
-			text: Arc::from(text.as_ref()),
+			range: 0..source.len() as u32,
+			source,
 			line: StatementLine(line),
 			column: StatementColumn(column),
 		}

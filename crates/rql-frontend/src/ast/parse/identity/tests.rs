@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_value::value::identity::IdentityKind;
 
 use crate::{
@@ -16,7 +18,8 @@ use crate::{
 fn test_create_user() {
 	let bump = Bump::new();
 	let source = "CREATE USER alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -35,7 +38,8 @@ fn test_create_user() {
 fn test_create_user_yields_user_kind() {
 	let bump = Bump::new();
 	let source = "CREATE USER alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -52,7 +56,8 @@ fn test_create_user_yields_user_kind() {
 fn test_create_service() {
 	let bump = Bump::new();
 	let source = "CREATE SERVICE probe_a";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -72,7 +77,8 @@ fn test_create_service() {
 fn test_create_service_with_attribute_body() {
 	let bump = Bump::new();
 	let source = "CREATE SERVICE probe_a { org_id: 'acme' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -93,7 +99,8 @@ fn test_service_arm_does_not_disturb_user_dispatch() {
 	for (source, expected) in
 		[("CREATE USER alice", IdentityKind::User), ("CREATE SERVICE probe_a", IdentityKind::Service)]
 	{
-		let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+		let shared_source: Arc<str> = Arc::from(source);
+		let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 		let mut parser = Parser::new(&bump, source, tokens);
 		let stmts = parser.parse().unwrap();
 		let node = stmts[0].nodes.first().unwrap();
@@ -107,7 +114,8 @@ fn test_service_arm_does_not_disturb_user_dispatch() {
 	}
 
 	let source = "CREATE USER ATTRIBUTE org_id: utf8";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -121,7 +129,8 @@ fn test_service_arm_does_not_disturb_user_dispatch() {
 fn test_create_user_with_attribute_body() {
 	let bump = Bump::new();
 	let source = "CREATE USER alice { org_id: 'acme' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -141,7 +150,8 @@ fn test_create_user_with_attribute_body() {
 fn test_create_user_with_two_attribute_body() {
 	let bump = Bump::new();
 	let source = "CREATE USER alice { org_id: 'acme'; tier: 'pro' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -161,7 +171,8 @@ fn test_create_user_with_two_attribute_body() {
 fn test_alter_user_with_attribute_body() {
 	let bump = Bump::new();
 	let source = "ALTER USER alice { org_id: 'acme' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -181,7 +192,8 @@ fn test_alter_user_with_attribute_body() {
 fn test_alter_user_with_two_attribute_body() {
 	let bump = Bump::new();
 	let source = "ALTER USER alice { org_id: 'acme'; tier: 'pro' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -201,7 +213,8 @@ fn test_alter_user_with_two_attribute_body() {
 fn test_alter_user_without_body_is_rejected() {
 	let bump = Bump::new();
 	let source = "ALTER USER alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
 }
@@ -210,7 +223,8 @@ fn test_alter_user_without_body_is_rejected() {
 fn test_alter_user_without_name_is_rejected() {
 	let bump = Bump::new();
 	let source = "ALTER USER { org_id: 'acme' }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
 }
@@ -219,7 +233,8 @@ fn test_alter_user_without_name_is_rejected() {
 fn test_create_role() {
 	let bump = Bump::new();
 	let source = "CREATE ROLE analyst";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -237,7 +252,8 @@ fn test_create_role() {
 fn test_drop_user() {
 	let bump = Bump::new();
 	let source = "DROP USER alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -257,7 +273,8 @@ fn test_drop_user() {
 fn test_drop_user_if_exists() {
 	let bump = Bump::new();
 	let source = "DROP USER IF EXISTS alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -276,7 +293,8 @@ fn test_drop_user_if_exists() {
 fn test_create_user_attribute() {
 	let bump = Bump::new();
 	let source = "CREATE USER ATTRIBUTE org_id: utf8";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -298,7 +316,8 @@ fn test_create_user_attribute() {
 fn test_create_user_attribute_lowercase() {
 	let bump = Bump::new();
 	let source = "create user attribute org_id: int32";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -320,7 +339,8 @@ fn test_create_user_attribute_lowercase() {
 fn test_drop_user_attribute() {
 	let bump = Bump::new();
 	let source = "DROP USER ATTRIBUTE org_id";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
@@ -340,7 +360,8 @@ fn test_drop_user_attribute() {
 fn test_drop_user_attribute_if_exists() {
 	let bump = Bump::new();
 	let source = "DROP USER ATTRIBUTE IF EXISTS org_id";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -359,7 +380,8 @@ fn test_drop_user_attribute_if_exists() {
 fn test_create_user_still_parses_as_identity() {
 	let bump = Bump::new();
 	let source = "CREATE USER alice";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
@@ -370,7 +392,8 @@ fn test_create_user_still_parses_as_identity() {
 fn test_drop_user_still_parses_as_identity() {
 	let bump = Bump::new();
 	for source in ["DROP USER alice", "DROP USER IF EXISTS alice"] {
-		let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+		let shared_source: Arc<str> = Arc::from(source);
+		let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 		let mut parser = Parser::new(&bump, source, tokens);
 		let stmts = parser.parse().unwrap();
 		let node = stmts[0].nodes.first().unwrap();
@@ -386,7 +409,8 @@ fn test_drop_user_still_parses_as_identity() {
 fn test_drop_role() {
 	let bump = Bump::new();
 	let source = "DROP ROLE analyst";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();

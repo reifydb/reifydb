@@ -24,7 +24,6 @@ pub(crate) mod transform;
 pub mod alter;
 pub mod create;
 pub mod drop;
-pub(crate) mod interner;
 pub mod mutate;
 
 use std::marker;
@@ -59,7 +58,7 @@ use crate::{
 			CreateRingBufferNode, CreateSumTypeNode, CreateTableNode,
 		},
 	},
-	plan::{logical::LogicalPlan, physical::interner::FragmentInterner},
+	plan::logical::LogicalPlan,
 };
 
 #[derive(Debug)]
@@ -447,7 +446,6 @@ pub struct WindowNode<'bump> {
 
 pub(crate) struct Compiler<'bump> {
 	pub catalog: Catalog,
-	pub interner: FragmentInterner,
 	pub bump: &'bump Bump,
 }
 
@@ -460,7 +458,6 @@ pub fn compile_physical<'b>(
 ) -> Result<Option<PhysicalPlan<'b>>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
-		interner: FragmentInterner::new(),
 		bump,
 	}
 	.compile(rx, logical)

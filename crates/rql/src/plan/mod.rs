@@ -4,7 +4,7 @@
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::namespace::Namespace;
-use reifydb_rql_frontend::ast::ast::AstStatement;
+use reifydb_rql_frontend::{ast::ast::AstStatement, bump::Sources};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
@@ -21,21 +21,23 @@ pub mod logical;
 pub mod physical;
 pub mod system_columns;
 
-#[instrument(name = "rql::plan", level = "trace", skip(bump, catalog, rx, statement, policy))]
+#[instrument(name = "rql::plan", level = "trace", skip(bump, sources, catalog, rx, statement, policy))]
 pub fn plan<'a>(
 	bump: &'a Bump,
+	sources: &'a Sources,
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
 	statement: AstStatement<'a>,
 	policy: impl Fn(
 		BumpVec<'a, LogicalPlan<'a>>,
 		&'a Bump,
+		&'a Sources,
 		&Catalog,
 		&mut Transaction<'_>,
 	) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
 ) -> Result<Option<PhysicalPlan<'a>>, ValueError> {
 	let logical = compile_logical(bump, catalog, rx, statement)?;
-	let logical = policy(logical, bump, catalog, rx)?;
+	let logical = policy(logical, bump, sources, catalog, rx)?;
 	let physical = compile_physical(bump, catalog, rx, logical)?;
 	Ok(physical)
 }

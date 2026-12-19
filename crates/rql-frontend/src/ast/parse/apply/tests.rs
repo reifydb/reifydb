@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -10,7 +12,8 @@ use crate::{ast::ast::Ast, token::tokenize};
 fn test_apply_counter_no_args() {
 	let bump = Bump::new();
 	let source = "APPLY counter {}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -27,7 +30,8 @@ fn test_apply_counter_no_args() {
 fn test_apply_with_single_expression() {
 	let bump = Bump::new();
 	let source = "APPLY running_sum {value}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -45,7 +49,8 @@ fn test_apply_with_single_expression() {
 fn test_apply_with_block() {
 	let bump = Bump::new();
 	let source = "APPLY counter {row_number: row_number, id: id}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
@@ -62,7 +67,8 @@ fn test_apply_with_block() {
 fn test_apply_without_braces_fails() {
 	let bump = Bump::new();
 	let source = "APPLY some_op value";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "APPLY_002");

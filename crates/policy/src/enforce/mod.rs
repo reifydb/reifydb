@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice::Iter;
+use std::{slice::Iter, sync::Arc};
 
 use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
@@ -300,8 +300,8 @@ where
 	F: FnMut(&Policy, &Expression) -> Result<(), ValueError>,
 {
 	for (policy, op) in policies {
-		let body_source = bump.alloc_str(&op.body_source);
-		let statements = parse_str(bump, body_source)?;
+		let body_source: Arc<str> = Arc::from(op.body_source.as_str());
+		let statements = parse_str(bump, &body_source)?;
 		for stmt in statements {
 			for node in stmt.nodes {
 				let Some(condition_expr) = compile_policy_condition(node)? else {

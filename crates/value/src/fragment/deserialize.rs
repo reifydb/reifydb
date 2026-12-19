@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{fmt, fmt::Formatter, sync::Arc};
+use std::{fmt, fmt::Formatter, ops::Range, sync::Arc};
 
 use serde::{
 	Deserialize,
 	de::{self, EnumAccess, MapAccess, VariantAccess, Visitor},
 };
 
-use crate::fragment::{Fragment, StatementColumn, StatementLine, intern};
+use crate::fragment::{Fragment, StatementColumn, StatementLine, intern, sources};
 
 const VARIANTS: &[&str] = &["None", "Statement", "Internal"];
-const STATEMENT_FIELDS: &[&str] = &["text", "line", "column"];
+const STATEMENT_FIELDS: &[&str] = &["source_id", "range", "line", "column"];
 const INTERNAL_FIELDS: &[&str] = &["text"];
 
 enum FragmentVariant {
@@ -79,7 +79,8 @@ impl<'de> Deserialize<'de> for FragmentVariant {
 }
 
 enum StatementField {
-	Text,
+	SourceId,
+	Range,
 	Line,
 	Column,
 }
@@ -103,12 +104,13 @@ impl<'de> Deserialize<'de> for StatementField {
 				E: de::Error,
 			{
 				match value {
-					0 => Ok(StatementField::Text),
-					1 => Ok(StatementField::Line),
-					2 => Ok(StatementField::Column),
+					0 => Ok(StatementField::SourceId),
+					1 => Ok(StatementField::Range),
+					2 => Ok(StatementField::Line),
+					3 => Ok(StatementField::Column),
 					_ => Err(de::Error::invalid_value(
 						de::Unexpected::Unsigned(value),
-						&"field index 0 <= i < 3",
+						&"field index 0 <= i < 4",
 					)),
 				}
 			}
@@ -118,7 +120,8 @@ impl<'de> Deserialize<'de> for StatementField {
 				E: de::Error,
 			{
 				match value {
-					"text" => Ok(StatementField::Text),
+					"source_id" => Ok(StatementField::SourceId),
+					"range" => Ok(StatementField::Range),
 					"line" => Ok(StatementField::Line),
 					"column" => Ok(StatementField::Column),
 					_ => Err(de::Error::unknown_field(value, STATEMENT_FIELDS)),
@@ -265,33 +268,38 @@ impl<'de> Deserialize<'de> for Fragment {
 			where
 				A: de::SeqAccess<'de>,
 			{
-				let text: Arc<str> =
+				let source_id: u32 =
 					seq.next_element()?.ok_or_else(|| de::Error::invalid_length(0, &self))?;
-				let line: StatementLine =
+				let range: Range<u32> =
 					seq.next_element()?.ok_or_else(|| de::Error::invalid_length(1, &self))?;
-				let column: StatementColumn =
+				let line: StatementLine =
 					seq.next_element()?.ok_or_else(|| de::Error::invalid_length(2, &self))?;
-				Ok(Fragment::Statement {
-					text,
-					line,
-					column,
-				})
+				let column: StatementColumn =
+					seq.next_element()?.ok_or_else(|| de::Error::invalid_length(3, &self))?;
+				statement(source_id, range, line, column)
 			}
 
 			fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
 			where
 				A: MapAccess<'de>,
 			{
-				let mut text: Option<Arc<str>> = None;
+				let mut source_id: Option<u32> = None;
+				let mut range: Option<Range<u32>> = None;
 				let mut line: Option<StatementLine> = None;
 				let mut column: Option<StatementColumn> = None;
 				while let Some(key) = map.next_key::<StatementField>()? {
 					match key {
-						StatementField::Text => {
-							if text.is_some() {
-								return Err(de::Error::duplicate_field("text"));
+						StatementField::SourceId => {
+							if source_id.is_some() {
+								return Err(de::Error::duplicate_field("source_id"));
 							}
-							text = Some(map.next_value()?);
+							source_id = Some(map.next_value()?);
+						}
+						StatementField::Range => {
+							if range.is_some() {
+								return Err(de::Error::duplicate_field("range"));
+							}
+							range = Some(map.next_value()?);
 						}
 						StatementField::Line => {
 							if line.is_some() {
@@ -307,11 +315,12 @@ impl<'de> Deserialize<'de> for Fragment {
 						}
 					}
 				}
-				Ok(Fragment::Statement {
-					text: text.ok_or_else(|| de::Error::missing_field("text"))?,
-					line: line.ok_or_else(|| de::Error::missing_field("line"))?,
-					column: column.ok_or_else(|| de::Error::missing_field("column"))?,
-				})
+				statement(
+					source_id.ok_or_else(|| de::Error::missing_field("source_id"))?,
+					range.ok_or_else(|| de::Error::missing_field("range"))?,
+					line.ok_or_else(|| de::Error::missing_field("line"))?,
+					column.ok_or_else(|| de::Error::missing_field("column"))?,
+				)
 			}
 		}
 
@@ -359,4 +368,22 @@ impl<'de> Deserialize<'de> for Fragment {
 
 		deserializer.deserialize_enum("Fragment", VARIANTS, FragmentVisitor)
 	}
+}
+
+fn statement<E: de::Error>(
+	source_id: u32,
+	range: Range<u32>,
+	line: StatementLine,
+	column: StatementColumn,
+) -> Result<Fragment, E> {
+	let source = sources::source(source_id).map_err(de::Error::custom)?;
+	if source.get(range.start as usize..range.end as usize).is_none() {
+		return Err(de::Error::custom("fragment range outside its source"));
+	}
+	Ok(Fragment::Statement {
+		source,
+		range,
+		line,
+		column,
+	})
 }

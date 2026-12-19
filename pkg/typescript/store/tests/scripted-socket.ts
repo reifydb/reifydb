@@ -54,7 +54,7 @@ export class ScriptedSocket {
 
     refuse(type: string, code: string): void {
         const request = this.requests(type).pop();
-        this.receive({id: request.id, type: 'Err', payload: {diagnostic: {code, message: code, notes: []}}});
+        this.receive({id: request.id, type: 'Err', payload: {diagnostic: {sources: [], value: {code, message: code, notes: []}}}});
     }
 
     insert(ephemeralSubscriptionId: string, rows: Row[]): void {

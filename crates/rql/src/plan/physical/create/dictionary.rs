@@ -27,7 +27,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.dictionary.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.dictionary.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -45,7 +45,7 @@ impl<'bump> Compiler<'bump> {
 		if value_type.is_optional() {
 			return Err(CatalogError::DictionaryValueTypeOptional {
 				dictionary: create.dictionary.name.text().to_string(),
-				fragment: self.interner.intern_fragment(create.value_type.name_fragment()),
+				fragment: create.value_type.name_fragment().to_owned(),
 			}
 			.into());
 		}
@@ -53,14 +53,14 @@ impl<'bump> Compiler<'bump> {
 		if id_type.is_optional() {
 			return Err(CatalogError::DictionaryIdTypeOptional {
 				dictionary: create.dictionary.name.text().to_string(),
-				fragment: self.interner.intern_fragment(create.id_type.name_fragment()),
+				fragment: create.id_type.name_fragment().to_owned(),
 			}
 			.into());
 		}
 
 		Ok(PhysicalPlan::CreateDictionary(CreateDictionaryNode {
 			namespace,
-			dictionary: self.interner.intern_fragment(&create.dictionary.name),
+			dictionary: create.dictionary.name.to_owned(),
 			if_not_exists: create.if_not_exists,
 			value_type: value_type.get_type(),
 			id_type: id_type.get_type(),
@@ -78,7 +78,7 @@ impl<'bump> Compiler<'bump> {
 			return Err(CatalogError::DictionaryTypeUnsupported {
 				dictionary: create.dictionary.name.text().to_string(),
 				ty,
-				fragment: self.interner.intern_fragment(ast_type.name_fragment()),
+				fragment: ast_type.name_fragment().to_owned(),
 			}
 			.into());
 		}

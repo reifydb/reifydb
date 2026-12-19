@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_rql_frontend::{
 	ast::{ast::Ast, parse_str},
 	bump::Bump,
@@ -10,7 +12,8 @@ use super::*;
 
 fn parse_window_config(source: &str) -> Result<ParsedConfig, ValueError> {
 	let bump = Bump::new();
-	let statements = parse_str(&bump, source).unwrap();
+	let shared_source: Arc<str> = Arc::from(source);
+	let statements = parse_str(&bump, &shared_source).unwrap();
 	let Some(Ast::Window(window)) = statements[0].nodes.first() else {
 		panic!("not window")
 	};

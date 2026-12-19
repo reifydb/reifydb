@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use super::*;
@@ -13,7 +15,8 @@ use crate::{
 fn test_single_column() {
 	let bump = Bump::new();
 	let source = "AGGREGATE {min(age)} BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -42,7 +45,8 @@ fn test_single_column() {
 fn test_keyword() {
 	let bump = Bump::new();
 	let source = "AGGREGATE {min(value)} BY {value}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -71,7 +75,8 @@ fn test_keyword() {
 fn test_alias_colon() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { min_age: min(age) } BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -108,7 +113,8 @@ fn test_alias_colon() {
 fn test_no_projection_single_column() {
 	let bump = Bump::new();
 	let source = "AGGREGATE BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -127,7 +133,8 @@ fn test_no_projection_single_column() {
 fn test_no_projection_multiple_columns() {
 	let bump = Bump::new();
 	let source = "AGGREGATE BY {name, age}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -149,7 +156,8 @@ fn test_no_projection_multiple_columns() {
 fn test_many() {
 	let bump = Bump::new();
 	let source = "AGGREGATE {min(age), max(age)} BY {name, gender}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -191,7 +199,8 @@ fn test_many() {
 fn test_single_projection_with_braces() {
 	let bump = Bump::new();
 	let source = "AGGREGATE {min(age)} BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -219,7 +228,8 @@ fn test_single_projection_with_braces() {
 fn test_single_by_with_braces() {
 	let bump = Bump::new();
 	let source = "AGGREGATE BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -236,7 +246,8 @@ fn test_single_by_with_braces() {
 fn an_aggregate_without_a_with_clause_declares_no_ttl() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } BY { slot }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -248,7 +259,8 @@ fn an_aggregate_without_a_with_clause_declares_no_ttl() {
 fn test_maps_without_braces_fails() {
 	let bump = Bump::new();
 	let source = "AGGREGATE min(age) BY {name}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "AGGREGATE_004")
@@ -258,7 +270,8 @@ fn test_maps_without_braces_fails() {
 fn test_by_without_braces_fails() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } BY name";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "AGGREGATE_005")
@@ -268,7 +281,8 @@ fn test_by_without_braces_fails() {
 fn test_empty_by_clause() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } BY {}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 
@@ -295,7 +309,8 @@ fn test_empty_by_clause() {
 fn test_global_aggregate() {
 	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } ";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
 

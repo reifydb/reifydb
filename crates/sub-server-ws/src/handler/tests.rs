@@ -281,7 +281,7 @@ fn a_query_connection_is_forbidden_every_durable_subscription_request() {
 		let response = conn.send(request.clone());
 
 		assert_eq!(response["type"], "Err", "{request} must be refused: {response}");
-		assert_eq!(response["payload"]["diagnostic"]["code"], "FORBIDDEN", "{request}: {response}");
+		assert_eq!(response["payload"]["diagnostic"]["value"]["code"], "FORBIDDEN", "{request}: {response}");
 	}
 }
 
@@ -292,7 +292,7 @@ fn a_command_connection_reaches_the_durable_subscription_handlers() {
 	let response = conn.send(durable_consume_request());
 
 	assert_eq!(
-		response["payload"]["diagnostic"]["code"], "CA_142",
+		response["payload"]["diagnostic"]["value"]["code"], "CA_142",
 		"the request must pass the access check and reach the lookup: {response}"
 	);
 }

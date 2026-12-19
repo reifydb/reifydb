@@ -24,10 +24,7 @@ impl<'bump> Compiler<'bump> {
 			MaybeQualifiedColumnObject::Qualified {
 				namespace,
 				name,
-			} => (
-				namespace.iter().map(|n| n.text()).collect::<Vec<&str>>(),
-				self.interner.intern_fragment(name),
-			),
+			} => (namespace.iter().map(|n| n.text()).collect::<Vec<&str>>(), name.to_owned()),
 			_ => (vec![], Fragment::internal("_unknown")),
 		};
 
@@ -38,7 +35,7 @@ impl<'bump> Compiler<'bump> {
 					..
 				} => {
 					if let Some(n) = namespace.first() {
-						let interned = self.interner.intern_fragment(n);
+						let interned = n.to_owned();
 						interned.with_text(ns_segments.join("::"))
 					} else {
 						Fragment::internal("default")
@@ -55,7 +52,7 @@ impl<'bump> Compiler<'bump> {
 				..
 			} => {
 				if let Some(n) = namespace.first() {
-					let interned = self.interner.intern_fragment(n);
+					let interned = n.to_owned();
 					interned.with_text(ns.name())
 				} else {
 					Fragment::internal(ns.name())
@@ -68,7 +65,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(PhysicalPlan::CreateColumnProperty(CreateColumnPropertyNode {
 			namespace: resolved_namespace,
 			table: table_fragment,
-			column: self.interner.intern_fragment(&create.column.name),
+			column: create.column.name.to_owned(),
 			properties: create.properties,
 		}))
 	}

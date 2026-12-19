@@ -153,7 +153,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		return Ok(PhysicalPlan::Declare(DeclareNode {
-			name: self.interner.intern_fragment(&declare_node.name),
+			name: declare_node.name.to_owned(),
 			value,
 		}));
 	}
@@ -175,7 +175,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		return Ok(PhysicalPlan::Assign(AssignNode {
-			name: self.interner.intern_fragment(&assign_node.name),
+			name: assign_node.name.to_owned(),
 			value,
 		}));
 	}
@@ -200,7 +200,7 @@ impl<'bump> Compiler<'bump> {
 			}),
 		};
 		return Ok(PhysicalPlan::Append(AppendPhysicalNode::IntoVariable {
-			target: self.interner.intern_fragment(&target),
+			target: target.to_owned(),
 			source,
 		}));
 	}
@@ -283,7 +283,7 @@ impl<'bump> Compiler<'bump> {
 			}
 		}
 		return Ok(PhysicalPlan::For(ForNode {
-			variable_name: self.interner.intern_fragment(&for_node.variable_name),
+			variable_name: for_node.variable_name.to_owned(),
 			iterable: self.bump_box(iterable),
 			body,
 		}));
@@ -298,7 +298,7 @@ impl<'bump> Compiler<'bump> {
 		let mut parameters = Vec::with_capacity(def_node.parameters.len());
 		for p in def_node.parameters {
 			parameters.push(nodes::FunctionParameter {
-				name: self.interner.intern_fragment(&p.name),
+				name: p.name.to_owned(),
 				type_constraint: p.type_constraint,
 			});
 		}
@@ -311,7 +311,7 @@ impl<'bump> Compiler<'bump> {
 		}
 
 		return Ok(PhysicalPlan::DefineFunction(DefineFunctionNode {
-			name: self.interner.intern_fragment(&def_node.name),
+			name: def_node.name.to_owned(),
 			parameters,
 			return_type: def_node.return_type,
 			body,
@@ -350,7 +350,7 @@ impl<'bump> Compiler<'bump> {
 		call_node: logical::function::CallFunctionNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		return Ok(PhysicalPlan::CallFunction(CallFunctionNode {
-			name: self.interner.intern_fragment(&call_node.name),
+			name: call_node.name.to_owned(),
 			arguments: call_node.arguments,
 			is_procedure_call: call_node.is_procedure_call,
 		}));
@@ -365,7 +365,7 @@ impl<'bump> Compiler<'bump> {
 		let mut parameters = Vec::with_capacity(closure_node.parameters.len());
 		for p in closure_node.parameters {
 			parameters.push(nodes::FunctionParameter {
-				name: self.interner.intern_fragment(&p.name),
+				name: p.name.to_owned(),
 				type_constraint: p.type_constraint,
 			});
 		}

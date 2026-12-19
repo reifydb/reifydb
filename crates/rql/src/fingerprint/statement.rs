@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 use reifydb_core::fingerprint::StatementFingerprint;
 use reifydb_rql_frontend::{
@@ -21,8 +23,9 @@ pub fn fingerprint_statement(statement: &AstStatement<'_>) -> StatementFingerpri
 }
 
 pub fn normalize_statement(statement: &AstStatement<'_>) -> String {
+	let source: Arc<str> = Arc::from(statement.rql);
 	let bump = Bump::new();
-	let tokens = match tokenize(&bump, statement.rql) {
+	let tokens = match tokenize(&bump, &source) {
 		Ok(t) => t,
 		Err(_) => return statement.rql.to_string(),
 	};

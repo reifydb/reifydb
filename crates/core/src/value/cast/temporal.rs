@@ -54,13 +54,11 @@ macro_rules! impl_to_temporal {
 				} = &e.0.fragment
 				{
 					if let Fragment::Statement {
-						text: source_text,
 						..
 					} = &proper_fragment
 					{
-						if &**source_text == val
-							|| source_text.contains(&format!("\"{}\"", val))
-						{
+						let source_text = proper_fragment.text();
+						if source_text == val || source_text.contains(&format!("\"{}\"", val)) {
 							let offset = val.find(&**error_text).unwrap_or(0);
 							e.0.fragment =
 								proper_fragment.sub_fragment(offset, error_text.len());

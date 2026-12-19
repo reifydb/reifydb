@@ -57,7 +57,7 @@ fn a_create_failure_names_its_item_in_the_frame() {
 
 	let payload = payload(&frame);
 	assert_eq!(payload["index"], 2, "{payload}");
-	assert_eq!(payload["diagnostic"]["code"], "QUERY_TIMEOUT", "{payload}");
+	assert_eq!(payload["diagnostic"]["value"]["code"], "QUERY_TIMEOUT", "{payload}");
 }
 
 #[test]
@@ -87,5 +87,5 @@ fn a_bad_param_names_its_item_in_the_frame() {
 
 	let payload = payload(&decode_error_to_response("s", err));
 	assert_eq!(payload["index"], 1, "{payload}");
-	assert_eq!(payload["diagnostic"]["code"], "INVALID_PARAMS", "{payload}");
+	assert_eq!(payload["diagnostic"]["value"]["code"], "INVALID_PARAMS", "{payload}");
 }

@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use reifydb_value::{error::Diagnostic, fragment::Fragment};
+use reifydb_value::{
+	error::Diagnostic,
+	fragment::{Fragment, sources::WithSources},
+};
 use serde::Serialize;
 use serde_json::{Value as JsonValue, to_string};
 
@@ -52,7 +55,7 @@ pub struct AuthResponse {
 
 #[derive(Debug, Serialize)]
 pub struct ErrResponse {
-	pub diagnostic: Diagnostic,
+	pub diagnostic: WithSources<Diagnostic>,
 
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub index: Option<usize>,
@@ -161,7 +164,7 @@ pub struct ChangeEntry {
 pub struct EphemeralSubscriptionClosedPayload {
 	pub ephemeral_subscription_id: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub reason: Option<Diagnostic>,
+	pub reason: Option<WithSources<Diagnostic>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -175,7 +178,7 @@ pub struct DurableSubscriptionRecordsPayload {
 pub struct DurableSubscriptionClosedPayload {
 	pub consumer_id: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub reason: Option<Diagnostic>,
+	pub reason: Option<WithSources<Diagnostic>>,
 }
 
 impl Response {
@@ -365,17 +368,19 @@ impl Response {
 		Self {
 			id: id.into(),
 			payload: ResponsePayload::Err(ErrResponse {
-				diagnostic: Diagnostic {
-					code: code.into(),
-					rql: None,
-					message: message.into(),
-					column: None,
-					fragment: Fragment::None,
-					label: None,
-					help: None,
-					notes: Vec::new(),
-					cause: None,
-					operator_chain: None,
+				diagnostic: WithSources {
+					value: Diagnostic {
+						code: code.into(),
+						rql: None,
+						message: message.into(),
+						column: None,
+						fragment: Fragment::None,
+						label: None,
+						help: None,
+						notes: Vec::new(),
+						cause: None,
+						operator_chain: None,
+					},
 				},
 				index: None,
 			}),
@@ -390,7 +395,9 @@ impl Response {
 		Self {
 			id: id.into(),
 			payload: ResponsePayload::Err(ErrResponse {
-				diagnostic,
+				diagnostic: WithSources {
+					value: diagnostic,
+				},
 				index: None,
 			}),
 		}
@@ -421,7 +428,9 @@ impl ServerPush {
 	) -> Self {
 		ServerPush::EphemeralSubscriptionClosed(EphemeralSubscriptionClosedPayload {
 			ephemeral_subscription_id: ephemeral_subscription_id.into(),
-			reason,
+			reason: reason.map(|value| WithSources {
+				value,
+			}),
 		})
 	}
 
@@ -432,7 +441,9 @@ impl ServerPush {
 	pub fn durable_subscription_closed(consumer_id: impl Into<String>, reason: Option<Diagnostic>) -> Self {
 		ServerPush::DurableSubscriptionClosed(DurableSubscriptionClosedPayload {
 			consumer_id: consumer_id.into(),
-			reason,
+			reason: reason.map(|value| WithSources {
+				value,
+			}),
 		})
 	}
 

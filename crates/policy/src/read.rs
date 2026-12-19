@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -13,6 +15,7 @@ use reifydb_core::{
 use reifydb_rql::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
 use reifydb_rql_frontend::{
 	ast::parse_str,
+	bump::Sources,
 	token::{token::TokenKind, tokenize},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -25,6 +28,7 @@ pub(crate) fn inject_read<'a>(
 	source: &ResolvedObject,
 	result: &mut BumpVec<'a, LogicalPlan<'a>>,
 	bump: &'a Bump,
+	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -73,7 +77,7 @@ pub(crate) fn inject_read<'a>(
 				}
 				.into());
 			}
-			compile_and_push_from_op(op, result, bump, catalog, tx)?;
+			compile_and_push_from_op(op, result, bump, sources, catalog, tx)?;
 			found_policy = true;
 		}
 	}
@@ -111,10 +115,11 @@ fn compile_and_push_from_op<'a>(
 	op: &PolicyOperation,
 	result: &mut BumpVec<'a, LogicalPlan<'a>>,
 	bump: &'a Bump,
+	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 ) -> Result<(), ValueError> {
-	let statements = parse_str(bump, bump.alloc_str(&op.body_source))?;
+	let statements = parse_str(bump, sources.add(&op.body_source))?;
 	for stmt in statements {
 		let logical = compile_logical(bump, catalog, tx, stmt)?;
 		for logical_step in logical {
@@ -125,7 +130,8 @@ fn compile_and_push_from_op<'a>(
 }
 
 fn body_reads_identity(bump: &Bump, body_source: &str) -> Result<bool, ValueError> {
-	let tokens = tokenize(bump, bump.alloc_str(body_source))?;
+	let source: Arc<str> = Arc::from(body_source);
+	let tokens = tokenize(bump, &source)?;
 	Ok(tokens.iter().any(|token| token.kind == TokenKind::Variable && token.fragment.text() == "$identity"))
 }
 

@@ -22,7 +22,7 @@ impl<'bump> Compiler<'bump> {
 		let ns_segments: Vec<&str> = create.test.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.test.namespace.first() {
-				let interned = self.interner.intern_fragment(n);
+				let interned = n.to_owned();
 				interned.with_text(ns_segments.join("::"))
 			} else {
 				Fragment::internal("default")
@@ -32,7 +32,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(PhysicalPlan::CreateTest(nodes::create::CreateTestNode {
 			namespace: namespace_def,
-			name: self.interner.intern_fragment(&create.test.name),
+			name: create.test.name.to_owned(),
 			cases: create.cases,
 			body_source: create.body_source,
 		}))

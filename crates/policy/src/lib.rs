@@ -13,13 +13,15 @@ pub mod evaluate;
 mod read;
 mod walk;
 
+use std::sync::Arc;
+
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql::plan::logical::{LogicalPlan, compile_logical};
 use reifydb_rql_frontend::{
 	ast::{ast::Ast, parse_str},
-	bump::BumpBox,
+	bump::{BumpBox, Sources},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
@@ -31,6 +33,7 @@ use crate::walk::{Walk, inject_plans};
 pub fn inject_from_policies<'a>(
 	plans: BumpVec<'a, LogicalPlan<'a>>,
 	bump: &'a Bump,
+	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 ) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError> {
@@ -38,7 +41,7 @@ pub fn inject_from_policies<'a>(
 		true => Walk::Privileged,
 		false => Walk::Caller,
 	};
-	inject_plans(plans, bump, catalog, tx, walk)
+	inject_plans(plans, bump, sources, catalog, tx, walk)
 }
 
 pub(crate) fn scope_matches(policy: &Policy, target_ns: &str, target_obj: &str) -> bool {
@@ -59,14 +62,16 @@ pub fn reject_body_scan(
 	operation: &str,
 	body_source: &str,
 ) -> Result<(), ValueError> {
+	let source: Arc<str> = Arc::from(body_source);
 	let bump = Bump::new();
+	let sources = Sources::new();
 	let walk = Walk::Body {
 		operation,
 	};
-	for mut stmt in parse_str(&bump, body_source)? {
+	for mut stmt in parse_str(&bump, &source)? {
 		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
 		let plans = compile_logical(&bump, catalog, tx, stmt)?;
-		inject_plans(plans, &bump, catalog, tx, walk)?;
+		inject_plans(plans, &bump, &sources, catalog, tx, walk)?;
 	}
 	Ok(())
 }

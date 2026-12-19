@@ -114,11 +114,11 @@ impl Layout {
 						|| (qualified && name == column && !name.contains('.')))
 			})
 			.ok_or_else(|| {
-				error!(column_not_found(Fragment::Statement {
-					column: expr.column.name.column(),
-					line: expr.column.name.line(),
-					text: Arc::from(qualified_name.as_str()),
-				}))
+				error!(column_not_found(Fragment::statement(
+					qualified_name.as_str(),
+					*expr.column.name.line(),
+					*expr.column.name.column(),
+				)))
 			})
 	}
 

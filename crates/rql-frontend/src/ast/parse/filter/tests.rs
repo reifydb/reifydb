@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use bumpalo::Bump;
 
 use crate::{
@@ -15,7 +17,8 @@ use crate::{
 fn test_simple_comparison() {
 	let bump = Bump::new();
 	let source = "filter {price > 100}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -36,7 +39,8 @@ fn test_simple_comparison() {
 fn test_nested_expression() {
 	let bump = Bump::new();
 	let source = "filter {(price + fee) > 100}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -64,7 +68,8 @@ fn test_nested_expression() {
 fn test_filter_without_braces() {
 	let bump = Bump::new();
 	let source = "filter price > 100";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -83,7 +88,8 @@ fn test_filter_without_braces() {
 fn test_keyword() {
 	let bump = Bump::new();
 	let source = "filter {value > 100}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -102,7 +108,8 @@ fn test_keyword() {
 fn test_logical_and() {
 	let bump = Bump::new();
 	let source = "filter {price > 100 and qty < 50}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -136,7 +143,8 @@ fn test_logical_and() {
 fn test_logical_or() {
 	let bump = Bump::new();
 	let source = "filter {active == true or premium == true}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -162,7 +170,8 @@ fn test_logical_or() {
 fn test_logical_xor() {
 	let bump = Bump::new();
 	let source = "filter {active == true xor guest == true}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -188,7 +197,8 @@ fn test_logical_xor() {
 fn test_comptokenize_logical_chain() {
 	let bump = Bump::new();
 	let source = "filter {active == true and price > 100 or premium == true}";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -213,7 +223,8 @@ fn test_comptokenize_logical_chain() {
 fn test_filter_with_braces() {
 	let bump = Bump::new();
 	let source = "filter { price > 100 }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -234,7 +245,8 @@ fn test_filter_with_braces() {
 fn test_filter_comptokenize_expression_with_braces() {
 	let bump = Bump::new();
 	let source = "filter { (price + fee) > 100 and active == true }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -273,7 +285,8 @@ fn test_filter_comptokenize_expression_with_braces() {
 fn test_filter_without_braces_logical() {
 	let bump = Bump::new();
 	let source = "filter active == true and price > 100";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -297,7 +310,8 @@ fn test_filter_without_braces_logical() {
 fn test_filter_with_braces_logical_operators() {
 	let bump = Bump::new();
 	let source = "filter { active == true or premium == true }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let filter = parser.parse_filter().unwrap();
 
@@ -323,7 +337,8 @@ fn test_filter_with_braces_logical_operators() {
 fn test_filter_empty_braces() {
 	let bump = Bump::new();
 	let source = "filter { }";
-	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let result = parser.parse_filter().unwrap();
 	assert!(matches!(&*result.node, Ast::Nop));

@@ -92,13 +92,7 @@ impl<'bump> Parser<'bump> {
 					let first = segments[0].fragment();
 					let line = first.line();
 					let column = first.column();
-					BumpFragment::Statement {
-						text: self.bump().alloc_str(&combined),
-						offset: 0,
-						source_end: 0,
-						line,
-						column,
-					}
+					BumpFragment::derived(self.bump(), &combined, line, column)
 				};
 				let (nodes, _has_braces) = self.parse_expressions(true, None)?;
 
