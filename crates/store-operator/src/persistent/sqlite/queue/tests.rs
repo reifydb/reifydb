@@ -145,16 +145,21 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 	let store = open();
 	let queues = QueueStore::default();
 	for row_number in 0..50u64 {
-		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10 + row_number % 5, row_number), row(b"r"));
+		queues.push(
+			OP,
+			KeyspaceId::QUEUE_ROW_TTL_ENTRY,
+			&row_ttl_key(10 + row_number % 5, row_number),
+			row(b"r"),
+		);
 	}
-	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1), row(b"t"));
-	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(90, TimerKind::Seal, 2), row(b"s"));
-	queues.push(OTHER, KeyspaceId::TIMER_WHEEL, &wheel_key(300, TimerKind::ForgetPass, 3), row(b"f"));
-	queues.push(OTHER, KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, &partitioned_key(&[4, 0], 7, 1), row(b"p"));
+	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1), row(b"t"));
+	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(90, TimerKind::Seal, 2), row(b"s"));
+	queues.push(OTHER, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(300, TimerKind::ForgetPass, 3), row(b"f"));
+	queues.push(OTHER, KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY, &partitioned_key(&[4, 0], 7, 1), row(b"p"));
 	flush(&queues, &store);
-	queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 0));
-	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(150, TimerKind::Tick, 1), row(b"t"));
-	queues.remove(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1));
+	queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 0));
+	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(150, TimerKind::Tick, 1), row(b"t"));
+	queues.remove(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1));
 	flush(&queues, &store);
 
 	let reloaded = loaded(&store);
@@ -185,10 +190,10 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 			);
 		}
 	}
-	let wheel = reloaded.snapshot(OP, KeyspaceId::TIMER_WHEEL);
+	let wheel = reloaded.snapshot(OP, KeyspaceId::QUEUE_TIMER_WHEEL);
 	assert_eq!(wheel.unique_due(TimerKind::Tick, &[1; 16]), Some(DateTime::from_order(150)));
 	assert_eq!(wheel.unique_due(TimerKind::Seal, &[2; 16]), None, "a non-unique kind never enters the map");
-	let other = reloaded.snapshot(OTHER, KeyspaceId::TIMER_WHEEL);
+	let other = reloaded.snapshot(OTHER, KeyspaceId::QUEUE_TIMER_WHEEL);
 	assert_eq!(other.unique_due(TimerKind::ForgetPass, &[3; 16]), Some(DateTime::from_order(300)));
 	let mut wheels = reloaded.wheels();
 	wheels.sort();
@@ -208,20 +213,20 @@ fn a_popped_lead_leaves_no_row_and_its_neighbours_stay() {
 	let store = open();
 	let queues = QueueStore::default();
 	for row_number in 0..826u64 {
-		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
 	}
-	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(9, 1), row(b"before"));
-	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(11, 0), row(b"after"));
-	queues.push(OTHER, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 5), row(b"other"));
+	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(9, 1), row(b"before"));
+	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(11, 0), row(b"after"));
+	queues.push(OTHER, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 5), row(b"other"));
 	flush(&queues, &store);
 
 	for row_number in 0..826u64 {
-		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
 	flush(&queues, &store);
-	assert_eq!(keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OP), vec![row_ttl_key(9, 1), row_ttl_key(11, 0)]);
+	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OP), vec![row_ttl_key(9, 1), row_ttl_key(11, 0)]);
 	assert_eq!(
-		keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OTHER),
+		keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OTHER),
 		vec![row_ttl_key(10, 5)],
 		"the same due of another operator is another row"
 	);
@@ -233,14 +238,14 @@ fn a_live_key_between_popped_tails_survives_the_range_deletes() {
 	let store = open();
 	let queues = QueueStore::default();
 	for row_number in 1..=5u64 {
-		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
 	}
 	flush(&queues, &store);
 	for row_number in [1u64, 2, 4, 5] {
-		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
 	flush(&queues, &store);
-	assert_eq!(keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OP), vec![row_ttl_key(10, 3)]);
+	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OP), vec![row_ttl_key(10, 3)]);
 }
 
 #[test]
@@ -249,17 +254,17 @@ fn a_key_removed_and_pushed_again_in_one_flush_is_present_after_load() {
 	let store = open();
 	let queues = QueueStore::default();
 	for row_number in 1..=3u64 {
-		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
+		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
 	}
 	flush(&queues, &store);
 	for row_number in 1..=3u64 {
-		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
-	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
-	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 3), row(b"old"));
+	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
+	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 3), row(b"old"));
 	flush(&queues, &store);
 
-	let reloaded = loaded(&store).snapshot(OP, KeyspaceId::ROW_TTL_ENTRY);
+	let reloaded = loaded(&store).snapshot(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY);
 	assert_eq!(reloaded.entries(), 2);
 	assert_eq!(reloaded.get(&row_ttl_key(10, 2)), Some(&row(b"new")));
 	assert_eq!(reloaded.get(&row_ttl_key(10, 3)), Some(&row(b"old")));
@@ -274,7 +279,7 @@ fn dropping_an_operator_deletes_its_rows_in_every_queue_table() {
 	for operator in [OP, OTHER] {
 		for spec in QUEUES {
 			let key = match spec.id {
-				KeyspaceId::TIMER_WHEEL => wheel_key(100, TimerKind::Seal, 1),
+				KeyspaceId::QUEUE_TIMER_WHEEL => wheel_key(100, TimerKind::Seal, 1),
 				_ => row_ttl_key(10, 1),
 			};
 			queues.push(operator, spec.id, &key, row(b"x"));
@@ -299,7 +304,7 @@ fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 			for row_number in 1..=3u64 {
 				queues.push(
 					OP,
-					KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
+					KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 					&partitioned_key(partition, due, row_number),
 					row(b"p"),
 				);
@@ -311,7 +316,7 @@ fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 		for row_number in 1..=3u64 {
 			queues.remove(
 				OP,
-				KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
+				KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 				&partitioned_key(&[1], due, row_number),
 			);
 		}
@@ -327,5 +332,5 @@ fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 		}
 	}
 	expected.sort();
-	assert_eq!(keys_of(&store, KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, OP), expected);
+	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY, OP), expected);
 }

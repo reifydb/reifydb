@@ -257,8 +257,8 @@ pub fn join_forget_due_key(at: DateTime, group: GroupId, side: u8, row: RowNumbe
 pub struct JoinForgetDue;
 
 impl Keyspace for JoinForgetDue {
-	const ID: KeyspaceId = KeyspaceId::JOIN_FORGET_DUE;
-	const NAME: &'static str = "JOIN_FORGET_DUE";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_JOIN_FORGET_DUE;
+	const NAME: &'static str = "QUEUE_JOIN_FORGET_DUE";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinForgetDueKey;

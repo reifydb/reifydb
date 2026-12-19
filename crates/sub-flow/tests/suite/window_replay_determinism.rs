@@ -87,7 +87,7 @@ fn snapshot(h: &mut Harness<WindowOperator>) -> Snapshot {
 		let Some(keyspace) = OperatorStateKey::decode(&key).map(|state| state.keyspace) else {
 			continue;
 		};
-		if keyspace == KeyspaceId::TIMER_WHEEL {
+		if keyspace == KeyspaceId::QUEUE_TIMER_WHEEL {
 			armed_timers += 1;
 		}
 		if keyspace.is_data() {

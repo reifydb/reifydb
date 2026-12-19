@@ -105,7 +105,7 @@ impl Queue {
 }
 
 fn is_wheel(spec: &QueueSpec) -> bool {
-	spec.id == KeyspaceId::TIMER_WHEEL
+	spec.id == KeyspaceId::QUEUE_TIMER_WHEEL
 }
 
 fn wheel_key(key: &[u8]) -> TimerWheelKey {

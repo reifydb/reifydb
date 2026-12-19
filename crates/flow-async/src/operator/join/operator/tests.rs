@@ -243,7 +243,7 @@ fn due_index_rows(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
 fn armed_timers(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
 	txn.state_range(
 		op.operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
 	)
 	.unwrap()
 	.items

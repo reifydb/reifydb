@@ -321,7 +321,7 @@ mod time_window {
 		let live_pre = live.pre_settle.as_ref().expect("the drive snapshots before settling");
 		let replay_pre = replay.pre_settle.as_ref().expect("the drive snapshots before settling");
 		assert!(
-			count_keyspace(live_pre, KeyspaceId::TIMER_WHEEL) > 0,
+			count_keyspace(live_pre, KeyspaceId::QUEUE_TIMER_WHEEL) > 0,
 			"no timer was armed before settling, so the wheel comparison is vacuous"
 		);
 		assert_identical_bytes("time-window/clock/pre-settle", live_pre, replay_pre);
@@ -329,7 +329,7 @@ mod time_window {
 		assert_eq!(live.emitted, replay.emitted, "emitted diffs must not depend on the wall clock");
 		assert_identical_bytes("time-window/clock", &live.state, &replay.state);
 		assert_eq!(
-			count_keyspace(&live.state, KeyspaceId::TIMER_WHEEL),
+			count_keyspace(&live.state, KeyspaceId::QUEUE_TIMER_WHEEL),
 			0,
 			"settling must drain the wheel to quiescence"
 		);

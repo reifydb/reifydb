@@ -26,7 +26,7 @@ use crate::{
 				GroupStateKey,
 				group::{GroupId, GroupSet},
 				group_key::GroupStateRange,
-				mask::{guest_may_address, is_class_framed_inner, is_framed_inner},
+				mask::{KeyspaceMask, guest_may_address, is_class_framed_inner, is_framed_inner},
 				range::{
 					group_data_range, group_identity_inner_range, group_identity_range,
 					group_inner_range, group_range, keyspace_range, managed_key_in, node_prefix,
@@ -44,7 +44,7 @@ const GROUPS: [u128; 8] = [1, 2, 127, 128, 1000, 100_000, 1 << 30, u128::MAX];
 const DATA_KEYSPACES: [KeyspaceId; 5] = [
 	KeyspaceId::ACCUMULATOR,
 	KeyspaceId::EMIT,
-	KeyspaceId::ROLLING_AGE_OUT,
+	KeyspaceId::ROW_INDEX,
 	KeyspaceId::CUSTOM_UNMANAGED,
 	KeyspaceId::CUSTOM_MANAGED,
 ];
@@ -53,14 +53,14 @@ const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
-	("TIMER_WHEEL", KeyspaceId::TIMER_WHEEL, Phase::Identity, true),
+	("QUEUE_TIMER_WHEEL", KeyspaceId::QUEUE_TIMER_WHEEL, Phase::Identity, true),
 	("TIMER_INDEX", KeyspaceId::TIMER_INDEX, Phase::Identity, true),
 	("JOIN_ROW_MAPPING", KeyspaceId::JOIN_ROW_MAPPING, Phase::Identity, true),
 	("GROUP_ROW_MAPPING", KeyspaceId::GROUP_ROW_MAPPING, Phase::Identity, true),
 	("GUEST_ROW_MAPPING", KeyspaceId::GUEST_ROW_MAPPING, Phase::Identity, true),
 	("ACCUMULATOR", KeyspaceId::ACCUMULATOR, Phase::Data, true),
 	("EMIT", KeyspaceId::EMIT, Phase::Data, true),
-	("ROLLING_AGE_OUT", KeyspaceId::ROLLING_AGE_OUT, Phase::Data, true),
+	("QUEUE_ROLLING_AGE_OUT", KeyspaceId::QUEUE_ROLLING_AGE_OUT, Phase::Identity, true),
 	("ROW_INDEX", KeyspaceId::ROW_INDEX, Phase::Data, true),
 	("SESSION", KeyspaceId::SESSION, Phase::Data, true),
 	("ROLLING_META", KeyspaceId::ROLLING_META, Phase::Data, true),
@@ -79,27 +79,27 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("JOIN_PUBLISHED", KeyspaceId::JOIN_PUBLISHED, Phase::Data, true),
 	("JOIN_PIN", KeyspaceId::JOIN_PIN, Phase::Data, true),
 	("RINGBUFFER_META", KeyspaceId::RINGBUFFER_META, Phase::Data, true),
-	("FORGET_PASS_QUEUE", KeyspaceId::FORGET_PASS_QUEUE, Phase::Data, true),
+	("QUEUE_FORGET_PASS", KeyspaceId::QUEUE_FORGET_PASS, Phase::Identity, true),
 	("FORGET_CURSOR", KeyspaceId::FORGET_CURSOR, Phase::Data, true),
-	("FORGET_BATCH", KeyspaceId::FORGET_BATCH, Phase::Data, true),
+	("QUEUE_FORGET_BATCH", KeyspaceId::QUEUE_FORGET_BATCH, Phase::Identity, true),
 	("JOIN_ROW_FORGET", KeyspaceId::JOIN_ROW_FORGET, Phase::Data, true),
-	("JOIN_FORGET_DUE", KeyspaceId::JOIN_FORGET_DUE, Phase::Data, true),
+	("QUEUE_JOIN_FORGET_DUE", KeyspaceId::QUEUE_JOIN_FORGET_DUE, Phase::Identity, true),
 	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data, true),
-	("TUMBLING_SEAL", KeyspaceId::TUMBLING_SEAL, Phase::Data, true),
+	("QUEUE_TUMBLING_SEAL", KeyspaceId::QUEUE_TUMBLING_SEAL, Phase::Identity, true),
 	("PARTITIONED_RINGBUFFER_ENTRY", KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, Phase::Data, true),
 	("GUEST_WINDOW_CELL", KeyspaceId::GUEST_WINDOW_CELL, Phase::Data, true),
 	("PARTITIONED_RINGBUFFER_META", KeyspaceId::PARTITIONED_RINGBUFFER_META, Phase::Data, true),
 	("CUSTOM_UNMANAGED", KeyspaceId::CUSTOM_UNMANAGED, Phase::Data, false),
 	("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data, false),
-	("CUSTOM_MANAGED_DUE", KeyspaceId::CUSTOM_MANAGED_DUE, Phase::Data, true),
+	("QUEUE_CUSTOM_MANAGED_DUE", KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE, Phase::Identity, true),
 	("CUSTOM_MANAGED_LATEST", KeyspaceId::CUSTOM_MANAGED_LATEST, Phase::Data, true),
 	("LOOKUP_READ", KeyspaceId::LOOKUP_READ, Phase::Data, true),
 	("SESSION_MEMBER", KeyspaceId::SESSION_MEMBER, Phase::Data, true),
 	("ROLLING_PANE", KeyspaceId::ROLLING_PANE, Phase::Data, true),
 	("TAKE_ROW", KeyspaceId::TAKE_ROW, Phase::Data, true),
 	("RINGBUFFER_NEXT_ROW", KeyspaceId::RINGBUFFER_NEXT_ROW, Phase::Data, true),
-	("ROW_TTL_ENTRY", KeyspaceId::ROW_TTL_ENTRY, Phase::Data, true),
-	("PARTITIONED_ROW_TTL_ENTRY", KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, Phase::Data, true),
+	("QUEUE_ROW_TTL_ENTRY", KeyspaceId::QUEUE_ROW_TTL_ENTRY, Phase::Identity, true),
+	("QUEUE_PARTITIONED_ROW_TTL_ENTRY", KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY, Phase::Identity, true),
 	("ROW_TTL_ARM", KeyspaceId::ROW_TTL_ARM, Phase::Data, true),
 	("PARTITIONED_ROW_TTL_ARM", KeyspaceId::PARTITIONED_ROW_TTL_ARM, Phase::Data, true),
 ];
@@ -450,7 +450,7 @@ fn a_keyspace_range_isolates_one_keyspace_of_one_group() {
 	let inside = OperatorStateKey::new(operator, group, KeyspaceId::EMIT, vec![1]).encode();
 	assert!(contains(&range, inside.as_slice()));
 
-	for other in [KeyspaceId::ACCUMULATOR, KeyspaceId::ROLLING_AGE_OUT, KeyspaceId::GUEST_ROW_MAPPING] {
+	for other in [KeyspaceId::ACCUMULATOR, KeyspaceId::QUEUE_ROLLING_AGE_OUT, KeyspaceId::GUEST_ROW_MAPPING] {
 		let key = OperatorStateKey::new(operator, group, other, vec![1]).encode();
 		assert!(!contains(&range, key.as_slice()), "keyspace {other:?} leaked into the emit range");
 	}
@@ -612,20 +612,20 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 		owned(OperatorClass::Windowed),
 		[
 			KeyspaceId::EMIT,
-			KeyspaceId::ROLLING_AGE_OUT,
 			KeyspaceId::ROW_INDEX,
 			KeyspaceId::SESSION,
 			KeyspaceId::ROLLING_META,
 			KeyspaceId::ENGINE_META,
 			KeyspaceId::SEAL_LEDGER,
-			KeyspaceId::FORGET_PASS_QUEUE,
 			KeyspaceId::GUEST_ACCUMULATOR,
-			KeyspaceId::TUMBLING_SEAL,
 			KeyspaceId::GUEST_WINDOW_CELL,
 			KeyspaceId::SESSION_MEMBER,
 			KeyspaceId::ROLLING_PANE,
 			KeyspaceId::FORGET_CURSOR,
-			KeyspaceId::FORGET_BATCH,
+			KeyspaceId::QUEUE_ROLLING_AGE_OUT,
+			KeyspaceId::QUEUE_FORGET_PASS,
+			KeyspaceId::QUEUE_TUMBLING_SEAL,
+			KeyspaceId::QUEUE_FORGET_BATCH,
 			KeyspaceId::GUEST_ROW_MAPPING,
 		]
 	);
@@ -754,5 +754,36 @@ fn exactly_the_nine_queue_ids_are_queues() {
 			"keyspace {} must be a queue exactly when it is one of the nine queue ids",
 			keyspace.name()
 		);
+	}
+}
+
+#[test]
+fn state_ids_fill_a_data_block_from_zero_and_a_meta_block_up_to_the_last_byte() {
+	// A data id past HIGHEST_DATA or a gap leaves a keyspace outside the group data range and the data mask.
+	let mut state: Vec<u8> =
+		KEYSPACES.iter().map(|spec| spec.id).filter(|id| !id.is_queue()).map(|id| id.0).collect();
+	state.sort_unstable();
+	let (data, meta) = state.split_at(KeyspaceId::HIGHEST_DATA as usize + 1);
+	assert_eq!(data, (0..=KeyspaceId::HIGHEST_DATA).collect::<Vec<u8>>(), "data ids must run 0..=HIGHEST_DATA");
+	let lowest_meta = u8::MAX - (meta.len() as u8 - 1);
+	assert_eq!(meta, (lowest_meta..=u8::MAX).collect::<Vec<u8>>(), "meta ids must run without a gap up to 0xFF");
+	assert!(data.iter().all(|id| KeyspaceId(*id).is_data()));
+	assert!(meta.iter().all(|id| !KeyspaceId(*id).is_data()));
+}
+
+#[test]
+fn every_state_keyspace_owns_one_mask_bit_and_no_queue_owns_any() {
+	// A state keyspace without a bit drops out of masked reads; a queue with a bit reaches resident and the typed
+	// tables.
+	let mut taken = 0u64;
+	for spec in KEYSPACES.iter().filter(|spec| !spec.id.is_queue()) {
+		let bits = KeyspaceMask::of([spec.id]).bits();
+		assert_eq!(bits.count_ones(), 1, "{} must own exactly one mask bit", spec.name);
+		assert_eq!(taken & bits, 0, "{} shares its mask bit with another keyspace", spec.name);
+		taken |= bits;
+	}
+	for spec in QUEUES {
+		assert_eq!(KeyspaceMask::of([spec.id]).bits(), 0, "{} must not own a mask bit", spec.name);
+		assert!(!KeyspaceMask::all().holds(spec.id), "{} must not be held by the full mask", spec.name);
 	}
 }

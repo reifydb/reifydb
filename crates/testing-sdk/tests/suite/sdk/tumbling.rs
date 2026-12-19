@@ -920,7 +920,7 @@ fn windows_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
 			.keys()
 			.filter(|key| {
 				OperatorStateKey::decode(key)
-					.is_some_and(|key| key.keyspace == KeyspaceId::TUMBLING_SEAL)
+					.is_some_and(|key| key.keyspace == KeyspaceId::QUEUE_TUMBLING_SEAL)
 			})
 			.count()
 	};

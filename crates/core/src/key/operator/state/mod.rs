@@ -13,7 +13,7 @@ use crate::{
 		any::field::{ByteEncoding, Field, KeyFields, RawEncoding, Width},
 		bound::TaggedKeyBoundRange,
 		operator::{
-			keyspace::{REGISTERED, queue::queue_slot},
+			keyspace::REGISTERED,
 			state::{
 				group::GroupId,
 				range::{KEYSPACE_INNER_PREFIX_LEN, NODE_GROUP_PREFIX_LEN, node_range},
@@ -30,121 +30,125 @@ pub mod range;
 pub struct KeyspaceId(pub u8);
 
 impl KeyspaceId {
-	pub const HIGHEST_DATA: u8 = 0x2C;
+	pub const HIGHEST_DATA: u8 = 0x23;
+
+	pub const LOWEST_QUEUE: u8 = 0xE0;
+
+	pub const HIGHEST_QUEUE: u8 = 0xE8;
 
 	pub const NODE_COUNTER: Self = Self(0xFF);
 
 	pub const SOURCE_WATERMARK: Self = Self(0xFE);
 
-	pub const TIMER_WHEEL: Self = Self(0xFD);
+	pub const QUEUE_TIMER_WHEEL: Self = Self(0xE8);
 
-	pub const TIMER_INDEX: Self = Self(0xFC);
+	pub const TIMER_INDEX: Self = Self(0xFD);
 
-	pub const JOIN_ROW_MAPPING: Self = Self(0xFB);
+	pub const JOIN_ROW_MAPPING: Self = Self(0xFC);
 
-	pub const GROUP_ROW_MAPPING: Self = Self(0xFA);
+	pub const GROUP_ROW_MAPPING: Self = Self(0xFB);
 
-	pub const GUEST_ROW_MAPPING: Self = Self(0xF9);
+	pub const GUEST_ROW_MAPPING: Self = Self(0xFA);
 
 	pub const ACCUMULATOR: Self = Self(0x00);
 
 	pub const EMIT: Self = Self(0x01);
 
-	pub const ROLLING_AGE_OUT: Self = Self(0x02);
+	pub const QUEUE_ROLLING_AGE_OUT: Self = Self(0xE0);
 
-	pub const ROW_INDEX: Self = Self(0x03);
+	pub const ROW_INDEX: Self = Self(0x02);
 
-	pub const SESSION: Self = Self(0x04);
+	pub const SESSION: Self = Self(0x03);
 
-	pub const ROLLING_META: Self = Self(0x05);
+	pub const ROLLING_META: Self = Self(0x04);
 
-	pub const ENGINE_META: Self = Self(0x06);
+	pub const ENGINE_META: Self = Self(0x05);
 
-	pub const DISTINCT_ENTRY: Self = Self(0x07);
+	pub const DISTINCT_ENTRY: Self = Self(0x06);
 
-	pub const EXTREMUM: Self = Self(0x08);
+	pub const EXTREMUM: Self = Self(0x07);
 
-	pub const JOIN_LEFT: Self = Self(0x09);
+	pub const JOIN_LEFT: Self = Self(0x08);
 
-	pub const JOIN_RIGHT: Self = Self(0x0A);
+	pub const JOIN_RIGHT: Self = Self(0x09);
 
-	pub const JOIN_SCHEMA: Self = Self(0x0B);
+	pub const JOIN_SCHEMA: Self = Self(0x0A);
 
-	pub const RINGBUFFER_FORWARD: Self = Self(0x0C);
+	pub const RINGBUFFER_FORWARD: Self = Self(0x0B);
 
-	pub const RINGBUFFER_ENTRY: Self = Self(0x0D);
+	pub const RINGBUFFER_ENTRY: Self = Self(0x0C);
 
-	pub const GATE_VISIBILITY: Self = Self(0x0E);
+	pub const GATE_VISIBILITY: Self = Self(0x0D);
 
-	pub const DISTINCT_LAYOUT: Self = Self(0x0F);
+	pub const DISTINCT_LAYOUT: Self = Self(0x0E);
 
-	pub const WINDOW_CELL: Self = Self(0x10);
+	pub const WINDOW_CELL: Self = Self(0x0F);
 
-	pub const SEAL_LEDGER: Self = Self(0x11);
+	pub const SEAL_LEDGER: Self = Self(0x10);
 
-	pub const JOIN_PUBLISHED: Self = Self(0x12);
+	pub const JOIN_PUBLISHED: Self = Self(0x11);
 
-	pub const JOIN_PIN: Self = Self(0x13);
+	pub const JOIN_PIN: Self = Self(0x12);
 
-	pub const RINGBUFFER_META: Self = Self(0x14);
+	pub const RINGBUFFER_META: Self = Self(0x13);
 
-	pub const FORGET_PASS_QUEUE: Self = Self(0x15);
+	pub const QUEUE_FORGET_PASS: Self = Self(0xE1);
 
-	pub const JOIN_ROW_FORGET: Self = Self(0x16);
+	pub const JOIN_ROW_FORGET: Self = Self(0x14);
 
-	pub const GUEST_ACCUMULATOR: Self = Self(0x17);
+	pub const GUEST_ACCUMULATOR: Self = Self(0x15);
 
-	pub const TUMBLING_SEAL: Self = Self(0x18);
+	pub const QUEUE_TUMBLING_SEAL: Self = Self(0xE2);
 
-	pub const PARTITIONED_RINGBUFFER_ENTRY: Self = Self(0x19);
+	pub const PARTITIONED_RINGBUFFER_ENTRY: Self = Self(0x16);
 
-	pub const GUEST_WINDOW_CELL: Self = Self(0x1A);
+	pub const GUEST_WINDOW_CELL: Self = Self(0x17);
 
-	pub const PARTITIONED_RINGBUFFER_META: Self = Self(0x1B);
+	pub const PARTITIONED_RINGBUFFER_META: Self = Self(0x18);
 
-	pub const CUSTOM_UNMANAGED: Self = Self(0x1C);
+	pub const CUSTOM_UNMANAGED: Self = Self(0x19);
 
-	pub const JOIN_FORGET_DUE: Self = Self(0x1D);
+	pub const QUEUE_JOIN_FORGET_DUE: Self = Self(0xE3);
 
-	pub const CUSTOM_MANAGED: Self = Self(0x1E);
+	pub const CUSTOM_MANAGED: Self = Self(0x1A);
 
-	pub const CUSTOM_MANAGED_DUE: Self = Self(0x1F);
+	pub const QUEUE_CUSTOM_MANAGED_DUE: Self = Self(0xE4);
 
-	pub const CUSTOM_MANAGED_LATEST: Self = Self(0x20);
+	pub const CUSTOM_MANAGED_LATEST: Self = Self(0x1B);
 
-	pub const LOOKUP_READ: Self = Self(0x22);
+	pub const LOOKUP_READ: Self = Self(0x1C);
 
-	pub const SESSION_MEMBER: Self = Self(0x23);
+	pub const SESSION_MEMBER: Self = Self(0x1D);
 
-	pub const ROLLING_PANE: Self = Self(0x24);
+	pub const ROLLING_PANE: Self = Self(0x1E);
 
-	pub const TAKE_ROW: Self = Self(0x25);
+	pub const TAKE_ROW: Self = Self(0x1F);
 
-	pub const RINGBUFFER_NEXT_ROW: Self = Self(0x26);
+	pub const RINGBUFFER_NEXT_ROW: Self = Self(0x20);
 
-	pub const ROW_TTL_ENTRY: Self = Self(0x27);
+	pub const QUEUE_ROW_TTL_ENTRY: Self = Self(0xE5);
 
-	pub const PARTITIONED_ROW_TTL_ENTRY: Self = Self(0x28);
+	pub const QUEUE_PARTITIONED_ROW_TTL_ENTRY: Self = Self(0xE6);
 
-	pub const FORGET_CURSOR: Self = Self(0x29);
-	pub const FORGET_BATCH: Self = Self(0x2A);
+	pub const FORGET_CURSOR: Self = Self(0x21);
+	pub const QUEUE_FORGET_BATCH: Self = Self(0xE7);
 
-	pub const ROW_TTL_ARM: Self = Self(0x2B);
+	pub const ROW_TTL_ARM: Self = Self(0x22);
 
-	pub const PARTITIONED_ROW_TTL_ARM: Self = Self(0x2C);
+	pub const PARTITIONED_ROW_TTL_ARM: Self = Self(0x23);
 
 	pub fn name(&self) -> Cow<'static, str> {
 		match *self {
 			Self::NODE_COUNTER => "NODE_COUNTER",
 			Self::SOURCE_WATERMARK => "SOURCE_WATERMARK",
-			Self::TIMER_WHEEL => "TIMER_WHEEL",
+			Self::QUEUE_TIMER_WHEEL => "QUEUE_TIMER_WHEEL",
 			Self::TIMER_INDEX => "TIMER_INDEX",
 			Self::JOIN_ROW_MAPPING => "JOIN_ROW_MAPPING",
 			Self::GROUP_ROW_MAPPING => "GROUP_ROW_MAPPING",
 			Self::GUEST_ROW_MAPPING => "GUEST_ROW_MAPPING",
 			Self::ACCUMULATOR => "ACCUMULATOR",
 			Self::EMIT => "EMIT",
-			Self::ROLLING_AGE_OUT => "ROLLING_AGE_OUT",
+			Self::QUEUE_ROLLING_AGE_OUT => "QUEUE_ROLLING_AGE_OUT",
 			Self::ROW_INDEX => "ROW_INDEX",
 			Self::SESSION => "SESSION",
 			Self::ROLLING_META => "ROLLING_META",
@@ -163,27 +167,27 @@ impl KeyspaceId {
 			Self::JOIN_PUBLISHED => "JOIN_PUBLISHED",
 			Self::JOIN_PIN => "JOIN_PIN",
 			Self::RINGBUFFER_META => "RINGBUFFER_META",
-			Self::FORGET_PASS_QUEUE => "FORGET_PASS_QUEUE",
+			Self::QUEUE_FORGET_PASS => "QUEUE_FORGET_PASS",
 			Self::FORGET_CURSOR => "FORGET_CURSOR",
-			Self::FORGET_BATCH => "FORGET_BATCH",
+			Self::QUEUE_FORGET_BATCH => "QUEUE_FORGET_BATCH",
 			Self::JOIN_ROW_FORGET => "JOIN_ROW_FORGET",
-			Self::JOIN_FORGET_DUE => "JOIN_FORGET_DUE",
+			Self::QUEUE_JOIN_FORGET_DUE => "QUEUE_JOIN_FORGET_DUE",
 			Self::GUEST_ACCUMULATOR => "GUEST_ACCUMULATOR",
-			Self::TUMBLING_SEAL => "TUMBLING_SEAL",
+			Self::QUEUE_TUMBLING_SEAL => "QUEUE_TUMBLING_SEAL",
 			Self::PARTITIONED_RINGBUFFER_ENTRY => "PARTITIONED_RINGBUFFER_ENTRY",
 			Self::GUEST_WINDOW_CELL => "GUEST_WINDOW_CELL",
 			Self::PARTITIONED_RINGBUFFER_META => "PARTITIONED_RINGBUFFER_META",
 			Self::CUSTOM_UNMANAGED => "CUSTOM_UNMANAGED",
 			Self::CUSTOM_MANAGED => "CUSTOM_MANAGED",
-			Self::CUSTOM_MANAGED_DUE => "CUSTOM_MANAGED_DUE",
+			Self::QUEUE_CUSTOM_MANAGED_DUE => "QUEUE_CUSTOM_MANAGED_DUE",
 			Self::CUSTOM_MANAGED_LATEST => "CUSTOM_MANAGED_LATEST",
 			Self::LOOKUP_READ => "LOOKUP_READ",
 			Self::SESSION_MEMBER => "SESSION_MEMBER",
 			Self::ROLLING_PANE => "ROLLING_PANE",
 			Self::TAKE_ROW => "TAKE_ROW",
 			Self::RINGBUFFER_NEXT_ROW => "RINGBUFFER_NEXT_ROW",
-			Self::ROW_TTL_ENTRY => "ROW_TTL_ENTRY",
-			Self::PARTITIONED_ROW_TTL_ENTRY => "PARTITIONED_ROW_TTL_ENTRY",
+			Self::QUEUE_ROW_TTL_ENTRY => "QUEUE_ROW_TTL_ENTRY",
+			Self::QUEUE_PARTITIONED_ROW_TTL_ENTRY => "QUEUE_PARTITIONED_ROW_TTL_ENTRY",
 			Self::ROW_TTL_ARM => "ROW_TTL_ARM",
 			Self::PARTITIONED_ROW_TTL_ARM => "PARTITIONED_ROW_TTL_ARM",
 			_ => return Cow::Owned(format!("{:#04x}", self.0)),
@@ -196,7 +200,7 @@ impl KeyspaceId {
 	}
 
 	pub fn is_queue(&self) -> bool {
-		queue_slot(*self).is_some()
+		(Self::LOWEST_QUEUE..=Self::HIGHEST_QUEUE).contains(&self.0)
 	}
 
 	pub fn is_identity(&self) -> bool {

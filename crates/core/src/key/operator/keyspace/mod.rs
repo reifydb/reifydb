@@ -246,16 +246,16 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		KeyspaceId::JOIN_PUBLISHED
 		| KeyspaceId::JOIN_PIN
 		| KeyspaceId::JOIN_SCHEMA
-		| KeyspaceId::JOIN_FORGET_DUE
+		| KeyspaceId::QUEUE_JOIN_FORGET_DUE
 		| KeyspaceId::LOOKUP_READ
 		| KeyspaceId::JOIN_ROW_MAPPING
 		| KeyspaceId::DISTINCT_ENTRY
 		| KeyspaceId::DISTINCT_LAYOUT
-		| KeyspaceId::ROLLING_AGE_OUT
-		| KeyspaceId::TUMBLING_SEAL
-		| KeyspaceId::FORGET_PASS_QUEUE
+		| KeyspaceId::QUEUE_ROLLING_AGE_OUT
+		| KeyspaceId::QUEUE_TUMBLING_SEAL
+		| KeyspaceId::QUEUE_FORGET_PASS
 		| KeyspaceId::FORGET_CURSOR
-		| KeyspaceId::FORGET_BATCH
+		| KeyspaceId::QUEUE_FORGET_BATCH
 		| KeyspaceId::SOURCE_WATERMARK
 		| KeyspaceId::SEAL_LEDGER
 		| KeyspaceId::NODE_COUNTER
@@ -265,7 +265,7 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::GUEST_ROW_MAPPING
 		| KeyspaceId::CUSTOM_UNMANAGED
 		| KeyspaceId::CUSTOM_MANAGED
-		| KeyspaceId::CUSTOM_MANAGED_DUE
+		| KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE
 		| KeyspaceId::CUSTOM_MANAGED_LATEST
 		| KeyspaceId::RINGBUFFER_FORWARD
 		| KeyspaceId::RINGBUFFER_ENTRY
@@ -273,11 +273,11 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::RINGBUFFER_NEXT_ROW
 		| KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY
 		| KeyspaceId::PARTITIONED_RINGBUFFER_META
-		| KeyspaceId::ROW_TTL_ENTRY
-		| KeyspaceId::PARTITIONED_ROW_TTL_ENTRY
+		| KeyspaceId::QUEUE_ROW_TTL_ENTRY
+		| KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY
 		| KeyspaceId::ROW_TTL_ARM
 		| KeyspaceId::PARTITIONED_ROW_TTL_ARM
-		| KeyspaceId::TIMER_WHEEL
+		| KeyspaceId::QUEUE_TIMER_WHEEL
 		| KeyspaceId::TIMER_INDEX => RootSibling::None,
 
 		other => panic!(

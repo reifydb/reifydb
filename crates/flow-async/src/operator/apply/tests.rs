@@ -270,7 +270,7 @@ fn keys(txn: &mut DeferredTransaction, group: GroupId, keyspace: KeyspaceId) -> 
 }
 
 fn due_entries(txn: &mut DeferredTransaction) -> usize {
-	keys(txn, GroupId::ROOT, KeyspaceId::CUSTOM_MANAGED_DUE)
+	keys(txn, GroupId::ROOT, KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE)
 }
 
 fn latest_entries(txn: &mut DeferredTransaction) -> usize {
@@ -279,7 +279,10 @@ fn latest_entries(txn: &mut DeferredTransaction) -> usize {
 
 fn forget_pass_timers(txn: &mut DeferredTransaction) -> Vec<i64> {
 	let mut dues: Vec<i64> = txn
-		.state_range(OP, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
+		.state_range(
+			OP,
+			StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+		)
 		.unwrap()
 		.items
 		.iter()

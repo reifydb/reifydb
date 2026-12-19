@@ -86,7 +86,7 @@ impl QueueStore {
 		let queues = self.operators.entry(operator).or_insert_with(|| Mutex::new(OperatorQueues::new()));
 		let mut queues = queues.lock();
 		queues.queues[slot].push(key, row);
-		if queue == KeyspaceId::TIMER_WHEEL {
+		if queue == KeyspaceId::QUEUE_TIMER_WHEEL {
 			self.wheels.insert(operator);
 		}
 	}
@@ -96,7 +96,7 @@ impl QueueStore {
 		let queues = self.operators.get(&operator)?;
 		let mut queues = queues.lock();
 		let removed = queues.queues[slot].remove(key);
-		if queue == KeyspaceId::TIMER_WHEEL && queues.queues[slot].is_empty() {
+		if queue == KeyspaceId::QUEUE_TIMER_WHEEL && queues.queues[slot].is_empty() {
 			self.wheels.remove(&operator);
 		}
 		if removed.is_some() {

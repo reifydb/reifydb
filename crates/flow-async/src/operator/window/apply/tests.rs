@@ -146,10 +146,13 @@ fn the_window_sample_carries_its_runner_drop_reasons() {
 }
 
 fn armed_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
-		.unwrap()
-		.items
-		.len()
+	txn.state_range(
+		operator,
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+	)
+	.unwrap()
+	.items
+	.len()
 }
 
 fn fired() -> FiredAt {
@@ -234,19 +237,21 @@ fn seal_arm_window() -> WindowOperator {
 }
 
 fn seal_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<DateTime> {
-	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
-		.unwrap()
-		.items
-		.iter()
-		.filter_map(|item| {
-			let TaggedKey::OperatorState(decoded) = &item.key else {
-				panic!("a wheel row must decode");
-			};
-			let suffix =
-				TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
-			(suffix.kind.0 == TimerKind::Seal).then_some(suffix.due.0)
-		})
-		.collect()
+	txn.state_range(
+		operator,
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+	)
+	.unwrap()
+	.items
+	.iter()
+	.filter_map(|item| {
+		let TaggedKey::OperatorState(decoded) = &item.key else {
+			panic!("a wheel row must decode");
+		};
+		let suffix = TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
+		(suffix.kind.0 == TimerKind::Seal).then_some(suffix.due.0)
+	})
+	.collect()
 }
 
 fn index_windows(operator: &mut WindowOperator, host: &mut dyn HostContext, starts: &[u64]) {
@@ -306,27 +311,33 @@ fn at_flush_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize
 }
 
 fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_BATCH), "test"))
-		.unwrap()
-		.items
-		.iter()
-		.map(|item| decode::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone())).unwrap().len() / GroupId::WIDTH)
-		.sum()
+	txn.state_range(
+		operator,
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_FORGET_BATCH), "test"),
+	)
+	.unwrap()
+	.items
+	.iter()
+	.map(|item| decode::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone())).unwrap().len() / GroupId::WIDTH)
+	.sum()
 }
 
 fn forget_pass_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(operator, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
-		.unwrap()
-		.items
-		.iter()
-		.filter(|item| {
-			let TaggedKey::OperatorState(decoded) = &item.key else {
-				panic!("a wheel row must decode");
-			};
-			TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode").kind.0
-				== TimerKind::ForgetPass
-		})
-		.count()
+	txn.state_range(
+		operator,
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+	)
+	.unwrap()
+	.items
+	.iter()
+	.filter(|item| {
+		let TaggedKey::OperatorState(decoded) = &item.key else {
+			panic!("a wheel row must decode");
+		};
+		TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode").kind.0
+			== TimerKind::ForgetPass
+	})
+	.count()
 }
 
 #[test]

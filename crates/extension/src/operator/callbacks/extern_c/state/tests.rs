@@ -450,7 +450,7 @@ fn padded(prefix: &[u8], fill: u8) -> Vec<u8> {
 #[test]
 fn a_guest_range_naming_a_host_keyspace_is_refused() {
 	let (status, reached, seen) =
-		with_recording_context(|ctx| guest_range(ctx, KeyspaceId::TIMER_WHEEL, None, None));
+		with_recording_context(|ctx| guest_range(ctx, KeyspaceId::QUEUE_TIMER_WHEEL, None, None));
 
 	assert_eq!(status, EXTERN_C_ERROR_INTERNAL, "a guest must not be able to scan the timer wheel");
 	assert!(!reached, "and the refusal must land before the host is touched");
@@ -697,8 +697,8 @@ fn a_windowed_guest_reads_its_window_and_identity_keyspaces_and_nothing_else() {
 	let range =
 		|keyspace| with_class_context(OperatorClass::Windowed, |ctx| guest_range(ctx, keyspace, None, None)).0;
 	assert_eq!(range(KeyspaceId::GUEST_ROW_MAPPING), EXTERN_C_OK);
-	assert_eq!(range(KeyspaceId::TUMBLING_SEAL), EXTERN_C_OK);
-	assert_eq!(range(KeyspaceId::TIMER_WHEEL), EXTERN_C_ERROR_INTERNAL);
+	assert_eq!(range(KeyspaceId::QUEUE_TUMBLING_SEAL), EXTERN_C_OK);
+	assert_eq!(range(KeyspaceId::QUEUE_TIMER_WHEEL), EXTERN_C_ERROR_INTERNAL);
 	assert_eq!(range(KeyspaceId::CUSTOM_MANAGED), EXTERN_C_ERROR_INTERNAL);
 }
 

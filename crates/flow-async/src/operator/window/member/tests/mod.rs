@@ -259,7 +259,7 @@ fn keyspace_of(key: &TaggedKey) -> Option<KeyspaceId> {
 }
 
 fn is_timer_row(key: &TaggedKey) -> bool {
-	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::TIMER_WHEEL || keyspace == KeyspaceId::TIMER_INDEX)
+	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::QUEUE_TIMER_WHEEL || keyspace == KeyspaceId::TIMER_INDEX)
 }
 
 fn state_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<String> {
@@ -282,7 +282,7 @@ fn window_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<Strin
 }
 
 fn armed(txn: &mut DeferredTransaction, node: OperatorId) -> Vec<(DateTime, TimerKind, Vec<u8>)> {
-	txn.state_range(node, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::TIMER_WHEEL), "test"))
+	txn.state_range(node, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"))
 		.expect("the wheel must scan")
 		.items
 		.iter()

@@ -27,8 +27,8 @@ use crate::{
 };
 
 const OTHER: OperatorId = OperatorId(2);
-const TTL: KeyspaceId = KeyspaceId::ROW_TTL_ENTRY;
-const AGE_OUT: KeyspaceId = KeyspaceId::ROLLING_AGE_OUT;
+const TTL: KeyspaceId = KeyspaceId::QUEUE_ROW_TTL_ENTRY;
+const AGE_OUT: KeyspaceId = KeyspaceId::QUEUE_ROLLING_AGE_OUT;
 const META: KeyspaceId = KeyspaceId::SOURCE_WATERMARK;
 
 fn suffix(queue: KeyspaceId, seed: u64) -> Vec<u8> {

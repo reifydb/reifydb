@@ -67,8 +67,8 @@ pub struct CustomManagedLatestKey {
 pub struct RollingAgeOut;
 
 impl Keyspace for RollingAgeOut {
-	const ID: KeyspaceId = KeyspaceId::ROLLING_AGE_OUT;
-	const NAME: &'static str = "ROLLING_AGE_OUT";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_ROLLING_AGE_OUT;
+	const NAME: &'static str = "QUEUE_ROLLING_AGE_OUT";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RollingAgeOutKey;
@@ -87,8 +87,8 @@ impl Keyspace for RollingAgeOut {
 pub struct TumblingSeal;
 
 impl Keyspace for TumblingSeal {
-	const ID: KeyspaceId = KeyspaceId::TUMBLING_SEAL;
-	const NAME: &'static str = "TUMBLING_SEAL";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_TUMBLING_SEAL;
+	const NAME: &'static str = "QUEUE_TUMBLING_SEAL";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = TumblingSealKey;
@@ -119,8 +119,8 @@ impl Keyspace for TumblingSeal {
 pub struct ForgetPassQueue;
 
 impl Keyspace for ForgetPassQueue {
-	const ID: KeyspaceId = KeyspaceId::FORGET_PASS_QUEUE;
-	const NAME: &'static str = "FORGET_PASS_QUEUE";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_FORGET_PASS;
+	const NAME: &'static str = "QUEUE_FORGET_PASS";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = ForgetPassQueueKey;
@@ -139,8 +139,8 @@ impl Keyspace for ForgetPassQueue {
 pub struct ForgetBatch;
 
 impl Keyspace for ForgetBatch {
-	const ID: KeyspaceId = KeyspaceId::FORGET_BATCH;
-	const NAME: &'static str = "FORGET_BATCH";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_FORGET_BATCH;
+	const NAME: &'static str = "QUEUE_FORGET_BATCH";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = ForgetBatchKey;
@@ -179,8 +179,8 @@ impl Keyspace for ForgetCursor {
 pub struct CustomManagedDue;
 
 impl Keyspace for CustomManagedDue {
-	const ID: KeyspaceId = KeyspaceId::CUSTOM_MANAGED_DUE;
-	const NAME: &'static str = "CUSTOM_MANAGED_DUE";
+	const ID: KeyspaceId = KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE;
+	const NAME: &'static str = "QUEUE_CUSTOM_MANAGED_DUE";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = CustomManagedDueKey;

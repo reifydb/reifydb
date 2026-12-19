@@ -1033,7 +1033,7 @@ fn a_partially_expired_partition_keeps_its_registry_row() {
 }
 
 fn row_ttl_entries(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usize {
-	keyspace_count(engine, op, KeyspaceId::ROW_TTL_ENTRY, None)
+	keyspace_count(engine, op, KeyspaceId::QUEUE_ROW_TTL_ENTRY, None)
 }
 
 #[test]

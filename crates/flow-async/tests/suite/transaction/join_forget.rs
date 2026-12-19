@@ -566,7 +566,7 @@ fn re_arming_a_join_forget_the_store_already_holds_classifies_as_a_replace() {
 	arm(&mut txn, LEFT, 1, 5_000);
 	assert_eq!(
 		write_shapes(&commit_writes(&engine, &mut txn)),
-		vec![(KeyspaceId::JOIN_ROW_FORGET, "insert"), (KeyspaceId::JOIN_FORGET_DUE, "insert")],
+		vec![(KeyspaceId::JOIN_ROW_FORGET, "insert"), (KeyspaceId::QUEUE_JOIN_FORGET_DUE, "insert")],
 		"precondition: the first arming has no committed row and must insert both of them"
 	);
 
@@ -576,8 +576,8 @@ fn re_arming_a_join_forget_the_store_already_holds_classifies_as_a_replace() {
 		write_shapes(&commit_writes(&engine, &mut txn)),
 		vec![
 			(KeyspaceId::JOIN_ROW_FORGET, "replace"),
-			(KeyspaceId::JOIN_FORGET_DUE, "insert"),
-			(KeyspaceId::JOIN_FORGET_DUE, "remove"),
+			(KeyspaceId::QUEUE_JOIN_FORGET_DUE, "insert"),
+			(KeyspaceId::QUEUE_JOIN_FORGET_DUE, "remove"),
 		],
 		"a re-arm replaces the group scoped row in place and moves the due row to its new instant"
 	);
@@ -617,8 +617,8 @@ fn a_re_arm_raised_on_a_later_transaction_is_a_replace_too() {
 		write_shapes(&commit_writes(&engine, &mut second)),
 		vec![
 			(KeyspaceId::JOIN_ROW_FORGET, "replace"),
-			(KeyspaceId::JOIN_FORGET_DUE, "insert"),
-			(KeyspaceId::JOIN_FORGET_DUE, "remove"),
+			(KeyspaceId::QUEUE_JOIN_FORGET_DUE, "insert"),
+			(KeyspaceId::QUEUE_JOIN_FORGET_DUE, "remove"),
 		],
 		"a fresh transaction must still see the committed join forget entry as present"
 	);
