@@ -28,6 +28,7 @@ struct State<F: Filesystem, C: ClockNow> {
 	written: Option<LogVersion>,
 	durable: Option<LogVersion>,
 	active: PathBuf,
+	active_base: LogVersion,
 	stopped: bool,
 	writes: u64,
 	synced: u64,
@@ -62,6 +63,7 @@ where
 {
 	pub fn detached(fs: F, partition: Partition<F, C>) -> Self {
 		let active = active_of(&partition);
+		let active_base = partition.base();
 		let durable = partition.head();
 		Self {
 			inner: Arc::new(Inner {
@@ -71,6 +73,7 @@ where
 					written: durable,
 					durable,
 					active,
+					active_base,
 					stopped: false,
 					writes: 1,
 					synced: 0,
@@ -96,7 +99,7 @@ where
 		state.writes += 1;
 		let offset = state.partition.append(record)?;
 		state.written = Some(record.version);
-		state.active = active_of(&state.partition);
+		refresh_active(&mut state);
 		Ok(offset)
 	}
 
@@ -147,7 +150,7 @@ where
 		let head = state.partition.head();
 		state.written = head;
 		state.durable = state.durable.min(head);
-		state.active = active_of(&state.partition);
+		refresh_active(&mut state);
 		Ok(())
 	}
 
@@ -170,6 +173,18 @@ fn terminate<F: Filesystem, C: ClockNow>(inner: &Inner<F, C>, path: &Path, error
 		fatal(report);
 	}
 	inner.state.lock().stopped = true;
+}
+
+fn refresh_active<F, C>(state: &mut State<F, C>)
+where
+	F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink,
+	C: ClockNow,
+{
+	let base = state.partition.base();
+	if base != state.active_base {
+		state.active = active_of(&state.partition);
+		state.active_base = base;
+	}
 }
 
 fn active_of<F, C>(partition: &Partition<F, C>) -> PathBuf

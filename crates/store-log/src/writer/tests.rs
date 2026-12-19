@@ -150,15 +150,15 @@ fn mounted() -> (MemoryFs, Writer<MemoryFs, Clock>) {
 	(fs.clone(), Writer::detached(fs, partition))
 }
 
-fn unsynced_sectors(fs: &MemoryFs) -> usize {
-	let file = fs.open_mut(&Path::new(DIR).join(log_name(BASE))).unwrap();
+fn unsynced_sectors(fs: &MemoryFs, base: LogVersion) -> usize {
+	let file = fs.open_mut(&Path::new(DIR).join(log_name(base))).unwrap();
 	file.sector_states().iter().filter(|state| **state == SectorState::Dirty).count()
 }
 
 fn scribble(fs: &MemoryFs) {
 	let file = fs.open_mut(&Path::new(DIR).join(log_name(BASE))).unwrap();
 	file.pwrite(2048, &[0xEE]).unwrap();
-	assert_eq!(unsynced_sectors(fs), 1);
+	assert_eq!(unsynced_sectors(fs, BASE), 1);
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn a_flush_with_nothing_written_since_the_last_one_never_touches_the_device() {
 
 	writer.flush().unwrap();
 
-	assert_eq!(unsynced_sectors(&fs), 1);
+	assert_eq!(unsynced_sectors(&fs, BASE), 1);
 	assert_eq!(writer.durable(), Some(BASE));
 }
 
@@ -181,7 +181,29 @@ fn the_first_flush_after_open_syncs_even_with_no_commit() {
 
 	writer.flush().unwrap();
 
-	assert_eq!(unsynced_sectors(&fs), 0);
+	assert_eq!(unsynced_sectors(&fs, BASE), 0);
+}
+
+#[test]
+fn a_flush_after_a_segment_roll_syncs_the_new_segment() {
+	// A writer that kept the sealed segment's path syncs the wrong file and leaves the new one dirty.
+	let (fs, writer) = mounted();
+	let mut offset = 0;
+	while writer.read(|partition| partition.base()) == BASE {
+		writer.commit(&record(offset)).unwrap();
+		offset += 1;
+		assert!(offset < 1_000, "4 KiB segments never rolled");
+	}
+	writer.commit(&record(offset)).unwrap();
+	let rolled = writer.read(|partition| partition.base());
+	assert!(
+		unsynced_sectors(&fs, rolled) > 0,
+		"nothing was written to the new segment, so the flush proves nothing"
+	);
+
+	writer.flush().unwrap();
+
+	assert_eq!(unsynced_sectors(&fs, rolled), 0, "the flush after a roll left the new segment unsynced");
 }
 
 #[test]
@@ -191,10 +213,10 @@ fn a_commit_after_a_flush_is_synced_by_the_next_flush() {
 	writer.flush().unwrap();
 
 	writer.commit(&record(1)).unwrap();
-	assert!(unsynced_sectors(&fs) > 0);
+	assert!(unsynced_sectors(&fs, BASE) > 0);
 	writer.flush().unwrap();
 
-	assert_eq!(unsynced_sectors(&fs), 0);
+	assert_eq!(unsynced_sectors(&fs, BASE), 0);
 	assert_eq!(writer.durable(), Some(LogVersion::new(BASE.as_u64() + 1)));
 }
 
@@ -211,7 +233,7 @@ fn a_flush_after_a_truncate_syncs_although_the_watermarks_are_equal() {
 
 	writer.flush().unwrap();
 
-	assert_eq!(unsynced_sectors(&fs), 0);
+	assert_eq!(unsynced_sectors(&fs, BASE), 0);
 }
 
 struct SyncDiesWhenArmed(AtomicBool);
