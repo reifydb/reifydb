@@ -100,7 +100,7 @@ impl SingleTransaction {
 	}
 
 	pub fn testing() -> Self {
-		let actor_system = ActorSystem::testing(Clock::Real);
+		let actor_system = ActorSystem::testing(Clock::testing());
 		let spawner = actor_system.spawner();
 		let wal = memory_wal(Clock::Real)
 			.unwrap_or_else(|err| panic!("in-memory commit log failed to open: {err}"));

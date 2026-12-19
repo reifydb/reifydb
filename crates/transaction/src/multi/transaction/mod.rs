@@ -286,7 +286,7 @@ impl MultiTransaction {
 
 	pub fn testing() -> Self {
 		let multi_store = MultiStore::testing_memory();
-		let actor_system = ActorSystem::testing(Clock::Real);
+		let actor_system = ActorSystem::testing(Clock::testing());
 		let spawner = actor_system.spawner();
 		let event_bus = EventBus::new(&spawner);
 
