@@ -4,7 +4,7 @@
 use reifydb_codec::key::encode_u64;
 use reifydb_value::value::dictionary::DictionaryId;
 
-use super::{serialize_index_id as serialize_index_id_inner, serialize_object_id as serialize_object_id_inner, *};
+use super::*;
 use crate::{
 	interface::catalog::vtable::VTableId,
 	key::{
@@ -20,15 +20,15 @@ use crate::{
 };
 
 fn serialize_object_id(object: &ObjectId) -> Vec<u8> {
-	let mut out = Vec::new();
-	serialize_object_id_inner(object, &mut out);
-	out
+	let mut serializer = KeySerializer::new();
+	serializer.extend_object_id(*object);
+	serializer.finish().to_vec()
 }
 
 fn serialize_index_id(index: &IndexId) -> Vec<u8> {
-	let mut out = Vec::new();
-	serialize_index_id_inner(index, &mut out);
-	out
+	let mut serializer = KeySerializer::new();
+	serializer.extend_index_id(*index);
+	serializer.finish().to_vec()
 }
 
 #[test]
@@ -103,20 +103,20 @@ fn test_range_boundaries() {
 fn test_vtable_serialization() {
 	let virtual_object = ObjectId::vtable(42);
 	let bytes = serialize_object_id(&virtual_object);
-	let mut slice = &bytes[..];
-	let deserialized = deserialize_object_id(&mut slice).unwrap();
+	let mut de = KeyDeserializer::from_bytes(&bytes);
+	let deserialized = de.read_object_id().unwrap();
 	assert_eq!(virtual_object, deserialized);
-	assert!(slice.is_empty());
+	assert_eq!(de.remaining(), 0);
 
 	assert_eq!(bytes[0], 0x03);
 
 	let virtual_id = VTableId(123);
 	let object_from_id = ObjectId::from(virtual_id);
 	let bytes_from_id = serialize_object_id(&object_from_id);
-	let mut slice = &bytes_from_id[..];
-	let deserialized_id = deserialize_object_id(&mut slice).unwrap();
+	let mut de = KeyDeserializer::from_bytes(&bytes_from_id);
+	let deserialized_id = de.read_object_id().unwrap();
 	assert_eq!(object_from_id, deserialized_id);
-	assert!(slice.is_empty());
+	assert_eq!(de.remaining(), 0);
 
 	let virtual1 = ObjectId::vtable(1);
 	let virtual2 = ObjectId::vtable(2);
@@ -130,20 +130,20 @@ fn test_vtable_serialization() {
 fn test_index_id_serialization() {
 	let index = IndexId::primary(42);
 	let bytes = serialize_index_id(&index);
-	let mut slice = &bytes[..];
-	let deserialized = deserialize_index_id(&mut slice).unwrap();
+	let mut de = KeyDeserializer::from_bytes(&bytes);
+	let deserialized = de.read_index_id().unwrap();
 	assert_eq!(index.as_u64(), deserialized.as_u64());
-	assert!(slice.is_empty());
+	assert_eq!(de.remaining(), 0);
 
 	assert_eq!(bytes[0], 0x01);
 
 	let primary_id = PrimaryKeyId(123);
 	let index_from_id = IndexId::Primary(primary_id);
 	let bytes_from_id = serialize_index_id(&index_from_id);
-	let mut slice = &bytes_from_id[..];
-	let deserialized_id = deserialize_index_id(&mut slice).unwrap();
+	let mut de = KeyDeserializer::from_bytes(&bytes_from_id);
+	let deserialized_id = de.read_index_id().unwrap();
 	assert_eq!(index_from_id.as_u64(), deserialized_id.as_u64());
-	assert!(slice.is_empty());
+	assert_eq!(de.remaining(), 0);
 }
 
 #[test]

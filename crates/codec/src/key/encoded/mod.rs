@@ -29,7 +29,7 @@ use serde::{
 	ser::{Serialize, Serializer},
 };
 
-use crate::key::serializer::KeySerializer;
+use crate::key::{ByteSink, serializer::KeySerializer};
 
 pub const INLINE_CAP: usize = 39;
 const _: () = assert!(mem::size_of::<EncodedKey>() == INLINE_CAP + 1 + mem::size_of::<usize>());
@@ -172,6 +172,16 @@ impl fmt::Debug for EncodedKey {
 
 pub struct EncodedKeyBuilder {
 	serializer: KeySerializer,
+}
+
+impl ByteSink for EncodedKeyBuilder {
+	fn push(&mut self, byte: u8) {
+		self.serializer.push(byte);
+	}
+
+	fn extend_from_slice(&mut self, slice: &[u8]) {
+		self.serializer.extend_from_slice(slice);
+	}
 }
 
 impl EncodedKeyBuilder {
