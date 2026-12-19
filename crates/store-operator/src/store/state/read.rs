@@ -44,7 +44,9 @@ use crate::{
 			keyspace::{GroupKeyspacePager, PlanScan, keyspaces_of},
 			persistent::PersistentPager,
 		},
-		state::{PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer},
+		state::{
+			PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer, queue_target,
+		},
 	},
 	types::{BufferedRange, BufferedState, OperatorBatch, Scan},
 };
@@ -55,6 +57,10 @@ impl StandardOperatorStore {
 		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());
 		let mut residual: HashMap<OperatorId, (Vec<usize>, Vec<&GroupStateKey>)> = HashMap::new();
 		for (index, (operator, key)) in probes.iter().enumerate() {
+			if let Some((queue, suffix)) = queue_target(key) {
+				existed.push(self.resident.queues().contains(*operator, queue, suffix));
+				continue;
+			}
 			match self.resolve_presence(*operator, key.as_encoded()) {
 				PresenceProbe::Known(exists) => existed.push(exists),
 				PresenceProbe::Persistent => {

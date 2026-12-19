@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::borrow::Cow;
 #[cfg(reifydb_assertions)]
 use std::collections::BTreeMap;
 
 #[cfg(reifydb_assertions)]
-use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::group::GroupId,
+	key::operator::state::{KeyspaceId, group::GroupId},
 };
 use reifydb_value::reifydb_assertions;
 use reifydb_wal::lsn::Lsn;
@@ -22,7 +24,7 @@ use crate::{
 	range::RangeSink,
 	store::{
 		StandardOperatorStore,
-		state::{posted_rows, run_keys, run_of},
+		state::{posted_rows, queue_target, run_keys, run_of},
 	},
 	types::{DropMarker, OperatorWrite},
 };
@@ -43,22 +45,36 @@ impl StandardOperatorStore {
 			self.verify_classification(writes);
 			verify_group_scope(writes);
 		}
+		let (state, queued) = split_queue_writes(writes);
 		{
 			let _applying = self.resident.apply_guard();
 			self.check_checkpoints(checkpoints)?;
 			self.resident.apply_batch_with_checkpoints(
-				writes,
+				&state,
 				checkpoints,
 				checkpoint_deletes,
 				forgets,
 				lsn,
 			);
+			self.apply_queue_writes(&queued);
 			#[cfg(test)]
 			self.write_interlock();
-			self.invalidate_read_batch(writes);
+			self.invalidate_read_batch(&state);
 		}
-		self.occupancy.record(writes);
+		self.occupancy.record(&state);
 		Ok(())
+	}
+
+	fn apply_queue_writes(&self, writes: &[QueueWrite<'_>]) {
+		let queues = self.resident.queues();
+		for write in writes {
+			match write.post {
+				Some(post) => queues.push(write.operator, write.queue, write.key, post.clone()),
+				None => {
+					queues.remove(write.operator, write.queue, write.key);
+				}
+			}
+		}
 	}
 
 	#[instrument(name = "store::operator::drop_operator", level = "debug", skip(self), fields(operator = operator.0))]
@@ -100,7 +116,12 @@ impl StandardOperatorStore {
 			if let Some(claimed) = claimed {
 				let observed = match overlay.get(&slot) {
 					Some(pending) => *pending,
-					None => self.layered_pre_image(operator, key.as_encoded()).is_some(),
+					None => match queue_target(key) {
+						Some((queue, suffix)) => {
+							self.resident.queues().contains(operator, queue, suffix)
+						}
+						None => self.layered_pre_image(operator, key.as_encoded()).is_some(),
+					},
 				};
 				assert_eq!(
 					claimed, observed,
@@ -145,4 +166,47 @@ impl StandardOperatorStore {
 			}
 		}
 	}
+}
+
+struct QueueWrite<'a> {
+	operator: OperatorId,
+	queue: KeyspaceId,
+	key: &'a [u8],
+	post: Option<&'a EncodedPodRow>,
+}
+
+fn split_queue_writes(writes: &[OperatorWrite]) -> (Cow<'_, [OperatorWrite]>, Vec<QueueWrite<'_>>) {
+	let mut queued = Vec::new();
+	let mut state = Vec::new();
+	for write in writes {
+		let (operator, key, post) = match write {
+			OperatorWrite::Insert {
+				operator,
+				key,
+				post,
+			}
+			| OperatorWrite::Replace {
+				operator,
+				key,
+				post,
+			} => (*operator, key, Some(post)),
+			OperatorWrite::Remove {
+				operator,
+				key,
+			} => (*operator, key, None),
+		};
+		match queue_target(key) {
+			Some((queue, key)) => queued.push(QueueWrite {
+				operator,
+				queue,
+				key,
+				post,
+			}),
+			None => state.push(write),
+		}
+	}
+	if queued.is_empty() {
+		return (Cow::Borrowed(writes), queued);
+	}
+	(Cow::Owned(state.into_iter().cloned().collect()), queued)
 }

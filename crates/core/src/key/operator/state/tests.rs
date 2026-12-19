@@ -17,6 +17,7 @@ use crate::{
 		operator::{
 			keyspace::{
 				KEYSPACES,
+				queue::QUEUES,
 				ringbuffer::PartitionedRingbufferEntryKey,
 				suffix_width_of,
 				window::{GuestWindowCell, WindowCell},
@@ -737,4 +738,21 @@ fn a_partitioned_ring_range_keeps_the_whole_partition_in_both_bounds() {
 	assert!(!contains(&range, key(sol, 1).as_slice()), "a row below the start must stay out");
 	assert!(!contains(&range, key(sol, 5).as_slice()), "a row above the end must stay out");
 	assert!(!contains(&range, key(eth, 3).as_slice()), "a row of another partition must stay out");
+}
+
+#[test]
+fn exactly_the_nine_queue_ids_are_queues() {
+	// A queue id read as state lands in resident and the typed tables; a state id read as a queue lands in the
+	// queue store.
+	let queues: Vec<u8> = QUEUES.iter().map(|spec| spec.id.0).collect();
+	assert_eq!(queues.len(), 9);
+	for byte in 0..=u8::MAX {
+		let keyspace = KeyspaceId(byte);
+		assert_eq!(
+			keyspace.is_queue(),
+			queues.contains(&byte),
+			"keyspace {} must be a queue exactly when it is one of the nine queue ids",
+			keyspace.name()
+		);
+	}
 }

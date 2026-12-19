@@ -12,7 +12,7 @@ use std::{
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 #[cfg(reifydb_assertions)]
-use reifydb_core::key::operator::{keyspace::group_scoped_id, state::OperatorStateKey};
+use reifydb_core::key::operator::keyspace::group_scoped_id;
 use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
@@ -21,7 +21,7 @@ use reifydb_core::{
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
+		operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	},
 };
 use reifydb_filter::adaptive::FilterMetrics;
@@ -159,6 +159,20 @@ fn verify_group_scope(writes: &[OperatorWrite]) {
 			keyspace.name()
 		);
 	}
+}
+
+fn queue_target(key: &GroupStateKey) -> Option<(KeyspaceId, &[u8])> {
+	let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())?;
+	if !keyspace.is_queue() {
+		return None;
+	}
+	assert!(
+		group == GroupId::ROOT,
+		"queue keyspace {} written outside the root group at group {group}; the queue store keys by suffix \
+		 alone, so it would collide with the root entry",
+		keyspace.name()
+	);
+	Some((keyspace, suffix))
 }
 
 enum PresenceProbe {

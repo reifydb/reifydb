@@ -105,6 +105,11 @@ impl QueueStore {
 		removed
 	}
 
+	pub fn contains(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8]) -> bool {
+		let slot = slot(queue);
+		self.operators.get(&operator).is_some_and(|queues| queues.lock().queues[slot].get(key).is_some())
+	}
+
 	pub fn snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
 		let slot = slot(queue);
 		match self.operators.get(&operator) {

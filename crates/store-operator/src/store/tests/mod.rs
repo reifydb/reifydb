@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod pin;
+mod queue;
 mod walk;
 
 use std::{

@@ -13,7 +13,7 @@ use crate::{
 		any::field::{ByteEncoding, Field, KeyFields, RawEncoding, Width},
 		bound::TaggedKeyBoundRange,
 		operator::{
-			keyspace::REGISTERED,
+			keyspace::{REGISTERED, queue::queue_slot},
 			state::{
 				group::GroupId,
 				range::{KEYSPACE_INNER_PREFIX_LEN, NODE_GROUP_PREFIX_LEN, node_range},
@@ -193,6 +193,10 @@ impl KeyspaceId {
 
 	pub fn is_data(&self) -> bool {
 		self.0 <= Self::HIGHEST_DATA
+	}
+
+	pub fn is_queue(&self) -> bool {
+		queue_slot(*self).is_some()
 	}
 
 	pub fn is_identity(&self) -> bool {
