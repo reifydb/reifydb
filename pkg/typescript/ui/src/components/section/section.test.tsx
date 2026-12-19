@@ -25,10 +25,12 @@ describe("Section", () => {
     expect(container.firstElementChild).not.toHaveClass("bg-bg-primary");
   });
 
-  it("draws the rule on top with the rule token", () => {
+  it("draws no rule of its own and only spaces the frames inside it", () => {
+    // Frames carry the lines now; a section rule would double every frame top.
     for (const tone of ["plain", "tint"] as const) {
       const { container } = render(<Section tone={tone}>body</Section>);
-      expect(container.firstElementChild).toHaveClass("border-t", "border-rule", "py-16", "sm:py-24");
+      expect(container.firstElementChild).toHaveClass("py-8", "sm:py-12");
+      expect(container.firstElementChild).not.toHaveClass("border-t");
     }
   });
 
@@ -40,7 +42,7 @@ describe("Section", () => {
 
   it("keeps its own classes when a className is added", () => {
     const { container } = render(<Section className="pb-0">body</Section>);
-    expect(container.firstElementChild).toHaveClass("pb-0", "border-t", "bg-bg-primary");
+    expect(container.firstElementChild).toHaveClass("pb-0", "py-8", "bg-bg-primary");
   });
 
   it("renders its children", () => {

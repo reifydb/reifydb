@@ -30,11 +30,11 @@
     font-family: var(--font-display);
   }
   h1, h2 {
-    font-weight: 400;
+    font-weight: 800;
   }
   h1, h2, h3 {
     text-transform: uppercase;
-    letter-spacing: 0.01em;
+    letter-spacing: 0;
   }
   h3, h4, h5, h6 {
     font-weight: 600;
@@ -212,13 +212,12 @@
 }
 
 .dialog {
-  border: 2px solid var(--color-accent-ink);
+  border: 1px solid var(--color-rule-strong);
   background: #ffffff;
-  box-shadow: 0 4px var(--color-primary-dark);
 }
 
 .faq-item {
-  border-top: 1px solid var(--color-rule);
+  border-top: 1px dashed var(--color-rule);
 }
 
 .faq-item__question {
@@ -245,7 +244,7 @@
   flex-shrink: 0;
   width: 52px;
   height: 52px;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-rule-strong);
   background: #e6e8fd;
 }
 
@@ -288,7 +287,7 @@
 
 .facts-band__fact {
   padding: 0 20px;
-  border-left: 1px solid rgb(255 255 255 / 0.18);
+  border-left: 1px dashed rgb(255 255 255 / 0.35);
 }
 
 .facts-band__label {
@@ -304,4 +303,41 @@
   font-size: 18px;
   font-weight: 600;
   line-height: 1.2;
+}
+
+@layer components {
+  .frame {
+    position: relative;
+    background: var(--color-bg-secondary);
+    padding: clamp(30px, 4vw, 44px) clamp(18px, 3vw, 36px) clamp(20px, 3vw, 36px);
+  }
+
+  .frame__legend {
+    display: block;
+    max-width: 100%;
+    margin-bottom: 12px;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 22px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--color-accent-ink);
+  }
+
+  .frame--core {
+    background: var(--color-core);
+    color: #ffffff;
+  }
+
+  .frame--core .frame__legend {
+    color: #b9bcf5;
+  }
+
+  .rule-dashed {
+    border-top: 1px dashed var(--color-rule);
+  }
 }

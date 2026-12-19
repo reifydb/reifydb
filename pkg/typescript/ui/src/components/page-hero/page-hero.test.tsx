@@ -14,9 +14,12 @@ describe("PageHero", () => {
     expect(headings[0]).toHaveTextContent("Mission");
   });
 
-  it("renders the eyebrow with the eyebrow style", () => {
-    render(<PageHero eyebrow="Company" title="Mission" />);
-    expect(screen.getByText("Company")).toHaveClass("eyebrow", "uppercase");
+  it("renders the eyebrow as the frame legend around the title", () => {
+    // The eyebrow names the box; outside the frame it would float free of the lines.
+    const { container } = render(<PageHero eyebrow="Company" title="Mission" />);
+    const frame = container.querySelector(".frame");
+    expect(screen.getByText("Company")).toHaveClass("frame__legend");
+    expect(frame?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
   });
 
   it("renders nothing extra when only a title is given", () => {
@@ -45,14 +48,15 @@ describe("PageHero", () => {
     expect(start.parentElement).toHaveClass("mt-9");
   });
 
-  it("uses the sky background", () => {
+  it("sits on the plain page background, not the sky", () => {
     const { container } = render(<PageHero title="Mission" />);
-    expect(container.firstElementChild).toHaveClass("sky");
+    expect(container.firstElementChild).toHaveClass("bg-bg-primary");
+    expect(container.firstElementChild).not.toHaveClass("sky");
   });
 
   it("keeps bottom padding without a scene", () => {
     const { container } = render(<PageHero title="Mission" />);
-    expect(container.querySelector("section > div")).toHaveClass("pb-[clamp(36px,6vw,72px)]");
+    expect(container.querySelector("section > div")).toHaveClass("pb-[clamp(8px,2vw,16px)]");
   });
 
   it("puts the scene outside the container and drops the bottom padding", () => {
@@ -60,7 +64,7 @@ describe("PageHero", () => {
     const { container } = render(<PageHero title="Mission" scene={<canvas data-testid="scene" />} />);
     const inner = container.querySelector("section > div");
     const scene = screen.getByTestId("scene");
-    expect(inner).not.toHaveClass("pb-[clamp(36px,6vw,72px)]");
+    expect(inner).not.toHaveClass("pb-[clamp(8px,2vw,16px)]");
     expect(inner?.contains(scene)).toBe(false);
     expect(container.firstElementChild?.contains(scene)).toBe(true);
   });

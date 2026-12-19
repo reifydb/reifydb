@@ -36,7 +36,9 @@
   --color-border-light: #1b18401f;
   --color-border-subtle: #1b184033;
   --color-border-ghost: rgba(126, 133, 242, 0.3);
-  --color-rule: #e3e5f4;
+  --color-rule-strong: #1b184047;
+  --color-rule-weak: #1b184029;
+  --color-rule: var(--color-rule-weak);
   --color-grid: #eceefb;
 
   /* Form inputs - fields blend into the page */

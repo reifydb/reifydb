@@ -25,6 +25,8 @@ export { ExpectsError } from "./components/expects-error/index.js";
 export type { ExpectsErrorProps } from "./components/expects-error/index.js";
 export { FaqItem } from "./components/faq-item/index.js";
 export type { FaqItemProps } from "./components/faq-item/index.js";
+export { Frame } from "./components/frame/index.js";
+export type { FrameProps } from "./components/frame/index.js";
 export { Input } from "./components/input/index.js";
 export type { InputProps } from "./components/input/index.js";
 export { Kbd } from "./components/kbd/index.js";

@@ -6,3 +6,6 @@
 @import "./theme.css";
 @import "./base.css";
 @import "./prism-theme.css";
+
+@source "../components";
+@source "../../dist";

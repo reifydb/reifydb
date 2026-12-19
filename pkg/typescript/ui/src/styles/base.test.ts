@@ -16,6 +16,13 @@ function rule(selector: string): string {
   return match![1];
 }
 
+function layered(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = base.match(new RegExp(`^\\s+${escaped} \\{([^}]*)\\}`, "m"));
+  expect(match, `${selector} is missing from the components layer`).not.toBeNull();
+  return match![1];
+}
+
 describe("editorial classes in base.css", () => {
   it("defines every shared class", () => {
     // Projects style with these names; a rename here silently unstyles every project.
@@ -41,14 +48,24 @@ describe("editorial classes in base.css", () => {
     }
   });
 
-  it("rules use the rule token", () => {
-    expect(rule(".faq-item")).toContain("border-top: 1px solid var(--color-rule)");
-    expect(rule(".faq-item__portrait")).toContain("border: 1px solid var(--color-rule)");
+  it("rules use the rule tokens", () => {
+    // Weak lines are dashed, strong lines are solid ink; that split is the whole wireframe look.
+    expect(rule(".faq-item")).toContain("border-top: 1px dashed var(--color-rule)");
+    expect(rule(".faq-item__portrait")).toContain("border: 1px solid var(--color-rule-strong)");
+    expect(rule(".dialog")).toContain("border: 1px solid var(--color-rule-strong)");
+  });
+
+  it("frames are borderless boxes with the legend as a label above the content", () => {
+    // Frames live in the components layer so a utility like p-0 can still override them.
+    expect(layered(".frame")).not.toContain("border");
+    expect(layered(".frame__legend")).toContain("display: block");
+    expect(layered(".frame__legend")).toContain("color: var(--color-accent-ink)");
+    expect(layered(".frame--core")).toContain("background: var(--color-core)");
+    expect(base).toMatch(/^@layer components \{/m);
   });
 
   it("ink accents use the accent ink token", () => {
     expect(rule(".eyebrow")).toContain("color: var(--color-accent-ink)");
-    expect(rule(".dialog")).toContain("border: 2px solid var(--color-accent-ink)");
     expect(rule(".faq-item__next")).toContain("color: var(--color-accent-ink)");
   });
 
@@ -80,7 +97,9 @@ describe("editorial classes in base.css", () => {
   });
 
   it("theme defines the tokens with their values", () => {
-    expect(theme).toContain("--color-rule: #e3e5f4;");
+    expect(theme).toContain("--color-rule-strong: #1b184047;");
+    expect(theme).toContain("--color-rule-weak: #1b184029;");
+    expect(theme).toContain("--color-rule: var(--color-rule-weak);");
     expect(theme).toContain("--color-accent-ink: #4b52d6;");
   });
 });

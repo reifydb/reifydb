@@ -7,7 +7,7 @@ type StatusDot = "success" | "warning" | "danger" | "idle";
 
 export interface StatusBarItem {
   dot?: StatusDot;
-  label: string;
+  label: ReactNode;
 }
 
 export interface StatusBarProps {
@@ -25,11 +25,11 @@ const dotColors: Record<StatusDot, string> = {
 
 export function StatusBar({ items, trailing, className = "" }: StatusBarProps) {
   return (
-    <div className={`flex h-7 shrink-0 items-center gap-4 border-t border-border-light bg-bg-secondary px-4 ${className}`}>
+    <div className={`flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-t border-rule-strong bg-bg-secondary px-4 py-1.5 ${className}`}>
       {items.map((item, i) => (
-        <div key={i} className="flex items-center gap-1.5 text-xs text-text-muted">
+        <div key={i} className="flex items-center gap-1.5 border border-dashed border-rule px-2 py-px font-mono text-[11px] text-text-secondary">
           {item.dot && (
-            <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotColors[item.dot]}`} />
+            <span className={`inline-block h-1.5 w-1.5 ${dotColors[item.dot]}`} />
           )}
           {item.label}
         </div>

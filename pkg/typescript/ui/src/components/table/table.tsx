@@ -10,7 +10,7 @@ export interface TableProps {
 
 export function Table({ children, className = "" }: TableProps) {
   return (
-    <div className="w-full overflow-x-auto rounded-md">
+    <div className="w-full overflow-x-auto">
       <table className={`w-full text-sm ${className}`}>{children}</table>
     </div>
   );
@@ -18,7 +18,7 @@ export function Table({ children, className = "" }: TableProps) {
 
 export function TableHead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-border-light">
+    <thead className="border-b border-rule-strong">
       <tr>{children}</tr>
     </thead>
   );
@@ -33,7 +33,7 @@ export interface TableHeaderProps {
 export function TableHeader({ children, className = "", onClick }: TableHeaderProps) {
   return (
     <th
-      className={`px-4 py-3 text-left text-xs font-medium text-text-muted ${onClick ? "cursor-pointer select-none hover:text-text-primary" : ""} ${className}`}
+      className={`px-4 py-3 text-left text-xs font-semibold text-text-primary ${onClick ? "cursor-pointer select-none hover:text-text-primary" : ""} ${className}`}
       onClick={onClick}
     >
       {children}
@@ -42,7 +42,7 @@ export function TableHeader({ children, className = "", onClick }: TableHeaderPr
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-border-light">{children}</tbody>;
+  return <tbody className="divide-y divide-dashed divide-rule">{children}</tbody>;
 }
 
 export interface TableRowProps {
@@ -53,7 +53,7 @@ export interface TableRowProps {
 
 export function TableRow({ children, className = "", onClick }: TableRowProps) {
   return (
-    <tr className={`even:bg-bg-tertiary/40 hover:bg-bg-tertiary transition-colors ${onClick ? "cursor-pointer" : ""} ${className}`} onClick={onClick}>
+    <tr className={`hover:bg-bg-tertiary transition-colors ${onClick ? "cursor-pointer" : ""} ${className}`} onClick={onClick}>
       {children}
     </tr>
   );
