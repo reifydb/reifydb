@@ -3,6 +3,7 @@
 
 use std::{
 	ops::{Bound, Range},
+	panic::{self, AssertUnwindSafe},
 	sync::{Arc, atomic::Ordering, mpsc},
 	thread,
 	time::Duration as StdDuration,
@@ -1897,4 +1898,30 @@ fn a_dropped_operator_whose_queue_is_pushed_again_keeps_the_new_rows() {
 	assert_eq!(queue.get(&queue_key(1)), Some(&row("new")), "the row pushed after the drop must be on disk");
 	assert!(queue.get(&queue_key(2)).is_none(), "the dropped row must be gone");
 	assert_eq!(queue.entries(), 1);
+}
+
+#[test]
+fn the_queue_baseline_moves_only_after_its_rows_reach_sqlite() {
+	// A baseline settled before the persist hides what a failed persist never wrote from every later diff.
+	let tier = PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults)));
+	let buffer = Resident::new();
+	buffer.attach_sinks(tier.clone(), OperatorRangeTier::Absent, None);
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("lost"));
+	buffer.set_persist_interlock(Box::new(|| panic!("the persist dies before sqlite sees the batch")));
+
+	let died = panic::catch_unwind(AssertUnwindSafe(|| buffer.flush_all()));
+	assert!(died.is_err(), "precondition: the persist must die, or nothing was withheld from sqlite");
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(2), row("next"));
+	buffer.flush_all();
+
+	let reloaded = OperatorQueueStore::default();
+	reloaded.load(&tier);
+	let queue = reloaded.snapshot(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
+	assert_eq!(
+		queue.get(&queue_key(1)),
+		Some(&row("lost")),
+		"the push the failed persist withheld never reached sqlite"
+	);
+	assert_eq!(queue.get(&queue_key(2)), Some(&row("next")));
+	assert_eq!(queue.entries(), 2);
 }
