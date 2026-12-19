@@ -194,6 +194,31 @@ fn a_budget_spent_on_the_data_phase_defers_identity_to_the_next_tick() {
 }
 
 #[test]
+fn a_group_whose_identity_phase_runs_out_of_budget_stays_queued_until_its_identity_is_gone() {
+	// A group dequeued before its identity phase finishes is never drained again, so its identity rows leak.
+	let mut store = MockStore::default();
+	seed(&mut store, &key(doomed_group(), KeyspaceId::ACCUMULATOR, 1));
+	let identity: Vec<GroupStateKey> =
+		(0..3).map(|i| key(doomed_group(), KeyspaceId::GUEST_ROW_MAPPING, i)).collect();
+	for k in &identity {
+		seed(&mut store, k);
+	}
+	enqueue(&mut store, &[doomed_group()]).unwrap();
+
+	let first = drain(&mut store, &mut StoreForgetter, 2).unwrap();
+
+	assert_eq!(first.freed, 2, "precondition: the data row and one identity row fill the budget");
+	assert!(is_queued(&mut store, doomed_group()), "identity rows left behind must keep the group queued");
+
+	for _ in 0..identity.len() {
+		drain(&mut store, &mut StoreForgetter, 2).unwrap();
+	}
+
+	assert!(identity.iter().all(|k| !present(&mut store, k)), "later drains must finish the identity phase");
+	assert!(!is_queued(&mut store, doomed_group()), "and only then dequeue the group");
+}
+
+#[test]
 fn stops_at_the_budget_and_reports_only_what_it_freed() {
 	let mut store = MockStore::default();
 	let keys: Vec<GroupStateKey> = (0..5).map(|i| key(doomed_group(), KeyspaceId::ACCUMULATOR, i)).collect();

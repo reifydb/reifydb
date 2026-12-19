@@ -87,7 +87,10 @@ use crate::{
 		host::TxnHostContext,
 		join::{Identity, rows::SideRows, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
-		state::tests::{scan_operator, whole_keyspace},
+		state::{
+			forget_pass::{StoreForgetter, drain, enqueue},
+			tests::{scan_operator, whole_keyspace},
+		},
 	},
 	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
@@ -1015,6 +1018,32 @@ fn a_committed_join_forget_leaves_neither_of_its_two_rows_behind_once_its_group_
 		"a group driven through free, enqueue and drain must leave no join forget row"
 	);
 	assert_eq!(due_index_rows(&op, &mut txn), 0, "and no root due row pointing back into it");
+}
+
+#[test]
+fn a_forget_pass_that_drains_a_join_group_before_its_due_fires_takes_the_root_due_row_with_it() {
+	// The root due row sits in the operator queue outside the group; a drain that misses it leaves it dangling.
+	let engine = TestEngine::new();
+	let mut op = join(17, Some(seconds(10)), None);
+	let mut txn = txn_at(&engine, 100);
+	let left = rows(&[7], &[42], at_millis(5_000));
+	insert(&mut op, &mut txn, JoinSide::Left, &left);
+	let group = group_of(&hash_of(&op, JoinSide::Left, &left, 0));
+	commit(&engine, &mut txn);
+	assert_eq!(due_index_rows(&op, &mut txn), 1, "precondition: the root due row is durable");
+
+	let mut host = TxnHostContext::new(&mut txn, op.operator);
+	enqueue(&mut host, &[group]).unwrap();
+	let drained = drain(&mut host, &mut StoreForgetter, 256).unwrap();
+	assert!(drained.still_queued.is_empty() && !drained.more, "precondition: one drain forgets the whole group");
+	commit(&engine, &mut txn);
+
+	assert_eq!(
+		join_forget_of(&op, &mut txn, group, JoinSide::Left, 42),
+		None,
+		"the drain must forget the group scoped join forget row"
+	);
+	assert_eq!(due_index_rows(&op, &mut txn), 0, "and remove the root due row that indexes it");
 }
 
 #[test]
