@@ -79,6 +79,10 @@ impl<C: GuestContext> IdentityForgetPass for GuestAsHost<'_, C> {
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
 		Ok(self.0.forget_group_identities(groups, limit)?)
 	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		Ok(self.0.forget_groups_at_flush(groups)?)
+	}
 }
 
 impl<C: GuestContext> StateStore for GuestAsHost<'_, C> {

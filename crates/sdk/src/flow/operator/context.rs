@@ -483,4 +483,7 @@ pub trait GuestContext<C = Windowed>: GuestEmitContext {
 	) -> Result<Vec<ForgetPassOutcome>, SdkError>
 	where
 		C: WindowClass;
+	fn forget_groups_at_flush(&mut self, groups: &[GroupId]) -> Result<(), SdkError>
+	where
+		C: WindowClass;
 }

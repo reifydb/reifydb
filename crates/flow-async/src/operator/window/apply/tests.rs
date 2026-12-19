@@ -194,10 +194,7 @@ use std::{collections::HashMap, mem::take};
 
 use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
-	key::{
-		any::TaggedKey,
-		operator::keyspace::{due::decode_forget_at_flush, timer::TimerWheelKey},
-	},
+	key::{any::TaggedKey, operator::keyspace::timer::TimerWheelKey},
 	state::typed::SuffixBytes,
 };
 
@@ -305,19 +302,7 @@ fn tracker_timer(hash: Hash128, due_ms: i64) -> Timer {
 }
 
 fn at_flush_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
-	txn.state_range(
-		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_AT_FLUSH), "test"),
-	)
-	.unwrap()
-	.items
-	.iter()
-	.map(|item| {
-		decode_forget_at_flush(EncodedPodRow::from(item.bytes.clone()).body())
-			.expect("an at-flush row holds whole group ids")
-			.len()
-	})
-	.sum()
+	txn.pending().forgets().iter().filter(|(named, _)| *named == operator).count()
 }
 
 fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
@@ -371,6 +356,42 @@ fn a_closed_tumbling_window_is_left_for_the_flush_and_arms_no_forget_pass() {
 		"every closed window must be named in an at-flush row, or the flush never deletes it"
 	);
 	assert_eq!(forget_pass_timers(&mut txn, id), 0);
+}
+
+#[test]
+fn a_closed_tumbling_window_is_named_for_the_flush_under_its_own_operator_and_group() {
+	// A wrong group id leaves the closed window on disk and drops a live one in its place.
+	let engine = TestEngine::new();
+	let mut operator = seal_arm_window();
+	let id = operator.core.operator;
+	let mut txn = txn_at(&engine, 100);
+	let mut host = TxnHostContext::new(&mut txn, id);
+	index_windows(&mut operator, &mut host, &[0, SIZE_MS]);
+
+	seal_engine_windows(
+		&mut operator,
+		&mut host,
+		FiredAt::of(&Timer {
+			due: at_millis(1_000_000),
+			kind: TimerKind::Seal,
+			key: EncodedKey::new(Vec::new()),
+		}),
+	)
+	.unwrap();
+	drop(host);
+
+	let mut named = txn.pending().forgets().to_vec();
+	named.sort();
+	let mut expected = vec![
+		(id, GroupId::window(Hash128::from(0u128), ByDateTime(at_millis(0)).to_order())),
+		(id, GroupId::window(Hash128::from(1u128), ByDateTime(at_millis(SIZE_MS as i64)).to_order())),
+	];
+	expected.sort();
+	assert_eq!(named, expected);
+	assert!(
+		named.iter().all(|(_, group)| !group.is_root()),
+		"the root group holds the seal ledger, so it must never be named"
+	);
 }
 
 #[test]

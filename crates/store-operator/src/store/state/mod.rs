@@ -43,12 +43,17 @@ impl OperatorStore {
 		writes: &[OperatorWrite],
 		checkpoints: &[(FlowId, FlowCheckpoint)],
 		checkpoint_deletes: &[FlowId],
+		forgets: &[(OperatorId, GroupId)],
 		lsn: Option<Lsn>,
 	) -> Result<(), StoreOperatorError> {
 		match self {
-			OperatorStore::Standard(store) => {
-				store.apply_batch_with_checkpoints(writes, checkpoints, checkpoint_deletes, lsn)
-			}
+			OperatorStore::Standard(store) => store.apply_batch_with_checkpoints(
+				writes,
+				checkpoints,
+				checkpoint_deletes,
+				forgets,
+				lsn,
+			),
 		}
 	}
 

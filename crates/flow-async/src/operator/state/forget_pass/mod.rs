@@ -39,6 +39,8 @@ pub trait Forgetter {
 pub trait IdentityForgetPass: StateStore {
 	fn forget_identities(&mut self, groups: &[GroupId], limit: usize)
 	-> Result<Vec<ForgetPassOutcome>, ValueError>;
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError>;
 }
 
 pub struct StoreForgetter;

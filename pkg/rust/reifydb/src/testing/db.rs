@@ -179,7 +179,7 @@ impl TestDb {
 			})
 			.filter(|(key, _)| {
 				let held = key.keyspace().expect("a stored operator state key names its keyspace");
-				held != KeyspaceId::FORGET_AT_FLUSH && keyspace.is_none_or(|wanted| wanted == held)
+				keyspace.is_none_or(|wanted| wanted == held)
 			})
 			.count() as u64
 	}

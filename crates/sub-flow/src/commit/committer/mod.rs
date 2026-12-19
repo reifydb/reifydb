@@ -326,6 +326,7 @@ impl Committer {
 			&classify_slice(operator, existed),
 			&operator.checkpoints,
 			&operator.deletes,
+			&operator.forgets,
 			Some(lsn),
 		) {
 			panic!("operator state for lsn {} is in the commit log but failed to apply: {e}", lsn.as_u64());

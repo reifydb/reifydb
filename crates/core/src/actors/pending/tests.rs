@@ -3,7 +3,7 @@
 
 use std::{mem::take, vec};
 
-use reifydb_value::util::cowvec::CowVec;
+use reifydb_value::util::{cowvec::CowVec, hash::Hash128};
 
 use super::*;
 
@@ -490,4 +490,71 @@ fn reads_across_many_layers_see_the_newest_write_of_each_key() {
 		};
 		assert_eq!(got, want, "a back page of {limit} must be the greatest keys with their newest writes");
 	}
+}
+
+fn forgotten(seed: u128) -> GroupId {
+	GroupId::hashed(Hash128(seed))
+}
+
+#[test]
+fn forget_at_flush_names_each_group_under_the_operator_that_asked() {
+	// A group named under the wrong operator would drop a live group of a sibling that shares the id.
+	let mut pending = Pending::new();
+
+	pending.forget_at_flush(OperatorId(3), &[forgotten(1), forgotten(2)]);
+	pending.forget_at_flush(OperatorId(4), &[forgotten(1)]);
+
+	assert_eq!(
+		pending.forgets(),
+		&[(OperatorId(3), forgotten(1)), (OperatorId(3), forgotten(2)), (OperatorId(4), forgotten(1))]
+	);
+}
+
+#[test]
+fn merged_keeps_the_forgets_of_every_layer() {
+	// A forget dropped here never reaches the commit log, so the closed window keeps its rows for ever.
+	let mut pending = Pending::new();
+	pending.forget_at_flush(OperatorId(3), &[forgotten(1)]);
+	pending.push_layer();
+	pending.insert(vec![make_key("k")], vec![make_value("v")]);
+	pending.push_layer();
+	pending.forget_at_flush(OperatorId(4), &[forgotten(2)]);
+	let other = {
+		let mut layer = Pending::new();
+		layer.forget_at_flush(OperatorId(5), &[forgotten(3)]);
+		layer
+	};
+
+	let merged = Pending::merged(vec![pending, other]);
+
+	assert_eq!(
+		merged.forgets(),
+		&[(OperatorId(3), forgotten(1)), (OperatorId(4), forgotten(2)), (OperatorId(5), forgotten(3))],
+		"every layer's forgets must survive the merge, in layer order"
+	);
+}
+
+#[test]
+fn into_layers_keeps_each_layers_own_forgets() {
+	// A layer split must not move a forget to another layer or lose it with the layer above.
+	let mut pending = Pending::new();
+	pending.forget_at_flush(OperatorId(3), &[forgotten(1)]);
+	pending.push_layer();
+	pending.forget_at_flush(OperatorId(3), &[forgotten(2)]);
+
+	let layers = pending.into_layers();
+
+	assert_eq!(layers.len(), 2);
+	assert_eq!(layers[0].forgets(), &[(OperatorId(3), forgotten(1))]);
+	assert_eq!(layers[1].forgets(), &[(OperatorId(3), forgotten(2))]);
+}
+
+#[test]
+fn a_pending_holding_only_forgets_is_not_empty() {
+	// An empty-looking layer is filtered out before the merge, which would drop the forgets it carries.
+	let mut pending = Pending::new();
+
+	pending.forget_at_flush(OperatorId(3), &[forgotten(1)]);
+
+	assert!(!pending.is_empty());
 }

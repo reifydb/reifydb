@@ -9,14 +9,7 @@ use std::{
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::{
-		operator::{
-			keyspace::due::{ForgetPassQueueKey, decode_forget_at_flush},
-			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
-		},
-		typed::direction::Desc,
-	},
-	state::typed::SuffixBytes,
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 };
 #[cfg(reifydb_assertions)]
 use reifydb_runtime::sync::mutex::MutexGuard;
@@ -65,7 +58,7 @@ impl Resident {
 	pub fn pending(&self) -> bool {
 		let staged = {
 			let global = self.shared.global.lock();
-			!global.checkpoints.is_empty() || !global.drops.is_empty()
+			!global.checkpoints.is_empty() || !global.drops.is_empty() || !global.forgotten.is_empty()
 		};
 		staged || self.shared.dirty.load(Ordering::Relaxed) > 0
 	}
@@ -127,28 +120,13 @@ impl Resident {
 				for group in &groups {
 					sinks.range.invalidate_group(operator, *group, KeyspaceMask::data());
 				}
-				let queued: Vec<GroupStateKey> = groups
-					.iter()
-					.map(|group| {
-						GroupStateKey::new(
-							GroupId::ROOT,
-							KeyspaceId::FORGET_PASS_QUEUE,
-							ForgetPassQueueKey {
-								group: Desc(*group),
-							}
-							.to_suffix_bytes(),
-						)
-					})
-					.collect();
-				let keys: Vec<_> = queued.iter().map(GroupStateKey::as_encoded).collect();
-				sinks.range.retract_run(operator, &keys);
 			}
 			let Some(slot) = self.shared.slot(operator) else {
 				continue;
 			};
 			for chunk in groups.chunks(FORGET_CHUNK_GROUPS) {
 				let mut inner = slot.inner.lock();
-				let (_, tombstones, freed) = inner.buckets.forget_groups(operator, chunk);
+				let (_, tombstones, freed) = inner.buckets.forget_groups(chunk);
 				self.shared.budget.release(freed);
 				self.shared.release_tombstones(tombstones);
 			}
@@ -236,7 +214,11 @@ impl Resident {
 		self.shared.release_dirty_bytes(bytes);
 
 		let mut global = self.shared.global.lock();
-		if rows.is_empty() && global.checkpoints.is_empty() && global.drops.is_empty() {
+		if rows.is_empty()
+			&& global.checkpoints.is_empty()
+			&& global.drops.is_empty()
+			&& global.forgotten.is_empty()
+		{
 			return None;
 		}
 		let through = match self.checkpoint().is_some() {
@@ -254,6 +236,7 @@ impl Resident {
 			rows,
 			checkpoints,
 			drops,
+			forgotten: mem::take(&mut global.forgotten).into_iter().collect(),
 			bytes,
 			through,
 		})
@@ -265,22 +248,14 @@ impl Resident {
 			rows,
 			checkpoints,
 			drops,
+			forgotten,
 			bytes,
 			through,
 		} = frozen;
 		let mut writes = Vec::new();
-		let mut forgotten = Vec::new();
 		let mut hashes: Vec<u64> = Vec::new();
 		for (operator, keyspace, frozen) in &rows {
 			frozen.for_each(&mut |group, suffix, post| {
-				if *keyspace == KeyspaceId::FORGET_AT_FLUSH {
-					if let Some(row) = post {
-						let groups = decode_forget_at_flush(row.body())
-							.expect("an at-flush row holds whole group ids");
-						forgotten.extend(groups.into_iter().map(|group| (*operator, group)));
-					}
-					return;
-				}
 				writes.push((
 					*operator,
 					GroupStateKey::new(group, *keyspace, suffix),

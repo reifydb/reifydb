@@ -109,6 +109,7 @@ pub fn operator_section(
 			writes,
 			checkpoints: checkpoints.to_vec(),
 			deletes: deletes.to_vec(),
+			forgets: pending.forgets().to_vec(),
 		},
 		existed,
 	))

@@ -303,50 +303,6 @@ impl<K: Keyspace> StandardBucket<K> {
 		self.tombstones += mem::take(&mut self.frozen_tombstones);
 	}
 
-	pub fn forget_clean_rows(&mut self) -> (usize, ByteSize) {
-		let generations = self.generations();
-		let clean: Vec<(GroupId, K::Suffix)> = self
-			.partitions
-			.iter()
-			.flat_map(|(group, partition)| {
-				partition
-					.live
-					.iter()
-					.filter(|(_, entry)| matches!(generations.staged(entry), Staged::Clean))
-					.map(|(suffix, _)| (*group, suffix.clone()))
-			})
-			.collect();
-		let (mut entries, mut freed) = (0usize, ByteSize::ZERO);
-		for (group, suffix) in clean {
-			let (e, f) = self.forget_clean_row(group, &suffix);
-			entries += e;
-			freed = freed.saturating_add(f);
-		}
-		(entries, freed)
-	}
-
-	pub fn forget_clean_row(&mut self, group: GroupId, suffix: &K::Suffix) -> (usize, ByteSize) {
-		let generations = self.generations();
-		let Some(partition) = self.partitions.get_mut(&group) else {
-			return (0, ByteSize::ZERO);
-		};
-		let Some(entry) = partition.live.get(suffix) else {
-			return (0, ByteSize::ZERO);
-		};
-		if !matches!(generations.staged(entry), Staged::Clean) {
-			return (0, ByteSize::ZERO);
-		}
-		let mut freed = entry.row_bytes().saturating_add(Self::suffix_bytes());
-		partition.live.remove(suffix);
-		if partition.is_empty() {
-			self.partitions.remove(&group);
-			freed = freed.saturating_add(Self::group_bytes());
-		}
-		self.entries -= 1;
-		self.bytes = self.bytes.saturating_sub(freed);
-		(1, freed)
-	}
-
 	pub fn forget_group(&mut self, group: GroupId) -> (usize, usize, ByteSize) {
 		if self.partitions.get(&group).is_some_and(|partition| partition.is_dirty(self.active_generation)) {
 			return (0, 0, ByteSize::ZERO);

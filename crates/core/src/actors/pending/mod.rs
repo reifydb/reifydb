@@ -14,7 +14,11 @@ use reifydb_codec::{
 };
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};
 
-use crate::{delta::RemoveVisibility, interface::catalog::id::buffer::QueueId, key::tag::KeyTag};
+use crate::{
+	delta::RemoveVisibility,
+	interface::catalog::{flow::OperatorId, id::buffer::QueueId},
+	key::{operator::state::group::GroupId, tag::KeyTag},
+};
 
 #[derive(Debug, Clone)]
 pub enum PendingWrite {
@@ -40,6 +44,7 @@ pub struct Pending {
 	index: BTreeMap<EncodedKey, usize>,
 	pre: BTreeMap<EncodedKey, bool>,
 	queue_items: Vec<PendingQueueItem>,
+	forgets: Vec<(OperatorId, GroupId)>,
 	below: Vec<Pending>,
 	below_index: BTreeMap<EncodedKey, usize>,
 	bytes: usize,
@@ -53,6 +58,7 @@ impl Pending {
 			index: BTreeMap::new(),
 			pre: BTreeMap::new(),
 			queue_items: Vec::new(),
+			forgets: Vec::new(),
 			below: Vec::new(),
 			below_index: BTreeMap::new(),
 			bytes: 0,
@@ -88,6 +94,7 @@ impl Pending {
 				merged.pre.entry(key).or_insert(pre);
 			}
 			merged.queue_items.extend(layer.queue_items);
+			merged.forgets.extend(layer.forgets);
 		}
 		merged
 	}
@@ -105,6 +112,14 @@ impl Pending {
 
 	pub fn queue_items(&self) -> &[PendingQueueItem] {
 		&self.queue_items
+	}
+
+	pub fn forget_at_flush(&mut self, operator: OperatorId, groups: &[GroupId]) {
+		self.forgets.extend(groups.iter().map(|group| (operator, *group)));
+	}
+
+	pub fn forgets(&self) -> &[(OperatorId, GroupId)] {
+		&self.forgets
 	}
 
 	pub fn classify(&mut self, key: EncodedKey, exists: bool) {
@@ -208,7 +223,8 @@ impl Pending {
 	}
 
 	pub fn is_empty(&self) -> bool {
-		self.layers().all(|layer| layer.state.is_empty() && layer.entries.is_empty())
+		self.layers()
+			.all(|layer| layer.state.is_empty() && layer.entries.is_empty() && layer.forgets.is_empty())
 	}
 
 	pub fn len(&self) -> usize {

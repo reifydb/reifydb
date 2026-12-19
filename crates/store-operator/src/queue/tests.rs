@@ -294,7 +294,6 @@ fn queue_slots_cover_the_nine_queue_ids_and_nothing_else() {
 	assert_eq!(found, QUEUES.len(), "no keyspace outside the queue list may have a slot");
 	assert_eq!(queue_slot(KeyspaceId::TIMER_INDEX), None);
 	assert_eq!(queue_slot(KeyspaceId::FORGET_CURSOR), None);
-	assert_eq!(queue_slot(KeyspaceId::FORGET_AT_FLUSH), None);
 }
 
 #[test]

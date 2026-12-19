@@ -7,7 +7,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
-	key::operator::state::GroupStateKey,
+	key::operator::state::{GroupStateKey, group::GroupId},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,11 +26,15 @@ pub struct OperatorSlice {
 	pub writes: Vec<(OperatorId, GroupStateKey, OperatorStateWrite)>,
 	pub checkpoints: Vec<(FlowId, FlowCheckpoint)>,
 	pub deletes: Vec<FlowId>,
+	pub forgets: Vec<(OperatorId, GroupId)>,
 }
 
 impl OperatorSlice {
 	pub fn is_empty(&self) -> bool {
-		self.writes.is_empty() && self.checkpoints.is_empty() && self.deletes.is_empty()
+		self.writes.is_empty()
+			&& self.checkpoints.is_empty()
+			&& self.deletes.is_empty()
+			&& self.forgets.is_empty()
 	}
 }
 

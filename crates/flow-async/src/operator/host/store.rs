@@ -206,6 +206,11 @@ impl<T: FlowTransaction> IdentityForgetPass for TxnHostContext<'_, T> {
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
 		self.txn.forget_group_identities(self.target, groups, limit)
 	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.txn.pending_mut().forget_at_flush(self.target, groups);
+		Ok(())
+	}
 }
 
 pub(crate) fn framed_state_key(operator: OperatorId, key: &TaggedKey) -> Result<GroupStateKey, ValueError> {

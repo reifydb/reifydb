@@ -14,14 +14,12 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
+		store::WalFloorCheckpoint,
 	},
 	key::{
 		operator::{
 			keyspace::{
-				due::{
-					ForgetAtFlush, ForgetAtFlushKey, ForgetPassQueue, ForgetPassQueueKey,
-					encode_forget_at_flush,
-				},
+				due::{ForgetPassQueue, ForgetPassQueueKey},
 				join::{JoinLeft, JoinRight},
 			},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
@@ -33,6 +31,7 @@ use reifydb_core::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	byte_size::ByteSize,
+	error::ValueError,
 	util::hash::Hash128,
 	value::{duration::Duration, row_number::RowNumber},
 };
@@ -79,7 +78,7 @@ fn insert(operator: OperatorId, name: &str, value: &str) -> OperatorWrite {
 }
 
 fn write_in_flow(buffer: &Resident, flow: FlowId, version: u64, writes: &[OperatorWrite]) {
-	buffer.apply_batch_with_checkpoints(writes, &[(flow, checkpoint_at(version))], &[], None);
+	buffer.apply_batch_with_checkpoints(writes, &[(flow, checkpoint_at(version))], &[], &[], None);
 }
 
 fn operators_of(batch: &FlushBatch) -> Vec<OperatorId> {
@@ -126,6 +125,7 @@ fn set(buffer: &Resident, operator: OperatorId, key: EncodedKey, row: EncodedPod
 		}],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	);
 }
@@ -136,6 +136,7 @@ fn remove(buffer: &Resident, operator: OperatorId, key: EncodedKey) {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
 		}],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),
@@ -521,6 +522,7 @@ fn apply_batch_maps_every_write_variant_onto_its_entry() {
 		],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	);
 
@@ -547,6 +549,7 @@ fn a_combined_apply_lands_the_state_and_the_checkpoints_in_one_taken_batch() {
 		}],
 		&[(FlowId(3), checkpoint_at(12))],
 		&[FlowId(4)],
+		&[],
 		None,
 	);
 
@@ -583,7 +586,7 @@ fn a_combined_apply_lands_the_state_and_the_checkpoints_in_one_taken_batch() {
 fn a_combined_apply_with_nothing_to_record_leaves_the_buffer_untouched() {
 	let buffer = Resident::new();
 
-	buffer.apply_batch_with_checkpoints(&[], &[], &[], None);
+	buffer.apply_batch_with_checkpoints(&[], &[], &[], &[], None);
 
 	assert!(
 		buffer.take_for_flush().is_none(),
@@ -595,7 +598,7 @@ fn a_combined_apply_with_nothing_to_record_leaves_the_buffer_untouched() {
 #[test]
 fn an_empty_write_batch_leaves_the_buffer_untouched() {
 	let buffer = Resident::new();
-	buffer.apply_batch_with_checkpoints(&[], &[], &[], Some(next_lsn()));
+	buffer.apply_batch_with_checkpoints(&[], &[], &[], &[], Some(next_lsn()));
 
 	assert!(
 		buffer.take_for_flush().is_none(),
@@ -609,7 +612,7 @@ fn a_flow_that_keeps_writing_while_its_state_is_staged_still_lands_its_checkpoin
 	write_in_flow(&buffer, FLOW_A, 10, &[insert(OP_A, "k1", "v1")]);
 	let writer = buffer.clone();
 	buffer.set_stage_interlock(Box::new(move || {
-		writer.apply_batch_with_checkpoints(&[insert(OP_A, "k1", "v2")], &[], &[], None)
+		writer.apply_batch_with_checkpoints(&[insert(OP_A, "k1", "v2")], &[], &[], &[], None)
 	}));
 
 	let first = buffer.take_for_flush().expect("the seeded buffer yields a slice");
@@ -1472,10 +1475,6 @@ fn a_forgotten_group_leaves_no_row_no_marker_and_no_byte_in_memory() {
 		!matches!(buffer.lookup_state(OP_A, &right_key_in(7, "b")), BufferedState::Row(_)),
 		"every keyspace of the group must go, not just the first"
 	);
-	assert!(
-		!matches!(buffer.lookup_state(OP_A, &at_flush_key_of(7)), BufferedState::Row(_)),
-		"the marker has done its work once the flush lands and must not stay behind"
-	);
 	assert!(matches!(buffer.lookup_state(OP_A, &key_in(9, "s")), BufferedState::Row(_)), "a neighbour must stay");
 	assert_eq!(resident_bytes(&buffer), resident_bytes(&survivor_only), "every forgotten byte must be released");
 }
@@ -1747,43 +1746,99 @@ impl Resident {
 
 pub(crate) type PersistInterlock = Box<dyn Fn() + Send + Sync>;
 
-fn at_flush_key_of(head: u128) -> EncodedKey {
-	typed_key::<ForgetAtFlush>(
-		GroupId::ROOT,
-		&ForgetAtFlushKey {
-			group: Desc(GroupId::hashed(Hash128(head))),
-		},
-	)
-	.into_encoded()
+fn forgets_of(operator: OperatorId, groups: &[u128]) -> Vec<(OperatorId, GroupId)> {
+	groups.iter().map(|seed| (operator, GroupId::hashed(Hash128(*seed)))).collect()
 }
 
 fn forget_batch(buffer: &Resident, operator: OperatorId, groups: &[u128]) {
-	let ids: Vec<GroupId> = groups.iter().map(|seed| GroupId::hashed(Hash128(*seed))).collect();
-	set(buffer, operator, at_flush_key_of(groups[0]), EncodedPodRow::new(&encode_forget_at_flush(&ids)));
+	buffer.apply_batch_with_checkpoints(&[], &[], &[], &forgets_of(operator, groups), Some(next_lsn()));
 }
 
 #[test]
-fn an_at_flush_row_names_every_group_it_holds_in_the_batch_and_is_never_written() {
+fn an_applied_forget_names_every_group_in_the_batch_and_writes_no_row() {
 	// A group the flush misses keeps its rows in memory and on disk after its window closed.
 	let buffer = Resident::new();
 	forget_batch(&buffer, OP_A, &[7, 8, 9]);
 
-	let batch = buffer.take_for_flush().expect("the at-flush row makes a batch");
+	let batch = buffer.take_for_flush().expect("a forget alone must make a batch");
 
 	let mut forgotten = batch.forgotten.clone();
 	forgotten.sort();
-	let mut expected: Vec<(OperatorId, GroupId)> =
-		[7u128, 8, 9].iter().map(|seed| (OP_A, GroupId::hashed(Hash128(*seed)))).collect();
+	let mut expected = forgets_of(OP_A, &[7, 8, 9]);
 	expected.sort();
 	assert_eq!(forgotten, expected);
-	assert!(
-		written(&batch, OP_A, &at_flush_key_of(7)).is_none(),
-		"an at-flush row is an instruction, not stored state"
-	);
+	assert!(batch.writes.is_empty(), "a forget is an instruction, not stored state");
 }
 
 #[test]
-fn at_flush_rows_of_two_operators_forget_only_their_own_groups() {
+fn a_forget_alone_keeps_the_buffer_pending_until_it_is_flushed() {
+	// An idle check that misses a forget lets the floor pass its lsn, so a restart never forgets the group.
+	let buffer = Resident::new();
+	forget_batch(&buffer, OP_A, &[7]);
+
+	assert!(buffer.pending(), "a staged forget is pending work");
+	let batch = buffer.take_for_flush().expect("a forget alone must make a batch");
+	buffer.settle_flush(batch);
+	assert!(!buffer.pending(), "a flushed forget must not keep the buffer pending");
+	assert!(buffer.take_for_flush().is_none(), "a flushed forget must not be named again");
+}
+
+#[test]
+fn the_same_forget_applied_twice_is_named_once_in_the_batch() {
+	// A commit log replay re-applies a forget the live path already applied; naming it twice doubles the work.
+	let buffer = Resident::new();
+	forget_batch(&buffer, OP_A, &[7]);
+	forget_batch(&buffer, OP_A, &[7]);
+
+	let batch = buffer.take_for_flush().expect("a forget alone must make a batch");
+
+	assert_eq!(batch.forgotten, forgets_of(OP_A, &[7]));
+}
+
+#[test]
+fn a_forget_applied_while_the_rows_freeze_lands_in_the_batch_whose_saved_lsn_covers_it() {
+	// A forget left out of a batch whose saved lsn covers it is lost, since the floor moves past its record.
+	let buffer = Resident::new();
+	buffer.attach_sinks(
+		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
+		OperatorRangeTier::Absent,
+		Some(Arc::new(SilentFloor)),
+	);
+	set(&buffer, OP_A, key("k"), row("v"));
+	let late = next_lsn();
+	let writer = buffer.clone();
+	buffer.set_stage_interlock(Box::new(move || {
+		writer.apply_batch_with_checkpoints(&[], &[], &[], &forgets_of(OP_A, &[7]), Some(late))
+	}));
+
+	let batch = buffer.take_for_flush().expect("the seeded buffer yields a batch");
+
+	assert_eq!(batch.through, Some(late), "precondition: the saved lsn covers the late forget");
+	assert_eq!(batch.forgotten, forgets_of(OP_A, &[7]));
+}
+
+struct SilentFloor;
+
+impl WalFloorCheckpoint for SilentFloor {
+	fn make_durable(&self, _through: Lsn) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn saved_through(&self, _through: Lsn) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn durable_head(&self) -> Result<Option<Lsn>, ValueError> {
+		Ok(None)
+	}
+
+	fn appended_head(&self) -> Result<Option<Lsn>, ValueError> {
+		Ok(None)
+	}
+}
+
+#[test]
+fn forgets_of_two_operators_forget_only_their_own_groups() {
 	// Mixing operators would forget a live group of the other operator that shares the group id.
 	let buffer = Resident::new();
 	forget_batch(&buffer, OP_A, &[7]);

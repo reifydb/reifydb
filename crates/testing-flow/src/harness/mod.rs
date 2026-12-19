@@ -437,8 +437,14 @@ fn next_lsn() -> Lsn {
 pub(crate) fn persist(store: &OperatorStore, pending: &Pending) {
 	let (slice, existed) =
 		operator_section(store, pending, &[], &[]).expect("the flow harness classifies its operator state");
-	store.apply_batch_with_checkpoints(&classify_slice(&slice, &existed), &[], &[], Some(next_lsn()))
-		.expect("the flow harness applies its operator state");
+	store.apply_batch_with_checkpoints(
+		&classify_slice(&slice, &existed),
+		&[],
+		&[],
+		&slice.forgets,
+		Some(next_lsn()),
+	)
+	.expect("the flow harness applies its operator state");
 }
 
 #[cfg(test)]

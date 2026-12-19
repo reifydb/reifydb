@@ -140,6 +140,7 @@ pub(crate) struct GlobalInner {
 	first_unflushed: BTreeMap<FlowId, Lsn>,
 	drops: Vec<DropMarker>,
 	in_flight_drops: Vec<DropMarker>,
+	forgotten: BTreeSet<(OperatorId, GroupId)>,
 	flushing: bool,
 	in_flight_operators: Vec<OperatorId>,
 }
@@ -154,6 +155,7 @@ struct FrozenSet {
 	rows: Vec<(OperatorId, KeyspaceId, Box<dyn bucket::FrozenRows>)>,
 	checkpoints: BTreeMap<FlowId, Option<FlowCheckpoint>>,
 	drops: Vec<DropMarker>,
+	forgotten: Vec<(OperatorId, GroupId)>,
 	bytes: ByteSize,
 	through: Option<Lsn>,
 }

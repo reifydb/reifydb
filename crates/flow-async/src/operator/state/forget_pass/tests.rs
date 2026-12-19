@@ -5,10 +5,7 @@ use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
-	key::operator::{
-		keyspace::due::{ForgetAtFlush, decode_forget_at_flush},
-		state::KeyspaceId,
-	},
+	key::operator::{keyspace::due::ForgetBatch, state::KeyspaceId},
 	state::typed::TypedStateStore,
 };
 use reifydb_value::util::hash::Hash128;
@@ -533,26 +530,25 @@ fn draining_a_root_group_written_straight_into_the_queue_panics() {
 }
 
 #[test]
-fn a_forgetting_store_names_a_thousand_sealed_groups_in_two_rows_and_queues_none_of_them() {
-	// One row per group made every flow step copy, classify and apply ~32k writes at a window boundary.
+fn a_forgetting_store_names_a_thousand_sealed_groups_for_the_flush_and_queues_none_of_them() {
+	// A state row per group made every flow step copy, classify and apply ~32k writes at a window boundary.
 	let mut store = MockStore::default();
 	let groups: Vec<GroupId> = (1..=1_000u128).map(|seed| GroupId::hashed(Hash128(seed))).collect();
 
 	enqueue_forgotten(&mut store, &groups).unwrap();
 
-	let rows = store.state_scan_in::<ForgetAtFlush>(GroupId::ROOT, Bound::Unbounded, None).unwrap();
-	assert_eq!(rows.len(), 2, "1000 groups must pack into two at-flush rows of at most 512");
-	let mut named: Vec<GroupId> = rows
-		.iter()
-		.flat_map(|(_, row)| decode_forget_at_flush(row.body()).expect("an at-flush row holds whole group ids"))
-		.collect();
-	named.sort();
-	let mut expected = groups.clone();
-	expected.sort();
-	assert_eq!(named, expected, "every sealed group must be named exactly once, or its state outlives the flush");
+	assert_eq!(
+		store.forgotten_at_flush(),
+		groups.as_slice(),
+		"every sealed group must be named exactly once, or its state outlives the flush"
+	);
 	assert!(
 		store.state_scan_in::<ForgetPassQueue>(GroupId::ROOT, Bound::Unbounded, None).unwrap().is_empty(),
 		"an at-flush group must never reach the forget pass queue, where a drain would forget it a second time"
+	);
+	assert!(
+		store.state_scan_in::<ForgetBatch>(GroupId::ROOT, Bound::Unbounded, None).unwrap().is_empty(),
+		"an at-flush group must never be batched, where a drain would forget it a second time"
 	);
 }
 
@@ -563,17 +559,15 @@ fn a_forgetting_store_never_names_the_root_group() {
 
 	enqueue_forgotten(&mut store, &[GroupId::ROOT, doomed_group()]).unwrap();
 
-	let rows = store.state_scan_in::<ForgetAtFlush>(GroupId::ROOT, Bound::Unbounded, None).unwrap();
-	let named: Vec<GroupId> =
-		rows.iter().flat_map(|(_, row)| decode_forget_at_flush(row.body()).unwrap()).collect();
-	assert_eq!(named, vec![doomed_group()]);
+	assert_eq!(store.forgotten_at_flush(), &[doomed_group()]);
 }
 
 #[test]
-fn a_forgetting_store_writes_nothing_when_only_the_root_group_is_due() {
+fn a_forgetting_store_names_nothing_when_only_the_root_group_is_due() {
+	// Naming the root group, even alone, would wipe the seal ledger at the next flush.
 	let mut store = MockStore::default();
 
 	enqueue_forgotten(&mut store, &[GroupId::ROOT]).unwrap();
 
-	assert!(store.state_scan_in::<ForgetAtFlush>(GroupId::ROOT, Bound::Unbounded, None).unwrap().is_empty());
+	assert!(store.forgotten_at_flush().is_empty());
 }

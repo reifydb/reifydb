@@ -402,6 +402,14 @@ impl<C> GuestContext<C> for InProcessContext<'_> {
 		// that borrow live for 'a and &mut self makes the deref unique.
 		unsafe { (*self.host).forget_group_identities(groups, limit) }.map_err(to_sdk_err)
 	}
+	fn forget_groups_at_flush(&mut self, groups: &[GroupId]) -> Result<(), SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).forget_at_flush(groups) }.map_err(to_sdk_err)
+	}
 }
 
 #[cfg(test)]

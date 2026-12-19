@@ -30,12 +30,13 @@ use crate::{
 use crate::{store::state::verify_group_scope, types::BufferedState};
 
 impl StandardOperatorStore {
-	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes), fields(write_count = writes.len(), checkpoint_count = checkpoints.len()))]
+	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes, forgets), fields(write_count = writes.len(), checkpoint_count = checkpoints.len(), forget_count = forgets.len()))]
 	pub fn apply_batch_with_checkpoints(
 		&self,
 		writes: &[OperatorWrite],
 		checkpoints: &[(FlowId, FlowCheckpoint)],
 		checkpoint_deletes: &[FlowId],
+		forgets: &[(OperatorId, GroupId)],
 		lsn: Option<Lsn>,
 	) -> Result<(), StoreOperatorError> {
 		reifydb_assertions! {
@@ -45,7 +46,13 @@ impl StandardOperatorStore {
 		{
 			let _applying = self.resident.apply_guard();
 			self.check_checkpoints(checkpoints)?;
-			self.resident.apply_batch_with_checkpoints(writes, checkpoints, checkpoint_deletes, lsn);
+			self.resident.apply_batch_with_checkpoints(
+				writes,
+				checkpoints,
+				checkpoint_deletes,
+				forgets,
+				lsn,
+			);
 			#[cfg(test)]
 			self.write_interlock();
 			self.invalidate_read_batch(writes);

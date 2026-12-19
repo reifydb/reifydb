@@ -118,6 +118,7 @@ fn removing_a_flow_drops_its_operators_state() {
 		}],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	)
 	.unwrap();
@@ -183,6 +184,7 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 				post: EncodedPodRow::new(&[]),
 			},
 		],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),
@@ -260,6 +262,7 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 			key: unmanaged_key(b"k").expect("a fixture name must fit the keyspace's id width").into(),
 			post: EncodedPodRow::new(&[1u8; 64]),
 		}],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),

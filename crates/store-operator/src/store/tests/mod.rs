@@ -26,19 +26,14 @@ use reifydb_core::{
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
-		operator::{
-			keyspace::due::{ForgetAtFlush, ForgetAtFlushKey, encode_forget_at_flush},
-			state::{
-				GroupStateKey, KeyspaceId,
-				group::GroupId,
-				mask::KeyspaceMask,
-				range::{group_range, keyspace_range},
-			},
+		operator::state::{
+			GroupStateKey, KeyspaceId,
+			group::GroupId,
+			mask::KeyspaceMask,
+			range::{group_range, keyspace_range},
 		},
-		typed::direction::Desc,
 	},
 	metrics::scan::{PageRequests, StoredRowsRead},
-	state::typed::typed_key,
 };
 use reifydb_filter::source::KeyFilterSource;
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
@@ -170,7 +165,7 @@ fn seed_groups(store: &StandardOperatorStore, groups: &[GroupId]) {
 			}
 		}
 	}
-	store.apply_batch_with_checkpoints(&writes, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&writes, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 fn encoded_order(groups: &[GroupId]) -> Vec<GroupId> {
@@ -237,6 +232,7 @@ fn a_group_page_hides_a_buffered_tombstone_over_a_durable_row() {
 			operator: OP,
 			key: GroupStateKey::bound_unchecked(doomed.clone()),
 		}],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),
@@ -330,7 +326,7 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 			key,
 		})
 		.collect();
-	store.apply_batch_with_checkpoints(&doomed, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&doomed, &[], &[], &[], Some(next_lsn())).unwrap();
 	let expected = per_group_pages(&store, &groups);
 	assert_eq!(expected.len(), 14, "four groups of four rows less the two buffered deletes");
 	let _ = hook.resident.set(store.resident.clone());
@@ -348,11 +344,12 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 fn a_buffered_tombstone_hides_the_durable_row_it_deleted_from_the_last_read() {
 	let (store, _guard) = store_fixture();
 
-	store.apply_batch_with_checkpoints(&[insert(1, "low"), insert(2, "high")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(1, "low"), insert(2, "high")], &[], &[], &[], Some(next_lsn()))
+		.unwrap();
 	flush(&store);
 	assert_eq!(last(&store), Some((2, "high".to_string())), "both rows must start out durable");
 
-	store.apply_batch_with_checkpoints(&[remove(2)], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[remove(2)], &[], &[], &[], Some(next_lsn())).unwrap();
 
 	assert_eq!(
 		last(&store),
@@ -369,12 +366,14 @@ fn a_range_whose_every_durable_row_is_buffered_away_reads_as_empty_not_as_the_lo
 		&[insert(1, "low"), insert(2, "mid"), insert(3, "high")],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	)
 	.unwrap();
 	flush(&store);
 
-	store.apply_batch_with_checkpoints(&[remove(3), remove(2), remove(1)], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[remove(3), remove(2), remove(1)], &[], &[], &[], Some(next_lsn()))
+		.unwrap();
 
 	assert_eq!(last(&store), None, "a range holding only tombstones has no last row");
 }
@@ -383,9 +382,9 @@ fn a_range_whose_every_durable_row_is_buffered_away_reads_as_empty_not_as_the_lo
 fn a_buffered_row_above_the_durable_tail_wins_the_last_read() {
 	let (store, _guard) = store_fixture();
 
-	store.apply_batch_with_checkpoints(&[insert(1, "low")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(1, "low")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	store.apply_batch_with_checkpoints(&[insert(2, "buffered")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(2, "buffered")], &[], &[], &[], Some(next_lsn())).unwrap();
 
 	assert_eq!(
 		last(&store),
@@ -476,11 +475,11 @@ fn forget_remove(suffix: u64) -> OperatorWrite {
 fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
 	let armed: Vec<OperatorWrite> =
 		(0..dead).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
-	store.apply_batch_with_checkpoints(&armed, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&armed, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
 
 	let freed: Vec<OperatorWrite> = (0..dead).map(|suffix| forget_remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&freed, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&freed, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 fn probe(store: &StandardOperatorStore, batch_size: u64) -> (u64, usize) {
@@ -531,7 +530,7 @@ fn a_lookup_for_one_row_never_reads_a_page_of_live_stored_rows() {
 	let (store, _guard) = store_fixture();
 	let live: Vec<OperatorWrite> =
 		(0..4096).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
-	store.apply_batch_with_checkpoints(&live, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&live, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let (_, rows, items) = lookup(&store, 1024);
@@ -565,7 +564,7 @@ fn a_wider_walk_step_crosses_a_tombstone_wall_in_fewer_requests_for_the_same_loo
 #[test]
 fn a_range_read_that_drains_the_stored_layer_never_asks_it_again() {
 	let (store, _guard) = store_fixture();
-	store.apply_batch_with_checkpoints(&[insert(1, "a")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(1, "a")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let before = PageRequests::sample();
@@ -585,11 +584,11 @@ fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
 		..ResidentConfig::default()
 	});
 	let stored: Vec<OperatorWrite> = (1..=6).map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
 
 	let batch = store.pages(all(), RowLimit::new(NonZeroU64::new(2).unwrap())).unwrap();
 
@@ -676,9 +675,9 @@ fn a_failed_keyspace_enumeration_fails_a_group_range_batch() {
 #[test]
 fn a_key_filter_restart_still_scans_a_keyspace_whose_last_key_is_deleted_but_not_flushed() {
 	let (store, _guard) = store_fixture();
-	store.apply_batch_with_checkpoints(&[insert(1, "only")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(1, "only")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	store.apply_batch_with_checkpoints(&[remove(1)], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[remove(1)], &[], &[], &[], Some(next_lsn())).unwrap();
 	assert_eq!(last(&store), None, "precondition: the delete is buffered, so the store reads no row");
 	let mut source = OperatorStateKeySource::new(store.persistent.clone());
 
@@ -711,19 +710,6 @@ fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey
 		.collect()
 }
 
-fn forget_pass_marker(group: GroupId) -> OperatorWrite {
-	OperatorWrite::Insert {
-		operator: OP,
-		key: typed_key::<ForgetAtFlush>(
-			GroupId::ROOT,
-			&ForgetAtFlushKey {
-				group: Desc(group),
-			},
-		),
-		post: EncodedPodRow::new(&encode_forget_at_flush(&[group])),
-	}
-}
-
 #[test]
 fn a_forgotten_group_leaves_the_rows_as_if_it_was_never_written() {
 	let survivor = sweep_group(1);
@@ -735,7 +721,7 @@ fn a_forgotten_group_leaves_the_rows_as_if_it_was_never_written() {
 	let (store, _store_guard) = store_fixture();
 	seed_groups(&store, &[survivor, doomed]);
 	flush(&store);
-	store.apply_batch_with_checkpoints(&[forget_pass_marker(doomed)], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[], &[], &[], &[(OP, doomed)], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let kept = stored_keys(&expected);
@@ -749,10 +735,33 @@ fn a_forgotten_group_leaves_the_rows_as_if_it_was_never_written() {
 }
 
 #[test]
+fn a_forget_replayed_after_its_flush_leaves_the_disk_as_one_forget_does() {
+	// Boot replays every record above the floor; a second forget must change nothing and must not fail.
+	let survivor = sweep_group(1);
+	let doomed = sweep_group(2);
+	let (once, _once_guard) = store_fixture();
+	seed_groups(&once, &[survivor, doomed]);
+	flush(&once);
+	once.apply_batch_with_checkpoints(&[], &[], &[], &[(OP, doomed)], Some(next_lsn())).unwrap();
+	flush(&once);
+
+	let (twice, _twice_guard) = store_fixture();
+	seed_groups(&twice, &[survivor, doomed]);
+	flush(&twice);
+	twice.apply_batch_with_checkpoints(&[], &[], &[], &[(OP, doomed)], Some(next_lsn())).unwrap();
+	flush(&twice);
+	twice.apply_batch_with_checkpoints(&[], &[], &[], &[(OP, doomed)], Some(next_lsn())).unwrap();
+	flush(&twice);
+
+	assert_eq!(stored_keys(&twice), stored_keys(&once));
+	assert!(!stored_keys(&once).is_empty(), "precondition: the surviving group must be on disk");
+}
+
+#[test]
 fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behind() {
 	let (store, _guard) = store_fixture();
 	let rows: Vec<OperatorWrite> = (0..8).map(|suffix| insert(suffix, "v")).collect();
-	store.apply_batch_with_checkpoints(&rows, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&rows, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	assert_eq!(
 		store.walk(all(), WalkStep::new(NonZeroU64::new(1024).unwrap())).map(|item| item.unwrap()).count(),
@@ -772,7 +781,7 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 		let _ = finished.recv_timeout(Duration::from_secs(2));
 	}));
 	let removes: Vec<OperatorWrite> = (0..7).map(|suffix| remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&removes, &[], &[], &[], Some(next_lsn())).unwrap();
 	flusher.lock().unwrap().take().expect("the write must reach the hook").join().unwrap();
 
 	let composition = store.range.tiers().and_then(|tiers| tiers.of(KEYSPACE)).map(|tier| tier.composition());
@@ -819,7 +828,7 @@ fn commits_of_two_operators_apply_at_the_same_time() {
 					key: GroupStateKey::bound_unchecked(key(1)),
 					post: row("v"),
 				};
-				store.apply_batch_with_checkpoints(&[write], &[], &[], Some(next_lsn())).unwrap();
+				store.apply_batch_with_checkpoints(&[write], &[], &[], &[], Some(next_lsn())).unwrap();
 			})
 		})
 		.collect();
@@ -848,7 +857,7 @@ fn a_flush_waits_for_the_commit_that_is_still_applying() {
 			overtook.store(finished, Ordering::SeqCst);
 		}));
 	}
-	store.apply_batch_with_checkpoints(&[insert(1, "v")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(1, "v")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flusher.lock().unwrap().take().expect("the write must reach the hook").join().unwrap();
 
 	assert!(!overtook.load(Ordering::SeqCst), "the flush finished while the commit was still applying");

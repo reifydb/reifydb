@@ -127,6 +127,7 @@ fn set(buffer: &Resident, operator: OperatorId, key: EncodedKey, row: EncodedPod
 		}],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	);
 }
@@ -137,6 +138,7 @@ fn remove(buffer: &Resident, operator: OperatorId, key: EncodedKey) {
 			operator,
 			key: GroupStateKey::from_framed(key).expect("test keys are framed operator state keys"),
 		}],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),
@@ -181,7 +183,7 @@ fn put(store: &OperatorStore, operator: OperatorId, key: EncodedKey, row: Encode
 			post: row,
 		},
 	};
-	store.apply_batch_with_checkpoints(&[write], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[write], &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 fn erase(store: &OperatorStore, operator: OperatorId, key: &EncodedKey) {
@@ -190,6 +192,7 @@ fn erase(store: &OperatorStore, operator: OperatorId, key: &EncodedKey) {
 			operator,
 			key: GroupStateKey::bound_unchecked(key.clone()),
 		}],
+		&[],
 		&[],
 		&[],
 		Some(next_lsn()),
@@ -799,7 +802,7 @@ fn a_hair_over_the_cap_drains_the_whole_flow_and_its_checkpoint_in_one_batch() {
 		key: GroupStateKey::bound_unchecked(key(resident)),
 		post: row(&large),
 	});
-	buffer.apply_batch_with_checkpoints(&writes, &[(FLOW, checkpoint_at(41))], &[], None);
+	buffer.apply_batch_with_checkpoints(&writes, &[(FLOW, checkpoint_at(41))], &[], &[], None);
 
 	let slice = buffer.take_for_flush().expect("a buffer past its cap must yield a slice");
 

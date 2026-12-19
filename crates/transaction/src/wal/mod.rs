@@ -401,6 +401,7 @@ pub fn replay_operator(wal: &CommitWal, store: &OperatorStore, saved_lsn: Option
 				&classify_slice(slice, &existed),
 				&slice.checkpoints,
 				&slice.deletes,
+				&slice.forgets,
 				Some(replayed.lsn),
 			)
 			.unwrap_or_else(|err| {

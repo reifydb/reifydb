@@ -3,21 +3,11 @@
 
 use std::mem;
 
-use reifydb_core::{
-	interface::catalog::flow::OperatorId,
-	key::{
-		operator::{
-			keyspace::due::{ForgetAtFlush, ForgetPassQueue, ForgetPassQueueKey},
-			state::{KeyspaceId, group::GroupId},
-			traits::Keyspace,
-		},
-		typed::direction::Desc,
-	},
-};
+use reifydb_core::key::operator::state::{KeyspaceId, group::GroupId};
 use reifydb_value::byte_size::ByteSize;
 use tracing::instrument;
 
-use crate::resident::bucket::{Bucket, BucketMap, FrozenRows, StandardBucket, write::WriteEntry};
+use crate::resident::bucket::{BucketMap, FrozenRows, write::WriteEntry};
 
 impl BucketMap {
 	pub fn dirty_count(&self) -> usize {
@@ -54,7 +44,7 @@ impl BucketMap {
 		mem::take(&mut self.evicted)
 	}
 
-	pub fn forget_groups(&mut self, operator: OperatorId, groups: &[GroupId]) -> (usize, usize, ByteSize) {
+	pub fn forget_groups(&mut self, groups: &[GroupId]) -> (usize, usize, ByteSize) {
 		let (mut entries, mut tombstones, mut freed) = (0usize, 0usize, ByteSize::ZERO);
 		for bucket in self.buckets.values_mut() {
 			let before = bucket.totals();
@@ -65,35 +55,6 @@ impl BucketMap {
 				freed = freed.saturating_add(f);
 			}
 			self.totals.shift(before, bucket.totals());
-		}
-		if let Some(queue) = self.buckets.get_mut(&(operator, ForgetPassQueue::ID)) {
-			let queue = queue
-				.as_any_mut()
-				.downcast_mut::<StandardBucket<ForgetPassQueue>>()
-				.expect("a keyspace id must map to exactly one key type");
-			let before = queue.totals();
-			for group in groups {
-				let (e, f) = queue.forget_clean_row(
-					GroupId::ROOT,
-					&ForgetPassQueueKey {
-						group: Desc(*group),
-					},
-				);
-				entries += e;
-				freed = freed.saturating_add(f);
-			}
-			self.totals.shift(before, queue.totals());
-		}
-		if let Some(spent) = self.buckets.get_mut(&(operator, ForgetAtFlush::ID)) {
-			let spent = spent
-				.as_any_mut()
-				.downcast_mut::<StandardBucket<ForgetAtFlush>>()
-				.expect("a keyspace id must map to exactly one key type");
-			let before = spent.totals();
-			let (e, f) = spent.forget_clean_rows();
-			entries += e;
-			freed = freed.saturating_add(f);
-			self.totals.shift(before, spent.totals());
 		}
 		self.buckets.retain(|_, bucket| !bucket.is_empty());
 		(entries, tombstones, freed)

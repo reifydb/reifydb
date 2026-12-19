@@ -53,6 +53,15 @@ impl<C> GuestContext<C> for ExternCContext {
 	{
 		ExternCContext::forget_group_identities(self, groups, limit)
 	}
+	fn forget_groups_at_flush(&mut self, groups: &[GroupId]) -> Result<(), SdkError>
+	where
+		C: WindowClass,
+	{
+		Err(SdkError::NotImplemented(format!(
+			"an extern-c guest cannot forget {} groups at flush; its host never offers it",
+			groups.len()
+		)))
+	}
 }
 
 impl<C> ClassState<C> for ExternCClassState<'_, C>

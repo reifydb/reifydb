@@ -220,6 +220,11 @@ impl<T: FlowTransaction> IdentityForgetPass for CountingHost<'_, T> {
 		self.record("forget_identities", groups.len());
 		self.inner.forget_identities(groups, limit)
 	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.record("forget_at_flush", groups.len());
+		self.inner.forget_at_flush(groups)
+	}
 }
 
 impl<T: FlowTransaction> Resolve for CountingHost<'_, T> {

@@ -29,7 +29,7 @@ use reifydb_core::{
 	internal_error,
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupStateKey, OperatorStateKey, range::unmanaged_key},
+		operator::state::{GroupStateKey, OperatorStateKey, group::GroupId, range::unmanaged_key},
 		partition::PartitionKey,
 		row::RowKey,
 		series::SeriesRowKey,
@@ -56,7 +56,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	byte_size::ByteSize,
-	util::cowvec::CowVec,
+	util::{cowvec::CowVec, hash::Hash128},
 	value::{duration::Duration, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
@@ -1081,6 +1081,7 @@ fn a_slice_whose_state_sizing_fails_fails_alone_and_the_rest_of_its_group_commit
 		],
 		&[],
 		&[],
+		&[],
 		Some(next_lsn()),
 	)
 	.unwrap();
@@ -1204,6 +1205,34 @@ fn a_slice_commit_logs_its_writes_and_checkpoints_in_one_record() {
 			writes: vec![state_write(operator, &inner, 1)],
 			checkpoints: vec![(FlowId(1), checkpoint_at(10))],
 			deletes: vec![],
+			forgets: vec![],
+		}]
+	);
+}
+
+#[test]
+fn a_slice_commit_logs_its_forgets_beside_its_writes() {
+	// A forget missing from the record is never replayed, so a crash before the flush keeps the group for ever.
+	let te = logged_engine();
+	let engine = te.inner().clone();
+	let committer = plain_committer(&engine, engine.operator_state());
+	let operator = OperatorId(3);
+	let inner = state_inner(b"a");
+	let doomed = GroupId::hashed(Hash128(7));
+	let mut slice = state_slice(&[(operator, &inner, 1)]);
+	slice.combined.forget_at_flush(operator, &[doomed]);
+
+	commit_direct(&committer, slice).expect("the slice commits");
+
+	let records = logged_sections(&engine);
+	assert_eq!(records.len(), 1, "exactly one record carries the slice's operator section: {records:?}");
+	assert_eq!(
+		records[0].1.operator.slices,
+		vec![OperatorSlice {
+			writes: vec![state_write(operator, &inner, 1)],
+			checkpoints: vec![(FlowId(1), checkpoint_at(10))],
+			deletes: vec![],
+			forgets: vec![(operator, doomed)],
 		}]
 	);
 }
@@ -1263,6 +1292,7 @@ fn a_tick_commit_logs_its_operator_writes() {
 			writes: vec![state_write(operator, &inner, 7)],
 			checkpoints: vec![],
 			deletes: vec![],
+			forgets: vec![],
 		}]
 	);
 }

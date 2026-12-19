@@ -3,9 +3,12 @@
 
 use std::{collections::BTreeMap, sync::atomic::Ordering};
 
-use reifydb_core::interface::{
-	catalog::flow::{FlowId, OperatorId},
-	operator::FlowCheckpoint,
+use reifydb_core::{
+	interface::{
+		catalog::flow::{FlowId, OperatorId},
+		operator::FlowCheckpoint,
+	},
+	key::operator::state::group::GroupId,
 };
 use reifydb_wal::lsn::Lsn;
 use tracing::instrument;
@@ -22,19 +25,21 @@ impl Resident {
 		writes: &[OperatorWrite],
 		checkpoints: &[(FlowId, FlowCheckpoint)],
 		checkpoint_deletes: &[FlowId],
+		forgets: &[(OperatorId, GroupId)],
 		lsn: Option<Lsn>,
 	) {
 		if let Some(lsn) = lsn {
 			let mut applied = self.shared.applied.lock();
 			*applied = (*applied).max(Some(lsn));
 		}
-		if writes.is_empty() && checkpoints.is_empty() && checkpoint_deletes.is_empty() {
+		if writes.is_empty() && checkpoints.is_empty() && checkpoint_deletes.is_empty() && forgets.is_empty() {
 			return;
 		}
 		self.record_writes(writes);
-		if !checkpoints.is_empty() || !checkpoint_deletes.is_empty() {
+		if !checkpoints.is_empty() || !checkpoint_deletes.is_empty() || !forgets.is_empty() {
 			{
 				let mut global = self.shared.global.lock();
+				global.forgotten.extend(forgets.iter().copied());
 				for (flow, checkpoint) in checkpoints {
 					global.checkpoints.insert(*flow, Some(*checkpoint));
 					global.first_unflushed.entry(*flow).or_insert(checkpoint.lsn);

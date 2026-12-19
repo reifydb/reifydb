@@ -17,6 +17,7 @@ use reifydb_flow_async::{
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_value::util::hash::Hash128;
 
 use super::*;
 use crate::flow::operator::mount::context::InProcessContext;
@@ -213,4 +214,34 @@ fn a_single_window_store_writes_the_node_keys_and_the_empty_timer_key() {
 	assert!(!written(&pinned).is_empty(), "the pinned writes must be visible to compare against");
 	assert_eq!(written(&txn), written(&pinned), "a single window must write byte-identical keys and rows");
 	assert_eq!(TimerWheel::armed(NODE, &mut txn, TimerKind::Tick, &empty_key()).unwrap(), Some(due));
+}
+
+#[test]
+fn an_in_process_member_names_its_forgotten_groups_under_its_own_state_id() {
+	// Fails when the forget leaves the guest under the node id, so the flush drops a group the member still holds.
+	let mut txn = transaction();
+	let doomed = GroupId::hashed(Hash128(7));
+	let other = GroupId::hashed(Hash128(8));
+
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).forget_at_flush(&[doomed]).unwrap();
+		MemberStore::new(ctx, STATE_B, 1).forget_at_flush(&[other]).unwrap();
+	});
+
+	assert_eq!(txn.pending().forgets(), &[(STATE_A, doomed), (STATE_B, other)]);
+	assert!(written(&txn).is_empty(), "a forget at flush is no state row, so the guest must write none");
+}
+
+#[test]
+fn an_in_process_node_names_its_forgotten_groups_under_the_node_id_after_a_member_call() {
+	// Fails when a member call leaves the host target on the member, so the node's forget names the member.
+	let mut txn = transaction();
+	let doomed = GroupId::hashed(Hash128(7));
+
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0).forget_at_flush(&[GroupId::hashed(Hash128(8))]).unwrap();
+		GuestAsHost(ctx).forget_at_flush(&[doomed]).unwrap();
+	});
+
+	assert_eq!(txn.pending().forgets().last(), Some(&(NODE, doomed)));
 }

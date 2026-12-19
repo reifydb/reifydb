@@ -132,7 +132,7 @@ fn commit_writes(engine: &TestEngine, txn: &mut DeferredTransaction) -> Vec<Oper
 	let store = engine.inner().operator_state();
 	let (slice, existed) = operator_section(&store, &pending, &[], &[]).unwrap();
 	let writes = classify_slice(&slice, &existed);
-	store.apply_batch_with_checkpoints(&writes, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&writes, &[], &[], &slice.forgets, Some(next_lsn())).unwrap();
 	writes
 }
 

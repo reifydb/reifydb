@@ -34,7 +34,14 @@ pub fn next_lsn() -> Lsn {
 
 pub fn persist(store: &OperatorStore, pending: &Pending) {
 	let (slice, existed) = operator_section(store, pending, &[], &[]).unwrap();
-	store.apply_batch_with_checkpoints(&classify_slice(&slice, &existed), &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(
+		&classify_slice(&slice, &existed),
+		&[],
+		&[],
+		&slice.forgets,
+		Some(next_lsn()),
+	)
+	.unwrap();
 }
 
 pub fn deferred_params(

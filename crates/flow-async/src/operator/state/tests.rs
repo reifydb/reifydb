@@ -63,6 +63,7 @@ pub(crate) struct MockStore {
 	range_reads: usize,
 	limited_rows_visited: usize,
 	limited_range_reads: usize,
+	forgotten_at_flush: Vec<GroupId>,
 }
 
 impl MockStore {
@@ -124,6 +125,10 @@ impl MockStore {
 	pub(crate) fn limited_range_reads(&self) -> usize {
 		self.limited_range_reads
 	}
+
+	pub(crate) fn forgotten_at_flush(&self) -> &[GroupId] {
+		&self.forgotten_at_flush
+	}
 }
 
 impl IdentityForgetPass for MockStore {
@@ -140,6 +145,11 @@ impl IdentityForgetPass for MockStore {
 			outcomes.push(outcome);
 		}
 		Ok(outcomes)
+	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.forgotten_at_flush.extend_from_slice(groups);
+		Ok(())
 	}
 }
 

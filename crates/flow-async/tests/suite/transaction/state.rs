@@ -79,7 +79,7 @@ fn seed_state_row(engine: &TestEngine, operator: OperatorId, key: &GroupStateKey
 			post: row,
 		},
 	};
-	store.apply_batch_with_checkpoints(&[write], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[write], &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 fn seed_state_tombstone(engine: &TestEngine, operator: OperatorId, key: &GroupStateKey) {
@@ -92,6 +92,7 @@ fn seed_state_tombstone(engine: &TestEngine, operator: OperatorId, key: &GroupSt
 				operator,
 				key: key.clone(),
 			}],
+			&[],
 			&[],
 			&[],
 			Some(next_lsn()),

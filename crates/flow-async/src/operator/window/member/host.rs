@@ -104,6 +104,10 @@ impl IdentityForgetPass for MemberHost<'_> {
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
 		self.host.forget_identities(groups, limit)
 	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.host.forget_at_flush(groups)
+	}
 }
 
 impl StateStore for MemberHost<'_> {

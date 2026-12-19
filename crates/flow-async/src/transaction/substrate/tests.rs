@@ -17,5 +17,6 @@ pub(crate) fn next_lsn() -> Lsn {
 
 pub(crate) fn persist(store: &OperatorStore, pending: &Pending) {
 	let (slice, sizes) = operator_section(store, pending, &[], &[]).unwrap();
-	store.apply_batch_with_checkpoints(&classify_slice(&slice, &sizes), &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&classify_slice(&slice, &sizes), &[], &[], &slice.forgets, Some(next_lsn()))
+		.unwrap();
 }

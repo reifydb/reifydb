@@ -73,12 +73,12 @@ fn wall_fixture(dead: u64) -> (StandardOperatorStore, reifydb_sqlite::SqliteTemp
 fn mixed(store: &StandardOperatorStore) {
 	// Rows 1..=9 stored, 2 and 5 and 9 deleted in memory, 10..=12 only in memory.
 	let stored: Vec<OperatorWrite> = (1..=9).map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
 	let hidden: Vec<OperatorWrite> = [2, 5, 9].into_iter().map(|suffix| remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
 	let fresh: Vec<OperatorWrite> = (10..=12).map(|suffix| insert(suffix, "fresh")).collect();
-	store.apply_batch_with_checkpoints(&fresh, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&fresh, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_walk_crosses_a_dead_run_exactly_once() {
 	let dead = 512;
 	let (store, _guard) = wall_fixture(dead);
 	let behind = sweep_insert(forget_group(), FORGET_KEYSPACE, dead + 7, "live");
-	store.apply_batch_with_checkpoints(&[behind], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[behind], &[], &[], &[], Some(next_lsn())).unwrap();
 
 	let walked_dead = DeadEntries::sample();
 	let rows: Vec<_> = store.walk(forget_range(), step(8)).map(|item| item.unwrap()).collect();
@@ -131,7 +131,7 @@ fn a_walk_for_one_row_over_a_live_head_reads_a_handful_of_stored_rows() {
 	let (store, _guard) = store_fixture();
 	let live: Vec<OperatorWrite> =
 		(0..4096).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
-	store.apply_batch_with_checkpoints(&live, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&live, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let rows = StoredRowsRead::sample();
@@ -147,7 +147,7 @@ fn a_walk_over_many_live_rows_grows_its_fetch_to_the_step() {
 	let (store, _guard) = store_fixture();
 	let live: Vec<OperatorWrite> =
 		(0..4096).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
-	store.apply_batch_with_checkpoints(&live, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&live, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let pages = PageRequests::sample();
@@ -177,11 +177,11 @@ fn a_walk_keeps_every_row_when_a_flush_lands_between_its_refills() {
 		spawner: ActorSystem::testing(Clock::testing()).spawner(),
 	});
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
 	let _ = hook.resident.set(store.resident.clone());
 
 	let rows = walked(&store, 2);
@@ -195,7 +195,7 @@ fn a_page_answers_more_only_when_a_live_row_follows_it() {
 	// A page that fetches exactly its limit cannot tell a full range from one with a row left over.
 	let (store, _guard) = store_fixture();
 	let stored: Vec<OperatorWrite> = (1..=5).map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 
 	let exact = store.pages(all(), limit(5)).unwrap();
@@ -205,7 +205,7 @@ fn a_page_answers_more_only_when_a_live_row_follows_it() {
 	assert_eq!((short.items.len(), short.has_more), (4, true), "five rows at a limit of four leave one");
 
 	let hidden = remove(5);
-	store.apply_batch_with_checkpoints(&[hidden], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[hidden], &[], &[], &[], Some(next_lsn())).unwrap();
 	let dead_tail = store.pages(all(), limit(4)).unwrap();
 
 	assert_eq!(
@@ -255,11 +255,11 @@ fn a_page_keeps_every_row_when_a_flush_lands_between_its_stored_fetches() {
 		spawner: ActorSystem::testing(Clock::testing()).spawner(),
 	});
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
-	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
 	let _ = hook.resident.set(store.resident.clone());
 
 	let page = store.pages(all(), limit(2)).unwrap();
@@ -283,7 +283,7 @@ fn hide(store: &StandardOperatorStore, doomed: &[GroupStateKey]) {
 			key: key.clone(),
 		})
 		.collect();
-	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&removes, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
 #[test]
@@ -339,7 +339,7 @@ fn evicting_store(hooks: Arc<dyn PersistentHooks>) -> StandardOperatorStore {
 
 fn stored_only(store: &StandardOperatorStore, suffixes: impl IntoIterator<Item = u8>) {
 	let stored: Vec<OperatorWrite> = suffixes.into_iter().map(|suffix| insert(suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
 	while store.resident.evict_to_capacity().0 > 0 {}
 }
@@ -404,7 +404,7 @@ fn a_walk_sees_writes_ahead_of_its_place_and_never_goes_back_for_one_behind_it()
 	let behind = insert(0, "behind");
 	let ahead = insert(20, "ahead");
 	let gone = remove(5);
-	store.apply_batch_with_checkpoints(&[behind, ahead, gone], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[behind, ahead, gone], &[], &[], &[], Some(next_lsn())).unwrap();
 	rows.extend(walk.map(|item| item.unwrap().0.into_encoded()));
 
 	assert_eq!(rows, keys([1, 2, 3, 4, 6, 7, 8, 20]), "each refill must read the store as it is then");
@@ -417,7 +417,7 @@ fn a_walk_over_a_range_read_before_hides_a_row_deleted_and_flushed_since() {
 	stored_only(&store, 1..=9);
 	assert_eq!(walked(&store, 1024), keys(1..=9), "the first walk must see every stored row");
 	let gone = remove(4);
-	store.apply_batch_with_checkpoints(&[gone, insert(10, "fresh")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[gone, insert(10, "fresh")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	while store.resident.evict_to_capacity().0 > 0 {}
 
@@ -437,7 +437,7 @@ fn a_dropped_operator_hides_its_stored_rows_from_every_read_and_shows_rows_writt
 	let groups = [super::group()];
 	stored_only(&store, 1..=9);
 	store.drop_operator(OP).unwrap();
-	store.apply_batch_with_checkpoints(&[insert(20, "reborn")], &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(20, "reborn")], &[], &[], &[], Some(next_lsn())).unwrap();
 
 	for entries in [1, 2, 1024] {
 		assert_eq!(walked(&store, entries), keys([20]), "a walk step of {entries} must skip the dropped rows");
@@ -457,7 +457,7 @@ fn a_page_wider_than_one_stored_fetch_answers_with_the_first_rows_of_the_walk() 
 	let range = reifydb_core::key::operator::state::range::keyspace_range(OP, group, KeyspaceId::JOIN_LEFT);
 	let stored: Vec<OperatorWrite> =
 		(0..1400u64).map(|suffix| sweep_insert(group, KeyspaceId::JOIN_LEFT, suffix, "stored")).collect();
-	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
 	let doomed: Vec<GroupStateKey> = [3u64, 700, 1023, 1024, 1300]
 		.into_iter()
@@ -466,7 +466,7 @@ fn a_page_wider_than_one_stored_fetch_answers_with_the_first_rows_of_the_walk() 
 	hide(&store, &doomed);
 	let fresh: Vec<OperatorWrite> =
 		(1400..1500u64).map(|suffix| sweep_insert(group, KeyspaceId::JOIN_LEFT, suffix, "fresh")).collect();
-	store.apply_batch_with_checkpoints(&fresh, &[], &[], Some(next_lsn())).unwrap();
+	store.apply_batch_with_checkpoints(&fresh, &[], &[], &[], Some(next_lsn())).unwrap();
 	let expected: Vec<EncodedKey> =
 		store.walk(range.clone(), step(7)).map(|item| item.unwrap().0.into_encoded()).collect();
 	assert_eq!(expected.len(), 1495, "1500 rows less the five hidden ones");

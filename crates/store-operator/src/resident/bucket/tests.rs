@@ -822,7 +822,7 @@ fn the_running_totals_equal_a_full_walk_after_every_kind_of_change() {
 				let mut tombstones = roll(4) as usize;
 				evicted += map.evict_clean(&mut bytes, &mut tombstones).0;
 			}
-			_ if frozen.is_none() => forgotten += map.forget_groups(OP, &[group]).0,
+			_ if frozen.is_none() => forgotten += map.forget_groups(&[group]).0,
 			_ => {}
 		}
 		assert_eq!(map.totals(), map.walked_totals(), "the totals drifted from the buckets at step {step}");

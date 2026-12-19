@@ -11,9 +11,7 @@ use reifydb_core::{
 	internal_err,
 	key::{
 		operator::{
-			keyspace::due::{
-				ForgetAtFlush, ForgetAtFlushKey, ForgetBatch, ForgetBatchKey, encode_forget_at_flush,
-			},
+			keyspace::due::{ForgetBatch, ForgetBatchKey},
 			state::{GroupStateKey, group::GroupId},
 		},
 		typed::direction::Desc,
@@ -54,24 +52,12 @@ pub fn enqueue_batches(store: &mut dyn StateStore, groups: &[GroupId]) -> Result
 	store.state_set(rows)
 }
 
-pub fn enqueue_forgotten(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), ValueError> {
+pub fn enqueue_forgotten(store: &mut dyn IdentityForgetPass, groups: &[GroupId]) -> Result<(), ValueError> {
 	let named: Vec<GroupId> = groups.iter().filter(|group| !group.is_root()).copied().collect();
-	let rows: Vec<(GroupStateKey, EncodedPodRow)> = named
-		.chunks(GROUPS_PER_BATCH)
-		.map(|chunk| {
-			let key = typed_key::<ForgetAtFlush>(
-				GroupId::ROOT,
-				&ForgetAtFlushKey {
-					group: Desc(chunk[0]),
-				},
-			);
-			(key, EncodedPodRow::new(&encode_forget_at_flush(chunk)))
-		})
-		.collect();
-	if rows.is_empty() {
+	if named.is_empty() {
 		return Ok(());
 	}
-	store.state_set(rows)
+	store.forget_at_flush(&named)
 }
 
 fn batch_key(head: GroupId) -> GroupStateKey {

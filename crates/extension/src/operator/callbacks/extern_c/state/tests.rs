@@ -199,6 +199,10 @@ impl IdentityForgetPass for RecordingHost {
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
 		Ok(vec![ForgetPassOutcome::NOTHING; groups.len()])
 	}
+
+	fn forget_at_flush(&mut self, _groups: &[GroupId]) -> Result<(), ValueError> {
+		unreachable!("an extern-c guest never forgets at flush, so its host is never asked to")
+	}
 }
 
 impl Resolve for RecordingHost {

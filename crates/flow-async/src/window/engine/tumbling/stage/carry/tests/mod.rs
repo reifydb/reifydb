@@ -14,7 +14,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::due::{TumblingSeal, decode_forget_at_flush},
+		keyspace::due::TumblingSeal,
 		state::{
 			GroupStateKey, KeyspaceId,
 			group::GroupId,
@@ -351,6 +351,10 @@ impl IdentityForgetPass for Counted {
 		limit: usize,
 	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
 		self.inner.forget_identities(groups, limit)
+	}
+
+	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.inner.forget_at_flush(groups)
 	}
 }
 
@@ -940,19 +944,8 @@ fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
 	rows.into_iter().map(|(_, row)| row.body().to_vec()).collect()
 }
 
-fn at_flush(member: &mut Carried) -> (usize, usize) {
-	let rows = member
-		.store
-		.inner
-		.state_page_inner(whole_keyspace(GroupId::ROOT, KeyspaceId::FORGET_AT_FLUSH), None)
-		.expect("the at-flush rows read");
-	let groups = rows
-		.iter()
-		.map(|(_, row)| {
-			decode_forget_at_flush(row.body()).expect("an at-flush row holds whole group ids").len()
-		})
-		.sum();
-	(rows.len(), groups)
+fn at_flush(member: &mut Carried) -> usize {
+	member.store.inner.forgotten_at_flush().len()
 }
 
 fn batched(member: &mut Carried) -> usize {
