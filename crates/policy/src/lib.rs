@@ -17,7 +17,10 @@ use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql::plan::logical::{LogicalPlan, compile_logical};
-use reifydb_rql_frontend::ast::parse_str;
+use reifydb_rql_frontend::{
+	ast::{ast::Ast, parse_str},
+	bump::BumpBox,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use tracing::instrument;
@@ -60,11 +63,19 @@ pub fn reject_body_scan(
 	let walk = Walk::Body {
 		operation,
 	};
-	for stmt in parse_str(&bump, body_source)? {
+	for mut stmt in parse_str(&bump, body_source)? {
+		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
 		let plans = compile_logical(&bump, catalog, tx, stmt)?;
 		inject_plans(plans, &bump, catalog, tx, walk)?;
 	}
 	Ok(())
+}
+
+fn unwrap_require(node: Ast<'_>) -> Ast<'_> {
+	match node {
+		Ast::Require(req) => BumpBox::into_inner(req.body),
+		other => other,
+	}
 }
 
 pub fn resolve_write_policies(
