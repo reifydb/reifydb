@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{error::diagnostic::catalog::table_not_found, interface::catalog::namespace::Namespace};
+use reifydb_rql_plan::nodes::{EnvironmentNode, InlineDataNode};
 use reifydb_rql_syntax::bump::{BumpBox, BumpFragment, BumpVec};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	nodes::{EnvironmentNode, InlineDataNode},
 	optimize::rules::optimize_tree,
 	plan::{
 		logical::{

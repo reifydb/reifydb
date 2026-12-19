@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::{
+	instruction::{Instruction, ScopeType},
+	nodes,
+	query::QueryPlan,
+};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
@@ -10,10 +15,7 @@ use crate::{
 		materialize::{is_write, materialize_query_plan},
 	},
 	error::RqlError,
-	instruction::{Instruction, ScopeType},
-	nodes,
 	plan::{physical, physical::PhysicalPlan},
-	query::QueryPlan,
 };
 
 impl InstructionCompiler {

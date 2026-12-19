@@ -14,8 +14,8 @@ use reifydb_core::{
 	interface::catalog::{change::CatalogTrackViewChangeOperations, storage::StorageId},
 	row::RowSettings,
 };
-use reifydb_rql_compiler::nodes::create::{CompiledViewStorageKind, CreateDeferredViewNode};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateDeferredViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 

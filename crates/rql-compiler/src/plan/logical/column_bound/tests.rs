@@ -18,6 +18,7 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_plan::nodes::{ColumnBoundNode, ColumnBoundValue};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -27,7 +28,6 @@ use reifydb_value::{
 };
 
 use super::extract_column_bounds;
-use crate::nodes::{ColumnBoundNode, ColumnBoundValue};
 
 const OPS: [BoundOp; 5] =
 	[BoundOp::Equal, BoundOp::LessThan, BoundOp::LessThanEqual, BoundOp::GreaterThan, BoundOp::GreaterThanEqual];

@@ -9,15 +9,13 @@ use reifydb_core::{
 	error::diagnostic::catalog::namespace_not_found,
 	interface::{catalog::series::SeriesEncoding, resolved::ResolvedNamespace},
 };
+use reifydb_rql_plan::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::Value};
 
-use crate::{
-	nodes::create::CreateSeriesNode,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

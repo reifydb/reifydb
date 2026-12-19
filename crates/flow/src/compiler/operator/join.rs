@@ -9,11 +9,11 @@ use reifydb_core::{
 	operator_with::JoinWith,
 	row::JoinPick,
 };
-use reifydb_rql_compiler::{
+use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };
-use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 

@@ -8,8 +8,8 @@ use reifydb_core::interface::{
 	auth::{AuthenticationProvider, MethodSettingError},
 	catalog::authentication_method::AuthenticationMethodToCreate,
 };
-use reifydb_rql_compiler::nodes::security::CreateAuthenticationMethodNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::security::CreateAuthenticationMethodNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

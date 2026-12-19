@@ -6,14 +6,16 @@ use std::{collections::HashSet, sync::Arc};
 use reifydb_core::interface::catalog::series::{SeriesKey, TimestampPrecision};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
+use reifydb_rql_plan::{
+	instruction::{Addr, Instruction},
+	nodes,
+	nodes::create::CompiledViewStorageKind,
+};
 use reifydb_rql_syntax::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
 	compiler::InstructionCompiler,
-	instruction::{Addr, Instruction},
-	nodes,
-	nodes::create::CompiledViewStorageKind,
 	plan::{logical::create::catalog_partition_by, physical::PhysicalPlan},
 };
 

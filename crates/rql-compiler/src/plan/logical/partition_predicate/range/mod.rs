@@ -8,13 +8,13 @@ use reifydb_core::{
 	partition::PartitionError,
 };
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::nodes::PartitionKey;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use super::{
 	constant_type, eq_key_for, extract_partition_keys, flatten_and, in_key_for, is_column, keyed_by_id,
 	literal_fragment, partition_value, through_dictionary, variable_of,
 };
-use crate::nodes::PartitionKey;
 
 #[derive(Clone, Copy)]
 enum Side {

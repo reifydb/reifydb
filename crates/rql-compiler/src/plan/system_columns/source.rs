@@ -13,12 +13,10 @@ use reifydb_core::{
 		},
 	},
 };
+use reifydb_rql_plan::nodes::InlineDataNode;
 use reifydb_value::value::system_columns::SystemColumn;
 
-use crate::{
-	nodes::InlineDataNode,
-	plan::system_columns::{Found, Mode, Scope, Unmet},
-};
+use crate::plan::system_columns::{Found, Mode, Scope, Unmet};
 
 pub(crate) fn lookup(source: &ResolvedObject, scope: &Scope) -> Found {
 	match source {

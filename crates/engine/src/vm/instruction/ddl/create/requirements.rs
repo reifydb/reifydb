@@ -25,9 +25,9 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows},
 };
 use reifydb_flow::time_domain::source_time_domain;
-use reifydb_rql_compiler::query::QueryPlan;
 use reifydb_rql_evaluate::{expression::udf_extract::extract_udf_calls, stack::SymbolTable};
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::query::QueryPlan;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 

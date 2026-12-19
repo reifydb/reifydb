@@ -10,15 +10,13 @@ pub(crate) mod source;
 
 use reifydb_core::{error::diagnostic::query::column_not_found, interface::resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_plan::nodes::{ReturningScanNode, ScalarNode};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
-use crate::{
-	nodes::{ReturningScanNode, ScalarNode},
-	plan::physical::{
-		AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
-		scripting::{AssignValue, LetValue, ReturnValue},
-	},
+use crate::plan::physical::{
+	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+	scripting::{AssignValue, LetValue, ReturnValue},
 };
 
 const DML_ADDRESS: &[SystemColumn] = &[SystemColumn::RowNumbers, SystemColumn::Partitions];

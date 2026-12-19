@@ -80,7 +80,7 @@ use reifydb_routine_abi::{
 	Arity, FunctionKind, Generator,
 	registry::{FunctionEntry, Routines},
 };
-use reifydb_rql_compiler::nodes::{TableVirtualPushdownContext, TableVirtualScanNode};
+use reifydb_rql_plan::nodes::{TableVirtualPushdownContext, TableVirtualScanNode};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -3,29 +3,26 @@
 
 use reifydb_core::interface::{catalog::view::ViewStorageKind, resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, variables::extract_variable_names};
+use reifydb_rql_plan::nodes::{
+	GeneratorNode, RingBufferScanNode, RowListLookupNode, RowPointLookupNode, RowRangeScanNode, SeriesBound,
+	SeriesScanNode, TableScanNode, ViewScanNode,
+};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::{
-	nodes::{
-		GeneratorNode, RingBufferScanNode, RowListLookupNode, RowPointLookupNode, RowRangeScanNode,
-		SeriesBound, SeriesScanNode, TableScanNode, ViewScanNode,
+use crate::plan::{
+	logical,
+	logical::{
+		column_bound::extract_column_bounds,
+		partition_predicate::{extract_partition, range::scan_partition_keys},
+		row_predicate::{RowPredicate, extract_row_key_predicate, extract_row_predicate},
+		series_predicate::{extract_series_bounds, extract_series_predicate},
+		tree::QueryTree,
 	},
-	plan::{
-		logical,
-		logical::{
-			column_bound::extract_column_bounds,
-			partition_predicate::{extract_partition, range::scan_partition_keys},
-			row_predicate::{RowPredicate, extract_row_key_predicate, extract_row_predicate},
-			series_predicate::{extract_series_bounds, extract_series_predicate},
-			tree::QueryTree,
-		},
-		physical::{
-			AggregateNode, AssertBlockNode, AssertNode, Compiler, FilterNode, GateNode,
-			PartitionParameterScanNode, PhysicalPlan, RowParameterLookupNode, SeriesParameterScanNode,
-			try_remote_push_down_with_vars,
-		},
+	physical::{
+		AggregateNode, AssertBlockNode, AssertNode, Compiler, FilterNode, GateNode, PartitionParameterScanNode,
+		PhysicalPlan, RowParameterLookupNode, SeriesParameterScanNode, try_remote_push_down_with_vars,
 	},
 };
 

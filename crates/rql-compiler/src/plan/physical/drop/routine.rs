@@ -4,15 +4,13 @@
 use reifydb_core::error::diagnostic::catalog::{
 	handler_not_found, namespace_not_found, procedure_not_found, test_not_found,
 };
+use reifydb_rql_plan::nodes;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	nodes,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

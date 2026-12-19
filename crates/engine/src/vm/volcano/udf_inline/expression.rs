@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_compiler::instruction::Instruction;
 use reifydb_rql_expression::{
 	Expression,
 	binary::{
@@ -14,6 +13,7 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
 };
+use reifydb_rql_plan::instruction::Instruction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},

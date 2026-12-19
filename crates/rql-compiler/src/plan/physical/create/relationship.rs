@@ -9,6 +9,7 @@ use reifydb_core::interface::catalog::{
 	},
 	relationship::RelationshipCardinality,
 };
+use reifydb_rql_plan::nodes::create::{CreateRelationshipNode, RelationshipJunction};
 use reifydb_rql_syntax::{
 	ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier},
 	bump::BumpFragment,
@@ -16,12 +17,9 @@ use reifydb_rql_syntax::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	nodes::create::{CreateRelationshipNode, RelationshipJunction},
-	plan::{
-		logical::{self, resolver::NAMESPACE_DEFAULT},
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical::{self, resolver::NAMESPACE_DEFAULT},
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

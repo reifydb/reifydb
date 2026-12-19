@@ -21,6 +21,7 @@ runtime = [
     "dep:reifydb-rql-evaluate",
     "dep:reifydb-routine-abi",
     "dep:reifydb-rql-compiler",
+    "dep:reifydb-rql-plan",
     "dep:reifydb-runtime",
     "dep:reifydb-transaction",
     "dep:postcard",
@@ -35,6 +36,7 @@ reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
 reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-plan = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-transaction = { workspace = true, optional = true }
 reifydb-value = { workspace = true }

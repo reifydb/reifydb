@@ -7,11 +7,11 @@ use reifydb_core::{
 	error::diagnostic::sequence::can_not_alter_not_auto_increment,
 	interface::{evaluate::TargetColumn, resolved::object::ResolvedObject},
 };
-use reifydb_rql_compiler::nodes::create::AlterSequenceNode;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 };
+use reifydb_rql_plan::nodes::create::AlterSequenceNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, params::Params, return_error, value::Value};
 

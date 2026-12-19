@@ -3,11 +3,9 @@
 
 use bumpalo::collections::Vec as BumpVec;
 use reifydb_core::interface::resolved::object::ResolvedObject;
+use reifydb_rql_plan::nodes::ImageHalf;
 
-use crate::{
-	nodes::ImageHalf,
-	plan::logical::{LogicalPlan, ScanPolicy},
-};
+use crate::plan::logical::{LogicalPlan, ScanPolicy};
 
 #[derive(Debug)]
 pub struct ReturningScanNode {

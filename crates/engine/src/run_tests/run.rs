@@ -14,11 +14,9 @@ use reifydb_core::{
 	testing::{CapturedEvent, CapturedInvocation},
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::{
-	compiler::CompilationResult,
-	nodes::{RunTestsNode, RunTestsScope},
-};
+use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::{RunTestsNode, RunTestsScope};
 use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::transaction::{
 	TestTransaction, Transaction, admin::AdminTransaction, deny_default::DenyDefault,

@@ -7,13 +7,12 @@ use reifydb_core::{
 	common::JoinType,
 	interface::{catalog::partition::PartitionColumn, resolved::object::ResolvedObject},
 };
-use reifydb_rql_compiler::{
-	nodes::{PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode},
-	plan::physical::{
-		AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,
-		GateNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan,
-		SortNode, TakeNode,
-	},
+use reifydb_rql_compiler::plan::physical::{
+	AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode,
+	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan, SortNode, TakeNode,
+};
+use reifydb_rql_plan::nodes::{
+	PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode,
 };
 
 use crate::procedure::rql::explain::series_scan::series_scan_detail;

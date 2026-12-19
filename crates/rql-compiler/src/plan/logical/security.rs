@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_rql_plan::nodes::security::AlterMethodTtl;
 use reifydb_rql_syntax::{
 	ast::ast::{
 		column::AstType,
@@ -14,8 +15,6 @@ use reifydb_rql_syntax::{
 	bump::BumpFragment,
 };
 use reifydb_value::value::{duration::Duration, identity::IdentityKind};
-
-use crate::nodes::security::AlterMethodTtl;
 
 #[derive(Debug)]
 pub struct CreateIdentityNode<'bump> {

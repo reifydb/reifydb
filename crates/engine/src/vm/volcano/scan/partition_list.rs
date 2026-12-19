@@ -5,7 +5,7 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::internal_error;
-use reifydb_rql_compiler::query::QueryPlan as RqlQueryPlan;
+use reifydb_rql_plan::query::QueryPlan as RqlQueryPlan;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

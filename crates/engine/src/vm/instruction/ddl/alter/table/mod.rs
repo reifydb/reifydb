@@ -19,8 +19,8 @@ use reifydb_core::{
 	},
 	partition::layout::PartitionLayout,
 };
-use reifydb_rql_compiler::nodes::create::{AlterTableAction, AlterTableNode};
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::{AlterTableAction, AlterTableNode};
 use reifydb_transaction::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction},

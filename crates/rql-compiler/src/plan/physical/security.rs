@@ -5,6 +5,7 @@ use std::collections;
 
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::error::diagnostic::catalog::namespace_not_found;
+use reifydb_rql_plan::nodes;
 use reifydb_rql_syntax::ast::ast::identity::{AstAlterPolicyAction, AstPolicyScope};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
@@ -12,7 +13,6 @@ use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 use crate::{
 	convert_data_type_with_constraints,
 	expression::ExpressionCompiler,
-	nodes,
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},

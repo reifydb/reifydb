@@ -26,11 +26,8 @@ pub(crate) mod duration;
 pub mod error;
 pub mod expression;
 pub mod fingerprint;
-pub mod instruction;
-pub mod nodes;
 pub mod optimize;
 pub mod plan;
-pub mod query;
 
 pub(crate) fn convert_data_type(ast: &BumpFragment<'_>) -> Result<ValueType, ValueError> {
 	Ok(match ast.text().to_ascii_lowercase().as_str() {

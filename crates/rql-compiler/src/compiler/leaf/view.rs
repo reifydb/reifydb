@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::{instruction::Instruction, nodes};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
@@ -8,8 +9,6 @@ use crate::{
 	compiler::{
 		InstructionCompiler, instruction::compile_view_storage_kind, materialize::materialize_as_clause_plan,
 	},
-	instruction::Instruction,
-	nodes,
 	plan::physical,
 };
 

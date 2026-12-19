@@ -15,6 +15,7 @@ use reifydb_rql_expression::{
 	constant::ConstantExpression,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_plan::nodes::PartitionKey;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -29,8 +30,6 @@ use reifydb_value::{
 		value_type::ValueType,
 	},
 };
-
-use crate::nodes::PartitionKey;
 
 pub fn extract_partition(
 	condition: &Expression,

@@ -30,8 +30,8 @@ use reifydb_core::{
 	key::any::TaggedKey,
 };
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress};
-use reifydb_rql_compiler::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_plan::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

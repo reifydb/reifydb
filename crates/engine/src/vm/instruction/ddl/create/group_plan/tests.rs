@@ -5,11 +5,11 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, WindowWith, Windows, WithSpan},
 };
-use reifydb_rql_compiler::{
+use reifydb_rql_expression::{Expression, constant::ConstantExpression};
+use reifydb_rql_plan::{
 	nodes::{ApplyNode, EnvironmentNode, ExtendNode, FilterNode, WindowNode},
 	query::QueryPlan,
 };
-use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_value::{factory::time::secs, fragment::Fragment};
 
 use super::{MemberCut, cut_member, first_differing_member, merges_into_one_node};

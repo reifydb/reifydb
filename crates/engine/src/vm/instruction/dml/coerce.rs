@@ -14,12 +14,12 @@ use reifydb_core::{
 		write::check_digest_write_type,
 	},
 };
-use reifydb_rql_compiler::{
+use reifydb_rql_evaluate::expression::eval::loses_scale;
+use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::{
 	nodes::{InlineDataNode, PatchNode},
 	query::QueryPlan,
 };
-use reifydb_rql_evaluate::expression::eval::loses_scale;
-use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

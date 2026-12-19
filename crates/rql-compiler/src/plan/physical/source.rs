@@ -6,21 +6,21 @@ use reifydb_core::{
 	internal_err,
 };
 use reifydb_rql_expression::reference::VariableExpression;
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
-use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
-
-use crate::{
+use reifydb_rql_plan::{
 	nodes,
 	nodes::{
 		DictionaryScanNode, IndexScanNode, QueueScanNode, ReturningScanNode, RingBufferScanNode,
 		SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode, ViewScanNode,
 	},
-	plan::{
-		logical,
-		logical::{ScanPolicy, tree::QueryTree},
-		physical::{AppendPhysicalNode, Compiler, PhysicalPlan, ReturningNode},
-	},
+};
+use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::error::ValueError;
+
+use crate::plan::{
+	logical,
+	logical::{ScanPolicy, tree::QueryTree},
+	physical::{AppendPhysicalNode, Compiler, PhysicalPlan, ReturningNode},
 };
 
 fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), ValueError> {

@@ -19,8 +19,8 @@ ethnum = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-routine-abi = { workspace = true }
-reifydb-rql-compiler = { workspace = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-plan = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 smallvec = { workspace = true }

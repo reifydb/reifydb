@@ -3,16 +3,14 @@
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_core::interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod};
+use reifydb_rql_plan::nodes::create::CreateBindingNode;
 use reifydb_rql_syntax::ast::ast::create::AstBindingProtocolKind;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	nodes::create::CreateBindingNode,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

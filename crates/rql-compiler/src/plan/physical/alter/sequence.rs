@@ -11,15 +11,13 @@ use reifydb_core::{
 		table::ResolvedTable,
 	},
 };
+use reifydb_rql_plan::nodes::create::AlterSequenceNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	nodes::create::AlterSequenceNode,
-	plan::{
-		logical::{self},
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

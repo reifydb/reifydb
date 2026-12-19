@@ -1,0 +1,23 @@
+[package]
+name = "reifydb-rql-plan"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Plan types of ReifyDB Query Language (RQL): nodes, instructions and query plans"
+
+[lib]
+doctest = false
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-catalog = { workspace = true }
+reifydb-core = { workspace = true }
+reifydb-rql-expression = { workspace = true }
+reifydb-value = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

@@ -16,6 +16,7 @@ use reifydb_core::{
 	sort::SortKey,
 };
 use reifydb_rql_expression::{AliasExpression, Expression};
+use reifydb_rql_plan::nodes::TakeLimit;
 use reifydb_rql_syntax::{
 	ast::{
 		ast::AstStatement,
@@ -32,7 +33,6 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use crate::{
-	nodes::TakeLimit,
 	plan::logical::{
 		alter::{remote_namespace::AlterRemoteNamespaceNode, table::AlterTableNode},
 		control::{AssignNode, ConditionalNode, DeclareNode, DefineClosureNode, ForNode, LoopNode, WhileNode},

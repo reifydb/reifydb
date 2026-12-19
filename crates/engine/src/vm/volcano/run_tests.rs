@@ -5,8 +5,8 @@ use std::{sync::Arc, vec::IntoIter};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
-use reifydb_rql_compiler::nodes::RunTestsNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::RunTestsNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;

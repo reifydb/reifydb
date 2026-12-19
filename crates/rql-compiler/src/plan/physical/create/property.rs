@@ -2,16 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{error::diagnostic::catalog::namespace_not_found, interface::resolved::ResolvedNamespace};
+use reifydb_rql_plan::nodes::create::CreateColumnPropertyNode;
 use reifydb_rql_syntax::ast::identifier::MaybeQualifiedColumnObject;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	nodes::create::CreateColumnPropertyNode,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

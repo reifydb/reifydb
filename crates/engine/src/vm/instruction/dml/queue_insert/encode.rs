@@ -29,8 +29,8 @@ use reifydb_core::{
 	partition::{QueuePlacement, ordered_key_hash},
 	value::key::extend_stored_key,
 };
-use reifydb_rql_compiler::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

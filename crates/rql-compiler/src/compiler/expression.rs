@@ -4,6 +4,7 @@
 use std::str::FromStr;
 
 use reifydb_rql_expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
+use reifydb_rql_plan::instruction::Instruction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -12,10 +13,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::{
-	compiler::{InstructionCompiler, instruction::constant_value},
-	instruction::Instruction,
-};
+use crate::compiler::{InstructionCompiler, instruction::constant_value};
 
 impl InstructionCompiler {
 	pub(crate) fn compile_expression(&mut self, expr: &Expression) -> Result<(), ValueError> {

@@ -9,7 +9,6 @@ use reifydb_codec::{
 };
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::instruction::CompiledClosure;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, SymbolTable, Variable},
@@ -30,6 +29,7 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::{CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, VariableExpression},
 };
+use reifydb_rql_plan::instruction::CompiledClosure;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::error::diagnostic::query;
+use reifydb_rql_plan::{nodes, query::QueryPlan};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::{
 	error,
@@ -9,11 +10,7 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
-use crate::{
-	nodes,
-	plan::{physical, physical::PhysicalPlan},
-	query::QueryPlan,
-};
+use crate::plan::{physical, physical::PhysicalPlan};
 
 pub(crate) fn is_write(plan: &PhysicalPlan<'_>) -> bool {
 	matches!(

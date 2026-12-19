@@ -14,13 +14,13 @@ use reifydb_core::{
 		table::ResolvedTable,
 	},
 };
+use reifydb_rql_plan::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
 	error::RqlError,
-	nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD},
 	plan::{
 		logical,
 		physical::{

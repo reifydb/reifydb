@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal;
-use reifydb_rql_compiler::{
+use reifydb_rql_plan::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
 	nodes::FunctionParameter,
 	query::QueryPlan,

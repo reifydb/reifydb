@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::{instruction::Instruction, nodes, query::QueryPlan};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
@@ -10,10 +11,7 @@ use crate::{
 		instruction::hidden_queue_column,
 		materialize::{materialize_query_plan, materialize_returning},
 	},
-	instruction::Instruction,
-	nodes,
 	plan::physical,
-	query::QueryPlan,
 };
 
 impl InstructionCompiler {

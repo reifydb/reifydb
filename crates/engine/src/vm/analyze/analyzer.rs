@@ -11,12 +11,9 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 	output::ProcedureOutput,
 };
-use reifydb_rql_compiler::{
-	compiler::{CompilationResult, Compiled},
-	instruction::Instruction,
-	query::QueryPlan,
-};
+use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::{instruction::Instruction, query::QueryPlan};
 use reifydb_transaction::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

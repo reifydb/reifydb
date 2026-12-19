@@ -4,17 +4,14 @@
 use std::fmt;
 
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
+use reifydb_rql_plan::{nodes, nodes::InlineDataNode};
 use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
-use crate::{
-	nodes,
-	nodes::InlineDataNode,
-	plan::{
-		logical,
-		physical::{AppendPhysicalNode, AppendPhysicalSource, Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{AppendPhysicalNode, AppendPhysicalSource, Compiler, PhysicalPlan},
 };
 
 #[derive(Debug)]

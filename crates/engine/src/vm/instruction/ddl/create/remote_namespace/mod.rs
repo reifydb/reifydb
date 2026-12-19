@@ -3,8 +3,8 @@
 
 use reifydb_catalog::catalog::namespace::NamespaceToCreate;
 use reifydb_core::interface::catalog::{change::CatalogTrackNamespaceChangeOperations, id::object::NamespaceId};
-use reifydb_rql_compiler::nodes::create::CreateRemoteNamespaceNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateRemoteNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

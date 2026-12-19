@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::value::cast::{cast_scalar, convert::Convert};
-use reifydb_rql_compiler::nodes::FunctionParameter;
 use reifydb_rql_evaluate::stack::strip_dollar_prefix;
+use reifydb_rql_plan::nodes::FunctionParameter;
 use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
 	fragment::Fragment,

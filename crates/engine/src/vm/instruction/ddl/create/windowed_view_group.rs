@@ -25,8 +25,9 @@ use reifydb_flow::compiler::{
 	compile_group_flow,
 	group::{GroupMember, compile_merged_group_flow},
 };
-use reifydb_rql_compiler::{error::RqlError, nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
+use reifydb_rql_compiler::error::RqlError;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_plan::{nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 

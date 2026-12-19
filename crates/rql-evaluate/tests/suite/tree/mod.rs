@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 mod differential;
 mod membership;
@@ -11,14 +11,19 @@ use reifydb_core::interface::{
 	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	evaluate::TargetColumn,
 };
-use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_evaluate::{
 	stack::Variable,
 	tree::{Layout, Tree, row::overlay_row},
 };
-use reifydb_rql_expression::{Expression, binary::InExpression};
+use reifydb_rql_expression::{
+	Expression,
+	binary::{DivExpression, InExpression},
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
+};
 use reifydb_value::{
-	fragment::Fragment,
+	fragment::{Fragment, StatementColumn, StatementLine},
 	params::Params,
 	value::{
 		Value,
@@ -357,14 +362,38 @@ fn a_cast_under_saturation_none_is_declared_optional_before_any_row() {
 	assert!(!plain.1.optional);
 }
 
+fn ten_divided_by_a(text: &str) -> Expression {
+	let source: Arc<str> = Arc::from(text);
+	let start = u32::try_from(text.len() - "10 / a".len()).unwrap();
+	let at = |from: u32, to: u32| Fragment::Statement {
+		source: Arc::clone(&source),
+		range: start + from..start + to,
+		line: StatementLine(1),
+		column: StatementColumn(start + from + 1),
+	};
+	Expression::Div(DivExpression {
+		left: Box::new(Expression::Constant(ConstantExpression::Number {
+			fragment: at(0, 2),
+		})),
+		right: Box::new(Expression::Column(ColumnExpression(ColumnIdentifier {
+			object: ColumnObject::Qualified {
+				namespace: Fragment::internal("_context"),
+				name: Fragment::internal("_context"),
+			},
+			name: at(5, 6),
+		}))),
+		fragment: at(3, 4),
+	})
+}
+
 #[test]
 fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 	// Sharing one bound tree between like expressions would report the other expression's error position.
 	let env = Env::new();
 	let input = batch(vec![col("a", ValueType::Int32, vec![Value::Int32(0)])]);
 	let ctx = env.ctx();
-	let near = parse_expression("10 / a").unwrap().remove(0);
-	let far = parse_expression("        10 / a").unwrap().remove(0);
+	let near = ten_divided_by_a("10 / a");
+	let far = ten_divided_by_a("        10 / a");
 
 	let near_error = evaluate(&ctx, &input, &near).unwrap_err();
 	let far_error = evaluate(&ctx, &input, &far).unwrap_err();

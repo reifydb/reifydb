@@ -15,8 +15,8 @@ use reifydb_core::{
 		ringbuffer::RingBuffer,
 	},
 };
-use reifydb_rql_compiler::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

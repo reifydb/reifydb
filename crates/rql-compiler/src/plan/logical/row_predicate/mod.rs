@@ -8,9 +8,8 @@ use reifydb_rql_expression::{
 	constant::ConstantExpression,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_plan::nodes::{RowKey, RowKeyPredicate};
 use reifydb_value::value::{number::parse::parse_primitive_uint, row_number::ROW_NUMBER_COLUMN_NAME};
-
-use crate::nodes::{RowKey, RowKeyPredicate};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RowPredicate {

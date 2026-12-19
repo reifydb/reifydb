@@ -24,7 +24,7 @@ use reifydb_core::{
 	internal_err, internal_error,
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_plan::query::QueryPlan;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

@@ -5,14 +5,12 @@ mod assert;
 mod mutate;
 mod view;
 
+use reifydb_rql_plan::{instruction::Instruction, nodes, query::QueryPlan};
 use reifydb_value::error::ValueError;
 
 use crate::{
 	compiler::{InstructionCompiler, materialize::materialize_query_plan},
-	instruction::Instruction,
-	nodes,
 	plan::physical::PhysicalPlan,
-	query::QueryPlan,
 };
 
 impl InstructionCompiler {

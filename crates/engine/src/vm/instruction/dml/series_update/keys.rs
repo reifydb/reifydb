@@ -9,8 +9,8 @@ use reifydb_core::{
 	interface::catalog::{namespace::Namespace, series::Series},
 	internal_error,
 };
-use reifydb_rql_compiler::query::QueryPlan;
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::query::QueryPlan;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{error::EngineError, vm::instruction::dml::coerce::series_key};

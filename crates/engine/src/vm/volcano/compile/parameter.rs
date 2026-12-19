@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_core::interface::catalog::view::ViewStorageKind;
-use reifydb_rql_compiler::{
+use reifydb_rql_compiler::plan::logical::row_predicate::RowPredicate;
+use reifydb_rql_plan::{
 	nodes::{
 		PartitionParameterScanNode as RqlPartitionParameterScanNode,
 		RingBufferScanNode as RqlRingBufferScanNode, RowParameterLookupNode as RqlRowParameterLookupNode,
 		SeriesParameterScanNode as RqlSeriesParameterScanNode, SeriesScanNode as RqlSeriesScanNode,
 		TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
 	},
-	plan::logical::row_predicate::RowPredicate,
 	query::QueryPlan as RqlQueryPlan,
 };
 use reifydb_transaction::transaction::Transaction;

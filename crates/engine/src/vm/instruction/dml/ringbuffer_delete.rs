@@ -25,7 +25,7 @@ use reifydb_core::{
 	ring::Ring,
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql_compiler::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
+use reifydb_rql_plan::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

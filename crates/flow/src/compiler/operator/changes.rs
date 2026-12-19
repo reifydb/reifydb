@@ -5,7 +5,7 @@ use reifydb_core::{
 	error::diagnostic::operation::changes_on_column_not_found, flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId, operator_with::ChangesWith,
 };
-use reifydb_rql_compiler::{nodes::ChangesNode, query::QueryPlan};
+use reifydb_rql_plan::{nodes::ChangesNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 

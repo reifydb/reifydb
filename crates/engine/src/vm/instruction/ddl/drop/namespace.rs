@@ -8,8 +8,8 @@ use reifydb_core::{
 	flow::operator::{LookupObject, OperatorDef},
 	interface::catalog::id::object::NamespaceId,
 };
-use reifydb_rql_compiler::nodes::drop::DropNamespaceNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::drop::DropNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,

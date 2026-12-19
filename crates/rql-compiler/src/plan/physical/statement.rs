@@ -5,17 +5,15 @@ use reifydb_core::{
 	error::diagnostic::catalog::{index_not_supported, namespace_not_found},
 	interface::resolved::ResolvedNamespace,
 };
+use reifydb_rql_plan::nodes;
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	nodes,
-	plan::{
-		logical,
-		logical::LogicalPlan,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	logical::LogicalPlan,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

@@ -3,8 +3,8 @@
 
 use reifydb_catalog::catalog::sumtype::SumTypeToCreate;
 use reifydb_core::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
-use reifydb_rql_compiler::nodes::create::CreateEventNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateEventNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

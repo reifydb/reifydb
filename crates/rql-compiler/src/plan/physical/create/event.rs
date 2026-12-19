@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_rql_plan::nodes::create::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	convert_data_type_with_constraints,
-	nodes::create::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant},
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},

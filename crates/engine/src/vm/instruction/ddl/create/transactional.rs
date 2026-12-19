@@ -8,8 +8,8 @@ use reifydb_core::{
 	error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported},
 	interface::catalog::change::CatalogTrackViewChangeOperations,
 };
-use reifydb_rql_compiler::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 

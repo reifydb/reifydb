@@ -32,6 +32,10 @@ use reifydb_core::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_plan::{
+	instruction::{Addr, Instruction},
+	query::QueryPlan,
+};
 use reifydb_rql_syntax::{
 	ast::{ast::AstStatement, parse_str},
 	bump::Sources,
@@ -42,14 +46,12 @@ use reifydb_value::{error::ValueError, util::hash::xxh3_128, value::system_colum
 
 use crate::{
 	fingerprint::statement::{fingerprint_statement, normalize_statement},
-	instruction::{Addr, Instruction},
 	optimize::optimize_physical,
 	plan::{
 		logical::{LogicalPlan, compile::find_remote_target},
 		plan,
 		system_columns::{check_flow_system_columns, named_system_columns},
 	},
-	query::QueryPlan,
 };
 
 pub fn constrain_policy<F>(f: F) -> F

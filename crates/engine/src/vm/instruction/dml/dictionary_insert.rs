@@ -20,11 +20,11 @@ use reifydb_core::{
 	},
 	value::{cast::cast_value, write::check_digest_write_type},
 };
-use reifydb_rql_compiler::{nodes::mutate::InsertDictionaryNode, query::QueryPlan};
 use reifydb_rql_evaluate::{
 	stack::{SymbolTable, Variable},
 	tree::row::overlay_row,
 };
+use reifydb_rql_plan::{nodes::mutate::InsertDictionaryNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_core::internal_error;
-use reifydb_rql_compiler::nodes::ScalarNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::ScalarNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 

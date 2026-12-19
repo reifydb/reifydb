@@ -11,7 +11,7 @@ use reifydb_core::{
 	operator_with::{MemberWith, Windows, WithSpan},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_plan::query::QueryPlan;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 

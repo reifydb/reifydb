@@ -6,7 +6,7 @@ use reifydb_core::{
 	flow::operator::OperatorDef,
 	interface::catalog::{flow::OperatorId, view::ViewStorageKind},
 };
-use reifydb_rql_compiler::nodes::ViewScanNode;
+use reifydb_rql_plan::nodes::ViewScanNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

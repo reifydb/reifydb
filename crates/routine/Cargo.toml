@@ -25,6 +25,7 @@ reifydb-core = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-policy = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
+reifydb-rql-plan = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-rql-graphql = { workspace = true }
 reifydb-runtime = { workspace = true }

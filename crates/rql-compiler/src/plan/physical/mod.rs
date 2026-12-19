@@ -41,12 +41,7 @@ use reifydb_core::{
 	sort::SortKey,
 };
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
-use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
-use tracing::instrument;
-
-use crate::{
+use reifydb_rql_plan::{
 	nodes,
 	nodes::{
 		DictionaryScanNode, EnvironmentNode, GeneratorNode, IndexScanNode, InlineDataNode, PartitionKey,
@@ -58,8 +53,13 @@ use crate::{
 			CreateRingBufferNode, CreateSumTypeNode, CreateTableNode,
 		},
 	},
-	plan::logical::LogicalPlan,
 };
+use reifydb_rql_syntax::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
+use tracing::instrument;
+
+use crate::plan::logical::LogicalPlan;
 
 #[derive(Debug)]
 pub enum PhysicalPlan<'bump> {

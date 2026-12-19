@@ -3,8 +3,8 @@
 
 use reifydb_catalog::error::CatalogObjectKind;
 use reifydb_core::flow::operator::{LookupObject, OperatorDef};
-use reifydb_rql_compiler::nodes::drop::DropRingBufferNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::drop::DropRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

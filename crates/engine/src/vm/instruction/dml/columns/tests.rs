@@ -28,8 +28,8 @@ use reifydb_core::{
 	partition::{partition_of_exact_values, stored_partitions_of_rows},
 	value::rows::typed_rows,
 };
-use reifydb_rql_compiler::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

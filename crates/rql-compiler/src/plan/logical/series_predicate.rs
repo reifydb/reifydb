@@ -6,9 +6,8 @@ use reifydb_rql_expression::{
 	constant::ConstantExpression,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_plan::nodes::SeriesBound;
 use reifydb_value::value::number::parse::parse_primitive_uint;
-
-use crate::nodes::SeriesBound;
 
 #[derive(Debug, Clone, Default)]
 pub struct SeriesPredicate {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::value::stats::BoundOp;
-use reifydb_rql_compiler::nodes::{ColumnBoundNode, ColumnBoundValue, SeriesScanNode};
+use reifydb_rql_plan::nodes::{ColumnBoundNode, ColumnBoundValue, SeriesScanNode};
 
 pub(crate) fn series_scan_detail(node: &SeriesScanNode) -> String {
 	let mut detail = format!("{}::{}", node.source.namespace().name(), node.source.name());

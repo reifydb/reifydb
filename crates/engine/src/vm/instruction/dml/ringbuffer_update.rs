@@ -30,8 +30,8 @@ use reifydb_core::{
 	partition::PartitionError,
 };
 use reifydb_policy::enforce::CompiledWritePolicies;
-use reifydb_rql_compiler::{nodes::mutate::UpdateRingBufferNode, query::QueryPlan};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_plan::{nodes::mutate::UpdateRingBufferNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

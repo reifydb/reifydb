@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
-use reifydb_rql_compiler::{
+use reifydb_rql_plan::{
 	nodes::{TakeLimit, TakeNode},
 	query::QueryPlan,
 };

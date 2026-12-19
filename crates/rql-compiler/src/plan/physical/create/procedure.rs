@@ -5,11 +5,12 @@ use reifydb_core::{
 	error::diagnostic::catalog::namespace_not_found,
 	interface::catalog::procedure::{ProcedureParam, RqlTrigger},
 };
+use reifydb_rql_plan::nodes;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
-	convert_procedure_param_type, nodes,
+	convert_procedure_param_type,
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},

@@ -10,15 +10,13 @@ use reifydb_rql_expression::{
 	constant::ConstantExpression,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_plan::nodes::{ColumnBoundNode, ColumnBoundValue};
 use reifydb_value::value::{
 	Value,
 	temporal::parse::{duration::parse_duration, parse_temporal},
 };
 
-use crate::{
-	nodes::{ColumnBoundNode, ColumnBoundValue},
-	plan::logical::series_predicate::flatten_and,
-};
+use crate::plan::logical::series_predicate::flatten_and;
 
 pub fn extract_column_bounds(condition: &Expression, columns: &[Column]) -> Vec<ColumnBoundNode> {
 	let mut conjuncts = Vec::new();

@@ -3,8 +3,8 @@
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::interface::catalog::relationship::RelationshipJunction as CoreRelationshipJunction;
-use reifydb_rql_compiler::nodes::create::CreateRelationshipNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateRelationshipNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -97,6 +97,7 @@ pub mod rql {
 	pub use reifydb_rql_evaluate as evaluate;
 	pub use reifydb_rql_expression as expression;
 	pub use reifydb_rql_graphql as graphql;
+	pub use reifydb_rql_plan as plan;
 	pub use reifydb_rql_syntax as syntax;
 }
 pub use reifydb_rql_compiler::error::RqlError;

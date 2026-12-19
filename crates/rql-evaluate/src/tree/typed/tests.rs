@@ -6,7 +6,18 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape},
 	view::{Row, RowBase, RowOverlayIndex, RowSlot},
 };
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::{
+	Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, DivExpression, EqExpression, GreaterThanEqExpression,
+		GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression, MulExpression,
+		NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
+	},
+	compound::{IfExpression, ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
+	constant::{CastExpression, ConstantExpression, TypeExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -50,6 +61,123 @@ const SCALARS: [&str; 23] = [
 const ARITH: [&str; 5] = ["+", "-", "*", "/", "%"];
 
 const COMPARE: [&str; 6] = ["==", "!=", "<", "<=", ">", ">="];
+
+fn col(name: &str) -> Expression {
+	Expression::Column(ColumnExpression(ColumnIdentifier {
+		object: ColumnObject::Qualified {
+			namespace: Fragment::internal("_context"),
+			name: Fragment::internal("_context"),
+		},
+		name: Fragment::internal(name),
+	}))
+}
+
+fn num(text: &str) -> Expression {
+	Expression::Constant(ConstantExpression::Number {
+		fragment: Fragment::internal(text),
+	})
+}
+
+fn binary(op: &str, left: Expression, right: Expression) -> Expression {
+	let left = Box::new(left);
+	let right = Box::new(right);
+	let fragment = Fragment::internal(op);
+	match op {
+		"+" => Expression::Add(AddExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"-" => Expression::Sub(SubExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"*" => Expression::Mul(MulExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"/" => Expression::Div(DivExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"%" => Expression::Rem(RemExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"==" => Expression::Equal(EqExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"!=" => Expression::NotEqual(NotEqExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"<" => Expression::LessThan(LessThanExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"<=" => Expression::LessThanEqual(LessThanEqExpression {
+			left,
+			right,
+			fragment,
+		}),
+		">" => Expression::GreaterThan(GreaterThanExpression {
+			left,
+			right,
+			fragment,
+		}),
+		">=" => Expression::GreaterThanEqual(GreaterThanEqExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"and" => Expression::And(AndExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"or" => Expression::Or(OrExpression {
+			left,
+			right,
+			fragment,
+		}),
+		"xor" => Expression::Xor(XorExpression {
+			left,
+			right,
+			fragment,
+		}),
+		other => panic!("no binary operator {other}"),
+	}
+}
+
+fn prefix(op: &str, expression: Expression) -> Expression {
+	let fragment = Fragment::internal(op);
+	let operator = match op {
+		"-" => PrefixOperator::Minus(fragment.clone()),
+		"+" => PrefixOperator::Plus(fragment.clone()),
+		"not" => PrefixOperator::Not(fragment.clone()),
+		other => panic!("no prefix operator {other}"),
+	};
+	Expression::Prefix(PrefixExpression {
+		operator,
+		expression: Box::new(expression),
+		fragment,
+	})
+}
+
+fn parens(expression: Expression) -> Expression {
+	Expression::Tuple(TupleExpression {
+		expressions: vec![expression],
+		fragment: Fragment::internal("("),
+	})
+}
 
 fn value_type(name: &str) -> ValueType {
 	match name {
@@ -198,11 +326,10 @@ enum Parity {
 	Typed,
 }
 
-fn parity(rql: &str, types: &[&str]) -> Parity {
+fn parity(rql: &str, expression: &Expression, types: &[&str]) -> Parity {
 	let columns = columns(types);
 	let ctx = EvalContext::testing();
-	let expression = parse_expression(rql).unwrap().remove(0);
-	let Ok(tree) = Tree::resolve(&expression, &layout(&columns), &ctx) else {
+	let Ok(tree) = Tree::resolve(expression, &layout(&columns), &ctx) else {
 		return Parity::Unbound;
 	};
 	let base_slots = tree
@@ -241,9 +368,9 @@ fn parity(rql: &str, types: &[&str]) -> Parity {
 	}
 }
 
-fn bridged(cases: Vec<(String, Vec<&'static str>)>) -> Vec<String> {
+fn bridged(cases: Vec<(String, Expression, Vec<&'static str>)>) -> Vec<String> {
 	cases.into_iter()
-		.filter_map(|(rql, types)| match parity(&rql, &types) {
+		.filter_map(|(rql, expression, types)| match parity(&rql, &expression, &types) {
 			Parity::Bridge => Some(format!("{rql} {types:?}")),
 			Parity::Typed | Parity::Unbound => None,
 		})
@@ -258,7 +385,7 @@ fn arithmetic_over_every_numeric_pair_answers_what_the_tree_answers() {
 	for left in NUMERIC {
 		for right in NUMERIC {
 			for op in ARITH {
-				cases.push((format!("a {op} b"), vec![left, right]));
+				cases.push((format!("a {op} b"), binary(op, col("a"), col("b")), vec![left, right]));
 			}
 		}
 	}
@@ -279,17 +406,17 @@ fn arithmetic_over_every_numeric_pair_answers_what_the_tree_answers() {
 fn arithmetic_with_constants_answers_what_the_tree_answers() {
 	// A constant operand lowered to the wrong type, or left on the bridge, answers differently from the tree.
 	let cases = [
-		("a + 1", "int4"),
-		("a * 3", "int8"),
-		("a - 200", "int1"),
-		("a / 2", "uint4"),
-		("a % 7", "int16"),
-		("a + 1.5", "float8"),
-		("a * 2.5", "decimal"),
-		("1 + 2 * a", "int2"),
-		("-a + 1", "int4"),
+		("a + 1", binary("+", col("a"), num("1")), "int4"),
+		("a * 3", binary("*", col("a"), num("3")), "int8"),
+		("a - 200", binary("-", col("a"), num("200")), "int1"),
+		("a / 2", binary("/", col("a"), num("2")), "uint4"),
+		("a % 7", binary("%", col("a"), num("7")), "int16"),
+		("a + 1.5", binary("+", col("a"), num("1.5")), "float8"),
+		("a * 2.5", binary("*", col("a"), num("2.5")), "decimal"),
+		("1 + 2 * a", binary("+", num("1"), binary("*", num("2"), col("a"))), "int2"),
+		("-a + 1", binary("+", prefix("-", col("a")), num("1")), "int4"),
 	]
-	.map(|(rql, name)| (rql.to_string(), vec![name]))
+	.map(|(rql, expression, name)| (rql.to_string(), expression, vec![name]))
 	.to_vec();
 	let bridged = bridged(cases);
 	assert!(bridged.is_empty(), "arithmetic with constants must be typed: {bridged:#?}");
@@ -301,7 +428,7 @@ fn comparison_over_every_same_type_pair_answers_what_the_tree_answers() {
 	let mut cases = Vec::new();
 	for name in SCALARS {
 		for op in COMPARE {
-			cases.push((format!("a {op} b"), vec![name, name]));
+			cases.push((format!("a {op} b"), binary(op, col("a"), col("b")), vec![name, name]));
 		}
 	}
 	let bridged = bridged(cases);
@@ -315,7 +442,7 @@ fn comparison_across_integer_types_answers_what_the_tree_answers() {
 	for left in INTEGERS {
 		for right in INTEGERS {
 			for op in COMPARE {
-				cases.push((format!("a {op} b"), vec![left, right]));
+				cases.push((format!("a {op} b"), binary(op, col("a"), col("b")), vec![left, right]));
 			}
 		}
 	}
@@ -333,7 +460,12 @@ fn comparison_across_mixed_numeric_families_stays_on_the_tree() {
 			}
 			for op in COMPARE {
 				let rql = format!("a {op} b");
-				assert_ne!(parity(&rql, &[left, right]), Parity::Typed, "{rql} {left} {right}");
+				let expression = binary(op, col("a"), col("b"));
+				assert_ne!(
+					parity(&rql, &expression, &[left, right]),
+					Parity::Typed,
+					"{rql} {left} {right}"
+				);
 			}
 		}
 	}
@@ -343,18 +475,50 @@ fn comparison_across_mixed_numeric_families_stays_on_the_tree() {
 fn logic_answers_what_the_tree_answers() {
 	// Dropping the and/or short circuit raises a division by zero the tree never evaluates.
 	let cases = [
-		("a and b", vec!["bool", "bool"]),
-		("a or b", vec!["bool", "bool"]),
-		("a xor b", vec!["bool", "bool"]),
-		("not a", vec!["bool"]),
-		("not (a and b)", vec!["bool", "bool"]),
-		("a > 0 and b > 0", vec!["int4", "int8"]),
-		("a > 0 or 10 / b > 1", vec!["int4", "int4"]),
-		("a == 0 and 1 / a > 0", vec!["int4"]),
-		("a != 0 or 1 / a > 0", vec!["int4"]),
-		("a < 0 xor b < 0", vec!["int4", "int8"]),
+		("a and b", binary("and", col("a"), col("b")), vec!["bool", "bool"]),
+		("a or b", binary("or", col("a"), col("b")), vec!["bool", "bool"]),
+		("a xor b", binary("xor", col("a"), col("b")), vec!["bool", "bool"]),
+		("not a", prefix("not", col("a")), vec!["bool"]),
+		("not (a and b)", prefix("not", parens(binary("and", col("a"), col("b")))), vec!["bool", "bool"]),
+		(
+			"a > 0 and b > 0",
+			binary("and", binary(">", col("a"), num("0")), binary(">", col("b"), num("0"))),
+			vec!["int4", "int8"],
+		),
+		(
+			"a > 0 or 10 / b > 1",
+			binary(
+				"or",
+				binary(">", col("a"), num("0")),
+				binary(">", binary("/", num("10"), col("b")), num("1")),
+			),
+			vec!["int4", "int4"],
+		),
+		(
+			"a == 0 and 1 / a > 0",
+			binary(
+				"and",
+				binary("==", col("a"), num("0")),
+				binary(">", binary("/", num("1"), col("a")), num("0")),
+			),
+			vec!["int4"],
+		),
+		(
+			"a != 0 or 1 / a > 0",
+			binary(
+				"or",
+				binary("!=", col("a"), num("0")),
+				binary(">", binary("/", num("1"), col("a")), num("0")),
+			),
+			vec!["int4"],
+		),
+		(
+			"a < 0 xor b < 0",
+			binary("xor", binary("<", col("a"), num("0")), binary("<", col("b"), num("0"))),
+			vec!["int4", "int8"],
+		),
 	]
-	.map(|(rql, types)| (rql.to_string(), types))
+	.map(|(rql, expression, types)| (rql.to_string(), expression, types))
 	.to_vec();
 	let bridged = bridged(cases);
 	assert!(bridged.is_empty(), "logic must be typed: {bridged:#?}");
@@ -365,8 +529,8 @@ fn prefix_answers_what_the_tree_answers() {
 	// A wrapping negation where the tree raises an overflow returns a wrong value silently.
 	let mut cases = Vec::new();
 	for name in &NUMERIC[..12] {
-		cases.push(("-a".to_string(), vec![*name]));
-		cases.push(("+a".to_string(), vec![*name]));
+		cases.push(("-a".to_string(), prefix("-", col("a")), vec![*name]));
+		cases.push(("+a".to_string(), prefix("+", col("a")), vec![*name]));
 	}
 	let bridged = bridged(cases);
 	assert!(bridged.is_empty(), "prefix over integers and floats must be typed: {bridged:#?}");
@@ -375,7 +539,7 @@ fn prefix_answers_what_the_tree_answers() {
 #[test]
 fn columns_read_typed_answer_what_the_tree_answers() {
 	// A typed column read from the wrong slot or type gives a different value than the tree's read.
-	let cases = SCALARS.map(|name| ("a".to_string(), vec![name])).to_vec();
+	let cases = SCALARS.map(|name| ("a".to_string(), col("a"), vec![name])).to_vec();
 	let bridged = bridged(cases);
 	assert!(bridged.is_empty(), "every scalar column read must be typed: {bridged:#?}");
 }
@@ -383,14 +547,58 @@ fn columns_read_typed_answer_what_the_tree_answers() {
 #[test]
 fn non_scalar_expressions_stay_on_the_tree() {
 	// Lowering a cast, if, in, between or temporal add to typed nodes skips rules only the tree implements.
-	for (rql, types) in [
-		("cast(a, int8)", vec!["int4"]),
-		("if a > 7 { a } else { b }", vec!["int4", "int4"]),
-		("a in [1, 2]", vec!["int4"]),
-		("a between 1 and 5", vec!["int4"]),
-		("a + b", vec!["date", "duration"]),
+	for (rql, expression, types) in [
+		(
+			"cast(a, int8)",
+			Expression::Cast(CastExpression {
+				fragment: Fragment::internal("("),
+				expression: Box::new(col("a")),
+				to: TypeExpression {
+					fragment: Fragment::internal("int8"),
+					ty: ValueType::Int8,
+					optional: false,
+					constraint: None,
+				},
+			}),
+			vec!["int4"],
+		),
+		(
+			"if a > 7 { a } else { b }",
+			Expression::If(IfExpression {
+				condition: Box::new(binary(">", col("a"), num("7"))),
+				then_expr: Box::new(col("a")),
+				else_ifs: vec![],
+				else_expr: Some(Box::new(col("b"))),
+				fragment: Fragment::internal("if"),
+			}),
+			vec!["int4", "int4"],
+		),
+		(
+			"a in [1, 2]",
+			Expression::In(InExpression {
+				value: Box::new(col("a")),
+				list: Box::new(Expression::List(ListExpression {
+					expressions: vec![num("1"), num("2")],
+					fragment: Fragment::internal("["),
+				})),
+				negated: false,
+				fragment: Fragment::internal("in"),
+			}),
+			vec!["int4"],
+		),
+		(
+			"a between 1 and 5",
+			Expression::Between(BetweenExpression {
+				value: Box::new(col("a")),
+				lower: Box::new(num("1")),
+				upper: Box::new(num("5")),
+				fragment: Fragment::internal("between"),
+			}),
+			vec!["int4"],
+		),
+		("a + b", binary("+", col("a"), col("b")), vec!["date", "duration"]),
 	] {
-		assert_ne!(parity(rql, &types), Parity::Typed, "{rql} {types:?}");
+		assert_ne!(parity(rql, &expression, &types), Parity::Typed, "{rql} {types:?}");
 	}
 }
 

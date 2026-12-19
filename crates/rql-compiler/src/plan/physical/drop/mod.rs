@@ -12,15 +12,13 @@ use reifydb_core::{
 	},
 	interface::catalog::view::ViewStorageKind,
 };
+use reifydb_rql_plan::nodes;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	nodes,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

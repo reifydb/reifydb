@@ -9,11 +9,9 @@ use reifydb_core::{
 };
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
-use reifydb_rql_compiler::{
-	compiler::{CompilationResult, Compiled},
-	instruction::Instruction,
-};
+use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::{Variable, strip_dollar_prefix};
+use reifydb_rql_plan::instruction::Instruction;
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

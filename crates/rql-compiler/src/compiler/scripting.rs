@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::{
+	instruction::{CompiledClosure, CompiledFunction, Instruction},
+	nodes,
+	query::QueryPlan,
+};
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	compiler::{InstructionCompiler, instruction::scan_free_variables, materialize::materialize_query_plan},
-	instruction::{CompiledClosure, CompiledFunction, Instruction},
-	nodes,
 	plan::{physical, physical::PhysicalPlan},
-	query::QueryPlan,
 };
 
 impl InstructionCompiler {

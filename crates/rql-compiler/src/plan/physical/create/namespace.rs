@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::nodes::create::CreateRemoteNamespaceNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::{
-	nodes::create::CreateRemoteNamespaceNode,
-	plan::{
-		logical,
-		physical::{Compiler, CreateNamespaceNode, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, CreateNamespaceNode, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

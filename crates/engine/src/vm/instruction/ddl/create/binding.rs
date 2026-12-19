@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::binding::BindingToCreate;
-use reifydb_rql_compiler::nodes::create::CreateBindingNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateBindingNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

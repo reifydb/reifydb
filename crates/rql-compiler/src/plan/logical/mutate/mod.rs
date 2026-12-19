@@ -10,13 +10,13 @@ pub mod update;
 use bumpalo::collections::Vec as BumpVec;
 use reifydb_core::{interface::resolved::object::ResolvedObject, internal_err};
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::nodes::ImageHalf;
 use reifydb_rql_syntax::ast::{ast::Ast, identifier::UnresolvedObjectIdentifier};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	expression::ExpressionCompiler,
-	nodes::ImageHalf,
 	plan::logical::{
 		Compiler, LogicalPlan, MapNode, ScanPolicy,
 		reserved::reject_reserved_output_names,

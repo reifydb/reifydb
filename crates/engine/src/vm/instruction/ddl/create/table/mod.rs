@@ -6,8 +6,8 @@ use reifydb_core::{
 	interface::catalog::{change::CatalogTrackTableChangeOperations, storage::StorageId},
 	row::RowSettings,
 };
-use reifydb_rql_compiler::nodes::create::CreateTableNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateTableNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

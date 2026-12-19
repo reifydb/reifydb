@@ -8,8 +8,8 @@ use reifydb_core::{
 	interface::catalog::{flow::OperatorId, partition::PartitionColumn, view::View},
 	operator_with::{Emit, LookupWith},
 };
-use reifydb_rql_compiler::{nodes::LookupNode, query::QueryPlan};
 use reifydb_rql_expression::{Expression, identifier::ColumnObject};
+use reifydb_rql_plan::{nodes::LookupNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 

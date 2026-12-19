@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::internal_error;
 use reifydb_rql_evaluate::tree::row::overlay_row;
-use reifydb_rql_compiler::nodes::ImageHalf;
+use reifydb_rql_plan::nodes::ImageHalf;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

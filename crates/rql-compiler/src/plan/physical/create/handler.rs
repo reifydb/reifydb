@@ -9,15 +9,13 @@ use reifydb_core::{
 	},
 	internal_error,
 };
+use reifydb_rql_plan::nodes::create::CreateProcedureNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::VariantRef};
 
-use crate::{
-	nodes::create::CreateProcedureNode,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
+use crate::plan::{
+	logical,
+	physical::{Compiler, PhysicalPlan},
 };
 
 impl<'bump> Compiler<'bump> {

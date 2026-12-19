@@ -6,8 +6,8 @@ use reifydb_core::{
 	interface::catalog::{change::CatalogTrackRingBufferChangeOperations, storage::StorageId},
 	row::RowSettings,
 };
-use reifydb_rql_compiler::nodes::create::CreateRingBufferNode;
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_plan::nodes::create::CreateRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

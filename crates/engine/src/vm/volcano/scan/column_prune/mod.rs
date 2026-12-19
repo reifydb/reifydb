@@ -7,8 +7,8 @@ use reifydb_core::{
 	interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	value::stats::{ColumnBound, bound_value},
 };
-use reifydb_rql_compiler::nodes::{ColumnBoundNode, ColumnBoundValue};
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::nodes::{ColumnBoundNode, ColumnBoundValue};
 
 pub(crate) fn prune_series_blocks(
 	blocks: Vec<ColumnBlock>,
