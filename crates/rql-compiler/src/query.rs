@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{Expression, name::display_label},
-	interface::resolved::object::ResolvedObject,
-};
+use reifydb_core::interface::resolved::object::ResolvedObject;
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_value::value::constraint::Constraint;
 
 use crate::nodes::{

@@ -31,6 +31,7 @@ reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-sync = { workspace = true }
 reifydb-policy = { workspace = true }
+reifydb-rql-expression = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
 reifydb-rql-syntax = { workspace = true }

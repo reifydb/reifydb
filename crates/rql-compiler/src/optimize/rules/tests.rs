@@ -2,15 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use bumpalo::Bump;
-use reifydb_core::{
-	expression::{
-		Expression,
-		binary::EqExpression,
-		compound::{IfExpression, RecordExpression},
-		constant::{AccessObjectExpression, ConstantExpression},
-		reference::ColumnExpression,
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+use reifydb_rql_expression::{
+	Expression,
+	binary::EqExpression,
+	compound::{IfExpression, RecordExpression},
+	constant::{AccessObjectExpression, ConstantExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
 };
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::fragment::Fragment;

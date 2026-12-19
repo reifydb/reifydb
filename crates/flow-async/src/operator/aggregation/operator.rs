@@ -5,7 +5,6 @@ use std::{collections::HashMap, mem::take, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	expression::Expression,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -22,6 +21,7 @@ use reifydb_flow::{
 	operator::source::decode_change,
 };
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

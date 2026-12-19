@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::reference::VariableExpression,
 	interface::resolved::{object::ResolvedObject, view::ResolvedView},
 	internal_err,
 };
+use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

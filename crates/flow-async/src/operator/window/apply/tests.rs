@@ -66,15 +66,9 @@ use std::{ops::Bound, sync::Arc};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
-	expression::{
-		Expression,
-		constant::ConstantExpression,
-		reference::{CallExpression, ColumnExpression, IdentExpression},
-	},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
-		identifier::{ColumnIdentifier, ColumnObject},
 	},
 	key::operator::state::{KeyspaceId, group::GroupId},
 	metrics::heap::DropCounts,
@@ -82,6 +76,12 @@ use reifydb_core::{
 use reifydb_flow::context::FlowContext;
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{
+	Expression,
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
+};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};

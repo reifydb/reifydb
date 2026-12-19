@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{
-		Expression,
-		constant::ConstantExpression,
-		reference::{ColumnExpression, ParameterExpression, VariableExpression},
-	},
 	interface::catalog::column::Column,
 	value::stats::{BoundOp, ValueRange, bound_value},
+};
+use reifydb_rql_expression::{
+	Expression,
+	constant::ConstantExpression,
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::value::{
 	Value,

@@ -12,7 +12,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::expression::{
+use crate::{
 	Expression,
 	binary::{AddExpression, DivExpression, MulExpression, RemExpression, SubExpression},
 	constant::{CastExpression, ConstantExpression},

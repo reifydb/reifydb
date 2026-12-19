@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
+use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql_compiler::{
 	expression::variant::{resolve_enum_equality, text_literal},
 	nodes::GateNode,
 	query::{QueryPlan, extract_resolved_source},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

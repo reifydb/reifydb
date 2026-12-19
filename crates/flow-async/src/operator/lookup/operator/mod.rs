@@ -12,7 +12,6 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	commit::tracker::TrackerLease,
 	common::JoinType,
-	expression::Expression,
 	flow::operator::LookupObject,
 	interface::{
 		catalog::{column::Column, flow::OperatorId, partition::PartitionColumn, storage::StorageId},
@@ -23,6 +22,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,

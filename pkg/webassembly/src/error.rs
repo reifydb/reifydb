@@ -51,8 +51,10 @@ fn readable(carried: JsonValue) -> JsonValue {
 
 fn resolve(diagnostic: &mut JsonValue, sources: &[String]) {
 	if let Some(statement) = diagnostic.get_mut("fragment").and_then(|fragment| fragment.get_mut("Statement")) {
-		let source = &sources[statement["source_id"].as_u64().expect("a statement fragment has a source id") as usize];
-		let start = statement["range"]["start"].as_u64().expect("a statement fragment has a range start") as usize;
+		let source = &sources
+			[statement["source_id"].as_u64().expect("a statement fragment has a source id") as usize];
+		let start =
+			statement["range"]["start"].as_u64().expect("a statement fragment has a range start") as usize;
 		let end = statement["range"]["end"].as_u64().expect("a statement fragment has a range end") as usize;
 		let text = source.get(start..end).expect("a statement fragment range lies inside its source");
 		*statement = json!({ "text": text, "line": statement["line"], "column": statement["column"] });

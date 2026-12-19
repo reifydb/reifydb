@@ -9,11 +9,11 @@ use std::iter::once;
 
 use reifydb_catalog::{catalog::view::ViewColumnToCreate, store::view::create::ViewStorage};
 use reifydb_core::{
-	expression::Expression,
 	interface::catalog::{column::ColumnIndex, view::ViewSortKey},
 	sort::SortKey,
 };
 use reifydb_rql_compiler::{nodes::create::CompiledViewStorageKind, query::QueryPlan};
+use reifydb_rql_expression::Expression;
 
 fn outermost_sort(plan: &QueryPlan) -> Option<&Vec<SortKey>> {
 	let mut current = plan;

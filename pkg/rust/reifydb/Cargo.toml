@@ -30,6 +30,7 @@ reifydb-routine = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
 reifydb-rql-evaluate = { workspace = true }
+reifydb-rql-expression = { workspace = true }
 reifydb-rql-graphql = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-runtime = { workspace = true }

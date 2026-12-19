@@ -6,7 +6,6 @@ use std::{fmt::Debug, sync::Arc};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
-	expression::Expression,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
@@ -22,6 +21,7 @@ use reifydb_flow_async::operator::{
 	join::operator::{JoinOperator, JoinSideConfig},
 };
 use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::Expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		Expression,
-		compound::PrefixOperator,
-		constant::{AccessObjectExpression, ConstantExpression},
-		reference::{ColumnExpression, ParameterExpression},
-	},
-	interface::identifier::ColumnObject,
+use reifydb_rql_expression::{
+	Expression,
+	compound::PrefixOperator,
+	constant::{AccessObjectExpression, ConstantExpression},
+	identifier::ColumnObject,
+	reference::{ColumnExpression, ParameterExpression},
 };
 
 use crate::expression::json::{JsonElseIf, JsonExpression, types::cast_type_name};

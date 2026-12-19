@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#![cfg_attr(not(debug_assertions), deny(clippy::disallowed_methods))]
+#![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
+#![cfg_attr(not(debug_assertions), deny(warnings))]
+#![allow(clippy::tabs_in_doc_comments)]
+
 pub mod binary;
 pub mod compound;
 pub mod constant;
 pub mod fragment;
+pub mod identifier;
 pub mod name;
 pub mod reference;
 mod tree_node;
@@ -19,24 +25,21 @@ use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-	expression::{
-		binary::{
-			AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression,
-			EqExpression, GreaterThanEqExpression, GreaterThanExpression, InExpression,
-			LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
-			RemExpression, SubExpression, XorExpression,
-		},
-		compound::{
-			ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression,
-			PrefixExpression, RecordExpression, TupleExpression,
-		},
-		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
-		reference::{
-			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
-			VariableExpression,
-		},
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression, EqExpression,
+		GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression,
+		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
-	interface::identifier::ColumnObject,
+	compound::{
+		ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression, PrefixExpression,
+		RecordExpression, TupleExpression,
+	},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+	identifier::ColumnObject,
+	reference::{
+		CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
+		VariableExpression,
+	},
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

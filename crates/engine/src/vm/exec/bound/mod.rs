@@ -4,23 +4,20 @@
 use std::iter::once;
 
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
-use reifydb_core::{
-	expression::{
-		Expression,
-		binary::{
-			AddExpression, AndExpression, BetweenExpression, DivExpression, EqExpression,
-			GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression,
-			LessThanExpression, MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression,
-			XorExpression,
-		},
-		compound::{PrefixExpression, PrefixOperator, TupleExpression},
-		constant::{CastExpression, TypeExpression},
-	},
-	internal_error,
-};
+use reifydb_core::internal_error;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::{Layout, Tree, row::overlay_row, typed::TypedTree},
+};
+use reifydb_rql_expression::{
+	Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, DivExpression, EqExpression, GreaterThanEqExpression,
+		GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression, MulExpression,
+		NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
+	},
+	compound::{PrefixExpression, PrefixOperator, TupleExpression},
+	constant::{CastExpression, TypeExpression},
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{

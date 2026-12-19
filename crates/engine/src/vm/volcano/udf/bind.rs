@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::expression::Expression;
 use reifydb_rql_compiler::nodes::FunctionParameter;
 use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, udf_extract::ExtractedUdf},
 	stack::{infer_return_type, strip_dollar_prefix},
 	tree::row::RowExpr,
 };
+use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

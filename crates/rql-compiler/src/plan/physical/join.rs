@@ -4,9 +4,9 @@
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::lookup_right_unsupported,
-	expression::Expression,
 	operator_with::{JoinWith, LookupWith},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, return_error};

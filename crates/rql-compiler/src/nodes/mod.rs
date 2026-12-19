@@ -10,7 +10,6 @@ use std::{fmt, ops::Bound};
 
 use reifydb_core::{
 	common::JoinType,
-	expression::{AliasExpression, Expression, reference::VariableExpression},
 	interface::{
 		catalog::namespace::Namespace,
 		resolved::{
@@ -26,6 +25,7 @@ use reifydb_core::{
 	sort::SortKey,
 	value::stats::BoundOp,
 };
+use reifydb_rql_expression::{AliasExpression, Expression, reference::VariableExpression};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

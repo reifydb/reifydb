@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	error::diagnostic::query,
-	expression::{AliasExpression, reference::IdentExpression},
-};
+use reifydb_core::error::diagnostic::query;
+use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, query::AstFrom},
 	bump::BumpBox,

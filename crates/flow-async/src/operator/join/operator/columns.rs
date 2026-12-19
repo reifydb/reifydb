@@ -6,7 +6,6 @@ use std::sync::Arc;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::operation::join_key_unkeyable,
-	expression::Expression,
 	interface::change::ChangeOrigin,
 	internal_err,
 	key::{
@@ -16,6 +15,7 @@ use reifydb_core::{
 	row::JoinPick,
 };
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error,
 	error::ValueError,

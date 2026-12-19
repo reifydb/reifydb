@@ -7,11 +7,12 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{expression::Expression, interface::catalog::dictionary::Dictionary};
+use reifydb_core::interface::catalog::dictionary::Dictionary;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::{Layout, row::RowExpr},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error::ValueError,
 	value::{

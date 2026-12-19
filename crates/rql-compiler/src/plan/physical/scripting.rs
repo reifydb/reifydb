@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use reifydb_core::expression::{Expression, constant::ConstantExpression};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};

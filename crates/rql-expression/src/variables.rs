@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::expression::Expression;
+use crate::Expression;
 
 pub fn extract_variable_names(expr: &Expression) -> Vec<String> {
 	let mut names = Vec::new();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::compound::PrefixOperator;
+use reifydb_rql_expression::compound::PrefixOperator;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::ValueType},

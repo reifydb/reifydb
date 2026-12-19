@@ -3,8 +3,9 @@
 
 use std::collections::HashMap;
 
+use reifydb_rql_expression::Expression;
+
 use crate::{
-	expression::Expression,
 	flow::{
 		dag::FlowDag,
 		operator::{LookupObject, OperatorDef},

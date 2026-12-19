@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::Expression,
-	interface::resolved::{
-		buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
-		table::ResolvedTable,
-	},
+use reifydb_core::interface::resolved::{
+	buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
+	table::ResolvedTable,
 };
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::bump::BumpBox;
 
 use crate::plan::physical::PhysicalPlan;

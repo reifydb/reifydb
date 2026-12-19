@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use reifydb_core::expression::Expression;
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::bump::{BumpFragment, BumpVec};
 use reifydb_value::value::constraint::TypeConstraint;
 

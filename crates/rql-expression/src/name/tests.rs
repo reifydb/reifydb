@@ -7,24 +7,22 @@ use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 
 use super::{canonical_name, column_refs, display_label};
 use crate::{
-	expression::{
-		AliasExpression, Expression,
-		binary::{
-			AddExpression, AndExpression, BetweenExpression, ContainsExpression, EqExpression,
-			GreaterThanExpression, InExpression, LessThanExpression, MulExpression, NotEqExpression,
-			OrExpression, SubExpression, XorExpression,
-		},
-		compound::{
-			ElseIfExpression, ExtendExpression, IfExpression, IsVariantExpression, ListExpression,
-			MapExpression, PrefixExpression, PrefixOperator, TupleExpression,
-		},
-		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
-		reference::{
-			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
-			VariableExpression,
-		},
+	AliasExpression, Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, ContainsExpression, EqExpression,
+		GreaterThanExpression, InExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
+		SubExpression, XorExpression,
 	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	compound::{
+		ElseIfExpression, ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression,
+		PrefixExpression, PrefixOperator, TupleExpression,
+	},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{
+		CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
+		VariableExpression,
+	},
 };
 
 fn frag(text: &str) -> Fragment {

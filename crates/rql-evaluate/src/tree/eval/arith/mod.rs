@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	error::CoreError, expression::compound::PrefixOperator, internal_error, value::arith::context::ArithContext,
-};
+use reifydb_core::{error::CoreError, internal_error, value::arith::context::ArithContext};
+use reifydb_rql_expression::compound::PrefixOperator;
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
 	fragment::Fragment,

@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{expression::Expression, row::JoinPick};
+use reifydb_core::row::JoinPick;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error::ValueError,
 	value::{dictionary::DictionaryId, value_type::ValueType},

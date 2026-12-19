@@ -12,10 +12,10 @@ use reifydb_core::{
 		flow_rolling_zero_column_not_option, flow_unsupported_aggregate_expression,
 		flow_window_span_unavailable,
 	},
-	expression::{Expression, name::display_label},
 	interface::catalog::view::View,
 };
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::digest::DigestError,

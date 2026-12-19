@@ -5,9 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
-	error::diagnostic::flow::aggregate::flow_extremum_input_rejected,
-	expression::{Expression, name::display_label},
-	interface::catalog::flow::OperatorId,
+	error::diagnostic::flow::aggregate::flow_extremum_input_rejected, interface::catalog::flow::OperatorId,
 };
 use reifydb_flow::{
 	aggregate::{
@@ -19,6 +17,7 @@ use reifydb_flow::{
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::tree::row::RowExpr;
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

@@ -8,7 +8,6 @@ use query::window::WindowNode;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::{IndexType, JoinType},
-	expression::{AliasExpression, Expression},
 	interface::{
 		catalog::{namespace::Namespace, property::ColumnPropertyKind},
 		resolved::{column::ResolvedColumn, meta::ResolvedIndex, object::ResolvedObject},
@@ -16,6 +15,7 @@ use reifydb_core::{
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, JoinWith, LookupWith},
 	sort::SortKey,
 };
+use reifydb_rql_expression::{AliasExpression, Expression};
 use reifydb_rql_syntax::{
 	ast::{
 		ast::AstStatement,

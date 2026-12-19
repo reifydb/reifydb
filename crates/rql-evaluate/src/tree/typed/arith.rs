@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::{expression::compound::PrefixOperator, internal_error, value::arith::context::ArithContext};
+use reifydb_core::{internal_error, value::arith::context::ArithContext};
+use reifydb_rql_expression::compound::PrefixOperator;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

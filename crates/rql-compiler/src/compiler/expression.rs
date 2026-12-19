@@ -3,7 +3,7 @@
 
 use std::str::FromStr;
 
-use reifydb_core::expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
+use reifydb_rql_expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
 use reifydb_value::{
 	error::ValueError,
 	value::{

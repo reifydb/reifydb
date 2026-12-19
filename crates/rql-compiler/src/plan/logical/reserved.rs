@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::diagnostic::query::system_column_reserved, expression::Expression};
+use reifydb_core::error::diagnostic::query::system_column_reserved;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 pub(crate) fn reject_reserved_column_name(name: &Fragment) -> Result<(), ValueError> {

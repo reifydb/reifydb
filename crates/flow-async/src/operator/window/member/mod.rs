@@ -7,7 +7,6 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	error::CoreError,
-	expression::Expression,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diffs},
@@ -19,6 +18,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::instrument;

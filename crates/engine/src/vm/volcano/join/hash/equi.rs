@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		Expression, binary::AndExpression, constant::AccessObjectExpression, reference::ColumnExpression,
-	},
-	interface::identifier::ColumnObject,
+use reifydb_rql_expression::{
+	Expression, binary::AndExpression, constant::AccessObjectExpression, identifier::ColumnObject,
+	reference::ColumnExpression,
 };
 use reifydb_value::fragment::Fragment;
 

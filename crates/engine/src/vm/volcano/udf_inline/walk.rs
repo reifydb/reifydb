@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::Expression;
 use reifydb_rql_compiler::{instruction::Instruction, nodes::ScalarNode};
+use reifydb_rql_expression::Expression;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::volcano::{

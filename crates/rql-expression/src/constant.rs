@@ -13,8 +13,8 @@ use reifydb_value::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-	expression::Expression,
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	Expression,
+	identifier::{ColumnIdentifier, ColumnObject},
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

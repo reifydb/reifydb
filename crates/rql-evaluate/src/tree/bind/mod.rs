@@ -7,16 +7,13 @@ mod member;
 mod operator;
 
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::{
-	error::diagnostic::query::column_not_found,
-	expression::{
-		Expression,
-		compound::PrefixOperator,
-		constant::AccessObjectExpression,
-		name::display_label,
-		reference::{ColumnExpression, ParameterExpression, VariableExpression},
-	},
-	internal_error,
+use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
+use reifydb_rql_expression::{
+	Expression,
+	compound::PrefixOperator,
+	constant::AccessObjectExpression,
+	name::display_label,
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::{
 	error,

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::reference::VariableExpression,
 	interface::catalog::{
 		column_block::ColumnStats,
 		id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
@@ -10,6 +9,7 @@ use reifydb_core::{
 	value::stats::{BoundOp, ValueRange},
 };
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, datetime::DateTime, value_type::ValueType},

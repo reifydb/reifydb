@@ -6,7 +6,6 @@ use std::sync::Arc;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
-	expression::Expression,
 	interface::catalog::flow::OperatorId,
 	value::rows::typed_column,
 };
@@ -17,6 +16,7 @@ use reifydb_flow_async::operator::{
 	window::operator::{WindowConfig, WindowOperator},
 };
 use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::Expression;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{

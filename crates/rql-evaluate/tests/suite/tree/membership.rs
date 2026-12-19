@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant};
 
-use reifydb_core::expression::{Expression, binary::InExpression};
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_expression::{Expression, binary::InExpression};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
 use reifydb_rql_evaluate::{
 	error::typing_cycle_of,
 	expression::{
@@ -13,6 +12,7 @@ use reifydb_rql_evaluate::{
 	},
 	tree::row::overlay_row,
 };
+use reifydb_rql_expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

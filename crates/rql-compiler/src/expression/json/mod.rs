@@ -5,7 +5,7 @@ pub(crate) mod decode;
 pub(crate) mod encode;
 pub(crate) mod types;
 
-use reifydb_core::expression::Expression;
+use reifydb_rql_expression::Expression;
 use reifydb_value::error::{TypeError, ValueError};
 use serde::{Deserialize, Serialize};
 use serde_json::{from_str, to_string, to_string_pretty};

@@ -3,18 +3,15 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	expression::{
-		AliasExpression, Expression,
-		binary::{
-			AddExpression, AndExpression, ContainsExpression, DivExpression, EqExpression,
-			GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression,
-			LessThanExpression, MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression,
-			XorExpression,
-		},
-		reference::{CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression},
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	binary::{
+		AddExpression, AndExpression, ContainsExpression, DivExpression, EqExpression, GreaterThanEqExpression,
+		GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression, MulExpression,
+		NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression},
 };
 use reifydb_rql_syntax::{
 	ast::ast::{

@@ -8,7 +8,8 @@ pub(crate) mod node;
 pub mod update;
 
 use bumpalo::collections::Vec as BumpVec;
-use reifydb_core::{expression::Expression, interface::resolved::object::ResolvedObject, internal_err};
+use reifydb_core::{interface::resolved::object::ResolvedObject, internal_err};
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::ast::{ast::Ast, identifier::UnresolvedObjectIdentifier};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

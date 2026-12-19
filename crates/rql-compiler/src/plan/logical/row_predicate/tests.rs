@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	expression::compound::ListExpression,
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+use reifydb_rql_expression::{
+	compound::ListExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_value::fragment::Fragment;
 

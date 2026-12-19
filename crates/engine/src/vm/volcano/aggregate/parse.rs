@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	error::diagnostic::operation,
-	expression::{Expression, constant::ConstantExpression, name::display_label, reference::CallExpression},
-};
+use reifydb_core::error::diagnostic::operation;
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
 use reifydb_routine_abi::{
 	Function, LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError,
 	literal_arguments::LiteralArguments, registry::Routines,
+};
+use reifydb_rql_expression::{
+	Expression, constant::ConstantExpression, name::display_label, reference::CallExpression,
 };
 use reifydb_value::{
 	error,

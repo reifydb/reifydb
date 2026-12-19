@@ -16,7 +16,6 @@ pub mod delta;
 pub mod error;
 pub mod event;
 pub mod execution;
-pub mod expression;
 pub mod fingerprint;
 pub mod flow;
 pub mod interface;

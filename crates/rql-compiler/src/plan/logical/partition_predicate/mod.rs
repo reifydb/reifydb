@@ -4,16 +4,16 @@
 pub mod range;
 
 use reifydb_core::{
-	expression::{
-		Expression,
-		constant::ConstantExpression,
-		reference::{ColumnExpression, ParameterExpression, VariableExpression},
-	},
 	interface::catalog::{
 		column::Column,
 		partition::{PartitionColumn, PartitionMode},
 	},
 	partition::layout::PartitionLayout,
+};
+use reifydb_rql_expression::{
+	Expression,
+	constant::ConstantExpression,
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::{
 	fragment::Fragment,

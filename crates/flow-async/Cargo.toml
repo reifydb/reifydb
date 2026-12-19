@@ -40,6 +40,7 @@ reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
 reifydb-rql-compiler = { workspace = true, optional = true }
+reifydb-rql-expression = { workspace = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
 reifydb-transaction = { workspace = true, optional = true }

@@ -9,10 +9,10 @@ use std::{collections::HashMap, mem, sync::Arc, vec::IntoIter};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
 	value::rows::typed_rows,
 };
+use reifydb_rql_expression::AliasExpression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 use tracing::instrument;

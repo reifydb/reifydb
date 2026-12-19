@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		binary::{AndExpression, EqExpression},
-		constant::AccessObjectExpression,
-		reference::ColumnExpression,
-	},
-	interface::{
-		catalog::{id::object::TableId, partition::PartitionColumn},
-		identifier::ColumnIdentifier,
-	},
+use reifydb_core::interface::catalog::{id::object::TableId, partition::PartitionColumn};
+use reifydb_rql_expression::{
+	binary::{AndExpression, EqExpression},
+	constant::AccessObjectExpression,
+	identifier::ColumnIdentifier,
+	reference::ColumnExpression,
 };
 
 use super::*;

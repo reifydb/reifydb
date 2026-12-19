@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use bumpalo::Bump;
-use reifydb_core::{
-	expression::{
-		Expression,
-		constant::ConstantExpression,
-		name::{column_refs, display_label},
-	},
-	interface::resolved::object::ResolvedObject,
+use reifydb_core::interface::resolved::object::ResolvedObject;
+use reifydb_rql_expression::{
+	Expression,
+	constant::ConstantExpression,
+	name::{column_refs, display_label},
 };
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::value::{Value, system_columns::SystemColumn};

@@ -4,15 +4,13 @@
 use std::str::FromStr;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	expression::{
-		Expression,
-		compound::{ElseIfExpression, IfExpression, MapExpression},
-		constant::{CastExpression, ConstantExpression, TypeExpression},
-		reference::ColumnExpression,
-	},
-	interface::identifier::ColumnIdentifier,
-	value::rows::typed_column,
+use reifydb_core::value::rows::typed_column;
+use reifydb_rql_expression::{
+	Expression,
+	compound::{ElseIfExpression, IfExpression, MapExpression},
+	constant::{CastExpression, ConstantExpression, TypeExpression},
+	identifier::ColumnIdentifier,
+	reference::ColumnExpression,
 };
 use reifydb_value::{
 	error::ValueError,

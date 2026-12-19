@@ -3,7 +3,8 @@
 
 use std::str::FromStr;
 
-use reifydb_core::{expression::Expression, sort::SortKey};
+use reifydb_core::sort::SortKey;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 
 use crate::plan::system_columns::{Reference, system_column};

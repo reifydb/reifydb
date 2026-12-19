@@ -4,9 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	expression::Expression,
-	interface::catalog::policy::{CallableOp, DataOp, DurableSubscriptionOp, PolicyTargetType, SessionOp},
+use reifydb_core::interface::catalog::policy::{
+	CallableOp, DataOp, DurableSubscriptionOp, PolicyTargetType, SessionOp,
 };
 use reifydb_policy::{
 	enforce::{
@@ -20,6 +19,7 @@ use reifydb_rql_evaluate::{
 	stack::SymbolTable,
 	tree::row::{RowExpr, overlay_row},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{

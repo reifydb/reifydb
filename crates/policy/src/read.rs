@@ -5,14 +5,12 @@ use std::sync::Arc;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	expression::{Expression, constant::ConstantExpression},
-	interface::{
-		catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
-		resolved::object::ResolvedObject,
-	},
+use reifydb_core::interface::{
+	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
+	resolved::object::ResolvedObject,
 };
 use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_syntax::{
 	ast::parse_str,
 	bump::Sources,

@@ -3,17 +3,15 @@
 
 use std::{collections::HashMap, slice};
 
-use reifydb_core::{
-	expression::{
-		AliasExpression, Expression,
-		binary::{AndExpression, EqExpression, InExpression, NotEqExpression, OrExpression, XorExpression},
-		compound::{ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
-		constant::ConstantExpression,
-		reference::ColumnExpression,
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
-};
 use reifydb_rql_evaluate::tree::Layout;
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	binary::{AndExpression, EqExpression, InExpression, NotEqExpression, OrExpression, XorExpression},
+	compound::{ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, dictionary::DictionaryId},

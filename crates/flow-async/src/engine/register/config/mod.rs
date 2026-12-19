@@ -3,9 +3,9 @@
 
 use std::{collections::HashMap, sync::LazyLock};
 
-use reifydb_core::expression::Expression;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::row::eval_constant};
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

@@ -7,19 +7,15 @@ use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::{join_key_type_mismatch, lookup_key_type_mismatch, lookup_right_unsupported},
-	expression::{Expression, reference::ColumnExpression},
 	flow::operator::LookupObject,
-	interface::{
-		catalog::{
-			column::Column,
-			config::{ConfigKey, GetConfig},
-			flow::{FlowId, OperatorId},
-			object::ObjectId,
-			partition::PartitionColumn,
-			storage::StorageId,
-			view::{View, ViewKind},
-		},
-		identifier::{ColumnIdentifier, ColumnObject},
+	interface::catalog::{
+		column::Column,
+		config::{ConfigKey, GetConfig},
+		flow::{FlowId, OperatorId},
+		object::ObjectId,
+		partition::PartitionColumn,
+		storage::StorageId,
+		view::{View, ViewKind},
 	},
 	operator_with::{Emit, JoinWith, LookupWith},
 	row::row_shape_from_columns,
@@ -28,6 +24,11 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
+};
+use reifydb_rql_expression::{
+	Expression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};

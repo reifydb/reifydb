@@ -8,18 +8,18 @@ use reifydb_core::{
 		catalog::{enum_value_expected, sumtype_variant_not_found},
 		query::duplicate_field,
 	},
-	expression::{
-		AliasExpression, Expression,
-		constant::{CastExpression, ConstantExpression, TypeExpression},
-		name::display_label,
-		reference::IdentExpression,
-	},
 	interface::{
 		catalog::sumtype::{Field, SumType, Variant},
 		resolved::object::ResolvedObject,
 	},
 };
 use reifydb_rql_compiler::expression::variant::{check_enum, declared_sumtype_id};
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	constant::{CastExpression, ConstantExpression, TypeExpression},
+	name::display_label,
+	reference::IdentExpression,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

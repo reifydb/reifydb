@@ -5,11 +5,6 @@ use std::collections::HashMap;
 
 use reifydb_core::{
 	error::diagnostic::catalog::{enum_field_missing, enum_field_of_other_variant},
-	expression::{
-		AliasExpression, Expression,
-		constant::ConstantExpression,
-		reference::{FieldAccessExpression, ParameterExpression},
-	},
 	interface::{
 		catalog::sumtype::{SumType, Variant},
 		resolved::object::ResolvedObject,
@@ -17,6 +12,11 @@ use reifydb_core::{
 };
 use reifydb_rql_compiler::expression::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	constant::ConstantExpression,
+	reference::{FieldAccessExpression, ParameterExpression},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

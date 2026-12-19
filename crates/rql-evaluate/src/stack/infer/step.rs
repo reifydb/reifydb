@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_core::expression::{
+use reifydb_rql_compiler::instruction::Instruction;
+use reifydb_rql_expression::{
 	Expression,
 	binary::{BetweenExpression, InExpression},
 	compound::{PrefixOperator, TupleExpression},
 };
-use reifydb_rql_compiler::instruction::Instruction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

@@ -3,16 +3,14 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	expression::{
-		Expression,
-		binary::{EqExpression, GreaterThanExpression, SubExpression},
-		compound::{IfExpression, PrefixExpression, PrefixOperator},
-		constant::{AccessObjectExpression, ConstantExpression},
-		name::column_refs,
-		reference::ColumnExpression,
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+use reifydb_rql_expression::{
+	Expression,
+	binary::{EqExpression, GreaterThanExpression, SubExpression},
+	compound::{IfExpression, PrefixExpression, PrefixOperator},
+	constant::{AccessObjectExpression, ConstantExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	name::column_refs,
+	reference::ColumnExpression,
 };
 use reifydb_value::fragment::Fragment;
 

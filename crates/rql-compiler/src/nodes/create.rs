@@ -7,7 +7,6 @@ use reifydb_catalog::catalog::{
 };
 use reifydb_core::{
 	common::TimeSource,
-	expression::Expression,
 	interface::{
 		catalog::{
 			binding::{BindingFormat, BindingProtocol},
@@ -30,6 +29,7 @@ use reifydb_core::{
 	row::Ttl,
 	sort::SortDirection,
 };
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, duration::Duration, sumtype::SumTypeId, value_type::ValueType},

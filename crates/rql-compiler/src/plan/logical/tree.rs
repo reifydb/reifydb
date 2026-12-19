@@ -7,9 +7,9 @@ use bumpalo::Bump;
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::lookup_block_not_bare_from,
-	expression::Expression,
 	operator_with::{JoinWith, LookupWith},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::{
 	ast::identifier::{
 		MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,

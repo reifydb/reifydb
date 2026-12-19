@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::expression::Expression;
 use reifydb_rql_evaluate::{
 	expression::udf_extract::ExtractedUdf,
 	tree::row::{RowExpr, overlay_row},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

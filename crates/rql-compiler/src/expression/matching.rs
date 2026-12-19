@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use ast::ast::{control::LetValue, expression::AstMatchArm};
-use reifydb_core::expression::{
+use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression},
 	compound::{ElseIfExpression, IfExpression},

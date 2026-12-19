@@ -3,13 +3,11 @@
 
 use std::{collections::HashSet, slice::from_ref};
 
-use reifydb_core::{
-	expression::{
-		Expression,
-		binary::{ContainsExpression, InExpression},
-		reference::ParameterExpression,
-	},
-	internal_error,
+use reifydb_core::internal_error;
+use reifydb_rql_expression::{
+	Expression,
+	binary::{ContainsExpression, InExpression},
+	reference::ParameterExpression,
 };
 use reifydb_value::{
 	error::{BinaryOp, ValueError},

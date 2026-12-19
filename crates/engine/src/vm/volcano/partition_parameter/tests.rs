@@ -7,12 +7,12 @@ use postcard::to_stdvec;
 use reifydb_catalog::catalog::{dictionary::DictionaryToCreate, namespace::NamespaceToCreate};
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
-	expression::reference::VariableExpression,
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryEntryKey,
 	partition::partition_of_exact_values,
 };
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_value::{fragment::Fragment, util::hash::xxh3_128};

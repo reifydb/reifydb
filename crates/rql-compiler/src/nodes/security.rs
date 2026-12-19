@@ -3,7 +3,7 @@
 
 use std::collections;
 
-use reifydb_core::expression::Expression;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{duration::Duration, identity::IdentityKind, value_type::ValueType},

@@ -18,6 +18,7 @@ testing = []
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-rql-expression = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-macro = { workspace = true }

@@ -4,7 +4,6 @@
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::{join_pick_column_not_found, natural_join_no_shared_column},
-	expression::{Expression, name::display_label},
 	flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId,
 	operator_with::JoinWith,
@@ -14,6 +13,7 @@ use reifydb_rql_compiler::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 

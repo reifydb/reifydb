@@ -4,10 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_core::{
-	expression::Expression,
 	interface::catalog::{column::Column, partition::PartitionColumn},
 	partition::PartitionError,
 };
+use reifydb_rql_expression::Expression;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use super::{

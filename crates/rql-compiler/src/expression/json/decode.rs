@@ -3,27 +3,24 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	expression::{
-		AliasExpression, Expression,
-		binary::{
-			AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression,
-			EqExpression, GreaterThanEqExpression, GreaterThanExpression, InExpression,
-			LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
-			RemExpression, SubExpression, XorExpression,
-		},
-		compound::{
-			ElseIfExpression, ExtendExpression, IfExpression, ListExpression, MapExpression,
-			PrefixExpression, PrefixOperator, RecordExpression, TupleExpression,
-		},
-		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
-		reference::{
-			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
-			VariableExpression,
-		},
+use reifydb_core::internal;
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression, EqExpression,
+		GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression,
+		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
-	internal,
+	compound::{
+		ElseIfExpression, ExtendExpression, IfExpression, ListExpression, MapExpression, PrefixExpression,
+		PrefixOperator, RecordExpression, TupleExpression,
+	},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{
+		CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
+		VariableExpression,
+	},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

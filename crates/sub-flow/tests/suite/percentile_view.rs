@@ -11,7 +11,6 @@ use reifydb::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
-	expression::Expression,
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_flow::{
@@ -23,6 +22,7 @@ use reifydb_flow_async::operator::{
 	window::operator::{WindowConfig, WindowOperator},
 };
 use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::{assert::rows, engine::TestEngine};

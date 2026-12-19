@@ -3,11 +3,9 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use reifydb_core::{
-	expression::{AliasExpression, Expression, reference::IdentExpression},
-	interface::catalog::series::{SeriesKey, TimestampPrecision},
-};
+use reifydb_core::interface::catalog::series::{SeriesKey, TimestampPrecision};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_syntax::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 

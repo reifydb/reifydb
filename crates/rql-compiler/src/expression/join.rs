@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	error::diagnostic::query::unsupported_source_qualification,
-	expression::{
-		Expression,
-		binary::{
-			AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanEqExpression,
-			GreaterThanExpression, LessThanEqExpression, LessThanExpression, MulExpression,
-			NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
-		},
-		compound::{PrefixExpression, PrefixOperator, TupleExpression},
-		constant::AccessObjectExpression,
+use reifydb_core::error::diagnostic::query::unsupported_source_qualification;
+use reifydb_rql_expression::{
+	Expression,
+	binary::{
+		AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanEqExpression,
+		GreaterThanExpression, LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression,
+		OrExpression, RemExpression, SubExpression, XorExpression,
 	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	compound::{PrefixExpression, PrefixOperator, TupleExpression},
+	constant::AccessObjectExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_rql_syntax::{
 	ast::ast::{

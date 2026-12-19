@@ -15,6 +15,7 @@ members = [
     "crates/core",
     "crates/engine",
     "crates/rql-evaluate",
+    "crates/rql-expression",
     "crates/export",
     "crates/extension",
     "crates/filter",
@@ -110,6 +111,7 @@ default-members = [
     "crates/core",
     "crates/engine",
     "crates/rql-evaluate",
+    "crates/rql-expression",
     "crates/export",
     "crates/extension",
     "crates/filter",
@@ -274,6 +276,7 @@ reifydb-profiler = { version = "0.10.6", path = "crates/profiler" }
 reifydb-runtime = { version = "0.10.6", path = "crates/runtime" }
 reifydb-sdk = { version = "0.10.6", path = "crates/sdk" }
 reifydb-rql-compiler = { version = "0.10.6", path = "crates/rql-compiler" }
+reifydb-rql-expression = { version = "0.10.6", path = "crates/rql-expression" }
 reifydb-rql-syntax = { version = "0.10.6", path = "crates/rql-syntax" }
 reifydb-rql-graphql = { version = "0.10.6", path = "crates/rql-graphql" }
 reifydb-sqlite = { version = "0.10.6", path = "crates/sqlite" }

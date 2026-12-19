@@ -8,7 +8,6 @@ use reifydb_core::{
 	error::diagnostic::flow::aggregate::{
 		flow_digest_accuracy_given_for_digest, flow_digest_accuracy_required, flow_digest_input_rejected,
 	},
-	expression::Expression,
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	metrics::heap::HeapSize,
@@ -20,6 +19,7 @@ use reifydb_flow::{
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

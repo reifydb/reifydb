@@ -6,11 +6,11 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
-	expression::Expression,
 	interface::catalog::{namespace::Namespace, series::Series},
 	internal_error,
 };
 use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{error::EngineError, vm::instruction::dml::coerce::series_key};

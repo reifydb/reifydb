@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 
 use reifydb_core::{
-	expression::Expression,
 	interface::{
 		catalog::series::{Series, SeriesKey},
 		evaluate::TargetColumn,
@@ -20,6 +19,7 @@ use reifydb_rql_compiler::{
 	query::QueryPlan,
 };
 use reifydb_rql_evaluate::expression::eval::loses_scale;
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

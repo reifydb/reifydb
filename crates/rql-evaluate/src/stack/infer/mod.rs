@@ -4,11 +4,12 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{expression::Expression, internal_error};
+use reifydb_core::internal_error;
 use reifydb_rql_compiler::{
 	instruction::{CompiledClosure, Instruction},
 	nodes::{FunctionParameter, ScalarNode},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

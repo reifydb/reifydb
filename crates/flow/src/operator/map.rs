@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	expression::{Expression, name::display_label},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -14,6 +13,7 @@ use reifydb_core::{
 };
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

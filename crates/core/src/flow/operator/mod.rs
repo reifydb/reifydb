@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_expression::Expression;
 use serde::{Deserialize, Serialize};
 
 use crate::{
 	common::{JoinType, TimeDomain},
-	expression::Expression,
 	interface::catalog::{
 		flow::OperatorId,
 		id::{

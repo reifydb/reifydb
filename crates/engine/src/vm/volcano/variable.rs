@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::expression::reference::VariableExpression;
 use reifydb_rql_evaluate::{error::EvaluateError, stack::Variable, tree::row::overlay_row};
+use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},

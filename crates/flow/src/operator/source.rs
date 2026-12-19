@@ -9,10 +9,6 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
-	expression::{
-		AliasExpression, Expression,
-		reference::{ColumnExpression, IdentExpression},
-	},
 	interface::{
 		catalog::{
 			column::{Column, columns_layout, source_layout, source_system_columns},
@@ -22,13 +18,17 @@ use reifydb_core::{
 			sumtype::SumType,
 		},
 		change::{Change, Diff, Diffs},
-		identifier::ColumnIdentifier,
 	},
 	internal_error,
 	partition::layout::DecodeIds,
 	value::rows::resolved_values,
 };
 use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	identifier::ColumnIdentifier,
+	reference::{ColumnExpression, IdentExpression},
+};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

@@ -7,18 +7,16 @@ mod differential;
 mod membership;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	expression::{Expression, binary::InExpression},
-	interface::{
-		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
-		evaluate::TargetColumn,
-	},
+use reifydb_core::interface::{
+	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
+	evaluate::TargetColumn,
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_evaluate::{
 	stack::Variable,
 	tree::{Layout, Tree, row::overlay_row},
 };
+use reifydb_rql_expression::{Expression, binary::InExpression};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,

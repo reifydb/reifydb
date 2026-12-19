@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::constant::ConstantExpression;
+use reifydb_rql_expression::constant::ConstantExpression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

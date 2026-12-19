@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::expression::Expression;
+use crate::Expression;
 
 impl Expression {
 	pub fn visit<'a, F>(&'a self, mut visitor: F)

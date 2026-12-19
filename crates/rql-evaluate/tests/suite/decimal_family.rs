@@ -3,8 +3,8 @@
 
 use std::str::FromStr;
 
-use reifydb_core::expression::{Expression, compound::PrefixOperator, constant::ConstantExpression};
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
+use reifydb_rql_expression::{Expression, compound::PrefixOperator, constant::ConstantExpression};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

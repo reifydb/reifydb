@@ -2,23 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{
-		Expression,
-		binary::{
-			AndExpression, EqExpression, GreaterThanEqExpression, GreaterThanExpression,
-			LessThanEqExpression, LessThanExpression, OrExpression,
-		},
-		constant::ConstantExpression,
-		reference::{ColumnExpression, ParameterExpression, VariableExpression},
-	},
-	interface::{
-		catalog::{
-			column::{Column, ColumnIndex},
-			id::column::ColumnId,
-		},
-		identifier::{ColumnIdentifier, ColumnObject},
+	interface::catalog::{
+		column::{Column, ColumnIndex},
+		id::column::ColumnId,
 	},
 	value::stats::BoundOp,
+};
+use reifydb_rql_expression::{
+	Expression,
+	binary::{
+		AndExpression, EqExpression, GreaterThanEqExpression, GreaterThanExpression, LessThanEqExpression,
+		LessThanExpression, OrExpression,
+	},
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::{
 	fragment::Fragment,

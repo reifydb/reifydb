@@ -7,26 +7,6 @@ use reifydb_codec::{
 	frame::cell_text,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
-	expression::{
-		AliasExpression, Expression,
-		binary::{
-			AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression,
-			EqExpression, GreaterThanEqExpression, GreaterThanExpression, InExpression,
-			LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
-			RemExpression, SubExpression, XorExpression,
-		},
-		compound::{
-			ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression,
-			PrefixExpression, PrefixOperator, TupleExpression,
-		},
-		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
-		reference::{
-			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, VariableExpression,
-		},
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
-};
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::instruction::CompiledClosure;
@@ -34,6 +14,21 @@ use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, SymbolTable, Variable},
 	tree::row::RowExpr,
+};
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression, EqExpression,
+		GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression,
+		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
+	},
+	compound::{
+		ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression, PrefixExpression,
+		PrefixOperator, TupleExpression,
+	},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, VariableExpression},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
 use reifydb_value::{

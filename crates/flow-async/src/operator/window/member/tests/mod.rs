@@ -6,14 +6,9 @@ use std::{fmt::Write, ops::Bound, sync::Arc};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
-	expression::{
-		Expression,
-		reference::{CallExpression, ColumnExpression, IdentExpression},
-	},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
-		identifier::{ColumnIdentifier, ColumnObject},
 	},
 	key::{
 		any::TaggedKey,
@@ -31,6 +26,11 @@ use reifydb_core::{
 use reifydb_flow::context::FlowContext;
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{
+	Expression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
+};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, normalized_columns, rows_of};

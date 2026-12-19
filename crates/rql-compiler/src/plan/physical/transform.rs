@@ -3,7 +3,6 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	expression::variables::extract_variable_names,
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
@@ -17,6 +16,7 @@ use reifydb_core::{
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
 };
+use reifydb_rql_expression::variables::extract_variable_names;
 use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

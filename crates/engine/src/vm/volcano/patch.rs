@@ -7,11 +7,8 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
-	expression::{Expression, name::display_label},
-	interface::resolved::object::ResolvedObject,
-	internal_error,
-};
+use reifydb_core::{interface::resolved::object::ResolvedObject, internal_error};
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

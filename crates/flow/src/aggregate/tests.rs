@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		AliasExpression,
-		binary::{AddExpression, SubExpression},
-		compound::{PrefixExpression, PrefixOperator},
-		reference::{CallExpression, ColumnExpression, IdentExpression},
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+use reifydb_rql_expression::{
+	AliasExpression,
+	binary::{AddExpression, SubExpression},
+	compound::{PrefixExpression, PrefixOperator},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
 };
 
 use super::*;

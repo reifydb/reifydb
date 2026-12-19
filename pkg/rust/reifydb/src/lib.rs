@@ -95,6 +95,7 @@ pub use reifydb_routine::{function, procedure};
 pub mod rql {
 	pub use reifydb_rql_compiler as compiler;
 	pub use reifydb_rql_evaluate as evaluate;
+	pub use reifydb_rql_expression as expression;
 	pub use reifydb_rql_graphql as graphql;
 	pub use reifydb_rql_syntax as syntax;
 }

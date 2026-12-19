@@ -9,7 +9,6 @@ use std::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
-	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, evaluate::TargetColumn, resolved::object::ResolvedObject},
 	internal_error,
 	value::{
@@ -19,6 +18,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
+use reifydb_rql_expression::AliasExpression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

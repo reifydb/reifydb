@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::{Expression, binary::BetweenExpression, compound::IfExpression};
+use reifydb_rql_expression::{Expression, binary::BetweenExpression, compound::IfExpression};
 use reifydb_value::fragment::Fragment;
 
 pub(crate) fn splice_columns(expr: &Expression, spliced: &[(String, Expression)]) -> Expression {

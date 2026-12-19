@@ -3,14 +3,14 @@
 
 use std::mem;
 
-use reifydb_core::expression::{
+use reifydb_rql_compiler::instruction::Instruction;
+use reifydb_rql_evaluate::stack::strip_dollar_prefix;
+use reifydb_rql_expression::{
 	Expression,
 	binary::{BetweenExpression, InExpression},
 	compound::{PrefixExpression, PrefixOperator, TupleExpression},
 	constant::{CastExpression, TypeExpression},
 };
-use reifydb_rql_compiler::instruction::Instruction;
-use reifydb_rql_evaluate::stack::strip_dollar_prefix;
 use reifydb_value::{fragment::Fragment, value::value_type::type_spec::TypeSpec};
 
 use crate::vm::volcano::udf_inline::{

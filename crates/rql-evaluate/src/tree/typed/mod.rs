@@ -7,7 +7,8 @@ mod native;
 use std::cmp::Ordering;
 
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::{expression::compound::PrefixOperator, internal_error};
+use reifydb_core::internal_error;
+use reifydb_rql_expression::compound::PrefixOperator;
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
 	value::{

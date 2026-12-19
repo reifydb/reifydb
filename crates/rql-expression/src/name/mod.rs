@@ -4,13 +4,11 @@
 use reifydb_value::fragment::Fragment;
 
 use crate::{
-	expression::{
-		Expression,
-		compound::PrefixOperator,
-		constant::{AccessObjectExpression, ConstantExpression},
-		reference::ParameterExpression,
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	Expression,
+	compound::PrefixOperator,
+	constant::{AccessObjectExpression, ConstantExpression},
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ParameterExpression,
 };
 
 pub fn canonical_name(expr: &Expression) -> Fragment {

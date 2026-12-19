@@ -12,7 +12,6 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	error::CoreError,
-	expression::{Expression, reference::CallExpression},
 	internal_error,
 	metrics::heap::HeapSize,
 	value::{
@@ -22,6 +21,7 @@ use reifydb_core::{
 };
 use reifydb_routine_abi::{Function, LiteralArgument};
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
+use reifydb_rql_expression::{Expression, reference::CallExpression};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

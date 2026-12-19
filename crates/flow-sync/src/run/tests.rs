@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use reifydb_codec::row::{shape::RowFamily, view::Row};
 use reifydb_core::{
 	common::{TimeDomain, TimeSource},
-	expression::Expression,
 	flow::{
 		dag::{FlowBuilder, FlowDag},
 		operator::{FlowNode, OperatorDef},
@@ -31,6 +30,7 @@ use reifydb_core::{
 use reifydb_flow::operator::sink::view::row_key;
 use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
 use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},

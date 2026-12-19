@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		binary::{
-			AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanExpression,
-			MulExpression, OrExpression,
-		},
-		compound::{ElseIfExpression, IfExpression, PrefixExpression, PrefixOperator},
-		constant::ConstantExpression,
-		reference::{CallExpression, ColumnExpression, IdentExpression},
+use reifydb_rql_expression::{
+	binary::{
+		AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanExpression, MulExpression,
+		OrExpression,
 	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
+	compound::{ElseIfExpression, IfExpression, PrefixExpression, PrefixOperator},
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
 };
 use reifydb_value::fragment::Fragment;
 

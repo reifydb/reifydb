@@ -3,12 +3,10 @@
 
 use bumpalo::collections::Vec as BumpVec;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	common::JoinType,
-	expression::{
-		Expression,
-		binary::{AndExpression, EqExpression, OrExpression},
-	},
+use reifydb_core::common::JoinType;
+use reifydb_rql_expression::{
+	Expression,
+	binary::{AndExpression, EqExpression, OrExpression},
 };
 use reifydb_rql_syntax::{
 	ast::{

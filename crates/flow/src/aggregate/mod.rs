@@ -6,16 +6,14 @@ use std::{
 	iter::once,
 };
 
-use reifydb_core::{
-	expression::{
-		Expression,
-		compound::{PrefixExpression, PrefixOperator},
-		constant::ConstantExpression,
-		reference::{CallExpression, ColumnExpression, IdentExpression},
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
-};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{
+	Expression,
+	compound::{PrefixExpression, PrefixOperator},
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::digest::{

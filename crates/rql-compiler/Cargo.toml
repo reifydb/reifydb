@@ -19,6 +19,7 @@ reifydb-build = { workspace = true }
 [dependencies]
 bumpalo = { workspace = true }
 reifydb-core = {workspace = true}
+reifydb-rql-expression = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-routine-abi = { workspace = true }

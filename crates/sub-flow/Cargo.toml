@@ -49,6 +49,7 @@ reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
 reifydb-routine = { workspace = true }
+reifydb-rql-expression = { workspace = true }
 reifydb-testing-sdk = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }

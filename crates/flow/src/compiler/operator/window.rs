@@ -3,12 +3,12 @@
 
 use reifydb_core::{
 	common::WindowKind,
-	expression::Expression,
 	flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId,
 	operator_with::{WindowWith, Windows},
 };
 use reifydb_rql_compiler::{nodes::WindowNode, query::QueryPlan};
+use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

@@ -2,16 +2,19 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{Expression, reference::ColumnExpression},
 	flow::operator::OperatorDef,
 	interface::{
 		catalog::flow::OperatorId,
-		identifier::{ColumnIdentifier, ColumnObject},
 		resolved::{column::ResolvedColumn, object::ResolvedObject},
 	},
 	operator_with::DistinctWith,
 };
 use reifydb_rql_compiler::{nodes::DistinctNode, query::QueryPlan};
+use reifydb_rql_expression::{
+	Expression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::ColumnExpression,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

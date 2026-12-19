@@ -5,12 +5,15 @@ use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
-	expression::{Expression, constant::AccessObjectExpression},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
 	row::JoinPick,
 	sort::{SortDirection, SortKey},
 };
 use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression::{
+	Expression,
+	constant::AccessObjectExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

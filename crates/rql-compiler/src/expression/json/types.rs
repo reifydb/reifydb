@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{expression::constant::TypeExpression, internal};
+use reifydb_core::internal;
+use reifydb_rql_expression::constant::TypeExpression;
 use reifydb_value::{
 	error::ValueError,
 	value::{

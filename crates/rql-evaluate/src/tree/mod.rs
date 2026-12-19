@@ -12,12 +12,13 @@ use std::{collections::HashSet, sync::Arc};
 use ethnum::I256;
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
 use reifydb_core::{
-	error::diagnostic::query::column_not_found,
-	expression::{Expression, compound::PrefixOperator, constant::AccessObjectExpression},
-	interface::{evaluate::TargetColumn, identifier::ColumnObject},
+	error::diagnostic::query::column_not_found, interface::evaluate::TargetColumn,
 	value::arith::context::ArithContext,
 };
 use reifydb_routine_abi::{Function, Prepared};
+use reifydb_rql_expression::{
+	Expression, compound::PrefixOperator, constant::AccessObjectExpression, identifier::ColumnObject,
+};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error,

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use bumpalo::collections::Vec as BumpVec;
-use reifydb_core::expression::Expression;
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::{
 	ast::identifier::{
 		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,

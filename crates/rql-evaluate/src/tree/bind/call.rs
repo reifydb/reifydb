@@ -4,13 +4,13 @@
 use std::str::FromStr;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::expression::{
+use reifydb_routine_abi::context::FunctionContext;
+use reifydb_rql_expression::{
 	Expression,
 	compound::IsVariantExpression,
 	name::display_label,
 	reference::{CallExpression, FieldAccessExpression},
 };
-use reifydb_routine_abi::context::FunctionContext;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

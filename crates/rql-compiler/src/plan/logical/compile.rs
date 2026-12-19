@@ -5,10 +5,8 @@ use std::cell::Cell;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	expression::{AliasExpression, Expression, reference::IdentExpression},
-	interface::catalog::namespace::Namespace,
-};
+use reifydb_core::interface::catalog::namespace::Namespace;
+use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		Ast, AstStatement,

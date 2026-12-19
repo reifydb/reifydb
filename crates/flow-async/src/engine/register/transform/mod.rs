@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
-	expression::Expression,
 	flow::dag::FlowDag,
 	interface::catalog::flow::{FlowId, OperatorId},
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
@@ -18,6 +17,7 @@ use reifydb_flow::{
 		sort::SortOperator, source::expand_enum_groups,
 	},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{config::ExtensionParams, error::ValueError};
 

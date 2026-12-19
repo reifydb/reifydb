@@ -32,7 +32,6 @@ use bumpalo::Bump;
 use reifydb_catalog::catalog::{Catalog, table::TableColumnToCreate, view::ViewColumnToCreate};
 use reifydb_core::{
 	common::JoinType,
-	expression::Expression,
 	interface::{
 		catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
 		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject},
@@ -41,6 +40,7 @@ use reifydb_core::{
 	row::Ttl,
 	sort::SortKey,
 };
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};

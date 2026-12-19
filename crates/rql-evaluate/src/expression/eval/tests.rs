@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::expression::{
+use reifydb_rql_expression::{
 	Expression,
 	compound::{PrefixExpression, PrefixOperator},
 	constant::{CastExpression, ConstantExpression, TypeExpression},

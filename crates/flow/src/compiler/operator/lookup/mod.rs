@@ -4,15 +4,12 @@
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::{lookup_right_unsupported, lookup_using_not_partition},
-	expression::Expression,
 	flow::operator::{LookupObject, OperatorDef},
-	interface::{
-		catalog::{flow::OperatorId, partition::PartitionColumn, view::View},
-		identifier::ColumnObject,
-	},
+	interface::catalog::{flow::OperatorId, partition::PartitionColumn, view::View},
 	operator_with::{Emit, LookupWith},
 };
 use reifydb_rql_compiler::{nodes::LookupNode, query::QueryPlan};
+use reifydb_rql_expression::{Expression, identifier::ColumnObject};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{expression::Expression, operator_with::WindowWith};
+use reifydb_core::operator_with::WindowWith;
+use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::ast::ast::{Ast, query::AstWindow};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

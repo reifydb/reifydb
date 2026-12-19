@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::{
-		Expression,
-		constant::ConstantExpression,
-		reference::{CallExpression, ColumnExpression, IdentExpression},
-	},
-	interface::identifier::{ColumnIdentifier, ColumnObject},
-};
 use reifydb_routine_abi::{LiteralArgument, LiteralKind, literal_arguments::LiteralArguments};
+use reifydb_rql_expression::{
+	Expression,
+	constant::ConstantExpression,
+	identifier::{ColumnIdentifier, ColumnObject},
+	reference::{CallExpression, ColumnExpression, IdentExpression},
+};
 use reifydb_value::fragment::Fragment;
 
 use super::parse::literal_arguments;

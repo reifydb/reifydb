@@ -8,12 +8,10 @@ use reifydb_codec::row::{
 	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
-	error::diagnostic::query::extend_duplicate_column,
-	expression::{Expression, name::display_label},
-	interface::resolved::object::ResolvedObject,
-	internal_error,
+	error::diagnostic::query::extend_duplicate_column, interface::resolved::object::ResolvedObject, internal_error,
 };
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::field::FieldType};
 use tracing::instrument;

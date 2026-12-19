@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_core::expression::{
+use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	compound::{IfExpression, PrefixExpression, PrefixOperator},
 	constant::ConstantExpression,

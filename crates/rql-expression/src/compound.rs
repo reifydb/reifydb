@@ -9,7 +9,7 @@ use std::{
 use reifydb_value::fragment::Fragment;
 use serde::{Deserialize, Serialize};
 
-use crate::expression::Expression;
+use crate::Expression;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IfExpression {
