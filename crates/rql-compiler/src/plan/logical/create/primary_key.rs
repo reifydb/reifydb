@@ -5,7 +5,7 @@ use reifydb_rql_syntax::ast::ast::column::AstCreatePrimaryKey;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, CreatePrimaryKeyNode, LogicalPlan, create::node::PrimaryKeyColumn};
+use crate::plan::logical::{Compiler, CreatePrimaryKeyNode, LogicalPlan, create::node::PrimaryKeyColumn, syntax};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_primary_key(
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 			.into_iter()
 			.map(|col| PrimaryKeyColumn {
 				column: col.column.name,
-				order: col.order,
+				order: col.order.map(syntax::sort_direction),
 			})
 			.collect();
 

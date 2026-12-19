@@ -123,21 +123,6 @@ pub fn empty_map(fragment: Fragment) -> Diagnostic {
 	}
 }
 
-pub fn duplicate_field(fragment: Fragment, name: &str) -> Diagnostic {
-	Diagnostic {
-		code: "QUERY_009".to_string(),
-		rql: None,
-		message: format!("field '{}' is given more than once", name),
-		fragment,
-		label: Some("a row, constructor, MAP or UPDATE may give each field only once".to_string()),
-		help: Some("remove one of the values for this field".to_string()),
-		column: None,
-		notes: vec![],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
 pub fn as_clause_not_query(fragment: Fragment, kind: &str) -> Diagnostic {
 	Diagnostic {
 		code: "QUERY_005".to_string(),

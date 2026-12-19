@@ -6,9 +6,7 @@ use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	compiler::{
-		InstructionCompiler, instruction::compile_view_storage_kind, materialize::materialize_as_clause_plan,
-	},
+	compiler::{InstructionCompiler, materialize::materialize_as_clause_plan},
 	plan::physical,
 };
 
@@ -23,7 +21,7 @@ impl InstructionCompiler {
 			if_not_exists: node.if_not_exists,
 			columns: node.columns,
 			as_clause: Box::new(materialize_as_clause_plan(BumpBox::into_inner(node.as_clause))?),
-			storage_kind: compile_view_storage_kind(node.storage_kind),
+			storage_kind: node.storage_kind,
 			ttl: node.ttl,
 			persistent: node.persistent,
 			ttl_eviction: node.ttl_eviction,
@@ -53,7 +51,7 @@ impl InstructionCompiler {
 				namespace: node.namespace,
 				group: node.group,
 				columns: node.columns,
-				storage_kind: compile_view_storage_kind(node.storage_kind),
+				storage_kind: node.storage_kind,
 				members,
 			},
 		));
@@ -89,7 +87,7 @@ impl InstructionCompiler {
 			if_not_exists: node.if_not_exists,
 			columns: node.columns,
 			as_clause: Box::new(materialize_as_clause_plan(BumpBox::into_inner(node.as_clause))?),
-			storage_kind: compile_view_storage_kind(node.storage_kind),
+			storage_kind: node.storage_kind,
 			ttl: node.ttl,
 			persistent: node.persistent,
 		}));

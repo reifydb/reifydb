@@ -9,7 +9,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	expression::ExpressionCompiler,
-	plan::logical::{Compiler, CreateIndexNode, LogicalPlan, create::node::IndexColumn},
+	plan::logical::{Compiler, CreateIndexNode, LogicalPlan, create::node::IndexColumn, syntax},
 };
 
 impl<'bump> Compiler<'bump> {
@@ -22,7 +22,7 @@ impl<'bump> Compiler<'bump> {
 			.into_iter()
 			.map(|col: AstIndexColumn| IndexColumn {
 				column: col.column.name,
-				order: col.order,
+				order: col.order.map(syntax::sort_direction),
 			})
 			.collect();
 
@@ -39,7 +39,7 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		Ok(LogicalPlan::CreateIndex(CreateIndexNode {
-			index_type: ast.index_type,
+			index_type: syntax::index_type(ast.index_type),
 			index: ast.index,
 			columns,
 			filter,

@@ -43,7 +43,6 @@ pub fn parse_expression(rql: &str) -> Result<Vec<Expression>, ValueError> {
 
 use std::sync::Arc;
 
-use reifydb_core::error::diagnostic::query::duplicate_field;
 use reifydb_rql_expression::{
 	Expression,
 	binary::BetweenExpression,
@@ -56,7 +55,12 @@ use reifydb_rql_expression::{
 	reference::{CallExpression, ColumnExpression, IdentExpression, VariableExpression},
 };
 use reifydb_rql_syntax::diagnostic::AstError;
-use reifydb_value::{err, error::ValueError, fragment::Fragment, value::row_number::ROW_NUMBER_COLUMN_NAME};
+use reifydb_value::{
+	err,
+	error::{ValueError, diagnostic::query::duplicate_field},
+	fragment::Fragment,
+	value::row_number::ROW_NUMBER_COLUMN_NAME,
+};
 
 pub struct ExpressionCompiler {}
 

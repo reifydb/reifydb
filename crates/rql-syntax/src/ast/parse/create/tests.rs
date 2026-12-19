@@ -1762,11 +1762,12 @@ fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 	}
 }
 
-use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
+use crate::ast::ast::{
+	create_object::AstEvictionVisibility,
+	create_view::{AstTimestampPrecision, AstViewStorageKind},
+};
 
-use crate::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
-
-fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<EvictionVisibility>])) {
+fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<AstEvictionVisibility>])) {
 	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
@@ -1849,7 +1850,10 @@ fn a_ttl_eviction_reaches_only_members_with_a_ttl() {
 		"create deferred windowed view group ns::g {{ a: int32 }} with {{ eviction: {{ ttl: visible }}, members: [ {{ view: ns::g1, duration: 1s, row: {{ ttl: 1m }} }}, {{ view: ns::g2, duration: 2s, row: {{ persistent: true }} }}, {{ view: ns::g3, duration: 3s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |_, evictions| {
-		assert_eq!(evictions, &[Some(EvictionVisibility::Visible), Some(EvictionVisibility::Silent), None]);
+		assert_eq!(
+			evictions,
+			&[Some(AstEvictionVisibility::Visible), Some(AstEvictionVisibility::Silent), None]
+		);
 	});
 }
 

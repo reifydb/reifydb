@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::IndexType, sort::SortDirection};
 use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
 		ast::{
-			column::{AstCreateIndex, AstIndexColumn},
+			column::{AstCreateIndex, AstIndexColumn, AstIndexType, AstSortDirection},
 			create::AstCreate,
 		},
 		identifier::MaybeQualifiedIndexIdentifier,
@@ -70,13 +69,13 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	fn parse_index_type(&mut self) -> Result<IndexType, ValueError> {
+	fn parse_index_type(&mut self) -> Result<AstIndexType, ValueError> {
 		if self.consume_if(TokenKind::Keyword(Keyword::Unique))?.is_some() {
 			self.consume_keyword(Keyword::Index)?;
-			Ok(IndexType::Unique)
+			Ok(AstIndexType::Unique)
 		} else {
 			self.consume_keyword(Keyword::Index)?;
-			Ok(IndexType::Index)
+			Ok(AstIndexType::Index)
 		}
 	}
 
@@ -96,9 +95,9 @@ impl<'bump> Parser<'bump> {
 
 			let order = if self.consume_if(TokenKind::Operator(Operator::Colon))?.is_some() {
 				if self.consume_if(TokenKind::Keyword(Keyword::Asc))?.is_some() {
-					Some(SortDirection::Asc)
+					Some(AstSortDirection::Asc)
 				} else if self.consume_if(TokenKind::Keyword(Keyword::Desc))?.is_some() {
-					Some(SortDirection::Desc)
+					Some(AstSortDirection::Desc)
 				} else {
 					None
 				}

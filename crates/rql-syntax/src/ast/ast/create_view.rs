@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::queue::{QueueDispatch, QueueDone, QueueRetry};
-
 use crate::{
 	ast::{
 		ast::{
@@ -40,9 +38,6 @@ pub enum AstViewStorageKind {
 	},
 	Queue {
 		partition_by: Vec<AstPartitionColumn>,
-		dispatch: QueueDispatch,
-		done: QueueDone,
-		retry: QueueRetry,
 	},
 }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::JoinType;
 use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use crate::{
@@ -13,7 +12,7 @@ use crate::{
 				AstEnvironment, AstIdentity, AstRequire, AstRownum, AstSystemColumn, AstVariable,
 				AstWildcard,
 			},
-			query::AstFrom,
+			query::{AstFrom, AstJoinType},
 		},
 		identifier::{
 			MaybeQualifiedFunctionIdentifier, MaybeQualifiedNamespaceIdentifier,
@@ -144,11 +143,11 @@ impl<'bump> Parser<'bump> {
 					}
 				}
 				Keyword::Inner if self.is_next_keyword(Keyword::Lookup) => {
-					let lookup = self.parse_lookup(JoinType::Inner)?;
+					let lookup = self.parse_lookup(AstJoinType::Inner)?;
 					Ok(Ast::Lookup(BumpBox::new_in(lookup, self.bump())))
 				}
 				Keyword::Left if self.is_next_keyword(Keyword::Lookup) => {
-					let lookup = self.parse_lookup(JoinType::Left)?;
+					let lookup = self.parse_lookup(AstJoinType::Left)?;
 					Ok(Ast::Lookup(BumpBox::new_in(lookup, self.bump())))
 				}
 				Keyword::Inner => {

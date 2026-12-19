@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::queue::{QueueDispatch, QueueDone, QueueRetry};
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -177,9 +176,6 @@ impl<'bump> Parser<'bump> {
 			as_clause,
 			storage_kind: AstViewStorageKind::Queue {
 				partition_by,
-				dispatch: QueueDispatch::default(),
-				done: QueueDone::default(),
-				retry: QueueRetry::default(),
 			},
 			settings: None,
 			queue: Some(AstQueueViewOptions {

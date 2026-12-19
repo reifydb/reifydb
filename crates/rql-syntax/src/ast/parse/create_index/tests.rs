@@ -4,10 +4,13 @@
 use std::sync::Arc;
 
 use bumpalo::Bump;
-use reifydb_core::{common::IndexType, sort::SortDirection};
 
 use crate::ast::{
-	ast::{Ast, column::AstCreateIndex, create::AstCreate},
+	ast::{
+		Ast,
+		column::{AstCreateIndex, AstIndexType, AstSortDirection},
+		create::AstCreate,
+	},
 	parse::Parser,
 	tokenize,
 };
@@ -36,7 +39,7 @@ fn test_create_index() {
 			filters,
 			..
 		}) => {
-			assert_eq!(*index_type, IndexType::Index);
+			assert_eq!(*index_type, AstIndexType::Index);
 			assert_eq!(index.name.text(), "idx_email");
 			assert_eq!(index.namespace[0].text(), "test");
 			assert_eq!(index.table.text(), "users");
@@ -73,7 +76,7 @@ fn test_create_unique_index() {
 			filters,
 			..
 		}) => {
-			assert_eq!(*index_type, IndexType::Unique);
+			assert_eq!(*index_type, AstIndexType::Unique);
 			assert_eq!(index.name.text(), "idx_email");
 			assert_eq!(index.namespace[0].text(), "test");
 			assert_eq!(index.table.text(), "users");
@@ -140,9 +143,9 @@ fn test_create_index_with_ordering() {
 		}) => {
 			assert_eq!(columns.len(), 2);
 			assert_eq!(columns[0].column.name.text(), "created_at");
-			assert_eq!(columns[0].order, Some(SortDirection::Desc));
+			assert_eq!(columns[0].order, Some(AstSortDirection::Desc));
 			assert_eq!(columns[1].column.name.text(), "status");
-			assert_eq!(columns[1].order, Some(SortDirection::Asc));
+			assert_eq!(columns[1].order, Some(AstSortDirection::Asc));
 			assert_eq!(filters.len(), 0);
 		}
 		_ => unreachable!(),

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::value::{constraint::arg_count::ArgCount, dictionary::capacity::DictionaryCapacity};
 
-mod diagnostic;
+pub mod diagnostic;
 pub mod r#macro;
 pub mod render;
 pub mod util;

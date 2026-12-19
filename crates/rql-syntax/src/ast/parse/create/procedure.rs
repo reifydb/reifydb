@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::procedure::RunAs;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
 		ast::{
 			create::AstCreate,
-			create_object::{AstCreateProcedure, AstCreateTest, AstProcedureParam},
+			create_object::{AstCreateProcedure, AstCreateTest, AstProcedureParam, AstRunAs},
 		},
 		identifier::{MaybeQualifiedProcedureIdentifier, MaybeQualifiedTestIdentifier},
 		parse::{
@@ -233,13 +232,13 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	fn parse_procedure_with(&mut self) -> Result<RunAs, ValueError> {
+	fn parse_procedure_with(&mut self) -> Result<AstRunAs, ValueError> {
 		if self.consume_if(TokenKind::Keyword(Keyword::With))?.is_none() {
-			return Ok(RunAs::default());
+			return Ok(AstRunAs::default());
 		}
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut run_as: Option<RunAs> = None;
+		let mut run_as: Option<AstRunAs> = None;
 
 		loop {
 			self.skip_new_line()?;
@@ -262,8 +261,8 @@ impl<'bump> Parser<'bump> {
 					}
 					let value = self.consume_identifier()?;
 					run_as = Some(match value.fragment.text() {
-						"system" => RunAs::System,
-						"caller" => RunAs::Caller,
+						"system" => AstRunAs::System,
+						"caller" => AstRunAs::Caller,
 						_ => return Err(unexpected_option(&value, "`system` or `caller`")),
 					});
 				}

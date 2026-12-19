@@ -63,8 +63,10 @@ use std::{cmp::PartialOrd, sync::Arc};
 
 use bumpalo::Bump;
 use parse_depth::ParseDepth;
-use reifydb_core::error::diagnostic::query::duplicate_field;
-use reifydb_value::{error::ValueError, return_error};
+use reifydb_value::{
+	error::{ValueError, diagnostic::query::duplicate_field},
+	return_error,
+};
 
 use crate::{
 	ast::ast::{

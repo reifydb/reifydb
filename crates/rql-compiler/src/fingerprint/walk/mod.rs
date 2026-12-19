@@ -8,8 +8,12 @@ mod query;
 mod run_tests;
 mod write;
 
-use reifydb_core::common::JoinType;
-use reifydb_rql_syntax::ast::ast::{control::*, expression::*, query::*, *};
+use reifydb_rql_syntax::ast::ast::{
+	control::*,
+	expression::*,
+	query::{AstJoinType, *},
+	*,
+};
 
 use crate::fingerprint::walk::{
 	alter::fingerprint_alter,
@@ -242,8 +246,8 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 		Ast::Join(node) => fingerprint_join(buf, node),
 		Ast::Lookup(node) => {
 			buf.write_u8(match node.join_type {
-				JoinType::Inner => tag::LOOKUP_INNER,
-				JoinType::Left => tag::LOOKUP_LEFT,
+				AstJoinType::Inner => tag::LOOKUP_INNER,
+				AstJoinType::Left => tag::LOOKUP_LEFT,
 			});
 			buf.write_str(node.alias.text());
 			write_statement(buf, &node.subquery.statement);

@@ -6,6 +6,7 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
+use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::{
 	ast::ast::{
 		column::AstColumnToCreate,
@@ -25,12 +26,13 @@ use crate::{
 	plan::logical::{
 		Compiler, LogicalPlan,
 		create::{
-			check_view_partition,
+			catalog_partition_by, check_view_partition,
 			column::ColumnOwner,
 			node::CreateDeferredViewNode,
 			queue::{compile_dispatch, compile_done, compile_retry},
 		},
 		reserved::reject_reserved_column_name,
+		syntax,
 	},
 };
 
@@ -120,8 +122,8 @@ impl<'bump> Compiler<'bump> {
 					_ => unreachable!("queue options come only from a queue view"),
 				};
 				columns.push(change_column());
-				AstViewStorageKind::Queue {
-					partition_by,
+				CompiledViewStorageKind::Queue {
+					partition_by: catalog_partition_by(&partition_by),
 					dispatch: compile_dispatch(
 						&options.dispatch,
 						&queue_columns,
@@ -131,7 +133,7 @@ impl<'bump> Compiler<'bump> {
 					retry: compile_retry(options.retry.as_ref())?,
 				}
 			}
-			None => ast.storage_kind,
+			None => syntax::view_storage_kind(ast.storage_kind),
 		};
 
 		let view = ast.view;
@@ -146,7 +148,7 @@ impl<'bump> Compiler<'bump> {
 			Some(settings) => (
 				settings.ttl.map(Self::compile_ttl).transpose()?,
 				settings.persistent.is_none_or(|p| p.value),
-				settings.ttl_eviction,
+				syntax::eviction_visibility(settings.ttl_eviction),
 			),
 			None => (None, true, EvictionVisibility::Silent),
 		};

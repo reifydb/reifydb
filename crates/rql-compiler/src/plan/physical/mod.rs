@@ -49,12 +49,12 @@ use reifydb_rql_plan::{
 		RowRangeScanNode, SeriesBound, SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode,
 		ViewScanNode,
 		create::{
-			AlterSequenceNode, CreateDictionaryNode, CreateNamespaceNode, CreateQueueNode,
-			CreateRingBufferNode, CreateSumTypeNode, CreateTableNode,
+			AlterSequenceNode, CompiledViewStorageKind, CreateDictionaryNode, CreateNamespaceNode,
+			CreateQueueNode, CreateRingBufferNode, CreateSumTypeNode, CreateTableNode,
 		},
 	},
 };
-use reifydb_rql_syntax::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
+use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 use tracing::instrument;
@@ -210,7 +210,7 @@ pub struct CreateDeferredViewNode<'bump> {
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
@@ -221,7 +221,7 @@ pub struct CreateDeferredWindowedViewGroupNode<'bump> {
 	pub namespace: Namespace,
 	pub group: Fragment,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub members: Vec<create::windowed_view_group::WindowedViewGroupMember<'bump>>,
 }
 
@@ -232,7 +232,7 @@ pub struct CreateTransactionalViewNode<'bump> {
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 }

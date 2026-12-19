@@ -4,7 +4,7 @@
 use reifydb_rql_syntax::ast::ast::create_object::AstCreateProcedure;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode};
+use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode, syntax};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_procedure(
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 			on_event: None,
 			on_variant: None,
 			is_test: ast.is_test,
-			run_as: ast.run_as,
+			run_as: syntax::run_as(ast.run_as),
 		}))
 	}
 }

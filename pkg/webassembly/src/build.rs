@@ -38,7 +38,6 @@ use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::RqlCompilerVersion;
-use reifydb_rql_syntax::RqlSyntaxVersion;
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
 	context::{RuntimeContext, spawner::Spawner},
@@ -223,7 +222,16 @@ impl WasmDB {
 			TransactionVersion.version(),
 			AuthVersion.version(),
 			RqlCompilerVersion.version(),
-			RqlSyntaxVersion.version(),
+			SystemVersion::module(
+				reifydb_rql_syntax::NAME,
+				reifydb_rql_syntax::VERSION,
+				reifydb_rql_syntax::DESCRIPTION,
+			),
+			SystemVersion::module(
+				reifydb_rql_expression::NAME,
+				reifydb_rql_expression::VERSION,
+				reifydb_rql_expression::DESCRIPTION,
+			),
 			flow_subsystem.version(),
 			lifecycle_subsystem.version(),
 		];

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::IndexType, sort::SortDirection};
-
 use crate::{
 	ast::{
 		ast::{Ast, query::AstLiteral},
@@ -86,10 +84,24 @@ pub enum AstColumnProperty<'bump> {
 	Default(BumpBox<'bump, Ast<'bump>>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AstIndexType {
+	#[default]
+	Index,
+	Unique,
+	Primary,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AstSortDirection {
+	Asc,
+	Desc,
+}
+
 #[derive(Debug)]
 pub struct AstCreateIndex<'bump> {
 	pub token: Token<'bump>,
-	pub index_type: IndexType,
+	pub index_type: AstIndexType,
 	pub index: MaybeQualifiedIndexIdentifier<'bump>,
 	pub columns: Vec<AstIndexColumn<'bump>>,
 	pub filters: Vec<BumpBox<'bump, Ast<'bump>>>,
@@ -99,7 +111,7 @@ pub struct AstCreateIndex<'bump> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AstIndexColumn<'bump> {
 	pub column: MaybeQualifiedColumnIdentifier<'bump>,
-	pub order: Option<SortDirection>,
+	pub order: Option<AstSortDirection>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

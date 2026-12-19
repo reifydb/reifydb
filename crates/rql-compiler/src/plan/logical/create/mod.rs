@@ -62,6 +62,7 @@ use crate::plan::logical::{
 		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
 		CreateRoleNode,
 	},
+	syntax,
 };
 
 impl<'bump> Compiler<'bump> {
@@ -247,7 +248,7 @@ pub(crate) fn reject_unsupported_partition_columns<'a>(
 }
 
 pub(crate) fn catalog_partition_by(partition_by: &[AstPartitionColumn]) -> Vec<PartitionColumn> {
-	partition_by.iter().map(AstPartitionColumn::to_catalog).collect()
+	partition_by.iter().map(syntax::partition_column).collect()
 }
 
 pub(crate) fn reject_value_mode_on_queue(partition_by: &[AstPartitionColumn]) -> Result<(), ValueError> {

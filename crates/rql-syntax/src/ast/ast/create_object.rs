@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{partition::PartitionColumn, procedure::RunAs, ringbuffer::EvictionVisibility};
-
 use crate::{
 	ast::{
 		ast::{
@@ -49,11 +47,25 @@ pub struct AstPersistent<'bump> {
 	pub token: Token<'bump>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AstEvictionVisibility {
+	#[default]
+	Visible,
+	Silent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AstRunAs {
+	#[default]
+	Caller,
+	System,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct AstRowSettings<'bump> {
 	pub ttl: Option<AstTtl<'bump>>,
 	pub persistent: Option<AstPersistent<'bump>>,
-	pub ttl_eviction: EvictionVisibility,
+	pub ttl_eviction: AstEvictionVisibility,
 }
 
 #[derive(Debug, Default)]
@@ -90,15 +102,6 @@ pub enum AstPartitionForm {
 pub struct AstPartitionColumn {
 	pub name: String,
 	pub form: AstPartitionForm,
-}
-
-impl AstPartitionColumn {
-	pub fn to_catalog(&self) -> PartitionColumn {
-		match self.form {
-			AstPartitionForm::Bare | AstPartitionForm::Id => PartitionColumn::stored(self.name.as_str()),
-			AstPartitionForm::Value => PartitionColumn::value(self.name.as_str()),
-		}
-	}
 }
 
 #[derive(Debug, Default)]
@@ -140,7 +143,7 @@ pub struct AstCreateProcedure<'bump> {
 	pub body: Vec<Ast<'bump>>,
 	pub body_source: String,
 	pub is_test: bool,
-	pub run_as: RunAs,
+	pub run_as: AstRunAs,
 }
 
 #[derive(Debug)]

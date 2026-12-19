@@ -42,7 +42,6 @@ use reifydb_extension::procedure::extern_wasm::loader::register_extern_wasm_proc
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::RqlCompilerVersion;
-use reifydb_rql_syntax::RqlSyntaxVersion;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_store_multi::MultiStoreVersion;
 use reifydb_store_operator::{OperatorStoreVersion, api::Metrics};
@@ -302,7 +301,16 @@ impl DatabaseBuilder {
 			TransactionVersion.version(),
 			AuthVersion.version(),
 			RqlCompilerVersion.version(),
-			RqlSyntaxVersion.version(),
+			SystemVersion::module(
+				reifydb_rql_syntax::NAME,
+				reifydb_rql_syntax::VERSION,
+				reifydb_rql_syntax::DESCRIPTION,
+			),
+			SystemVersion::module(
+				reifydb_rql_expression::NAME,
+				reifydb_rql_expression::VERSION,
+				reifydb_rql_expression::DESCRIPTION,
+			),
 		];
 
 		// IMPORTANT: order matters for shutdown - subsystems are stopped in REVERSE order.

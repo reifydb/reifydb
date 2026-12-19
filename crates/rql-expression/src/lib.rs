@@ -6,6 +6,12 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+pub const NAME: &str = "rql-expression";
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub const DESCRIPTION: &str = "ReifyDB Query Language expression IR module";
+
 pub mod binary;
 pub mod compound;
 pub mod constant;

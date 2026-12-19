@@ -4,10 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::{
-	error::diagnostic::{
-		catalog::{enum_value_expected, sumtype_variant_not_found},
-		query::duplicate_field,
-	},
+	error::diagnostic::catalog::{enum_value_expected, sumtype_variant_not_found},
 	interface::{
 		catalog::sumtype::{Field, SumType, Variant},
 		resolved::object::ResolvedObject,
@@ -22,7 +19,7 @@ use reifydb_rql_expression::{
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	error::ValueError,
+	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,
 	return_error,
 	value::{Value, sumtype::SumTypeId},

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,
@@ -9,7 +8,10 @@ use reifydb_value::{
 
 use crate::{
 	ast::{
-		ast::create_object::{AstColumnSettings, AstPersistent, AstRowSettings, AstSeriesEncoding, AstTtl},
+		ast::create_object::{
+			AstColumnSettings, AstEvictionVisibility, AstPersistent, AstRowSettings, AstSeriesEncoding,
+			AstTtl,
+		},
 		parse::{
 			Parser,
 			create::{
@@ -112,7 +114,7 @@ impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_eviction_config(&mut self, reasons: &str) -> Result<ParsedEviction<'bump>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut ttl: Option<(Token<'bump>, EvictionVisibility)> = None;
+		let mut ttl: Option<(Token<'bump>, AstEvictionVisibility)> = None;
 
 		loop {
 			self.skip_new_line()?;
@@ -151,11 +153,11 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	fn parse_eviction_visibility(&mut self) -> Result<EvictionVisibility, ValueError> {
+	fn parse_eviction_visibility(&mut self) -> Result<AstEvictionVisibility, ValueError> {
 		let value = self.consume_queue_option_key(EVICTION_VALUES)?;
 		match value.fragment.text() {
-			"visible" => Ok(EvictionVisibility::Visible),
-			"silent" => Ok(EvictionVisibility::Silent),
+			"visible" => Ok(AstEvictionVisibility::Visible),
+			"silent" => Ok(AstEvictionVisibility::Silent),
 			_ => Err(unexpected_option(&value, EVICTION_VALUES)),
 		}
 	}
@@ -266,7 +268,7 @@ impl<'bump> Parser<'bump> {
 				anchor,
 			}),
 			persistent,
-			ttl_eviction: EvictionVisibility::Silent,
+			ttl_eviction: AstEvictionVisibility::Silent,
 		})
 	}
 

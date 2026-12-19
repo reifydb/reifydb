@@ -19,6 +19,7 @@ use crate::{
 			check_view_partition,
 			node::{CreateDeferredWindowedViewGroupNode, WindowedViewGroupMember},
 		},
+		syntax,
 	},
 };
 
@@ -59,7 +60,7 @@ impl<'bump> Compiler<'bump> {
 				Some(settings) => (
 					settings.ttl.map(Self::compile_ttl).transpose()?,
 					settings.persistent.is_none_or(|p| p.value),
-					settings.ttl_eviction,
+					syntax::eviction_visibility(settings.ttl_eviction),
 				),
 				None => (None, true, EvictionVisibility::Silent),
 			};
@@ -77,7 +78,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(LogicalPlan::CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode {
 			group: ast.group,
 			columns,
-			storage_kind: ast.storage_kind,
+			storage_kind: syntax::view_storage_kind(ast.storage_kind),
 			members,
 		}))
 	}

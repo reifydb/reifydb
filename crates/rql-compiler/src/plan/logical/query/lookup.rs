@@ -7,7 +7,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError};
 
 use crate::plan::logical::{
-	Compiler, LogicalPlan, LookupNode, ObjectScanNode, RemoteScanNode, query::join::build_join_expressions,
+	Compiler, LogicalPlan, LookupNode, ObjectScanNode, RemoteScanNode, query::join::build_join_expressions, syntax,
 };
 
 impl<'bump> Compiler<'bump> {
@@ -53,7 +53,7 @@ impl<'bump> Compiler<'bump> {
 		let with = Self::compile_lookup_with(with.as_ref())?;
 
 		Ok(LogicalPlan::Lookup(LookupNode {
-			join_type,
+			join_type: syntax::join_type(join_type),
 			subquery,
 			on,
 			alias,

@@ -7,6 +7,7 @@ mod kind;
 mod number;
 mod operator;
 mod param;
+pub mod query;
 mod temporal;
 
 use crate::error::{

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::JoinType;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::query::{AstJoin, AstJoinExpressionPair, AstUsingClause, JoinConnector},
+		ast::query::{AstJoin, AstJoinExpressionPair, AstJoinType, AstUsingClause, JoinConnector},
 		parse::{Parser, Precedence},
 	},
 	bump::{BumpBox, BumpFragment},
@@ -42,10 +41,10 @@ impl<'bump> Parser<'bump> {
 
 		let join_type = if self.current()?.is_keyword(Keyword::Left) {
 			self.advance()?;
-			Some(JoinType::Left)
+			Some(AstJoinType::Left)
 		} else if self.current()?.is_keyword(Keyword::Inner) {
 			self.advance()?;
-			Some(JoinType::Inner)
+			Some(AstJoinType::Inner)
 		} else {
 			None
 		};

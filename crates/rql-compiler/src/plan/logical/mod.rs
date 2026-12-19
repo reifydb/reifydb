@@ -88,6 +88,7 @@ pub mod row_predicate;
 pub mod scripting;
 pub(crate) mod security;
 pub mod series_predicate;
+pub(crate) mod syntax;
 pub mod time_domain;
 pub mod tree;
 pub mod variable;

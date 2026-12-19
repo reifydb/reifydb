@@ -16,7 +16,6 @@ mod view;
 mod view_options;
 mod windowed_view_group;
 
-use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	value::identity::IdentityKind,
@@ -26,7 +25,7 @@ use crate::{
 	ast::{
 		ast::{
 			create::{AstBindingProtocolKind, AstCreate},
-			create_object::AstRowSettings,
+			create_object::{AstEvictionVisibility, AstRowSettings},
 			identity::AstPolicyTargetType,
 		},
 		parse::Parser,
@@ -171,7 +170,7 @@ fn ttl_eviction_without_row_ttl(token: &Token<'_>) -> ValueError {
 }
 
 pub(crate) struct ParsedEviction<'bump> {
-	ttl: Option<(Token<'bump>, EvictionVisibility)>,
+	ttl: Option<(Token<'bump>, AstEvictionVisibility)>,
 }
 
 fn apply_ttl_eviction<'bump>(

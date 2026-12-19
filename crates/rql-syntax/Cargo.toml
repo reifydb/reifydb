@@ -15,7 +15,6 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 bumpalo = { workspace = true }
-reifydb-core = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }

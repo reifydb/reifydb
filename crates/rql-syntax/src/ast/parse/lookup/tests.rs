@@ -3,14 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_core::common::JoinType;
-
 use crate::{
 	ast::{
 		ast::{
 			Ast,
 			expression::InfixOperator,
-			query::{AstFrom, AstLookup, AstOperatorWithValue, JoinConnector},
+			query::{AstFrom, AstJoinType, AstLookup, AstOperatorWithValue, JoinConnector},
 		},
 		parse::Parser,
 	},
@@ -36,7 +34,7 @@ fn test_inner_lookup_with_forget() {
 	assert_eq!(result.len(), 1);
 
 	let lookup = only_lookup(&result[0].nodes);
-	assert_eq!(lookup.join_type, JoinType::Inner);
+	assert_eq!(lookup.join_type, AstJoinType::Inner);
 	assert_eq!(lookup.alias.text(), "info");
 	assert_eq!(lookup.rql, source);
 
@@ -84,7 +82,7 @@ fn test_left_lookup_with_forget() {
 	assert_eq!(result.len(), 1);
 
 	let lookup = only_lookup(&result[0].nodes);
-	assert_eq!(lookup.join_type, JoinType::Left);
+	assert_eq!(lookup.join_type, AstJoinType::Left);
 	assert_eq!(lookup.alias.text(), "base");
 	assert_eq!(lookup.using_clause.pairs.len(), 1);
 	assert_eq!(lookup.using_clause.pairs[0].first.as_identifier().text(), "info_base_mint");
@@ -103,7 +101,7 @@ fn test_lookup_after_from_in_pipeline() {
 	assert_eq!(result[0].nodes.len(), 2);
 	assert!(matches!(result[0].nodes[0], Ast::From(_)));
 	let lookup = only_lookup(&result[0].nodes[1..]);
-	assert_eq!(lookup.join_type, JoinType::Inner);
+	assert_eq!(lookup.join_type, AstJoinType::Inner);
 	assert_eq!(lookup.alias.text(), "u");
 }
 

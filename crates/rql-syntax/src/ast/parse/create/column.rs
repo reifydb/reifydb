@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::sort::SortDirection;
 use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use crate::{
@@ -9,8 +8,8 @@ use crate::{
 		ast::{
 			column::{
 				AstColumnProperty, AstColumnPropertyEntry, AstColumnPropertyKind, AstColumnToCreate,
-				AstCreateColumnProperty, AstCreatePrimaryKey, AstIndexColumn, AstPrimaryKey, AstType,
-				AstTypeParameter,
+				AstCreateColumnProperty, AstCreatePrimaryKey, AstIndexColumn, AstPrimaryKey,
+				AstSortDirection, AstType, AstTypeParameter,
 			},
 			create::AstCreate,
 		},
@@ -46,15 +45,15 @@ impl<'bump> Parser<'bump> {
 
 				if self.current()?.is_keyword(Keyword::Asc) {
 					self.consume_keyword(Keyword::Asc)?;
-					SortDirection::Asc
+					AstSortDirection::Asc
 				} else if self.current()?.is_keyword(Keyword::Desc) {
 					self.consume_keyword(Keyword::Desc)?;
-					SortDirection::Desc
+					AstSortDirection::Desc
 				} else {
-					SortDirection::Desc
+					AstSortDirection::Desc
 				}
 			} else {
-				SortDirection::Desc
+				AstSortDirection::Desc
 			};
 
 			columns.push(AstIndexColumn {

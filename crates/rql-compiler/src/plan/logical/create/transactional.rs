@@ -84,7 +84,7 @@ impl<'bump> Compiler<'bump> {
 			if_not_exists: false,
 			columns,
 			as_clause: with,
-			storage_kind: ast.storage_kind,
+			storage_kind: crate::plan::logical::syntax::view_storage_kind(ast.storage_kind),
 			ttl,
 			persistent,
 		}))

@@ -3,72 +3,17 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use reifydb_core::interface::catalog::series::{SeriesKey, TimestampPrecision};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_plan::{
 	instruction::{Addr, Instruction},
 	nodes,
-	nodes::create::CompiledViewStorageKind,
 };
-use reifydb_rql_syntax::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use crate::{
-	compiler::InstructionCompiler,
-	plan::{logical::create::catalog_partition_by, physical::PhysicalPlan},
-};
+use crate::{compiler::InstructionCompiler, plan::physical::PhysicalPlan};
 
 const OUTPUT_COLUMN: &str = "value";
-
-pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledViewStorageKind {
-	match ast {
-		AstViewStorageKind::Table {
-			partition_by,
-		} => CompiledViewStorageKind::Table {
-			partition_by: catalog_partition_by(&partition_by),
-		},
-		AstViewStorageKind::RingBuffer {
-			capacity,
-			partition_by,
-		} => CompiledViewStorageKind::RingBuffer {
-			capacity,
-			partition_by: catalog_partition_by(&partition_by),
-		},
-		AstViewStorageKind::Series {
-			key_column,
-			precision,
-			partition_by,
-		} => {
-			let precision = precision
-				.map(|p| match p {
-					AstTimestampPrecision::Second => TimestampPrecision::Second,
-					AstTimestampPrecision::Millisecond => TimestampPrecision::Millisecond,
-					AstTimestampPrecision::Microsecond => TimestampPrecision::Microsecond,
-					AstTimestampPrecision::Nanosecond => TimestampPrecision::Nanosecond,
-				})
-				.unwrap_or(TimestampPrecision::Millisecond);
-			CompiledViewStorageKind::Series {
-				key: SeriesKey::DateTime {
-					column: key_column,
-					precision,
-				},
-				partition_by: catalog_partition_by(&partition_by),
-			}
-		}
-		AstViewStorageKind::Queue {
-			partition_by,
-			dispatch,
-			done,
-			retry,
-		} => CompiledViewStorageKind::Queue {
-			partition_by: catalog_partition_by(&partition_by),
-			dispatch,
-			done,
-			retry,
-		},
-	}
-}
 
 pub(crate) fn compile_instructions(
 	plan: PhysicalPlan<'_>,

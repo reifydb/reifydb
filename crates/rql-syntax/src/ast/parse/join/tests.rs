@@ -3,14 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_core::common::JoinType;
-
 use crate::{
 	ast::{
 		ast::{
 			Ast,
 			expression::InfixOperator,
-			query::{AstFrom, AstJoin, AstLiteral},
+			query::{AstFrom, AstJoin, AstJoinType, AstLiteral},
 		},
 		parse::Parser,
 	},
@@ -404,7 +402,7 @@ fn test_natural_left_join() {
 			alias,
 			..
 		} => {
-			assert_eq!(join_type, &Some(JoinType::Left));
+			assert_eq!(join_type, &Some(AstJoinType::Left));
 			assert_eq!(alias.text(), "o");
 		}
 		_ => panic!("Expected NaturalJoin"),
@@ -433,7 +431,7 @@ fn test_natural_inner_join() {
 			alias,
 			..
 		} => {
-			assert_eq!(join_type, &Some(JoinType::Inner));
+			assert_eq!(join_type, &Some(AstJoinType::Inner));
 			assert_eq!(alias.text(), "o");
 		}
 		_ => panic!("Expected NaturalJoin"),

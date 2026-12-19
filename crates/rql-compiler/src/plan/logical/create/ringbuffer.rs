@@ -19,6 +19,7 @@ use crate::{
 			reject_unsupported_partition_columns,
 		},
 		reserved::reject_reserved_column_name,
+		syntax,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
 };
@@ -97,7 +98,7 @@ impl<'bump> Compiler<'bump> {
 			Some(settings) => (
 				settings.ttl.map(Self::compile_ttl).transpose()?,
 				settings.persistent.is_none_or(|p| p.value),
-				settings.ttl_eviction,
+				syntax::eviction_visibility(settings.ttl_eviction),
 			),
 			None => (None, true, EvictionVisibility::Silent),
 		};

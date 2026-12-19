@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::JoinType;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	ast::{ast::query::AstLookup, parse::Parser},
+	ast::{
+		ast::query::{AstJoinType, AstLookup},
+		parse::Parser,
+	},
 	token::{keyword::Keyword, operator::Operator},
 };
 
 impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_lookup(&mut self, join_type: JoinType) -> Result<AstLookup<'bump>, ValueError> {
+	pub(crate) fn parse_lookup(&mut self, join_type: AstJoinType) -> Result<AstLookup<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
 		let token = match join_type {
-			JoinType::Inner => self.consume_keyword(Keyword::Inner)?,
-			JoinType::Left => self.consume_keyword(Keyword::Left)?,
+			AstJoinType::Inner => self.consume_keyword(Keyword::Inner)?,
+			AstJoinType::Left => self.consume_keyword(Keyword::Left)?,
 		};
 		self.consume_keyword(Keyword::Lookup)?;
 

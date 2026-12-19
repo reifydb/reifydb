@@ -3,7 +3,6 @@
 
 use std::ops::Index;
 
-use reifydb_core::common::JoinType;
 use reifydb_value::fragment::Fragment;
 
 use crate::{
@@ -217,17 +216,24 @@ pub enum AstJoin<'bump> {
 	NaturalJoin {
 		token: Token<'bump>,
 		subquery: AstSubQuery<'bump>,
-		join_type: Option<JoinType>,
+		join_type: Option<AstJoinType>,
 		alias: BumpFragment<'bump>,
 		with: Option<AstOperatorWith<'bump>>,
 		rql: &'bump str,
 	},
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AstJoinType {
+	Inner,
+	#[default]
+	Left,
+}
+
 #[derive(Debug)]
 pub struct AstLookup<'bump> {
 	pub token: Token<'bump>,
-	pub join_type: JoinType,
+	pub join_type: AstJoinType,
 	pub subquery: AstSubQuery<'bump>,
 	pub using_clause: AstUsingClause<'bump>,
 	pub alias: BumpFragment<'bump>,

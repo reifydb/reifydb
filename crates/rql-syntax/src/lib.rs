@@ -11,20 +11,8 @@ pub mod bump;
 pub mod diagnostic;
 pub mod token;
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+pub const NAME: &str = "rql-syntax";
 
-pub struct RqlSyntaxVersion;
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-impl HasVersion for RqlSyntaxVersion {
-	fn version(&self) -> SystemVersion {
-		SystemVersion {
-			name: env!("CARGO_PKG_NAME")
-				.strip_prefix("reifydb-")
-				.unwrap_or(env!("CARGO_PKG_NAME"))
-				.to_string(),
-			version: env!("CARGO_PKG_VERSION").to_string(),
-			description: "ReifyDB Query Language tokenizer and parser module".to_string(),
-			r#type: ComponentType::Module,
-		}
-	}
-}
+pub const DESCRIPTION: &str = "ReifyDB Query Language tokenizer and parser module";

@@ -28,7 +28,7 @@ use crate::{
 	expression::join::JoinConditionCompiler,
 	plan::logical::{
 		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
-		RemoteScanNode, ScanPolicy, resolver, resolver::ResolvedSource,
+		RemoteScanNode, ScanPolicy, resolver, resolver::ResolvedSource, syntax,
 	},
 };
 
@@ -143,7 +143,7 @@ impl<'bump> Compiler<'bump> {
 
 				Ok(LogicalPlan::JoinNatural(JoinNaturalNode {
 					subquery,
-					join_type: join_type.unwrap_or(JoinType::Inner),
+					join_type: join_type.map(syntax::join_type).unwrap_or(JoinType::Inner),
 					fragment: token.fragment,
 					alias: Some(alias),
 					with,

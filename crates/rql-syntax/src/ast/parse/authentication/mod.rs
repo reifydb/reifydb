@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::query::duplicate_field;
 use reifydb_value::{
-	error::{AstErrorKind, TypeError, ValueError},
+	error::{AstErrorKind, TypeError, ValueError, diagnostic::query::duplicate_field},
 	return_error,
 };
 

@@ -4,7 +4,6 @@
 use std::sync::{Arc, LazyLock};
 
 use bumpalo::Bump;
-use reifydb_core::common::JoinType;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
@@ -17,7 +16,7 @@ use reifydb_rql_syntax::ast::ast::{
 	control::{AstFor, AstLet, LetValue},
 	dml::{AstAppend, AstAppendSource},
 	expression::InfixOperator,
-	query::{AstFrom, AstJoin, AstList, AstLiteral, AstSkip, AstTake, AstTakeValue},
+	query::{AstFrom, AstJoin, AstJoinType, AstList, AstLiteral, AstSkip, AstTake, AstTakeValue},
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -221,8 +220,8 @@ fn detail_of(ast: &Ast<'_>) -> String {
 			} => "left".to_string(),
 		},
 		Ast::Lookup(node) => match node.join_type {
-			JoinType::Inner => "inner".to_string(),
-			JoinType::Left => "left".to_string(),
+			AstJoinType::Inner => "inner".to_string(),
+			AstJoinType::Left => "left".to_string(),
 		},
 		Ast::Take(AstTake {
 			take: AstTakeValue::Literal(n),

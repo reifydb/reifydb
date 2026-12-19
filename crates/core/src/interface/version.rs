@@ -36,6 +36,17 @@ pub struct SystemVersion {
 	pub r#type: ComponentType,
 }
 
+impl SystemVersion {
+	pub fn module(name: &str, version: &str, description: &str) -> Self {
+		Self {
+			name: name.to_string(),
+			version: version.to_string(),
+			description: description.to_string(),
+			r#type: ComponentType::Module,
+		}
+	}
+}
+
 pub trait HasVersion {
 	fn version(&self) -> SystemVersion;
 }

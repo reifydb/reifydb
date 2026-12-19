@@ -18,13 +18,13 @@ use reifydb_core::{
 	row::Ttl,
 	sort::SortDirection,
 };
+use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::{
 	ast::{
 		ast::{
 			column::AstType,
 			create::{AstBindingProtocol, AstConfigPair, AstRelationshipCardinality},
 			create_object::{AstProcedureParam, AstSeriesEncoding, AstVariant},
-			create_view::AstViewStorageKind,
 		},
 		identifier::{
 			MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
@@ -48,7 +48,7 @@ pub struct CreateDeferredViewNode<'bump> {
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
@@ -69,7 +69,7 @@ pub struct CreateDurableSubscriptionNode<'bump> {
 pub struct CreateDeferredWindowedViewGroupNode<'bump> {
 	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub members: Vec<WindowedViewGroupMember<'bump>>,
 }
 
@@ -89,7 +89,7 @@ pub struct CreateTransactionalViewNode<'bump> {
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
-	pub storage_kind: AstViewStorageKind,
+	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 }
