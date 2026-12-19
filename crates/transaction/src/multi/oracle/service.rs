@@ -238,8 +238,7 @@ where
 
 		self.version_epoch.record(
 			EpochSeconds::new(
-				u64::try_from(self.clock.now().to_secs())
-					.expect("system clock is never before the Unix epoch"),
+				u64::try_from(at.to_secs()).expect("system clock is never before the Unix epoch"),
 			),
 			commit_version.0,
 		);
