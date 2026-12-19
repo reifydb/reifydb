@@ -143,7 +143,9 @@ impl Resident {
 		});
 		{
 			let _staging = self.flush_guard();
-			if self.shared.in_flight.load(Ordering::SeqCst) != 0 || self.pending() {
+			if self.shared.in_flight.load(Ordering::SeqCst) != 0
+				|| self.pending() || self.shared.global.lock().flushing
+			{
 				return;
 			}
 		}
