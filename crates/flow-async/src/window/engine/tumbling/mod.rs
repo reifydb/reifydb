@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(reifydb_assertions)]
-use std::{collections::HashSet, mem::take};
 use std::{
 	collections::{BTreeMap, HashMap},
 	fmt::Debug,
@@ -13,15 +11,18 @@ use std::{
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{operator::state::StateCodec, pod::EncodedPodRow},
+	row::{
+		operator::state::{OperatorState, StateCodec, decode},
+		pod::EncodedPodRow,
+	},
 };
 use reifydb_core::{
 	key::operator::{
-		keyspace::due::TumblingSeal,
+		keyspace::due::{TumblingSeal, TumblingSealSuffix},
 		state::{GroupStateKey, group::GroupId},
 	},
 	metrics::heap::HeapSize,
-	state::timer::StateStore,
+	state::{operator_queue::DueOperatorQueue, timer::StateStore},
 };
 use reifydb_macro::operator_state;
 use reifydb_value::{
@@ -30,13 +31,8 @@ use reifydb_value::{
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
-#[cfg(reifydb_assertions)]
-use crate::operator::state::due::due_earliest;
 use crate::{
-	operator::state::{
-		due::{DueIndex, tumbling_seal_key},
-		forget_pass::Forgetter,
-	},
+	operator::state::{due::tumbling_seal_key, forget_pass::Forgetter},
 	window::{
 		accumulator::{AccumulatorEvents, CountedAccumulator, WindowAccumulator},
 		engine::{
@@ -104,7 +100,7 @@ impl TumblingIndexEntry {
 	}
 }
 
-pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(GroupStateKey, TumblingIndexEntry)> {
+pub(crate) fn opened_index_rows(opened: &[(u64, GroupId)]) -> Vec<(TumblingSealSuffix, TumblingIndexEntry)> {
 	let mut by_start: BTreeMap<u64, Vec<GroupId>> = BTreeMap::new();
 	for (start, id) in opened {
 		by_start.entry(*start).or_default().push(*id);
@@ -143,12 +139,6 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	due_batch: usize,
 	dropped_retractions: u64,
 	opened: Vec<(G, WindowSpan<S>)>,
-	seal: DueIndex<TumblingSeal>,
-	earliest: Option<Option<u64>>,
-	#[cfg(reifydb_assertions)]
-	ungrounded: bool,
-	#[cfg(reifydb_assertions)]
-	sealed_this_pass: HashSet<GroupId>,
 	seals: bool,
 	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
@@ -241,12 +231,6 @@ where
 			due_batch: config.due_batch(),
 			dropped_retractions: 0,
 			opened: Vec::new(),
-			seal: DueIndex::default(),
-			earliest: None,
-			#[cfg(reifydb_assertions)]
-			ungrounded: false,
-			#[cfg(reifydb_assertions)]
-			sealed_this_pass: HashSet::new(),
 			seals: true,
 			home: SlotHome::default(),
 			_pd: PhantomData,
@@ -273,32 +257,19 @@ where
 			let order = entry.window_start.order_key().to_order();
 			if let Some(old) = entry.prior {
 				drops.push(tumbling_seal_key(old, owner, order));
-				if self.earliest.is_some_and(|known| known.is_none_or(|earliest| old <= earliest)) {
-					self.earliest = None;
-				}
 			}
 			if let Some(new) = entry.new {
 				sets.push((
 					tumbling_seal_key(new, owner, order),
 					TumblingIndexEntry {
 						groups: vec![entry.id],
-					},
+					}
+					.encode_state()?,
 				));
-				self.earliest = self
-					.earliest
-					.map(|known| Some(known.map_or(new, |earliest| earliest.min(new))));
 			}
 		}
-		if !drops.is_empty() {
-			store.state_remove(&drops)?;
-		}
-		if !sets.is_empty() {
-			self.seal.set(store, sets)?;
-		}
-		reifydb_assertions! {
-			self.ungrounded = true;
-		}
-		Ok(())
+		DueOperatorQueue::<TumblingSeal>::remove(store, &drops)?;
+		DueOperatorQueue::<TumblingSeal>::arm(store, sets)
 	}
 
 	pub fn index_opened(
@@ -309,15 +280,11 @@ where
 		if !self.seals {
 			return Ok(());
 		}
-		let Some(first) = opened.iter().map(|(start, _)| *start).min() else {
-			return Ok(());
-		};
-		self.earliest = self.earliest.map(|known| Some(known.map_or(first, |earliest| earliest.min(first))));
-		self.seal.set(store, opened_index_rows(opened))?;
-		reifydb_assertions! {
-			self.ungrounded = true;
+		let mut rows = Vec::with_capacity(opened.len());
+		for (key, entry) in opened_index_rows(opened) {
+			rows.push((key, entry.encode_state()?));
 		}
-		Ok(())
+		DueOperatorQueue::<TumblingSeal>::arm(store, rows)
 	}
 
 	pub fn apply_with<K, F>(
@@ -358,66 +325,18 @@ where
 		threshold: u64,
 		budget: usize,
 	) -> Result<Vec<GroupId>, ValueError> {
-		let due: Vec<(GroupStateKey, TumblingIndexEntry)> = self.seal.take_due(store, threshold, budget)?;
-
+		let due = DueOperatorQueue::<TumblingSeal>::pop_due(store, &threshold, budget)?;
 		let mut out: Vec<GroupId> = Vec::with_capacity(due.len());
-		let mut index_keys: Vec<GroupStateKey> = Vec::with_capacity(due.len());
-		for (index_key, entry) in due {
-			index_keys.push(index_key);
-			out.extend(entry.groups);
+		for (_, row) in &due {
+			out.extend(decode::<TumblingIndexEntry>(row)?.groups);
 		}
-		self.seal.settle(store)?;
 		self.home.sealed(threshold, &out);
-		if !out.is_empty() {
-			self.earliest = None;
-		}
-		reifydb_assertions! {
-			self.sealed_this_pass.extend(out.iter().copied());
-			if index_keys.len() < budget {
-			let sealed = take(&mut self.sealed_this_pass);
-			for entry in crate::operator::state::due::due_all::<TumblingSeal, TumblingIndexEntry>(store)? {
-				assert!(
-					!entry.groups.iter().any(|group| sealed.contains(group)),
-					"the due index still holds a row for a group that is about to be queued for \
-					 forgetting; a window group must own exactly one index row, or forgetting it orphans \
-					 the rows left behind under a group id nothing resolves again"
-				);
-			}
-			}
-		}
-		note_when_due_capped(index_keys.len(), self.due_batch);
+		note_when_due_capped(due.len(), self.due_batch);
 		Ok(out)
 	}
 
 	pub fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
-		if let Some(known) = self.earliest {
-			reifydb_assertions! {
-				if self.ungrounded {
-					self.assert_earliest_grounded(store)?;
-					self.ungrounded = false;
-				}
-			}
-			return Ok(known);
-		}
-		let earliest = self.seal.earliest(store)?;
-		self.earliest = Some(earliest);
-		reifydb_assertions! {
-			self.ungrounded = false;
-		}
-		Ok(earliest)
-	}
-
-	#[cfg(reifydb_assertions)]
-	fn assert_earliest_grounded(&self, store: &mut dyn StateStore) -> Result<(), ValueError> {
-		if let Some(known) = self.earliest {
-			let grounded = due_earliest::<TumblingSeal>(store)?;
-			assert!(
-				known == grounded,
-				"the earliest seal held in memory is {known:?} but the index holds {grounded:?}; \
-				 one above the index seals its earliest window late, one below seals early"
-			);
-		}
-		Ok(())
+		Ok(DueOperatorQueue::<TumblingSeal>::earliest(store)?.map(|key| key.threshold.0))
 	}
 }
 

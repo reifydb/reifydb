@@ -14,14 +14,18 @@ use crate::{
 	key::{
 		operator::{
 			keyspace::{
+				due::{RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix},
 				join::{JoinRowForgetState, JoinRowForgetSuffix},
-				operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
+				operator_queue::{DueOperatorQueueKey, OPERATOR_QUEUES, operator_queue_slot},
 				window::RowIndex,
 			},
 			state::{KeyspaceId, group::GroupId},
 			traits::{Keyspace, group_scoped},
 		},
-		typed::{BoundedKey, DenseKey, direction::Asc},
+		typed::{
+			BoundedKey, DenseKey,
+			direction::{Asc, Desc},
+		},
 	},
 	state::typed::{SuffixBytes, typed_key},
 };
@@ -47,7 +51,9 @@ fn every_registered_keyspace_answers_what_it_implies_outside_its_group() {
 		if spec.id == KeyspaceId::SESSION_MEMBER {
 			continue;
 		}
-		if let RootSibling::Derived(_) = root_sibling(GroupId::hashed(Hash128(7)), spec.id, &suffix, &row) {
+		if let RootSibling::Derived(_) | RootSibling::OperatorQueue { .. } =
+			root_sibling(GroupId::hashed(Hash128(7)), spec.id, &suffix, &row)
+		{
 			derived.push(spec.name);
 		}
 	}
@@ -87,7 +93,7 @@ fn no_two_keyspaces_claim_the_same_id() {
 	for (name, id, _) in catalogue() {
 		assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 	}
-	assert_eq!(seen.len(), 50, "a keyspace was added or removed without updating the catalogue size");
+	assert_eq!(seen.len(), 47, "a keyspace was added or removed without updating the catalogue size");
 }
 
 #[test]
@@ -106,7 +112,7 @@ fn a_group_survives_join_and_split_for_every_keyspace() {
 
 #[test]
 fn the_group_scoped_keyspace_count_is_pinned() {
-	assert_eq!(KEYSPACES.len(), 50, "a keyspace was added or removed without revisiting the group scope split");
+	assert_eq!(KEYSPACES.len(), 47, "a keyspace was added or removed without revisiting the group scope split");
 	let group_scoped_keyspaces = KEYSPACES
 		.iter()
 		.filter(|spec| group_scoped_id(spec.id).expect("every catalogued keyspace dispatches"))
@@ -257,5 +263,34 @@ fn every_queue_and_only_a_queue_carries_the_queue_prefix() {
 	}
 	for spec in KEYSPACES.iter().filter(|spec| !spec.id.is_operator_queue()) {
 		assert!(!spec.name.starts_with("QUEUE_"), "{} is state but named like a queue", spec.name);
+	}
+}
+
+#[test]
+fn the_seal_and_age_out_queues_put_an_earlier_threshold_first_whatever_its_tail() {
+	// A descending threshold puts the latest due at the queue head, so the earliest window seals last.
+	for (early, late) in [(0u64, 1u64), (1, 2), (255, 256), (u64::MAX - 1, u64::MAX)] {
+		let early_age_out = RollingAgeOutKey {
+			threshold: Asc(early),
+			owner: Desc(Hash128(0)),
+		};
+		let late_age_out = RollingAgeOutKey {
+			threshold: Asc(late),
+			owner: Desc(Hash128(u128::MAX)),
+		};
+		assert!(early_age_out.to_suffix_bytes() < late_age_out.to_suffix_bytes(), "age out {early} vs {late}");
+		assert!(RollingAgeOut::at(&early).to_suffix_bytes() < RollingAgeOut::at(&late).to_suffix_bytes());
+		let early_seal = TumblingSealSuffix {
+			threshold: Asc(early),
+			owner: Desc(Hash128(0)),
+			window_start: Desc(0),
+		};
+		let late_seal = TumblingSealSuffix {
+			threshold: Asc(late),
+			owner: Desc(Hash128(u128::MAX)),
+			window_start: Desc(u64::MAX),
+		};
+		assert!(early_seal.to_suffix_bytes() < late_seal.to_suffix_bytes(), "seal {early} vs {late}");
+		assert!(TumblingSeal::at(&early).to_suffix_bytes() < TumblingSeal::at(&late).to_suffix_bytes());
 	}
 }

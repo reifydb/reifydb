@@ -32,16 +32,19 @@ fn the_runner_reports_sealed_and_refused_drops_under_their_own_reasons() {
 	);
 }
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+	collections::{BTreeMap, HashMap},
+	ops::Bound,
+};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	key::operator::{
-		keyspace::due::TumblingSeal,
-		state::{group::GroupId, mask::KeyspaceMask},
-	},
+	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::PageRequests,
-	state::timer::{StateStore, TimerKind},
+	state::{
+		operator_queue::OperatorQueueAccess,
+		timer::{StateStore, TimerKind},
+	},
 };
 use reifydb_store_operator::actor::resident_flush::flush_now;
 use reifydb_test_harness::engine::TestEngine;
@@ -56,7 +59,6 @@ use crate::{
 	operator::{
 		host::TxnHostContext,
 		state::{
-			due::due_all,
 			seal::{coord::Coord, ledger::FiredAt},
 			tests::{MockStore, RecordedTimer},
 		},
@@ -74,7 +76,7 @@ use crate::{
 		},
 		engine::{
 			WindowReindex,
-			tumbling::{TumblingBuckets, TumblingEngine, TumblingIndexEntry},
+			tumbling::{TumblingBuckets, TumblingEngine},
 		},
 		span::WindowSpan,
 	},
@@ -262,7 +264,10 @@ fn a_window_that_nothing_seals_gets_no_seal_index_row_and_no_timer() {
 		}
 	}
 
-	let listed = due_all::<TumblingSeal, TumblingIndexEntry>(&mut store).expect("the due rows read").len();
+	let listed = store
+		.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, Bound::Unbounded, usize::MAX)
+		.expect("the due rows read")
+		.len();
 	assert_eq!(listed, 0, "a window nothing ever seals must not be listed in the seal index");
 	assert!(store.timers().is_empty(), "a runner with no seal span must arm no timer");
 	assert_eq!(
@@ -281,7 +286,10 @@ fn a_window_that_seals_is_listed_in_the_seal_index_when_it_opens() {
 	feed(&mut runner, &mut engine, &mut store, 1, 0);
 	feed(&mut runner, &mut engine, &mut store, 1, WINDOW);
 
-	let listed = due_all::<TumblingSeal, TumblingIndexEntry>(&mut store).expect("the due rows read").len();
+	let listed = store
+		.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, Bound::Unbounded, usize::MAX)
+		.expect("the due rows read")
+		.len();
 	assert_eq!(listed, 2, "every opened window of a sealing runner must be listed");
 }
 

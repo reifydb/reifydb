@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{BTreeSet, HashMap},
-	marker::PhantomData,
-	ops::Index,
-};
+use std::{collections::HashMap, marker::PhantomData, ops::Index};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, pod::EncodedPodRow},
+	row::{bytes::EncodedBytes, layout::RowLayout, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
@@ -33,7 +29,6 @@ use reifydb_flow_async::{
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::{FlowTransaction, operator_queue::TxnOperatorQueues},
-	window::engine::tumbling::TumblingIndexEntry,
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -314,23 +309,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			.collect()
 	}
 
-	pub fn group_state_without_seal(&self) -> HashMap<EncodedKey, EncodedBytes> {
-		self.group_state().into_iter().filter(|(key, _)| !is_tumbling_seal(key)).collect()
-	}
-
-	pub fn seal_members(&self) -> BTreeSet<GroupId> {
-		self.group_state()
-			.into_iter()
-			.filter(|(key, _)| is_tumbling_seal(key))
-			.flat_map(|(_, bytes)| {
-				decode::<TumblingIndexEntry>(&EncodedPodRow::from(bytes))
-					.expect("tumbling seal row decodes")
-					.groups()
-					.to_vec()
-			})
-			.collect()
-	}
-
 	pub fn restore_state(&mut self, snapshot: HashMap<EncodedKey, EncodedBytes>) {
 		let pending = self.txn.pending_mut();
 		*pending = Pending::new();
@@ -398,11 +376,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Index<usize> for InProcess
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.history[index]
 	}
-}
-
-fn is_tumbling_seal(key: &EncodedKey) -> bool {
-	OperatorStateKey::decode(key)
-		.is_some_and(|decoded| decoded.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
 }
 
 #[cfg(test)]

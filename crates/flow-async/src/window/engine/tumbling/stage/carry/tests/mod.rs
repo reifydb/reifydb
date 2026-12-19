@@ -13,14 +13,11 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::due::TumblingSeal,
-		state::{
-			GroupStateKey, KeyspaceId,
-			group::GroupId,
-			group_key::{GroupStateRange, IntoGroupStateKey},
-			mask::KeyspaceMask,
-		},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId,
+		group::GroupId,
+		group_key::{GroupStateRange, IntoGroupStateKey},
+		mask::KeyspaceMask,
 	},
 	state::{
 		batch::StateBatch,
@@ -39,7 +36,6 @@ use reifydb_value::{
 use crate::{
 	factory::coord::event_coord_at_millis,
 	operator::state::{
-		due::due_all,
 		forget_pass::{Forgetter, IdentityForgetPass, drain, queued},
 		forget_pass_outcome::ForgetPassOutcome,
 		seal::coord::Coord,
@@ -53,7 +49,7 @@ use crate::{
 			EmitKind, KeyspaceFamily, WindowResult, WindowStateKey,
 			config::WindowEngineConfig,
 			tumbling::{
-				TumblingBuckets, TumblingEngine, TumblingIndexEntry, WindowSlot,
+				TumblingBuckets, TumblingEngine, WindowSlot,
 				home::{
 					SlotHome,
 					cell::{Cell, cell_key, stored::StoredCell},
@@ -964,7 +960,10 @@ fn mapped(member: &mut Carried, pair: u32, windows: Range<u64>) -> Vec<u64> {
 }
 
 fn seal_rows(member: &mut Carried) -> usize {
-	due_all::<TumblingSeal, TumblingIndexEntry>(&mut member.store).expect("the due rows read").len()
+	member.store
+		.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, Bound::Unbounded, usize::MAX)
+		.expect("the due rows read")
+		.len()
 }
 
 fn earliest(member: &mut Carried) -> Option<u64> {
@@ -972,7 +971,7 @@ fn earliest(member: &mut Carried) -> Option<u64> {
 }
 
 fn queue(member: &mut Carried) -> Vec<Vec<u8>> {
-	let groups = queued(&mut member.store, usize::MAX - 1, None).expect("the queue reads").groups.len();
+	let groups = queued(&mut member.store, usize::MAX - 1).expect("the queue reads").groups.len();
 	let rows = member
 		.store
 		.inner

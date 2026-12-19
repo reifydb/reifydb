@@ -8,18 +8,29 @@ use std::{
 
 use reifydb_codec::row::operator::state::decode;
 use reifydb_core::{
-	common::OnEmpty, key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore,
+	common::OnEmpty,
+	interface::catalog::flow::OperatorId,
+	key::operator::{
+		keyspace::due::RollingAgeOutKey,
+		state::{KeyspaceId, group::GroupId},
+	},
+	metrics::heap::HeapSize,
+	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_macro::operator_state;
+use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
 	value::{datetime::DateTime, duration::Duration},
 };
 
-use super::{EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, RollingEmit, RollingPane};
+use super::{
+	EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, RollingEmit, RollingIndexEntry, RollingPane,
+};
 use crate::{
-	operator::state::tests::MockStore,
+	operator::{host::TxnHostContext, state::tests::MockStore},
+	transaction::tests::FlowTxn,
 	window::{
 		accumulator::{CountedAccumulator, MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
 		coord::ByDateTime,
@@ -757,4 +768,68 @@ fn a_pane_scan_of_a_group_with_no_group_row_still_reads_the_store() {
 	let found: Vec<u64> = view.scan(Bound::Unbounded, Bound::Unbounded).unwrap().into_keys().collect();
 
 	assert_eq!(found, vec![15], "a group with no group row must still find its stored pane");
+}
+
+fn insert_group(engine: &mut PaneEngine<u32, ByDateTime, Tally>, store: &mut dyn StateStore, group: u32, pane: u64) {
+	let mut groups: PaneGroups<u32, ByDateTime, (u64, i64)> = BTreeMap::new();
+	let mut events = PaneEvents::default();
+	events.insert(ms(pane), pane, (pane, 1));
+	groups.insert(group, (GroupId::hashed(Hash128(u128::from(group))), events));
+	let order: Vec<_> = groups.keys().cloned().collect();
+	engine.apply(
+		store,
+		groups,
+		&order,
+		None,
+		&Tally::default,
+		&RowPublisher {
+			key: Some(&|_: &u32| Ok(NoKey)),
+			finalize: &|_: &u32, _: ByDateTime, t: &Tally| t.finalize(),
+			on_empty: OnEmpty::Remove,
+			empty: &no_empty,
+		},
+	)
+	.unwrap();
+}
+
+fn age_out_queue(store: &mut dyn StateStore) -> Vec<(u64, GroupId)> {
+	store.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT, Bound::Unbounded, usize::MAX)
+		.unwrap()
+		.into_iter()
+		.map(|(key, row)| {
+			let key = RollingAgeOutKey::from_suffix_bytes(key.as_slice()).expect("an age out key decodes");
+			(key.threshold.0, decode::<RollingIndexEntry<u32>>(&row).unwrap().group_id)
+		})
+		.collect()
+}
+
+#[test]
+fn an_age_out_pops_every_due_row_and_earliest_moves_to_the_next_live_threshold() {
+	// A due row left behind ages its window late; an earliest stuck on a popped row wakes empty passes.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut host = TxnHostContext::new(&mut txn, OperatorId(7));
+	let mut panes = tally_engine();
+	insert_group(&mut panes, &mut host, 1, 1_000);
+	insert_group(&mut panes, &mut host, 3, 940);
+	insert_group(&mut panes, &mut host, 2, 5_000);
+	assert_eq!(age_out_queue(&mut host).len(), 3, "precondition: each group arms one age out row");
+
+	let aged: Emits = panes
+		.age_out_due(
+			&mut host,
+			ms(1_100),
+			&RowPublisher {
+				key: None,
+				finalize: &|_: &u32, _: ByDateTime, t: &Tally| t.finalize(),
+				on_empty: OnEmpty::Remove,
+				empty: &no_empty,
+			},
+		)
+		.unwrap();
+
+	assert_eq!(aged.len(), 2, "both due windows must age out in one pass");
+	let left = age_out_queue(&mut host);
+	assert_eq!(left.iter().map(|(_, group)| *group).collect::<Vec<_>>(), vec![GroupId::hashed(Hash128(2))]);
+	assert_eq!(panes.earliest_age_out(&mut host).unwrap(), Some(left[0].0));
 }

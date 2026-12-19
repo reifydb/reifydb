@@ -5,16 +5,16 @@ use std::{collections::BTreeMap, fmt::Debug, hash::Hash, mem::take, ops::Bound, 
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::{
-	internal_err, key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore,
+	internal_err,
+	key::operator::{keyspace::due::RollingAgeOut, state::group::GroupId},
+	metrics::heap::HeapSize,
+	state::{operator_queue::DueOperatorQueue, timer::StateStore},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions};
 
 use crate::{
 	operator::{
-		state::{
-			due::{due_drop, rolling_age_out_key},
-			seal::coord::Coord,
-		},
+		state::{due::rolling_age_out_key, seal::coord::Coord},
 		state_access::{get_classified, remove, set},
 	},
 	window::{
@@ -371,7 +371,10 @@ where
 				let free = row.newest;
 				if cutoff.is_some_and(|cutoff| cutoff >= free) {
 					if let Some(old) = prior_oldest {
-						due_drop(store, &rolling_age_out_key(old, hash))?;
+						DueOperatorQueue::<RollingAgeOut>::remove(
+							store,
+							&[rolling_age_out_key(old, hash)],
+						)?;
 					}
 					if row.published.is_some() {
 						return set(store, vec![(RollingMetaKey(group_id), row)]);
@@ -387,16 +390,17 @@ where
 		row.oldest = oldest;
 		if prior_oldest != Some(oldest) {
 			if let Some(old) = prior_oldest {
-				due_drop(store, &rolling_age_out_key(old, hash))?;
+				DueOperatorQueue::<RollingAgeOut>::remove(store, &[rolling_age_out_key(old, hash)])?;
 			}
-			self.age_out.set(
+			DueOperatorQueue::<RollingAgeOut>::arm(
 				store,
 				vec![(
 					rolling_age_out_key(oldest, hash),
 					RollingIndexEntry {
 						group: group.clone(),
 						group_id,
-					},
+					}
+					.encode_state()?,
 				)],
 			)?;
 		}

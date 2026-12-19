@@ -20,21 +20,21 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RollingAgeOutKey {
-	pub threshold: Desc<u64>,
+	pub threshold: Asc<u64>,
 	pub owner: Desc<Hash128>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct TumblingSealKey {
 	pub group: Desc<GroupId>,
-	pub threshold: Desc<u64>,
+	pub threshold: Asc<u64>,
 	pub owner: Desc<Hash128>,
 	pub window_start: Desc<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct TumblingSealSuffix {
-	pub threshold: Desc<u64>,
+	pub threshold: Asc<u64>,
 	pub owner: Desc<Hash128>,
 	pub window_start: Desc<u64>,
 }
@@ -48,9 +48,6 @@ pub struct ForgetPassQueueKey {
 pub struct ForgetBatchKey {
 	pub group: Desc<GroupId>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct ForgetCursorKey {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct CustomManagedDueKey {
@@ -152,26 +149,6 @@ impl Keyspace for ForgetBatch {
 
 	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
 		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ForgetCursor;
-
-impl Keyspace for ForgetCursor {
-	const ID: KeyspaceId = KeyspaceId::FORGET_CURSOR;
-	const NAME: &'static str = "FORGET_CURSOR";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = ForgetCursorKey;
-	type Suffix = ();
-
-	fn split(_key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, ())
-	}
-
-	fn join(_group: GroupId, _suffix: Self::Suffix) -> Self::GroupedKey {
-		ForgetCursorKey {}
 	}
 }
 

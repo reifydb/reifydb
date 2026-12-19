@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use std::ops::Bound;
 
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
@@ -20,9 +19,10 @@ use reifydb_core::{
 		operator::state::{KeyspaceId, OperatorStateKey},
 	},
 };
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_flow_async::transaction::operator_queue::OperatorQueueExtension;
-use reifydb_flow_async::{operator::HostOperator, transaction::FlowTransaction};
+use reifydb_flow_async::{
+	operator::HostOperator,
+	transaction::{FlowTransaction, operator_queue::OperatorQueueExtension},
+};
 use reifydb_testing_chaos::operator::forget_pass::StateFootprint;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_testing_sdk::in_process::harness::ArmedTimer;
@@ -40,13 +40,19 @@ impl<O: HostOperator> Harness<O> {
 		let items = txn
 			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 			.collect::<Result<Vec<_>, ValueError>>()?;
-		let mut footprint = StateFootprint::default();
+		let sealing_windows = txn
+			.operator_queue_peek(
+				operator,
+				KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL,
+				Bound::Unbounded,
+				usize::MAX,
+			)
+			.len();
+		let mut footprint = StateFootprint {
+			sealing_windows,
+			..StateFootprint::default()
+		};
 		for item in &items {
-			if let TaggedKey::OperatorState(state) = &item.key
-				&& state.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL
-			{
-				footprint.sealing_windows += 1;
-			}
 			if let TaggedKey::OperatorState(state) = &item.key
 				&& SESSION_KEYSPACES.contains(&state.keyspace)
 			{

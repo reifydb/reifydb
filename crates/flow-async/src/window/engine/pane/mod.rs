@@ -4,16 +4,12 @@
 use std::{collections::BTreeMap, fmt::Debug, hash::Hash, marker::PhantomData};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_core::{
-	key::operator::{keyspace::due::RollingAgeOut, state::group::GroupId},
-	metrics::heap::HeapSize,
-	state::timer::StateStore,
-};
+use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore};
 use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::{
-	operator::state::{due::DueIndex, seal::coord::Coord},
+	operator::state::seal::coord::Coord,
 	window::{
 		accumulator::{CountedAccumulator, UnmergeAccumulator},
 		engine::{
@@ -276,7 +272,6 @@ pub struct PaneEngine<G, C: Coord, A> {
 	merge: Merge<CountedAccumulator<A>>,
 	unmerge: Option<fn(&mut CountedAccumulator<A>, &CountedAccumulator<A>)>,
 	spans: PaneSpans<C::Span>,
-	age_out: DueIndex<RollingAgeOut>,
 	_pd: PhantomData<G>,
 }
 

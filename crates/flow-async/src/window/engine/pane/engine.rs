@@ -10,21 +10,21 @@ use std::{
 	slice::from_ref,
 };
 
-use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
+use reifydb_codec::row::operator::state::{OperatorState, StateCodec, decode};
 use reifydb_core::{
 	internal_err,
-	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
+	key::operator::{
+		keyspace::due::RollingAgeOut,
+		state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
+	},
 	metrics::heap::HeapSize,
-	state::timer::StateStore,
+	state::{operator_queue::DueOperatorQueue, timer::StateStore},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions};
 
 use crate::{
 	operator::{
-		state::{
-			due::{DueIndex, due_drop},
-			seal::coord::Coord,
-		},
+		state::seal::coord::Coord,
 		state_access::{get_classified, set},
 	},
 	window::{
@@ -55,7 +55,6 @@ where
 			merge,
 			unmerge: None,
 			spans,
-			age_out: DueIndex::default(),
 			_pd: PhantomData,
 		}
 	}
@@ -91,7 +90,7 @@ where
 	}
 
 	pub fn earliest_age_out(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
-		self.age_out.earliest(store)
+		Ok(DueOperatorQueue::<RollingAgeOut>::earliest(store)?.map(|key| key.threshold.0))
 	}
 
 	pub fn state_keys(&self, groups: &PaneGroups<G, C, Contribution<A>>) -> Vec<GroupStateKey> {
@@ -187,11 +186,10 @@ where
 		P: PanePublisher<G, C, A>,
 		RollingGroup<CountedAccumulator<A>, P::Published, Contribution<A>>: OperatorState + HeapSize,
 	{
-		let due: Vec<(GroupStateKey, RollingIndexEntry<G>)> =
-			self.age_out.due(store, cutoff.to_order(), usize::MAX)?;
+		let due = DueOperatorQueue::<RollingAgeOut>::pop_due(store, &cutoff.to_order(), usize::MAX)?;
 		let mut applied = PaneApplied::default();
-		for (index_key, entry) in due {
-			due_drop(store, &index_key)?;
+		for (_, index_row) in due {
+			let entry = decode::<RollingIndexEntry<G>>(&index_row)?;
 			let Some(row) = get_classified::<
 				_,
 				RollingGroup<CountedAccumulator<A>, P::Published, Contribution<A>>,
@@ -215,7 +213,6 @@ where
 		if !applied.withdrawn.is_empty() {
 			store.remove_row_number_for_group(&applied.withdrawn)?;
 		}
-		self.age_out.settle(store)?;
 		Ok(applied.emits)
 	}
 

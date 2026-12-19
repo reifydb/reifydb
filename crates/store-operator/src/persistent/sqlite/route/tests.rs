@@ -82,7 +82,7 @@ fn seed_groupless(store: &SqlitePersistent) {
 		store,
 		OPERATOR,
 		&RollingAgeOutKey {
-			threshold: Desc(7),
+			threshold: Asc(7),
 			owner: Desc(Hash128(9)),
 		},
 		b"age_out",

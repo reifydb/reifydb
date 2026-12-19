@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::key::{encode_u64, encode_u64_asc, encode_u128_asc};
+use reifydb_codec::key::{encode_u64_asc, encode_u128_asc};
 use reifydb_value::{
 	util::hash::Hash128,
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
@@ -28,7 +28,7 @@ fn a_root_only_keyspace_written_at_a_real_group_is_refused() {
 	typed_key::<RollingAgeOut>(
 		GroupId::hashed(Hash128(1)),
 		&RollingAgeOutKey {
-			threshold: Desc(1),
+			threshold: Asc(1),
 			owner: Desc(Hash128(2)),
 		},
 	);
@@ -48,12 +48,12 @@ fn a_multi_column_due_suffix_matches_the_bytes_the_index_is_written_with() {
 	let owner = Hash128(0x1122_3344_5566_7788_99aa_bbcc_ddee_ff00);
 
 	let typed = RollingAgeOutKey {
-		threshold: Desc(threshold),
+		threshold: Asc(threshold),
 		owner: Desc(owner),
 	}
 	.to_suffix_bytes();
 
-	let mut expected = encode_u64(threshold).to_vec();
+	let mut expected = encode_u64_asc(threshold).to_vec();
 	expected.extend(owner.0.to_be_bytes().iter().map(|byte| !byte));
 	assert_eq!(typed, expected);
 }
@@ -61,24 +61,24 @@ fn a_multi_column_due_suffix_matches_the_bytes_the_index_is_written_with() {
 #[test]
 fn a_descending_column_sorts_larger_values_first_once_it_reaches_the_wire() {
 	let small = RollingAgeOutKey {
-		threshold: Desc(1),
-		owner: Desc(Hash128(0)),
+		threshold: Asc(1),
+		owner: Desc(Hash128(1)),
 	}
 	.to_suffix_bytes();
 	let large = RollingAgeOutKey {
-		threshold: Desc(u64::MAX),
-		owner: Desc(Hash128(0)),
+		threshold: Asc(1),
+		owner: Desc(Hash128(u128::MAX)),
 	}
 	.to_suffix_bytes();
 
-	assert!(large < small, "the larger threshold must sort first on the wire");
+	assert!(large < small, "the larger owner must sort first on the wire");
 }
 
 #[test]
 fn every_due_suffix_survives_the_round_trip_through_its_bytes() {
 	for (threshold, window) in [(0u64, 0u64), (1, 2), (u64::MAX, u64::MAX), (7, u64::MAX)] {
 		let key = TumblingSealSuffix {
-			threshold: Desc(threshold),
+			threshold: Asc(threshold),
 			owner: Desc(Hash128(0xdead_beef)),
 			window_start: Desc(window),
 		};
@@ -91,7 +91,7 @@ fn every_due_suffix_survives_the_round_trip_through_its_bytes() {
 #[test]
 fn a_due_suffix_of_the_wrong_width_is_refused_rather_than_read_short() {
 	let full = RollingAgeOutKey {
-		threshold: Desc(9),
+		threshold: Asc(9),
 		owner: Desc(Hash128(9)),
 	}
 	.to_suffix_bytes();
@@ -105,14 +105,14 @@ fn the_two_due_keyspaces_never_address_the_same_row() {
 	let rolling = typed_key::<RollingAgeOut>(
 		GroupId::ROOT,
 		&RollingAgeOutKey {
-			threshold: Desc(5),
+			threshold: Asc(5),
 			owner: Desc(Hash128(1)),
 		},
 	);
 	let tumbling = typed_key::<TumblingSeal>(
 		GroupId::ROOT,
 		&TumblingSealSuffix {
-			threshold: Desc(5),
+			threshold: Asc(5),
 			owner: Desc(Hash128(1)),
 			window_start: Desc(0),
 		},
@@ -288,7 +288,7 @@ fn an_upper_prefix_cut_inside_the_variable_length_column_is_refused() {
 #[test]
 fn a_fixed_width_prefix_pads_exactly_as_the_byte_fill_does() {
 	let key = RollingAgeOutKey {
-		threshold: Desc(77),
+		threshold: Asc(77),
 		owner: Desc(Hash128(5)),
 	};
 	let bytes = key.to_suffix_bytes();

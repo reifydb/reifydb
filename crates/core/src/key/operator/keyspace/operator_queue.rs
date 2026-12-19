@@ -19,11 +19,7 @@ use crate::key::{
 		},
 		state::KeyspaceId,
 	},
-	typed::{
-		BoundedKey,
-		direction::{Asc, Desc},
-		layout::KeyLayout,
-	},
+	typed::{BoundedKey, direction::Asc, layout::KeyLayout},
 };
 
 pub const OPERATOR_QUEUE_COUNT: usize = 9;
@@ -190,7 +186,7 @@ impl DueOperatorQueueKey for RollingAgeOut {
 
 	fn at(due: &u64) -> RollingAgeOutKey {
 		RollingAgeOutKey {
-			threshold: Desc(*due),
+			threshold: Asc(*due),
 			owner: BoundedKey::low(),
 		}
 	}
@@ -201,7 +197,7 @@ impl DueOperatorQueueKey for TumblingSeal {
 
 	fn at(due: &u64) -> TumblingSealSuffix {
 		TumblingSealSuffix {
-			threshold: Desc(*due),
+			threshold: Asc(*due),
 			owner: BoundedKey::low(),
 			window_start: BoundedKey::low(),
 		}
