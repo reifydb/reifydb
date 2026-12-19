@@ -545,12 +545,12 @@ fn a_cut_that_fills_its_page_keeps_a_timer_for_the_rows_left() {
 	track(&mut ttl, &mut txn, writes);
 
 	let due = DateTime::from_nanos(T0 + HOUR);
-	let fired = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
+	let fired = TimerWheel::pop_due(ttl.operator, &mut txn, due, 16).unwrap();
 	assert_eq!(fired.len(), 1, "the sink must hold one timer at the shared due");
 	assert!(ttl.on_timer(&mut txn, &fired[0]).unwrap().output.is_some(), "the fire must cut a page of rows");
 	assert_eq!(row_removes(&txn).len(), CUT_PAGE, "one fire must cut exactly one page");
 
-	let again = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
+	let again = TimerWheel::pop_due(ttl.operator, &mut txn, due, 16).unwrap();
 	assert_eq!(again.len(), 1, "the row past the cut page must still have a timer on the wheel");
 	ttl.on_timer(&mut txn, &again[0]).unwrap();
 	assert_eq!(row_removes(&txn).len(), rows as usize, "the second fire must cut the row that was left");
@@ -648,14 +648,14 @@ fn a_page_full_of_stale_entries_keeps_a_timer_for_the_entries_left() {
 	track(&mut ttl, &mut txn, moved);
 
 	let due = DateTime::from_nanos(T0 + HOUR);
-	let fired = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
+	let fired = TimerWheel::pop_due(ttl.operator, &mut txn, due, 16).unwrap();
 	assert_eq!(fired.len(), 1, "the sink must hold one timer at the stale due");
 	assert!(
 		ttl.on_timer(&mut txn, &fired[0]).unwrap().output.is_none(),
 		"a page of stale entries must cut nothing"
 	);
 
-	let again = TimerWheel::take_due(ttl.operator, &mut txn, due, 16, None).unwrap().timers;
+	let again = TimerWheel::pop_due(ttl.operator, &mut txn, due, 16).unwrap();
 	assert_eq!(again.len(), 1, "the stale entry past the page must still have a timer on the wheel");
 	assert!(ttl.on_timer(&mut txn, &again[0]).unwrap().output.is_none(), "the last stale entry must cut nothing");
 	assert!(row_removes(&txn).is_empty(), "no moved row may be cut at its stale due");

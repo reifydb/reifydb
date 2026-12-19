@@ -139,6 +139,16 @@ impl OperatorQueue {
 			.collect()
 	}
 
+	pub fn walk(&self, visit: &mut dyn FnMut(EncodedKey, &EncodedPodRow) -> bool) {
+		for (lead, tails) in self.leads.iter() {
+			for (tail, row) in tails.iter() {
+				if !visit(joined(lead, tail), row) {
+					return;
+				}
+			}
+		}
+	}
+
 	pub fn first(&self) -> Option<(&EncodedKey, &Tails)> {
 		self.leads.get_min().map(|(lead, tails)| (lead, tails))
 	}

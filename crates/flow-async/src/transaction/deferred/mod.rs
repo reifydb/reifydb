@@ -33,7 +33,6 @@ use tracing::instrument;
 
 use crate::{
 	operator::metrics::ReadTotals,
-	timer::TimerDue,
 	transaction::{
 		DeferredParams, LookupContext,
 		operator_queue::TxnOperatorQueues,
@@ -61,7 +60,6 @@ pub struct DeferredTransaction {
 	pub interceptors: Interceptors,
 	pub emitted: bool,
 	pub captured: Option<Vec<(ViewId, Diff)>>,
-	pub armed: Vec<TimerDue>,
 	pub operator_queues: TxnOperatorQueues,
 	pub read_totals: HashMap<OperatorId, ReadTotals>,
 	pub clock: Clock,
@@ -101,7 +99,6 @@ impl DeferredTransaction {
 			interceptors: params.interceptors,
 			emitted: false,
 			captured: None,
-			armed: Vec::new(),
 			operator_queues: TxnOperatorQueues::default(),
 			read_totals: HashMap::new(),
 			clock: params.clock,

@@ -259,7 +259,7 @@ fn keyspace_of(key: &TaggedKey) -> Option<KeyspaceId> {
 }
 
 fn is_timer_row(key: &TaggedKey) -> bool {
-	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL || keyspace == KeyspaceId::TIMER_INDEX)
+	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL)
 }
 
 fn state_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<String> {
@@ -337,9 +337,7 @@ fn advance(txn: &mut DeferredTransaction, operator: &mut WindowOperator, waterma
 	};
 	loop {
 		txn.set_flow_watermark(watermark);
-		let due = TimerWheel::take_due(operator.id(), txn, watermark, usize::MAX, None)
-			.expect("the wheel must scan")
-			.timers;
+		let due = TimerWheel::pop_due(operator.id(), txn, watermark, usize::MAX).expect("the wheel must pop");
 		if due.is_empty() {
 			return emitted;
 		}

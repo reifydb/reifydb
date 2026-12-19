@@ -58,6 +58,10 @@ impl StandardOperatorStore {
 		self.resident.operator_queues().snapshot(operator, queue)
 	}
 
+	pub fn operator_queue_has_wheel(&self, operator: OperatorId) -> bool {
+		self.resident.operator_queues().has_wheel(operator)
+	}
+
 	#[instrument(name = "store::operator::state_exists", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
 	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
 		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());

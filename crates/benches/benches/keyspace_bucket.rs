@@ -18,7 +18,7 @@ use reifydb_core::{
 		operator::{
 			keyspace::{
 				KEYSPACES, KeyspaceVisitor, columns_fixed_width, columns_width, dispatch,
-				join::JoinLeft, suffix_width_of, timer::TimerIndex, window::GuestAccumulator,
+				join::JoinLeft, suffix_width_of, window::GuestAccumulator,
 			},
 			state::group::GroupId,
 			traits::Keyspace,
@@ -333,7 +333,6 @@ fn main() {
 	for keys in sizes {
 		bench_keyspace::<JoinLeft>(&mut report, keys, repeats);
 		bench_keyspace::<GuestAccumulator>(&mut report, keys, repeats);
-		bench_keyspace::<TimerIndex>(&mut report, keys, repeats);
 	}
 	report.save();
 }

@@ -89,7 +89,7 @@ use crate::{
 		sink::DurableSink,
 		state::tests::{scan_operator, whole_keyspace},
 	},
-	timer::{Timer, TimerDue, extension::TimerExtension},
+	timer::{Timer, extension::TimerExtension},
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
@@ -402,10 +402,6 @@ impl FlowTransaction for CountingTxn {
 
 	fn pending_mut(&mut self) -> &mut Pending {
 		self.inner.pending_mut()
-	}
-
-	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
-		self.inner.armed_mut()
 	}
 
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {

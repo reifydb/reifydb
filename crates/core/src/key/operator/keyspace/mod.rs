@@ -41,7 +41,7 @@ use crate::{
 					GuestRowMapping, NodeCounter, SealLedger, SourceWatermark, TakeRow,
 				},
 				row_ttl::{PartitionedRowTtlArm, PartitionedRowTtlEntry, RowTtlArm, RowTtlEntry},
-				timer::{TimerIndex, TimerWheel},
+				timer::TimerWheel,
 				window::{
 					Accumulator, Emit, EngineMeta, GuestAccumulator, GuestWindowCell, RollingMeta,
 					RollingPane, RowIndex, Session, SessionMember, WindowCell,
@@ -193,7 +193,6 @@ catalogue!(
 	RowTtlArm,
 	PartitionedRowTtlArm,
 	TimerWheel,
-	TimerIndex,
 	RollingAgeOut,
 	TumblingSeal,
 	ForgetPassQueue,
@@ -277,8 +276,7 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY
 		| KeyspaceId::ROW_TTL_ARM
 		| KeyspaceId::PARTITIONED_ROW_TTL_ARM
-		| KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
-		| KeyspaceId::TIMER_INDEX => RootSibling::None,
+		| KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL => RootSibling::None,
 
 		other => panic!(
 			"keyspace {} answers nothing about root siblings; a keyspace that reaches a group sweep \

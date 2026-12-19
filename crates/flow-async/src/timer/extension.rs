@@ -9,18 +9,13 @@ use reifydb_core::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	timer::{Timer, TimerDue, wheel::TimerWheel},
+	timer::{Timer, wheel::TimerWheel},
 	transaction::FlowTransaction,
 };
 
 pub trait TimerExtension: FlowTransaction {
 	fn arm_timer(&mut self, operator: OperatorId, timer: &Timer) -> Result<(), ValueError> {
-		TimerWheel::arm(operator, self, timer)?;
-		self.push_armed(TimerDue {
-			operator_id: operator,
-			due: timer.due,
-		});
-		Ok(())
+		TimerWheel::arm(operator, self, timer)
 	}
 
 	fn disarm_timer(&mut self, operator: OperatorId, timer: &Timer) -> Result<(), ValueError> {
@@ -33,14 +28,7 @@ pub trait TimerExtension: FlowTransaction {
 		kind: TimerKind,
 		moves: &[TimerMove],
 	) -> Result<(), ValueError> {
-		TimerWheel::rearm(operator, self, kind, moves)?;
-		for due in moves.iter().filter(|timer| timer.before != timer.after).filter_map(|timer| timer.after) {
-			self.push_armed(TimerDue {
-				operator_id: operator,
-				due,
-			});
-		}
-		Ok(())
+		TimerWheel::rearm(operator, self, kind, moves)
 	}
 
 	fn disarm_timer_by_key(

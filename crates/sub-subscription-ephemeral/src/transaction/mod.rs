@@ -34,7 +34,7 @@ use reifydb_flow::{
 };
 use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
-	timer::{Timer, TimerDue},
+	timer::Timer,
 	transaction::{
 		FlowTransaction,
 		dictionary::DictionaryExtension,
@@ -63,7 +63,6 @@ pub struct EphemeralTransaction {
 	pub pending: Pending,
 	pub query: MultiReadTransaction,
 	pub catalog: Catalog,
-	pub armed: Vec<TimerDue>,
 	pub operator_queues: TxnOperatorQueues,
 	pub clock: Clock,
 	pub batch_time: Option<DateTime>,
@@ -93,7 +92,6 @@ impl EphemeralTransaction {
 			pending: Pending::new(),
 			query,
 			catalog,
-			armed: Vec::new(),
 			operator_queues: TxnOperatorQueues::default(),
 			clock,
 			batch_time: None,
@@ -354,10 +352,6 @@ impl FlowTransaction for EphemeralTransaction {
 		&mut self.pending
 	}
 
-	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
-		&mut self.armed
-	}
-
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {
 		&mut self.operator_queues
 	}
@@ -366,6 +360,10 @@ impl FlowTransaction for EphemeralTransaction {
 		let slot = operator_queue_slot(queue)
 			.unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
 		OperatorQueue::new(&OPERATOR_QUEUES[slot])
+	}
+
+	fn operator_queue_has_wheel(&self, _operator: OperatorId) -> bool {
+		false
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

@@ -76,6 +76,12 @@ impl OperatorStore {
 		}
 	}
 
+	pub fn operator_queue_has_wheel(&self, operator: OperatorId) -> bool {
+		match self {
+			OperatorStore::Standard(store) => store.operator_queue_has_wheel(operator),
+		}
+	}
+
 	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
 		match self {
 			OperatorStore::Standard(store) => store.state_exists(probes),

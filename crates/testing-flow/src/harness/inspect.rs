@@ -2,9 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_codec::row::operator::state::decode;
+use std::ops::Bound;
+
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::operator::state::decode;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_core::internal_err;
@@ -19,6 +20,8 @@ use reifydb_core::{
 		operator::state::{KeyspaceId, OperatorStateKey},
 	},
 };
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_flow_async::transaction::operator_queue::OperatorQueueExtension;
 use reifydb_flow_async::{operator::HostOperator, transaction::FlowTransaction};
 use reifydb_testing_chaos::operator::forget_pass::StateFootprint;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
@@ -78,22 +81,19 @@ impl<O: HostOperator> Harness<O> {
 	pub fn armed_timers(&mut self) -> Result<Vec<ArmedTimer>, ValueError> {
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());
-		let items = txn
-			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let entries = txn.operator_queue_peek(
+			operator,
+			KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
+			Bound::Unbounded,
+			usize::MAX,
+		);
 		self.end(txn);
 		let mut armed = Vec::new();
-		for item in items {
-			let TaggedKey::OperatorState(state) = &item.key else {
-				continue;
-			};
-			if state.keyspace != KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
-				continue;
-			}
-			let Some(wheel) = TimerWheelKey::from_suffix_bytes(&state.suffix) else {
+		for (wheel_key, row) in entries {
+			let Some(wheel) = TimerWheelKey::from_suffix_bytes(wheel_key.as_slice()) else {
 				return internal_err!("a timer wheel row carries no due, kind and id");
 			};
-			let key: Vec<u8> = decode(&EncodedPodRow::from(item.bytes))?;
+			let key: Vec<u8> = decode(&row)?;
 			armed.push(ArmedTimer {
 				due: wheel.due.0,
 				kind: wheel.kind.0,

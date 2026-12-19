@@ -43,7 +43,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
-	timer::{Timer, TimerDue},
+	timer::Timer,
 	transaction::{
 		FlowTransaction, LookupAt, ViewLayers,
 		deferred::{
@@ -109,10 +109,6 @@ impl FlowTransaction for DeferredTransaction {
 
 	fn pending_mut(&mut self) -> &mut Pending {
 		&mut self.pending
-	}
-
-	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
-		&mut self.armed
 	}
 
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {

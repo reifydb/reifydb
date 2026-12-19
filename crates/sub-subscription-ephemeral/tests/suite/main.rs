@@ -12,5 +12,6 @@ mod parity;
 mod poller_delivery;
 mod register_failure;
 mod rownum_unnamed;
+mod timer;
 mod transaction;
 mod unsubscribe;

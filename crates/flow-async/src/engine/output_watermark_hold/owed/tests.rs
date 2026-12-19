@@ -10,7 +10,10 @@ use reifydb_core::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
 	},
-	interface::catalog::{flow::FlowEdge, id::buffer::SeriesId},
+	interface::catalog::{
+		flow::{FlowEdge, FlowId},
+		id::buffer::SeriesId,
+	},
 	operator_with::MemberWith,
 	state::timer::{TimerKind, member_timer_key},
 };
@@ -30,7 +33,7 @@ use crate::{
 			operator::{WindowConfig, WindowOperator},
 		},
 	},
-	timer::{Timer, TimerDue, extension::TimerExtension},
+	timer::{Timer, extension::TimerExtension},
 	transaction::{source_watermark::SourceWatermarks, tests::FlowTxn},
 };
 
@@ -128,7 +131,6 @@ fn held_children(node: BoxedHostOperator, children: &[OperatorId], owed_key: Opt
 	}
 	let flow = builder.build();
 	SourceWatermarks::advance(SOURCE, &mut txn, at_millis(WATERMARK_MS)).expect("the source advances");
-	let mut registry = TimerRegistry::default();
 	if let Some(key) = owed_key {
 		let timer = Timer {
 			due: at_millis(DUE_MS),
@@ -136,17 +138,9 @@ fn held_children(node: BoxedHostOperator, children: &[OperatorId], owed_key: Opt
 			key,
 		};
 		txn.arm_timer(NODE, &timer).expect("the timer arms");
-		registry.fold(
-			FLOW,
-			vec![TimerDue {
-				operator_id: NODE,
-				due: timer.due,
-			}],
-		);
 	}
 	let operators: BTreeMap<(FlowId, OperatorId), BoxedHostOperator> = BTreeMap::from([((FLOW, NODE), node)]);
 	let owed = OwedTimers {
-		timers: &registry,
 		flow_watermark: Some(at_millis(WATERMARK_MS)),
 	};
 	let computed = output_watermarks(&mut txn, &flow, &operators, flow.topological_order(), &[], &owed)

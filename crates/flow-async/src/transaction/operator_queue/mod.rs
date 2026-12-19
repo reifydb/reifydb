@@ -3,22 +3,31 @@
 
 use std::{collections::HashMap, ops::Bound};
 
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId},
-	state::operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
+	state::{
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
+		timer::TimerKind,
+	},
 };
 use reifydb_store_operator::operator_queue::map::OperatorQueue;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::transaction::{FlowTransaction, scope::scoped_key};
 
 #[derive(Clone, Default)]
 pub struct TxnOperatorQueues {
 	copies: HashMap<(OperatorId, KeyspaceId), OperatorQueue>,
+}
+
+impl TxnOperatorQueues {
+	pub fn touches(&self, id: OperatorId, queue: KeyspaceId) -> bool {
+		self.copies.contains_key(&(id, queue))
+	}
 }
 
 fn copy_of<T: FlowTransaction + ?Sized>(txn: &mut T, id: OperatorId, queue: KeyspaceId) -> &mut OperatorQueue {
@@ -88,6 +97,19 @@ pub trait OperatorQueueExtension: FlowTransaction {
 		limit: usize,
 	) -> Vec<OperatorQueueEntry> {
 		copy_of(self, id, queue).peek(from, limit)
+	}
+
+	fn operator_queue_unique_due(&mut self, id: OperatorId, kind: TimerKind, timer: &[u8; 16]) -> Option<DateTime> {
+		copy_of(self, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL).unique_due(kind, timer)
+	}
+
+	fn operator_queue_walk(
+		&mut self,
+		id: OperatorId,
+		queue: KeyspaceId,
+		visit: &mut dyn FnMut(EncodedKey, &EncodedPodRow) -> bool,
+	) {
+		copy_of(self, id, queue).walk(visit);
 	}
 
 	fn operator_queue_remove(&mut self, id: OperatorId, queue: KeyspaceId, keys: &[EncodedKey]) {

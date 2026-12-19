@@ -26,7 +26,7 @@ use reifydb_core::{
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
-	timer::{Timer, TimerDue},
+	timer::Timer,
 	transaction::{
 		FlowTransaction, dictionary::DictionaryExtension, operator_queue::TxnOperatorQueues, pending_get,
 		substrate::FlowSubstrate,
@@ -55,7 +55,6 @@ pub struct TestFlowTransaction {
 	catalog: Catalog,
 	substrate: FlowSubstrate,
 	pending: Pending,
-	armed: Vec<TimerDue>,
 	operator_queues: TxnOperatorQueues,
 	batch_time: Option<DateTime>,
 	flow_watermark: Option<DateTime>,
@@ -83,7 +82,6 @@ impl TestFlowTransaction {
 				WriteTracker::detached(),
 			),
 			pending: Pending::new(),
-			armed: Vec::new(),
 			operator_queues: TxnOperatorQueues::default(),
 			batch_time: None,
 			flow_watermark: None,
@@ -128,10 +126,6 @@ impl FlowTransaction for TestFlowTransaction {
 
 	fn pending_mut(&mut self) -> &mut Pending {
 		&mut self.pending
-	}
-
-	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
-		&mut self.armed
 	}
 
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {

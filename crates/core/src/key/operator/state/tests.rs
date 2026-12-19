@@ -50,11 +50,10 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
+const CENSUS: [(&str, KeyspaceId, Phase, bool); 50] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
 	("OPERATOR_QUEUE_TIMER_WHEEL", KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Phase::Identity, true),
-	("TIMER_INDEX", KeyspaceId::TIMER_INDEX, Phase::Identity, true),
 	("JOIN_ROW_MAPPING", KeyspaceId::JOIN_ROW_MAPPING, Phase::Identity, true),
 	("GROUP_ROW_MAPPING", KeyspaceId::GROUP_ROW_MAPPING, Phase::Identity, true),
 	("GUEST_ROW_MAPPING", KeyspaceId::GUEST_ROW_MAPPING, Phase::Identity, true),

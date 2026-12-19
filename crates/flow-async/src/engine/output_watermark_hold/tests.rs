@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
@@ -24,6 +25,7 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
+	state::timer::TimerKind,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
@@ -50,8 +52,12 @@ use crate::{
 		provider::EmptyOperatorProvider,
 		window::operator::{WindowConfig, WindowOperator},
 	},
-	timer::TimerDue,
-	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
+	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	transaction::{
+		DeferredParams,
+		deferred::DeferredTransaction,
+		substrate::{FlowSubstrate, tests::persist},
+	},
 };
 
 const FLOW: FlowId = FlowId(1);
@@ -185,6 +191,7 @@ struct Harness {
 	inner: FlowEngineInner,
 	builder: FlowBuilder,
 	edges: u64,
+	armed: Vec<(OperatorId, Timer)>,
 }
 
 impl Harness {
@@ -196,6 +203,7 @@ impl Harness {
 			inner,
 			builder: FlowDag::builder(FLOW),
 			edges: 0,
+			armed: Vec::new(),
 		}
 	}
 
@@ -263,13 +271,7 @@ impl Harness {
 	}
 
 	fn armed(mut self, id: u64, due: i64) -> Self {
-		self.inner.timers.fold(
-			FLOW,
-			vec![TimerDue {
-				operator_id: OperatorId(id),
-				due: at_millis(due),
-			}],
-		);
+		self.armed.push((OperatorId(id), seal_timer(due)));
 		self
 	}
 
@@ -283,6 +285,7 @@ impl Harness {
 			engine,
 			mut inner,
 			builder,
+			armed,
 			..
 		} = self;
 		inner.register_flow_dag(builder.build());
@@ -290,9 +293,42 @@ impl Harness {
 		for advance in advances {
 			SourceWatermarks::advance(advance.source, &mut txn, advance.at).unwrap();
 		}
+		for (operator, timer) in &armed {
+			txn.arm_timer(*operator, timer).unwrap();
+		}
 		let mut held = inner.holds(&mut txn, FLOW).unwrap();
 		held.sort_by_key(|hold| hold.object);
 		held
+	}
+
+	fn holds_after(
+		self,
+		advances: SourceWatermarkAdvances,
+		prepare: impl FnOnce(&TestEngine, &mut DeferredTransaction),
+	) -> OutputWatermarkHolds {
+		let Harness {
+			engine,
+			mut inner,
+			builder,
+			..
+		} = self;
+		inner.register_flow_dag(builder.build());
+		let mut txn = deferred(&engine);
+		for advance in advances {
+			SourceWatermarks::advance(advance.source, &mut txn, advance.at).unwrap();
+		}
+		prepare(&engine, &mut txn);
+		let mut held = inner.holds(&mut txn, FLOW).unwrap();
+		held.sort_by_key(|hold| hold.object);
+		held
+	}
+}
+
+fn seal_timer(due: i64) -> Timer {
+	Timer {
+		due: at_millis(due),
+		kind: TimerKind::Seal,
+		key: EncodedKey::new(Vec::new()),
 	}
 }
 
@@ -649,4 +685,44 @@ fn a_stage_below_a_member_child_inherits_that_childs_hold() {
 		.holds(vec![advance(1, 120_000)]);
 
 	assert_eq!(held, vec![hold(5, 110_000), hold(6, 60_000)]);
+}
+
+#[test]
+fn an_arm_made_in_this_txn_caps_the_hold_before_it_commits() {
+	// The hold runs at the end of the tick in the same txn, so reading only committed timers would skip this cap.
+	let held = Harness::new()
+		.node(source(1))
+		.node(stage(2))
+		.node(sink(3))
+		.edge(1, 2)
+		.edge(2, 3)
+		.sealing(2, seconds(1))
+		.registered_sink(3, FLOW)
+		.holds_after(vec![advance(1, 40_000)], |_, txn| {
+			txn.arm_timer(OperatorId(2), &seal_timer(11_001)).unwrap();
+		});
+
+	assert_eq!(held, vec![hold(3, 10_000)]);
+}
+
+#[test]
+fn a_committed_timer_popped_in_this_txn_no_longer_caps_the_hold() {
+	// Reading the shared store instead of the txn copy would still see the fired timer and hold the view back.
+	let held = Harness::new()
+		.node(source(1))
+		.node(stage(2))
+		.node(sink(3))
+		.edge(1, 2)
+		.edge(2, 3)
+		.sealing(2, seconds(1))
+		.registered_sink(3, FLOW)
+		.holds_after(vec![advance(1, 40_000)], |engine, txn| {
+			let mut seed = deferred(engine);
+			seed.arm_timer(OperatorId(2), &seal_timer(11_001)).unwrap();
+			persist(&engine.inner().operator_state(), &seed.take_pending());
+			let popped = TimerWheel::pop_due(OperatorId(2), txn, at_millis(40_000), usize::MAX).unwrap();
+			assert_eq!(popped.len(), 1, "precondition: the committed timer is due and pops");
+		});
+
+	assert_eq!(held, vec![hold(3, 39_000)]);
 }

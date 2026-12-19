@@ -32,7 +32,7 @@ use reifydb_flow_async::{
 		apply::{ApplyOperator, output_layout_of},
 	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
-	transaction::FlowTransaction,
+	transaction::{FlowTransaction, operator_queue::TxnOperatorQueues},
 	window::engine::tumbling::TumblingIndexEntry,
 };
 use reifydb_sdk::{
@@ -186,17 +186,12 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.txn.set_flow_watermark(flow_watermark);
 		let mut fired = 0usize;
 		for _ in 0..ROUNDS_MAX {
-			let due = TimerWheel::take_due(
-				self.operator_id,
-				&mut self.txn,
-				at,
-				TimersPerScan::MAX.timers(),
-				None,
-			)?;
-			if due.timers.is_empty() {
+			let due =
+				TimerWheel::pop_due(self.operator_id, &mut self.txn, at, TimersPerScan::MAX.timers())?;
+			if due.is_empty() {
 				return Ok(fired);
 			}
-			for timer in due.timers {
+			for timer in due {
 				self.fire_timer(timer.due, timer.kind, timer.key.as_slice())?;
 				fired += 1;
 			}
@@ -314,7 +309,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			.filter(|(key, _)| {
 				OperatorStateKey::decode(key).is_none_or(|decoded| {
 					decoded.keyspace != KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
-						&& decoded.keyspace != KeyspaceId::TIMER_INDEX
 				})
 			})
 			.collect()
@@ -347,7 +341,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 
 	pub fn reset(&mut self) -> Result<(), SdkError> {
 		*self.txn.pending_mut() = Pending::new();
-		self.txn.take_armed();
+		*self.txn.operator_queues_mut() = TxnOperatorQueues::default();
 		self.txn.source_watermark_cache().clear();
 		self.txn.row_shape_cache(self.operator_id).clear();
 		self.txn.set_version(CommitVersion(1));

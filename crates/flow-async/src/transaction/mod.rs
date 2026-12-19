@@ -59,7 +59,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
-	timer::{Timer, TimerDue},
+	timer::Timer,
 	transaction::{operator_queue::TxnOperatorQueues, read::flow_merge_pending_iterator, substrate::FlowSubstrate},
 };
 
@@ -216,12 +216,14 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 
 	fn pending_mut(&mut self) -> &mut Pending;
 
-	fn armed_mut(&mut self) -> &mut Vec<TimerDue>;
-
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues;
 
 	fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
 		self.operator_store().operator_queue_snapshot(operator, queue)
+	}
+
+	fn operator_queue_has_wheel(&self, operator: OperatorId) -> bool {
+		self.operator_store().operator_queue_has_wheel(operator)
 	}
 
 	fn read_totals_mut(&mut self) -> Option<&mut HashMap<OperatorId, ReadTotals>> {
@@ -281,14 +283,6 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 
 	fn take_pending(&mut self) -> Pending {
 		take(self.pending_mut())
-	}
-
-	fn push_armed(&mut self, armed: TimerDue) {
-		self.armed_mut().push(armed);
-	}
-
-	fn take_armed(&mut self) -> Vec<TimerDue> {
-		take(self.armed_mut())
 	}
 
 	fn range(

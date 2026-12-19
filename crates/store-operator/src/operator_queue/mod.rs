@@ -119,6 +119,10 @@ impl OperatorQueueStore {
 		}
 	}
 
+	pub fn has_wheel(&self, operator: OperatorId) -> bool {
+		self.wheels.contains(&operator)
+	}
+
 	pub fn wheels(&self) -> Vec<OperatorId> {
 		self.wheels.iter().map(|operator| *operator).collect()
 	}

@@ -32,14 +32,23 @@ impl MetricsCollector for OperatorQueueCollector {
 				.fold((0, 0), |(entries, bytes), metric| {
 					(entries + metric.entries, bytes + metric.bytes)
 				});
-			let scope = format!("{SCOPE}::{}", spec.name);
+			let scope = format!("{SCOPE}::{}", short_name(spec.name));
 			out.push(MetricsSample::count(scope.clone(), "entries", entries as u64));
 			out.push(MetricsSample::bytes(scope, "bytes", ByteSize::from_bytes(bytes as u64)));
 		}
 		for metric in metrics {
-			let scope = format!("{SCOPE}::operator::{}::{}", metric.operator.0, metric.queue.name());
+			let scope = format!(
+				"{SCOPE}::operator::{}::{}",
+				metric.operator.0,
+				short_name(&metric.queue.name())
+			);
 			out.push(MetricsSample::count(scope.clone(), "entries", metric.entries as u64));
 			out.push(MetricsSample::bytes(scope, "bytes", ByteSize::from_bytes(metric.bytes as u64)));
 		}
 	}
+}
+
+fn short_name(name: &str) -> &str {
+	name.strip_prefix("OPERATOR_QUEUE_")
+		.unwrap_or_else(|| panic!("operator queue {name} does not carry the OPERATOR_QUEUE_ prefix"))
 }

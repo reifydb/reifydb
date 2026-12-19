@@ -85,7 +85,6 @@ impl FlowEngineInner {
 	}
 
 	pub fn clear(&mut self) {
-		self.timers.clear();
 		self.operators.clear();
 		self.durable_sinks.clear();
 		self.flows.clear();
@@ -109,8 +108,6 @@ impl FlowEngineInner {
 			})
 			.unwrap_or_default();
 		let ephemeral = flow.is_some_and(|flow| flow.ephemeral);
-
-		self.timers.remove_flow(flow_id);
 
 		for operator_id in node_ids {
 			self.operators.remove(&(flow_id, operator_id));

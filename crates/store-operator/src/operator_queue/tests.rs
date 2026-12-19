@@ -304,7 +304,6 @@ fn queue_slots_cover_the_nine_queue_ids_and_nothing_else() {
 		}
 	}
 	assert_eq!(found, OPERATOR_QUEUES.len(), "no keyspace outside the queue list may have a slot");
-	assert_eq!(operator_queue_slot(KeyspaceId::TIMER_INDEX), None);
 	assert_eq!(operator_queue_slot(KeyspaceId::FORGET_CURSOR), None);
 }
 

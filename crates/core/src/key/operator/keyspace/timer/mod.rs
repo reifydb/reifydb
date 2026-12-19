@@ -26,12 +26,6 @@ pub struct TimerWheelKey {
 	pub id: Asc<[u8; 16]>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct TimerIndexKey {
-	pub kind: Asc<TimerKind>,
-	pub id: Asc<[u8; 16]>,
-}
-
 pub fn timer_id(bytes: &[u8]) -> [u8; 16] {
 	xxh3_128(bytes).0.to_be_bytes()
 }
@@ -46,26 +40,6 @@ impl Keyspace for TimerWheel {
 
 	type GroupedKey = TimerWheelKey;
 	type Suffix = TimerWheelKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TimerIndex;
-
-impl Keyspace for TimerIndex {
-	const ID: KeyspaceId = KeyspaceId::TIMER_INDEX;
-	const NAME: &'static str = "TIMER_INDEX";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = TimerIndexKey;
-	type Suffix = TimerIndexKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
 		(GroupId::ROOT, *key)

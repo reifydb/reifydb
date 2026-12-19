@@ -12,16 +12,13 @@ use forget_passes_per_dispatch::ForgetPassesPerDispatch;
 use reifydb_core::{
 	common::ChangeVersion,
 	flow::dag::FlowDag,
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		change::Change,
-	},
+	interface::{catalog::flow::OperatorId, change::Change},
 	internal_err,
-	key::operator::keyspace::timer::TimerWheelKey,
+	key::operator::state::KeyspaceId,
 	state::timer::TimerKind,
 };
 use reifydb_flow::txn::Intern;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::datetime::DateTime};
 use seal_slices_per_dispatch::SealSlicesPerDispatch;
 use timer_rounds::TimerRounds;
 use timers_per_dispatch::TimersPerDispatch;
@@ -29,7 +26,7 @@ use timers_per_dispatch::TimersPerDispatch;
 use crate::{
 	engine::{FlowEngineInner, dispatch::Node},
 	operator::host::TxnHostContext,
-	timer::{Timer, TimerDue, registry::TimerStage, timer_runs, wheel::TimerWheel},
+	timer::{Timer, timer_runs, wheel::TimerWheel},
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
 };
 
@@ -64,77 +61,23 @@ impl FlowEngineInner {
 	) -> Result<u32, ValueError> {
 		let sources = self.flow_watermark_sources(flow);
 		if sources.is_empty() {
-			let armed = self.file_foreign_arms(flow.id, txn.take_armed());
-			self.timers.fold(flow.id, armed);
 			return Ok(0);
 		}
-
-		let mut stage = self.timers.stage(flow.id);
-		let fired = self.dispatch_staged_timers(txn, flow, version, topo, &sources, &mut stage, forget_cap)?;
-		self.timers.apply(stage);
-		Ok(fired)
-	}
-
-	fn file_foreign_arms(&mut self, flow: FlowId, armed: Vec<TimerDue>) -> Vec<TimerDue> {
-		let mut own = Vec::with_capacity(armed.len());
-		for entry in armed {
-			match self.operator_owner(entry.operator_id) {
-				Some(owner) if owner != flow => self.timers.fold(owner, vec![entry]),
-				_ => own.push(entry),
-			}
-		}
-		own
-	}
-
-	fn operator_owner(&self, operator: OperatorId) -> Option<FlowId> {
-		self.operators
-			.keys()
-			.chain(self.durable_sinks.keys())
-			.find(|(_, id)| *id == operator)
-			.map(|(flow, _)| *flow)
-	}
-
-	#[allow(clippy::too_many_arguments)]
-	fn dispatch_staged_timers<T: FlowTransaction + Intern>(
-		&mut self,
-		txn: &mut T,
-		flow: &FlowDag,
-		version: ChangeVersion,
-		topo: &[OperatorId],
-		sources: &[OperatorId],
-		stage: &mut TimerStage,
-		forget_cap: ForgetPassesPerDispatch,
-	) -> Result<u32, ValueError> {
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
 		let mut budget = TimersPerDispatch::MAX.timers();
 		let mut forget_left = forget_cap.passes();
 		let mut seal_slice_left = SealSlicesPerDispatch::MAX.slices();
 		let mut held: Vec<(OperatorId, Timer)> = Vec::new();
-		let mut cursors: HashMap<OperatorId, TimerWheelKey> = HashMap::new();
 		loop {
-			let flow_watermark = SourceWatermarks::flow_watermark(sources, txn)?;
+			let flow_watermark = SourceWatermarks::flow_watermark(&sources, txn)?;
 			txn.set_flow_watermark(flow_watermark);
-			let armed = self.file_foreign_arms(flow.id, txn.take_armed());
-			for entry in &armed {
-				if cursors.get(&entry.operator_id).is_some_and(|cursor| entry.due <= cursor.due.0) {
-					cursors.remove(&entry.operator_id);
-				}
-			}
 			let mut due: Vec<(OperatorId, Timer)> = Vec::new();
-			for candidate in stage.due_before(armed, flow_watermark) {
+			for operator_id in due_wheels(txn, flow, flow_watermark)? {
 				if budget == 0 {
 					break;
 				}
-				let operator_id = candidate.operator_id;
-				let taken = TimerWheel::take_due(
-					operator_id,
-					txn,
-					flow_watermark,
-					budget,
-					cursors.get(&operator_id),
-				)?;
-				for timer in taken.timers {
+				for timer in TimerWheel::pop_due(operator_id, txn, flow_watermark, budget)? {
 					budget -= 1;
 					if timer.kind == TimerKind::ForgetPass {
 						if forget_left == 0 {
@@ -152,27 +95,11 @@ impl FlowEngineInner {
 					}
 					due.push((operator_id, timer));
 				}
-				if let Some(resume) = taken.resume {
-					cursors.insert(operator_id, resume);
-				}
-				stage.refresh(
-					operator_id,
-					taken.next.map(|due| TimerDue {
-						operator_id,
-						due,
-					}),
-				);
 			}
 			if due.is_empty() {
-				let mut rearmed = Vec::with_capacity(held.len());
 				for (operator_id, timer) in held {
 					TimerWheel::arm(operator_id, txn, &timer)?;
-					rearmed.push(TimerDue {
-						operator_id,
-						due: timer.due,
-					});
 				}
-				stage.fold(rearmed);
 				return Ok(fired_total);
 			}
 			rounds += 1;
@@ -283,6 +210,28 @@ impl FlowEngineInner {
 			self.run_topology(txn, flow, pending, topo)?;
 		}
 	}
+}
+
+fn due_wheels<T: FlowTransaction>(
+	txn: &mut T,
+	flow: &FlowDag,
+	flow_watermark: DateTime,
+) -> Result<Vec<OperatorId>, ValueError> {
+	let mut heads: Vec<(DateTime, OperatorId)> = Vec::new();
+	for operator_id in flow.get_operator_ids() {
+		if !txn.operator_queue_has_wheel(operator_id)
+			&& !txn.operator_queues_mut().touches(operator_id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL)
+		{
+			continue;
+		}
+		if let Some(head) = TimerWheel::earliest(operator_id, txn)?
+			&& head <= flow_watermark
+		{
+			heads.push((head, operator_id));
+		}
+	}
+	heads.sort();
+	Ok(heads.into_iter().map(|(_, operator_id)| operator_id).collect())
 }
 
 #[cfg(test)]

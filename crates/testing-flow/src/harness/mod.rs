@@ -358,7 +358,7 @@ impl<O: HostOperator> Harness<O> {
 		let mut rounds = 0u32;
 		loop {
 			let mut txn = self.begin(flow_watermark);
-			let due = TimerWheel::take_due(operator, &mut txn, flow_watermark, usize::MAX, None)?.timers;
+			let due = TimerWheel::pop_due(operator, &mut txn, flow_watermark, usize::MAX)?;
 			if due.is_empty() {
 				self.end(txn);
 				return Ok(emitted);

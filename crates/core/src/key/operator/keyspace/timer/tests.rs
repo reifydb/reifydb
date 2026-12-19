@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::{TimerIndexKey, TimerWheelKey, timer_id};
+use super::{TimerWheelKey, timer_id};
 use crate::key::typed::{
 	direction::{Asc, Direction},
-	layout::{KeyColumn, KeyColumnType, KeyLayout},
+	layout::{KeyColumnType, KeyLayout},
 };
 
 #[test]
@@ -38,17 +38,8 @@ fn timer_ids_order_as_the_unsigned_integers_they_hash_to() {
 }
 
 #[test]
-fn the_wheel_leads_on_due_time_and_the_index_leads_on_kind() {
+fn the_wheel_leads_on_due_time() {
 	assert_eq!(TimerWheelKey::COLUMNS[0].name, "due");
 	assert_eq!(TimerWheelKey::COLUMNS[0].direction, Direction::Asc);
 	assert_eq!(TimerWheelKey::COLUMNS[2].ty, KeyColumnType::Blob16);
-	assert_eq!(TimerIndexKey::COLUMNS[0].name, "kind");
-	assert_eq!(
-		TimerIndexKey::COLUMNS[1],
-		KeyColumn {
-			name: "id",
-			ty: KeyColumnType::Blob16,
-			direction: Direction::Asc,
-		}
-	);
 }

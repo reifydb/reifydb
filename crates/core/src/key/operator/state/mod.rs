@@ -42,13 +42,11 @@ impl KeyspaceId {
 
 	pub const OPERATOR_QUEUE_TIMER_WHEEL: Self = Self(0xE8);
 
-	pub const TIMER_INDEX: Self = Self(0xFD);
+	pub const JOIN_ROW_MAPPING: Self = Self(0xFD);
 
-	pub const JOIN_ROW_MAPPING: Self = Self(0xFC);
+	pub const GROUP_ROW_MAPPING: Self = Self(0xFC);
 
-	pub const GROUP_ROW_MAPPING: Self = Self(0xFB);
-
-	pub const GUEST_ROW_MAPPING: Self = Self(0xFA);
+	pub const GUEST_ROW_MAPPING: Self = Self(0xFB);
 
 	pub const ACCUMULATOR: Self = Self(0x00);
 
@@ -142,7 +140,6 @@ impl KeyspaceId {
 			Self::NODE_COUNTER => "NODE_COUNTER",
 			Self::SOURCE_WATERMARK => "SOURCE_WATERMARK",
 			Self::OPERATOR_QUEUE_TIMER_WHEEL => "OPERATOR_QUEUE_TIMER_WHEEL",
-			Self::TIMER_INDEX => "TIMER_INDEX",
 			Self::JOIN_ROW_MAPPING => "JOIN_ROW_MAPPING",
 			Self::GROUP_ROW_MAPPING => "GROUP_ROW_MAPPING",
 			Self::GUEST_ROW_MAPPING => "GUEST_ROW_MAPPING",

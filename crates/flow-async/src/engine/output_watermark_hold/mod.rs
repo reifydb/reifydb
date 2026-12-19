@@ -65,7 +65,6 @@ impl FlowEngineInner {
 			Some(SourceWatermarks::flow_watermark(&sources, txn)?)
 		};
 		let owed = OwedTimers {
-			timers: &self.timers,
 			flow_watermark,
 		};
 		let output_watermarks = output_watermarks(txn, flow, &self.operators, topo, &lookups, &owed)?;
@@ -128,7 +127,7 @@ fn output_watermarks<T: FlowTransaction>(
 		let Some(uncapped) = input else {
 			continue;
 		};
-		let input = owed.cap(flow.id, *operator_id, uncapped);
+		let input = owed.cap(txn, *operator_id, uncapped)?;
 
 		let operator = operators.get(&(flow.id, *operator_id));
 		let held = |input: DateTime, span: Option<Duration>| {
@@ -136,7 +135,7 @@ fn output_watermarks<T: FlowTransaction>(
 		};
 		let member_spans = operator.map(|operator| operator.member_seal_spans()).unwrap_or_default();
 		if !member_spans.is_empty() {
-			let caps = owed.member_caps(txn, flow.id, *operator_id, uncapped, member_spans.len())?;
+			let caps = owed.member_caps(txn, *operator_id, uncapped, member_spans.len())?;
 			for ((child, span), capped) in node.outputs.iter().zip(member_spans).zip(caps) {
 				per_child.insert((*operator_id, *child), held(capped, span));
 			}

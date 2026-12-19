@@ -46,7 +46,7 @@ use crate::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
-	timer::{Timer, TimerDue, wheel::TimerWheel},
+	timer::{Timer, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction,
 		source_watermark::SourceWatermarks,
@@ -161,9 +161,6 @@ fn dispatch_burst(count: usize, kind: TimerKind) {
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
 
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
 	probe(&mut inner, false);
 
 	let mut txn = engine.flow_txn().deferred();
@@ -209,9 +206,6 @@ fn dispatch_forget_burst(count: usize) {
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
 
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
 	let fired: Fired = Arc::default();
 	inner.insert_operator(
 		FLOW,
@@ -280,9 +274,6 @@ fn dispatch_event_forget_burst(count: usize, cap: usize) {
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
 
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
 	let fired: Fired = Arc::default();
 	inner.insert_operator(
 		FLOW,
@@ -347,9 +338,6 @@ fn dispatch_seal_slice_burst(count: usize) {
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
 
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
 	let fired: Fired = Arc::default();
 	inner.insert_operator(
 		FLOW,
@@ -457,9 +445,6 @@ fn dispatch_with(timers: &[(OperatorId, Timer)], probe: impl Fn(OperatorId) -> B
 	let seeded = seed.take_pending();
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
 
 	for id in [OPERATOR, OTHER] {
 		inner.insert_operator(FLOW, id, probe(id));
@@ -598,18 +583,6 @@ fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
 	let store = engine.inner().operator_state();
 	persist(&store, &seeded);
 
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	assert_eq!(
-		armed,
-		vec![TimerDue {
-			operator_id: OPERATOR,
-			due: at_millis(DUE_MS),
-		}],
-		"the index must start where registration would rebuild it from the stored wheel"
-	);
-	inner.timers.rebuild(FLOW, armed);
-
 	probe(&mut inner, true);
 	let mut failing = engine.flow_txn().deferred();
 	assert!(
@@ -624,14 +597,13 @@ fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
 	);
 	drop(failing);
 
+	let mut probe_txn = engine.flow_txn().deferred();
 	assert_eq!(
-		inner.timers.due_before(Vec::new(), FLOW, at_millis(FLOW_WATERMARK_MS)),
-		vec![TimerDue {
-			operator_id: OPERATOR,
-			due: at_millis(DUE_MS),
-		}],
-		"a failed dispatch must leave the index exactly where it found it"
+		TimerWheel::earliest(OPERATOR, &mut probe_txn).unwrap(),
+		Some(at_millis(DUE_MS)),
+		"a failed dispatch must leave the wheel exactly where it found it"
 	);
+	drop(probe_txn);
 
 	probe(&mut inner, false);
 	let mut retry = engine.flow_txn().deferred();
@@ -642,54 +614,103 @@ fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
 	assert_eq!(fired, 1, "the timer the failed dispatch never committed must still be due");
 }
 
+fn recording_flow(
+	engine: &TestEngine,
+	inner: &mut FlowEngineInner,
+	flow: FlowId,
+	operator: OperatorId,
+) -> (FlowDag, Fired) {
+	let mut builder = FlowDag::builder(flow);
+	builder.add_node(FlowNode::new(
+		operator,
+		OperatorDef::SourceView {
+			view: ViewId(operator.0),
+		},
+	));
+	let dag = builder.build();
+	inner.register_flow_dag(dag.clone());
+	let fired: Fired = Arc::default();
+	inner.insert_operator(
+		flow,
+		operator,
+		Box::new(RecordingProbe {
+			id: operator,
+			fired: fired.clone(),
+		}),
+	);
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(operator, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	persist(&engine.inner().operator_state(), &seed.take_pending());
+	(dag, fired)
+}
+
 #[test]
-fn a_timer_armed_in_one_member_fires_in_its_own_flow() {
+fn a_timer_first_armed_in_this_txn_fires_in_the_same_dispatch() {
+	// Without the txn touched wheels a first arm waits for a commit and a later tick to fire.
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let (flow, fired) = recording_flow(&engine, &mut inner, FLOW, OPERATOR);
+
+	let mut txn = engine.flow_txn().deferred();
+	TimerWheel::arm(OPERATOR, &mut txn, &due_timer()).unwrap();
+	let dispatched = inner
+		.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+
+	assert_eq!(dispatched, 1);
+	assert_eq!(fired.lock().unwrap().len(), 1, "the operator must see the timer armed in this txn");
+}
+
+#[test]
+fn a_timer_committed_by_an_earlier_txn_fires_in_a_txn_that_armed_nothing() {
+	// Taking candidates only from this txn's arms would never fire a timer armed by an earlier commit.
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let (flow, fired) = recording_flow(&engine, &mut inner, FLOW, OPERATOR);
+	let mut seed = engine.flow_txn().deferred();
+	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
+	persist(&engine.inner().operator_state(), &seed.take_pending());
+
+	let mut txn = engine.flow_txn().deferred();
+	let dispatched = inner
+		.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+
+	assert_eq!(dispatched, 1);
+	assert_eq!(fired.lock().unwrap().clone(), vec![(OPERATOR, DUE_MS, TimerKind::Seal, b"bucket".to_vec())]);
+}
+
+#[test]
+fn a_foreign_arm_fires_in_the_owner_flows_next_dispatch_and_never_in_the_arming_flow() {
+	// Dispatching every touched wheel regardless of flow would run another flow's operator in this flow's tick.
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let other_flow = FlowId(2);
-	let mut builder = FlowDag::builder(FLOW);
-	builder.add_node(FlowNode::new(
-		OPERATOR,
-		OperatorDef::SourceView {
-			view: ViewId(1),
-		},
-	));
-	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
-	inner.insert_operator(
-		FLOW,
-		OPERATOR,
-		Box::new(TimerProbe {
-			fails: false,
-		}),
-	);
-	inner.insert_operator(
-		other_flow,
-		OTHER,
-		Box::new(TimerProbe {
-			fails: false,
-		}),
-	);
-
-	let mut seed = engine.flow_txn().deferred();
-	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
-	let seeded = seed.take_pending();
-	let store = engine.inner().operator_state();
-	persist(&store, &seeded);
+	let (flow, mine) = recording_flow(&engine, &mut inner, FLOW, OPERATOR);
+	let (owner, theirs) = recording_flow(&engine, &mut inner, other_flow, OTHER);
 
 	let mut txn = engine.flow_txn().deferred();
-	txn.push_armed(TimerDue {
-		operator_id: OTHER,
-		due: at_millis(DUE_MS),
-	});
-	inner.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+	TimerWheel::arm(OTHER, &mut txn, &due_timer()).unwrap();
+	let dispatched = inner
+		.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+	assert_eq!(dispatched, 0, "the arming flow does not own the operator");
+	assert!(mine.lock().unwrap().is_empty());
+	assert!(theirs.lock().unwrap().is_empty(), "the owner runs only in its own dispatch");
+	persist(&engine.inner().operator_state(), &txn.take_pending());
+
+	let mut next = engine.flow_txn().deferred();
+	let dispatched = inner
+		.dispatch_due_timers(
+			&mut next,
+			&owner,
+			ChangeVersion::from(CommitVersion(2)),
+			owner.topological_order(),
+		)
 		.unwrap();
 
-	let mine = inner.timers.due_before(Vec::new(), FLOW, at_millis(FLOW_WATERMARK_MS));
-	let theirs = inner.timers.due_before(Vec::new(), other_flow, at_millis(FLOW_WATERMARK_MS));
-	assert!(mine.iter().all(|due| due.operator_id != OTHER), "the dispatching flow kept an arm it does not own");
-	assert_eq!(theirs.len(), 1, "the owning flow never learned of its arm");
-	assert_eq!(theirs[0].operator_id, OTHER);
+	assert_eq!(dispatched, 1);
+	assert_eq!(theirs.lock().unwrap().len(), 1, "the owner flow must fire the committed foreign arm");
 }
 
 #[cfg(reifydb_assertions)]

@@ -34,7 +34,6 @@ use crate::{
 		BoxedHostOperator, HostOperator, metrics::OperatorMetricsRegistry, provider::OperatorProvider,
 		sink::BoxedDurableSink,
 	},
-	timer::registry::TimerRegistry,
 	transaction::{deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
 
@@ -56,7 +55,6 @@ pub struct FlowEngineInner {
 	pub(crate) operator_provider: Arc<dyn OperatorProvider>,
 	pub(crate) substrate: FlowSubstrate,
 	pub(crate) operator_metrics: OperatorMetricsRegistry,
-	pub(crate) timers: TimerRegistry,
 	pub(crate) source_watermarks: HashMap<OperatorId, i64>,
 	pub(crate) dirty_source_watermarks: BTreeSet<OperatorId>,
 	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
@@ -93,7 +91,6 @@ impl FlowEngineInner {
 			operator_provider,
 			substrate,
 			operator_metrics,
-			timers: TimerRegistry::default(),
 			source_watermarks: HashMap::new(),
 			dirty_source_watermarks: BTreeSet::new(),
 			staged_source_watermarks: HashMap::new(),
