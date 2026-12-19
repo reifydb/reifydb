@@ -36,6 +36,10 @@ use crate::window::span::WindowSpan;
 
 pub trait SealOrder {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>;
+
+	fn watch_seal(&mut self);
+
+	fn take_seal_before(&mut self) -> Option<Option<u64>>;
 }
 
 pub struct WindowReindex<'a, G, S> {

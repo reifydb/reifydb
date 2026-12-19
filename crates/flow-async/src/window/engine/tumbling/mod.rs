@@ -6,7 +6,7 @@ use std::{
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
-	mem::swap,
+	mem::{replace, swap},
 };
 
 use reifydb_codec::{
@@ -134,12 +134,20 @@ where
 	}
 }
 
+#[derive(Clone, Copy)]
+enum SealWatch {
+	Off,
+	Watching,
+	Held(Option<u64>),
+}
+
 pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	family: KeyspaceFamily,
 	due_batch: usize,
 	dropped_retractions: u64,
 	opened: Vec<(G, WindowSpan<S>)>,
 	seals: bool,
+	seal_watch: SealWatch,
 	home: SlotHome<Accumulator, St>,
 	_pd: PhantomData<(G, S, Accumulator)>,
 }
@@ -170,6 +178,17 @@ where
 {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
 		TumblingEngine::earliest_seal(self, store)
+	}
+
+	fn watch_seal(&mut self) {
+		self.seal_watch = SealWatch::Watching;
+	}
+
+	fn take_seal_before(&mut self) -> Option<Option<u64>> {
+		match replace(&mut self.seal_watch, SealWatch::Off) {
+			SealWatch::Held(before) => Some(before),
+			SealWatch::Off | SealWatch::Watching => None,
+		}
 	}
 }
 
@@ -232,6 +251,7 @@ where
 			dropped_retractions: 0,
 			opened: Vec::new(),
 			seals: true,
+			seal_watch: SealWatch::Off,
 			home: SlotHome::default(),
 			_pd: PhantomData,
 		}
@@ -268,6 +288,10 @@ where
 				));
 			}
 		}
+		if drops.is_empty() && sets.is_empty() {
+			return Ok(());
+		}
+		self.hold_seal_before(store)?;
 		DueOperatorQueue::<TumblingSeal>::remove(store, &drops)?;
 		DueOperatorQueue::<TumblingSeal>::arm(store, sets)
 	}
@@ -284,7 +308,18 @@ where
 		for (key, entry) in opened_index_rows(opened) {
 			rows.push((key, entry.encode_state()?));
 		}
+		if rows.is_empty() {
+			return Ok(());
+		}
+		self.hold_seal_before(store)?;
 		DueOperatorQueue::<TumblingSeal>::arm(store, rows)
+	}
+
+	fn hold_seal_before(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+		if matches!(self.seal_watch, SealWatch::Watching) {
+			self.seal_watch = SealWatch::Held(self.earliest_seal(store)?);
+		}
+		Ok(())
 	}
 
 	pub fn apply_with<K, F>(

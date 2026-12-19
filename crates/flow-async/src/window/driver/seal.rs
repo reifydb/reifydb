@@ -39,10 +39,12 @@ where
 	E: SealOrder,
 	C: SealDomain,
 {
-	let before = engine.earliest_seal(store)?;
+	engine.watch_seal();
 	let out = work(engine, store)?;
-	let after = engine.earliest_seal(store)?;
-	C::rearm_seal(store, seal_span, before, after)?;
+	if let Some(before) = engine.take_seal_before() {
+		let after = engine.earliest_seal(store)?;
+		C::rearm_seal(store, seal_span, before, after)?;
+	}
 	Ok(out)
 }
 

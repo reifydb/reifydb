@@ -124,6 +124,9 @@ pub trait StateStore: OperatorQueueAccess {
 		for (queue, keys) in queued {
 			self.operator_queue_remove(queue, &keys)?;
 		}
+		if siblings.is_empty() {
+			return Ok(());
+		}
 		self.state_remove(&siblings)
 	}
 

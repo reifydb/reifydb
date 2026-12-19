@@ -690,7 +690,7 @@ fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_pl
 	assert_eq!(
 		calls,
 		BTreeMap::from([
-			("operator_queue_first", 6),
+			("operator_queue_first", 4),
 			("operator_queue_push", 2),
 			("state_get", 4),
 			("state_set", 3)
