@@ -213,7 +213,7 @@ impl DueOperatorQueueKey for CustomManagedDue {
 
 	fn at(due: &u64) -> CustomManagedDueKey {
 		CustomManagedDueKey {
-			threshold: Desc(*due),
+			threshold: Asc(*due),
 			group: BoundedKey::low(),
 		}
 	}

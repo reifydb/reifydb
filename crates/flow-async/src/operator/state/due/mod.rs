@@ -5,20 +5,18 @@ use std::{marker::PhantomData, ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::operator::state::{OperatorState, decode};
 #[cfg(feature = "runtime")]
-use reifydb_core::{
-	internal_err,
-	key::operator::keyspace::due::{CustomManagedDue, CustomManagedLatest, CustomManagedLatestKey},
-};
+use reifydb_core::key::operator::keyspace::due::{CustomManagedDueKey, CustomManagedLatest, CustomManagedLatestKey};
 use reifydb_core::{
 	key::{
 		operator::{
-			keyspace::due::{
-				CustomManagedDueKey, RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix,
-			},
+			keyspace::due::{RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix},
 			state::{GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange},
 			traits::Keyspace,
 		},
-		typed::{BoundedKey, direction::Desc},
+		typed::{
+			BoundedKey,
+			direction::{Asc, Desc},
+		},
 	},
 	state::{
 		timer::StateStore,
@@ -61,25 +59,11 @@ pub(crate) fn tumbling_seal_key(threshold: u64, owner: Hash128, window_start: u6
 }
 
 #[cfg(feature = "runtime")]
-pub(crate) fn managed_due_key(due: DateTime, group: GroupId) -> GroupStateKey {
-	typed_key::<CustomManagedDue>(
-		GroupId::ROOT,
-		&CustomManagedDueKey {
-			threshold: Desc(due.to_order()),
-			group: Desc(group),
-		},
-	)
-}
-
-#[cfg(feature = "runtime")]
-pub(crate) fn managed_due_group(key: &GroupStateKey) -> Result<GroupId, ValueError> {
-	let Some((_, _, suffix)) = OperatorStateKey::decode_inner(key.as_bytes()) else {
-		return internal_err!("a managed due key must decode");
-	};
-	let Some(due) = CustomManagedDueKey::from_suffix_bytes(suffix) else {
-		return internal_err!("a managed due key must carry its group");
-	};
-	Ok(due.group.0)
+pub(crate) fn managed_due_key(due: DateTime, group: GroupId) -> CustomManagedDueKey {
+	CustomManagedDueKey {
+		threshold: Asc(due.to_order()),
+		group: Desc(group),
+	}
 }
 
 #[cfg(feature = "runtime")]
@@ -117,19 +101,6 @@ impl DueSuffix for TumblingSealSuffix {
 			threshold: Desc(threshold),
 			owner: BoundedKey::low(),
 			window_start: BoundedKey::low(),
-		}
-	}
-
-	fn threshold(&self) -> u64 {
-		self.threshold.0
-	}
-}
-
-impl DueSuffix for CustomManagedDueKey {
-	fn at_threshold(threshold: u64) -> Self {
-		Self {
-			threshold: Desc(threshold),
-			group: BoundedKey::low(),
 		}
 	}
 

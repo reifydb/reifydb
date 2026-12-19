@@ -18,7 +18,7 @@ use reifydb_core::{
 	key::operator::keyspace::due::CustomManagedDue,
 	metrics::heap::OperatorSample,
 	operator_with::{ApplyWith, WithSpan},
-	state::timer::TimerKind,
+	state::{operator_queue::DueOperatorQueue, timer::TimerKind},
 };
 use reifydb_flow::operator::source::map_sides;
 use reifydb_routine_abi::value_call::rows_layout;
@@ -43,7 +43,7 @@ use crate::{
 		host::HostContext,
 		join::kept::dictionary_columns,
 		state::{
-			due::{due_drop, due_entries, due_next_above, managed_due_group, managed_latest_key},
+			due::{due_drop, managed_latest_key},
 			forget_pass::{StoreForgetter, drain, drain_group, enqueue},
 			seal::{
 				check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted},
@@ -440,20 +440,19 @@ pub fn engine_forget(with: &ApplyWith) -> Option<Duration> {
 
 fn fire_forget_pass(host: &mut dyn HostContext, fired: DateTime) -> Result<(), ValueError> {
 	let mut retry = !drain(host, &mut StoreForgetter, FORGET_PASS_BATCH)?.queue_is_empty();
-	let due = due_entries::<CustomManagedDue, Vec<u8>>(host, fired.to_order(), None, FORGET_PASS_BATCH)?;
+	let due = DueOperatorQueue::<CustomManagedDue>::pop_due(host, &fired.to_order(), FORGET_PASS_BATCH)?;
 	retry |= due.len() == FORGET_PASS_BATCH;
 	for (key, _) in due {
-		let group = managed_due_group(&key)?;
+		let group = key.group.0;
 		enqueue(host, &[group])?;
 		retry |= drain_group(host, group, &mut StoreForgetter, FORGET_PASS_BATCH)?.still_queued;
-		due_drop(host, &key)?;
 		due_drop(host, &managed_latest_key(group))?;
 	}
 	let retry_at = fired.saturating_add(SEAL_GATE_STEP);
 	let next = match retry {
 		true => Some(retry_at),
-		false => due_next_above::<CustomManagedDue>(host, fired.to_order())?
-			.map(|order| DateTime::from_order(order).max(retry_at)),
+		false => DueOperatorQueue::<CustomManagedDue>::earliest(host)?
+			.map(|key| DateTime::from_order(key.threshold.0).max(retry_at)),
 	};
 	if let Some(at) = next {
 		host.arm_timer(at, TimerKind::ForgetPass, &EncodedKey::new(Vec::new()))?;

@@ -11,7 +11,7 @@ use crate::{
 		},
 		typed::{
 			BoundedKey, DenseKey, KeyLayout,
-			direction::{Desc, Direction, KeyField},
+			direction::{Asc, Desc, Direction, KeyField},
 			layout::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues},
 		},
 	},
@@ -54,7 +54,7 @@ pub struct ForgetCursorKey {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct CustomManagedDueKey {
-	pub threshold: Desc<u64>,
+	pub threshold: Asc<u64>,
 	pub group: Desc<GroupId>,
 }
 

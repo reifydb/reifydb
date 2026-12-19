@@ -20,7 +20,7 @@ use reifydb_core::{
 		keyspace::{due::CustomManagedDue, join::JoinRowMappingKey},
 		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange},
 	},
-	state::timer::TimerKind,
+	state::{operator_queue::DueOperatorQueue, timer::TimerKind},
 };
 use reifydb_flow::txn::{Find, Resolve};
 use reifydb_value::{
@@ -38,7 +38,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::state::{
-		due::{due_drop, due_get, due_next_above, due_set, managed_due_key, managed_latest_key},
+		due::{due_get, due_set, managed_due_key, managed_latest_key},
 		forget_pass_outcome::ForgetPassOutcome,
 		seal::rule::SEAL_GATE_STEP,
 	},
@@ -225,9 +225,12 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		let due = previous.map_or(due, |previous| previous.max(due));
 		let left = previous.filter(|previous| *previous != due);
 		if let Some(previous) = left {
-			due_drop(self, &managed_due_key(previous, group))?;
+			DueOperatorQueue::<CustomManagedDue>::remove(self, &[managed_due_key(previous, group)])?;
 		}
-		due_set(self, managed_due_key(due, group), Vec::<u8>::new())?;
+		DueOperatorQueue::<CustomManagedDue>::arm(
+			self,
+			vec![(managed_due_key(due, group), EncodedPodRow::new(&[]))],
+		)?;
 		due_set(self, latest, due)?;
 		Ok((left, due))
 	}
@@ -254,8 +257,8 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		let due = match TimerWheel::armed(self.operator, self.txn, TimerKind::ForgetPass, &key)? {
 			Some(armed) if left.contains(&armed) => {
 				let standing =
-					due_next_above::<CustomManagedDue>(self, armed.to_order().saturating_sub(1))?;
-				standing.map_or(lowest, |order| DateTime::from_order(order).min(lowest))
+					DueOperatorQueue::<CustomManagedDue>::earliest_from(self, &armed.to_order())?;
+				standing.map_or(lowest, |key| DateTime::from_order(key.threshold.0).min(lowest))
 			}
 			Some(armed) => armed.min(lowest),
 			None => lowest,

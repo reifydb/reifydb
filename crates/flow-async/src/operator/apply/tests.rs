@@ -170,23 +170,23 @@ fn a_zero_forget_alone_gives_a_zero_drop_and_no_hold() {
 	assert_eq!(operator.forget(), Some(Duration::zero()));
 }
 
-use std::sync::{
-	Arc,
-	atomic::{AtomicUsize, Ordering},
+use std::{
+	ops::Bound,
+	sync::{
+		Arc,
+		atomic::{AtomicUsize, Ordering},
+	},
 };
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	common::CommitVersion,
-	key::{
-		any::TaggedKey,
-		operator::{
-			keyspace::timer::TimerWheelKey,
-			state::{
-				GroupStateKey, KeyspaceId,
-				group::GroupId,
-				range::{managed_key_in, unmanaged_key_in},
-			},
+	key::operator::{
+		keyspace::{due::CustomManagedDueKey, timer::TimerWheelKey},
+		state::{
+			GroupStateKey, KeyspaceId,
+			group::GroupId,
+			range::{managed_key_in, unmanaged_key_in},
 		},
 	},
 	state::{timer::StateStore, typed::SuffixBytes},
@@ -195,11 +195,17 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{factory::time::secs, util::hash::Hash128};
 
 use crate::{
-	operator::{host::TxnHostContext, state::tests::whole_keyspace},
+	operator::{
+		host::TxnHostContext,
+		state::{due::due_get, tests::whole_keyspace},
+	},
+	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
+		operator_queue::OperatorQueueExtension,
 		state::{StateExtension, StateRange},
+		substrate::tests::persist,
 		tests::FlowTxn,
 	},
 };
@@ -270,7 +276,7 @@ fn keys(txn: &mut DeferredTransaction, group: GroupId, keyspace: KeyspaceId) -> 
 }
 
 fn due_entries(txn: &mut DeferredTransaction) -> usize {
-	keys(txn, GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE)
+	queued_dues(txn).len()
 }
 
 fn latest_entries(txn: &mut DeferredTransaction) -> usize {
@@ -279,23 +285,11 @@ fn latest_entries(txn: &mut DeferredTransaction) -> usize {
 
 fn forget_pass_timers(txn: &mut DeferredTransaction) -> Vec<i64> {
 	let mut dues: Vec<i64> = txn
-		.state_range(
-			OP,
-			StateRange::forward(
-				whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL),
-				"test",
-			),
-		)
-		.unwrap()
-		.items
-		.iter()
-		.filter_map(|item| {
-			let TaggedKey::OperatorState(decoded) = &item.key else {
-				panic!("a wheel row must decode");
-			};
-			let suffix =
-				TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
-			(suffix.kind.0 == TimerKind::ForgetPass).then_some(suffix.due.0.to_millis())
+		.operator_queue_peek(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX)
+		.into_iter()
+		.filter_map(|(key, _)| {
+			let wheel = TimerWheelKey::from_suffix_bytes(key.as_slice()).expect("a wheel row must decode");
+			(wheel.kind.0 == TimerKind::ForgetPass).then_some(wheel.due.0.to_millis())
 		})
 		.collect();
 	dues.sort();
@@ -524,6 +518,159 @@ fn each_group_is_forgotten_at_its_own_due_through_one_timer() {
 
 	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 0, "group 2 is forgotten at its due");
 	assert_eq!(due_entries(&mut txn), 0);
+}
+
+fn queued_dues(txn: &mut DeferredTransaction) -> Vec<(DateTime, GroupId)> {
+	txn.operator_queue_peek(OP, KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE, Bound::Unbounded, usize::MAX)
+		.into_iter()
+		.map(|(key, _)| {
+			let due = CustomManagedDueKey::from_suffix_bytes(key.as_slice())
+				.expect("a managed due key decodes");
+			(DateTime::from_order(due.threshold.0), due.group.0)
+		})
+		.collect()
+}
+
+fn latest(txn: &mut DeferredTransaction, group: GroupId) -> Option<DateTime> {
+	due_get::<DateTime>(&mut TxnHostContext::with_forget(txn, OP, None), &managed_latest_key(group)).unwrap()
+}
+
+fn armed_forget_pass(txn: &mut DeferredTransaction) -> Option<DateTime> {
+	TimerWheel::armed(OP, txn, TimerKind::ForgetPass, &EncodedKey::new(Vec::new())).unwrap()
+}
+
+fn move_forget_pass(txn: &mut DeferredTransaction, millis: i64) {
+	TimerWheel::arm(
+		OP,
+		txn,
+		&Timer {
+			due: DateTime::from_millis(millis),
+			kind: TimerKind::ForgetPass,
+			key: EncodedKey::new(Vec::new()),
+		},
+	)
+	.unwrap();
+}
+
+#[test]
+fn arming_a_group_twice_leaves_one_due_row_at_the_later_due_and_latest_names_it() {
+	// Without the remove of the old due the queue keeps a second row that frees the rewritten group at the stale
+	// due.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let span = Some(secs(2));
+
+	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
+	write_at(&mut txn, 12_000, span, &managed_key(group(1))).unwrap();
+
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(15_000), group(1))]);
+	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(15_000)), "latest must name the one due row");
+}
+
+#[test]
+fn a_fire_pops_dues_through_its_own_in_due_order_up_to_the_batch() {
+	// A pop that takes late dues first or stops below the fired due leaves group 1 or every group of the fired due
+	// queued.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let (mut operator, _) = managed(2);
+	let span = operator.forget();
+	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
+	for n in 2..=257 {
+		write_at(&mut txn, 11_000, span, &managed_key(group(n))).unwrap();
+	}
+
+	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 14_000);
+
+	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "the earliest due pops first");
+	let left = queued_dues(&mut txn);
+	assert_eq!(left.len(), 1, "one fire pops exactly one batch of 256 dues");
+	assert_eq!(left[0].0, DateTime::from_millis(14_000));
+	assert_eq!(
+		latest(&mut txn, left[0].1),
+		Some(DateTime::from_millis(14_000)),
+		"the unpopped group keeps its latest"
+	);
+	assert_eq!(latest(&mut txn, group(1)), None, "a popped group leaves no latest behind");
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(14_001)), "a full batch retries 1ms later");
+}
+
+#[test]
+fn a_fire_that_pops_less_than_a_batch_rearms_exactly_at_the_next_standing_due() {
+	// Arming past the next standing due lets that group outlive its forget; arming before it fires a pass for
+	// nothing.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let (mut operator, _) = managed(2);
+	let span = operator.forget();
+	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
+	write_at(&mut txn, 12_000, span, &managed_key(group(2))).unwrap();
+
+	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(15_000), group(2))]);
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(15_000)));
+}
+
+#[test]
+fn a_moved_armed_due_rearms_at_the_groups_new_due() {
+	// The armed timer named the group's old due; keeping it fires a pass that finds nothing due.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let span = Some(secs(2));
+	write_at(&mut txn, 12_000, span, &managed_key(group(1))).unwrap();
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(15_000)));
+
+	write_at(&mut txn, 14_000, span, &managed_key(group(1))).unwrap();
+
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(17_000), group(1))]);
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(17_000)));
+}
+
+#[test]
+fn a_moved_armed_due_rearms_at_the_first_due_from_the_armed_one_past_a_lower_queued_due() {
+	// The re-arm must read the queue from the armed due on; a due below it belongs to the retry the timer already
+	// owes.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let span = Some(secs(2));
+	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
+	write_at(&mut txn, 12_000, span, &managed_key(group(2))).unwrap();
+	move_forget_pass(&mut txn, 15_000);
+
+	write_at(&mut txn, 14_000, span, &managed_key(group(2))).unwrap();
+
+	assert_eq!(
+		queued_dues(&mut txn),
+		vec![(DateTime::from_millis(13_000), group(1)), (DateTime::from_millis(17_000), group(2))]
+	);
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(17_000)));
+}
+
+#[test]
+fn a_dropped_txn_leaves_the_committed_due_rows_and_latest_unchanged() {
+	// The pop runs before the forget work, so a failed fire must lose nothing once its txn is dropped.
+	let engine = TestEngine::new();
+	let (mut operator, _) = managed(2);
+	let span = operator.forget();
+	let mut first = forget_pass_txn(&engine);
+	write_at(&mut first, 10_000, span, &managed_key(group(1))).unwrap();
+	write_at(&mut first, 12_000, span, &managed_key(group(2))).unwrap();
+	persist(&engine.inner().operator_state(), &first.take_pending());
+
+	let mut dropped = forget_pass_txn(&engine);
+	write_at(&mut dropped, 14_000, span, &managed_key(group(1))).unwrap();
+	fire(&mut operator, &mut dropped, TimerKind::ForgetPass, 15_000);
+	drop(dropped);
+
+	let mut txn = forget_pass_txn(&engine);
+	assert_eq!(
+		queued_dues(&mut txn),
+		vec![(DateTime::from_millis(13_000), group(1)), (DateTime::from_millis(15_000), group(2))]
+	);
+	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(13_000)));
+	assert_eq!(latest(&mut txn, group(2)), Some(DateTime::from_millis(15_000)));
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(13_000)));
 }
 
 #[test]
