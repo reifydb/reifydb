@@ -752,6 +752,22 @@ fn exactly_the_nine_queue_ids_are_queues() {
 }
 
 #[test]
+fn every_queue_id_stays_known_and_framed_and_the_bytes_around_the_queue_block_do_not() {
+	// An unknown queue id frames a pending queue row as foreign, so a range over it fails with an unframed key.
+	for spec in OPERATOR_QUEUES {
+		let inner = OperatorStateKey::inner_encoded(GroupId::ROOT, spec.id, vec![1u8; 8]);
+		assert!(spec.id.is_known(), "{} left the catalogue but must stay known", spec.name);
+		assert!(is_framed_inner(inner.as_slice()), "a {} key must read as framed", spec.name);
+	}
+	for byte in [KeyspaceId::LOWEST_OPERATOR_QUEUE - 1, KeyspaceId::HIGHEST_OPERATOR_QUEUE + 1] {
+		let keyspace = KeyspaceId(byte);
+		assert!(!keyspace.is_known(), "byte {byte:#04x} is neither registered nor a queue id");
+		let inner = OperatorStateKey::inner_encoded(GroupId::ROOT, keyspace, vec![1u8; 8]);
+		assert!(!is_framed_inner(inner.as_slice()), "a key under byte {byte:#04x} must not read as framed");
+	}
+}
+
+#[test]
 fn state_ids_fill_a_data_block_from_zero_and_a_meta_block_up_to_the_last_byte() {
 	// A data id past HIGHEST_DATA or a gap leaves a keyspace outside the group data range and the data mask.
 	let mut state: Vec<u8> =

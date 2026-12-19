@@ -574,7 +574,7 @@ fn a_ring_view_write_makes_exactly_the_reads_it_has_always_made() {
 		let rows = rows_of(partitioned, 1, 1);
 		counted(&engine, &mut op, Diff::insert(columns_at(partitioned, &rows, 1, T0)))
 	};
-	assert_eq!(fresh(false), counts(1, 3, 0));
+	assert_eq!(fresh(false), counts(1, 2, 0));
 	assert_eq!(eviction_counts(false, 1), counts(0, 3, 1));
 	assert_eq!(update_counts(false, 1), counts(1, 1, 0));
 }

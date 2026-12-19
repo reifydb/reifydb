@@ -80,7 +80,9 @@ fn write(txn: &mut DeferredTransaction, group: GroupId, keyspace: KeyspaceId, su
 	// the width comes from the catalogue because a suffix narrower than its keyspace declares never reaches storage
 	let width = suffix_width_of(keyspace).expect("a fixture keyspace must appear in the catalogue");
 	let mut bytes = vec![0u8; width];
-	bytes[width - 1] = suffix;
+	if let Some(last) = bytes.last_mut() {
+		*last = suffix;
+	}
 	let key = OperatorStateKey::inner_encoded(group, keyspace, bytes);
 	txn.state_set(NODE, vec![(key.clone(), payload())]).unwrap();
 }
@@ -133,18 +135,18 @@ fn a_bounded_identity_forget_pass_reports_that_rows_remain() {
 #[test]
 fn a_budget_stopping_between_keyspaces_resumes_where_it_left_off() {
 	// Guest mappings sort before group mappings, so a pass ending mid-range must never skip the tail.
+	// A group holds one group mapping row, so the budget ends exactly at the keyspace boundary.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	let id = GroupId::of(&EncodedKey::new(b"outlives-its-budget"));
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 1);
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 2);
-	write(&mut txn, id, KeyspaceId::GROUP_ROW_MAPPING, 1);
-	write(&mut txn, id, KeyspaceId::GROUP_ROW_MAPPING, 2);
+	write(&mut txn, id, KeyspaceId::GROUP_ROW_MAPPING, 0);
 
-	let partial = txn.forget_group_identity(NODE, id, 3).unwrap();
+	let partial = txn.forget_group_identity(NODE, id, 2).unwrap();
 
-	assert_eq!(partial.removed, Count::new(3));
-	assert!(partial.more, "the fourth row must still be pending");
+	assert_eq!(partial.removed, Count::new(2));
+	assert!(partial.more, "the group mapping row must still be pending");
 
 	let rest = txn.forget_group_identity(NODE, id, 100).unwrap();
 

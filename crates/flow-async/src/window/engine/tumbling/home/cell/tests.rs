@@ -168,7 +168,7 @@ fn a_cell_row_keeps_its_pinned_layout() {
 	let mut cells = home(&mut node);
 	fold(&mut cells, &mut short, 0, 5);
 	cells.flush(&mut node).expect("the cell flushes");
-	assert_eq!(hex(pair_key().as_slice()), "fffffffffffffffffffffffffffffffffffffffffffffff8ef");
+	assert_eq!(hex(pair_key().as_slice()), "fffffffffffffffffffffffffffffffffffffffffffffff8f0");
 	let row = node.state_get(from_ref(&pair_key())).unwrap().pop().flatten().expect("the cell row");
 	assert_eq!(hex(row.as_slice()), ONE_SECTION);
 }

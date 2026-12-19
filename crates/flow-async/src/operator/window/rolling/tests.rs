@@ -8,8 +8,9 @@ use std::{
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	key::operator::state::{
-		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+	key::operator::{
+		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
+		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::{
 		batch::StateBatch,
@@ -18,6 +19,7 @@ use reifydb_core::{
 		timer::{GroupSweep, StateStore, TimerKind, TimerStore},
 	},
 };
+use reifydb_store_operator::operator_queue::map::OperatorQueue;
 use reifydb_value::value::{datetime::DateTime, digest::Digest, value_type::ValueType};
 
 use super::*;
@@ -76,6 +78,7 @@ struct MockStore {
 	state: TestHashMap<Vec<u8>, EncodedPodRow>,
 	rows: TestHashMap<(GroupId, Vec<u8>), u64>,
 	next_row: u64,
+	queues: TestHashMap<KeyspaceId, OperatorQueue>,
 }
 
 impl TimerStore for MockStore {
@@ -104,44 +107,54 @@ impl MockStore {
 	}
 }
 
+impl MockStore {
+	fn queue(&mut self, queue: KeyspaceId) -> &mut OperatorQueue {
+		self.queues.entry(queue).or_insert_with(|| {
+			OperatorQueue::new(&OPERATOR_QUEUES[operator_queue_slot(queue).expect("an operator queue id")])
+		})
+	}
+}
+
 impl OperatorQueueAccess for MockStore {
-	fn operator_queue_push(
-		&mut self,
-		_queue: KeyspaceId,
-		_rows: Vec<OperatorQueueEntry>,
-	) -> Result<(), ValueError> {
-		unreachable!("the mock store holds no queue")
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		for (key, row) in rows {
+			self.queue(queue).push(key.as_slice(), row);
+		}
+		Ok(())
 	}
 
 	fn operator_queue_pop(
 		&mut self,
-		_queue: KeyspaceId,
-		_from: Bound<&[u8]>,
-		_through: &[u8],
-		_limit: usize,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
 	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
-		unreachable!("the mock store holds no queue")
+		Ok(self.queue(queue).pop_through(from, through, limit))
 	}
 
 	fn operator_queue_first(
 		&mut self,
-		_queue: KeyspaceId,
-		_from: Bound<&[u8]>,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
 	) -> Result<Option<OperatorQueueEntry>, ValueError> {
-		unreachable!("the mock store holds no queue")
+		Ok(self.queue(queue).peek(from, 1).pop())
 	}
 
 	fn operator_queue_peek(
 		&mut self,
-		_queue: KeyspaceId,
-		_from: Bound<&[u8]>,
-		_limit: usize,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
 	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
-		unreachable!("the mock store holds no queue")
+		Ok(self.queue(queue).peek(from, limit))
 	}
 
-	fn operator_queue_remove(&mut self, _queue: KeyspaceId, _keys: &[EncodedKey]) -> Result<(), ValueError> {
-		unreachable!("the mock store holds no queue")
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		for key in keys {
+			self.queue(queue).remove(key.as_slice());
+		}
+		Ok(())
 	}
 }
 

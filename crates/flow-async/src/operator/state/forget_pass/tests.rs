@@ -587,12 +587,14 @@ fn batch_entries(store: &mut MockStore) -> Vec<EncodedKey> {
 fn a_group_partly_drained_stays_at_the_head_and_finishes_on_the_next_pass() {
 	// With no cursor the head is the only memory of a pass; a partly drained group that left the head would wait
 	// behind every newer group.
+	// The big group must sort first: a pass that already spent budget leaves a cut group untouched.
 	let mut store = MockStore::default();
+	let [big, small] = sweep_order(&[doomed_group(), bystander_group()]).try_into().unwrap();
 	for i in 0..4 {
-		seed(&mut store, &key(doomed_group(), KeyspaceId::ACCUMULATOR, i));
+		seed(&mut store, &key(big, KeyspaceId::ACCUMULATOR, i));
 	}
-	seed(&mut store, &key(bystander_group(), KeyspaceId::ACCUMULATOR, 1));
-	enqueue(&mut store, &[doomed_group(), bystander_group()]).unwrap();
+	seed(&mut store, &key(small, KeyspaceId::ACCUMULATOR, 1));
+	enqueue(&mut store, &[big, small]).unwrap();
 	assert_eq!(queued(&mut store, 256).unwrap().groups.len(), 2, "precondition: both groups are queued");
 
 	let first = drain(&mut store, &mut StoreForgetter, 2).unwrap();
@@ -600,7 +602,7 @@ fn a_group_partly_drained_stays_at_the_head_and_finishes_on_the_next_pass() {
 	assert_eq!(first.freed, 2, "the first pass spends its whole budget");
 	let head = queued(&mut store, 1).unwrap().groups;
 	assert!(
-		head.len() == 1 && first.still_queued.contains(&head[0]),
+		head == [big] && first.still_queued.contains(&head[0]),
 		"the head after the pass is a group the pass left unfinished, got {head:?} with {:?} unfinished",
 		first.still_queued
 	);

@@ -29,7 +29,7 @@ use crate::{
 };
 
 const HOST_KEY: &str = "8000000000000000fffffffffffffffffffffffffffffffeff";
-const GUEST_KEY: &str = "8000000000000000fffffffffffffffffffffffffffffffee8ac77eb88cbc4b8d4ebce9b7632ae733b";
+const GUEST_KEY: &str = "8000000000000000fffffffffffffffffffffffffffffffeeaac77eb88cbc4b8d4ebce9b7632ae733b";
 const AFTER_FIRST_ADD: &str = "0101000a0101";
 const AFTER_SECOND_ADD: &str = "010100100202";
 

@@ -667,7 +667,7 @@ fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_pl
 	insert(&mut group, 2, "BTC", 60_500);
 	let mut calls: BTreeMap<&'static str, usize> = BTreeMap::new();
 	for (name, count) in group.calls() {
-		if name.starts_with("state_") {
+		if name.starts_with("state_") || name.starts_with("operator_queue_") {
 			*calls.entry(name).or_default() += count;
 		}
 	}
@@ -689,7 +689,12 @@ fn two_members_that_roll_over_in_one_batch_each_write_their_older_window_as_a_pl
 	assert_eq!(cells[0].len(), 3, "one section per member");
 	assert_eq!(
 		calls,
-		BTreeMap::from([("state_get", 4), ("state_last", 2), ("state_set", 5)]),
+		BTreeMap::from([
+			("operator_queue_first", 6),
+			("operator_queue_push", 2),
+			("state_get", 4),
+			("state_set", 3)
+		]),
 		"a rollover batch must add no read of a plain slot row and write the cell once"
 	);
 }

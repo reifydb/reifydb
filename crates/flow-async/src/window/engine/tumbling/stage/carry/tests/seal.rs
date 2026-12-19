@@ -101,17 +101,15 @@ fn the_earliest_seal_is_answered_from_memory_until_the_oldest_due_row_moves() {
 	open(&mut node, &mut members, BTC, 0..1);
 	open(&mut node, &mut members, ETH, 1..2);
 	assert_eq!(earliest(&mut members[0]), Some(order(0)));
-	assert!(members[0].store.ranges > 0, "precondition: the first answer must come from the store");
+	assert_eq!(
+		members[0].store.ranges, 0,
+		"the earliest seal is read from the operator queue, never a state range"
+	);
 
 	trade(&mut node, &mut members, &[(ADD, BTC, 0, 2, 2.0)]);
 	open(&mut node, &mut members, SOL, 2..3);
-	members[0].store.ranges = 0;
-	let grounding = usize::from(cfg!(reifydb_assertions));
 	assert_eq!(earliest(&mut members[0]), Some(order(0)));
-	assert_eq!(
-		members[0].store.ranges, grounding,
-		"a later pair must not send the engine back to the store, past the one read its own assertion makes"
-	);
+	assert_eq!(members[0].store.ranges, 0, "a later pair must not send the engine back to a state range read");
 
 	close(&mut node, &mut members, 0, 1);
 
