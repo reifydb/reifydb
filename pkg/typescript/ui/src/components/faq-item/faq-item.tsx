@@ -34,16 +34,16 @@ export function FaqItem({ question, answer, portrait }: FaqItemProps) {
         aria-expanded={isOpen}
       >
         <svg
-          viewBox="0 0 4 7"
-          className={`h-3.5 w-2 shrink-0 text-accent-ink transition-transform ${isOpen ? "rotate-90" : ""}`}
-          shapeRendering="crispEdges"
-          fill="currentColor"
+          viewBox="0 0 24 24"
+          className={`h-3.5 w-3.5 shrink-0 text-accent-ink transition-transform ${isOpen ? "rotate-90" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <rect x="0" y="0" width="1" height="7" />
-          <rect x="1" y="1" width="1" height="5" />
-          <rect x="2" y="2" width="1" height="3" />
-          <rect x="3" y="3" width="1" height="1" />
+          <path d="m9 18 6-6-6-6" />
         </svg>
         <span>{question}</span>
       </button>
