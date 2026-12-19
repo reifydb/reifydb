@@ -22,8 +22,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_from(
+impl Compiler {
+	pub(crate) fn compile_from<'bump>(
 		&self,
 		ast: AstFrom<'bump>,
 		tx: &mut Transaction<'_>,
@@ -121,7 +121,7 @@ impl<'bump> Compiler<'bump> {
 					.collect::<Result<Vec<_>, ValueError>>()?;
 
 				Ok(LogicalPlan::Generator(GeneratorNode {
-					name: generator.name,
+					name: generator.name.to_owned(),
 					expressions,
 				}))
 			}
@@ -131,7 +131,7 @@ impl<'bump> Compiler<'bump> {
 			} => {
 				let variable_name = variable.token.fragment;
 				Ok(LogicalPlan::VariableSource(VariableSourceNode {
-					name: variable_name,
+					name: variable_name.to_owned(),
 				}))
 			}
 

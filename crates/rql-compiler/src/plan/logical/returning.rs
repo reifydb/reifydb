@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::collections::Vec as BumpVec;
 use reifydb_core::interface::resolved::object::ResolvedObject;
 use reifydb_rql_plan::nodes::ImageHalf;
 
@@ -16,6 +15,6 @@ pub struct ReturningScanNode {
 
 #[derive(Debug)]
 pub struct ReturningNode<'bump> {
-	pub post: BumpVec<'bump, LogicalPlan<'bump>>,
-	pub pre: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+	pub post: Vec<LogicalPlan<'bump>>,
+	pub pre: Option<Vec<LogicalPlan<'bump>>>,
 }

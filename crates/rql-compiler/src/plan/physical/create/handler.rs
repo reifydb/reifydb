@@ -18,12 +18,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_handler(
+impl Compiler {
+	pub(crate) fn compile_create_handler<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateProcedureNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let on_event = create.on_event.expect("handler must have on_event");
 		let on_variant = create.on_variant.expect("handler must have on_variant");
 

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
@@ -24,7 +24,7 @@ use crate::{error::PolicyError, scope_matches, walk::Walk};
 pub(crate) fn inject_read<'a>(
 	step: LogicalPlan<'a>,
 	source: &ResolvedObject,
-	result: &mut BumpVec<'a, LogicalPlan<'a>>,
+	result: &mut Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
@@ -111,7 +111,7 @@ fn is_from_op_with_body(op: &PolicyOperation) -> bool {
 
 fn compile_and_push_from_op<'a>(
 	op: &PolicyOperation,
-	result: &mut BumpVec<'a, LogicalPlan<'a>>,
+	result: &mut Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
@@ -119,7 +119,7 @@ fn compile_and_push_from_op<'a>(
 ) -> Result<(), ValueError> {
 	let statements = parse_str(bump, sources.add(&op.body_source))?;
 	for stmt in statements {
-		let logical = compile_logical(bump, catalog, tx, stmt)?;
+		let logical = compile_logical(catalog, tx, stmt)?;
 		for logical_step in logical {
 			push_policy_step(result, logical_step);
 		}
@@ -157,7 +157,7 @@ fn stamp_scan(step: LogicalPlan<'_>, policy: ScanPolicy) -> LogicalPlan<'_> {
 	}
 }
 
-fn push_policy_step<'a>(result: &mut BumpVec<'a, LogicalPlan<'a>>, step: LogicalPlan<'a>) {
+fn push_policy_step<'a>(result: &mut Vec<LogicalPlan<'a>>, step: LogicalPlan<'a>) {
 	match step {
 		LogicalPlan::Pipeline(p) => {
 			for s in p.steps {

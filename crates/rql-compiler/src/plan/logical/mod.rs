@@ -3,7 +3,6 @@
 
 use std::cell::Cell;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
 use query::window::WindowNode;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -17,16 +16,12 @@ use reifydb_core::{
 };
 use reifydb_rql_expression::{AliasExpression, Expression};
 use reifydb_rql_plan::nodes::TakeLimit;
-use reifydb_rql_syntax::{
-	ast::{
-		ast::AstStatement,
-		identifier::{
-			MaybeQualifiedColumnIdentifier, MaybeQualifiedIndexIdentifier,
-			MaybeQualifiedSequenceIdentifier, MaybeQualifiedSumTypeIdentifier,
-			MaybeQualifiedTableIdentifier,
-		},
+use reifydb_rql_syntax::ast::{
+	ast::AstStatement,
+	identifier::{
+		MaybeQualifiedColumnIdentifier, MaybeQualifiedIndexIdentifier, MaybeQualifiedSequenceIdentifier,
+		MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier,
 	},
-	bump::{BumpBox, BumpFragment},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -93,22 +88,19 @@ pub mod time_domain;
 pub mod tree;
 pub mod variable;
 
-pub(crate) struct Compiler<'bump> {
+pub(crate) struct Compiler {
 	pub catalog: Catalog,
-	pub bump: &'bump Bump,
 	pub remote_target: Cell<Option<Namespace>>,
 }
 
-#[instrument(name = "rql::compile::logical", level = "debug", skip(bump, catalog, tx, ast))]
-pub fn compile_logical<'b>(
-	bump: &'b Bump,
+#[instrument(name = "rql::compile::logical", level = "debug", skip(catalog, tx, ast))]
+pub fn compile_logical<'a>(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-	ast: AstStatement<'b>,
-) -> Result<BumpVec<'b, LogicalPlan<'b>>, ValueError> {
+	ast: AstStatement<'a>,
+) -> Result<Vec<LogicalPlan<'a>>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
-		bump,
 		remote_target: Cell::new(None),
 	}
 	.compile(ast, tx)
@@ -120,8 +112,8 @@ pub enum LogicalPlan<'bump> {
 	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
 	CreateDurableSubscription(CreateDurableSubscriptionNode<'bump>),
 	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
-	CreateNamespace(CreateNamespaceNode<'bump>),
-	CreateRemoteNamespace(CreateRemoteNamespaceNode<'bump>),
+	CreateNamespace(CreateNamespaceNode),
+	CreateRemoteNamespace(CreateRemoteNamespaceNode),
 	CreateSequence(CreateSequenceNode<'bump>),
 	CreateTable(CreateTableNode<'bump>),
 	CreateQueue(CreateQueueNode<'bump>),
@@ -139,14 +131,14 @@ pub enum LogicalPlan<'bump> {
 	CreateSource(CreateSourceNode<'bump>),
 	CreateSink(CreateSinkNode<'bump>),
 	CreateBinding(CreateBindingNode<'bump>),
-	CreateRelationship(BumpBox<'bump, CreateRelationshipNode<'bump>>),
+	CreateRelationship(Box<CreateRelationshipNode<'bump>>),
 
 	CreateMigration(CreateMigrationNode),
 	Migrate(MigrateNode),
 	RollbackMigration(RollbackMigrationNode),
 	Dispatch(DispatchNode<'bump>),
 
-	DropNamespace(DropNamespaceNode<'bump>),
+	DropNamespace(DropNamespaceNode),
 	DropTable(DropTableNode<'bump>),
 	DropView(DropViewNode<'bump>),
 	DropQueue(DropQueueNode<'bump>),
@@ -166,7 +158,7 @@ pub enum LogicalPlan<'bump> {
 
 	AlterSequence(AlterSequenceNode<'bump>),
 	AlterTable(AlterTableNode<'bump>),
-	AlterRemoteNamespace(AlterRemoteNamespaceNode<'bump>),
+	AlterRemoteNamespace(AlterRemoteNamespaceNode),
 	AlterIdentity(AlterIdentityNode<'bump>),
 
 	DeleteTable(DeleteTableNode<'bump>),
@@ -208,66 +200,66 @@ pub enum LogicalPlan<'bump> {
 	Map(MapNode),
 	Extend(ExtendNode),
 	Patch(PatchNode),
-	Apply(ApplyNode<'bump>),
+	Apply(ApplyNode),
 	InlineData(InlineDataNode),
 	SourceScan(ObjectScanNode),
 	ReturningScan(ReturningScanNode),
 	Returning(ReturningNode<'bump>),
 	RemoteScan(RemoteScanNode),
 	Window(WindowNode),
-	Generator(GeneratorNode<'bump>),
-	VariableSource(VariableSourceNode<'bump>),
+	Generator(GeneratorNode),
+	VariableSource(VariableSourceNode),
 	Environment(EnvironmentNode),
-	Scalar(ScalarNode<'bump>),
+	Scalar(ScalarNode),
 
 	Pipeline(PipelineNode<'bump>),
 
 	DefineFunction(function::DefineFunctionNode<'bump>),
 	Return(function::ReturnNode<'bump>),
-	CallFunction(function::CallFunctionNode<'bump>),
+	CallFunction(function::CallFunctionNode),
 
 	DefineClosure(DefineClosureNode<'bump>),
 
 	CreateIdentity(CreateIdentityNode<'bump>),
 	CreateIdentityAttribute(CreateIdentityAttributeNode<'bump>),
-	CreateRole(CreateRoleNode<'bump>),
-	Grant(GrantNode<'bump>),
-	Revoke(RevokeNode<'bump>),
-	DropIdentity(DropIdentityNode<'bump>),
-	DropIdentityAttribute(DropIdentityAttributeNode<'bump>),
-	DropRole(DropRoleNode<'bump>),
+	CreateRole(CreateRoleNode),
+	Grant(GrantNode),
+	Revoke(RevokeNode),
+	DropIdentity(DropIdentityNode),
+	DropIdentityAttribute(DropIdentityAttributeNode),
+	DropRole(DropRoleNode),
 	CreateAuthentication(CreateAuthenticationNode<'bump>),
-	DropAuthentication(DropAuthenticationNode<'bump>),
+	DropAuthentication(DropAuthenticationNode),
 	CreatePolicy(CreatePolicyNode<'bump>),
-	AlterPolicy(AlterPolicyNode<'bump>),
-	DropPolicy(DropPolicyNode<'bump>),
-	CreateAuthenticationMethod(CreateAuthenticationMethodNode<'bump>),
-	AlterAuthenticationMethod(AlterAuthenticationMethodNode<'bump>),
-	DropAuthenticationMethod(DropAuthenticationMethodNode<'bump>),
+	AlterPolicy(AlterPolicyNode),
+	DropPolicy(DropPolicyNode),
+	CreateAuthenticationMethod(CreateAuthenticationMethodNode),
+	AlterAuthenticationMethod(AlterAuthenticationMethodNode),
+	DropAuthenticationMethod(DropAuthenticationMethodNode),
 }
 
 #[derive(Debug)]
 pub struct PipelineNode<'bump> {
-	pub steps: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub steps: Vec<LogicalPlan<'bump>>,
 }
 
 #[derive(Debug)]
 pub enum LetValue<'bump> {
 	Expression(Expression),
-	Statement(BumpVec<'bump, LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan<'bump>>),
 	EmptyFrame,
 }
 
 #[derive(Debug)]
 pub enum AssignValue<'bump> {
 	Expression(Expression),
-	Statement(BumpVec<'bump, LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan<'bump>>),
 }
 
 #[derive(Debug)]
 pub struct ElseIfBranch<'bump> {
 	pub condition: Expression,
-	pub then_branch: Vec<BumpVec<'bump, LogicalPlan<'bump>>>,
+	pub then_branch: Vec<Vec<LogicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
@@ -281,7 +273,7 @@ pub struct AlterSequenceNode<'bump> {
 pub struct CreateIndexNode<'bump> {
 	pub index_type: IndexType,
 	pub index: MaybeQualifiedIndexIdentifier<'bump>,
-	pub columns: Vec<IndexColumn<'bump>>,
+	pub columns: Vec<IndexColumn>,
 	pub filter: Vec<Expression>,
 	pub map: Option<Expression>,
 }
@@ -335,28 +327,28 @@ pub struct GateNode {
 
 #[derive(Debug)]
 pub struct JoinInnerNode<'bump> {
-	pub subquery: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub subquery: Vec<LogicalPlan<'bump>>,
 	pub on: Vec<Expression>,
-	pub alias: Option<BumpFragment<'bump>>,
+	pub alias: Option<Fragment>,
 	pub with: JoinWith,
 	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct JoinLeftNode<'bump> {
-	pub subquery: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub subquery: Vec<LogicalPlan<'bump>>,
 	pub on: Vec<Expression>,
-	pub alias: Option<BumpFragment<'bump>>,
+	pub alias: Option<Fragment>,
 	pub with: JoinWith,
 	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct JoinNaturalNode<'bump> {
-	pub subquery: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub subquery: Vec<LogicalPlan<'bump>>,
 	pub join_type: JoinType,
-	pub fragment: BumpFragment<'bump>,
-	pub alias: Option<BumpFragment<'bump>>,
+	pub fragment: Fragment,
+	pub alias: Option<Fragment>,
 	pub with: JoinWith,
 	pub rql: String,
 }
@@ -364,9 +356,9 @@ pub struct JoinNaturalNode<'bump> {
 #[derive(Debug)]
 pub struct LookupNode<'bump> {
 	pub join_type: JoinType,
-	pub subquery: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub subquery: Vec<LogicalPlan<'bump>>,
 	pub on: Vec<Expression>,
-	pub alias: BumpFragment<'bump>,
+	pub alias: Fragment,
 	pub with: LookupWith,
 }
 
@@ -400,8 +392,8 @@ pub struct PatchNode {
 }
 
 #[derive(Debug)]
-pub struct ApplyNode<'bump> {
-	pub operator: BumpFragment<'bump>,
+pub struct ApplyNode {
+	pub operator: Fragment,
 	pub params: Vec<Expression>,
 	pub with: ApplyWith,
 	pub rql: String,
@@ -436,20 +428,20 @@ pub struct RemoteScanNode {
 }
 
 #[derive(Debug)]
-pub struct GeneratorNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct GeneratorNode {
+	pub name: Fragment,
 	pub expressions: Vec<Expression>,
 }
 
 #[derive(Debug)]
-pub struct VariableSourceNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct VariableSourceNode {
+	pub name: Fragment,
 }
 
 #[derive(Debug)]
-pub enum ScalarNode<'bump> {
+pub enum ScalarNode {
 	Expression(AliasExpression),
-	Variable(VariableSourceNode<'bump>),
+	Variable(VariableSourceNode),
 }
 
 #[derive(Debug)]
@@ -458,25 +450,25 @@ pub struct EnvironmentNode {}
 #[derive(Debug)]
 pub enum AppendNode<'bump> {
 	IntoVariable {
-		target: BumpFragment<'bump>,
+		target: Fragment,
 		source: AppendSourcePlan<'bump>,
 	},
 	Query {
-		fragment: BumpFragment<'bump>,
-		with: BumpVec<'bump, LogicalPlan<'bump>>,
+		fragment: Fragment,
+		with: Vec<LogicalPlan<'bump>>,
 	},
 }
 
 #[derive(Debug)]
 pub enum AppendSourcePlan<'bump> {
-	Statement(BumpVec<'bump, LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan<'bump>>),
 	Inline(InlineDataNode),
 }
 
 #[derive(Debug)]
 pub struct CreatePrimaryKeyNode<'bump> {
 	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub columns: Vec<PrimaryKeyColumn<'bump>>,
+	pub columns: Vec<PrimaryKeyColumn>,
 }
 
 #[derive(Debug)]
@@ -488,11 +480,11 @@ pub struct CreateColumnPropertyNode<'bump> {
 #[derive(Debug)]
 pub struct DispatchNode<'bump> {
 	pub on_event: MaybeQualifiedSumTypeIdentifier<'bump>,
-	pub variant: BumpFragment<'bump>,
-	pub fields: Vec<(BumpFragment<'bump>, Expression)>,
+	pub variant: Fragment,
+	pub fields: Vec<(Fragment, Expression)>,
 }
 
 #[derive(Debug, Clone)]
-pub struct PrimaryKey<'bump> {
-	pub columns: Vec<PrimaryKeyColumn<'bump>>,
+pub struct PrimaryKey {
+	pub columns: Vec<PrimaryKeyColumn>,
 }

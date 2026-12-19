@@ -6,7 +6,6 @@ use reifydb_rql_plan::{
 	nodes,
 	query::QueryPlan,
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -21,7 +20,7 @@ use crate::{
 impl InstructionCompiler {
 	pub(crate) fn compile_conditional(
 		&mut self,
-		node: physical::scripting::ConditionalNode<'_>,
+		node: physical::scripting::ConditionalNode,
 	) -> Result<(), ValueError> {
 		let mut end_patches: Vec<usize> = Vec::new();
 
@@ -68,14 +67,14 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	fn compile_branch(&mut self, branch: Vec<PhysicalPlan<'_>>) -> Result<(), ValueError> {
+	fn compile_branch(&mut self, branch: Vec<PhysicalPlan>) -> Result<(), ValueError> {
 		for plan in branch {
 			self.compile_plan(plan)?;
 		}
 		Ok(())
 	}
 
-	fn compile_value_branch(&mut self, mut branch: Vec<PhysicalPlan<'_>>) -> Result<(), ValueError> {
+	fn compile_value_branch(&mut self, mut branch: Vec<PhysicalPlan>) -> Result<(), ValueError> {
 		let Some(value) = branch.pop() else {
 			self.emit(Instruction::PushNone);
 			return Ok(());
@@ -84,7 +83,7 @@ impl InstructionCompiler {
 		self.compile_value_plan(value)
 	}
 
-	pub(crate) fn compile_bound_plan(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_bound_plan(&mut self, plan: PhysicalPlan) -> Result<(), ValueError> {
 		if !is_write(&plan) {
 			return self.compile_value_plan(plan);
 		}
@@ -94,7 +93,7 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	pub(crate) fn compile_value_plan(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_value_plan(&mut self, plan: PhysicalPlan) -> Result<(), ValueError> {
 		match plan {
 			PhysicalPlan::Conditional(node) => self.compile_conditional_value(node),
 			PhysicalPlan::Scalar(node) => {
@@ -109,10 +108,7 @@ impl InstructionCompiler {
 		}
 	}
 
-	fn compile_conditional_value(
-		&mut self,
-		node: physical::scripting::ConditionalNode<'_>,
-	) -> Result<(), ValueError> {
+	fn compile_conditional_value(&mut self, node: physical::scripting::ConditionalNode) -> Result<(), ValueError> {
 		let mut end_patches: Vec<usize> = Vec::new();
 
 		let false_jump = self.emit_conditional_jump(node.condition)?;
@@ -159,7 +155,7 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	pub(crate) fn compile_loop(&mut self, node: physical::scripting::LoopNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_loop(&mut self, node: physical::scripting::LoopNode) -> Result<(), ValueError> {
 		let loop_start = self.current_addr();
 
 		self.emit(Instruction::EnterScope(ScopeType::Loop));
@@ -189,7 +185,7 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	pub(crate) fn compile_while(&mut self, node: physical::scripting::WhileNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_while(&mut self, node: physical::scripting::WhileNode) -> Result<(), ValueError> {
 		let condition_addr = self.current_addr();
 		let false_jump = self.emit_conditional_jump(node.condition)?;
 
@@ -222,8 +218,8 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	pub(crate) fn compile_for(&mut self, node: physical::scripting::ForNode<'_>) -> Result<(), ValueError> {
-		self.compile_plan_for_iterable(BumpBox::into_inner(node.iterable))?;
+	pub(crate) fn compile_for(&mut self, node: physical::scripting::ForNode) -> Result<(), ValueError> {
+		self.compile_plan_for_iterable(*node.iterable)?;
 		self.emit(Instruction::ForInit {
 			variable_name: node.variable_name.clone(),
 		});
@@ -263,7 +259,7 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	pub(crate) fn compile_plan_for_iterable(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_plan_for_iterable(&mut self, plan: PhysicalPlan) -> Result<(), ValueError> {
 		match plan {
 			PhysicalPlan::TableScan(node) => {
 				self.emit(Instruction::Query(QueryPlan::TableScan(node)));

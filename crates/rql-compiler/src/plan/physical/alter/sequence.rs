@@ -20,12 +20,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_alter_sequence(
+impl Compiler {
+	pub(crate) fn compile_alter_sequence<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		alter: logical::AlterSequenceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = alter.sequence.namespace.iter().map(|n| n.text()).collect();
 
 		let namespace = self

@@ -15,7 +15,7 @@ mod walk;
 
 use std::sync::Arc;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
@@ -31,12 +31,12 @@ use crate::walk::{Walk, inject_plans};
 
 #[instrument(name = "policy::inject", level = "trace", skip_all)]
 pub fn inject_from_policies<'a>(
-	plans: BumpVec<'a, LogicalPlan<'a>>,
+	plans: Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError> {
+) -> Result<Vec<LogicalPlan<'a>>, ValueError> {
 	let walk = match tx.identity().is_privileged() {
 		true => Walk::Privileged,
 		false => Walk::Caller,
@@ -70,7 +70,7 @@ pub fn reject_body_scan(
 	};
 	for mut stmt in parse_str(&bump, &source)? {
 		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
-		let plans = compile_logical(&bump, catalog, tx, stmt)?;
+		let plans = compile_logical(catalog, tx, stmt)?;
 		inject_plans(plans, &bump, &sources, catalog, tx, walk)?;
 	}
 	Ok(())

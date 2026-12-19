@@ -5,7 +5,6 @@ use std::fmt;
 
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_plan::{nodes, nodes::InlineDataNode};
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
@@ -15,13 +14,13 @@ use crate::plan::{
 };
 
 #[derive(Debug)]
-pub enum LetValue<'bump> {
+pub enum LetValue {
 	Expression(Expression),
-	Statement(BumpBox<'bump, PhysicalPlan<'bump>>),
+	Statement(Box<PhysicalPlan>),
 	EmptyFrame,
 }
 
-impl fmt::Display for LetValue<'_> {
+impl fmt::Display for LetValue {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			LetValue::Expression(expr) => write!(f, "{}", expr),
@@ -32,18 +31,18 @@ impl fmt::Display for LetValue<'_> {
 }
 
 #[derive(Debug)]
-pub struct DeclareNode<'bump> {
+pub struct DeclareNode {
 	pub name: Fragment,
-	pub value: LetValue<'bump>,
+	pub value: LetValue,
 }
 
 #[derive(Debug)]
-pub enum AssignValue<'bump> {
+pub enum AssignValue {
 	Expression(Expression),
-	Statement(BumpBox<'bump, PhysicalPlan<'bump>>),
+	Statement(Box<PhysicalPlan>),
 }
 
-impl fmt::Display for AssignValue<'_> {
+impl fmt::Display for AssignValue {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			AssignValue::Expression(expr) => write!(f, "{}", expr),
@@ -53,58 +52,58 @@ impl fmt::Display for AssignValue<'_> {
 }
 
 #[derive(Debug)]
-pub struct AssignNode<'bump> {
+pub struct AssignNode {
 	pub name: Fragment,
-	pub value: AssignValue<'bump>,
+	pub value: AssignValue,
 }
 
 #[derive(Debug)]
-pub struct ConditionalNode<'bump> {
+pub struct ConditionalNode {
 	pub condition: Expression,
-	pub then_branch: Vec<PhysicalPlan<'bump>>,
-	pub else_ifs: Vec<ElseIfBranch<'bump>>,
-	pub else_branch: Option<Vec<PhysicalPlan<'bump>>>,
+	pub then_branch: Vec<PhysicalPlan>,
+	pub else_ifs: Vec<ElseIfBranch>,
+	pub else_branch: Option<Vec<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct ElseIfBranch<'bump> {
+pub struct ElseIfBranch {
 	pub condition: Expression,
-	pub then_branch: Vec<PhysicalPlan<'bump>>,
+	pub then_branch: Vec<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct LoopNode<'bump> {
-	pub body: Vec<PhysicalPlan<'bump>>,
+pub struct LoopNode {
+	pub body: Vec<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct WhileNode<'bump> {
+pub struct WhileNode {
 	pub condition: Expression,
-	pub body: Vec<PhysicalPlan<'bump>>,
+	pub body: Vec<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct ForNode<'bump> {
+pub struct ForNode {
 	pub variable_name: Fragment,
-	pub iterable: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub body: Vec<PhysicalPlan<'bump>>,
+	pub iterable: Box<PhysicalPlan>,
+	pub body: Vec<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct DefineFunctionNode<'bump> {
+pub struct DefineFunctionNode {
 	pub name: Fragment,
 	pub parameters: Vec<nodes::FunctionParameter>,
 	pub return_type: Option<TypeConstraint>,
-	pub body: Vec<PhysicalPlan<'bump>>,
+	pub body: Vec<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub enum ReturnValue<'bump> {
+pub enum ReturnValue {
 	Expression(Expression),
-	Statement(BumpBox<'bump, PhysicalPlan<'bump>>),
+	Statement(Box<PhysicalPlan>),
 }
 
-impl fmt::Display for ReturnValue<'_> {
+impl fmt::Display for ReturnValue {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			ReturnValue::Expression(expr) => write!(f, "{}", expr),
@@ -114,8 +113,8 @@ impl fmt::Display for ReturnValue<'_> {
 }
 
 #[derive(Debug)]
-pub struct ReturnNode<'bump> {
-	pub value: Option<ReturnValue<'bump>>,
+pub struct ReturnNode {
+	pub value: Option<ReturnValue>,
 }
 
 #[derive(Debug)]
@@ -126,22 +125,22 @@ pub struct CallFunctionNode {
 }
 
 #[derive(Debug)]
-pub struct DefineClosureNode<'bump> {
+pub struct DefineClosureNode {
 	pub parameters: Vec<nodes::FunctionParameter>,
-	pub body: Vec<PhysicalPlan<'bump>>,
+	pub body: Vec<PhysicalPlan>,
 }
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_declare(
+	pub(crate) fn compile_declare<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		declare_node: logical::control::DeclareNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let value = match declare_node.value {
 			logical::LetValue::Expression(expr) => LetValue::Expression(expr),
 			logical::LetValue::Statement(logical_plans) => match self.compile(rx, logical_plans)? {
-				Some(plan) => LetValue::Statement(self.bump_box(plan)),
+				Some(plan) => LetValue::Statement(Box::new(plan)),
 				None => LetValue::Expression(Expression::Constant(ConstantExpression::None {
 					fragment: Fragment::internal("none"),
 				})),
@@ -156,15 +155,15 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assign(
+	pub(crate) fn compile_assign<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		assign_node: logical::control::AssignNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let value = match assign_node.value {
 			logical::AssignValue::Expression(expr) => AssignValue::Expression(expr),
 			logical::AssignValue::Statement(logical_plans) => match self.compile(rx, logical_plans)? {
-				Some(plan) => AssignValue::Statement(self.bump_box(plan)),
+				Some(plan) => AssignValue::Statement(Box::new(plan)),
 				None => AssignValue::Expression(Expression::Constant(ConstantExpression::None {
 					fragment: Fragment::internal("none"),
 				})),
@@ -178,12 +177,12 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append(
+	pub(crate) fn compile_append<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: BumpFragment<'bump>,
+		target: Fragment,
 		source: logical::AppendSourcePlan<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let source = match source {
 			logical::AppendSourcePlan::Statement(logical_plans) => {
 				let mut physical_plans = Vec::new();
@@ -203,11 +202,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_conditional(
+	pub(crate) fn compile_conditional<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		conditional_node: logical::control::ConditionalNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let then_branch = self.compile_branch(rx, conditional_node.then_branch)?;
 
 		let mut else_ifs = Vec::new();
@@ -232,11 +231,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_loop(
+	pub(crate) fn compile_loop<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		loop_node: logical::control::LoopNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut body = Vec::new();
 		for statement_plans in loop_node.body {
 			if let Some(physical_plan) = self.compile(rx, statement_plans)? {
@@ -249,11 +248,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_while(
+	pub(crate) fn compile_while<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		while_node: logical::control::WhileNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut body = Vec::new();
 		for statement_plans in while_node.body {
 			if let Some(physical_plan) = self.compile(rx, statement_plans)? {
@@ -267,11 +266,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_for(
+	pub(crate) fn compile_for<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		for_node: logical::control::ForNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let iterable = self.compile(rx, for_node.iterable)?.expect("For iterable must produce a plan");
 		let mut body = Vec::new();
 		for statement_plans in for_node.body {
@@ -281,17 +280,17 @@ impl<'bump> Compiler<'bump> {
 		}
 		return Ok(PhysicalPlan::For(ForNode {
 			variable_name: for_node.variable_name.to_owned(),
-			iterable: self.bump_box(iterable),
+			iterable: Box::new(iterable),
 			body,
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_define_function(
+	pub(crate) fn compile_define_function<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		def_node: logical::function::DefineFunctionNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut parameters = Vec::with_capacity(def_node.parameters.len());
 		for p in def_node.parameters {
 			parameters.push(nodes::FunctionParameter {
@@ -316,16 +315,16 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_return(
+	pub(crate) fn compile_return<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		ret_node: logical::function::ReturnNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let value = match ret_node.value {
 			Some(logical::function::ReturnValue::Expression(expr)) => Some(ReturnValue::Expression(expr)),
 			Some(logical::function::ReturnValue::Statement(logical_plans)) => {
 				match self.compile(rx, logical_plans)? {
-					Some(plan) => Some(ReturnValue::Statement(self.bump_box(plan))),
+					Some(plan) => Some(ReturnValue::Statement(Box::new(plan))),
 					None => Some(ReturnValue::Expression(Expression::Constant(
 						ConstantExpression::None {
 							fragment: Fragment::internal("none"),
@@ -342,10 +341,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_call_function(
+	pub(crate) fn compile_call_function<'bump>(
 		&mut self,
-		call_node: logical::function::CallFunctionNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		call_node: logical::function::CallFunctionNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::CallFunction(CallFunctionNode {
 			name: call_node.name.to_owned(),
 			arguments: call_node.arguments,
@@ -354,11 +353,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_define_closure(
+	pub(crate) fn compile_define_closure<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		closure_node: logical::control::DefineClosureNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut parameters = Vec::with_capacity(closure_node.parameters.len());
 		for p in closure_node.parameters {
 			parameters.push(nodes::FunctionParameter {

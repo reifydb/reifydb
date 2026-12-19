@@ -10,23 +10,23 @@ use crate::plan::{
 	physical::{Compiler, CreateNamespaceNode, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_namespace(
+impl Compiler {
+	pub(crate) fn compile_create_namespace<'bump>(
 		&mut self,
 		_rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateNamespaceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		create: logical::create::node::CreateNamespaceNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		Ok(PhysicalPlan::CreateNamespace(CreateNamespaceNode {
 			segments: create.segments.iter().map(|s| s.to_owned()).collect(),
 			if_not_exists: create.if_not_exists,
 		}))
 	}
 
-	pub(crate) fn compile_create_remote_namespace(
+	pub(crate) fn compile_create_remote_namespace<'bump>(
 		&mut self,
 		_rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateRemoteNamespaceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		create: logical::create::node::CreateRemoteNamespaceNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		Ok(PhysicalPlan::CreateRemoteNamespace(CreateRemoteNamespaceNode {
 			segments: create.segments.iter().map(|s| s.to_owned()).collect(),
 			if_not_exists: create.if_not_exists,

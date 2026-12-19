@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::identifier::{
-		MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
-		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedHandlerIdentifier, MaybeQualifiedProcedureIdentifier,
-		MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
-		MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier, MaybeQualifiedSumTypeIdentifier,
-		MaybeQualifiedTableIdentifier, MaybeQualifiedTestIdentifier, MaybeQualifiedViewIdentifier,
-	},
-	bump::BumpFragment,
+use reifydb_rql_syntax::ast::identifier::{
+	MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedDictionaryIdentifier,
+	MaybeQualifiedHandlerIdentifier, MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier,
+	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedSinkIdentifier,
+	MaybeQualifiedSourceIdentifier, MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier,
+	MaybeQualifiedTestIdentifier, MaybeQualifiedViewIdentifier,
 };
+use reifydb_value::fragment::Fragment;
 
 #[derive(Debug)]
-pub struct DropNamespaceNode<'bump> {
-	pub segments: Vec<BumpFragment<'bump>>,
+pub struct DropNamespaceNode {
+	pub segments: Vec<Fragment>,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
@@ -120,7 +118,7 @@ pub struct DropBindingNode<'bump> {
 
 #[derive(Debug)]
 pub struct DropRelationshipNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub source: MaybeQualifiedTableIdentifier<'bump>,
 	pub if_exists: bool,
 }

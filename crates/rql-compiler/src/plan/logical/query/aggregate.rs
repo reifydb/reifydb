@@ -9,8 +9,11 @@ use crate::{
 	plan::logical::{AggregateNode, Compiler, LogicalPlan, reserved::reject_reserved_output_names},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_aggregate(&self, ast: AstAggregate<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_aggregate<'bump>(
+		&self,
+		ast: AstAggregate<'bump>,
+	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let by = ast.by.into_iter().map(ExpressionCompiler::compile).collect::<Result<Vec<_>, ValueError>>()?;
 		let map =
 			ast.map.into_iter().map(ExpressionCompiler::compile).collect::<Result<Vec<_>, ValueError>>()?;

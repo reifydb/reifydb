@@ -3,13 +3,13 @@
 
 use std::mem;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_rql_compiler::plan::logical::{
 	AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
 	function::ReturnValue,
 };
-use reifydb_rql_syntax::bump::{BumpBox, Sources};
+use reifydb_rql_syntax::bump::Sources;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -39,14 +39,14 @@ impl Walk<'_> {
 }
 
 pub(crate) fn inject_plans<'a>(
-	plans: BumpVec<'a, LogicalPlan<'a>>,
+	plans: Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
-) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError> {
-	let mut result = BumpVec::with_capacity_in(plans.len() + 4, bump);
+) -> Result<Vec<LogicalPlan<'a>>, ValueError> {
+	let mut result = Vec::with_capacity(plans.len() + 4);
 	for plan in plans {
 		match plan {
 			scan @ LogicalPlan::SourceScan(_) => {
@@ -71,7 +71,7 @@ fn inject_plan<'a>(
 ) -> Result<LogicalPlan<'a>, ValueError> {
 	match plan {
 		scan @ LogicalPlan::SourceScan(_) => {
-			let mut steps = BumpVec::with_capacity_in(4, bump);
+			let mut steps = Vec::with_capacity(4);
 			inject_scan_with_policies(scan, &mut steps, bump, sources, catalog, tx, walk)?;
 			Ok(LogicalPlan::Pipeline(PipelineNode {
 				steps,
@@ -212,7 +212,7 @@ fn inject_plan<'a>(
 			Ok(LogicalPlan::InsertSeries(node))
 		}
 		LogicalPlan::ReturningScan(image) => {
-			let mut steps = BumpVec::with_capacity_in(4, bump);
+			let mut steps = Vec::with_capacity(4);
 			inject_returning_scan_with_policies(
 				LogicalPlan::ReturningScan(image),
 				&mut steps,
@@ -279,7 +279,7 @@ fn inject_plan<'a>(
 		LogicalPlan::CreateDeferredWindowedViewGroup(mut node) => {
 			let walk = walk.as_creator("windowed view group");
 			for member in &mut node.members {
-				let as_clause = mem::replace(&mut member.as_clause, BumpVec::new_in(bump));
+				let as_clause = mem::replace(&mut member.as_clause, Vec::new());
 				member.as_clause = inject_plans(as_clause, bump, sources, catalog, tx, walk)?;
 			}
 			Ok(LogicalPlan::CreateDeferredWindowedViewGroup(node))
@@ -376,19 +376,19 @@ fn inject_plan<'a>(
 }
 
 fn inject_returning<'a>(
-	returning: Option<BumpVec<'a, LogicalPlan<'a>>>,
+	returning: Option<Vec<LogicalPlan<'a>>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
-) -> Result<Option<BumpVec<'a, LogicalPlan<'a>>>, ValueError> {
+) -> Result<Option<Vec<LogicalPlan<'a>>>, ValueError> {
 	returning.map(|plans| inject_plans(plans, bump, sources, catalog, tx, walk)).transpose()
 }
 
 fn inject_returning_scan_with_policies<'a>(
 	step: LogicalPlan<'a>,
-	result: &mut BumpVec<'a, LogicalPlan<'a>>,
+	result: &mut Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
@@ -403,30 +403,30 @@ fn inject_returning_scan_with_policies<'a>(
 }
 
 fn inject_bodies<'a>(
-	bodies: Vec<BumpVec<'a, LogicalPlan<'a>>>,
+	bodies: Vec<Vec<LogicalPlan<'a>>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
-) -> Result<Vec<BumpVec<'a, LogicalPlan<'a>>>, ValueError> {
+) -> Result<Vec<Vec<LogicalPlan<'a>>>, ValueError> {
 	bodies.into_iter().map(|plans| inject_plans(plans, bump, sources, catalog, tx, walk)).collect()
 }
 
 fn inject_boxed<'a>(
-	plan: BumpBox<'a, LogicalPlan<'a>>,
+	plan: Box<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
-) -> Result<BumpBox<'a, LogicalPlan<'a>>, ValueError> {
-	Ok(BumpBox::new_in(inject_plan(BumpBox::into_inner(plan), bump, sources, catalog, tx, walk)?, bump))
+) -> Result<Box<LogicalPlan<'a>>, ValueError> {
+	Ok(Box::new(inject_plan(*plan, bump, sources, catalog, tx, walk)?))
 }
 
 fn inject_scan_with_policies<'a>(
 	step: LogicalPlan<'a>,
-	result: &mut BumpVec<'a, LogicalPlan<'a>>,
+	result: &mut Vec<LogicalPlan<'a>>,
 	bump: &'a Bump,
 	sources: &'a Sources,
 	catalog: &Catalog,

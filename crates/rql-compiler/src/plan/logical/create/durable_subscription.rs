@@ -20,8 +20,8 @@ use crate::plan::logical::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_durable_subscription(
+impl Compiler {
+	pub(crate) fn compile_durable_subscription<'bump>(
 		&self,
 		ast: AstCreateDurableSubscription<'bump>,
 		tx: &mut Transaction<'_>,

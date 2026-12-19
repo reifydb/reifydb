@@ -9,8 +9,8 @@ use crate::{
 	plan::logical::{Compiler, ExtendNode, LogicalPlan, reserved::reject_reserved_output_names},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_extend(&self, ast: AstExtend<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_extend<'bump>(&self, ast: AstExtend<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let extend = ast
 			.nodes
 			.into_iter()

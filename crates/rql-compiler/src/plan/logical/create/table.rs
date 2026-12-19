@@ -27,8 +27,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_table(
+impl Compiler {
+	pub(crate) fn compile_create_table<'bump>(
 		&self,
 		ast: AstCreateTable<'bump>,
 		tx: &mut Transaction<'_>,
@@ -119,7 +119,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn resolve_sumtype_constraint(
+	pub(crate) fn resolve_sumtype_constraint<'bump>(
 		&self,
 		tx: &mut Transaction<'_>,
 		namespace: &BumpFragment<'bump>,

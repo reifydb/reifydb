@@ -3,7 +3,6 @@
 
 use std::cell::Cell;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::namespace::Namespace;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
@@ -13,7 +12,7 @@ use reifydb_rql_syntax::{
 		create_object::AstRunTests,
 		expression::{AstInfix, InfixOperator},
 	},
-	bump::{BumpBox, BumpFragment},
+	bump::BumpBox,
 	diagnostic::AstError,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -31,14 +30,14 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub fn compile(
+impl Compiler {
+	pub fn compile<'bump>(
 		&self,
 		ast: AstStatement<'bump>,
 		tx: &mut Transaction<'_>,
-	) -> Result<BumpVec<'bump, LogicalPlan<'bump>>, ValueError> {
+	) -> Result<Vec<LogicalPlan<'bump>>, ValueError> {
 		if ast.is_empty() {
-			return Ok(BumpVec::new_in(self.bump));
+			return Ok(Vec::new());
 		}
 
 		let ast_len = ast.len();
@@ -46,18 +45,18 @@ impl<'bump> Compiler<'bump> {
 		let ast_vec = ast.nodes;
 
 		if has_pipes && ast_len > 1 {
-			let mut pipeline_nodes = BumpVec::with_capacity_in(ast_len, self.bump);
+			let mut pipeline_nodes = Vec::with_capacity(ast_len);
 			for node in ast_vec {
 				pipeline_nodes.push(self.compile_query_step(node, tx)?);
 			}
-			let mut result = BumpVec::with_capacity_in(1, self.bump);
+			let mut result = Vec::with_capacity(1);
 			result.push(LogicalPlan::Pipeline(PipelineNode {
 				steps: pipeline_nodes,
 			}));
 			return Ok(result);
 		}
 
-		let mut result = BumpVec::with_capacity_in(ast_len, self.bump);
+		let mut result = Vec::with_capacity(ast_len);
 		for node in ast_vec {
 			result.push(match ast_len {
 				1 => self.compile_single(node, tx)?,
@@ -67,7 +66,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(result)
 	}
 
-	pub(crate) fn compile_query_step(
+	pub(crate) fn compile_query_step<'bump>(
 		&self,
 		node: Ast<'bump>,
 		tx: &mut Transaction<'_>,
@@ -82,7 +81,7 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	pub fn compile_single(
+	pub fn compile_single<'bump>(
 		&self,
 		node: Ast<'bump>,
 		tx: &mut Transaction<'_>,
@@ -123,7 +122,7 @@ impl<'bump> Compiler<'bump> {
 						arguments.push(ExpressionCompiler::compile(arg)?);
 					}
 					Ok(LogicalPlan::CallFunction(function::CallFunctionNode {
-						name: var.token.fragment,
+						name: var.token.fragment.to_owned(),
 						arguments,
 						is_procedure_call: false,
 					}))
@@ -178,7 +177,7 @@ impl<'bump> Compiler<'bump> {
 
 			Ast::Literal(_) => self.compile_scalar(node),
 			Ast::Variable(var) => {
-				let name = var.token.fragment;
+				let name = var.token.fragment.to_owned();
 				Ok(LogicalPlan::Scalar(ScalarNode::Variable(VariableSourceNode {
 					name,
 				})))
@@ -204,12 +203,12 @@ impl<'bump> Compiler<'bump> {
 			Ast::Call(call_node) => self.compile_call(call_node),
 			Ast::Dispatch(node) => self.compile_dispatch(node, tx),
 			Ast::Grant(node) => Ok(LogicalPlan::Grant(GrantNode {
-				role: node.role,
-				user: node.user,
+				role: node.role.to_owned(),
+				user: node.user.to_owned(),
 			})),
 			Ast::Revoke(node) => Ok(LogicalPlan::Revoke(RevokeNode {
-				role: node.role,
-				user: node.user,
+				role: node.role.to_owned(),
+				user: node.user.to_owned(),
 			})),
 			Ast::Identity(_) | Ast::Require(_) => self.compile_scalar(node),
 			Ast::Migrate(node) => Ok(LogicalPlan::Migrate(MigrateNode {
@@ -243,7 +242,7 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_scalar(&self, scalar_node: Ast<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_scalar<'bump>(&self, scalar_node: Ast<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let fragment = scalar_node.token().fragment.to_owned();
 		let expr = ExpressionCompiler::compile(scalar_node)?;
 		let alias_expr = AliasExpression {
@@ -255,7 +254,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(LogicalPlan::Scalar(ScalarNode::Expression(alias_expr)))
 	}
 
-	fn compile_infix(&self, node: AstInfix<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	fn compile_infix<'bump>(&self, node: AstInfix<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		match node.operator {
 			InfixOperator::Assign(_token) => {
 				let variable = match BumpBox::into_inner(node.left) {
@@ -276,7 +275,7 @@ impl<'bump> Compiler<'bump> {
 				let clean_name = name_text.strip_prefix('$').unwrap_or(name_text);
 
 				Ok(LogicalPlan::Assign(AssignNode {
-					name: BumpFragment::internal(self.bump, clean_name),
+					name: Fragment::internal(clean_name),
 					value,
 				}))
 			}
@@ -289,16 +288,14 @@ impl<'bump> Compiler<'bump> {
 	}
 }
 
-#[instrument(name = "rql::compile::remote_target", level = "trace", skip(bump, catalog, tx, ast))]
+#[instrument(name = "rql::compile::remote_target", level = "trace", skip(catalog, tx, ast))]
 pub(crate) fn find_remote_target<'b>(
-	bump: &'b Bump,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	ast: AstStatement<'b>,
 ) -> Result<Option<Namespace>, ValueError> {
 	let compiler = Compiler {
 		catalog: catalog.clone(),
-		bump,
 		remote_target: Cell::new(None),
 	};
 	let compiled = compiler.compile(ast, tx);

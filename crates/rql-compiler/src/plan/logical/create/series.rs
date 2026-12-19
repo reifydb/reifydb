@@ -31,8 +31,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_series(
+impl Compiler {
+	pub(crate) fn compile_create_series<'bump>(
 		&self,
 		ast: AstCreateSeries<'bump>,
 		tx: &mut Transaction<'_>,

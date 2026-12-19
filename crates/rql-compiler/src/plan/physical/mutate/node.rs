@@ -6,85 +6,84 @@ use reifydb_core::interface::resolved::{
 	table::ResolvedTable,
 };
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::bump::BumpBox;
 
 use crate::plan::physical::PhysicalPlan;
 
 #[derive(Debug)]
-pub struct DeleteTableNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct DeleteTableNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct DeleteRingBufferNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct DeleteRingBufferNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertTableNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct InsertTableNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertRingBufferNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct InsertRingBufferNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertQueueNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct InsertQueueNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedQueue,
 	pub deduplication_key: Option<Expression>,
 	pub not_before: Option<Expression>,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertDictionaryNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct InsertDictionaryNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedDictionary,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertSeriesNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct InsertSeriesNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct DeleteSeriesNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct DeleteSeriesNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateTableNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct UpdateTableNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateRingBufferNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct UpdateRingBufferNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateSeriesNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct UpdateSeriesNode {
+	pub input: Box<PhysicalPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+	pub returning: Option<Box<PhysicalPlan>>,
 }

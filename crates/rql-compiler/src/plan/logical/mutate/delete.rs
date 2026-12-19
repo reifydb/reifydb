@@ -9,7 +9,7 @@ use reifydb_rql_syntax::{
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 		},
 	},
-	bump::{BumpBox, BumpFragment, BumpVec},
+	bump::{BumpBox, BumpFragment},
 	token::token::Token,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -30,8 +30,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_delete(
+impl Compiler {
+	pub(crate) fn compile_delete<'bump>(
 		&self,
 		ast: AstDelete<'bump>,
 		tx: &mut Transaction<'_>,
@@ -53,7 +53,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn compile_delete_from(
+	fn compile_delete_from<'bump>(
 		&self,
 		token: Token<'bump>,
 		target: UnresolvedObjectIdentifier<'bump>,
@@ -67,7 +67,7 @@ impl<'bump> Compiler<'bump> {
 		self.compile_from(from_ast, tx)
 	}
 
-	fn assemble_delete_pipeline(
+	fn assemble_delete_pipeline<'bump>(
 		&self,
 		from_plan: LogicalPlan<'bump>,
 		filter_plan: LogicalPlan<'bump>,
@@ -78,7 +78,7 @@ impl<'bump> Compiler<'bump> {
 		} else {
 			2
 		};
-		let mut steps = BumpVec::with_capacity_in(capacity, self.bump);
+		let mut steps = Vec::with_capacity(capacity);
 		steps.push(from_plan);
 		steps.push(filter_plan);
 		if let Some(take) = take_plan {
@@ -89,11 +89,11 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	fn wrap_delete_target(
+	fn wrap_delete_target<'bump>(
 		&self,
 		target: UnresolvedObjectIdentifier<'bump>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan<'bump>>>,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let target_name = target.name.text();
@@ -125,7 +125,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::DeleteRingBuffer(DeleteRingBufferNode {
 				target: t,
-				input: BumpBox::new_in(pipeline, self.bump),
+				input: Box::new(pipeline),
 				returning,
 			}));
 		}
@@ -136,7 +136,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::DeleteSeries(DeleteSeriesNode {
 				target: t,
-				input: BumpBox::new_in(pipeline, self.bump),
+				input: Box::new(pipeline),
 				returning,
 			}));
 		}
@@ -144,12 +144,12 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn delete_table_node(
+	fn delete_table_node<'bump>(
 		&self,
 		name: BumpFragment<'bump>,
 		namespace: Vec<BumpFragment<'bump>>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan<'bump>>>,
 	) -> LogicalPlan<'bump> {
 		let mut target = MaybeQualifiedTableIdentifier::new(name);
 		if !namespace.is_empty() {
@@ -157,7 +157,7 @@ impl<'bump> Compiler<'bump> {
 		}
 		LogicalPlan::DeleteTable(DeleteTableNode {
 			target,
-			input: BumpBox::new_in(pipeline, self.bump),
+			input: Box::new(pipeline),
 			returning,
 		})
 	}

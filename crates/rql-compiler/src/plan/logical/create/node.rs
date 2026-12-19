@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::collections::Vec as BumpVec;
 use reifydb_catalog::catalog::{
 	queue::QueueColumnToCreate, ringbuffer::RingBufferColumnToCreate, series::SeriesColumnToCreate,
 	table::TableColumnToCreate, view::ViewColumnToCreate,
@@ -19,26 +18,22 @@ use reifydb_core::{
 	sort::SortDirection,
 };
 use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
-use reifydb_rql_syntax::{
+use reifydb_rql_syntax::ast::{
 	ast::{
-		ast::{
-			column::AstType,
-			create::{AstBindingProtocol, AstConfigPair, AstRelationshipCardinality},
-			create_object::{AstProcedureParam, AstSeriesEncoding, AstVariant},
-		},
-		identifier::{
-			MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
-			MaybeQualifiedDictionaryIdentifier, MaybeQualifiedIdentifier,
-			MaybeQualifiedNamespaceIdentifier, MaybeQualifiedProcedureIdentifier,
-			MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
-			MaybeQualifiedSequenceIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedSinkIdentifier,
-			MaybeQualifiedSourceIdentifier, MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier,
-			MaybeQualifiedTestIdentifier, MaybeQualifiedTransactionalViewIdentifier,
-		},
+		column::AstType,
+		create::{AstBindingProtocol, AstConfigPair, AstRelationshipCardinality},
+		create_object::{AstProcedureParam, AstSeriesEncoding, AstVariant},
 	},
-	bump::BumpFragment,
+	identifier::{
+		MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
+		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedIdentifier, MaybeQualifiedNamespaceIdentifier,
+		MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
+		MaybeQualifiedSequenceIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedSinkIdentifier,
+		MaybeQualifiedSourceIdentifier, MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier,
+		MaybeQualifiedTestIdentifier, MaybeQualifiedTransactionalViewIdentifier,
+	},
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_value::{fragment::Fragment, value::duration::Duration};
 
 use crate::plan::logical::LogicalPlan;
 
@@ -47,7 +42,7 @@ pub struct CreateDeferredViewNode<'bump> {
 	pub view: MaybeQualifiedDeferredViewIdentifier<'bump>,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan<'bump>>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
@@ -58,7 +53,7 @@ pub struct CreateDeferredViewNode<'bump> {
 pub struct CreateDurableSubscriptionNode<'bump> {
 	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan<'bump>>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub done: QueueDone,
@@ -80,7 +75,7 @@ pub struct WindowedViewGroupMember<'bump> {
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
-	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan<'bump>>,
 }
 
 #[derive(Debug)]
@@ -88,24 +83,24 @@ pub struct CreateTransactionalViewNode<'bump> {
 	pub view: MaybeQualifiedTransactionalViewIdentifier<'bump>,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpVec<'bump, LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan<'bump>>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 }
 
 #[derive(Debug)]
-pub struct CreateNamespaceNode<'bump> {
-	pub segments: Vec<BumpFragment<'bump>>,
+pub struct CreateNamespaceNode {
+	pub segments: Vec<Fragment>,
 	pub if_not_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct CreateRemoteNamespaceNode<'bump> {
-	pub segments: Vec<BumpFragment<'bump>>,
+pub struct CreateRemoteNamespaceNode {
+	pub segments: Vec<Fragment>,
 	pub if_not_exists: bool,
-	pub grpc: BumpFragment<'bump>,
-	pub token: Option<BumpFragment<'bump>>,
+	pub grpc: Fragment,
+	pub token: Option<Fragment>,
 }
 
 #[derive(Debug)]
@@ -175,7 +170,7 @@ pub struct CreateProcedureNode<'bump> {
 
 	pub on_event: Option<MaybeQualifiedSumTypeIdentifier<'bump>>,
 
-	pub on_variant: Option<BumpFragment<'bump>>,
+	pub on_variant: Option<Fragment>,
 
 	pub is_test: bool,
 	pub run_as: RunAs,
@@ -211,7 +206,7 @@ pub struct CreateEventNode<'bump> {
 #[derive(Debug)]
 pub struct CreateSourceNode<'bump> {
 	pub name: MaybeQualifiedSourceIdentifier<'bump>,
-	pub connector: BumpFragment<'bump>,
+	pub connector: Fragment,
 	pub config: Vec<AstConfigPair<'bump>>,
 	pub target: MaybeQualifiedIdentifier<'bump>,
 }
@@ -220,7 +215,7 @@ pub struct CreateSourceNode<'bump> {
 pub struct CreateSinkNode<'bump> {
 	pub name: MaybeQualifiedSinkIdentifier<'bump>,
 	pub source: MaybeQualifiedIdentifier<'bump>,
-	pub connector: BumpFragment<'bump>,
+	pub connector: Fragment,
 	pub config: Vec<AstConfigPair<'bump>>,
 }
 
@@ -233,11 +228,11 @@ pub struct CreateBindingNode<'bump> {
 
 #[derive(Debug)]
 pub struct CreateRelationshipNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub source: MaybeQualifiedTableIdentifier<'bump>,
-	pub source_column: BumpFragment<'bump>,
+	pub source_column: Fragment,
 	pub target: MaybeQualifiedTableIdentifier<'bump>,
-	pub target_column: BumpFragment<'bump>,
+	pub target_column: Fragment,
 	pub junction: Option<RelationshipJunctionNode<'bump>>,
 	pub cardinality: AstRelationshipCardinality,
 }
@@ -245,8 +240,8 @@ pub struct CreateRelationshipNode<'bump> {
 #[derive(Debug)]
 pub struct RelationshipJunctionNode<'bump> {
 	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub source_column: BumpFragment<'bump>,
-	pub target_column: BumpFragment<'bump>,
+	pub source_column: Fragment,
+	pub target_column: Fragment,
 }
 
 #[derive(Debug)]
@@ -257,14 +252,14 @@ pub struct CreateMigrationNode {
 }
 
 #[derive(Debug, Clone)]
-pub struct PrimaryKeyColumn<'bump> {
-	pub column: BumpFragment<'bump>,
+pub struct PrimaryKeyColumn {
+	pub column: Fragment,
 	pub order: Option<SortDirection>,
 }
 
 #[derive(Debug)]
-pub struct IndexColumn<'bump> {
-	pub column: BumpFragment<'bump>,
+pub struct IndexColumn {
+	pub column: Fragment,
 	pub order: Option<SortDirection>,
 }
 

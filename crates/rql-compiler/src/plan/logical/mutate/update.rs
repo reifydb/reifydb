@@ -13,7 +13,7 @@ use reifydb_rql_syntax::{
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 		},
 	},
-	bump::{BumpBox, BumpFragment, BumpVec},
+	bump::{BumpBox, BumpFragment},
 	token::token::Token,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -34,8 +34,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_update(
+impl Compiler {
+	pub(crate) fn compile_update<'bump>(
 		&self,
 		ast: AstUpdate<'bump>,
 		tx: &mut Transaction<'_>,
@@ -59,7 +59,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn compile_update_from(
+	fn compile_update_from<'bump>(
 		&self,
 		token: Token<'bump>,
 		target: UnresolvedObjectIdentifier<'bump>,
@@ -74,7 +74,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn compile_update_patch(
+	fn compile_update_patch<'bump>(
 		&self,
 		token: Token<'bump>,
 		assignments: Vec<Ast<'bump>>,
@@ -88,7 +88,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	pub(crate) fn compile_optional_take(
+	pub(crate) fn compile_optional_take<'bump>(
 		&self,
 		take: Option<BumpBox<'bump, Ast<'bump>>>,
 	) -> Result<Option<LogicalPlan<'bump>>, ValueError> {
@@ -102,7 +102,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(Some(self.compile_take(take_ast)?))
 	}
 
-	fn assemble_update_pipeline(
+	fn assemble_update_pipeline<'bump>(
 		&self,
 		from_plan: LogicalPlan<'bump>,
 		filter_plan: LogicalPlan<'bump>,
@@ -114,7 +114,7 @@ impl<'bump> Compiler<'bump> {
 		} else {
 			3
 		};
-		let mut steps = BumpVec::with_capacity_in(capacity, self.bump);
+		let mut steps = Vec::with_capacity(capacity);
 		steps.push(from_plan);
 		steps.push(filter_plan);
 		if let Some(take) = take_plan {
@@ -126,11 +126,11 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	fn wrap_update_target(
+	fn wrap_update_target<'bump>(
 		&self,
 		target: UnresolvedObjectIdentifier<'bump>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan<'bump>>>,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let target_name = target.name.text();
@@ -162,7 +162,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::UpdateRingBuffer(UpdateRingBufferNode {
 				target: t,
-				input: BumpBox::new_in(pipeline, self.bump),
+				input: Box::new(pipeline),
 				returning,
 			}));
 		}
@@ -173,7 +173,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::UpdateSeries(UpdateSeriesNode {
 				target: t,
-				input: BumpBox::new_in(pipeline, self.bump),
+				input: Box::new(pipeline),
 				returning,
 			}));
 		}
@@ -181,12 +181,12 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn update_table_node(
+	fn update_table_node<'bump>(
 		&self,
 		name: BumpFragment<'bump>,
 		namespace: Vec<BumpFragment<'bump>>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan<'bump>>>,
 	) -> LogicalPlan<'bump> {
 		let mut target = MaybeQualifiedTableIdentifier::new(name);
 		if !namespace.is_empty() {
@@ -194,7 +194,7 @@ impl<'bump> Compiler<'bump> {
 		}
 		LogicalPlan::Update(UpdateTableNode {
 			target,
-			input: BumpBox::new_in(pipeline, self.bump),
+			input: Box::new(pipeline),
 			returning,
 		})
 	}

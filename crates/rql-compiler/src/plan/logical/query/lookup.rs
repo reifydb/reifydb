@@ -10,8 +10,8 @@ use crate::plan::logical::{
 	Compiler, LogicalPlan, LookupNode, ObjectScanNode, RemoteScanNode, query::join::build_join_expressions, syntax,
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_lookup(
+impl Compiler {
+	pub(crate) fn compile_lookup<'bump>(
 		&self,
 		ast: AstLookup<'bump>,
 		tx: &mut Transaction<'_>,
@@ -56,7 +56,7 @@ impl<'bump> Compiler<'bump> {
 			join_type: syntax::join_type(join_type),
 			subquery,
 			on,
-			alias,
+			alias: alias.to_owned(),
 			with,
 		}))
 	}

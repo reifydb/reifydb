@@ -7,8 +7,6 @@ pub(crate) mod insert;
 pub(crate) mod node;
 pub(crate) mod update;
 
-use bumpalo::collections::Vec as BumpVec;
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -17,28 +15,28 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_returning_tree(
+impl Compiler {
+	pub(crate) fn compile_returning_tree<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<Option<BumpBox<'bump, PhysicalPlan<'bump>>>, ValueError> {
+		returning: Option<Box<QueryTree<'bump>>>,
+	) -> Result<Option<Box<PhysicalPlan>>, ValueError> {
 		let Some(tree) = returning else {
 			return Ok(None);
 		};
-		let plan = self.compile_tree(rx, BumpBox::into_inner(tree))?;
-		Ok(Some(self.bump_box(plan)))
+		let plan = self.compile_tree(rx, *tree)?;
+		Ok(Some(Box::new(plan)))
 	}
 
-	pub(crate) fn compile_returning_plans(
+	pub(crate) fn compile_returning_plans<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
-	) -> Result<Option<BumpBox<'bump, PhysicalPlan<'bump>>>, ValueError> {
+		returning: Option<Vec<LogicalPlan<'bump>>>,
+	) -> Result<Option<Box<PhysicalPlan>>, ValueError> {
 		let Some(plans) = returning else {
 			return Ok(None);
 		};
 		let plan = self.compile(rx, plans)?.expect("a returning pipeline always yields a plan");
-		Ok(Some(self.bump_box(plan)))
+		Ok(Some(Box::new(plan)))
 	}
 }

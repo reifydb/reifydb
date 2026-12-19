@@ -11,7 +11,6 @@ pub(crate) mod source;
 use reifydb_core::{error::diagnostic::query::column_not_found, interface::resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_rql_plan::nodes::{ReturningScanNode, ScalarNode};
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
 use crate::plan::physical::{
@@ -21,18 +20,18 @@ use crate::plan::physical::{
 
 const DML_ADDRESS: &[SystemColumn] = &[SystemColumn::RowNumbers, SystemColumn::Partitions];
 
-pub fn named_system_columns(plan: &mut PhysicalPlan<'_>) -> Result<Vec<SystemColumn>, ValueError> {
+pub fn named_system_columns(plan: &mut PhysicalPlan) -> Result<Vec<SystemColumn>, ValueError> {
 	let named = statement(plan, Scope::new(Mode::Query))?;
 	let mut scope = Scope::new(Mode::Query);
 	scope.named = named;
 	statement(plan, scope)
 }
 
-pub fn check_system_columns(plan: &mut PhysicalPlan<'_>) -> Result<(), ValueError> {
+pub fn check_system_columns(plan: &mut PhysicalPlan) -> Result<(), ValueError> {
 	statement(plan, Scope::new(Mode::Query)).map(drop)
 }
 
-pub fn check_flow_system_columns(plan: &mut PhysicalPlan<'_>) -> Result<(), ValueError> {
+pub fn check_flow_system_columns(plan: &mut PhysicalPlan) -> Result<(), ValueError> {
 	statement(plan, Scope::new(Mode::EphemeralSubscription)).map(drop)
 }
 
@@ -150,7 +149,7 @@ fn system_column(name: &str) -> Option<SystemColumn> {
 	SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)
 }
 
-fn statement(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Vec<SystemColumn>, ValueError> {
+fn statement(plan: &mut PhysicalPlan, scope: Scope) -> Result<Vec<SystemColumn>, ValueError> {
 	let Found {
 		named,
 		unmet,
@@ -168,7 +167,7 @@ fn statement(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Vec<SystemColu
 	}
 }
 
-fn statements(plans: &mut [PhysicalPlan<'_>], scope: &Scope) -> Result<Found, ValueError> {
+fn statements(plans: &mut [PhysicalPlan], scope: &Scope) -> Result<Found, ValueError> {
 	let mut named = Vec::new();
 	for plan in plans {
 		named.extend(statement(plan, scope.fresh())?);
@@ -176,11 +175,11 @@ fn statements(plans: &mut [PhysicalPlan<'_>], scope: &Scope) -> Result<Found, Va
 	Ok(Found::named(named))
 }
 
-fn nested(plan: &mut PhysicalPlan<'_>, scope: &Scope) -> Result<Found, ValueError> {
+fn nested(plan: &mut PhysicalPlan, scope: &Scope) -> Result<Found, ValueError> {
 	Ok(Found::named(statement(plan, scope.fresh())?))
 }
 
-fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError> {
+fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 	match plan {
 		PhysicalPlan::TableScan(node) => Ok(resolve(Source::Table(&node.source), &scope)),
 		PhysicalPlan::IndexScan(node) => Ok(resolve(Source::Table(&node.source), &scope)),
@@ -359,7 +358,7 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 	}
 }
 
-fn optional(input: &mut Option<BumpBox<'_, PhysicalPlan<'_>>>, scope: Scope) -> Result<Found, ValueError> {
+fn optional(input: &mut Option<Box<PhysicalPlan>>, scope: Scope) -> Result<Found, ValueError> {
 	match input {
 		Some(input) => visit(input, scope),
 		None => Ok(Found::default()),
@@ -367,8 +366,8 @@ fn optional(input: &mut Option<BumpBox<'_, PhysicalPlan<'_>>>, scope: Scope) -> 
 }
 
 fn join(
-	left: &mut PhysicalPlan<'_>,
-	right: &mut PhysicalPlan<'_>,
+	left: &mut PhysicalPlan,
+	right: &mut PhysicalPlan,
 	on: &[Expression],
 	scope: Scope,
 ) -> Result<Found, ValueError> {
@@ -389,7 +388,7 @@ fn join(
 
 fn returning(
 	found: Found,
-	returning: &mut Option<BumpBox<'_, PhysicalPlan<'_>>>,
+	returning: &mut Option<Box<PhysicalPlan>>,
 	scope: &Scope,
 ) -> Result<Found, ValueError> {
 	Ok(found.merge(optional(returning, scope.fresh())?))

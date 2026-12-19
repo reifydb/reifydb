@@ -4,126 +4,123 @@
 use std::collections::BTreeMap;
 
 use reifydb_rql_plan::nodes::security::AlterMethodTtl;
-use reifydb_rql_syntax::{
-	ast::ast::{
-		column::AstType,
-		identity::{
-			AstAlterPolicyAction, AstBodyEntry, AstPolicyOperationEntry, AstPolicyScope,
-			AstPolicyTargetType,
-		},
-	},
-	bump::BumpFragment,
+use reifydb_rql_syntax::ast::ast::{
+	column::AstType,
+	identity::{AstAlterPolicyAction, AstBodyEntry, AstPolicyOperationEntry, AstPolicyScope, AstPolicyTargetType},
 };
-use reifydb_value::value::{duration::Duration, identity::IdentityKind};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{duration::Duration, identity::IdentityKind},
+};
 
 #[derive(Debug)]
 pub struct CreateIdentityNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub kind: IdentityKind,
 	pub entries: Vec<AstBodyEntry<'bump>>,
 }
 
 #[derive(Debug)]
 pub struct AlterIdentityNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub entries: Vec<AstBodyEntry<'bump>>,
 }
 
 #[derive(Debug)]
 pub struct CreateIdentityAttributeNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub value_type: AstType<'bump>,
 }
 
 #[derive(Debug)]
-pub struct CreateRoleNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct CreateRoleNode {
+	pub name: Fragment,
 }
 
 #[derive(Debug)]
-pub struct GrantNode<'bump> {
-	pub role: BumpFragment<'bump>,
-	pub user: BumpFragment<'bump>,
+pub struct GrantNode {
+	pub role: Fragment,
+	pub user: Fragment,
 }
 
 #[derive(Debug)]
-pub struct RevokeNode<'bump> {
-	pub role: BumpFragment<'bump>,
-	pub user: BumpFragment<'bump>,
+pub struct RevokeNode {
+	pub role: Fragment,
+	pub user: Fragment,
 }
 
 #[derive(Debug)]
-pub struct DropIdentityNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct DropIdentityNode {
+	pub name: Fragment,
 	pub kind: IdentityKind,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropIdentityAttributeNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct DropIdentityAttributeNode {
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropRoleNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct DropRoleNode {
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
 pub struct CreateAuthenticationNode<'bump> {
-	pub user: BumpFragment<'bump>,
+	pub user: Fragment,
 	pub entries: Vec<AstBodyEntry<'bump>>,
 }
 
 #[derive(Debug)]
-pub struct DropAuthenticationNode<'bump> {
-	pub user: BumpFragment<'bump>,
+pub struct DropAuthenticationNode {
+	pub user: Fragment,
 	pub if_exists: bool,
-	pub method: BumpFragment<'bump>,
+	pub method: Fragment,
 }
 
 #[derive(Debug)]
-pub struct CreateAuthenticationMethodNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct CreateAuthenticationMethodNode {
+	pub name: Fragment,
 	pub ttl: Option<Duration>,
 	pub promote_guest: bool,
 	pub properties: BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
-pub struct AlterAuthenticationMethodNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct AlterAuthenticationMethodNode {
+	pub name: Fragment,
 	pub ttl: AlterMethodTtl,
 	pub promote_guest: Option<bool>,
 	pub properties: BTreeMap<String, String>,
 }
 
 #[derive(Debug)]
-pub struct DropAuthenticationMethodNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct DropAuthenticationMethodNode {
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
 pub struct CreatePolicyNode<'bump> {
-	pub name: Option<BumpFragment<'bump>>,
+	pub name: Option<Fragment>,
 	pub target_type: AstPolicyTargetType,
 	pub scope: AstPolicyScope<'bump>,
 	pub operations: Vec<AstPolicyOperationEntry<'bump>>,
 }
 
 #[derive(Debug)]
-pub struct AlterPolicyNode<'bump> {
+pub struct AlterPolicyNode {
 	pub target_type: AstPolicyTargetType,
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub action: AstAlterPolicyAction,
 }
 
 #[derive(Debug)]
-pub struct DropPolicyNode<'bump> {
+pub struct DropPolicyNode {
 	pub target_type: AstPolicyTargetType,
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub if_exists: bool,
 }

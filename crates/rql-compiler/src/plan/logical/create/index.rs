@@ -12,8 +12,8 @@ use crate::{
 	plan::logical::{Compiler, CreateIndexNode, LogicalPlan, create::node::IndexColumn, syntax},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_index(
+impl Compiler {
+	pub(crate) fn compile_create_index<'bump>(
 		&self,
 		ast: AstCreateIndex<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
@@ -21,7 +21,7 @@ impl<'bump> Compiler<'bump> {
 			.columns
 			.into_iter()
 			.map(|col: AstIndexColumn| IndexColumn {
-				column: col.column.name,
+				column: col.column.name.to_owned(),
 				order: col.order.map(syntax::sort_direction),
 			})
 			.collect();

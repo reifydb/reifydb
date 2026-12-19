@@ -6,14 +6,14 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateSourceNode};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_source(
+impl Compiler {
+	pub(crate) fn compile_create_source<'bump>(
 		&self,
 		ast: AstCreateSource<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		Ok(LogicalPlan::CreateSource(CreateSourceNode {
 			name: ast.name,
-			connector: ast.connector,
+			connector: ast.connector.to_owned(),
 			config: ast.config,
 			target: ast.target,
 		}))

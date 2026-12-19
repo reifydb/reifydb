@@ -38,8 +38,8 @@ fn compile_join_emit(entry: &AstOperatorWithEntry<'_>) -> Result<Emit, ValueErro
 	})
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_join_with(
+impl Compiler {
+	pub(crate) fn compile_join_with<'bump>(
 		with: Option<&AstOperatorWith<'bump>>,
 		alias: &BumpFragment<'bump>,
 	) -> Result<JoinWith, ValueError> {

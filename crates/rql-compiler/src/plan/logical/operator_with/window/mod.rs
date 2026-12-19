@@ -43,8 +43,8 @@ pub(crate) struct ParsedConfig {
 	pub window: Fragment,
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_window_with(
+impl Compiler {
+	pub(crate) fn compile_window_with<'bump>(
 		kind: AstWindowKind,
 		with: Option<&AstOperatorWith<'bump>>,
 		window: Fragment,
@@ -59,7 +59,10 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	fn parse_config(with: Option<&AstOperatorWith<'bump>>, window: Fragment) -> Result<ParsedConfig, ValueError> {
+	fn parse_config<'bump>(
+		with: Option<&AstOperatorWith<'bump>>,
+		window: Fragment,
+	) -> Result<ParsedConfig, ValueError> {
 		let mut parsed = ParsedConfig {
 			window,
 			..Default::default()
@@ -80,7 +83,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(parsed)
 	}
 
-	pub(crate) fn parse_on(
+	pub(crate) fn parse_on<'bump>(
 		entry: &AstOperatorWithEntry<'bump>,
 		actions: &[(&str, OnEmpty)],
 	) -> Result<Declared<OnEmpty>, ValueError> {
@@ -141,7 +144,7 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	pub(crate) fn parse_config_item(
+	pub(crate) fn parse_config_item<'bump>(
 		entry: &AstOperatorWithEntry<'bump>,
 		config: &mut ParsedConfig,
 	) -> Result<(), ValueError> {

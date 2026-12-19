@@ -24,8 +24,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_ringbuffer(
+impl Compiler {
+	pub(crate) fn compile_create_ringbuffer<'bump>(
 		&self,
 		ast: AstCreateRingBuffer<'bump>,
 		tx: &mut Transaction<'_>,

@@ -17,7 +17,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_rql_expression::variables::extract_variable_names;
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -34,15 +33,15 @@ use crate::plan::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_order(
+	pub(crate) fn compile_order<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		order: logical::OrderNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		if let Some(pushed) = try_remote_push_down(&input, || Some(order.rql.clone())) {
 			return Ok(pushed);
@@ -50,33 +49,33 @@ impl<'bump> Compiler<'bump> {
 
 		return Ok(PhysicalPlan::Sort(SortNode {
 			by: order.by,
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_changes(
+	pub(crate) fn compile_changes<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		changes: logical::ChangesNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 		return Ok(PhysicalPlan::Changes(ChangesNode {
 			with: changes.with,
 			fragment: changes.fragment,
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_distinct(
+	pub(crate) fn compile_distinct<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		distinct: logical::DistinctNode<'bump>,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		if let Some(pushed) = try_remote_push_down(&input, || Some(distinct.rql.clone())) {
 			return Ok(pushed);
@@ -124,19 +123,19 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::Distinct(DistinctNode {
 			columns: resolved_columns,
 			with: distinct.with,
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_map(
+	pub(crate) fn compile_map<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		map: logical::MapNode,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 
 		if let Some(ref boxed_input) = input {
 			let mut vars = Vec::new();
@@ -158,14 +157,14 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_extend(
+	pub(crate) fn compile_extend<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		extend: logical::ExtendNode,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 
 		if let Some(ref boxed_input) = input {
 			let mut vars = Vec::new();
@@ -186,14 +185,14 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_patch(
+	pub(crate) fn compile_patch<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		patch: logical::PatchNode,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 
 		if let Some(ref boxed_input) = input {
 			let mut vars = Vec::new();
@@ -215,14 +214,14 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_apply(
+	pub(crate) fn compile_apply<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		apply: logical::ApplyNode<'bump>,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		apply: logical::ApplyNode,
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 
 		if let Some(ref boxed_input) = input {
 			let mut vars = Vec::new();
@@ -245,13 +244,13 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_take(
+	pub(crate) fn compile_take<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		take: logical::TakeNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		if let Some(pushed) = try_remote_push_down(&input, || Some(format!("TAKE {}", take.take))) {
 			return Ok(pushed);
@@ -259,19 +258,19 @@ impl<'bump> Compiler<'bump> {
 
 		return Ok(PhysicalPlan::Take(TakeNode {
 			take: take.take,
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_window(
+	pub(crate) fn compile_window<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		window: logical::query::window::WindowNode,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 		return Ok(PhysicalPlan::Window(WindowNode {
 			group_by: window.group_by,
 			aggregations: window.aggregations,

@@ -6,7 +6,6 @@ use reifydb_core::{
 	interface::resolved::ResolvedNamespace,
 };
 use reifydb_rql_plan::nodes;
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -16,12 +15,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_statement(
+impl Compiler {
+	pub(crate) fn compile_statement<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		plan: LogicalPlan<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		match plan {
 			LogicalPlan::CreateNamespace(create) => self.compile_create_namespace(rx, create),
 
@@ -71,9 +70,7 @@ impl<'bump> Compiler<'bump> {
 
 			LogicalPlan::CreateBinding(create) => self.compile_create_binding(rx, create),
 
-			LogicalPlan::CreateRelationship(create) => {
-				self.compile_create_relationship(rx, BumpBox::into_inner(create))
-			}
+			LogicalPlan::CreateRelationship(create) => self.compile_create_relationship(rx, *create),
 
 			LogicalPlan::CreateMigration(create) => self.compile_create_migration(create),
 
@@ -191,11 +188,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	fn compile_run_tests(
+	fn compile_run_tests<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		scope: logical::create::node::RunTestsNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		match scope {
 			logical::create::node::RunTestsNode::All => {
 				return Ok(PhysicalPlan::RunTests(nodes::RunTestsNode {
@@ -261,10 +258,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	fn compile_create_migration(
+	fn compile_create_migration<'bump>(
 		&mut self,
 		create: logical::create::node::CreateMigrationNode,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::CreateMigration(nodes::create::CreateMigrationNode {
 			name: create.name,
 			body_source: create.body_source,
@@ -273,10 +270,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	fn compile_alter_remote_namespace(
+	fn compile_alter_remote_namespace<'bump>(
 		&mut self,
-		alter: logical::alter::remote_namespace::AlterRemoteNamespaceNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		alter: logical::alter::remote_namespace::AlterRemoteNamespaceNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_name: String = alter.namespace.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
 		let namespace = Fragment::internal(ns_name);
 		return Ok(PhysicalPlan::AlterRemoteNamespace(nodes::create::AlterRemoteNamespaceNode {

@@ -65,8 +65,8 @@ use crate::plan::logical::{
 	syntax,
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create(
+impl Compiler {
+	pub(crate) fn compile_create<'bump>(
 		&self,
 		ast: AstCreate<'bump>,
 		tx: &mut Transaction<'_>,
@@ -93,28 +93,28 @@ impl<'bump> Compiler<'bump> {
 			AstCreate::Event(node) => self.compile_create_event(node),
 			AstCreate::Handler(node) => self.compile_create_handler(node),
 			AstCreate::Identity(node) => Ok(LogicalPlan::CreateIdentity(CreateIdentityNode {
-				name: node.name,
+				name: node.name.to_owned(),
 				kind: node.kind,
 				entries: node.entries,
 			})),
 			AstCreate::IdentityAttribute(node) => {
 				Ok(LogicalPlan::CreateIdentityAttribute(CreateIdentityAttributeNode {
-					name: node.name,
+					name: node.name.to_owned(),
 					value_type: node.value_type,
 				}))
 			}
 			AstCreate::Authentication(node) => {
 				Ok(LogicalPlan::CreateAuthentication(CreateAuthenticationNode {
-					user: node.user,
+					user: node.user.to_owned(),
 					entries: node.entries,
 				}))
 			}
 			AstCreate::Role(node) => Ok(LogicalPlan::CreateRole(CreateRoleNode {
-				name: node.name,
+				name: node.name.to_owned(),
 			})),
 			AstCreate::AuthenticationMethod(node) => self.compile_create_authentication_method(node),
 			AstCreate::Policy(node) => Ok(LogicalPlan::CreatePolicy(CreatePolicyNode {
-				name: node.name,
+				name: node.name.map(|f| f.to_owned()),
 				target_type: node.target_type,
 				scope: node.scope,
 				operations: node.operations,

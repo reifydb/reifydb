@@ -9,11 +9,8 @@ use reifydb_core::{
 		table::ResolvedTable,
 	},
 };
-use reifydb_rql_syntax::{
-	ast::identifier::{
-		MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
-	},
-	bump::BumpBox,
+use reifydb_rql_syntax::ast::identifier::{
+	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
@@ -26,24 +23,29 @@ use crate::plan::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_delete_table(
+	pub(crate) fn compile_delete_table<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let input = self.bump_box(input);
+		returning: Option<Box<QueryTree<'bump>>>,
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
+		let input = Box::new(input);
 		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let table_id = target;
 		let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
 		let namespace = self.catalog.find_namespace_by_segments(rx, &ns_segments)?.unwrap();
 		let Some(table_def) = self.catalog.find_table_by_name(rx, namespace.id(), table_id.name.text())? else {
-			return Err(self.view_or_table_not_found(rx, &namespace, &table_id.name, "DELETE")?);
+			return Err(self.view_or_table_not_found(
+				rx,
+				&namespace,
+				&table_id.name.to_owned(),
+				"DELETE",
+			)?);
 		};
 
 		let namespace_id = if let Some(n) = table_id.namespace.first() {
@@ -63,15 +65,15 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_delete_ring_buffer(
+	pub(crate) fn compile_delete_ring_buffer<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let input = self.bump_box(input);
+		returning: Option<Box<QueryTree<'bump>>>,
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
+		let input = Box::new(input);
 		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let ringbuffer_id = target;
@@ -112,15 +114,15 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_delete_series(
+	pub(crate) fn compile_delete_series<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let input = self.bump_box(input);
+		returning: Option<Box<QueryTree<'bump>>>,
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
+		let input = Box::new(input);
 		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let series_id = target;

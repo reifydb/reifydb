@@ -3,18 +3,14 @@
 
 use std::iter::once;
 
-use bumpalo::Bump;
 use reifydb_core::{
 	common::JoinType,
 	error::diagnostic::operation::lookup_block_not_bare_from,
 	operator_with::{JoinWith, LookupWith},
 };
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::{
-	ast::identifier::{
-		MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
-	},
-	bump::{BumpBox, BumpFragment},
+use reifydb_rql_syntax::ast::identifier::{
+	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 
@@ -28,7 +24,7 @@ use crate::{
 	},
 };
 
-type Input<'bump> = BumpBox<'bump, QueryTree<'bump>>;
+type Input<'bump> = Box<QueryTree<'bump>>;
 
 #[derive(Debug)]
 pub enum QueryTree<'bump> {
@@ -49,10 +45,10 @@ pub enum QueryTree<'bump> {
 		node: InlineDataNode,
 	},
 	Generator {
-		node: GeneratorNode<'bump>,
+		node: GeneratorNode,
 	},
 	VariableSource {
-		node: VariableSourceNode<'bump>,
+		node: VariableSourceNode,
 	},
 	Environment {
 		node: EnvironmentNode,
@@ -102,7 +98,7 @@ pub enum QueryTree<'bump> {
 		input: Option<Input<'bump>>,
 	},
 	Apply {
-		node: ApplyNode<'bump>,
+		node: ApplyNode,
 		input: Option<Input<'bump>>,
 	},
 	Window {
@@ -111,7 +107,7 @@ pub enum QueryTree<'bump> {
 	},
 	JoinInner {
 		on: Vec<Expression>,
-		alias: Option<BumpFragment<'bump>>,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
 		input: Input<'bump>,
@@ -119,7 +115,7 @@ pub enum QueryTree<'bump> {
 	},
 	JoinLeft {
 		on: Vec<Expression>,
-		alias: Option<BumpFragment<'bump>>,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
 		input: Input<'bump>,
@@ -127,8 +123,8 @@ pub enum QueryTree<'bump> {
 	},
 	JoinNatural {
 		join_type: JoinType,
-		fragment: BumpFragment<'bump>,
-		alias: Option<BumpFragment<'bump>>,
+		fragment: Fragment,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
 		input: Input<'bump>,
@@ -137,13 +133,13 @@ pub enum QueryTree<'bump> {
 	Lookup {
 		join_type: JoinType,
 		on: Vec<Expression>,
-		alias: BumpFragment<'bump>,
+		alias: Fragment,
 		with: LookupWith,
 		input: Input<'bump>,
 		right: Input<'bump>,
 	},
 	AppendQuery {
-		fragment: BumpFragment<'bump>,
+		fragment: Fragment,
 		input: Input<'bump>,
 		right: Input<'bump>,
 	},
@@ -181,16 +177,15 @@ pub enum QueryTree<'bump> {
 }
 
 pub fn fold<'bump>(
-	bump: &'bump Bump,
 	plans: impl IntoIterator<Item = LogicalPlan<'bump>>,
 ) -> Result<Option<QueryTree<'bump>>, ValueError> {
 	let mut roots: Vec<QueryTree<'bump>> = Vec::new();
 	for plan in plans {
 		if let LogicalPlan::Pipeline(pipeline) = plan {
-			roots.extend(fold(bump, pipeline.steps)?);
+			roots.extend(fold(pipeline.steps)?);
 			continue;
 		}
-		let tree = build(bump, plan, &mut roots)?;
+		let tree = build(plan, &mut roots)?;
 		roots.push(tree);
 	}
 	if roots.len() > 1 {
@@ -203,12 +198,8 @@ pub fn fold<'bump>(
 	Ok(roots.pop())
 }
 
-fn build<'bump>(
-	bump: &'bump Bump,
-	plan: LogicalPlan<'bump>,
-	roots: &mut Vec<QueryTree<'bump>>,
-) -> Result<QueryTree<'bump>, ValueError> {
-	let mut optional = || roots.pop().map(|tree| BumpBox::new_in(tree, bump));
+fn build<'bump>(plan: LogicalPlan<'bump>, roots: &mut Vec<QueryTree<'bump>>) -> Result<QueryTree<'bump>, ValueError> {
+	let mut optional = || roots.pop().map(|tree| Box::new(tree));
 	Ok(match plan {
 		LogicalPlan::SourceScan(node) => QueryTree::SourceScan {
 			node,
@@ -217,8 +208,8 @@ fn build<'bump>(
 			node,
 		},
 		LogicalPlan::Returning(node) => QueryTree::Returning {
-			post: subtree(bump, node.post, "returning")?,
-			pre: node.pre.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			post: subtree(node.post, "returning")?,
+			pre: node.pre.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::RemoteScan(node) => QueryTree::RemoteScan {
 			node,
@@ -289,7 +280,7 @@ fn build<'bump>(
 		},
 		LogicalPlan::JoinInner(node) => QueryTree::JoinInner {
 			input: optional().ok_or_else(|| missing_input("join"))?,
-			right: subtree(bump, node.subquery, "join")?,
+			right: subtree(node.subquery, "join")?,
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
@@ -297,7 +288,7 @@ fn build<'bump>(
 		},
 		LogicalPlan::JoinLeft(node) => QueryTree::JoinLeft {
 			input: optional().ok_or_else(|| missing_input("join"))?,
-			right: subtree(bump, node.subquery, "join")?,
+			right: subtree(node.subquery, "join")?,
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
@@ -305,7 +296,7 @@ fn build<'bump>(
 		},
 		LogicalPlan::JoinNatural(node) => QueryTree::JoinNatural {
 			input: optional().ok_or_else(|| missing_input("join"))?,
-			right: subtree(bump, node.subquery, "join")?,
+			right: subtree(node.subquery, "join")?,
 			join_type: node.join_type,
 			fragment: node.fragment,
 			alias: node.alias,
@@ -314,12 +305,12 @@ fn build<'bump>(
 		},
 		LogicalPlan::Lookup(node) => {
 			let input = optional().ok_or_else(|| missing_input("lookup"))?;
-			let Some(right) = fold(bump, node.subquery)? else {
+			let Some(right) = fold(node.subquery)? else {
 				return Err(error!(lookup_block_not_bare_from(node.alias.to_owned())));
 			};
 			QueryTree::Lookup {
 				input,
-				right: BumpBox::new_in(right, bump),
+				right: Box::new(right),
 				join_type: node.join_type,
 				on: node.on,
 				alias: node.alias,
@@ -331,50 +322,49 @@ fn build<'bump>(
 			with,
 		}) => QueryTree::AppendQuery {
 			input: optional().ok_or_else(|| missing_input("append"))?,
-			right: subtree(bump, with, "append")?,
+			right: subtree(with, "append")?,
 			fragment,
 		},
 		LogicalPlan::DeleteTable(node) => QueryTree::DeleteTable {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
+			input: subtree(once(*node.input), "delete")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::DeleteRingBuffer(node) => QueryTree::DeleteRingBuffer {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
+			input: subtree(once(*node.input), "delete")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::DeleteSeries(node) => QueryTree::DeleteSeries {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
+			input: subtree(once(*node.input), "delete")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::Update(node) => QueryTree::Update {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
+			input: subtree(once(*node.input), "update")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::UpdateRingBuffer(node) => QueryTree::UpdateRingBuffer {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
+			input: subtree(once(*node.input), "update")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		LogicalPlan::UpdateSeries(node) => QueryTree::UpdateSeries {
-			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
+			input: subtree(once(*node.input), "update")?,
 			target: node.target,
-			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
+			returning: node.returning.map(|plans| subtree(plans, "returning")).transpose()?,
 		},
 		plan => QueryTree::Statement(plan),
 	})
 }
 
 fn subtree<'bump>(
-	bump: &'bump Bump,
 	plans: impl IntoIterator<Item = LogicalPlan<'bump>>,
 	operator: &'static str,
 ) -> Result<Input<'bump>, ValueError> {
-	let tree = fold(bump, plans)?.ok_or_else(|| missing_input(operator))?;
-	Ok(BumpBox::new_in(tree, bump))
+	let tree = fold(plans)?.ok_or_else(|| missing_input(operator))?;
+	Ok(Box::new(tree))
 }
 
 fn missing_input(operator: &'static str) -> ValueError {

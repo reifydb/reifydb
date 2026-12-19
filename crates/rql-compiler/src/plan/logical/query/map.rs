@@ -10,8 +10,8 @@ use crate::{
 	plan::logical::{Compiler, LogicalPlan, MapNode, reserved::reject_reserved_output_names},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_map(&self, ast: AstMap<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_map<'bump>(&self, ast: AstMap<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		if ast.nodes.is_empty() {
 			return_error!(empty_map(ast.token.fragment.to_owned()));
 		}

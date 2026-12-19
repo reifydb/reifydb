@@ -37,15 +37,17 @@ impl<T: Copy> Declared<T> {
 	}
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_aggregate_with(
+impl Compiler {
+	pub(crate) fn compile_aggregate_with<'bump>(
 		with: Option<&AstOperatorWith<'bump>>,
 	) -> Result<AggregateWith, ValueError> {
 		reject_every_key(with, "no WITH keys: aggregate takes none")?;
 		Ok(AggregateWith {})
 	}
 
-	pub(crate) fn compile_distinct_with(with: Option<&AstOperatorWith<'bump>>) -> Result<DistinctWith, ValueError> {
+	pub(crate) fn compile_distinct_with<'bump>(
+		with: Option<&AstOperatorWith<'bump>>,
+	) -> Result<DistinctWith, ValueError> {
 		reject_every_key(with, "no WITH keys: distinct takes none")?;
 		Ok(DistinctWith {})
 	}

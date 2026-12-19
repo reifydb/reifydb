@@ -16,8 +16,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_changes_with(
+impl Compiler {
+	pub(crate) fn compile_changes_with<'bump>(
 		token: &Token<'bump>,
 		with: Option<&AstOperatorWith<'bump>>,
 	) -> Result<ChangesWith, ValueError> {

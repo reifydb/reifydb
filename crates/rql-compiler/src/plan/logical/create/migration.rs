@@ -6,8 +6,8 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateMigrationNode};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_migration(
+impl Compiler {
+	pub(crate) fn compile_create_migration<'bump>(
 		&self,
 		ast: AstCreateMigration<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {

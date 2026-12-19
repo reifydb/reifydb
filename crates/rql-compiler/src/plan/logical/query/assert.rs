@@ -13,8 +13,8 @@ use crate::{
 	plan::logical::{AssertBlockNode, AssertNode, Compiler, LogicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_assert(&self, ast: AstAssert<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_assert<'bump>(&self, ast: AstAssert<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let message = ast.message.and_then(|tok| {
 			if matches!(tok.kind, TokenKind::Literal(Literal::Text)) {
 				Some(tok.fragment.text().to_string())

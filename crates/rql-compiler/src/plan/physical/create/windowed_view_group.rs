@@ -6,7 +6,7 @@ use reifydb_core::{
 	interface::catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
 	row::Ttl,
 };
-use reifydb_rql_syntax::{ast::identifier::MaybeQualifiedDeferredViewIdentifier, bump::BumpBox};
+use reifydb_rql_syntax::ast::identifier::MaybeQualifiedDeferredViewIdentifier;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
@@ -16,22 +16,22 @@ use crate::plan::{
 };
 
 #[derive(Debug)]
-pub struct WindowedViewGroupMember<'bump> {
+pub struct WindowedViewGroupMember {
 	pub namespace: Option<Namespace>,
 	pub view: Fragment,
 	pub duration: Duration,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub as_clause: Box<PhysicalPlan>,
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_deferred_windowed_view_group(
+impl Compiler {
+	pub(crate) fn compile_create_deferred_windowed_view_group<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateDeferredWindowedViewGroupNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = self.resolve_view_namespace(rx, &create.group)?;
 		let own = format!("{}::{}", namespace.name(), create.group.name.text());
 		let mut members = Vec::with_capacity(create.members.len());
@@ -51,7 +51,7 @@ impl<'bump> Compiler<'bump> {
 				ttl: member.ttl,
 				persistent: member.persistent,
 				ttl_eviction: member.ttl_eviction,
-				as_clause: self.bump_box(as_clause),
+				as_clause: Box::new(as_clause),
 			});
 		}
 
@@ -64,7 +64,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	fn resolve_view_namespace(
+	fn resolve_view_namespace<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		identifier: &MaybeQualifiedDeferredViewIdentifier<'bump>,

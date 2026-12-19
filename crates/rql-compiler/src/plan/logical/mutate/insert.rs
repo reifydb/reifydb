@@ -15,7 +15,7 @@ use reifydb_rql_syntax::{
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 		},
 	},
-	bump::{BumpBox, BumpVec},
+	bump::BumpBox,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -38,8 +38,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_insert(
+impl Compiler {
+	pub(crate) fn compile_insert<'bump>(
 		&self,
 		ast: AstInsert<'bump>,
 		tx: &mut Transaction<'_>,
@@ -52,7 +52,7 @@ impl<'bump> Compiler<'bump> {
 		self.build_insert_node(unresolved_target, source, ast.with_options, returning, tx)
 	}
 
-	fn compile_insert_source(
+	fn compile_insert_source<'bump>(
 		&self,
 		source_ast: Ast<'bump>,
 		unresolved_target: &UnresolvedObjectIdentifier<'bump>,
@@ -76,12 +76,12 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	fn build_insert_node(
+	fn build_insert_node<'bump>(
 		&self,
 		unresolved_target: UnresolvedObjectIdentifier<'bump>,
 		source: LogicalPlan<'bump>,
 		with_options: Option<AstInsertWith<'bump>>,
-		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan<'bump>>>,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let target_name = unresolved_target.name.text();
@@ -114,7 +114,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::InsertTable(InsertTableNode {
 				target,
-				source: BumpBox::new_in(source, self.bump),
+				source: Box::new(source),
 				returning,
 			}));
 		};
@@ -140,7 +140,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::InsertRingBuffer(InsertRingBufferNode {
 				target,
-				source: BumpBox::new_in(source, self.bump),
+				source: Box::new(source),
 				returning,
 			}));
 		}
@@ -158,7 +158,7 @@ impl<'bump> Compiler<'bump> {
 			let (deduplication_key, not_before) = compile_insert_with(with_options)?;
 			return Ok(LogicalPlan::InsertQueue(InsertQueueNode {
 				target,
-				source: BumpBox::new_in(source, self.bump),
+				source: Box::new(source),
 				deduplication_key,
 				not_before,
 				returning,
@@ -172,7 +172,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::InsertDictionary(InsertDictionaryNode {
 				target,
-				source: BumpBox::new_in(source, self.bump),
+				source: Box::new(source),
 				returning,
 			}));
 		}
@@ -184,7 +184,7 @@ impl<'bump> Compiler<'bump> {
 			}
 			return Ok(LogicalPlan::InsertSeries(InsertSeriesNode {
 				target,
-				source: BumpBox::new_in(source, self.bump),
+				source: Box::new(source),
 				returning,
 			}));
 		}
@@ -195,12 +195,12 @@ impl<'bump> Compiler<'bump> {
 		}
 		Ok(LogicalPlan::InsertTable(InsertTableNode {
 			target,
-			source: BumpBox::new_in(source, self.bump),
+			source: Box::new(source),
 			returning,
 		}))
 	}
 
-	fn compile_ordinal_tuples(
+	fn compile_ordinal_tuples<'bump>(
 		&self,
 		target: &UnresolvedObjectIdentifier<'bump>,
 		nodes: Vec<Ast<'bump>>,

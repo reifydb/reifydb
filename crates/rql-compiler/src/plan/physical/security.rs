@@ -19,12 +19,12 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_create_identity(
+	pub(crate) fn compile_create_identity<'bump>(
 		&mut self,
 		node: logical::security::CreateIdentityNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
 			attributes.push(nodes::security::IdentityAttributeAssignment {
@@ -40,10 +40,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_identity(
+	pub(crate) fn compile_alter_identity<'bump>(
 		&mut self,
 		node: logical::security::AlterIdentityNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
 			attributes.push(nodes::security::IdentityAttributeAssignment {
@@ -58,10 +58,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_identity_attribute(
+	pub(crate) fn compile_create_identity_attribute<'bump>(
 		&mut self,
 		node: logical::security::CreateIdentityAttributeNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let constraint = convert_data_type_with_constraints(&node.value_type)?;
 		if constraint.is_optional() {
 			return Err(CatalogError::IdentityAttributeOptional {
@@ -78,10 +78,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_grant(
+	pub(crate) fn compile_grant<'bump>(
 		&mut self,
-		node: logical::security::GrantNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::GrantNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::Grant(nodes::security::GrantNode {
 			role: node.role.to_owned(),
 			user: node.user.to_owned(),
@@ -89,10 +89,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_revoke(
+	pub(crate) fn compile_revoke<'bump>(
 		&mut self,
-		node: logical::security::RevokeNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::RevokeNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::Revoke(nodes::security::RevokeNode {
 			role: node.role.to_owned(),
 			user: node.user.to_owned(),
@@ -100,10 +100,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_identity(
+	pub(crate) fn compile_drop_identity<'bump>(
 		&mut self,
-		node: logical::security::DropIdentityNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropIdentityNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropIdentity(nodes::security::DropIdentityNode {
 			name: node.name.to_owned(),
 			kind: node.kind,
@@ -112,10 +112,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_identity_attribute(
+	pub(crate) fn compile_drop_identity_attribute<'bump>(
 		&mut self,
-		node: logical::security::DropIdentityAttributeNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropIdentityAttributeNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropIdentityAttribute(nodes::security::DropIdentityAttributeNode {
 			name: node.name.to_owned(),
 			if_exists: node.if_exists,
@@ -123,10 +123,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_role(
+	pub(crate) fn compile_drop_role<'bump>(
 		&mut self,
-		node: logical::security::DropRoleNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropRoleNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropRole(nodes::security::DropRoleNode {
 			name: node.name.to_owned(),
 			if_exists: node.if_exists,
@@ -134,10 +134,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_authentication(
+	pub(crate) fn compile_create_authentication<'bump>(
 		&mut self,
 		node: logical::security::CreateAuthenticationNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let mut method_str = String::new();
 		let mut config = collections::HashMap::new();
 		for entry in &node.entries {
@@ -157,10 +157,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_authentication(
+	pub(crate) fn compile_drop_authentication<'bump>(
 		&mut self,
-		node: logical::security::DropAuthenticationNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropAuthenticationNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropAuthentication(nodes::security::DropAuthenticationNode {
 			user: node.user.to_owned(),
 			method: node.method.to_owned(),
@@ -169,11 +169,11 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_policy(
+	pub(crate) fn compile_create_policy<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		node: logical::security::CreatePolicyNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let name = node.name.map(|n| n.to_owned());
 		let target_type = node.target_type.as_str().to_string();
 		let (scope_namespace, scope_object) = match &node.scope {
@@ -224,10 +224,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_policy(
+	pub(crate) fn compile_alter_policy<'bump>(
 		&mut self,
-		node: logical::security::AlterPolicyNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::AlterPolicyNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		let enable = node.action == AstAlterPolicyAction::Enable;
 		return Ok(PhysicalPlan::AlterPolicy(nodes::security::AlterPolicyNode {
 			target_type: node.target_type.as_str().to_string(),
@@ -237,10 +237,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_policy(
+	pub(crate) fn compile_drop_policy<'bump>(
 		&mut self,
-		node: logical::security::DropPolicyNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropPolicyNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropPolicy(nodes::security::DropPolicyNode {
 			target_type: node.target_type.as_str().to_string(),
 			name: node.name.to_owned(),
@@ -249,10 +249,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_authentication_method(
+	pub(crate) fn compile_create_authentication_method<'bump>(
 		&mut self,
-		node: logical::security::CreateAuthenticationMethodNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::CreateAuthenticationMethodNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::CreateAuthenticationMethod(nodes::security::CreateAuthenticationMethodNode {
 			name: node.name.to_owned(),
 			ttl: node.ttl,
@@ -262,10 +262,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_authentication_method(
+	pub(crate) fn compile_alter_authentication_method<'bump>(
 		&mut self,
-		node: logical::security::AlterAuthenticationMethodNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::AlterAuthenticationMethodNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::AlterAuthenticationMethod(nodes::security::AlterAuthenticationMethodNode {
 			name: node.name.to_owned(),
 			ttl: node.ttl,
@@ -275,10 +275,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_authentication_method(
+	pub(crate) fn compile_drop_authentication_method<'bump>(
 		&mut self,
-		node: logical::security::DropAuthenticationMethodNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		node: logical::security::DropAuthenticationMethodNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::DropAuthenticationMethod(nodes::security::DropAuthenticationMethodNode {
 			name: node.name.to_owned(),
 			if_exists: node.if_exists,

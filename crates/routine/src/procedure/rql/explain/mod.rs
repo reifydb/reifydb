@@ -78,9 +78,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 
 		let mut walker = PhysicalWalker::default();
 		for statement in statements {
-			let logical = compile_logical(&bump, ctx.catalog, ctx.tx, statement)?;
+			let logical = compile_logical(ctx.catalog, ctx.tx, statement)?;
 			let logical = inject_from_policies(logical, &bump, &sources, ctx.catalog, ctx.tx)?;
-			if let Some(mut plan) = compile_physical(&bump, ctx.catalog, ctx.tx, logical)? {
+			if let Some(mut plan) = compile_physical(ctx.catalog, ctx.tx, logical)? {
 				optimize_physical(&mut plan);
 				check_system_columns(&mut plan)?;
 				walker.walk(&plan, 0, None);
@@ -150,13 +150,13 @@ impl PhysicalWalker {
 		}
 	}
 
-	fn walk(&mut self, plan: &PhysicalPlan<'_>, depth: i32, parent: Option<i32>) {
+	fn walk(&mut self, plan: &PhysicalPlan, depth: i32, parent: Option<i32>) {
 		let (kind, detail) = describe(plan);
 		let me = self.emit(depth, parent, kind, detail);
 		self.recurse_children(plan, depth + 1, Some(me));
 	}
 
-	fn recurse_children(&mut self, plan: &PhysicalPlan<'_>, depth: i32, parent: Option<i32>) {
+	fn recurse_children(&mut self, plan: &PhysicalPlan, depth: i32, parent: Option<i32>) {
 		match plan {
 			PhysicalPlan::Aggregate(AggregateNode {
 				input,

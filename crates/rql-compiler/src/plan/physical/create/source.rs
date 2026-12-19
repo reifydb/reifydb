@@ -11,12 +11,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_source(
+impl Compiler {
+	pub(crate) fn compile_create_source<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateSourceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.name.namespace.first() {

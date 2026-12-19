@@ -23,8 +23,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_deferred_windowed_view_group(
+impl Compiler {
+	pub(crate) fn compile_deferred_windowed_view_group<'bump>(
 		&self,
 		ast: AstCreateDeferredWindowedViewGroup<'bump>,
 		tx: &mut Transaction<'_>,

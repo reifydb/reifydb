@@ -12,7 +12,6 @@ use reifydb_rql_syntax::{
 		},
 		identifier::MaybeQualifiedTableIdentifier,
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -26,20 +25,20 @@ use crate::{
 #[derive(Debug)]
 pub struct AlterTableNode<'bump> {
 	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub action: AlterTableAction<'bump>,
+	pub action: AlterTableAction,
 }
 
 #[derive(Debug)]
-pub enum AlterTableAction<'bump> {
+pub enum AlterTableAction {
 	AddColumn {
 		column: TableColumnToCreate,
 	},
 	DropColumn {
-		column: BumpFragment<'bump>,
+		column: Fragment,
 	},
 	RenameColumn {
-		old_name: BumpFragment<'bump>,
-		new_name: BumpFragment<'bump>,
+		old_name: Fragment,
+		new_name: Fragment,
 	},
 	DropPartition {
 		values: Vec<(String, String)>,
@@ -47,8 +46,8 @@ pub enum AlterTableAction<'bump> {
 	},
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_alter_table(
+impl Compiler {
+	pub(crate) fn compile_alter_table<'bump>(
 		&self,
 		ast: AstAlterTable<'bump>,
 		_tx: &mut Transaction<'_>,
@@ -85,7 +84,7 @@ impl<'bump> Compiler<'bump> {
 			AstAlterTableAction::DropColumn {
 				column,
 			} => AlterTableAction::DropColumn {
-				column,
+				column: column.to_owned(),
 			},
 			AstAlterTableAction::RenameColumn {
 				old_name,
@@ -93,8 +92,8 @@ impl<'bump> Compiler<'bump> {
 			} => {
 				reject_reserved_column_name(&new_name.to_owned())?;
 				AlterTableAction::RenameColumn {
-					old_name,
-					new_name,
+					old_name: old_name.to_owned(),
+					new_name: new_name.to_owned(),
 				}
 			}
 			AstAlterTableAction::DropPartition {

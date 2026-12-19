@@ -7,8 +7,8 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_handler(
+impl Compiler {
+	pub(crate) fn compile_create_handler<'bump>(
 		&self,
 		ast: AstCreateHandler<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
@@ -20,7 +20,7 @@ impl<'bump> Compiler<'bump> {
 			params: vec![],
 			body_source: ast.body_source,
 			on_event: Some(ast.on_event),
-			on_variant: Some(ast.on_variant),
+			on_variant: Some(ast.on_variant.to_owned()),
 			is_test: false,
 			run_as: RunAs::Caller,
 		}))

@@ -10,7 +10,6 @@ use reifydb_core::interface::catalog::{
 	partition::PartitionColumn,
 	queue::{QueueDispatch, QueueDone, QueueRetry},
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -20,23 +19,23 @@ use crate::plan::{
 };
 
 #[derive(Debug)]
-pub struct CreateDurableSubscriptionNode<'bump> {
+pub struct CreateDurableSubscriptionNode {
 	pub namespace: Namespace,
 	pub subscription: Fragment,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub as_clause: Box<PhysicalPlan>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub done: QueueDone,
 	pub retry: QueueRetry,
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_durable_subscription(
+impl Compiler {
+	pub(crate) fn compile_create_durable_subscription<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateDurableSubscriptionNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_fragment = if let Some(n) = create.subscription.namespace.first() {
@@ -60,7 +59,7 @@ impl<'bump> Compiler<'bump> {
 			namespace,
 			subscription: create.subscription.name.to_owned(),
 			columns: create.columns,
-			as_clause: self.bump_box(physical_plan),
+			as_clause: Box::new(physical_plan),
 			partition_by: create.partition_by,
 			dispatch: create.dispatch,
 			done: create.done,

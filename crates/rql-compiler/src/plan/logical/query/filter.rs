@@ -9,8 +9,8 @@ use crate::{
 	plan::logical::{Compiler, FilterNode, LogicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_filter(&self, ast: AstFilter<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_filter<'bump>(&self, ast: AstFilter<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		Ok(LogicalPlan::Filter(FilterNode {
 			condition: ExpressionCompiler::compile(BumpBox::into_inner(ast.node))?,
 			rql: ast.rql.to_string(),

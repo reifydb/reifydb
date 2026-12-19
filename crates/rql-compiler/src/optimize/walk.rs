@@ -10,7 +10,7 @@ use crate::plan::physical::{
 };
 
 pub fn walk_expressions_mut(
-	plan: &mut PhysicalPlan<'_>,
+	plan: &mut PhysicalPlan,
 	internal: &mut dyn FnMut(&mut Expression),
 	projection: &mut dyn FnMut(&mut Expression),
 ) {

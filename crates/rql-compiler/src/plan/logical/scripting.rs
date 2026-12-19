@@ -10,8 +10,8 @@ use crate::{
 	plan::logical::{Compiler, LogicalPlan, control::DefineClosureNode, function::FunctionParameter},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_closure(
+impl Compiler {
+	pub(crate) fn compile_closure<'bump>(
 		&self,
 		ast: AstClosure<'bump>,
 		tx: &mut Transaction<'_>,
@@ -25,7 +25,7 @@ impl<'bump> Compiler<'bump> {
 				None
 			};
 			parameters.push(FunctionParameter {
-				name: param_name,
+				name: param_name.to_owned(),
 				type_constraint,
 			});
 		}

@@ -7,29 +7,28 @@ use reifydb_core::{
 	operator_with::{JoinWith, LookupWith},
 };
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, return_error};
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::{
 	logical::tree::QueryTree,
 	physical::{Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_join_inner(
+	pub(crate) fn compile_join_inner<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		on: Vec<Expression>,
-		alias: Option<BumpFragment<'bump>>,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-		right: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
+		input: Box<QueryTree<'bump>>,
+		right: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let left = self.compile_tree(rx, *input)?;
+		let right = self.compile_tree(rx, *right)?;
 
 		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
 			&& l.address == r.address
@@ -42,8 +41,8 @@ impl<'bump> Compiler<'bump> {
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinInner(JoinInnerNode {
-			left: self.bump_box(left),
-			right: self.bump_box(right),
+			left: Box::new(left),
+			right: Box::new(right),
 			on,
 			alias,
 			with,
@@ -51,18 +50,18 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_join_left(
+	pub(crate) fn compile_join_left<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		on: Vec<Expression>,
-		alias: Option<BumpFragment<'bump>>,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-		right: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
+		input: Box<QueryTree<'bump>>,
+		right: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let left = self.compile_tree(rx, *input)?;
+		let right = self.compile_tree(rx, *right)?;
 
 		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
 			&& l.address == r.address
@@ -75,8 +74,8 @@ impl<'bump> Compiler<'bump> {
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinLeft(JoinLeftNode {
-			left: self.bump_box(left),
-			right: self.bump_box(right),
+			left: Box::new(left),
+			right: Box::new(right),
 			on,
 			alias,
 			with,
@@ -84,19 +83,19 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_join_natural(
+	pub(crate) fn compile_join_natural<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		join_type: JoinType,
-		fragment: BumpFragment<'bump>,
-		alias: Option<BumpFragment<'bump>>,
+		fragment: Fragment,
+		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-		right: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
+		input: Box<QueryTree<'bump>>,
+		right: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let left = self.compile_tree(rx, *input)?;
+		let right = self.compile_tree(rx, *right)?;
 
 		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
 			&& l.address == r.address
@@ -109,8 +108,8 @@ impl<'bump> Compiler<'bump> {
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinNatural(JoinNaturalNode {
-			left: self.bump_box(left),
-			right: self.bump_box(right),
+			left: Box::new(left),
+			right: Box::new(right),
 			join_type,
 			fragment: fragment.to_owned(),
 			alias,
@@ -119,26 +118,26 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_lookup(
+	pub(crate) fn compile_lookup<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		join_type: JoinType,
 		on: Vec<Expression>,
-		alias: BumpFragment<'bump>,
+		alias: Fragment,
 		with: LookupWith,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-		right: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		input: Box<QueryTree<'bump>>,
+		right: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
 		let alias = alias.to_owned();
-		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
+		let left = self.compile_tree(rx, *input)?;
+		let right = self.compile_tree(rx, *right)?;
 		if let PhysicalPlan::RemoteScan(remote) = &right {
 			return_error!(lookup_right_unsupported(alias, &remote.remote_name));
 		}
 
 		return Ok(PhysicalPlan::Lookup(LookupNode {
-			left: self.bump_box(left),
-			right: self.bump_box(right),
+			left: Box::new(left),
+			right: Box::new(right),
 			on,
 			alias,
 			join_type,

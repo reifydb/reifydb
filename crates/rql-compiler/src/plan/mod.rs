@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::namespace::Namespace;
 use reifydb_rql_syntax::{ast::ast::AstStatement, bump::Sources};
@@ -29,16 +29,16 @@ pub fn plan<'a>(
 	rx: &mut Transaction<'_>,
 	statement: AstStatement<'a>,
 	policy: impl Fn(
-		BumpVec<'a, LogicalPlan<'a>>,
+		Vec<LogicalPlan<'a>>,
 		&'a Bump,
 		&'a Sources,
 		&Catalog,
 		&mut Transaction<'_>,
-	) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
-) -> Result<Option<PhysicalPlan<'a>>, ValueError> {
-	let logical = compile_logical(bump, catalog, rx, statement)?;
+	) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+) -> Result<Option<PhysicalPlan>, ValueError> {
+	let logical = compile_logical(catalog, rx, statement)?;
 	let logical = policy(logical, bump, sources, catalog, rx)?;
-	let physical = compile_physical(bump, catalog, rx, logical)?;
+	let physical = compile_physical(catalog, rx, logical)?;
 	Ok(physical)
 }
 

@@ -3,7 +3,6 @@
 
 use reifydb_core::error::diagnostic::query;
 use reifydb_rql_plan::{nodes, query::QueryPlan};
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::{
 	error,
 	error::{Diagnostic, ValueError},
@@ -12,7 +11,7 @@ use reifydb_value::{
 
 use crate::plan::{physical, physical::PhysicalPlan};
 
-pub(crate) fn is_write(plan: &PhysicalPlan<'_>) -> bool {
+pub(crate) fn is_write(plan: &PhysicalPlan) -> bool {
 	matches!(
 		plan,
 		PhysicalPlan::InsertTable(_)
@@ -29,16 +28,16 @@ pub(crate) fn is_write(plan: &PhysicalPlan<'_>) -> bool {
 	)
 }
 
-pub(crate) fn materialize_query_plan(plan: PhysicalPlan<'_>) -> Result<QueryPlan, ValueError> {
+pub(crate) fn materialize_query_plan(plan: PhysicalPlan) -> Result<QueryPlan, ValueError> {
 	materialize_query_plan_with(plan, |kind| query::not_a_query_input(Fragment::None, kind))
 }
 
-pub(crate) fn materialize_as_clause_plan(plan: PhysicalPlan<'_>) -> Result<QueryPlan, ValueError> {
+pub(crate) fn materialize_as_clause_plan(plan: PhysicalPlan) -> Result<QueryPlan, ValueError> {
 	materialize_query_plan_with(plan, |kind| query::as_clause_not_query(Fragment::None, kind))
 }
 
 pub(crate) fn materialize_query_plan_with(
-	plan: PhysicalPlan<'_>,
+	plan: PhysicalPlan,
 	not_query: impl FnOnce(&str) -> Diagnostic,
 ) -> Result<QueryPlan, ValueError> {
 	Ok(match plan {
@@ -57,13 +56,13 @@ pub(crate) fn materialize_query_plan_with(
 			QueryPlan::RowParameterLookup(nodes::RowParameterLookupNode {
 				source: node.source,
 				predicate: node.predicate,
-				fallback: Box::new(materialize_query_plan(BumpBox::into_inner(node.fallback))?),
+				fallback: Box::new(materialize_query_plan(*node.fallback)?),
 			})
 		}
 		PhysicalPlan::PartitionParameterScan(node) => {
 			QueryPlan::PartitionParameterScan(nodes::PartitionParameterScanNode {
 				keys: node.keys,
-				scan: Box::new(materialize_query_plan(BumpBox::into_inner(node.scan))?),
+				scan: Box::new(materialize_query_plan(*node.scan)?),
 			})
 		}
 		PhysicalPlan::SeriesParameterScan(node) => {
@@ -71,7 +70,7 @@ pub(crate) fn materialize_query_plan_with(
 				starts: node.starts,
 				ends: node.ends,
 				partition_keys: node.partition_keys,
-				scan: Box::new(materialize_query_plan(BumpBox::into_inner(node.scan))?),
+				scan: Box::new(materialize_query_plan(*node.scan)?),
 			})
 		}
 		PhysicalPlan::InlineData(node) => QueryPlan::InlineData(node),
@@ -80,122 +79,104 @@ pub(crate) fn materialize_query_plan_with(
 		PhysicalPlan::Variable(node) => QueryPlan::Variable(node),
 		PhysicalPlan::ReturningScan(node) => QueryPlan::ReturningScan(node),
 		PhysicalPlan::Returning(node) => QueryPlan::Returning(nodes::ReturningNode {
-			post: Box::new(materialize_query_plan(BumpBox::into_inner(node.post))?),
+			post: Box::new(materialize_query_plan(*node.post)?),
 			pre: node
 				.pre
-				.map(|pre| materialize_query_plan(BumpBox::into_inner(pre)).map(Box::new))
+				.map(|pre| materialize_query_plan(*pre).map(Box::new))
 				.transpose()?,
 		}),
 		PhysicalPlan::Environment(node) => QueryPlan::Environment(node),
 		PhysicalPlan::Scalar(node) => node.into_query_plan(),
 
 		PhysicalPlan::Aggregate(node) => QueryPlan::Aggregate(nodes::AggregateNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			by: node.by,
 			map: node.map,
 			with: node.with,
 		}),
 		PhysicalPlan::Distinct(node) => QueryPlan::Distinct(nodes::DistinctNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			columns: node.columns,
 			with: node.with,
 		}),
 		PhysicalPlan::Assert(node) => QueryPlan::Assert(nodes::AssertNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			conditions: node.conditions,
 			message: node.message,
 		}),
 		PhysicalPlan::Filter(node) => QueryPlan::Filter(nodes::FilterNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			conditions: node.conditions,
 		}),
 		PhysicalPlan::Changes(node) => QueryPlan::Changes(nodes::ChangesNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			with: node.with,
 			fragment: node.fragment,
 		}),
 		PhysicalPlan::Gate(node) => QueryPlan::Gate(nodes::GateNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			conditions: node.conditions,
 		}),
 		PhysicalPlan::JoinInner(node) => QueryPlan::JoinInner(nodes::JoinInnerNode {
-			left: Box::new(materialize_query_plan(BumpBox::into_inner(node.left))?),
-			right: Box::new(materialize_query_plan(BumpBox::into_inner(node.right))?),
+			left: Box::new(materialize_query_plan(*node.left)?),
+			right: Box::new(materialize_query_plan(*node.right)?),
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
 		}),
 		PhysicalPlan::JoinLeft(node) => QueryPlan::JoinLeft(nodes::JoinLeftNode {
-			left: Box::new(materialize_query_plan(BumpBox::into_inner(node.left))?),
-			right: Box::new(materialize_query_plan(BumpBox::into_inner(node.right))?),
+			left: Box::new(materialize_query_plan(*node.left)?),
+			right: Box::new(materialize_query_plan(*node.right)?),
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
 		}),
 		PhysicalPlan::JoinNatural(node) => QueryPlan::JoinNatural(nodes::JoinNaturalNode {
-			left: Box::new(materialize_query_plan(BumpBox::into_inner(node.left))?),
-			right: Box::new(materialize_query_plan(BumpBox::into_inner(node.right))?),
+			left: Box::new(materialize_query_plan(*node.left)?),
+			right: Box::new(materialize_query_plan(*node.right)?),
 			join_type: node.join_type,
 			fragment: node.fragment,
 			alias: node.alias,
 			with: node.with,
 		}),
 		PhysicalPlan::Lookup(node) => QueryPlan::Lookup(nodes::LookupNode {
-			left: Box::new(materialize_query_plan(BumpBox::into_inner(node.left))?),
-			right: Box::new(materialize_query_plan(BumpBox::into_inner(node.right))?),
+			left: Box::new(materialize_query_plan(*node.left)?),
+			right: Box::new(materialize_query_plan(*node.right)?),
 			on: node.on,
 			alias: Some(node.alias),
 			join_type: node.join_type,
 			with: node.with,
 		}),
 		PhysicalPlan::Take(node) => QueryPlan::Take(nodes::TakeNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			take: node.take,
 		}),
 		PhysicalPlan::Sort(node) => QueryPlan::Sort(nodes::SortNode {
-			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			input: Box::new(materialize_query_plan(*node.input)?),
 			by: node.by,
 		}),
 		PhysicalPlan::Map(node) => QueryPlan::Map(nodes::MapNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			map: node.map,
 			forward: node.forward,
 		}),
 		PhysicalPlan::Extend(node) => QueryPlan::Extend(nodes::ExtendNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			extend: node.extend,
 		}),
 		PhysicalPlan::Patch(node) => QueryPlan::Patch(nodes::PatchNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			assignments: node.assignments,
 			forward: node.forward,
 		}),
 		PhysicalPlan::Apply(node) => QueryPlan::Apply(nodes::ApplyNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			operator: node.operator,
 			params: node.params,
 			with: node.with,
 		}),
 		PhysicalPlan::Window(node) => QueryPlan::Window(nodes::WindowNode {
-			input: node
-				.input
-				.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-				.transpose()?,
+			input: node.input.map(|i| materialize_query_plan(*i).map(Box::new)).transpose()?,
 			group_by: node.group_by,
 			aggregations: node.aggregations,
 			with: node.with,
@@ -208,8 +189,8 @@ pub(crate) fn materialize_query_plan_with(
 			right,
 		}) => QueryPlan::Append(nodes::AppendQueryNode {
 			fragment,
-			left: Box::new(materialize_query_plan(BumpBox::into_inner(left))?),
-			right: Box::new(materialize_query_plan(BumpBox::into_inner(right))?),
+			left: Box::new(materialize_query_plan(*left)?),
+			right: Box::new(materialize_query_plan(*right)?),
 		}),
 
 		PhysicalPlan::RunTests(node) => QueryPlan::RunTests(node),
@@ -227,7 +208,7 @@ pub(crate) fn materialize_query_plan_with(
 	})
 }
 
-fn physical_plan_kind_name(plan: &PhysicalPlan<'_>) -> &'static str {
+fn physical_plan_kind_name(plan: &PhysicalPlan) -> &'static str {
 	match plan {
 		PhysicalPlan::CreateDeferredView(_) => "CREATE DEFERRED VIEW",
 		PhysicalPlan::CreateDeferredWindowedViewGroup(_) => "CREATE DEFERRED WINDOWED VIEW GROUP",
@@ -301,10 +282,10 @@ fn physical_plan_kind_name(plan: &PhysicalPlan<'_>) -> &'static str {
 }
 
 pub(crate) fn materialize_returning(
-	returning: Option<BumpBox<'_, PhysicalPlan<'_>>>,
+	returning: Option<Box<PhysicalPlan>>,
 ) -> Result<Option<Box<QueryPlan>>, ValueError> {
 	let Some(plan) = returning else {
 		return Ok(None);
 	};
-	Ok(Some(Box::new(materialize_query_plan(BumpBox::into_inner(plan))?)))
+	Ok(Some(Box::new(materialize_query_plan(*plan)?)))
 }

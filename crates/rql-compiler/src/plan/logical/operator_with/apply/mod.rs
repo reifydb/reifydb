@@ -33,8 +33,10 @@ enum Immutable {
 	Span(Declared<WithSpan>),
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_apply_with(with: Option<&AstOperatorWith<'bump>>) -> Result<ApplyWith, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_apply_with<'bump>(
+		with: Option<&AstOperatorWith<'bump>>,
+	) -> Result<ApplyWith, ValueError> {
 		let mut drop_span: Option<Declared<WithSpan>> = None;
 		let mut forget: Option<Declared<Duration>> = None;
 		let mut immutable: Option<Immutable> = None;

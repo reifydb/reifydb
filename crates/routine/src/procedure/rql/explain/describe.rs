@@ -17,7 +17,7 @@ use reifydb_rql_plan::nodes::{
 
 use crate::procedure::rql::explain::series_scan::series_scan_detail;
 
-pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
+pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 	match plan {
 		PhysicalPlan::Loop(_) => ("Loop", String::new()),
 		PhysicalPlan::While(_) => ("While", String::new()),

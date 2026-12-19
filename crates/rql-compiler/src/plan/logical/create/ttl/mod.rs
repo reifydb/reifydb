@@ -10,8 +10,8 @@ use crate::{
 	plan::logical::Compiler,
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_ttl(ast: AstTtl<'bump>) -> Result<Ttl, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_ttl<'bump>(ast: AstTtl<'bump>) -> Result<Ttl, ValueError> {
 		let duration = compile_duration(&ast.duration, DurationBound::Positive, "a TTL")?;
 
 		if let Some(token) = &ast.anchor {

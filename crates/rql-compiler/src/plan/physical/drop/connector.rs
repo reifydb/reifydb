@@ -11,12 +11,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_drop_source(
+impl Compiler {
+	pub(crate) fn compile_drop_source<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropSourceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.source.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -36,11 +36,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_drop_sink(
+	pub(crate) fn compile_drop_sink<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropSinkNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.sink.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -60,11 +60,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_drop_binding(
+	pub(crate) fn compile_drop_binding<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropBindingNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.binding.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -83,11 +83,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_drop_windowed_view_group(
+	pub(crate) fn compile_drop_windowed_view_group<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropWindowedViewGroupNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.group.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -106,11 +106,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_drop_durable_subscription(
+	pub(crate) fn compile_drop_durable_subscription<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropDurableSubscriptionNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -129,11 +129,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_drop_relationship(
+	pub(crate) fn compile_drop_relationship<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropRelationshipNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.source.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");

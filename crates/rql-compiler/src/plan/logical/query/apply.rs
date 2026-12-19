@@ -9,8 +9,8 @@ use crate::{
 	plan::logical::{ApplyNode, Compiler, LogicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_apply(&self, ast: AstApply<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_apply<'bump>(&self, ast: AstApply<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let params = ast
 			.params
 			.into_iter()
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let with = Self::compile_apply_with(ast.with.as_ref())?;
 		Ok(LogicalPlan::Apply(ApplyNode {
-			operator: ast.operator.into_fragment(),
+			operator: ast.operator.into_fragment().to_owned(),
 			params,
 			with,
 			rql: ast.rql.to_string(),

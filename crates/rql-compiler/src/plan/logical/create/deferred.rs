@@ -7,12 +7,9 @@ use reifydb_catalog::{
 };
 use reifydb_core::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
 use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
-use reifydb_rql_syntax::{
-	ast::ast::{
-		column::AstColumnToCreate,
-		create_view::{AstCreateDeferredView, AstViewStorageKind},
-	},
-	bump::BumpVec,
+use reifydb_rql_syntax::ast::ast::{
+	column::AstColumnToCreate,
+	create_view::{AstCreateDeferredView, AstViewStorageKind},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -95,8 +92,8 @@ pub(crate) fn reject_reserved_queue_view_columns(
 	Ok(())
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_deferred_view(
+impl Compiler {
+	pub(crate) fn compile_deferred_view<'bump>(
 		&self,
 		ast: AstCreateDeferredView<'bump>,
 		tx: &mut Transaction<'_>,
@@ -141,7 +138,7 @@ impl<'bump> Compiler<'bump> {
 		let with = if let Some(as_statement) = ast.as_clause {
 			self.compile(as_statement, tx)?
 		} else {
-			BumpVec::new_in(self.bump)
+			Vec::new()
 		};
 
 		let (ttl, persistent, ttl_eviction) = match ast.settings {
@@ -165,7 +162,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_view_columns(
+	pub(crate) fn compile_view_columns<'bump>(
 		&self,
 		ast_columns: Vec<AstColumnToCreate<'bump>>,
 		view_ns_segments: &[&str],

@@ -15,10 +15,7 @@ use crate::{compiler::InstructionCompiler, plan::physical::PhysicalPlan};
 
 const OUTPUT_COLUMN: &str = "value";
 
-pub(crate) fn compile_instructions(
-	plan: PhysicalPlan<'_>,
-	routines: &Routines,
-) -> Result<Arc<[Instruction]>, ValueError> {
+pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> Result<Arc<[Instruction]>, ValueError> {
 	let mut compiler = InstructionCompiler::new(routines.clone());
 	compiler.compile_plan(plan)?;
 	compiler.emit(Instruction::Halt);
@@ -164,7 +161,7 @@ impl InstructionCompiler {
 		Ok(self.emit(Instruction::JumpIfFalsePop(0)))
 	}
 
-	pub(crate) fn compile_plan(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_plan(&mut self, plan: PhysicalPlan) -> Result<(), ValueError> {
 		match plan {
 			PhysicalPlan::Declare(node) => self.compile_declare(node)?,
 			PhysicalPlan::Assign(node) => self.compile_assign(node)?,

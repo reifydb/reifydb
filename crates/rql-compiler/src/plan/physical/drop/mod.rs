@@ -21,12 +21,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_drop_namespace(
+impl Compiler {
+	pub(crate) fn compile_drop_namespace<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropNamespaceNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		drop: logical::drop::node::DropNamespaceNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		let full_name: String = drop.segments.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
 		let ns_segments: Vec<&str> = drop.segments.iter().map(|s| s.text()).collect();
 		let namespace_name = drop.segments.last().unwrap().to_owned().with_text(&full_name);
@@ -50,11 +50,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_table(
+	pub(crate) fn compile_drop_table<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropTableNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -94,11 +94,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_view(
+	pub(crate) fn compile_drop_view<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropViewNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.view.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -138,11 +138,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_ringbuffer(
+	pub(crate) fn compile_drop_ringbuffer<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropRingBufferNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.ringbuffer.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -186,11 +186,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_queue(
+	pub(crate) fn compile_drop_queue<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropQueueNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.queue.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -243,11 +243,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_dictionary(
+	pub(crate) fn compile_drop_dictionary<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropDictionaryNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.dictionary.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -291,11 +291,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_sumtype(
+	pub(crate) fn compile_drop_sumtype<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropSumTypeNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.sumtype.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -339,11 +339,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_series(
+	pub(crate) fn compile_drop_series<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropSeriesNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.series.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");

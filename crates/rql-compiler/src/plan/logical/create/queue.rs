@@ -29,8 +29,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_queue(
+impl Compiler {
+	pub(crate) fn compile_create_queue<'bump>(
 		&self,
 		ast: AstCreateQueue<'bump>,
 		tx: &mut Transaction<'_>,

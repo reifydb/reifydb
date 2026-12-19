@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::Bump;
 use reifydb_rql_expression::{
 	Expression,
 	binary::EqExpression,
@@ -10,7 +9,6 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::fragment::Fragment;
 
 use crate::{
@@ -76,13 +74,9 @@ fn in_else(expr: Expression) -> Expression {
 }
 
 fn filter_stays_above_the_map(condition: Expression) -> bool {
-	let bump = Bump::new();
-	let source = BumpBox::new_in(
-		QueryTree::Environment {
-			node: EnvironmentNode {},
-		},
-		&bump,
-	);
+	let source = Box::new(QueryTree::Environment {
+		node: EnvironmentNode {},
+	});
 	let map = QueryTree::Map {
 		node: MapNode {
 			map: vec![col("a")],
@@ -95,9 +89,9 @@ fn filter_stays_above_the_map(condition: Expression) -> bool {
 			condition,
 			rql: String::new(),
 		},
-		input: BumpBox::new_in(map, &bump),
+		input: Box::new(map),
 	};
-	matches!(optimize_tree(&bump, filter), QueryTree::Filter { .. })
+	matches!(optimize_tree(filter), QueryTree::Filter { .. })
 }
 
 #[test]

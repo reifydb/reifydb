@@ -1,359 +1,340 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::Bump;
 use reifydb_core::interface::resolved::object::ResolvedObject;
 use reifydb_rql_expression::{
 	Expression,
 	constant::ConstantExpression,
 	name::{column_refs, display_label},
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 use crate::plan::logical::{ExtendNode, FilterNode, MapNode, tree::QueryTree};
 
-pub(crate) fn optimize_tree<'bump>(bump: &'bump Bump, tree: QueryTree<'bump>) -> QueryTree<'bump> {
-	let rules = Rules {
-		bump,
-	};
-	rules.optimize(tree)
+type Input<'bump> = Box<QueryTree<'bump>>;
+
+pub(crate) fn optimize_tree<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
+	match map_inputs(tree) {
+		QueryTree::Filter {
+			node,
+			input,
+		} if is_true(&node.condition) => *input,
+		QueryTree::Filter {
+			node,
+			input,
+		} => push_filter(node, input),
+		other => other,
+	}
 }
 
-struct Rules<'bump> {
-	bump: &'bump Bump,
+fn push_filter<'bump>(filter: FilterNode, input: Input<'bump>) -> QueryTree<'bump> {
+	if blocks_moving(&filter) {
+		return QueryTree::Filter {
+			node: filter,
+			input,
+		};
+	}
+	match *input {
+		QueryTree::Map {
+			node,
+			input: Some(inner),
+		} if passes_map(&filter, &node, &inner) => QueryTree::Map {
+			node,
+			input: Some(Box::new(push_filter(filter, inner))),
+		},
+		QueryTree::Extend {
+			node,
+			input: Some(inner),
+		} if passes_extend(&filter, &node) => QueryTree::Extend {
+			node,
+			input: Some(Box::new(push_filter(filter, inner))),
+		},
+		QueryTree::Order {
+			node,
+			input: inner,
+		} => QueryTree::Order {
+			node,
+			input: Box::new(push_filter(filter, inner)),
+		},
+		other => QueryTree::Filter {
+			node: filter,
+			input: Box::new(other),
+		},
+	}
 }
 
-type Input<'bump> = BumpBox<'bump, QueryTree<'bump>>;
+fn blocks_moving(filter: &FilterNode) -> bool {
+	filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)))
+}
 
-impl<'bump> Rules<'bump> {
-	fn optimize(&self, tree: QueryTree<'bump>) -> QueryTree<'bump> {
-		match self.map_inputs(tree) {
-			QueryTree::Filter {
-				node,
-				input,
-			} if is_true(&node.condition) => BumpBox::into_inner(input),
-			QueryTree::Filter {
-				node,
-				input,
-			} => self.push_filter(node, input),
-			other => other,
+fn passes_map<'bump>(filter: &FilterNode, map: &MapNode, input: &QueryTree<'bump>) -> bool {
+	column_refs(&filter.condition).iter().all(|r| {
+		let name = r.name.text();
+		(is_system_column(name) && user_column_below(input, name) == Some(false))
+			|| map.map.iter().any(|e| matches!(e, Expression::Column(c) if c.0.name.text() == name))
+	})
+}
+
+fn passes_extend(filter: &FilterNode, extend: &ExtendNode) -> bool {
+	let written: Vec<_> = extend.extend.iter().map(display_label).collect();
+	column_refs(&filter.condition).iter().all(|r| written.iter().all(|w| w.text() != r.name.text()))
+}
+
+fn opt<'bump>(input: Input<'bump>) -> Input<'bump> {
+	Box::new(optimize_tree(*input))
+}
+
+fn opt_some<'bump>(input: Option<Input<'bump>>) -> Option<Input<'bump>> {
+	input.map(|input| opt(input))
+}
+
+fn map_inputs<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
+	match tree {
+		QueryTree::Aggregate {
+			node,
+			input,
+		} => QueryTree::Aggregate {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Filter {
+			node,
+			input,
+		} => QueryTree::Filter {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Gate {
+			node,
+			input,
+		} => QueryTree::Gate {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Order {
+			node,
+			input,
+		} => QueryTree::Order {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Distinct {
+			node,
+			input,
+		} => QueryTree::Distinct {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Changes {
+			node,
+			input,
+		} => QueryTree::Changes {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Take {
+			node,
+			input,
+		} => QueryTree::Take {
+			node,
+			input: opt(input),
+		},
+		QueryTree::Assert {
+			node,
+			input,
+		} => QueryTree::Assert {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::Map {
+			node,
+			input,
+		} => QueryTree::Map {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::Extend {
+			node,
+			input,
+		} => QueryTree::Extend {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::Patch {
+			node,
+			input,
+		} => QueryTree::Patch {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::Apply {
+			node,
+			input,
+		} => QueryTree::Apply {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::Window {
+			node,
+			input,
+		} => QueryTree::Window {
+			node,
+			input: opt_some(input),
+		},
+		QueryTree::JoinInner {
+			on,
+			alias,
+			with,
+			rql,
+			input,
+			right,
+		} => QueryTree::JoinInner {
+			on,
+			alias,
+			with,
+			rql,
+			input: opt(input),
+			right: opt(right),
+		},
+		QueryTree::Returning {
+			post,
+			pre,
+		} => QueryTree::Returning {
+			post: opt(post),
+			pre: opt_some(pre),
+		},
+		QueryTree::JoinLeft {
+			on,
+			alias,
+			with,
+			rql,
+			input,
+			right,
+		} => QueryTree::JoinLeft {
+			on,
+			alias,
+			with,
+			rql,
+			input: opt(input),
+			right: opt(right),
+		},
+		QueryTree::JoinNatural {
+			join_type,
+			fragment,
+			alias,
+			with,
+			rql,
+			input,
+			right,
+		} => QueryTree::JoinNatural {
+			join_type,
+			fragment,
+			alias,
+			with,
+			rql,
+			input: opt(input),
+			right: opt(right),
+		},
+		QueryTree::Lookup {
+			join_type,
+			on,
+			alias,
+			with,
+			input,
+			right,
+		} => QueryTree::Lookup {
+			join_type,
+			on,
+			alias,
+			with,
+			input: opt(input),
+			right: opt(right),
+		},
+		QueryTree::AppendQuery {
+			fragment,
+			input,
+			right,
+		} => QueryTree::AppendQuery {
+			fragment,
+			input: opt(input),
+			right: opt(right),
+		},
+		QueryTree::DeleteTable {
+			target,
+			returning,
+			input,
+		} => QueryTree::DeleteTable {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		QueryTree::DeleteRingBuffer {
+			target,
+			returning,
+			input,
+		} => QueryTree::DeleteRingBuffer {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		QueryTree::DeleteSeries {
+			target,
+			returning,
+			input,
+		} => QueryTree::DeleteSeries {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		QueryTree::Update {
+			target,
+			returning,
+			input,
+		} => QueryTree::Update {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		QueryTree::UpdateRingBuffer {
+			target,
+			returning,
+			input,
+		} => QueryTree::UpdateRingBuffer {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		QueryTree::UpdateSeries {
+			target,
+			returning,
+			input,
+		} => QueryTree::UpdateSeries {
+			target,
+			returning: opt_some(returning),
+			input: opt(input),
+		},
+		leaf @ (QueryTree::SourceScan {
+			..
 		}
-	}
-
-	fn push_filter(&self, filter: FilterNode, input: Input<'bump>) -> QueryTree<'bump> {
-		if self.blocks_moving(&filter) {
-			return QueryTree::Filter {
-				node: filter,
-				input,
-			};
+		| QueryTree::ReturningScan {
+			..
 		}
-		match BumpBox::into_inner(input) {
-			QueryTree::Map {
-				node,
-				input: Some(inner),
-			} if self.passes_map(&filter, &node, &inner) => QueryTree::Map {
-				node,
-				input: Some(self.boxed(self.push_filter(filter, inner))),
-			},
-			QueryTree::Extend {
-				node,
-				input: Some(inner),
-			} if self.passes_extend(&filter, &node) => QueryTree::Extend {
-				node,
-				input: Some(self.boxed(self.push_filter(filter, inner))),
-			},
-			QueryTree::Order {
-				node,
-				input: inner,
-			} => QueryTree::Order {
-				node,
-				input: self.boxed(self.push_filter(filter, inner)),
-			},
-			other => QueryTree::Filter {
-				node: filter,
-				input: self.boxed(other),
-			},
+		| QueryTree::RemoteScan {
+			..
 		}
-	}
-
-	fn blocks_moving(&self, filter: &FilterNode) -> bool {
-		filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)))
-	}
-
-	fn passes_map(&self, filter: &FilterNode, map: &MapNode, input: &QueryTree<'bump>) -> bool {
-		column_refs(&filter.condition).iter().all(|r| {
-			let name = r.name.text();
-			(is_system_column(name) && user_column_below(input, name) == Some(false))
-				|| map.map.iter().any(|e| matches!(e, Expression::Column(c) if c.0.name.text() == name))
-		})
-	}
-
-	fn passes_extend(&self, filter: &FilterNode, extend: &ExtendNode) -> bool {
-		let written: Vec<_> = extend.extend.iter().map(display_label).collect();
-		column_refs(&filter.condition).iter().all(|r| written.iter().all(|w| w.text() != r.name.text()))
-	}
-
-	fn boxed(&self, tree: QueryTree<'bump>) -> Input<'bump> {
-		BumpBox::new_in(tree, self.bump)
-	}
-
-	fn opt(&self, input: Input<'bump>) -> Input<'bump> {
-		self.boxed(self.optimize(BumpBox::into_inner(input)))
-	}
-
-	fn opt_some(&self, input: Option<Input<'bump>>) -> Option<Input<'bump>> {
-		input.map(|input| self.opt(input))
-	}
-
-	fn map_inputs(&self, tree: QueryTree<'bump>) -> QueryTree<'bump> {
-		match tree {
-			QueryTree::Aggregate {
-				node,
-				input,
-			} => QueryTree::Aggregate {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Filter {
-				node,
-				input,
-			} => QueryTree::Filter {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Gate {
-				node,
-				input,
-			} => QueryTree::Gate {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Order {
-				node,
-				input,
-			} => QueryTree::Order {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Distinct {
-				node,
-				input,
-			} => QueryTree::Distinct {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Changes {
-				node,
-				input,
-			} => QueryTree::Changes {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Take {
-				node,
-				input,
-			} => QueryTree::Take {
-				node,
-				input: self.opt(input),
-			},
-			QueryTree::Assert {
-				node,
-				input,
-			} => QueryTree::Assert {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::Map {
-				node,
-				input,
-			} => QueryTree::Map {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::Extend {
-				node,
-				input,
-			} => QueryTree::Extend {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::Patch {
-				node,
-				input,
-			} => QueryTree::Patch {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::Apply {
-				node,
-				input,
-			} => QueryTree::Apply {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::Window {
-				node,
-				input,
-			} => QueryTree::Window {
-				node,
-				input: self.opt_some(input),
-			},
-			QueryTree::JoinInner {
-				on,
-				alias,
-				with,
-				rql,
-				input,
-				right,
-			} => QueryTree::JoinInner {
-				on,
-				alias,
-				with,
-				rql,
-				input: self.opt(input),
-				right: self.opt(right),
-			},
-			QueryTree::Returning {
-				post,
-				pre,
-			} => QueryTree::Returning {
-				post: self.opt(post),
-				pre: self.opt_some(pre),
-			},
-			QueryTree::JoinLeft {
-				on,
-				alias,
-				with,
-				rql,
-				input,
-				right,
-			} => QueryTree::JoinLeft {
-				on,
-				alias,
-				with,
-				rql,
-				input: self.opt(input),
-				right: self.opt(right),
-			},
-			QueryTree::JoinNatural {
-				join_type,
-				fragment,
-				alias,
-				with,
-				rql,
-				input,
-				right,
-			} => QueryTree::JoinNatural {
-				join_type,
-				fragment,
-				alias,
-				with,
-				rql,
-				input: self.opt(input),
-				right: self.opt(right),
-			},
-			QueryTree::Lookup {
-				join_type,
-				on,
-				alias,
-				with,
-				input,
-				right,
-			} => QueryTree::Lookup {
-				join_type,
-				on,
-				alias,
-				with,
-				input: self.opt(input),
-				right: self.opt(right),
-			},
-			QueryTree::AppendQuery {
-				fragment,
-				input,
-				right,
-			} => QueryTree::AppendQuery {
-				fragment,
-				input: self.opt(input),
-				right: self.opt(right),
-			},
-			QueryTree::DeleteTable {
-				target,
-				returning,
-				input,
-			} => QueryTree::DeleteTable {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			QueryTree::DeleteRingBuffer {
-				target,
-				returning,
-				input,
-			} => QueryTree::DeleteRingBuffer {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			QueryTree::DeleteSeries {
-				target,
-				returning,
-				input,
-			} => QueryTree::DeleteSeries {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			QueryTree::Update {
-				target,
-				returning,
-				input,
-			} => QueryTree::Update {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			QueryTree::UpdateRingBuffer {
-				target,
-				returning,
-				input,
-			} => QueryTree::UpdateRingBuffer {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			QueryTree::UpdateSeries {
-				target,
-				returning,
-				input,
-			} => QueryTree::UpdateSeries {
-				target,
-				returning: self.opt_some(returning),
-				input: self.opt(input),
-			},
-			leaf @ (QueryTree::SourceScan {
-				..
-			}
-			| QueryTree::ReturningScan {
-				..
-			}
-			| QueryTree::RemoteScan {
-				..
-			}
-			| QueryTree::InlineData {
-				..
-			}
-			| QueryTree::Generator {
-				..
-			}
-			| QueryTree::VariableSource {
-				..
-			}
-			| QueryTree::Environment {
-				..
-			}
-			| QueryTree::Statement(_)) => leaf,
+		| QueryTree::InlineData {
+			..
 		}
+		| QueryTree::Generator {
+			..
+		}
+		| QueryTree::VariableSource {
+			..
+		}
+		| QueryTree::Environment {
+			..
+		}
+		| QueryTree::Statement(_)) => leaf,
 	}
 }
 

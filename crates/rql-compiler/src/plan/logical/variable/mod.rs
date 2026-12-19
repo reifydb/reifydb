@@ -3,7 +3,6 @@
 
 pub(crate) mod matching;
 
-use bumpalo::collections::Vec as BumpVec;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::{
 	ast::ast::{
@@ -19,7 +18,7 @@ use reifydb_rql_syntax::{
 	token::token::{Literal, Token, TokenKind},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	convert_data_type_with_constraints,
@@ -33,11 +32,11 @@ use crate::{
 
 enum ExprOrPlan<'bump> {
 	Expr(Expression),
-	Plan(BumpVec<'bump, LogicalPlan<'bump>>),
+	Plan(Vec<LogicalPlan<'bump>>),
 }
 
-impl<'bump> Compiler<'bump> {
-	fn compile_value_expression(
+impl Compiler {
+	fn compile_value_expression<'bump>(
 		&self,
 		inner: Ast<'bump>,
 		tx: &mut Transaction<'_>,
@@ -45,7 +44,7 @@ impl<'bump> Compiler<'bump> {
 		match inner {
 			inner @ (Ast::If(_) | Ast::Match(_)) => {
 				let plan = self.compile_single(inner, tx)?;
-				let mut plans = BumpVec::new_in(self.bump);
+				let mut plans = Vec::new();
 				plans.push(plan);
 				Ok(ExprOrPlan::Plan(plans))
 			}
@@ -53,7 +52,7 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_let(
+	pub(crate) fn compile_let<'bump>(
 		&self,
 		ast: AstLet<'bump>,
 		tx: &mut Transaction<'_>,
@@ -69,7 +68,7 @@ impl<'bump> Compiler<'bump> {
 						unreachable!()
 					};
 					let closure_plan = self.compile_closure(closure_node, tx)?;
-					let mut plans = BumpVec::new_in(self.bump);
+					let mut plans = Vec::new();
 					plans.push(closure_plan);
 					LetValue::Statement(plans)
 				} else {
@@ -86,12 +85,12 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		Ok(LogicalPlan::Declare(DeclareNode {
-			name: BumpFragment::internal(self.bump, ast.name.text()),
+			name: Fragment::internal(ast.name.text()),
 			value,
 		}))
 	}
 
-	pub(crate) fn compile_assign(
+	pub(crate) fn compile_assign<'bump>(
 		&self,
 		ast: AstAssign<'bump>,
 		tx: &mut Transaction<'_>,
@@ -110,20 +109,22 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		Ok(LogicalPlan::Assign(AssignNode {
-			name: BumpFragment::internal(self.bump, ast.variable.name()),
+			name: Fragment::internal(ast.variable.name()),
 			value,
 		}))
 	}
 
-	fn none_scalar(&self) -> Result<LogicalPlan<'bump>, ValueError> {
+	fn none_scalar<'bump>(&self) -> Result<LogicalPlan<'bump>, ValueError> {
 		let none_literal = Ast::Literal(AstLiteral::None(AstLiteralNone(Token {
 			kind: TokenKind::Literal(Literal::None),
-			fragment: BumpFragment::internal(self.bump, "none"),
+			fragment: BumpFragment::Internal {
+				text: "none",
+			},
 		})));
 		self.compile_scalar(none_literal)
 	}
 
-	pub(crate) fn compile_if(
+	pub(crate) fn compile_if<'bump>(
 		&self,
 		ast: AstIf<'bump>,
 		tx: &mut Transaction<'_>,
@@ -156,11 +157,11 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	fn compile_branch(
+	fn compile_branch<'bump>(
 		&self,
 		block: AstBlock<'bump>,
 		tx: &mut Transaction<'_>,
-	) -> Result<Vec<BumpVec<'bump, LogicalPlan<'bump>>>, ValueError> {
+	) -> Result<Vec<Vec<LogicalPlan<'bump>>>, ValueError> {
 		let statements = self.compile_block(block, tx)?;
 		if statements.is_empty() {
 			return Ok(self.single_statement(self.none_scalar()?));
@@ -168,15 +169,15 @@ impl<'bump> Compiler<'bump> {
 		Ok(statements)
 	}
 
-	fn single_statement(&self, plan: LogicalPlan<'bump>) -> Vec<BumpVec<'bump, LogicalPlan<'bump>>> {
-		let mut statement = BumpVec::new_in(self.bump);
+	fn single_statement<'bump>(&self, plan: LogicalPlan<'bump>) -> Vec<Vec<LogicalPlan<'bump>>> {
+		let mut statement = Vec::new();
 		statement.push(plan);
 		vec![statement]
 	}
 
-	fn fold_plans_into_single(
+	fn fold_plans_into_single<'bump>(
 		&self,
-		mut plans: BumpVec<'bump, LogicalPlan<'bump>>,
+		mut plans: Vec<LogicalPlan<'bump>>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		match plans.len() {
 			0 => self.none_scalar(),
@@ -187,11 +188,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_block(
+	pub(crate) fn compile_block<'bump>(
 		&self,
 		block: AstBlock<'bump>,
 		tx: &mut Transaction<'_>,
-	) -> Result<Vec<BumpVec<'bump, LogicalPlan<'bump>>>, ValueError> {
+	) -> Result<Vec<Vec<LogicalPlan<'bump>>>, ValueError> {
 		let mut result = Vec::new();
 		for stmt in block.statements {
 			let plans = self.compile(stmt, tx)?;
@@ -200,7 +201,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(result)
 	}
 
-	pub(crate) fn compile_loop(
+	pub(crate) fn compile_loop<'bump>(
 		&self,
 		ast: AstLoop<'bump>,
 		tx: &mut Transaction<'_>,
@@ -211,7 +212,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_while(
+	pub(crate) fn compile_while<'bump>(
 		&self,
 		ast: AstWhile<'bump>,
 		tx: &mut Transaction<'_>,
@@ -224,7 +225,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_for(
+	pub(crate) fn compile_for<'bump>(
 		&self,
 		ast: AstFor<'bump>,
 		tx: &mut Transaction<'_>,
@@ -232,7 +233,7 @@ impl<'bump> Compiler<'bump> {
 		let variable_name = {
 			let text = ast.variable.token.fragment.text();
 			let clean = text.strip_prefix('$').unwrap_or(text);
-			BumpFragment::internal(self.bump, clean)
+			Fragment::internal(clean)
 		};
 		let iterable = match ast.iterable {
 			AstLetValue::Expression(expr) => {
@@ -254,7 +255,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_def_function(
+	pub(crate) fn compile_def_function<'bump>(
 		&self,
 		ast: AstDefFunction<'bump>,
 		tx: &mut Transaction<'_>,
@@ -270,7 +271,7 @@ impl<'bump> Compiler<'bump> {
 				None
 			};
 			parameters.push(FunctionParameter {
-				name: param_name,
+				name: param_name.to_owned(),
 				type_constraint,
 			});
 		}
@@ -284,14 +285,14 @@ impl<'bump> Compiler<'bump> {
 		let body = self.compile_block(ast.body, tx)?;
 
 		Ok(LogicalPlan::DefineFunction(DefineFunctionNode {
-			name,
+			name: name.to_owned(),
 			parameters,
 			return_type,
 			body,
 		}))
 	}
 
-	pub(crate) fn compile_return(
+	pub(crate) fn compile_return<'bump>(
 		&self,
 		ast: AstReturn<'bump>,
 		tx: &mut Transaction<'_>,
@@ -315,12 +316,12 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_call_function(
+	pub(crate) fn compile_call_function<'bump>(
 		&self,
 		ast: AstCallFunction<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let name = if ast.function.namespaces.is_empty() {
-			ast.function.name
+			ast.function.name.to_owned()
 		} else {
 			let first_ns = &ast.function.namespaces[0];
 			let mut qualified = String::new();
@@ -339,8 +340,8 @@ impl<'bump> Compiler<'bump> {
 					line,
 					column,
 					..
-				} => BumpFragment::derived(self.bump, &qualified, *line, *column),
-				_ => BumpFragment::internal(self.bump, &qualified),
+				} => Fragment::statement(&qualified, line.0, column.0),
+				_ => Fragment::internal(&qualified),
 			}
 		};
 
@@ -356,9 +357,9 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_call(&self, ast: AstCall<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_call<'bump>(&self, ast: AstCall<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let name = if ast.function.namespaces.is_empty() {
-			ast.function.name
+			ast.function.name.to_owned()
 		} else {
 			let first_ns = &ast.function.namespaces[0];
 			let mut qualified = String::new();
@@ -377,8 +378,8 @@ impl<'bump> Compiler<'bump> {
 					line,
 					column,
 					..
-				} => BumpFragment::derived(self.bump, &qualified, *line, *column),
-				_ => BumpFragment::internal(self.bump, &qualified),
+				} => Fragment::statement(&qualified, line.0, column.0),
+				_ => Fragment::internal(&qualified),
 			}
 		};
 

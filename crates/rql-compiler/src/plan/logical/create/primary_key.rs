@@ -7,8 +7,8 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, CreatePrimaryKeyNode, LogicalPlan, create::node::PrimaryKeyColumn, syntax};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_primary_key(
+impl Compiler {
+	pub(crate) fn compile_create_primary_key<'bump>(
 		&self,
 		ast: AstCreatePrimaryKey<'bump>,
 		_tx: &mut Transaction<'_>,
@@ -17,7 +17,7 @@ impl<'bump> Compiler<'bump> {
 			.columns
 			.into_iter()
 			.map(|col| PrimaryKeyColumn {
-				column: col.column.name,
+				column: col.column.name.to_owned(),
 				order: col.order.map(syntax::sort_direction),
 			})
 			.collect();

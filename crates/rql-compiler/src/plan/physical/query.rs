@@ -7,7 +7,6 @@ use reifydb_rql_plan::nodes::{
 	GeneratorNode, RingBufferScanNode, RowListLookupNode, RowPointLookupNode, RowRangeScanNode, SeriesBound,
 	SeriesScanNode, TableScanNode, ViewScanNode,
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -26,15 +25,15 @@ use crate::plan::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_aggregate(
+	pub(crate) fn compile_aggregate<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		aggregate: logical::AggregateNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		let mut vars = Vec::new();
 		for expr in aggregate.by.iter().chain(aggregate.map.iter()) {
@@ -48,19 +47,19 @@ impl<'bump> Compiler<'bump> {
 			by: aggregate.by,
 			map: aggregate.map,
 			with: aggregate.with,
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assert(
+	pub(crate) fn compile_assert<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		assert_node: logical::AssertNode,
-		input: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = input.map(|i| self.compile_tree(rx, BumpBox::into_inner(i))).transpose()?;
-		let input = input.map(|p| self.bump_box(p));
+		input: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
+		let input = input.map(|p| Box::new(p));
 
 		if let Some(ref boxed_input) = input {
 			let vars = extract_variable_names(&assert_node.condition);
@@ -79,10 +78,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assert_block(
+	pub(crate) fn compile_assert_block<'bump>(
 		&mut self,
 		node: logical::AssertBlockNode,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::AssertBlock(AssertBlockNode {
 			rql: node.rql,
 			expect_error: node.expect_error,
@@ -91,13 +90,13 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_filter(
+	pub(crate) fn compile_filter<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		filter: logical::FilterNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&filter.condition);
 		if let Some(pushed) = try_remote_push_down_with_vars(&input, || Some(filter.rql.clone()), vars) {
@@ -131,12 +130,12 @@ impl<'bump> Compiler<'bump> {
 				if let Some(predicate) = row_key_predicate {
 					let fallback = PhysicalPlan::Filter(FilterNode {
 						conditions: vec![filter.condition],
-						input: self.bump_box(input),
+						input: Box::new(input),
 					});
 					return Ok(PhysicalPlan::RowParameterLookup(RowParameterLookupNode {
 						source,
 						predicate,
-						fallback: self.bump_box(fallback),
+						fallback: Box::new(fallback),
 					}));
 				}
 
@@ -192,11 +191,11 @@ impl<'bump> Compiler<'bump> {
 					starts,
 					ends,
 					partition_keys: Some(partition_keys),
-					scan: self.bump_box(input),
+					scan: Box::new(input),
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(deferred),
+					input: Box::new(deferred),
 				}));
 			}
 
@@ -250,7 +249,7 @@ impl<'bump> Compiler<'bump> {
 						starts,
 						ends,
 						partition_keys: None,
-						scan: self.bump_box(rewritten),
+						scan: Box::new(rewritten),
 					})
 				} else {
 					rewritten
@@ -264,7 +263,7 @@ impl<'bump> Compiler<'bump> {
 				} else {
 					return Ok(PhysicalPlan::Filter(FilterNode {
 						conditions: remaining,
-						input: self.bump_box(rewritten),
+						input: Box::new(rewritten),
 					}));
 				}
 			}
@@ -282,7 +281,7 @@ impl<'bump> Compiler<'bump> {
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 			if !def.partition_by.is_empty()
@@ -291,11 +290,11 @@ impl<'bump> Compiler<'bump> {
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,
-					scan: self.bump_box(input),
+					scan: Box::new(input),
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 		}
@@ -312,7 +311,7 @@ impl<'bump> Compiler<'bump> {
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 			if !def.partition_by.is_empty()
@@ -321,11 +320,11 @@ impl<'bump> Compiler<'bump> {
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,
-					scan: self.bump_box(input),
+					scan: Box::new(input),
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 		}
@@ -342,7 +341,7 @@ impl<'bump> Compiler<'bump> {
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 			if !def.partition_by().is_empty()
@@ -351,29 +350,29 @@ impl<'bump> Compiler<'bump> {
 			{
 				let pruned = PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 					keys,
-					scan: self.bump_box(input),
+					scan: Box::new(input),
 				});
 				return Ok(PhysicalPlan::Filter(FilterNode {
 					conditions: vec![filter.condition],
-					input: self.bump_box(pruned),
+					input: Box::new(pruned),
 				}));
 			}
 		}
 
 		return Ok(PhysicalPlan::Filter(FilterNode {
 			conditions: vec![filter.condition],
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_gate(
+	pub(crate) fn compile_gate<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		gate: logical::GateNode,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
+		input: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&gate.condition);
 		if let Some(pushed) = try_remote_push_down_with_vars(&input, || Some(gate.rql.clone()), vars) {
@@ -382,15 +381,15 @@ impl<'bump> Compiler<'bump> {
 
 		return Ok(PhysicalPlan::Gate(GateNode {
 			conditions: vec![gate.condition],
-			input: self.bump_box(input),
+			input: Box::new(input),
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_generator(
+	pub(crate) fn compile_generator<'bump>(
 		&mut self,
-		generator: logical::GeneratorNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		generator: logical::GeneratorNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::Generator(GeneratorNode {
 			name: generator.name.to_owned(),
 			expressions: generator.expressions,
@@ -398,7 +397,7 @@ impl<'bump> Compiler<'bump> {
 	}
 }
 
-fn bound_series_scan<'bump>(input: PhysicalPlan<'bump>, condition: &Expression) -> PhysicalPlan<'bump> {
+fn bound_series_scan<'bump>(input: PhysicalPlan, condition: &Expression) -> PhysicalPlan {
 	match input {
 		PhysicalPlan::SeriesScan(mut scan) => {
 			let bounds = extract_column_bounds(condition, &scan.source.def().columns);

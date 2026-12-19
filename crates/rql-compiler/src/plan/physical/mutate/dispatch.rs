@@ -12,12 +12,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_dispatch(
+impl Compiler {
+	pub(crate) fn compile_dispatch<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		dispatch: logical::DispatchNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = dispatch.on_event.namespace.iter().map(|n| n.text()).collect();
 		let ns_name: String = if ns_segments.is_empty() {
 			"default".to_string()

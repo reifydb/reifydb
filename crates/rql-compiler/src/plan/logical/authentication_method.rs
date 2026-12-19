@@ -26,20 +26,20 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_authentication_method(
+impl Compiler {
+	pub(crate) fn compile_create_authentication_method<'bump>(
 		&self,
 		ast: AstCreateAuthenticationMethod<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		Ok(LogicalPlan::CreateAuthenticationMethod(CreateAuthenticationMethodNode {
-			name: ast.name,
+			name: ast.name.to_owned(),
 			ttl: compile_method_ttl(&ast.ttl)?,
 			promote_guest: ast.promote_guest.as_ref().is_some_and(is_true),
 			properties: compile_method_properties(&ast.settings),
 		}))
 	}
 
-	pub(crate) fn compile_alter_authentication_method(
+	pub(crate) fn compile_alter_authentication_method<'bump>(
 		&self,
 		ast: AstAlterAuthenticationMethod<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
@@ -49,19 +49,19 @@ impl<'bump> Compiler<'bump> {
 		};
 
 		Ok(LogicalPlan::AlterAuthenticationMethod(AlterAuthenticationMethodNode {
-			name: ast.name,
+			name: ast.name.to_owned(),
 			ttl,
 			promote_guest: ast.promote_guest.as_ref().map(is_true),
 			properties: compile_method_properties(&ast.settings),
 		}))
 	}
 
-	pub(crate) fn compile_drop_authentication_method(
+	pub(crate) fn compile_drop_authentication_method<'bump>(
 		&self,
 		ast: AstDropAuthenticationMethod<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		Ok(LogicalPlan::DropAuthenticationMethod(DropAuthenticationMethodNode {
-			name: ast.name,
+			name: ast.name.to_owned(),
 			if_exists: ast.if_exists,
 		}))
 	}

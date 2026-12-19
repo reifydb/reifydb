@@ -38,8 +38,8 @@ pub(crate) struct ColumnSettings {
 	pub auto_increment: bool,
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn column_settings(
+impl Compiler {
+	pub(crate) fn column_settings<'bump>(
 		&self,
 		tx: &mut Transaction<'_>,
 		column: &AstColumnToCreate<'bump>,
@@ -75,7 +75,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(settings)
 	}
 
-	fn find_column_dictionary(
+	fn find_column_dictionary<'bump>(
 		&self,
 		tx: &mut Transaction<'_>,
 		identifier: &MaybeQualifiedDictionaryIdentifier<'bump>,

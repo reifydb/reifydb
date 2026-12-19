@@ -26,9 +26,6 @@ pub mod create;
 pub mod drop;
 pub mod mutate;
 
-use std::marker;
-
-use bumpalo::Bump;
 use reifydb_catalog::catalog::{Catalog, table::TableColumnToCreate, view::ViewColumnToCreate};
 use reifydb_core::{
 	common::JoinType,
@@ -54,7 +51,6 @@ use reifydb_rql_plan::{
 		},
 	},
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 use tracing::instrument;
@@ -62,11 +58,11 @@ use tracing::instrument;
 use crate::plan::logical::LogicalPlan;
 
 #[derive(Debug)]
-pub enum PhysicalPlan<'bump> {
-	CreateDeferredView(CreateDeferredViewNode<'bump>),
-	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
-	CreateDurableSubscription(create::durable_subscription::CreateDurableSubscriptionNode<'bump>),
-	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
+pub enum PhysicalPlan {
+	CreateDeferredView(CreateDeferredViewNode),
+	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode),
+	CreateDurableSubscription(create::durable_subscription::CreateDurableSubscriptionNode),
+	CreateTransactionalView(CreateTransactionalViewNode),
 	CreateNamespace(CreateNamespaceNode),
 	CreateRemoteNamespace(nodes::create::CreateRemoteNamespaceNode),
 	CreateTable(CreateTableNode),
@@ -110,69 +106,69 @@ pub enum PhysicalPlan<'bump> {
 	DropRelationship(nodes::drop::DropRelationshipNode),
 
 	AlterSequence(AlterSequenceNode),
-	AlterTable(AlterTableNode<'bump>),
+	AlterTable(AlterTableNode),
 	AlterRemoteNamespace(nodes::create::AlterRemoteNamespaceNode),
 	AlterIdentity(nodes::security::AlterIdentityNode),
 
-	Delete(DeleteTableNode<'bump>),
-	DeleteRingBuffer(DeleteRingBufferNode<'bump>),
-	DeleteSeries(DeleteSeriesNode<'bump>),
-	InsertTable(InsertTableNode<'bump>),
-	InsertRingBuffer(InsertRingBufferNode<'bump>),
-	InsertQueue(InsertQueueNode<'bump>),
-	InsertDictionary(InsertDictionaryNode<'bump>),
-	InsertSeries(InsertSeriesNode<'bump>),
-	Update(UpdateTableNode<'bump>),
-	UpdateRingBuffer(UpdateRingBufferNode<'bump>),
-	UpdateSeries(UpdateSeriesNode<'bump>),
+	Delete(DeleteTableNode),
+	DeleteRingBuffer(DeleteRingBufferNode),
+	DeleteSeries(DeleteSeriesNode),
+	InsertTable(InsertTableNode),
+	InsertRingBuffer(InsertRingBufferNode),
+	InsertQueue(InsertQueueNode),
+	InsertDictionary(InsertDictionaryNode),
+	InsertSeries(InsertSeriesNode),
+	Update(UpdateTableNode),
+	UpdateRingBuffer(UpdateRingBufferNode),
+	UpdateSeries(UpdateSeriesNode),
 
-	Declare(DeclareNode<'bump>),
-	Assign(AssignNode<'bump>),
-	Append(AppendPhysicalNode<'bump>),
+	Declare(DeclareNode),
+	Assign(AssignNode),
+	Append(AppendPhysicalNode),
 
 	Variable(VariableNode),
 	ReturningScan(nodes::ReturningScanNode),
-	Returning(ReturningNode<'bump>),
+	Returning(ReturningNode),
 	Environment(EnvironmentNode),
 	Scalar(nodes::ScalarNode),
 
-	Conditional(ConditionalNode<'bump>),
-	Loop(LoopNode<'bump>),
-	While(WhileNode<'bump>),
-	For(ForNode<'bump>),
+	Conditional(ConditionalNode),
+	Loop(LoopNode),
+	While(WhileNode),
+	For(ForNode),
 	Break,
 	Continue,
 
-	DefineFunction(DefineFunctionNode<'bump>),
-	Return(ReturnNode<'bump>),
+	DefineFunction(DefineFunctionNode),
+	Return(ReturnNode),
 	CallFunction(CallFunctionNode),
 
-	DefineClosure(DefineClosureNode<'bump>),
+	DefineClosure(DefineClosureNode),
 
-	Aggregate(AggregateNode<'bump>),
-	Assert(AssertNode<'bump>),
+	Aggregate(AggregateNode),
+	Assert(AssertNode),
 	AssertBlock(AssertBlockNode),
-	Distinct(DistinctNode<'bump>),
-	Changes(ChangesNode<'bump>),
-	Filter(FilterNode<'bump>),
-	Gate(GateNode<'bump>),
+	Distinct(DistinctNode),
+	Changes(ChangesNode),
+	Filter(FilterNode),
+	Gate(GateNode),
 	IndexScan(IndexScanNode),
 	RowPointLookup(RowPointLookupNode),
 	RowListLookup(RowListLookupNode),
 	RowRangeScan(RowRangeScanNode),
-	RowParameterLookup(RowParameterLookupNode<'bump>),
-	PartitionParameterScan(PartitionParameterScanNode<'bump>),
-	SeriesParameterScan(SeriesParameterScanNode<'bump>),
-	JoinInner(JoinInnerNode<'bump>),
-	JoinLeft(JoinLeftNode<'bump>),
-	JoinNatural(JoinNaturalNode<'bump>),
-	Lookup(LookupNode<'bump>),
-	Take(TakeNode<'bump>),
-	Sort(SortNode<'bump>),
-	Map(MapNode<'bump>),
-	Extend(ExtendNode<'bump>),
-	Patch(PatchNode<'bump>),
-	Apply(ApplyNode<'bump>),
+	RowParameterLookup(RowParameterLookupNode),
+	PartitionParameterScan(PartitionParameterScanNode),
+	SeriesParameterScan(SeriesParameterScanNode),
+	JoinInner(JoinInnerNode),
+	JoinLeft(JoinLeftNode),
+	JoinNatural(JoinNaturalNode),
+	Lookup(LookupNode),
+	Take(TakeNode),
+	Sort(SortNode),
+	Map(MapNode),
+	Extend(ExtendNode),
+	Patch(PatchNode),
+	Apply(ApplyNode),
 	InlineData(InlineDataNode),
 	RemoteScan(nodes::RemoteScanNode),
 	TableScan(TableScanNode),
@@ -183,7 +179,7 @@ pub enum PhysicalPlan<'bump> {
 	SeriesScan(SeriesScanNode),
 	QueueScan(QueueScanNode),
 	Generator(GeneratorNode),
-	Window(WindowNode<'bump>),
+	Window(WindowNode),
 
 	CreateIdentity(nodes::security::CreateIdentityNode),
 	CreateIdentityAttribute(nodes::security::CreateIdentityAttributeNode),
@@ -204,12 +200,12 @@ pub enum PhysicalPlan<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDeferredViewNode<'bump> {
+pub struct CreateDeferredViewNode {
 	pub namespace: Namespace,
 	pub view: Fragment,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub as_clause: Box<PhysicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
@@ -217,32 +213,31 @@ pub struct CreateDeferredViewNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDeferredWindowedViewGroupNode<'bump> {
+pub struct CreateDeferredWindowedViewGroupNode {
 	pub namespace: Namespace,
 	pub group: Fragment,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub storage_kind: CompiledViewStorageKind,
-	pub members: Vec<create::windowed_view_group::WindowedViewGroupMember<'bump>>,
+	pub members: Vec<create::windowed_view_group::WindowedViewGroupMember>,
 }
 
 #[derive(Debug)]
-pub struct CreateTransactionalViewNode<'bump> {
+pub struct CreateTransactionalViewNode {
 	pub namespace: Namespace,
 	pub view: Fragment,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub as_clause: Box<PhysicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 }
 
 #[derive(Debug)]
-pub struct AlterTableNode<'bump> {
+pub struct AlterTableNode {
 	pub namespace: ResolvedNamespace,
 	pub table: Fragment,
 	pub action: AlterTableAction,
-	pub _phantom: marker::PhantomData<&'bump ()>,
 }
 
 #[derive(Debug)]
@@ -264,49 +259,49 @@ pub enum AlterTableAction {
 }
 
 #[derive(Debug)]
-pub enum AppendPhysicalNode<'bump> {
+pub enum AppendPhysicalNode {
 	IntoVariable {
 		target: Fragment,
-		source: AppendPhysicalSource<'bump>,
+		source: AppendPhysicalSource,
 	},
 	Query {
 		fragment: Fragment,
-		left: BumpBox<'bump, PhysicalPlan<'bump>>,
-		right: BumpBox<'bump, PhysicalPlan<'bump>>,
+		left: Box<PhysicalPlan>,
+		right: Box<PhysicalPlan>,
 	},
 }
 
 #[derive(Debug)]
-pub enum AppendPhysicalSource<'bump> {
-	Statement(Vec<PhysicalPlan<'bump>>),
+pub enum AppendPhysicalSource {
+	Statement(Vec<PhysicalPlan>),
 	Inline(InlineDataNode),
 }
 
 #[derive(Debug)]
-pub struct AggregateNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct AggregateNode {
+	pub input: Box<PhysicalPlan>,
 	pub by: Vec<Expression>,
 	pub map: Vec<Expression>,
 	pub with: AggregateWith,
 }
 
 #[derive(Debug)]
-pub struct ChangesNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct ChangesNode {
+	pub input: Box<PhysicalPlan>,
 	pub with: ChangesWith,
 	pub fragment: Fragment,
 }
 
 #[derive(Debug)]
-pub struct DistinctNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct DistinctNode {
+	pub input: Box<PhysicalPlan>,
 	pub columns: Vec<ResolvedColumn>,
 	pub with: DistinctWith,
 }
 
 #[derive(Debug)]
-pub struct AssertNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct AssertNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub conditions: Vec<Expression>,
 	pub message: Option<String>,
 }
@@ -319,66 +314,66 @@ pub struct AssertBlockNode {
 }
 
 #[derive(Debug)]
-pub struct FilterNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct FilterNode {
+	pub input: Box<PhysicalPlan>,
 	pub conditions: Vec<Expression>,
 }
 
 #[derive(Debug)]
-pub struct SeriesParameterScanNode<'bump> {
+pub struct SeriesParameterScanNode {
 	pub starts: Vec<SeriesBound>,
 	pub ends: Vec<SeriesBound>,
 	pub partition_keys: Option<Vec<PartitionKey>>,
-	pub scan: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub scan: Box<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct PartitionParameterScanNode<'bump> {
+pub struct PartitionParameterScanNode {
 	pub keys: Vec<PartitionKey>,
-	pub scan: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub scan: Box<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct RowParameterLookupNode<'bump> {
+pub struct RowParameterLookupNode {
 	pub source: ResolvedObject,
 	pub predicate: RowKeyPredicate,
-	pub fallback: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub fallback: Box<PhysicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct GateNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct GateNode {
+	pub input: Box<PhysicalPlan>,
 	pub conditions: Vec<Expression>,
 }
 
 #[derive(Debug)]
-pub struct JoinInnerNode<'bump> {
-	pub left: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub right: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct JoinInnerNode {
+	pub left: Box<PhysicalPlan>,
+	pub right: Box<PhysicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
 }
 
 #[derive(Debug)]
-pub struct ReturningNode<'bump> {
-	pub post: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub pre: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct ReturningNode {
+	pub post: Box<PhysicalPlan>,
+	pub pre: Option<Box<PhysicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct JoinLeftNode<'bump> {
-	pub left: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub right: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct JoinLeftNode {
+	pub left: Box<PhysicalPlan>,
+	pub right: Box<PhysicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
 }
 
 #[derive(Debug)]
-pub struct JoinNaturalNode<'bump> {
-	pub left: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub right: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct JoinNaturalNode {
+	pub left: Box<PhysicalPlan>,
+	pub right: Box<PhysicalPlan>,
 	pub join_type: JoinType,
 	pub fragment: Fragment,
 	pub alias: Option<Fragment>,
@@ -386,9 +381,9 @@ pub struct JoinNaturalNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct LookupNode<'bump> {
-	pub left: BumpBox<'bump, PhysicalPlan<'bump>>,
-	pub right: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct LookupNode {
+	pub left: Box<PhysicalPlan>,
+	pub right: Box<PhysicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Fragment,
 	pub join_type: JoinType,
@@ -396,85 +391,79 @@ pub struct LookupNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct TakeNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct TakeNode {
+	pub input: Box<PhysicalPlan>,
 	pub take: nodes::TakeLimit,
 }
 
 #[derive(Debug)]
-pub struct SortNode<'bump> {
-	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
+pub struct SortNode {
+	pub input: Box<PhysicalPlan>,
 	pub by: Vec<SortKey>,
 }
 
 #[derive(Debug)]
-pub struct MapNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct MapNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub map: Vec<Expression>,
 	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug)]
-pub struct ExtendNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct ExtendNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub extend: Vec<Expression>,
 }
 
 #[derive(Debug)]
-pub struct PatchNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct PatchNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub assignments: Vec<Expression>,
 	pub forward: Vec<SystemColumn>,
 }
 
 #[derive(Debug)]
-pub struct ApplyNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct ApplyNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub operator: Fragment,
 	pub params: Vec<Expression>,
 	pub with: ApplyWith,
 }
 
 #[derive(Debug)]
-pub struct WindowNode<'bump> {
-	pub input: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
+pub struct WindowNode {
+	pub input: Option<Box<PhysicalPlan>>,
 	pub group_by: Vec<Expression>,
 	pub aggregations: Vec<Expression>,
 	pub with: WindowWith,
 	pub fragment: Fragment,
 }
 
-pub(crate) struct Compiler<'bump> {
+pub(crate) struct Compiler {
 	pub catalog: Catalog,
-	pub bump: &'bump Bump,
 }
 
-#[instrument(name = "rql::compile::physical", level = "debug", skip(bump, catalog, rx, logical))]
-pub fn compile_physical<'b>(
-	bump: &'b Bump,
+#[instrument(name = "rql::compile::physical", level = "debug", skip(catalog, rx, logical))]
+pub fn compile_physical<'a>(
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
-	logical: impl IntoIterator<Item = LogicalPlan<'b>>,
-) -> Result<Option<PhysicalPlan<'b>>, ValueError> {
+	logical: impl IntoIterator<Item = LogicalPlan<'a>>,
+) -> Result<Option<PhysicalPlan>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
-		bump,
 	}
 	.compile(rx, logical)
 }
 
-fn try_remote_push_down<'a>(
-	input: &PhysicalPlan<'a>,
-	rql_suffix: impl FnOnce() -> Option<String>,
-) -> Option<PhysicalPlan<'a>> {
+fn try_remote_push_down<'a>(input: &PhysicalPlan, rql_suffix: impl FnOnce() -> Option<String>) -> Option<PhysicalPlan> {
 	try_remote_push_down_with_vars(input, rql_suffix, Vec::new())
 }
 
 fn try_remote_push_down_with_vars<'a>(
-	input: &PhysicalPlan<'a>,
+	input: &PhysicalPlan,
 	rql_suffix: impl FnOnce() -> Option<String>,
 	variables: Vec<String>,
-) -> Option<PhysicalPlan<'a>> {
+) -> Option<PhysicalPlan> {
 	if let PhysicalPlan::RemoteScan(remote) = input
 		&& let Some(suffix) = rql_suffix()
 	{

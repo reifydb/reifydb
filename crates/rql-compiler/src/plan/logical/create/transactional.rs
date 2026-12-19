@@ -2,12 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_rql_syntax::{
-	ast::ast::{
-		create_object::AstPartitionColumn,
-		create_view::{AstCreateTransactionalView, AstViewStorageKind},
-	},
-	bump::BumpVec,
+use reifydb_rql_syntax::ast::ast::{
+	create_object::AstPartitionColumn,
+	create_view::{AstCreateTransactionalView, AstViewStorageKind},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -17,8 +14,8 @@ use crate::plan::logical::{
 	create::{node::CreateTransactionalViewNode, reject_unsupported_partition_columns, reject_value_mode_on_queue},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_transactional_view(
+impl Compiler {
+	pub(crate) fn compile_transactional_view<'bump>(
 		&self,
 		ast: AstCreateTransactionalView<'bump>,
 		tx: &mut Transaction<'_>,
@@ -68,7 +65,7 @@ impl<'bump> Compiler<'bump> {
 		let with = if let Some(as_statement) = ast.as_clause {
 			self.compile(as_statement, tx)?
 		} else {
-			BumpVec::new_in(self.bump)
+			Vec::new()
 		};
 
 		let (ttl, persistent) = match ast.settings {

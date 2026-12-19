@@ -10,8 +10,8 @@ use crate::{
 	plan::logical::{Compiler, DispatchNode, LogicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_dispatch(
+impl Compiler {
+	pub(crate) fn compile_dispatch<'bump>(
 		&self,
 		ast: AstDispatch<'bump>,
 		_tx: &mut Transaction<'_>,
@@ -19,12 +19,12 @@ impl<'bump> Compiler<'bump> {
 		let mut fields = Vec::with_capacity(ast.fields.len());
 		for (name, expr_box) in ast.fields {
 			let expr = ExpressionCompiler::compile(BumpBox::into_inner(expr_box))?;
-			fields.push((name, expr));
+			fields.push((name.to_owned(), expr));
 		}
 
 		Ok(LogicalPlan::Dispatch(DispatchNode {
 			on_event: ast.on_event,
-			variant: ast.variant,
+			variant: ast.variant.to_owned(),
 			fields,
 		}))
 	}

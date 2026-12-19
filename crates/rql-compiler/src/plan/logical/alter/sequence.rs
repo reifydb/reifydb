@@ -15,13 +15,15 @@ use crate::{
 	plan::logical::{AlterSequenceNode, Compiler, LogicalPlan, resolver},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_alter_sequence(
+impl Compiler {
+	pub(crate) fn compile_alter_sequence<'bump>(
 		&self,
 		ast: AstAlterSequence<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let namespace = if ast.sequence.namespace.is_empty() {
-			vec![BumpFragment::internal(self.bump, resolver::NAMESPACE_DEFAULT)]
+			vec![BumpFragment::Internal {
+				text: resolver::NAMESPACE_DEFAULT,
+			}]
 		} else {
 			ast.sequence.namespace.clone()
 		};

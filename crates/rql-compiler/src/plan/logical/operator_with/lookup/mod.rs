@@ -13,8 +13,10 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_lookup_with(with: Option<&AstOperatorWith<'bump>>) -> Result<LookupWith, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_lookup_with<'bump>(
+		with: Option<&AstOperatorWith<'bump>>,
+	) -> Result<LookupWith, ValueError> {
 		let mut lookup = LookupWith::default();
 		let mut exact = None;
 		let mut forget_key = None;

@@ -16,11 +16,11 @@ use crate::plan::logical::{
 	security::{DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode, DropRoleNode},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_drop(&self, ast: AstDrop<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+impl Compiler {
+	pub(crate) fn compile_drop<'bump>(&self, ast: AstDrop<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		match ast {
 			AstDrop::Namespace(node) => Ok(LogicalPlan::DropNamespace(DropNamespaceNode {
-				segments: node.namespace.segments,
+				segments: node.namespace.segments.into_iter().map(|f| f.to_owned()).collect(),
 				if_exists: node.if_exists,
 				cascade: node.cascade,
 			})),
@@ -60,29 +60,29 @@ impl<'bump> Compiler<'bump> {
 				cascade: node.cascade,
 			})),
 			AstDrop::Identity(node) => Ok(LogicalPlan::DropIdentity(DropIdentityNode {
-				name: node.name,
+				name: node.name.to_owned(),
 				kind: node.kind,
 				if_exists: node.if_exists,
 			})),
 			AstDrop::IdentityAttribute(node) => {
 				Ok(LogicalPlan::DropIdentityAttribute(DropIdentityAttributeNode {
-					name: node.name,
+					name: node.name.to_owned(),
 					if_exists: node.if_exists,
 				}))
 			}
 			AstDrop::Role(node) => Ok(LogicalPlan::DropRole(DropRoleNode {
-				name: node.name,
+				name: node.name.to_owned(),
 				if_exists: node.if_exists,
 			})),
 			AstDrop::Authentication(node) => Ok(LogicalPlan::DropAuthentication(DropAuthenticationNode {
-				user: node.user,
+				user: node.user.to_owned(),
 				if_exists: node.if_exists,
-				method: node.method,
+				method: node.method.to_owned(),
 			})),
 			AstDrop::AuthenticationMethod(node) => self.compile_drop_authentication_method(node),
 			AstDrop::Policy(node) => Ok(LogicalPlan::DropPolicy(DropPolicyNode {
 				target_type: node.target_type,
-				name: node.name,
+				name: node.name.to_owned(),
 				if_exists: node.if_exists,
 			})),
 			AstDrop::Source(node) => Ok(LogicalPlan::DropSource(DropSourceNode {
@@ -124,7 +124,7 @@ impl<'bump> Compiler<'bump> {
 				if_exists: node.if_exists,
 			})),
 			AstDrop::Relationship(node) => Ok(LogicalPlan::DropRelationship(DropRelationshipNode {
-				name: node.name,
+				name: node.name.to_owned(),
 				source: node.source,
 				if_exists: node.if_exists,
 			})),

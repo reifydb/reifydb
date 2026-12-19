@@ -12,12 +12,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_column_property(
+impl Compiler {
+	pub(crate) fn compile_create_column_property<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::CreateColumnPropertyNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let (ns_segments, table_fragment) = match &create.column.object {
 			MaybeQualifiedColumnObject::Qualified {
 				namespace,

@@ -7,7 +7,6 @@ pub mod insert;
 pub(crate) mod node;
 pub mod update;
 
-use bumpalo::collections::Vec as BumpVec;
 use reifydb_core::{interface::resolved::object::ResolvedObject, internal_err};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::ImageHalf;
@@ -39,13 +38,13 @@ pub(crate) fn compile_returning_clause<'bump>(
 	Ok(Some(exprs))
 }
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_returning_pipeline(
+impl Compiler {
+	pub(crate) fn compile_returning_pipeline<'bump>(
 		&self,
 		returning: Option<Vec<Expression>>,
 		target: &UnresolvedObjectIdentifier<'bump>,
 		tx: &mut Transaction<'_>,
-	) -> Result<Option<BumpVec<'bump, LogicalPlan<'bump>>>, ValueError> {
+	) -> Result<Option<Vec<LogicalPlan<'bump>>>, ValueError> {
 		let Some(expressions) = returning else {
 			return Ok(None);
 		};
@@ -62,7 +61,7 @@ impl<'bump> Compiler<'bump> {
 			)
 		});
 		let pre = names_pre.then(|| self.returning_half(&source, ImageHalf::Pre));
-		let mut steps = BumpVec::with_capacity_in(2, self.bump);
+		let mut steps = Vec::with_capacity(2);
 		steps.push(LogicalPlan::Returning(ReturningNode {
 			post: self.returning_half(&source, ImageHalf::Post),
 			pre,
@@ -74,8 +73,8 @@ impl<'bump> Compiler<'bump> {
 		Ok(Some(steps))
 	}
 
-	fn returning_half(&self, source: &ResolvedObject, half: ImageHalf) -> BumpVec<'bump, LogicalPlan<'bump>> {
-		let mut steps = BumpVec::with_capacity_in(1, self.bump);
+	fn returning_half<'bump>(&self, source: &ResolvedObject, half: ImageHalf) -> Vec<LogicalPlan<'bump>> {
+		let mut steps = Vec::with_capacity(1);
 		steps.push(LogicalPlan::ReturningScan(ReturningScanNode {
 			source: source.clone(),
 			half,

@@ -14,8 +14,8 @@ use crate::plan::logical::{
 	security::{AlterIdentityNode, AlterPolicyNode},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_alter(
+impl Compiler {
+	pub(crate) fn compile_alter<'bump>(
 		&self,
 		ast: AstAlter<'bump>,
 		tx: &mut Transaction<'_>,
@@ -24,14 +24,14 @@ impl<'bump> Compiler<'bump> {
 			AstAlter::Sequence(node) => self.compile_alter_sequence(node),
 			AstAlter::Policy(node) => Ok(LogicalPlan::AlterPolicy(AlterPolicyNode {
 				target_type: node.target_type,
-				name: node.name,
+				name: node.name.to_owned(),
 				action: node.action,
 			})),
 			AstAlter::AuthenticationMethod(node) => self.compile_alter_authentication_method(node),
 			AstAlter::Table(node) => self.compile_alter_table(node, tx),
 			AstAlter::RemoteNamespace(node) => self.compile_alter_remote_namespace(node),
 			AstAlter::Identity(node) => Ok(LogicalPlan::AlterIdentity(AlterIdentityNode {
-				name: node.name,
+				name: node.name.to_owned(),
 				entries: node.entries,
 			})),
 		}

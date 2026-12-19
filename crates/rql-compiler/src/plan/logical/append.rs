@@ -25,8 +25,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_append(
+impl Compiler {
+	pub(crate) fn compile_append<'bump>(
 		&self,
 		ast: AstAppend<'bump>,
 		tx: &mut Transaction<'_>,
@@ -51,7 +51,7 @@ impl<'bump> Compiler<'bump> {
 				};
 
 				Ok(LogicalPlan::Append(AppendNode::IntoVariable {
-					target,
+					target: target.to_owned(),
 					source,
 				}))
 			}
@@ -59,7 +59,7 @@ impl<'bump> Compiler<'bump> {
 				token,
 				with,
 			} => {
-				let fragment = token.fragment;
+				let fragment = token.fragment.to_owned();
 				let with = self.compile(with.statement, tx)?;
 				Ok(LogicalPlan::Append(AppendNode::Query {
 					fragment,

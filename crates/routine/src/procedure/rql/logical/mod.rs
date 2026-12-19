@@ -65,7 +65,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlLogical {
 
 		let mut walker = LogicalWalker::default();
 		for statement in statements {
-			let plans = compile_logical(&bump, ctx.catalog, ctx.tx, statement)?;
+			let plans = compile_logical(ctx.catalog, ctx.tx, statement)?;
 			for plan in plans.iter() {
 				walker.walk(plan, 0, None);
 			}

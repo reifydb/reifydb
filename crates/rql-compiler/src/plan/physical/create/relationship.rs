@@ -10,10 +10,7 @@ use reifydb_core::interface::catalog::{
 	relationship::RelationshipCardinality,
 };
 use reifydb_rql_plan::nodes::create::{CreateRelationshipNode, RelationshipJunction};
-use reifydb_rql_syntax::{
-	ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier},
-	bump::BumpFragment,
-};
+use reifydb_rql_syntax::ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -22,12 +19,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_relationship(
+impl Compiler {
+	pub(crate) fn compile_create_relationship<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateRelationshipNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = resolve_relationship_namespace(self, rx, &create.source)?;
 		let (source_table, source_column) =
 			resolve_table_column(self, rx, namespace, &create.source, &create.source_column)?;
@@ -79,7 +76,7 @@ impl<'bump> Compiler<'bump> {
 }
 
 fn resolve_relationship_namespace<'bump>(
-	compiler: &Compiler<'bump>,
+	compiler: &Compiler,
 	rx: &mut Transaction<'_>,
 	source: &MaybeQualifiedTableIdentifier<'_>,
 ) -> Result<NamespaceId, ValueError> {
@@ -109,11 +106,11 @@ fn resolve_relationship_namespace<'bump>(
 }
 
 fn resolve_table_column<'bump>(
-	compiler: &Compiler<'bump>,
+	compiler: &Compiler,
 	rx: &mut Transaction<'_>,
 	namespace_default: NamespaceId,
 	table: &MaybeQualifiedTableIdentifier<'_>,
-	column: &BumpFragment<'_>,
+	column: &Fragment,
 ) -> Result<(TableId, ColumnId), ValueError> {
 	let namespace = if table.namespace.is_empty() {
 		namespace_default

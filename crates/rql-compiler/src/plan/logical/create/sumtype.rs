@@ -6,8 +6,8 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateSumTypeNode};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_sumtype(
+impl Compiler {
+	pub(crate) fn compile_create_sumtype<'bump>(
 		&self,
 		ast: AstCreateSumType<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {

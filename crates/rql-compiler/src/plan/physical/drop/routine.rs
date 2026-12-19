@@ -13,12 +13,12 @@ use crate::plan::{
 	physical::{Compiler, PhysicalPlan},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_drop_procedure(
+impl Compiler {
+	pub(crate) fn compile_drop_procedure<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropProcedureNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.procedure.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -60,11 +60,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_handler(
+	pub(crate) fn compile_drop_handler<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropHandlerNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.handler.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");
@@ -114,11 +114,11 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_drop_test(
+	pub(crate) fn compile_drop_test<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		drop: logical::drop::node::DropTestNode<'_>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.test.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
 			let ns_name = ns_segments.join("::");

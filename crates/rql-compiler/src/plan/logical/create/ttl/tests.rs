@@ -14,7 +14,7 @@ fn compile_ttl_accepts_compound_duration() {
 	let shared_source: Arc<str> = Arc::from("2d2h");
 	let tokens = tokenize(&bump, &shared_source).unwrap();
 	let duration = tokens.into_iter().next().unwrap();
-	let ttl = Compiler::<'_>::compile_ttl(AstTtl {
+	let ttl = Compiler::compile_ttl(AstTtl {
 		duration,
 		anchor: None,
 	})
@@ -27,7 +27,7 @@ fn compile(literal: &str) -> Result<Ttl, ValueError> {
 	let shared_source: Arc<str> = Arc::from(literal);
 	let tokens = tokenize(&bump, &shared_source).unwrap();
 	let duration = tokens.into_iter().next().unwrap();
-	Compiler::<'_>::compile_ttl(AstTtl {
+	Compiler::compile_ttl(AstTtl {
 		duration,
 		anchor: None,
 	})

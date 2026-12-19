@@ -24,7 +24,7 @@ fn parse_window_config(source: &str) -> Result<ParsedConfig, ValueError> {
 fn a_rejected_key_points_at_that_key() {
 	let parsed = parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, lag: 30s }"#).unwrap();
 
-	let err = Compiler::<'static>::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap_err();
+	let err = Compiler::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap_err();
 	assert_eq!(err.fragment.text(), "30s", "the offending lag value is what the author must remove");
 }
 
@@ -32,7 +32,7 @@ fn a_rejected_key_points_at_that_key() {
 fn a_missing_measure_points_at_the_window() {
 	let parsed = parse_window_config(r#"window tumbling { count(*) } with { drop: 1s }"#).unwrap();
 
-	let err = Compiler::<'static>::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap_err();
+	let err = Compiler::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap_err();
 	assert_eq!(err.fragment.text(), "window", "the window token is the fallback span");
 }
 
@@ -44,7 +44,7 @@ fn a_slide_outside_a_sliding_window_is_rejected() {
 		(r#"window session { count(*) } with { gap: 5m, slide: 1m }"#, AstWindowKind::Session, "1m"),
 	] {
 		let parsed = parse_window_config(source).unwrap();
-		let err = Compiler::<'static>::build_window_kind(kind, &parsed)
+		let err = Compiler::build_window_kind(kind, &parsed)
 			.expect_err(&format!("a slide outside a sliding window must be refused: {source}"));
 		assert!(
 			err.message.contains("slide is only supported for sliding windows"),
@@ -62,7 +62,7 @@ fn a_gap_outside_a_session_window_is_rejected() {
 		(r#"window rolling { count(*) } with { duration: 5m, gap: 1m }"#, AstWindowKind::Rolling),
 	] {
 		let parsed = parse_window_config(source).unwrap();
-		let err = Compiler::<'static>::build_window_kind(kind, &parsed)
+		let err = Compiler::build_window_kind(kind, &parsed)
 			.expect_err(&format!("a gap outside a session window must be refused: {source}"));
 		assert!(
 			err.message.contains("gap is only supported for session windows"),
@@ -79,7 +79,7 @@ fn a_pane_outside_a_rolling_window_is_rejected() {
 			parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, lag: 1m }"#).unwrap();
 		parsed.pane = parsed.lag.take();
 
-		let err = Compiler::<'static>::build_window_kind(kind, &parsed)
+		let err = Compiler::build_window_kind(kind, &parsed)
 			.expect_err(&format!("a pane outside a rolling window must be refused: {kind:?}"));
 		assert!(
 			err.message.contains("pane is only supported for rolling windows"),
@@ -96,7 +96,7 @@ fn a_slide_at_least_as_large_as_the_window_is_rejected() {
 		r#"window sliding { count(*) } with { duration: 1m, slide: 1m }"#,
 	] {
 		let parsed = parse_window_config(source).unwrap();
-		let err = Compiler::<'static>::build_window_kind(AstWindowKind::Sliding, &parsed)
+		let err = Compiler::build_window_kind(AstWindowKind::Sliding, &parsed)
 			.expect_err(&format!("a non-overlapping slide must be rejected: {source}"));
 		assert_eq!(err.diagnostic().code, "WINDOW_003", "wrong diagnostic for: {source}");
 	}
@@ -107,7 +107,7 @@ fn a_zero_slide_is_rejected_before_it_can_divide_by_zero() {
 	for (source, code) in [(r#"window sliding { count(*) } with { duration: 5m, slide: 0s }"#, "AST_005")] {
 		let err = match parse_window_config(source) {
 			Err(err) => err,
-			Ok(parsed) => Compiler::<'static>::build_window_kind(AstWindowKind::Sliding, &parsed)
+			Ok(parsed) => Compiler::build_window_kind(AstWindowKind::Sliding, &parsed)
 				.expect_err(&format!("a zero slide divides by zero and must be refused: {source}")),
 		};
 		assert_eq!(err.diagnostic().code, code, "wrong diagnostic for: {source}");
@@ -119,9 +119,7 @@ fn a_zero_slide_is_not_reported_as_a_slide_that_is_too_large() {
 	for source in [r#"window sliding { count(*) } with { duration: 5m, slide: 0s }"#] {
 		let err = match parse_window_config(source) {
 			Err(err) => err,
-			Ok(parsed) => {
-				Compiler::<'static>::build_window_kind(AstWindowKind::Sliding, &parsed).unwrap_err()
-			}
+			Ok(parsed) => Compiler::build_window_kind(AstWindowKind::Sliding, &parsed).unwrap_err(),
 		};
 		assert_ne!(
 			err.diagnostic().code,
@@ -135,7 +133,7 @@ fn a_zero_slide_is_not_reported_as_a_slide_that_is_too_large() {
 fn a_rejected_slide_points_at_the_slide_value() {
 	let parsed = parse_window_config(r#"window sliding { count(*) } with { duration: 1m, slide: 5m }"#).unwrap();
 
-	let err = Compiler::<'static>::build_window_kind(AstWindowKind::Sliding, &parsed).unwrap_err();
+	let err = Compiler::build_window_kind(AstWindowKind::Sliding, &parsed).unwrap_err();
 	assert_eq!(err.fragment.text(), "5m", "the offending slide value is what the author must reduce");
 }
 
@@ -143,7 +141,7 @@ fn a_rejected_slide_points_at_the_slide_value() {
 fn an_overlapping_slide_is_still_accepted() {
 	let parsed = parse_window_config(r#"window sliding { count(*) } with { duration: 5m, slide: 1m }"#).unwrap();
 
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Sliding, &parsed)
+	let kind = Compiler::build_window_kind(AstWindowKind::Sliding, &parsed)
 		.expect("a slide smaller than the size is the overlapping case sliding exists for");
 	assert!(matches!(kind, WindowKind::Sliding { .. }));
 }
@@ -180,7 +178,7 @@ fn immutable_true_is_always_smaller_than_a_positive_drop() {
 		r#"window tumbling { count(*) } with { duration: 5m, drop: 20s, immutable: true }"#,
 	)
 	.unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_drop(&parsed)
+	Compiler::reject_immutable_not_smaller_than_drop(&parsed)
 		.expect("zero immutable is always smaller than a positive drop");
 }
 
@@ -188,7 +186,7 @@ fn immutable_true_is_always_smaller_than_a_positive_drop() {
 fn immutable_without_drop_is_accepted() {
 	let parsed =
 		parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, immutable: 15s }"#).unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_drop(&parsed)
+	Compiler::reject_immutable_not_smaller_than_drop(&parsed)
 		.expect("no declared drop means no drop bound to violate");
 }
 
@@ -196,8 +194,8 @@ fn immutable_without_drop_is_accepted() {
 fn immutable_below_window_duration_is_accepted() {
 	let parsed =
 		parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, immutable: 4m }"#).unwrap();
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_window(&parsed, &kind)
+	let kind = Compiler::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
+	Compiler::reject_immutable_not_smaller_than_window(&parsed, &kind)
 		.expect("an immutable short of the window duration can still fold something before it closes");
 }
 
@@ -205,8 +203,8 @@ fn immutable_below_window_duration_is_accepted() {
 fn immutable_at_window_duration_is_rejected() {
 	let parsed =
 		parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, immutable: 5m }"#).unwrap();
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
-	let err = Compiler::<'static>::reject_immutable_not_smaller_than_window(&parsed, &kind).unwrap_err();
+	let kind = Compiler::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
+	let err = Compiler::reject_immutable_not_smaller_than_window(&parsed, &kind).unwrap_err();
 	assert_eq!(err.fragment.text(), "5m", "the offending immutable value is what the author must lower");
 }
 
@@ -214,24 +212,24 @@ fn immutable_at_window_duration_is_rejected() {
 fn immutable_above_window_duration_is_rejected() {
 	let parsed =
 		parse_window_config(r#"window tumbling { count(*) } with { duration: 5m, immutable: 6m }"#).unwrap();
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_window(&parsed, &kind)
+	let kind = Compiler::build_window_kind(AstWindowKind::Tumbling, &parsed).unwrap();
+	Compiler::reject_immutable_not_smaller_than_window(&parsed, &kind)
 		.expect_err("an immutable wider than the window duration can never fire, so it must be rejected");
 }
 
 #[test]
 fn immutable_below_session_gap_is_accepted() {
 	let parsed = parse_window_config(r#"window session { count(*) } with { gap: 5m, immutable: 4m }"#).unwrap();
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Session, &parsed).unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_window(&parsed, &kind)
+	let kind = Compiler::build_window_kind(AstWindowKind::Session, &parsed).unwrap();
+	Compiler::reject_immutable_not_smaller_than_window(&parsed, &kind)
 		.expect("session windows must bound immutable against the gap, not a nonexistent duration");
 }
 
 #[test]
 fn immutable_at_session_gap_is_rejected() {
 	let parsed = parse_window_config(r#"window session { count(*) } with { gap: 5m, immutable: 5m }"#).unwrap();
-	let kind = Compiler::<'static>::build_window_kind(AstWindowKind::Session, &parsed).unwrap();
-	Compiler::<'static>::reject_immutable_not_smaller_than_window(&parsed, &kind)
+	let kind = Compiler::build_window_kind(AstWindowKind::Session, &parsed).unwrap();
+	Compiler::reject_immutable_not_smaller_than_window(&parsed, &kind)
 		.expect_err("an immutable at the session gap can never fire either");
 }
 
@@ -263,7 +261,7 @@ fn unknown_with_key_still_rejected() {
 
 fn build_rolling(source: &str) -> Result<WindowKind, ValueError> {
 	let parsed = parse_window_config(source)?;
-	Compiler::<'static>::build_window_kind(AstWindowKind::Rolling, &parsed)
+	Compiler::build_window_kind(AstWindowKind::Rolling, &parsed)
 }
 
 #[test]
@@ -354,7 +352,7 @@ fn an_on_action_outside_a_rolling_window_is_rejected() {
 		(r#"window session { count(*) } with { gap: 1m, on: { empty: zero } }"#, AstWindowKind::Session),
 	] {
 		let parsed = parse_window_config(source).unwrap_or_else(|err| panic!("{source} must parse: {err}"));
-		let err = Compiler::<'static>::build_window_kind(kind, &parsed)
+		let err = Compiler::build_window_kind(kind, &parsed)
 			.expect_err(&format!("on outside a rolling window must be refused: {source}"));
 		assert!(
 			err.message.contains("on is only supported for rolling windows"),

@@ -22,7 +22,7 @@ use std::{
 	},
 };
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
@@ -57,12 +57,12 @@ use crate::{
 pub fn constrain_policy<F>(f: F) -> F
 where
 	F: for<'a> Fn(
-		BumpVec<'a, LogicalPlan<'a>>,
+		Vec<LogicalPlan<'a>>,
 		&'a Bump,
 		&'a Sources,
 		&Catalog,
 		&mut Transaction<'_>,
-	) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
+	) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
 {
 	f
 }
@@ -166,12 +166,12 @@ impl Compiler {
 	) -> Result<CompilationResult, ValueError>
 	where
 		F: for<'a> Fn(
-			BumpVec<'a, LogicalPlan<'a>>,
+			Vec<LogicalPlan<'a>>,
 			&'a Bump,
 			&'a Sources,
 			&Catalog,
 			&mut Transaction<'_>,
-		) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
+		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
 	{
 		let cacheable = tx.identity().is_privileged();
 		let fingerprint = CompilationFingerprint::from(xxh3_128(query.as_bytes()));
@@ -233,12 +233,12 @@ impl Compiler {
 	) -> Result<Option<(QueryPlan, Vec<SystemColumn>)>, ValueError>
 	where
 		F: for<'a> Fn(
-			BumpVec<'a, LogicalPlan<'a>>,
+			Vec<LogicalPlan<'a>>,
 			&'a Bump,
 			&'a Sources,
 			&Catalog,
 			&mut Transaction<'_>,
-		) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
+		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
 	{
 		let Some(mut physical) = plan(bump, sources, &self.0.catalog, tx, statement, &policy)?
 		else {
@@ -259,12 +259,12 @@ impl Compiler {
 	) -> Result<Option<Compiled>, ValueError>
 	where
 		F: for<'a> Fn(
-			BumpVec<'a, LogicalPlan<'a>>,
+			Vec<LogicalPlan<'a>>,
 			&'a Bump,
 			&'a Sources,
 			&Catalog,
 			&mut Transaction<'_>,
-		) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
+		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
 	{
 		if state.current >= state.total_statements {
 			return Ok(None);
@@ -300,7 +300,7 @@ impl Compiler {
 		let source: Arc<str> = Arc::from(query);
 		let bump = Bump::new();
 		for statement in parse_str(&bump, &source)? {
-			if let Some(namespace) = find_remote_target(&bump, &self.0.catalog, tx, statement)? {
+			if let Some(namespace) = find_remote_target(&self.0.catalog, tx, statement)? {
 				return Ok(Some(namespace));
 			}
 		}

@@ -10,8 +10,8 @@ use crate::plan::logical::{
 	create::{column_saturation_property, reject_column_default},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_column_property(
+impl Compiler {
+	pub(crate) fn compile_create_column_property<'bump>(
 		&self,
 		ast: AstCreateColumnProperty<'bump>,
 		_tx: &mut Transaction<'_>,

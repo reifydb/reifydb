@@ -12,7 +12,7 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	pub(crate) fn reject_immutable_not_smaller_than_drop(parsed: &ParsedConfig) -> Result<(), ValueError> {
 		reject_immutable_not_smaller_than_drop(parsed.immutable.as_ref(), parsed.drop.as_ref())
 	}

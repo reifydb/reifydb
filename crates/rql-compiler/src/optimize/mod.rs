@@ -7,6 +7,6 @@ pub mod walk;
 
 use crate::plan::physical::PhysicalPlan;
 
-pub fn optimize_physical(plan: &mut PhysicalPlan<'_>) {
+pub fn optimize_physical(plan: &mut PhysicalPlan) {
 	walk::walk_expressions_mut(plan, &mut fold::fold, &mut fold::fold_projection);
 }

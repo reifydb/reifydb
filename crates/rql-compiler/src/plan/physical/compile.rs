@@ -3,9 +3,8 @@
 
 use reifydb_core::{error::diagnostic::catalog::table_not_found, interface::catalog::namespace::Namespace};
 use reifydb_rql_plan::nodes::{EnvironmentNode, InlineDataNode};
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment, BumpVec};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	optimize::rules::optimize_tree,
@@ -19,16 +18,12 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn bump_box(&self, plan: PhysicalPlan<'bump>) -> BumpBox<'bump, PhysicalPlan<'bump>> {
-		BumpBox::new_in(plan, self.bump)
-	}
-
-	pub(crate) fn view_or_table_not_found(
+impl Compiler {
+	pub(crate) fn view_or_table_not_found<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		namespace: &Namespace,
-		name: &BumpFragment<'bump>,
+		name: &Fragment,
 		operation: &'static str,
 	) -> Result<ValueError, ValueError> {
 		let fragment = name.to_owned();
@@ -40,25 +35,25 @@ impl<'bump> Compiler<'bump> {
 		Ok(ValueError(Box::new(table_not_found(fragment, namespace.name(), name.text()))))
 	}
 
-	pub fn compile(
+	pub fn compile<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		logical: impl IntoIterator<Item = LogicalPlan<'bump>>,
-	) -> Result<Option<PhysicalPlan<'bump>>, ValueError> {
-		match fold(self.bump, logical)? {
+	) -> Result<Option<PhysicalPlan>, ValueError> {
+		match fold(logical)? {
 			Some(tree) => {
-				let tree = optimize_tree(self.bump, tree);
+				let tree = optimize_tree(tree);
 				Ok(Some(self.compile_tree(rx, tree)?))
 			}
 			None => Ok(None),
 		}
 	}
 
-	pub(crate) fn compile_branch(
+	pub(crate) fn compile_branch<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		statements: Vec<BumpVec<'bump, LogicalPlan<'bump>>>,
-	) -> Result<Vec<PhysicalPlan<'bump>>, ValueError> {
+		statements: Vec<Vec<LogicalPlan<'bump>>>,
+	) -> Result<Vec<PhysicalPlan>, ValueError> {
 		let mut branch = Vec::with_capacity(statements.len());
 		for statement in statements {
 			if let Some(plan) = self.compile(rx, statement)? {
@@ -68,11 +63,11 @@ impl<'bump> Compiler<'bump> {
 		Ok(branch)
 	}
 
-	pub(crate) fn compile_tree(
+	pub(crate) fn compile_tree<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		tree: QueryTree<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		match tree {
 			QueryTree::Aggregate {
 				node: aggregate,

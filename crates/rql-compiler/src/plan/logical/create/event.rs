@@ -6,8 +6,8 @@ use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateEventNode};
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_create_event(
+impl Compiler {
+	pub(crate) fn compile_create_event<'bump>(
 		&self,
 		ast: AstCreateEvent<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {

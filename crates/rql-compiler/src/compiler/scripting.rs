@@ -6,7 +6,6 @@ use reifydb_rql_plan::{
 	nodes,
 	query::QueryPlan,
 };
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -16,13 +15,13 @@ use crate::{
 
 impl InstructionCompiler {
 	#[inline(never)]
-	pub(crate) fn compile_declare(&mut self, node: physical::scripting::DeclareNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_declare(&mut self, node: physical::scripting::DeclareNode) -> Result<(), ValueError> {
 		match node.value {
 			physical::scripting::LetValue::Expression(expr) => {
 				self.compile_expression(&expr)?;
 			}
 			physical::scripting::LetValue::Statement(plan) => {
-				let inner = BumpBox::into_inner(plan);
+				let inner = *plan;
 				if matches!(&inner, PhysicalPlan::DefineClosure(_)) {
 					self.compile_plan(inner)?;
 				} else if let PhysicalPlan::AssertBlock(block) = inner {
@@ -44,13 +43,13 @@ impl InstructionCompiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assign(&mut self, node: physical::scripting::AssignNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_assign(&mut self, node: physical::scripting::AssignNode) -> Result<(), ValueError> {
 		match node.value {
 			physical::scripting::AssignValue::Expression(expr) => {
 				self.compile_expression(&expr)?;
 			}
 			physical::scripting::AssignValue::Statement(plan) => {
-				self.compile_bound_plan(BumpBox::into_inner(plan))?;
+				self.compile_bound_plan(*plan)?;
 			}
 		}
 		self.emit(Instruction::StoreVar(node.name));
@@ -58,7 +57,7 @@ impl InstructionCompiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append_plan(&mut self, node: physical::AppendPhysicalNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_append_plan(&mut self, node: physical::AppendPhysicalNode) -> Result<(), ValueError> {
 		match node {
 			physical::AppendPhysicalNode::IntoVariable {
 				..
@@ -86,7 +85,7 @@ impl InstructionCompiler {
 	#[inline(never)]
 	pub(crate) fn compile_define_function(
 		&mut self,
-		node: physical::scripting::DefineFunctionNode<'_>,
+		node: physical::scripting::DefineFunctionNode,
 	) -> Result<(), ValueError> {
 		let mut body_compiler = InstructionCompiler::new(self.routines.clone());
 		for plan in node.body {
@@ -123,14 +122,14 @@ impl InstructionCompiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_return(&mut self, node: physical::scripting::ReturnNode<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_return(&mut self, node: physical::scripting::ReturnNode) -> Result<(), ValueError> {
 		match node.value {
 			Some(physical::scripting::ReturnValue::Expression(expr)) => {
 				self.compile_expression(&expr)?;
 				self.emit(Instruction::ReturnValue);
 			}
 			Some(physical::scripting::ReturnValue::Statement(plan)) => {
-				self.compile_value_plan(BumpBox::into_inner(plan))?;
+				self.compile_value_plan(*plan)?;
 				self.emit(Instruction::ReturnValue);
 			}
 			None => {
@@ -143,7 +142,7 @@ impl InstructionCompiler {
 	#[inline(never)]
 	pub(crate) fn compile_define_closure(
 		&mut self,
-		node: physical::scripting::DefineClosureNode<'_>,
+		node: physical::scripting::DefineClosureNode,
 	) -> Result<(), ValueError> {
 		let mut body_compiler = InstructionCompiler::new(self.routines.clone());
 		for plan in node.body {
@@ -160,7 +159,7 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	fn compile_append(&mut self, node: physical::AppendPhysicalNode<'_>) -> Result<(), ValueError> {
+	fn compile_append(&mut self, node: physical::AppendPhysicalNode) -> Result<(), ValueError> {
 		match node {
 			physical::AppendPhysicalNode::IntoVariable {
 				target,

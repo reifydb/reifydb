@@ -23,8 +23,8 @@ use crate::{
 
 type MatchBranches<'bump> = (Vec<(Expression, LogicalPlan<'bump>)>, Option<LogicalPlan<'bump>>);
 
-impl<'bump> Compiler<'bump> {
-	pub(crate) fn compile_match(
+impl Compiler {
+	pub(crate) fn compile_match<'bump>(
 		&self,
 		ast: AstMatch<'bump>,
 		tx: &mut Transaction<'_>,
@@ -35,7 +35,7 @@ impl<'bump> Compiler<'bump> {
 		self.assemble_match_conditional(branches, else_plan)
 	}
 
-	fn compile_match_arm_result(
+	fn compile_match_arm_result<'bump>(
 		&self,
 		result: AstLetValue<'bump>,
 		tx: &mut Transaction<'_>,
@@ -50,7 +50,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn compile_match_subject(
+	fn compile_match_subject<'bump>(
 		subject: Option<BumpBox<'bump, Ast<'bump>>>,
 	) -> Result<Option<Expression>, ValueError> {
 		match subject {
@@ -60,7 +60,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn lower_match_arms(
+	fn lower_match_arms<'bump>(
 		&self,
 		arms: Vec<AstMatchArm<'bump>>,
 		fragment: &Fragment,
@@ -131,7 +131,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	fn assemble_match_conditional(
+	fn assemble_match_conditional<'bump>(
 		&self,
 		mut branches: Vec<(Expression, LogicalPlan<'bump>)>,
 		else_plan: Option<LogicalPlan<'bump>>,

@@ -15,7 +15,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_rql_plan::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
-use reifydb_rql_syntax::bump::BumpBox;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -33,16 +32,14 @@ use crate::{
 	},
 };
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_insert_table(
+	pub(crate) fn compile_insert_table<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		insert: logical::mutate::node::InsertTableNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self
-			.compile(rx, once(BumpBox::into_inner(insert.source)))?
-			.expect("Insert source must produce a plan");
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile(rx, once(*insert.source))?.expect("Insert source must produce a plan");
 
 		let table = insert.target;
 		let ns_segments: Vec<&str> = table.namespace.iter().map(|n| n.text()).collect();
@@ -56,7 +53,7 @@ impl<'bump> Compiler<'bump> {
 			return_error!(namespace_not_found(fragment, &ns_name));
 		};
 		let Some(table_def) = self.catalog.find_table_by_name(rx, namespace.id(), table.name.text())? else {
-			return Err(self.view_or_table_not_found(rx, &namespace, &table.name, "INSERT")?);
+			return Err(self.view_or_table_not_found(rx, &namespace, &table.name.to_owned(), "INSERT")?);
 		};
 
 		let namespace_id = if let Some(n) = table.namespace.first() {
@@ -69,21 +66,19 @@ impl<'bump> Compiler<'bump> {
 		let target = ResolvedTable::new(table.name.to_owned(), resolved_namespace, table_def);
 
 		return Ok(PhysicalPlan::InsertTable(InsertTableNode {
-			input: self.bump_box(input),
+			input: Box::new(input),
 			target,
 			returning: self.compile_returning_plans(rx, insert.returning)?,
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_ring_buffer(
+	pub(crate) fn compile_insert_ring_buffer<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		insert_rb: logical::mutate::node::InsertRingBufferNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self
-			.compile(rx, once(BumpBox::into_inner(insert_rb.source)))?
-			.expect("Insert source must produce a plan");
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile(rx, once(*insert_rb.source))?.expect("Insert source must produce a plan");
 
 		let ringbuffer_id = insert_rb.target;
 		let ns_segments: Vec<&str> = ringbuffer_id.namespace.iter().map(|n| n.text()).collect();
@@ -116,21 +111,19 @@ impl<'bump> Compiler<'bump> {
 		let target = ResolvedRingBuffer::new(ringbuffer_id.name.to_owned(), resolved_namespace, ringbuffer_def);
 
 		return Ok(PhysicalPlan::InsertRingBuffer(InsertRingBufferNode {
-			input: self.bump_box(input),
+			input: Box::new(input),
 			target,
 			returning: self.compile_returning_plans(rx, insert_rb.returning)?,
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_queue(
+	pub(crate) fn compile_insert_queue<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		insert_queue: logical::mutate::node::InsertQueueNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self
-			.compile(rx, once(BumpBox::into_inner(insert_queue.source)))?
-			.expect("Insert source must produce a plan");
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile(rx, once(*insert_queue.source))?.expect("Insert source must produce a plan");
 
 		let queue_id = insert_queue.target;
 		let ns_segments: Vec<&str> = queue_id.namespace.iter().map(|n| n.text()).collect();
@@ -184,7 +177,7 @@ impl<'bump> Compiler<'bump> {
 		}
 
 		return Ok(PhysicalPlan::InsertQueue(InsertQueueNode {
-			input: self.bump_box(input),
+			input: Box::new(input),
 			target,
 			deduplication_key: insert_queue.deduplication_key,
 			not_before: insert_queue.not_before,
@@ -193,14 +186,12 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_dictionary(
+	pub(crate) fn compile_insert_dictionary<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		insert_dict: logical::mutate::node::InsertDictionaryNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self
-			.compile(rx, once(BumpBox::into_inner(insert_dict.source)))?
-			.expect("Insert source must produce a plan");
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile(rx, once(*insert_dict.source))?.expect("Insert source must produce a plan");
 
 		let dictionary_id = insert_dict.target;
 		let ns_segments: Vec<&str> = dictionary_id.namespace.iter().map(|n| n.text()).collect();
@@ -233,21 +224,19 @@ impl<'bump> Compiler<'bump> {
 		let target = ResolvedDictionary::new(dictionary_id.name.to_owned(), resolved_namespace, dictionary_def);
 
 		return Ok(PhysicalPlan::InsertDictionary(InsertDictionaryNode {
-			input: self.bump_box(input),
+			input: Box::new(input),
 			target,
 			returning: self.compile_returning_plans(rx, insert_dict.returning)?,
 		}));
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_series(
+	pub(crate) fn compile_insert_series<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		insert_series: logical::mutate::node::InsertSeriesNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let input = self
-			.compile(rx, once(BumpBox::into_inner(insert_series.source)))?
-			.expect("Insert source must produce a plan");
+	) -> Result<PhysicalPlan, ValueError> {
+		let input = self.compile(rx, once(*insert_series.source))?.expect("Insert source must produce a plan");
 
 		let series_id = insert_series.target;
 		let ns_segments: Vec<&str> = series_id.namespace.iter().map(|n| n.text()).collect();
@@ -279,7 +268,7 @@ impl<'bump> Compiler<'bump> {
 		let target = ResolvedSeries::new(series_id.name.to_owned(), resolved_namespace, series_def);
 
 		return Ok(PhysicalPlan::InsertSeries(InsertSeriesNode {
-			input: self.bump_box(input),
+			input: Box::new(input),
 			target,
 			returning: self.compile_returning_plans(rx, insert_series.returning)?,
 		}));

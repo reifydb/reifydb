@@ -4,33 +4,32 @@
 use std::fmt::{self, Display, Formatter};
 
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::bump::{BumpFragment, BumpVec};
-use reifydb_value::value::constraint::TypeConstraint;
+use reifydb_value::{fragment::Fragment, value::constraint::TypeConstraint};
 
 use super::LogicalPlan;
 
 #[derive(Debug, Clone)]
-pub struct FunctionParameter<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct FunctionParameter {
+	pub name: Fragment,
 
 	pub type_constraint: Option<TypeConstraint>,
 }
 
 #[derive(Debug)]
 pub struct DefineFunctionNode<'bump> {
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 
-	pub parameters: Vec<FunctionParameter<'bump>>,
+	pub parameters: Vec<FunctionParameter>,
 
 	pub return_type: Option<TypeConstraint>,
 
-	pub body: Vec<BumpVec<'bump, LogicalPlan<'bump>>>,
+	pub body: Vec<Vec<LogicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub enum ReturnValue<'bump> {
 	Expression(Expression),
-	Statement(BumpVec<'bump, LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan<'bump>>),
 }
 
 impl<'bump> Display for ReturnValue<'bump> {
@@ -48,8 +47,8 @@ pub struct ReturnNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CallFunctionNode<'bump> {
-	pub name: BumpFragment<'bump>,
+pub struct CallFunctionNode {
+	pub name: Fragment,
 
 	pub arguments: Vec<Expression>,
 

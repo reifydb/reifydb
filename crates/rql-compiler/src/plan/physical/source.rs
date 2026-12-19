@@ -13,9 +13,8 @@ use reifydb_rql_plan::{
 		SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode, ViewScanNode,
 	},
 };
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::{
 	logical,
@@ -33,12 +32,12 @@ fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), Val
 	}
 }
 
-impl<'bump> Compiler<'bump> {
+impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_source_scan(
+	pub(crate) fn compile_source_scan<'bump>(
 		&mut self,
 		scan: logical::ObjectScanNode,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		require_policy(scan.policy, &scan.source)?;
 		match &scan.source {
 			ResolvedObject::Table(resolved_table) => {
@@ -144,10 +143,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_remote_scan(
+	pub(crate) fn compile_remote_scan<'bump>(
 		&mut self,
 		scan: logical::RemoteScanNode,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::RemoteScan(nodes::RemoteScanNode {
 			address: scan.address,
 			token: scan.token,
@@ -162,7 +161,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_returning_scan(
 		&mut self,
 		image: logical::returning::ReturningScanNode,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+	) -> Result<PhysicalPlan, ValueError> {
 		require_policy(image.policy, &image.source)?;
 		Ok(PhysicalPlan::ReturningScan(ReturningScanNode {
 			source: image.source,
@@ -170,24 +169,24 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(crate) fn compile_returning(
+	pub(crate) fn compile_returning<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		post: BumpBox<'bump, QueryTree<'bump>>,
-		pre: Option<BumpBox<'bump, QueryTree<'bump>>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let post = self.compile_tree(rx, BumpBox::into_inner(post))?;
-		let pre = pre.map(|pre| self.compile_tree(rx, BumpBox::into_inner(pre))).transpose()?;
+		post: Box<QueryTree<'bump>>,
+		pre: Option<Box<QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let post = self.compile_tree(rx, *post)?;
+		let pre = pre.map(|pre| self.compile_tree(rx, *pre)).transpose()?;
 		Ok(PhysicalPlan::Returning(ReturningNode {
-			post: self.bump_box(post),
-			pre: pre.map(|pre| self.bump_box(pre)),
+			post: Box::new(post),
+			pre: pre.map(Box::new),
 		}))
 	}
 
-	pub(crate) fn compile_variable_source(
+	pub(crate) fn compile_variable_source<'bump>(
 		&mut self,
-		source: logical::VariableSourceNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		source: logical::VariableSourceNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		let variable_expr = VariableExpression {
 			fragment: source.name.to_owned(),
 		};
@@ -198,10 +197,10 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_scalar(
+	pub(crate) fn compile_scalar<'bump>(
 		&mut self,
-		scalar: logical::ScalarNode<'bump>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		scalar: logical::ScalarNode,
+	) -> Result<PhysicalPlan, ValueError> {
 		Ok(PhysicalPlan::Scalar(match scalar {
 			logical::ScalarNode::Expression(expression) => nodes::ScalarNode::Expression(expression),
 			logical::ScalarNode::Variable(source) => nodes::ScalarNode::Variable(VariableNode {
@@ -213,19 +212,19 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append_query(
+	pub(crate) fn compile_append_query<'bump>(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		fragment: BumpFragment<'bump>,
-		input: BumpBox<'bump, QueryTree<'bump>>,
-		right: BumpBox<'bump, QueryTree<'bump>>,
-	) -> Result<PhysicalPlan<'bump>, ValueError> {
-		let left = self.compile_tree(rx, BumpBox::into_inner(input))?;
-		let right = self.compile_tree(rx, BumpBox::into_inner(right))?;
+		fragment: Fragment,
+		input: Box<QueryTree<'bump>>,
+		right: Box<QueryTree<'bump>>,
+	) -> Result<PhysicalPlan, ValueError> {
+		let left = self.compile_tree(rx, *input)?;
+		let right = self.compile_tree(rx, *right)?;
 		return Ok(PhysicalPlan::Append(AppendPhysicalNode::Query {
 			fragment: fragment.to_owned(),
-			left: self.bump_box(left),
-			right: self.bump_box(right),
+			left: Box::new(left),
+			right: Box::new(right),
 		}));
 	}
 }

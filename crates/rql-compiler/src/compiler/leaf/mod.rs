@@ -15,7 +15,7 @@ use crate::{
 
 impl InstructionCompiler {
 	#[inline(never)]
-	pub(crate) fn compile_leaf(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
+	pub(crate) fn compile_leaf(&mut self, plan: PhysicalPlan) -> Result<(), ValueError> {
 		match plan {
 			PhysicalPlan::CreateNamespace(node) => {
 				self.emit(Instruction::CreateNamespace(node));
