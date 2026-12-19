@@ -369,6 +369,36 @@ fn test_spawner_spawns_onto_the_same_system() {
 	assert_eq!(system.alive_count(), 1);
 }
 
+#[test]
+fn a_spawned_actor_ref_reaches_the_system_that_runs_it() {
+	// A blocking wait holds only an actor ref; it must find the very system that steps that actor.
+	// Mutation: never calling set_system at spawn leaves system() None and this fails.
+	let system = test_system();
+	let handle = system.spawn_signal("counter", CounterActor);
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+
+	let reached = handle.actor_ref().system().expect("a live system must be reachable from its actor ref");
+	assert!(matches!(
+		reached.step(),
+		StepResult::Processed {
+			actor_id: 0
+		}
+	));
+	assert!(matches!(system.step(), StepResult::Idle), "the step must have run on the same system");
+}
+
+#[test]
+fn an_actor_ref_never_keeps_its_system_alive() {
+	// A strong link from ref to system would leak every system whose refs outlive it.
+	// Mutation: returning the spawner's system without the liveness check panics or yields Some here.
+	let system = test_system();
+	let handle = system.spawn_signal("counter", CounterActor);
+	system.shutdown();
+	drop(system);
+
+	assert!(handle.actor_ref().system().is_none());
+}
+
 impl fmt::Debug for StepResult {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {

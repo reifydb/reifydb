@@ -160,6 +160,10 @@ impl<M: Send> ActorRef<M> {
 
 #[cfg(reifydb_dst)]
 impl<M> ActorRef<M> {
+	pub fn system(&self) -> Option<ActorSystem> {
+		self.inner.system()
+	}
+
 	#[inline]
 	pub fn send(&self, msg: M) -> Result<(), SendError<M>> {
 		self.inner.send(msg)
@@ -183,6 +187,10 @@ impl<M> ActorRef<M> {
 	#[inline]
 	pub(crate) fn mark_stopped(&self) {
 		self.inner.mark_stopped()
+	}
+
+	pub(crate) fn set_system(&self, spawner: ActorSpawner) {
+		self.inner.set_system(spawner)
 	}
 
 	#[inline]
@@ -295,5 +303,7 @@ pub(crate) use host::create_mailbox;
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 pub(crate) use wasm::create_actor_ref;
 
+#[cfg(reifydb_dst)]
+use crate::actor::system::dst::{ActorSpawner, ActorSystem};
 #[cfg(not(reifydb_single_threaded))]
 use crate::context::clock::{Clock, Instant};

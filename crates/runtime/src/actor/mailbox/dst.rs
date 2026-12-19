@@ -13,6 +13,7 @@ use std::{
 };
 
 use super::{ActorRef, SendError};
+use crate::actor::system::dst::{ActorSpawner, ActorSystem};
 
 pub struct ActorRefInner<M> {
 	queue: Rc<RefCell<VecDeque<M>>>,
@@ -20,6 +21,8 @@ pub struct ActorRefInner<M> {
 	alive: Arc<AtomicBool>,
 
 	notify: Rc<RefCell<Option<Box<dyn Fn()>>>>,
+
+	system: Rc<RefCell<Option<ActorSpawner>>>,
 }
 
 impl<M> Clone for ActorRefInner<M> {
@@ -28,6 +31,7 @@ impl<M> Clone for ActorRefInner<M> {
 			queue: self.queue.clone(),
 			alive: self.alive.clone(),
 			notify: self.notify.clone(),
+			system: self.system.clone(),
 		}
 	}
 }
@@ -71,6 +75,14 @@ impl<M> ActorRefInner<M> {
 	pub(crate) fn set_notify(&self, f: Box<dyn Fn()>) {
 		*self.notify.borrow_mut() = Some(f);
 	}
+
+	pub(crate) fn set_system(&self, spawner: ActorSpawner) {
+		*self.system.borrow_mut() = Some(spawner);
+	}
+
+	pub fn system(&self) -> Option<ActorSystem> {
+		self.system.borrow().as_ref().filter(|spawner| spawner.is_alive()).map(ActorSpawner::system)
+	}
 }
 
 pub(crate) fn create_mailbox<M>() -> (ActorRef<M>, Rc<RefCell<VecDeque<M>>>) {
@@ -82,6 +94,7 @@ pub(crate) fn create_mailbox<M>() -> (ActorRef<M>, Rc<RefCell<VecDeque<M>>>) {
 		queue: queue.clone(),
 		alive,
 		notify,
+		system: Rc::new(RefCell::new(None)),
 	};
 
 	(ActorRef::from_inner(inner), queue)

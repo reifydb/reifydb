@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+#[cfg(reifydb_dst)]
+use reifydb_runtime::actor::system::ActorSystem;
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -18,6 +20,7 @@ use tracing::debug;
 
 use crate::{api::Flush, store::buffered_disk::BufferedDiskOperatorStore};
 
+#[cfg(not(reifydb_dst))]
 const FLUSH_PENDING_TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 #[derive(Clone)]
@@ -68,6 +71,7 @@ impl FlushActor {
 	}
 }
 
+#[cfg(not(reifydb_dst))]
 pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
 	let waiter = Arc::new(WaiterHandle::new());
 	if actor_ref
@@ -81,16 +85,41 @@ pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
 	PendingFlush::Sent(waiter)
 }
 
+#[cfg(reifydb_dst)]
+pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
+	let waiter = Arc::new(WaiterHandle::new());
+	if actor_ref
+		.send_blocking(FlushMessage::FlushPending {
+			waiter: Arc::clone(&waiter),
+		})
+		.is_err()
+	{
+		return PendingFlush::Decided(false);
+	}
+	PendingFlush::Sent(waiter, actor_ref.system())
+}
+
 pub enum PendingFlush {
 	Decided(bool),
+	#[cfg(not(reifydb_dst))]
 	Sent(Arc<WaiterHandle>),
+	#[cfg(reifydb_dst)]
+	Sent(Arc<WaiterHandle>, Option<ActorSystem>),
 }
 
 impl PendingFlush {
 	pub fn wait(self) -> bool {
 		match self {
 			PendingFlush::Decided(answer) => answer,
+			#[cfg(not(reifydb_dst))]
 			PendingFlush::Sent(waiter) => waiter.wait_timeout(FLUSH_PENDING_TIMEOUT),
+			#[cfg(reifydb_dst)]
+			PendingFlush::Sent(waiter, Some(system)) => {
+				system.run_until_idle_or_panic();
+				waiter.wait_timeout(Duration::zero())
+			}
+			#[cfg(reifydb_dst)]
+			PendingFlush::Sent(_, None) => false,
 		}
 	}
 }

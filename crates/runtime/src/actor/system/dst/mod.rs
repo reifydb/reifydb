@@ -285,9 +285,12 @@ impl ActorSystem {
 			id
 		};
 
-		let inner = self.inner.clone();
+		actor_ref.set_system(self.spawner());
+		let inner = Rc::downgrade(&self.inner);
 		actor_ref.set_notify(Box::new(move || {
-			inner.ready_queue.borrow_mut().push_back(actor_id);
+			if let Some(inner) = inner.upgrade() {
+				inner.ready_queue.borrow_mut().push_back(actor_id);
+			}
 		}));
 
 		match catch_unwind(AssertUnwindSafe(|| cell.actor.init(&ctx))) {

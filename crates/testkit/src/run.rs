@@ -6,12 +6,10 @@ use std::env;
 use reifydb_runtime::{RuntimeConfig, actor::system::ActorSystem};
 #[cfg(not(reifydb_dst))]
 use reifydb_runtime::{context::clock::Clock, sync::waiter::WaiterHandle};
-#[cfg(not(reifydb_dst))]
 use reifydb_value::value::duration::Duration;
 
 use crate::seed::{Seeds, resolve};
 
-#[cfg(not(reifydb_dst))]
 const WAIT_LIMIT: Duration = Duration::from_seconds_const(5);
 #[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(1);
@@ -57,6 +55,37 @@ pub fn await_until<T>(_system: &ActorSystem, what: &str, mut probe: impl FnMut()
 		}
 		pause.wait_timeout(POLL_EVERY);
 	}
+}
+
+#[cfg(reifydb_dst)]
+pub fn await_until_advancing<T>(
+	system: &ActorSystem,
+	step: Duration,
+	what: &str,
+	mut probe: impl FnMut() -> Option<T>,
+) -> T {
+	let deadline = system.clock().now() + WAIT_LIMIT;
+	loop {
+		if let Some(value) = probe() {
+			return value;
+		}
+		if system.clock().now() >= deadline {
+			panic!("{what}: not true within {} seconds of simulated time", WAIT_LIMIT.to_std().as_secs());
+		}
+		system.run_until_idle_or_panic();
+		system.advance_time(step);
+		system.run_until_idle_or_panic();
+	}
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn await_until_advancing<T>(
+	system: &ActorSystem,
+	_step: Duration,
+	what: &str,
+	probe: impl FnMut() -> Option<T>,
+) -> T {
+	await_until(system, what, probe)
 }
 
 fn iterations() -> u64 {
