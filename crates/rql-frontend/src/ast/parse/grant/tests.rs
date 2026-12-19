@@ -16,7 +16,7 @@ fn test_grant_basic() {
 	let source = "GRANT analyst TO alice";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -34,7 +34,7 @@ fn test_revoke_basic() {
 	let source = "REVOKE analyst FROM alice";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();

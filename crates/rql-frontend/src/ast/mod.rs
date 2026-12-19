@@ -17,6 +17,6 @@ pub(crate) mod parse;
 #[instrument(name = "rql::parse", level = "trace", skip(bump, source))]
 pub fn parse_str<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<Vec<AstStatement<'b>>, ValueError> {
 	let tokens = tokenize(bump, source)?;
-	let statements = parse::parse(bump, source, tokens.into_iter().collect())?;
+	let statements = parse::parse(bump, tokens.into_iter().collect())?;
 	Ok(statements)
 }

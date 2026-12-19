@@ -27,7 +27,7 @@ fn test_create_table_policy() {
 }"#;
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -52,7 +52,7 @@ fn test_create_namespace_policy() {
 }"#;
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Create(create) = node else {
@@ -73,7 +73,7 @@ fn test_create_session_policy() {
 }"#;
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Create(create) = node else {
@@ -93,7 +93,7 @@ fn test_create_procedure_policy() {
 }"#;
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Create(create) = node else {
@@ -112,7 +112,7 @@ fn test_drop_table_policy() {
 	let source = "DROP TABLE POLICY tenant_isolation";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let drop = match node {
@@ -133,7 +133,7 @@ fn test_drop_table_policy_if_exists() {
 	let source = "DROP TABLE POLICY IF EXISTS tenant_isolation";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let drop = match node {
@@ -154,7 +154,7 @@ fn test_create_durable_subscription_policy() {
 }"#;
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -183,7 +183,7 @@ fn test_create_durable_subscription_policy_upper_case() {
 	let src = "CREATE DURABLE SUBSCRIPTION POLICY p { connect: { filter { true } } }";
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Create(create) = node else {
@@ -203,7 +203,7 @@ fn test_create_durable_policy_without_subscription_is_rejected() {
 	let src = "create durable policy p { connect: { filter { true } } }";
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	assert!(parser.parse().is_err());
 }
 
@@ -216,7 +216,7 @@ fn test_alter_durable_subscription_policy() {
 		let bump = Bump::new();
 		let shared_source: Arc<str> = Arc::from(src);
 		let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-		let mut parser = Parser::new(&bump, src, tokens);
+		let mut parser = Parser::new(&bump, tokens);
 		let stmts = parser.parse().unwrap();
 		let node = stmts[0].nodes.first().unwrap();
 		let Ast::Alter(alter) = node else {
@@ -237,7 +237,7 @@ fn test_alter_durable_policy_without_subscription_is_rejected() {
 	let src = "alter durable policy p disable";
 	let shared_source: Arc<str> = Arc::from(src);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, src, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	assert!(parser.parse().is_err());
 }
 
@@ -247,7 +247,7 @@ fn test_drop_durable_subscription_policy() {
 	let source = "drop durable subscription policy orders_connect";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Drop(AstDrop::Policy(sp)) = node else {
@@ -264,7 +264,7 @@ fn test_drop_durable_subscription_policy_if_exists() {
 	let source = "DROP DURABLE SUBSCRIPTION POLICY IF EXISTS orders_connect";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let Ast::Drop(AstDrop::Policy(sp)) = node else {
@@ -281,6 +281,6 @@ fn test_drop_durable_policy_without_subscription_is_rejected() {
 	let source = "drop durable policy p";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	assert!(parser.parse().is_err());
 }

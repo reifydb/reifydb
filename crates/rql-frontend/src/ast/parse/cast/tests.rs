@@ -19,7 +19,7 @@ fn test_cast() {
 	let source = "cast(9924, int64)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Cast(AstCast {

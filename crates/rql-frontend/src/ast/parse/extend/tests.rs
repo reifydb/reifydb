@@ -17,7 +17,7 @@ fn test_extend_constant_number() {
 	let source = "EXTEND {1}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -41,7 +41,7 @@ fn test_extend_colon_syntax() {
 	let source = "EXTEND {total: price * quantity}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -72,7 +72,7 @@ fn test_extend_multiple_columns() {
 	let source = "EXTEND {total: price * quantity, tax: price * 0.1}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -100,7 +100,7 @@ fn test_extend_without_braces_fails() {
 	let source = "EXTEND 1";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "EXTEND_003");

@@ -25,7 +25,7 @@ fn test_create_source_basic() {
 	}"#;
 	let shared_source: Arc<str> = Arc::from(input);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, input, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -60,7 +60,7 @@ fn test_create_source_no_namespace() {
 	}"#;
 	let shared_source: Arc<str> = Arc::from(input);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, input, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 

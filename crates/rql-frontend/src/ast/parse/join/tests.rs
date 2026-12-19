@@ -24,7 +24,7 @@ fn test_left_join_with_using() {
 	let source = "left join { from namespace::orders } as orders using (id, orders.user_id)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -77,7 +77,7 @@ fn test_left_join_with_alias() {
 	let source = "left join { from test::customers } as c using (id, c.customer_id)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -128,7 +128,7 @@ fn test_complex_query_with_aliases() {
 	let source = "from test::orders left join { from test::customers } as c using (customer_id, c.id)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -195,7 +195,7 @@ fn test_left_join_with_multiple_conditions() {
 	let source = "left join { from orders } as o using (id, o.user_id) and (tenant, o.tenant)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -255,7 +255,7 @@ fn test_left_join_with_or_connector() {
 	let source = "left join { from orders } as o using (id, o.user_id) or (tenant, o.tenant)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -282,7 +282,7 @@ fn test_using_with_literal_expression() {
 	let source = "left join { from orders } as o using (id, o.type) and (category, 123)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -321,7 +321,7 @@ fn test_natural_join_simple() {
 	let source = "natural join { from orders } as o";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -361,7 +361,7 @@ fn test_natural_join_with_alias() {
 	let source = "natural join { from orders } as ord";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -388,7 +388,7 @@ fn test_natural_left_join() {
 	let source = "natural left join { from orders } as o";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -417,7 +417,7 @@ fn test_natural_inner_join() {
 	let source = "natural inner join { from orders } as o";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -446,7 +446,7 @@ fn test_inner_join_with_using() {
 	let source = "inner join { from orders } as o using (id, o.user_id)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -488,7 +488,7 @@ fn test_join_implicit_inner_with_using() {
 	let source = "join { from orders } as o using (id, o.user_id)";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 

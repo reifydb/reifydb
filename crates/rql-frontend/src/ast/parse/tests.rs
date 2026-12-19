@@ -25,7 +25,7 @@ use crate::{
 #[test]
 fn test_advance_but_eof() {
 	let bump = Bump::new();
-	let mut parser = Parser::new(&bump, "", vec![]);
+	let mut parser = Parser::new(&bump, vec![]);
 	let result = parser.advance();
 	assert_eq!(result, Err(AstError::UnexpectedEof.into()))
 }
@@ -36,7 +36,7 @@ fn test_advance() {
 	let source = "1 + 2";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	let one = parser.advance().unwrap();
 	assert_eq!(one.kind, TokenKind::Literal(Literal::Number));
@@ -57,7 +57,7 @@ fn test_consume_but_eof() {
 	let source = "";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let err = parser.consume(TokenKind::Identifier).err().unwrap();
 	assert_eq!(err, AstError::UnexpectedEof.into())
 }
@@ -68,7 +68,7 @@ fn test_consume_but_unexpected_token() {
 	let source = "false";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.consume(TokenKind::Literal(Literal::True));
 	assert!(result.is_err());
 
@@ -81,7 +81,7 @@ fn test_consume() {
 	let source = "true 99";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.consume(TokenKind::Literal(Literal::True)).unwrap();
 	assert_eq!(result.kind, TokenKind::Literal(Literal::True));
 
@@ -95,7 +95,7 @@ fn test_consume_if_but_eof() {
 	let source = "";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.consume_if(TokenKind::Literal(Literal::True));
 	assert_eq!(result, Ok(None))
 }
@@ -106,7 +106,7 @@ fn test_consume_if_but_unexpected_token() {
 	let source = "false";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.consume_if(TokenKind::Literal(Literal::True));
 	assert_eq!(result, Ok(None));
 }
@@ -117,7 +117,7 @@ fn test_consume_if() {
 	let source = "true 0x99";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.consume_if(TokenKind::Literal(Literal::True)).unwrap().unwrap();
 	assert_eq!(result.kind, TokenKind::Literal(Literal::True));
 
@@ -131,7 +131,7 @@ fn test_current_but_eof() {
 	let source = "";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 	let result = parser.current();
 	assert_eq!(result, Err(AstError::UnexpectedEof.into()))
 }
@@ -142,7 +142,7 @@ fn test_semicolon_statement_separation() {
 	let source = "let $x = 1; FROM users";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let statements = parser.parse().unwrap();
 	assert_eq!(statements.len(), 2, "Should parse two separate statements");
 
@@ -164,7 +164,7 @@ fn test_variable_multiline_separation() {
 	"#;
 	let shared_source: Arc<str> = Arc::from(rql);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, rql, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let statements = parser.parse().unwrap();
 	assert_eq!(statements.len(), 2, "Should parse two separate statements from multiline input");
 
@@ -187,7 +187,7 @@ fn test_current() {
 	let source = "true false";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	let true_token = parser.current().unwrap();
 	assert_eq!(true_token.kind, TokenKind::Literal(Literal::True));
@@ -204,7 +204,7 @@ fn test_current_expect_but_eof() {
 	let source = "";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 	let result = parser.current_expect(TokenKind::Separator(Separator::Semicolon));
 	assert_eq!(result, Err(AstError::UnexpectedEof.into()))
 }
@@ -215,7 +215,7 @@ fn test_current_expect() {
 	let source = "true false";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	let result = parser.current_expect(TokenKind::Literal(Literal::True));
 	assert!(result.is_ok());
@@ -232,7 +232,7 @@ fn test_current_expect_but_different() {
 	let source = "true";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 
 	let result = parser.current_expect(TokenKind::Literal(Literal::False));
 	assert!(result.is_err());
@@ -246,7 +246,7 @@ fn test_current_precedence_but_eof() {
 	let source = "";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 	let result = parser.current_precedence();
 	assert_eq!(result, Ok(Precedence::None))
 }
@@ -257,7 +257,7 @@ fn test_current_precedence() {
 	let source = "+";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 	let result = parser.current_precedence();
 	assert_eq!(result, Ok(Precedence::Term))
 }
@@ -268,7 +268,7 @@ fn test_between_precedence() {
 	let source = "BETWEEN";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let parser = Parser::new(&bump, source, tokens);
+	let parser = Parser::new(&bump, tokens);
 	let result = parser.current_precedence();
 	assert_eq!(result, Ok(Precedence::Comparison))
 }
@@ -279,7 +279,7 @@ fn test_parse_between_expression() {
 	let source = "x BETWEEN 1 AND 10";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Between(between)) = result[0].nodes.first() else {
@@ -302,7 +302,7 @@ fn test_pipe_operator_simple() {
 	let source = "from users | sort {name}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -319,7 +319,7 @@ fn test_pipe_operator_multiple() {
 	let source = "from users | filter {age > 18} | sort {name} | take {10}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -338,7 +338,7 @@ fn test_pipe_with_system_tables() {
 	let source = "from system::tables | sort {id}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -355,7 +355,7 @@ fn test_newline_still_works() {
 	let source = "from users\nsort {name}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -372,7 +372,7 @@ fn test_output_prefix_first_statement() {
 	let source = "OUTPUT FROM users; FROM orders";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 2);
@@ -388,7 +388,7 @@ fn test_output_prefix_not_present() {
 	let source = "FROM users; FROM orders";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 2);
@@ -402,7 +402,7 @@ fn test_output_prefix_multiple() {
 	let source = "OUTPUT FROM users; OUTPUT FROM products; FROM orders";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 3);
@@ -417,7 +417,7 @@ fn test_mixed_pipe_and_newline() {
 	let source = "from users | filter {age > 18}\nsort {name} | take {10}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -436,7 +436,7 @@ fn test_a_stray_token_in_braces_is_refused_where_it_stands() {
 	let source = "MAP { 1 2 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let error = parse(&bump, source, tokens).unwrap_err();
+	let error = parse(&bump, tokens).unwrap_err();
 	assert_eq!(error.code, "AST_005");
 	assert_eq!(error.fragment.text(), "2");
 	assert_eq!((error.fragment.line().0, error.fragment.column().0), (1, 9));
@@ -448,6 +448,6 @@ fn test_an_aggregate_by_block_still_parses_after_the_projection_braces() {
 	let source = "AGGREGATE { count(v) } BY { g }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens);
+	let result = parse(&bump, tokens);
 	assert!(result.is_ok(), "{result:?}");
 }

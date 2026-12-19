@@ -19,7 +19,7 @@ fn test_function_no_params() {
 	let source = "UDF hello () { MAP { \"message\": \"Hello\" } }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::DefFunction(def) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -37,7 +37,7 @@ fn test_function_with_params() {
 	let source = "UDF greet ($name) { MAP { \"message\": $name } }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::DefFunction(def) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -56,7 +56,7 @@ fn test_function_with_typed_params() {
 	let source = "UDF add ($a: int32, $b: int32) { $a + $b }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::DefFunction(def) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -85,7 +85,7 @@ fn test_function_with_return_type() {
 	let source = "UDF add ($a: int32, $b: int32) : int32 { $a + $b }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::DefFunction(def) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -105,7 +105,7 @@ fn test_function_mixed_typed_params() {
 	let source = "UDF example ($x, $y: int32) { $x + $y }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::DefFunction(def) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -128,7 +128,7 @@ fn test_return_with_value() {
 	let source = "RETURN 42";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Return(ret) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -144,7 +144,7 @@ fn test_return_without_value() {
 	let source = "RETURN;";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Return(ret) = result.pop().unwrap().nodes.pop().unwrap() else {

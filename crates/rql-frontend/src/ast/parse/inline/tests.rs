@@ -19,7 +19,7 @@ fn test_empty_inline() {
 	let source = "{}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -34,7 +34,7 @@ fn test_single_keyed_value() {
 	let source = "{id: 1}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -56,7 +56,7 @@ fn test_keyword() {
 	let source = "{value: 1}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -78,7 +78,7 @@ fn test_text() {
 	let source = r#"{text: 'Ada'}"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -100,7 +100,7 @@ fn test_multiple_keyed_values() {
 	let source = r#"{id: 1, name: 'Ada'}"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -129,7 +129,7 @@ fn test_identifier_value() {
 	let source = "{keyed_value: someVariable}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -155,7 +155,7 @@ fn test_multiline_inline() {
         }"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -188,7 +188,7 @@ fn test_trailing_comma() {
 	let source = "{id: 1, name: 'Test'}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -209,7 +209,7 @@ fn test_comptokenize_values() {
 	let source = "{result: (1 + 2), enabled: !false}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -232,7 +232,7 @@ fn test_nested_inline() {
 	let source = "{user: {id: 1, name: 'John'}}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, source, tokens).unwrap();
+	let result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {

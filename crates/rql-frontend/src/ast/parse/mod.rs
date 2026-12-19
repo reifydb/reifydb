@@ -115,12 +115,8 @@ const fn get_precedence_for_operator(op: Operator) -> Precedence {
 	}
 }
 
-pub fn parse<'bump>(
-	bump: &'bump Bump,
-	source: &'bump str,
-	tokens: Vec<Token<'bump>>,
-) -> Result<Vec<AstStatement<'bump>>, ValueError> {
-	let mut parser = Parser::new(bump, source, tokens);
+pub fn parse<'bump>(bump: &'bump Bump, tokens: Vec<Token<'bump>>) -> Result<Vec<AstStatement<'bump>>, ValueError> {
+	let mut parser = Parser::new(bump, tokens);
 	parser.parse()
 }
 
@@ -159,9 +155,9 @@ pub(crate) struct Parser<'bump> {
 }
 
 impl<'bump> Parser<'bump> {
-	fn new(bump: &'bump Bump, source: &'bump str, tokens: Vec<Token<'bump>>) -> Self {
+	fn new(bump: &'bump Bump, tokens: Vec<Token<'bump>>) -> Self {
 		let shared = tokens.iter().find_map(|token| token.fragment.source());
-		let source = shared.map(|shared| &**shared).unwrap_or(source);
+		let source = shared.map(|shared| &**shared).unwrap_or("");
 		Self {
 			bump,
 			source,

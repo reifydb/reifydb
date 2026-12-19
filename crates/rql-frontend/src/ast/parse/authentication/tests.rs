@@ -18,7 +18,7 @@ fn test_create_authentication_password() {
 	let source = "CREATE AUTHENTICATION FOR alice { method: password; password: 'secret' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -40,7 +40,7 @@ fn test_create_authentication_token() {
 	let source = "CREATE AUTHENTICATION FOR alice { method: token }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -61,7 +61,7 @@ fn test_drop_authentication() {
 	let source = "DROP AUTHENTICATION FOR alice { method: password }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	assert_eq!(stmts.len(), 1);
 	let node = stmts[0].nodes.first().unwrap();
@@ -83,7 +83,7 @@ fn test_drop_authentication_if_exists() {
 	let source = "DROP AUTHENTICATION IF EXISTS FOR alice { method: token }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let node = stmts[0].nodes.first().unwrap();
 	let drop = match node {
@@ -101,7 +101,7 @@ fn parse_error(source: &str) -> String {
 	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let err = parser.parse().unwrap_err().diagnostic();
 	format!("{} {}", err.code, err.message)
 }
@@ -112,7 +112,7 @@ fn create_method_keeps_ttl_promote_guest_and_unquoted_settings() {
 	let source = "CREATE AUTHENTICATION METHOD github WITH { ttl: 30d, promote_guest: true, client_id: 'abc', redirect_uri: 'https://app/cb' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let Ast::Create(create) = stmts[0].nodes.first().unwrap() else {
 		panic!("not create")
@@ -134,7 +134,7 @@ fn create_method_accepts_forever() {
 	let source = "CREATE AUTHENTICATION METHOD token WITH { ttl: forever }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let Ast::Create(create) = stmts[0].nodes.first().unwrap() else {
 		panic!("not create")
@@ -160,7 +160,7 @@ fn alter_method_may_omit_ttl() {
 	let source = "ALTER AUTHENTICATION METHOD github WITH { redirect_uri: 'y' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let Ast::Alter(alter) = stmts[0].nodes.first().unwrap() else {
 		panic!("not alter")
@@ -183,7 +183,7 @@ fn drop_method_with_and_without_if_exists() {
 		let bump = Bump::new();
 		let shared_source: Arc<str> = Arc::from(source);
 		let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-		let mut parser = Parser::new(&bump, source, tokens);
+		let mut parser = Parser::new(&bump, tokens);
 		let stmts = parser.parse().unwrap();
 		let Ast::Drop(drop) = stmts[0].nodes.first().unwrap() else {
 			panic!("not drop")
@@ -214,7 +214,7 @@ fn an_unknown_setting_reaches_the_provider_check() {
 	let source = "CREATE AUTHENTICATION METHOD github WITH { ttl: 1h, scope: 'x' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let Ast::Create(create) = stmts[0].nodes.first().unwrap() else {
 		panic!("not create")
@@ -231,7 +231,7 @@ fn the_method_word_is_case_insensitive() {
 	let source = "create authentication method token with { ttl: forever }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let stmts = parser.parse().unwrap();
 	let Ast::Create(create) = stmts[0].nodes.first().unwrap() else {
 		panic!("not create")

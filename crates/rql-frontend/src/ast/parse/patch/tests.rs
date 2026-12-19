@@ -17,7 +17,7 @@ fn test_patch_colon_syntax() {
 	let source = "PATCH {status: \"active\"}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -39,7 +39,7 @@ fn test_patch_multiple_assignments() {
 	let source = "PATCH {status: \"active\", score: 100}";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -67,7 +67,7 @@ fn test_patch_without_braces_fails() {
 	let source = "PATCH 1";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "PATCH_001");

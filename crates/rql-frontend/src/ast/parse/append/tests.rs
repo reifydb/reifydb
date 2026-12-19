@@ -19,7 +19,7 @@ fn test_append_query_basic() {
 	let source = "append { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -52,7 +52,7 @@ fn test_append_query_with_from() {
 	let source = "from test::source1 append { from test::source2 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -88,7 +88,7 @@ fn test_append_query_chained() {
 	let source = "from test::source1 append { from test::source2 } append { from test::source3 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -106,7 +106,7 @@ fn test_append_query_without_ttl() {
 	let source = "append { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -125,7 +125,7 @@ fn test_append_query_rejects_a_forget_duration() {
 	let source = "append { from test::orders } with { forget: 1h }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	assert!(parser.parse().is_err(), "a forget on append must be rejected");
 }
@@ -136,7 +136,7 @@ fn test_append_query_rejects_a_full_forget_config() {
 	let source = "append { from test::orders } with { forget: 30m, on: updated }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 
 	assert!(parser.parse().is_err(), "a forget on append must be rejected");
 }
@@ -147,7 +147,7 @@ fn test_append_query_with_unknown_key_rejected() {
 	let source = "append { from test::orders } with { unknown: 'foo' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse();
 	assert!(result.is_err(), "append should reject unknown WITH keys");
 }

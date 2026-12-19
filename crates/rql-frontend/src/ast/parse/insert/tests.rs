@@ -21,7 +21,7 @@ fn test_insert_with_inline_array() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -44,7 +44,7 @@ fn test_insert_with_namespace() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -65,7 +65,7 @@ fn test_insert_from_source_table() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -96,7 +96,7 @@ fn test_insert_variable() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -119,7 +119,7 @@ fn test_insert_missing_source_fails() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
 }
@@ -132,7 +132,7 @@ fn test_insert_missing_target_fails() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
 }
@@ -149,7 +149,7 @@ fn test_insert_multiple_rows() {
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -175,7 +175,7 @@ fn test_insert_ordinal_single_row() {
 	let source = r#"INSERT users [(1, "Alice")]"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -213,7 +213,7 @@ fn test_insert_ordinal_multiple_rows() {
 		"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -247,7 +247,7 @@ fn test_insert_ordinal_with_namespace() {
 	let source = r#"INSERT test::users [(1, "Alice")]"#;
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -273,7 +273,7 @@ fn test_insert_ordinal_with_namespace() {
 
 fn parse_one_statement<'b>(bump: &'b Bump, source: &'b Arc<str>) -> AstStatement<'b> {
 	let tokens = tokenize(bump, source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(bump, source, tokens);
+	let mut parser = Parser::new(bump, tokens);
 	let mut result = parser.parse().unwrap();
 	result.pop().unwrap()
 }
@@ -282,7 +282,7 @@ fn parse_insert_error(source: &str) -> String {
 	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, source, tokens);
+	let mut parser = Parser::new(&bump, tokens);
 	format!("{:?}", parser.parse().unwrap_err())
 }
 

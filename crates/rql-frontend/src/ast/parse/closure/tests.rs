@@ -20,7 +20,7 @@ fn test_closure_simple() {
 	let source = "let $double = ($x) { $x * 2 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -40,7 +40,7 @@ fn test_closure_multi_param() {
 	let source = "let $add = ($a, $b) { $a + $b }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -67,7 +67,7 @@ fn test_closure_empty_params() {
 	let source = "let $greet = () { 42 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {

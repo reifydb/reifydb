@@ -20,7 +20,7 @@ fn identifier() {
 	let source = "x";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -35,7 +35,7 @@ fn identifier_with_underscore() {
 	let source = "some_identifier";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -50,7 +50,7 @@ fn identifier_with_hyphen_context_aware() {
 	let source = "CREATE NAMESPACE my-identifier";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -70,7 +70,7 @@ fn identifier_with_multiple_hyphens() {
 	let source = "CREATE NAMESPACE user-profile-data";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -93,7 +93,7 @@ fn identifier_with_double_hyphens_should_fail() {
 	let tokens: Vec<_> = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
 	assert_eq!(tokens.len(), 6);
 
-	let result = parse(&bump, source, tokens);
+	let result = parse(&bump, tokens);
 
 	assert!(result.is_err(), "Parser should reject trailing tokens after CREATE statement");
 
@@ -113,7 +113,7 @@ fn identifier_backtick_with_hyphen() {
 	let source = "`my-identifier`";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -128,7 +128,7 @@ fn identifier_backtick_without_hyphen() {
 	let source = "`myidentifier`";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -143,7 +143,7 @@ fn identifier_backtick_with_underscore() {
 	let source = "`my_identifier`";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -159,7 +159,7 @@ fn identifier_with_hyphen_and_number_suffix() {
 	let source = "CREATE NAMESPACE twap-10min";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -180,7 +180,7 @@ fn identifier_with_hyphen_and_number_middle() {
 	let source = "CREATE NAMESPACE avg-10min-window";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -200,7 +200,7 @@ fn identifier_with_keyword_and_number() {
 	let source = "CREATE NAMESPACE create-2024-table";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -220,7 +220,7 @@ fn identifier_digit_starting() {
 	let source = "CREATE NAMESPACE 10min";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -240,7 +240,7 @@ fn identifier_digit_starting_with_hyphen() {
 	let source = "CREATE NAMESPACE 10min-window";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, source, tokens).unwrap();
+	let mut result = parse(&bump, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
