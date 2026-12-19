@@ -159,7 +159,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 				};
 				let decoded = OperatorStateKey::decode(key)?;
 				if decoded.operator != self.operator_id
-					|| !decoded.group.is_root() || decoded.keyspace != KeyspaceId::QUEUE_TIMER_WHEEL
+					|| !decoded.group.is_root() || decoded.keyspace
+					!= KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
 				{
 					return None;
 				}
@@ -312,7 +313,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			.into_iter()
 			.filter(|(key, _)| {
 				OperatorStateKey::decode(key).is_none_or(|decoded| {
-					decoded.keyspace != KeyspaceId::QUEUE_TIMER_WHEEL
+					decoded.keyspace != KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
 						&& decoded.keyspace != KeyspaceId::TIMER_INDEX
 				})
 			})
@@ -406,7 +407,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Index<usize> for InProcess
 }
 
 fn is_tumbling_seal(key: &EncodedKey) -> bool {
-	OperatorStateKey::decode(key).is_some_and(|decoded| decoded.keyspace == KeyspaceId::QUEUE_TUMBLING_SEAL)
+	OperatorStateKey::decode(key)
+		.is_some_and(|decoded| decoded.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)
 }
 
 #[cfg(test)]

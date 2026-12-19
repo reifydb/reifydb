@@ -26,9 +26,9 @@ use crate::key::{
 	},
 };
 
-pub const QUEUE_COUNT: usize = 9;
+pub const OPERATOR_QUEUE_COUNT: usize = 9;
 
-pub const QUEUES: [QueueSpec; QUEUE_COUNT] = [
+pub const OPERATOR_QUEUES: [OperatorQueueSpec; OPERATOR_QUEUE_COUNT] = [
 	spec::<RollingAgeOut>(),
 	spec::<ForgetPassQueue>(),
 	spec::<TumblingSeal>(),
@@ -40,7 +40,7 @@ pub const QUEUES: [QueueSpec; QUEUE_COUNT] = [
 	spec::<TimerWheel>(),
 ];
 
-pub trait QueueKey: Copy + Debug + 'static {
+pub trait OperatorQueueKey: Copy + Debug + 'static {
 	const ID: KeyspaceId;
 	const NAME: &'static str;
 
@@ -49,22 +49,22 @@ pub trait QueueKey: Copy + Debug + 'static {
 	fn lead_len(key: &[u8]) -> usize;
 }
 
-pub trait DueOperatorQueueKey: QueueKey {
+pub trait DueOperatorQueueKey: OperatorQueueKey {
 	type Due;
 
 	fn at(due: &Self::Due) -> Self::Key;
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct QueueSpec {
+pub struct OperatorQueueSpec {
 	pub id: KeyspaceId,
 	pub name: &'static str,
 	pub lead_len: fn(&[u8]) -> usize,
 	pub width: Option<usize>,
 }
 
-const fn spec<Q: QueueKey>() -> QueueSpec {
-	QueueSpec {
+const fn spec<Q: OperatorQueueKey>() -> OperatorQueueSpec {
+	OperatorQueueSpec {
 		id: Q::ID,
 		name: Q::NAME,
 		lead_len: Q::lead_len,
@@ -72,8 +72,8 @@ const fn spec<Q: QueueKey>() -> QueueSpec {
 	}
 }
 
-pub fn queue_slot(id: KeyspaceId) -> Option<usize> {
-	id.is_queue().then(|| (id.0 - KeyspaceId::LOWEST_QUEUE) as usize)
+pub fn operator_queue_slot(id: KeyspaceId) -> Option<usize> {
+	id.is_operator_queue().then(|| (id.0 - KeyspaceId::LOWEST_OPERATOR_QUEUE) as usize)
 }
 
 const fn first_column_width<K: KeyLayout>() -> usize {
@@ -84,9 +84,9 @@ const fn last_column_width<K: KeyLayout>() -> usize {
 	K::COLUMNS[K::COLUMNS.len() - 1].ty.width()
 }
 
-impl QueueKey for RollingAgeOut {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_ROLLING_AGE_OUT;
-	const NAME: &'static str = "QUEUE_ROLLING_AGE_OUT";
+impl OperatorQueueKey for RollingAgeOut {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
+	const NAME: &'static str = "OPERATOR_QUEUE_ROLLING_AGE_OUT";
 
 	type Key = RollingAgeOutKey;
 
@@ -95,9 +95,9 @@ impl QueueKey for RollingAgeOut {
 	}
 }
 
-impl QueueKey for ForgetPassQueue {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_FORGET_PASS;
-	const NAME: &'static str = "QUEUE_FORGET_PASS";
+impl OperatorQueueKey for ForgetPassQueue {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_FORGET_PASS;
+	const NAME: &'static str = "OPERATOR_QUEUE_FORGET_PASS";
 
 	type Key = ForgetPassQueueKey;
 
@@ -106,9 +106,9 @@ impl QueueKey for ForgetPassQueue {
 	}
 }
 
-impl QueueKey for TumblingSeal {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_TUMBLING_SEAL;
-	const NAME: &'static str = "QUEUE_TUMBLING_SEAL";
+impl OperatorQueueKey for TumblingSeal {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL;
+	const NAME: &'static str = "OPERATOR_QUEUE_TUMBLING_SEAL";
 
 	type Key = TumblingSealSuffix;
 
@@ -117,9 +117,9 @@ impl QueueKey for TumblingSeal {
 	}
 }
 
-impl QueueKey for JoinForgetDue {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_JOIN_FORGET_DUE;
-	const NAME: &'static str = "QUEUE_JOIN_FORGET_DUE";
+impl OperatorQueueKey for JoinForgetDue {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE;
+	const NAME: &'static str = "OPERATOR_QUEUE_JOIN_FORGET_DUE";
 
 	type Key = JoinForgetDueKey;
 
@@ -128,9 +128,9 @@ impl QueueKey for JoinForgetDue {
 	}
 }
 
-impl QueueKey for CustomManagedDue {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE;
-	const NAME: &'static str = "QUEUE_CUSTOM_MANAGED_DUE";
+impl OperatorQueueKey for CustomManagedDue {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE;
+	const NAME: &'static str = "OPERATOR_QUEUE_CUSTOM_MANAGED_DUE";
 
 	type Key = CustomManagedDueKey;
 
@@ -139,9 +139,9 @@ impl QueueKey for CustomManagedDue {
 	}
 }
 
-impl QueueKey for RowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_ROW_TTL_ENTRY;
-	const NAME: &'static str = "QUEUE_ROW_TTL_ENTRY";
+impl OperatorQueueKey for RowTtlEntry {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
+	const NAME: &'static str = "OPERATOR_QUEUE_ROW_TTL_ENTRY";
 
 	type Key = RowTtlEntryKey;
 
@@ -150,9 +150,9 @@ impl QueueKey for RowTtlEntry {
 	}
 }
 
-impl QueueKey for PartitionedRowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY;
-	const NAME: &'static str = "QUEUE_PARTITIONED_ROW_TTL_ENTRY";
+impl OperatorQueueKey for PartitionedRowTtlEntry {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY;
+	const NAME: &'static str = "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY";
 
 	type Key = PartitionedRowTtlEntryKey;
 
@@ -163,9 +163,9 @@ impl QueueKey for PartitionedRowTtlEntry {
 	}
 }
 
-impl QueueKey for ForgetBatch {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_FORGET_BATCH;
-	const NAME: &'static str = "QUEUE_FORGET_BATCH";
+impl OperatorQueueKey for ForgetBatch {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH;
+	const NAME: &'static str = "OPERATOR_QUEUE_FORGET_BATCH";
 
 	type Key = ForgetBatchKey;
 
@@ -174,9 +174,9 @@ impl QueueKey for ForgetBatch {
 	}
 }
 
-impl QueueKey for TimerWheel {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_TIMER_WHEEL;
-	const NAME: &'static str = "QUEUE_TIMER_WHEEL";
+impl OperatorQueueKey for TimerWheel {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL;
+	const NAME: &'static str = "OPERATOR_QUEUE_TIMER_WHEEL";
 
 	type Key = TimerWheelKey;
 

@@ -49,7 +49,7 @@ const UNDECODABLE_STATE_KEY: &str = "a scoped operator-state key must decode";
 
 fn deny_operator_queue_keys<'a>(keys: impl IntoIterator<Item = &'a GroupStateKey>) {
 	for key in keys {
-		if let Some(keyspace) = key.keyspace().filter(|keyspace| keyspace.is_queue()) {
+		if let Some(keyspace) = key.keyspace().filter(|keyspace| keyspace.is_operator_queue()) {
 			panic!(
 				"state call on queue keyspace {}; operator queues are reached only through the operator queue calls",
 				keyspace.name()
@@ -63,7 +63,7 @@ fn deny_operator_queue_range(range: &GroupStateRange) {
 		GroupStateRange::Keyspace {
 			keyspace,
 			..
-		} if keyspace.is_queue() => panic!(
+		} if keyspace.is_operator_queue() => panic!(
 			"state range over queue keyspace {}; operator queues are reached only through the operator queue calls",
 			keyspace.name()
 		),

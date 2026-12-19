@@ -192,7 +192,7 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 	.unwrap();
 	assert_eq!(
 		occupied_keyspaces(&store, operator),
-		vec![KeyspaceId::JOIN_ROW_FORGET, KeyspaceId::QUEUE_JOIN_FORGET_DUE],
+		vec![KeyspaceId::JOIN_ROW_FORGET, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE],
 		"precondition: an arm occupies a group scoped keyspace and a root scoped one"
 	);
 

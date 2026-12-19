@@ -4,10 +4,10 @@
 use imbl::ordmap::DiffItem;
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 
-use crate::queue::map::{Queue, Tails};
+use crate::operator_queue::map::{OperatorQueue, Tails};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum QueueDelete {
+pub enum OperatorQueueDelete {
 	Lead(EncodedKey),
 	Range {
 		first: EncodedKey,
@@ -17,19 +17,19 @@ pub enum QueueDelete {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct QueueChanges {
-	pub deletes: Vec<QueueDelete>,
+pub struct OperatorQueueChanges {
+	pub deletes: Vec<OperatorQueueDelete>,
 	pub upserts: Vec<(EncodedKey, EncodedPodRow)>,
 }
 
-impl QueueChanges {
+impl OperatorQueueChanges {
 	pub fn is_empty(&self) -> bool {
 		self.deletes.is_empty() && self.upserts.is_empty()
 	}
 }
 
-pub fn coalesce(flushed: &Queue, current: &Queue) -> QueueChanges {
-	let mut changes = QueueChanges::default();
+pub fn coalesce(flushed: &OperatorQueue, current: &OperatorQueue) -> OperatorQueueChanges {
+	let mut changes = OperatorQueueChanges::default();
 	for item in flushed.leads().diff(current.leads()) {
 		match item {
 			DiffItem::Add(lead, tails) => {
@@ -37,7 +37,7 @@ pub fn coalesce(flushed: &Queue, current: &Queue) -> QueueChanges {
 					changes.upserts.push((join(lead, tail), row.clone()));
 				}
 			}
-			DiffItem::Remove(lead, _) => changes.deletes.push(QueueDelete::Lead(lead.clone())),
+			DiffItem::Remove(lead, _) => changes.deletes.push(OperatorQueueDelete::Lead(lead.clone())),
 			DiffItem::Update {
 				old: (lead, old),
 				new: (_, new),
@@ -47,7 +47,7 @@ pub fn coalesce(flushed: &Queue, current: &Queue) -> QueueChanges {
 	changes
 }
 
-fn coalesce_tails(lead: &EncodedKey, old: &Tails, new: &Tails, changes: &mut QueueChanges) {
+fn coalesce_tails(lead: &EncodedKey, old: &Tails, new: &Tails, changes: &mut OperatorQueueChanges) {
 	let mut run: Option<(&EncodedKey, &EncodedKey)> = None;
 	for item in old.diff(new) {
 		match item {
@@ -77,10 +77,10 @@ fn coalesce_tails(lead: &EncodedKey, old: &Tails, new: &Tails, changes: &mut Que
 	}
 }
 
-fn delete_of(lead: &EncodedKey, (first, last): (&EncodedKey, &EncodedKey)) -> QueueDelete {
+fn delete_of(lead: &EncodedKey, (first, last): (&EncodedKey, &EncodedKey)) -> OperatorQueueDelete {
 	match first == last {
-		true => QueueDelete::Key(join(lead, first)),
-		false => QueueDelete::Range {
+		true => OperatorQueueDelete::Key(join(lead, first)),
+		false => OperatorQueueDelete::Range {
 			first: join(lead, first),
 			last: join(lead, last),
 		},

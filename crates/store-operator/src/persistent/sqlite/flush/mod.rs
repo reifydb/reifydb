@@ -14,7 +14,7 @@ use tracing::instrument;
 
 use crate::{
 	persistent::sqlite::{
-		SqlitePersistent, queue,
+		SqlitePersistent, operator_queue,
 		registry::TableRegistry,
 		route,
 		sample::sample_changes,
@@ -47,7 +47,7 @@ impl SqlitePersistent {
 						*operator,
 						self.inner.tables.mask(*operator),
 					);
-					queue::drop_operator(&transaction, *operator);
+					operator_queue::drop_operator(&transaction, *operator);
 				}
 			}
 		}
@@ -64,7 +64,7 @@ impl SqlitePersistent {
 			route::forget_group(&transaction, *operator, *group, &mask);
 		}
 
-		queue::write(&transaction, &batch.queues);
+		operator_queue::write(&transaction, &batch.operator_queues);
 
 		for (flow, entry) in &batch.checkpoints {
 			match entry {

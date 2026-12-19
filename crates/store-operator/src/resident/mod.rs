@@ -47,8 +47,8 @@ use reifydb_wal::lsn::Lsn;
 use crate::persistent::Fetch;
 use crate::{
 	actor::{Waker, resident_evict::EvictMessage, resident_flush::FlushMessage},
+	operator_queue::{FrozenOperatorQueues, OperatorQueueStore},
 	persistent::PersistentTier,
-	queue::{FrozenQueues, QueueStore},
 	range::{OperatorRangeTier, RangeSink},
 	resident::slot::{Slot, SlotInner},
 	types::{DropMarker, FlushBatch, OperatorWrite, StagedWrite},
@@ -157,7 +157,7 @@ struct FrozenSet {
 	checkpoints: BTreeMap<FlowId, Option<FlowCheckpoint>>,
 	drops: Vec<DropMarker>,
 	forgotten: Vec<(OperatorId, GroupId)>,
-	queues: Vec<FrozenQueues>,
+	operator_queues: Vec<FrozenOperatorQueues>,
 	bytes: ByteSize,
 	through: Option<Lsn>,
 }
@@ -213,7 +213,7 @@ pub struct Shared {
 	live_heads: Mutex<BTreeMap<u64, Option<Lsn>>>,
 	applied: Mutex<Option<Lsn>>,
 	last_saved: Mutex<Option<Lsn>>,
-	queues: QueueStore,
+	operator_queues: OperatorQueueStore,
 	#[cfg(test)]
 	persist_interlock: Mutex<Option<tests::PersistInterlock>>,
 	#[cfg(test)]
@@ -264,8 +264,8 @@ impl Resident {
 		&self.shared
 	}
 
-	pub fn queues(&self) -> &QueueStore {
-		&self.shared.queues
+	pub fn operator_queues(&self) -> &OperatorQueueStore {
+		&self.shared.operator_queues
 	}
 
 	pub fn attach_flusher(&self, flusher: Waker<FlushMessage>) {

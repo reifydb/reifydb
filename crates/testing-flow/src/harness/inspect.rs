@@ -40,7 +40,7 @@ impl<O: HostOperator> Harness<O> {
 		let mut footprint = StateFootprint::default();
 		for item in &items {
 			if let TaggedKey::OperatorState(state) = &item.key
-				&& state.keyspace == KeyspaceId::QUEUE_TUMBLING_SEAL
+				&& state.keyspace == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL
 			{
 				footprint.sealing_windows += 1;
 			}
@@ -87,7 +87,7 @@ impl<O: HostOperator> Harness<O> {
 			let TaggedKey::OperatorState(state) = &item.key else {
 				continue;
 			};
-			if state.keyspace != KeyspaceId::QUEUE_TIMER_WHEEL {
+			if state.keyspace != KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
 				continue;
 			}
 			let Some(wheel) = TimerWheelKey::from_suffix_bytes(&state.suffix) else {

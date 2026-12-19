@@ -6,7 +6,7 @@ pub mod due;
 pub mod extremum;
 pub mod join;
 pub mod lookup;
-pub mod queue;
+pub mod operator_queue;
 pub mod ringbuffer;
 pub mod root;
 pub mod row_ttl;
@@ -246,16 +246,16 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		KeyspaceId::JOIN_PUBLISHED
 		| KeyspaceId::JOIN_PIN
 		| KeyspaceId::JOIN_SCHEMA
-		| KeyspaceId::QUEUE_JOIN_FORGET_DUE
+		| KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE
 		| KeyspaceId::LOOKUP_READ
 		| KeyspaceId::JOIN_ROW_MAPPING
 		| KeyspaceId::DISTINCT_ENTRY
 		| KeyspaceId::DISTINCT_LAYOUT
-		| KeyspaceId::QUEUE_ROLLING_AGE_OUT
-		| KeyspaceId::QUEUE_TUMBLING_SEAL
-		| KeyspaceId::QUEUE_FORGET_PASS
+		| KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT
+		| KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL
+		| KeyspaceId::OPERATOR_QUEUE_FORGET_PASS
 		| KeyspaceId::FORGET_CURSOR
-		| KeyspaceId::QUEUE_FORGET_BATCH
+		| KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH
 		| KeyspaceId::SOURCE_WATERMARK
 		| KeyspaceId::SEAL_LEDGER
 		| KeyspaceId::NODE_COUNTER
@@ -265,7 +265,7 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::GUEST_ROW_MAPPING
 		| KeyspaceId::CUSTOM_UNMANAGED
 		| KeyspaceId::CUSTOM_MANAGED
-		| KeyspaceId::QUEUE_CUSTOM_MANAGED_DUE
+		| KeyspaceId::OPERATOR_QUEUE_CUSTOM_MANAGED_DUE
 		| KeyspaceId::CUSTOM_MANAGED_LATEST
 		| KeyspaceId::RINGBUFFER_FORWARD
 		| KeyspaceId::RINGBUFFER_ENTRY
@@ -273,11 +273,11 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::RINGBUFFER_NEXT_ROW
 		| KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY
 		| KeyspaceId::PARTITIONED_RINGBUFFER_META
-		| KeyspaceId::QUEUE_ROW_TTL_ENTRY
-		| KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY
+		| KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY
+		| KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY
 		| KeyspaceId::ROW_TTL_ARM
 		| KeyspaceId::PARTITIONED_ROW_TTL_ARM
-		| KeyspaceId::QUEUE_TIMER_WHEEL
+		| KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
 		| KeyspaceId::TIMER_INDEX => RootSibling::None,
 
 		other => panic!(

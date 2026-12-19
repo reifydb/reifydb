@@ -7,7 +7,7 @@ use imbl::{HashMap, OrdMap};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	key::operator::{
-		keyspace::{queue::QueueSpec, timer::TimerWheelKey},
+		keyspace::{operator_queue::OperatorQueueSpec, timer::TimerWheelKey},
 		state::KeyspaceId,
 	},
 	state::{timer::TimerKind, typed::SuffixBytes},
@@ -19,7 +19,7 @@ pub type Tails = OrdMap<EncodedKey, EncodedPodRow>;
 pub type UniqueTimers = HashMap<(TimerKind, [u8; 16]), DateTime>;
 
 #[derive(Clone)]
-pub struct Queue {
+pub struct OperatorQueue {
 	lead_len: fn(&[u8]) -> usize,
 	leads: OrdMap<EncodedKey, Tails>,
 	unique: Option<UniqueTimers>,
@@ -27,8 +27,8 @@ pub struct Queue {
 	bytes: usize,
 }
 
-impl Queue {
-	pub fn new(spec: &QueueSpec) -> Self {
+impl OperatorQueue {
+	pub fn new(spec: &OperatorQueueSpec) -> Self {
 		Self {
 			lead_len: spec.lead_len,
 			leads: OrdMap::new(),
@@ -179,8 +179,8 @@ fn joined(lead: &EncodedKey, tail: &EncodedKey) -> EncodedKey {
 	EncodedKey::new(key)
 }
 
-fn is_wheel(spec: &QueueSpec) -> bool {
-	spec.id == KeyspaceId::QUEUE_TIMER_WHEEL
+fn is_wheel(spec: &OperatorQueueSpec) -> bool {
+	spec.id == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL
 }
 
 fn wheel_key(key: &[u8]) -> TimerWheelKey {

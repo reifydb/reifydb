@@ -5,7 +5,7 @@ mod checkpoint;
 mod enumerate;
 mod flush;
 pub mod metrics;
-pub(crate) mod queue;
+pub(crate) mod operator_queue;
 mod registry;
 mod route;
 mod sample;

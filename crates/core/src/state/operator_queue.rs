@@ -8,7 +8,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	key::operator::{
-		keyspace::queue::{DueOperatorQueueKey, QueueKey},
+		keyspace::operator_queue::{DueOperatorQueueKey, OperatorQueueKey},
 		state::KeyspaceId,
 	},
 	state::typed::SuffixBytes,
@@ -102,7 +102,7 @@ fn lead_of<K: DueOperatorQueueKey>(due: &K::Due) -> Vec<u8> {
 	bytes
 }
 
-fn typed<K: QueueKey>(key: &EncodedKey) -> K::Key {
+fn typed<K: OperatorQueueKey>(key: &EncodedKey) -> K::Key {
 	K::Key::from_suffix_bytes(key.as_slice())
 		.unwrap_or_else(|| panic!("{} key of {} bytes does not decode", K::NAME, key.len()))
 }

@@ -7,7 +7,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{
-				queue::QUEUES,
+				operator_queue::OPERATOR_QUEUES,
 				row_ttl::{PartitionedRowTtlEntryKey, RowTtlEntryKey},
 				timer::TimerWheelKey,
 			},
@@ -21,15 +21,15 @@ use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number:
 use rusqlite::{Transaction, TransactionBehavior, params};
 
 use crate::{
+	operator_queue::{FrozenOperatorQueues, OperatorQueueFlush, OperatorQueueStore, map::OperatorQueue},
 	persistent::{
 		PersistentTier,
 		sqlite::{
 			SqlitePersistent,
-			queue::{drop_operator, table, write},
+			operator_queue::{drop_operator, table, write},
 			tests::open,
 		},
 	},
-	queue::{FrozenQueues, QueueFlush, QueueStore, map::Queue},
 };
 
 const OP: OperatorId = OperatorId(7);
@@ -74,17 +74,17 @@ fn in_txn(store: &SqlitePersistent, body: impl FnOnce(&Transaction)) {
 	txn.commit().expect("the test txn commits");
 }
 
-fn flush(queues: &QueueStore, store: &SqlitePersistent) {
+fn flush(queues: &OperatorQueueStore, store: &SqlitePersistent) {
 	// Freeze, diff, write and settle, the flush actor's order with sqlite in the middle.
 	let frozen = queues.freeze();
-	let flushes: Vec<QueueFlush> = frozen.iter().flat_map(FrozenQueues::changes).collect();
+	let flushes: Vec<OperatorQueueFlush> = frozen.iter().flat_map(FrozenOperatorQueues::changes).collect();
 	in_txn(store, |txn| write(txn, &flushes));
 	queues.settle();
 }
 
 fn stored(store: &SqlitePersistent, queue: KeyspaceId) -> Vec<(i64, Vec<u8>, Vec<u8>)> {
 	// Every row of one queue table in primary key order, read straight from sqlite.
-	let spec = QUEUES.iter().find(|spec| spec.id == queue).expect("a queue id");
+	let spec = OPERATOR_QUEUES.iter().find(|spec| spec.id == queue).expect("a queue id");
 	let guard = store.inner.conn.lock();
 	let conn = guard.as_ref().expect("the test store is open");
 	let mut statement = conn
@@ -108,33 +108,33 @@ fn keys_of(store: &SqlitePersistent, queue: KeyspaceId, operator: OperatorId) ->
 		.collect()
 }
 
-fn loaded(store: &SqlitePersistent) -> QueueStore {
+fn loaded(store: &SqlitePersistent) -> OperatorQueueStore {
 	// A fresh queue store filled from sqlite, as store open does before replay.
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	queues.load(&PersistentTier::Sqlite(store.clone()));
 	queues
 }
 
 #[test]
 fn every_queue_has_its_table_named_after_the_queue() {
-	// Names follow d7 / d8 (QUEUE_ prefix, QUEUE_FORGET_PASS) and must exist right after open.
+	// Names follow d7 / d8 / r38 (OPERATOR_QUEUE_ prefix) and must exist right after open.
 	let store = open();
-	let names: Vec<String> = QUEUES.iter().map(table).collect();
+	let names: Vec<String> = OPERATOR_QUEUES.iter().map(table).collect();
 	assert_eq!(
 		names,
 		vec![
-			"queue_rolling_age_out",
-			"queue_forget_pass",
-			"queue_tumbling_seal",
-			"queue_join_forget_due",
-			"queue_custom_managed_due",
-			"queue_row_ttl_entry",
-			"queue_partitioned_row_ttl_entry",
-			"queue_forget_batch",
-			"queue_timer_wheel",
+			"operator_queue_rolling_age_out",
+			"operator_queue_forget_pass",
+			"operator_queue_tumbling_seal",
+			"operator_queue_join_forget_due",
+			"operator_queue_custom_managed_due",
+			"operator_queue_row_ttl_entry",
+			"operator_queue_partitioned_row_ttl_entry",
+			"operator_queue_forget_batch",
+			"operator_queue_timer_wheel",
 		]
 	);
-	for queue in QUEUES {
+	for queue in OPERATOR_QUEUES {
 		assert!(stored(&store, queue.id).is_empty(), "the {} table must exist and start empty", queue.name);
 	}
 }
@@ -143,31 +143,41 @@ fn every_queue_has_its_table_named_after_the_queue() {
 fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 	// Boot rebuilds the queues from sqlite alone; any drift fires a timer twice or never.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	for row_number in 0..50u64 {
 		queues.push(
 			OP,
-			KeyspaceId::QUEUE_ROW_TTL_ENTRY,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
 			&row_ttl_key(10 + row_number % 5, row_number),
 			row(b"r"),
 		);
 	}
-	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1), row(b"t"));
-	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(90, TimerKind::Seal, 2), row(b"s"));
-	queues.push(OTHER, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(300, TimerKind::ForgetPass, 3), row(b"f"));
-	queues.push(OTHER, KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY, &partitioned_key(&[4, 0], 7, 1), row(b"p"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1), row(b"t"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(90, TimerKind::Seal, 2), row(b"s"));
+	queues.push(
+		OTHER,
+		KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
+		&wheel_key(300, TimerKind::ForgetPass, 3),
+		row(b"f"),
+	);
+	queues.push(
+		OTHER,
+		KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+		&partitioned_key(&[4, 0], 7, 1),
+		row(b"p"),
+	);
 	flush(&queues, &store);
-	queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 0));
-	queues.push(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(150, TimerKind::Tick, 1), row(b"t"));
-	queues.remove(OP, KeyspaceId::QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1));
+	queues.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 0));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(150, TimerKind::Tick, 1), row(b"t"));
+	queues.remove(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1));
 	flush(&queues, &store);
 
 	let reloaded = loaded(&store);
 	for operator in [OP, OTHER] {
-		for spec in QUEUES {
+		for spec in OPERATOR_QUEUES {
 			let before = queues.snapshot(operator, spec.id);
 			let after = reloaded.snapshot(operator, spec.id);
-			let walk = |queue: &Queue| {
+			let walk = |queue: &OperatorQueue| {
 				queue.leads()
 					.iter()
 					.flat_map(|(lead, tails)| {
@@ -190,10 +200,10 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 			);
 		}
 	}
-	let wheel = reloaded.snapshot(OP, KeyspaceId::QUEUE_TIMER_WHEEL);
+	let wheel = reloaded.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
 	assert_eq!(wheel.unique_due(TimerKind::Tick, &[1; 16]), Some(DateTime::from_order(150)));
 	assert_eq!(wheel.unique_due(TimerKind::Seal, &[2; 16]), None, "a non-unique kind never enters the map");
-	let other = reloaded.snapshot(OTHER, KeyspaceId::QUEUE_TIMER_WHEEL);
+	let other = reloaded.snapshot(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
 	assert_eq!(other.unique_due(TimerKind::ForgetPass, &[3; 16]), Some(DateTime::from_order(300)));
 	let mut wheels = reloaded.wheels();
 	wheels.sort();
@@ -211,22 +221,25 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 fn a_popped_lead_leaves_no_row_and_its_neighbours_stay() {
 	// The prefix delete must take exactly the popped due bucket, not the leads around it.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	for row_number in 0..826u64 {
-		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
 	}
-	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(9, 1), row(b"before"));
-	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(11, 0), row(b"after"));
-	queues.push(OTHER, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 5), row(b"other"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(9, 1), row(b"before"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(11, 0), row(b"after"));
+	queues.push(OTHER, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 5), row(b"other"));
 	flush(&queues, &store);
 
 	for row_number in 0..826u64 {
-		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
 	flush(&queues, &store);
-	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OP), vec![row_ttl_key(9, 1), row_ttl_key(11, 0)]);
 	assert_eq!(
-		keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OTHER),
+		keys_of(&store, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, OP),
+		vec![row_ttl_key(9, 1), row_ttl_key(11, 0)]
+	);
+	assert_eq!(
+		keys_of(&store, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, OTHER),
 		vec![row_ttl_key(10, 5)],
 		"the same due of another operator is another row"
 	);
@@ -236,35 +249,35 @@ fn a_popped_lead_leaves_no_row_and_its_neighbours_stay() {
 fn a_live_key_between_popped_tails_survives_the_range_deletes() {
 	// The range rule is checked in memory; this checks sqlite honours BETWEEN on the same bytes.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	for row_number in 1..=5u64 {
-		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
 	}
 	flush(&queues, &store);
 	for row_number in [1u64, 2, 4, 5] {
-		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
 	flush(&queues, &store);
-	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_ROW_TTL_ENTRY, OP), vec![row_ttl_key(10, 3)]);
+	assert_eq!(keys_of(&store, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, OP), vec![row_ttl_key(10, 3)]);
 }
 
 #[test]
 fn a_key_removed_and_pushed_again_in_one_flush_is_present_after_load() {
 	// k3: keys pushed again are written after the deletes, so the last write wins on disk too.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	for row_number in 1..=3u64 {
-		queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
+		queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
 	}
 	flush(&queues, &store);
 	for row_number in 1..=3u64 {
-		queues.remove(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+		queues.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
-	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
-	queues.push(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 3), row(b"old"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
+	queues.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 3), row(b"old"));
 	flush(&queues, &store);
 
-	let reloaded = loaded(&store).snapshot(OP, KeyspaceId::QUEUE_ROW_TTL_ENTRY);
+	let reloaded = loaded(&store).snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert_eq!(reloaded.entries(), 2);
 	assert_eq!(reloaded.get(&row_ttl_key(10, 2)), Some(&row(b"new")));
 	assert_eq!(reloaded.get(&row_ttl_key(10, 3)), Some(&row(b"old")));
@@ -275,11 +288,11 @@ fn a_key_removed_and_pushed_again_in_one_flush_is_present_after_load() {
 fn dropping_an_operator_deletes_its_rows_in_every_queue_table() {
 	// A dropped operator's queue rows would load at the next boot and fire for an operator that is gone.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	for operator in [OP, OTHER] {
-		for spec in QUEUES {
+		for spec in OPERATOR_QUEUES {
 			let key = match spec.id {
-				KeyspaceId::QUEUE_TIMER_WHEEL => wheel_key(100, TimerKind::Seal, 1),
+				KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL => wheel_key(100, TimerKind::Seal, 1),
 				_ => row_ttl_key(10, 1),
 			};
 			queues.push(operator, spec.id, &key, row(b"x"));
@@ -287,7 +300,7 @@ fn dropping_an_operator_deletes_its_rows_in_every_queue_table() {
 	}
 	flush(&queues, &store);
 	in_txn(&store, |txn| drop_operator(txn, OP));
-	for spec in QUEUES {
+	for spec in OPERATOR_QUEUES {
 		assert!(keys_of(&store, spec.id, OP).is_empty(), "{} kept a row of the dropped operator", spec.name);
 		assert_eq!(keys_of(&store, spec.id, OTHER).len(), 1, "{} lost a row of another operator", spec.name);
 	}
@@ -297,14 +310,14 @@ fn dropping_an_operator_deletes_its_rows_in_every_queue_table() {
 fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 	// Partition bytes may prefix each other; the escaped encoding must keep each lead's prefix delete inside it.
 	let store = open();
-	let queues = QueueStore::default();
+	let queues = OperatorQueueStore::default();
 	let partitions: [&[u8]; 5] = [&[], &[1], &[1, 0], &[1, 2], &[1, 0xFF]];
 	for partition in partitions {
 		for due in [7u64, u64::MAX] {
 			for row_number in 1..=3u64 {
 				queues.push(
 					OP,
-					KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+					KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 					&partitioned_key(partition, due, row_number),
 					row(b"p"),
 				);
@@ -316,7 +329,7 @@ fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 		for row_number in 1..=3u64 {
 			queues.remove(
 				OP,
-				KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+				KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 				&partitioned_key(&[1], due, row_number),
 			);
 		}
@@ -332,5 +345,5 @@ fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
 		}
 	}
 	expected.sort();
-	assert_eq!(keys_of(&store, KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY, OP), expected);
+	assert_eq!(keys_of(&store, KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY, OP), expected);
 }

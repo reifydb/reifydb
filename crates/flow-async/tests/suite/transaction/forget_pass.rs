@@ -138,8 +138,8 @@ fn a_budget_stopping_between_keyspaces_resumes_where_it_left_off() {
 	let id = GroupId::of(&EncodedKey::new(b"outlives-its-budget"));
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 1);
 	write(&mut txn, id, KeyspaceId::GUEST_ROW_MAPPING, 2);
-	write(&mut txn, id, KeyspaceId::QUEUE_TIMER_WHEEL, 1);
-	write(&mut txn, id, KeyspaceId::QUEUE_TIMER_WHEEL, 2);
+	write(&mut txn, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, 1);
+	write(&mut txn, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, 2);
 
 	let partial = txn.forget_group_identity(NODE, id, 3).unwrap();
 

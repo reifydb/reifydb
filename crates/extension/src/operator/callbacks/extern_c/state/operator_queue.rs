@@ -7,7 +7,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	common::OperatorClass,
 	key::operator::{
-		keyspace::queue::{QUEUES, queue_slot},
+		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 		state::{KeyspaceId, mask::guest_may_address},
 	},
 	state::operator_queue::OperatorQueueEntry,
@@ -32,10 +32,10 @@ use crate::{
 };
 
 fn admitted_width(class: OperatorClass, queue: KeyspaceId) -> Option<usize> {
-	if !queue.is_queue() || !guest_may_address(class, queue) {
+	if !queue.is_operator_queue() || !guest_may_address(class, queue) {
 		return None;
 	}
-	QUEUES[queue_slot(queue)?].width
+	OPERATOR_QUEUES[operator_queue_slot(queue)?].width
 }
 
 fn sized_key(bytes: Vec<u8>, width: usize) -> Option<EncodedKey> {

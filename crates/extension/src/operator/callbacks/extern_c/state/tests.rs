@@ -20,7 +20,7 @@ use reifydb_core::{
 	key::operator::{
 		keyspace::{
 			join::JoinRowMappingKey,
-			queue::{QUEUES, queue_slot},
+			operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 			suffix_width_of,
 		},
 		state::{
@@ -153,14 +153,14 @@ impl OperatorQueueAccess for RecordingHost {
 }
 
 fn queue_key(queue: KeyspaceId) -> Vec<u8> {
-	let width = QUEUES[queue_slot(queue).expect("a fixture queue is a queue")]
+	let width = OPERATOR_QUEUES[operator_queue_slot(queue).expect("a fixture queue is a queue")]
 		.width
 		.expect("a fixture queue has a fixed key width");
 	vec![3u8; width]
 }
 
 fn popped_seal_entry() -> OperatorQueueEntry {
-	(EncodedKey::new(queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL)), EncodedPodRow::new(&[9]))
+	(EncodedKey::new(queue_key(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL)), EncodedPodRow::new(&[9]))
 }
 
 fn queue_push(ctx: *mut ExternCContextRaw, queue: KeyspaceId, key: &[u8]) -> i32 {
@@ -571,7 +571,7 @@ fn padded(prefix: &[u8], fill: u8) -> Vec<u8> {
 #[test]
 fn a_guest_range_naming_a_host_keyspace_is_refused() {
 	let (status, reached, seen) =
-		with_recording_context(|ctx| guest_range(ctx, KeyspaceId::QUEUE_TIMER_WHEEL, None, None));
+		with_recording_context(|ctx| guest_range(ctx, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, None, None));
 
 	assert_eq!(status, EXTERN_C_ERROR_INTERNAL, "a guest must not be able to scan the timer wheel");
 	assert!(!reached, "and the refusal must land before the host is touched");
@@ -818,8 +818,8 @@ fn a_windowed_guest_reads_its_window_and_identity_keyspaces_and_nothing_else() {
 	let range =
 		|keyspace| with_class_context(OperatorClass::Windowed, |ctx| guest_range(ctx, keyspace, None, None)).0;
 	assert_eq!(range(KeyspaceId::GUEST_ROW_MAPPING), EXTERN_C_OK);
-	assert_eq!(range(KeyspaceId::QUEUE_TUMBLING_SEAL), EXTERN_C_OK);
-	assert_eq!(range(KeyspaceId::QUEUE_TIMER_WHEEL), EXTERN_C_ERROR_INTERNAL);
+	assert_eq!(range(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL), EXTERN_C_OK);
+	assert_eq!(range(KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), EXTERN_C_ERROR_INTERNAL);
 	assert_eq!(range(KeyspaceId::CUSTOM_MANAGED), EXTERN_C_ERROR_INTERNAL);
 }
 
@@ -1001,11 +1001,12 @@ fn only_a_windowed_guest_pushes_and_removes_and_only_on_the_queues_it_owns() {
 	// A guest that reaches a queue it does not own could pop the wheel or row ttl entries of its host.
 	for class in CLASSES {
 		for queue in [
-			KeyspaceId::QUEUE_TUMBLING_SEAL,
-			KeyspaceId::QUEUE_ROW_TTL_ENTRY,
-			KeyspaceId::QUEUE_TIMER_WHEEL,
+			KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 		] {
-			let owns = class == OperatorClass::Windowed && queue == KeyspaceId::QUEUE_TUMBLING_SEAL;
+			let owns =
+				class == OperatorClass::Windowed && queue == KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL;
 			let key = queue_key(queue);
 			let pushed = with_class_context(class, |ctx| queue_push(ctx, queue, &key));
 			let removed = with_class_context(class, |ctx| queue_remove(ctx, queue, &key));
@@ -1023,13 +1024,13 @@ fn only_a_windowed_guest_pushes_and_removes_and_only_on_the_queues_it_owns() {
 #[test]
 fn a_guest_queue_key_of_the_wrong_width_never_reaches_the_host() {
 	// The host splits a key at its fixed lead width; a short key would panic the host on guest input.
-	let mut short = queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL);
+	let mut short = queue_key(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL);
 	short.pop();
 	let pushed = with_class_context(OperatorClass::Windowed, |ctx| {
-		queue_push(ctx, KeyspaceId::QUEUE_TUMBLING_SEAL, &short)
+		queue_push(ctx, KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, &short)
 	});
 	let removed = with_class_context(OperatorClass::Windowed, |ctx| {
-		queue_remove(ctx, KeyspaceId::QUEUE_TUMBLING_SEAL, &short)
+		queue_remove(ctx, KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL, &short)
 	});
 	assert_eq!(pushed, (EXTERN_C_ERROR_INTERNAL, false));
 	assert_eq!(removed, (EXTERN_C_ERROR_INTERNAL, false));
@@ -1045,7 +1046,7 @@ fn a_guest_queue_pop_hands_back_the_entries_the_host_popped() {
 		let status = host_operator_queue_pop(
 			1,
 			ctx,
-			KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+			KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL.0,
 			ptr::null(),
 			0,
 			BOUND_UNBOUNDED,
@@ -1062,7 +1063,7 @@ fn a_guest_queue_pop_hands_back_the_entries_the_host_popped() {
 	assert_eq!((status, reached), (EXTERN_C_OK, true));
 	assert_eq!(
 		entries,
-		vec![(queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL), EncodedPodRow::new(&[9]).bytes().to_vec())]
+		vec![(queue_key(KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL), EncodedPodRow::new(&[9]).bytes().to_vec())]
 	);
 }
 
@@ -1075,7 +1076,7 @@ fn a_guest_cannot_read_the_head_of_a_queue_it_does_not_own() {
 			host_operator_queue_first(
 				1,
 				ctx,
-				KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+				KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL.0,
 				ptr::null(),
 				0,
 				BOUND_UNBOUNDED,
@@ -1087,7 +1088,7 @@ fn a_guest_cannot_read_the_head_of_a_queue_it_does_not_own() {
 			host_operator_queue_peek(
 				1,
 				ctx,
-				KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+				KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL.0,
 				ptr::null(),
 				0,
 				BOUND_UNBOUNDED,

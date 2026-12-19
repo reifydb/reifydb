@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{keyspace::queue::QUEUES, state::KeyspaceId},
+	key::operator::{keyspace::operator_queue::OPERATOR_QUEUES, state::KeyspaceId},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_value::byte_size::ByteSize;
@@ -13,19 +13,19 @@ use crate::store::StandardOperatorStore;
 const SCOPE: &str = "operator_queue";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct QueueMetrics {
+pub struct OperatorQueueMetrics {
 	pub operator: OperatorId,
 	pub queue: KeyspaceId,
 	pub entries: usize,
 	pub bytes: usize,
 }
 
-pub(crate) struct QueueCollector(pub(crate) StandardOperatorStore);
+pub(crate) struct OperatorQueueCollector(pub(crate) StandardOperatorStore);
 
-impl MetricsCollector for QueueCollector {
+impl MetricsCollector for OperatorQueueCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		let metrics = self.0.resident.queues().metrics();
-		for spec in QUEUES.iter() {
+		let metrics = self.0.resident.operator_queues().metrics();
+		for spec in OPERATOR_QUEUES.iter() {
 			let (entries, bytes) = metrics
 				.iter()
 				.filter(|metric| metric.queue == spec.id)

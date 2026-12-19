@@ -42,11 +42,11 @@ use super::{LOCAL_LOW_WATER_PERCENT, STARVATION_FLUSHES};
 use crate::{
 	actor::Waker,
 	error::StoreOperatorError,
+	operator_queue::OperatorQueueStore,
 	persistent::{
 		Fetch, PersistentTier,
 		testing::{ApplyOutcome, NoFaults, PersistentHooks, TestingPersistent},
 	},
-	queue::QueueStore,
 	range::{OperatorRangeTier, RangeSink, tiers::RangeKeyspaceMetrics},
 	resident::{Resident, ResidentLimits, invalidate_flushed},
 	store::tests::next_lsn,
@@ -1091,7 +1091,8 @@ impl RangeSink for RecordingRange {
 #[test]
 fn a_flush_hands_the_range_tier_each_unbroken_run_of_removals_in_batch_order() {
 	let group = GroupId::hashed(Hash128(7));
-	let staged = |name: &str| GroupStateKey::new(group, KeyspaceId::QUEUE_JOIN_FORGET_DUE, name.as_bytes());
+	let staged =
+		|name: &str| GroupStateKey::new(group, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, name.as_bytes());
 	let batch = FlushBatch {
 		writes: vec![
 			(OP_A, staged("a1"), StagedWrite::Set(row("v"))),
@@ -1865,9 +1866,9 @@ fn queue_key(row_number: u64) -> Vec<u8> {
 
 fn queue_upserts(batch: &FlushBatch, operator: OperatorId) -> Vec<(Vec<u8>, EncodedPodRow)> {
 	// The upserts the batch carries for one operator's row ttl queue, as raw key bytes.
-	batch.queues
+	batch.operator_queues
 		.iter()
-		.filter(|flush| flush.operator == operator && flush.queue == KeyspaceId::QUEUE_ROW_TTL_ENTRY)
+		.filter(|flush| flush.operator == operator && flush.queue == KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY)
 		.flat_map(|flush| flush.changes.upserts.iter().map(|(key, row)| (key.as_slice().to_vec(), row.clone())))
 		.collect()
 }
@@ -1876,10 +1877,15 @@ fn queue_upserts(batch: &FlushBatch, operator: OperatorId) -> Vec<(Vec<u8>, Enco
 fn a_queue_push_during_the_stage_waits_for_the_next_batch() {
 	// The queue freeze is taken with the resident freeze, before the saved lsn; a later push joins the next batch.
 	let buffer = Resident::new();
-	buffer.queues().push(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("before"));
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("before"));
 	let writer = buffer.clone();
 	buffer.set_stage_interlock(Box::new(move || {
-		writer.queues().push(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &queue_key(2), row("during"))
+		writer.operator_queues().push(
+			OP_A,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			&queue_key(2),
+			row("during"),
+		)
 	}));
 
 	let first = buffer.take_for_flush().expect("a queue change alone is worth a batch");
@@ -1903,18 +1909,18 @@ fn a_dropped_operator_whose_queue_is_pushed_again_keeps_the_new_rows() {
 	let tier = PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults)));
 	let buffer = Resident::new();
 	buffer.attach_sinks(tier.clone(), OperatorRangeTier::Absent, None);
-	buffer.queues().push(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("old"));
-	buffer.queues().push(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &queue_key(2), row("old"));
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("old"));
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(2), row("old"));
 	buffer.flush_all();
 
-	buffer.queues().drop_operator(OP_A);
+	buffer.operator_queues().drop_operator(OP_A);
 	buffer.record_drop(DropMarker::OperatorState(OP_A));
-	buffer.queues().push(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("new"));
+	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("new"));
 	buffer.flush_all();
 
-	let reloaded = QueueStore::default();
+	let reloaded = OperatorQueueStore::default();
 	reloaded.load(&tier);
-	let queue = reloaded.snapshot(OP_A, KeyspaceId::QUEUE_ROW_TTL_ENTRY);
+	let queue = reloaded.snapshot(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert_eq!(queue.get(&queue_key(1)), Some(&row("new")), "the row pushed after the drop must be on disk");
 	assert!(queue.get(&queue_key(2)).is_none(), "the dropped row must be gone");
 	assert_eq!(queue.entries(), 1);

@@ -40,8 +40,8 @@ pub fn timer_id(bytes: &[u8]) -> [u8; 16] {
 pub struct TimerWheel;
 
 impl Keyspace for TimerWheel {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_TIMER_WHEEL;
-	const NAME: &'static str = "QUEUE_TIMER_WHEEL";
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL;
+	const NAME: &'static str = "OPERATOR_QUEUE_TIMER_WHEEL";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = TimerWheelKey;

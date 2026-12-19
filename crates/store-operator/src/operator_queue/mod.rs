@@ -11,51 +11,52 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::queue::{QUEUE_COUNT, QUEUES, queue_slot},
+		keyspace::operator_queue::{OPERATOR_QUEUE_COUNT, OPERATOR_QUEUES, operator_queue_slot},
 		state::KeyspaceId,
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 
-use crate::queue::{
-	coalesce::{QueueChanges, coalesce},
-	map::Queue,
-	metrics::QueueMetrics,
+use crate::operator_queue::{
+	coalesce::{OperatorQueueChanges, coalesce},
+	map::OperatorQueue,
+	metrics::OperatorQueueMetrics,
 };
 
 #[derive(Default)]
-pub struct QueueStore {
-	operators: DashMap<OperatorId, Mutex<OperatorQueues>>,
+pub struct OperatorQueueStore {
+	operators: DashMap<OperatorId, Mutex<OperatorQueueSet>>,
 	wheels: DashSet<OperatorId>,
 	dirty: DashSet<OperatorId>,
 }
 
-pub struct OperatorQueues {
-	queues: [Queue; QUEUE_COUNT],
-	flushed: [Queue; QUEUE_COUNT],
-	in_flight: Option<[Queue; QUEUE_COUNT]>,
+pub struct OperatorQueueSet {
+	queues: [OperatorQueue; OPERATOR_QUEUE_COUNT],
+	flushed: [OperatorQueue; OPERATOR_QUEUE_COUNT],
+	in_flight: Option<[OperatorQueue; OPERATOR_QUEUE_COUNT]>,
 }
 
-pub struct FrozenQueues {
+pub struct FrozenOperatorQueues {
 	operator: OperatorId,
-	flushed: [Queue; QUEUE_COUNT],
-	current: [Queue; QUEUE_COUNT],
+	flushed: [OperatorQueue; OPERATOR_QUEUE_COUNT],
+	current: [OperatorQueue; OPERATOR_QUEUE_COUNT],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct QueueFlush {
+pub struct OperatorQueueFlush {
 	pub operator: OperatorId,
 	pub queue: KeyspaceId,
-	pub changes: QueueChanges,
+	pub changes: OperatorQueueChanges,
 }
 
-impl FrozenQueues {
-	pub fn changes(&self) -> Vec<QueueFlush> {
-		QUEUES.iter()
+impl FrozenOperatorQueues {
+	pub fn changes(&self) -> Vec<OperatorQueueFlush> {
+		OPERATOR_QUEUES
+			.iter()
 			.enumerate()
 			.filter_map(|(slot, spec)| {
 				let changes = coalesce(&self.flushed[slot], &self.current[slot]);
-				(!changes.is_empty()).then(|| QueueFlush {
+				(!changes.is_empty()).then(|| OperatorQueueFlush {
 					operator: self.operator,
 					queue: spec.id,
 					changes,
@@ -65,17 +66,17 @@ impl FrozenQueues {
 	}
 }
 
-impl OperatorQueues {
+impl OperatorQueueSet {
 	fn new() -> Self {
 		Self {
-			queues: QUEUES.map(|spec| Queue::new(&spec)),
-			flushed: QUEUES.map(|spec| Queue::new(&spec)),
+			queues: OPERATOR_QUEUES.map(|spec| OperatorQueue::new(&spec)),
+			flushed: OPERATOR_QUEUES.map(|spec| OperatorQueue::new(&spec)),
 			in_flight: None,
 		}
 	}
 }
 
-impl QueueStore {
+impl OperatorQueueStore {
 	pub fn push(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8], row: EncodedPodRow) {
 		self.insert(operator, queue, key, row);
 		self.dirty.insert(operator);
@@ -83,10 +84,10 @@ impl QueueStore {
 
 	fn insert(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8], row: EncodedPodRow) {
 		let slot = slot(queue);
-		let queues = self.operators.entry(operator).or_insert_with(|| Mutex::new(OperatorQueues::new()));
+		let queues = self.operators.entry(operator).or_insert_with(|| Mutex::new(OperatorQueueSet::new()));
 		let mut queues = queues.lock();
 		queues.queues[slot].push(key, row);
-		if queue == KeyspaceId::QUEUE_TIMER_WHEEL {
+		if queue == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
 			self.wheels.insert(operator);
 		}
 	}
@@ -96,7 +97,7 @@ impl QueueStore {
 		let queues = self.operators.get(&operator)?;
 		let mut queues = queues.lock();
 		let removed = queues.queues[slot].remove(key);
-		if queue == KeyspaceId::QUEUE_TIMER_WHEEL && queues.queues[slot].is_empty() {
+		if queue == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL && queues.queues[slot].is_empty() {
 			self.wheels.remove(&operator);
 		}
 		if removed.is_some() {
@@ -110,11 +111,11 @@ impl QueueStore {
 		self.operators.get(&operator).is_some_and(|queues| queues.lock().queues[slot].get(key).is_some())
 	}
 
-	pub fn snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+	pub fn snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
 		let slot = slot(queue);
 		match self.operators.get(&operator) {
 			Some(queues) => queues.lock().queues[slot].clone(),
-			None => Queue::new(&QUEUES[slot]),
+			None => OperatorQueue::new(&OPERATOR_QUEUES[slot]),
 		}
 	}
 
@@ -122,7 +123,7 @@ impl QueueStore {
 		self.wheels.iter().map(|operator| *operator).collect()
 	}
 
-	pub fn freeze(&self) -> Vec<FrozenQueues> {
+	pub fn freeze(&self) -> Vec<FrozenOperatorQueues> {
 		let dirty: Vec<OperatorId> = self.dirty.iter().map(|operator| *operator).collect();
 		let mut frozen = Vec::with_capacity(dirty.len());
 		for operator in dirty {
@@ -133,7 +134,7 @@ impl QueueStore {
 			let mut queues = entry.lock();
 			let current = queues.queues.clone();
 			queues.in_flight = Some(current.clone());
-			frozen.push(FrozenQueues {
+			frozen.push(FrozenOperatorQueues {
 				operator,
 				flushed: queues.flushed.clone(),
 				current,
@@ -161,15 +162,15 @@ impl QueueStore {
 		self.dirty.remove(&operator);
 	}
 
-	pub fn metrics(&self) -> Vec<QueueMetrics> {
+	pub fn metrics(&self) -> Vec<OperatorQueueMetrics> {
 		let mut metrics = Vec::new();
 		for entry in self.operators.iter() {
 			let queues = entry.value().lock();
-			for (spec, queue) in QUEUES.iter().zip(queues.queues.iter()) {
+			for (spec, queue) in OPERATOR_QUEUES.iter().zip(queues.queues.iter()) {
 				if queue.is_empty() {
 					continue;
 				}
-				metrics.push(QueueMetrics {
+				metrics.push(OperatorQueueMetrics {
 					operator: *entry.key(),
 					queue: spec.id,
 					entries: queue.entries(),
@@ -182,7 +183,7 @@ impl QueueStore {
 }
 
 fn slot(queue: KeyspaceId) -> usize {
-	queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()))
+	operator_queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()))
 }
 
 #[cfg(test)]

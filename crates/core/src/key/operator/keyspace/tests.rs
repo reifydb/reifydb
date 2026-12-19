@@ -15,7 +15,7 @@ use crate::{
 		operator::{
 			keyspace::{
 				join::{JoinRowForgetState, JoinRowForgetSuffix},
-				queue::{QUEUES, queue_slot},
+				operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 				window::RowIndex,
 			},
 			state::{KeyspaceId, group::GroupId},
@@ -234,13 +234,13 @@ fn carries_its_group<K: Keyspace>() {
 #[test]
 fn the_queue_ids_fill_0xe0_to_0xe8_in_slot_order() {
 	// The slot is read straight off the id, so a queue out of place lands in another queue's map.
-	for (index, spec) in QUEUES.iter().enumerate() {
+	for (index, spec) in OPERATOR_QUEUES.iter().enumerate() {
 		assert_eq!(spec.id.0 as usize, 0xE0 + index, "{} sits outside its slot in the queue block", spec.name);
-		assert_eq!(queue_slot(spec.id), Some(index), "{} must map to its own slot", spec.name);
+		assert_eq!(operator_queue_slot(spec.id), Some(index), "{} must map to its own slot", spec.name);
 	}
 	for raw in 0..=u8::MAX {
 		assert_eq!(
-			KeyspaceId(raw).is_queue(),
+			KeyspaceId(raw).is_operator_queue(),
 			(0xE0..=0xE8).contains(&raw),
 			"{:#04x} must be a queue exactly when it sits in the queue block",
 			raw
@@ -251,11 +251,11 @@ fn the_queue_ids_fill_0xe0_to_0xe8_in_slot_order() {
 #[test]
 fn every_queue_and_only_a_queue_carries_the_queue_prefix() {
 	// The name is the sqlite table and the metric label; a queue without the prefix reads as state in both.
-	for spec in QUEUES {
+	for spec in OPERATOR_QUEUES {
 		assert!(spec.name.starts_with("QUEUE_"), "{} must carry the QUEUE_ prefix", spec.name);
 		assert_eq!(spec.id.name(), spec.name, "{} and its id disagree on the name", spec.name);
 	}
-	for spec in KEYSPACES.iter().filter(|spec| !spec.id.is_queue()) {
+	for spec in KEYSPACES.iter().filter(|spec| !spec.id.is_operator_queue()) {
 		assert!(!spec.name.starts_with("QUEUE_"), "{} is state but named like a queue", spec.name);
 	}
 }

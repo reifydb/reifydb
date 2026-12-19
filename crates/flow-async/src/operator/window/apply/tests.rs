@@ -148,7 +148,7 @@ fn the_window_sample_carries_its_runner_drop_reasons() {
 fn armed_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
 	txn.state_range(
 		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
 	)
 	.unwrap()
 	.items
@@ -239,7 +239,7 @@ fn seal_arm_window() -> WindowOperator {
 fn seal_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<DateTime> {
 	txn.state_range(
 		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
 	)
 	.unwrap()
 	.items
@@ -313,7 +313,7 @@ fn at_flush_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize
 fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
 	txn.state_range(
 		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_FORGET_BATCH), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH), "test"),
 	)
 	.unwrap()
 	.items
@@ -325,7 +325,7 @@ fn batched_groups(txn: &mut DeferredTransaction, operator: OperatorId) -> usize 
 fn forget_pass_timers(txn: &mut DeferredTransaction, operator: OperatorId) -> usize {
 	txn.state_range(
 		operator,
-		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"),
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
 	)
 	.unwrap()
 	.items

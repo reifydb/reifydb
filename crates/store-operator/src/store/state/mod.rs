@@ -29,7 +29,7 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
-	queue::map::Queue,
+	operator_queue::map::OperatorQueue,
 	store::{OperatorStore, StandardOperatorStore},
 	types::{BufferedRange, OperatorBatch, OperatorWrite, Scan},
 };
@@ -70,7 +70,7 @@ impl OperatorStore {
 		}
 	}
 
-	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
 		match self {
 			OperatorStore::Standard(store) => store.operator_queue_snapshot(operator, queue),
 		}
@@ -168,9 +168,9 @@ fn verify_group_scope(writes: &[OperatorWrite]) {
 	}
 }
 
-fn queue_target(key: &GroupStateKey) -> Option<(KeyspaceId, &[u8])> {
+fn operator_queue_target(key: &GroupStateKey) -> Option<(KeyspaceId, &[u8])> {
 	let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())?;
-	if !keyspace.is_queue() {
+	if !keyspace.is_operator_queue() {
 		return None;
 	}
 	assert!(

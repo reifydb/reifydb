@@ -43,8 +43,8 @@ pub struct PartitionedRowTtlArmKey {
 pub struct RowTtlEntry;
 
 impl Keyspace for RowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_ROW_TTL_ENTRY;
-	const NAME: &'static str = "QUEUE_ROW_TTL_ENTRY";
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
+	const NAME: &'static str = "OPERATOR_QUEUE_ROW_TTL_ENTRY";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RowTtlEntryKey;
@@ -63,8 +63,8 @@ impl Keyspace for RowTtlEntry {
 pub struct PartitionedRowTtlEntry;
 
 impl Keyspace for PartitionedRowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY;
-	const NAME: &'static str = "QUEUE_PARTITIONED_ROW_TTL_ENTRY";
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY;
+	const NAME: &'static str = "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY";
 	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = PartitionedRowTtlEntryKey;

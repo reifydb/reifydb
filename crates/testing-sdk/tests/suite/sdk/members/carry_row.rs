@@ -1235,12 +1235,17 @@ fn a_sealed_backlog_of_carry_pairs_is_sealed_by_its_timers_and_leaves_no_state_b
 	}
 	assert_eq!(held(&driver, KeyspaceId::GUEST_WINDOW_CELL), 300, "precondition: one cell per pair");
 	assert_eq!(held(&driver, KeyspaceId::GUEST_ACCUMULATOR), 300, "precondition: one older plain row per pair");
-	assert_eq!(held(&driver, KeyspaceId::QUEUE_TUMBLING_SEAL), 600, "precondition: one due row per window");
+	assert_eq!(
+		held(&driver, KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL),
+		600,
+		"precondition: one due row per window"
+	);
 
 	let fired = driver.advance_flow_watermark(at(3_600_000)).expect("the timers fire");
 
 	assert!(fired >= 2, "the seal timer and the forget pass must both run");
-	for keyspace in [KeyspaceId::GUEST_WINDOW_CELL, KeyspaceId::GUEST_ACCUMULATOR, KeyspaceId::QUEUE_TUMBLING_SEAL]
+	for keyspace in
+		[KeyspaceId::GUEST_WINDOW_CELL, KeyspaceId::GUEST_ACCUMULATOR, KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL]
 	{
 		assert_eq!(held(&driver, keyspace), 0, "sealed pairs must leave no row in {keyspace:?}");
 	}
@@ -1330,7 +1335,7 @@ fn a_never_sealing_slot_carry_view_writes_no_seal_index_row() {
 	assert_eq!(opened, 7, "precondition: five windows open and a late row updates two");
 	assert!(held(&new, KeyspaceId::GUEST_WINDOW_CELL) > 0, "precondition: the view holds its carry state");
 	assert_eq!(
-		held(&new, KeyspaceId::QUEUE_TUMBLING_SEAL),
+		held(&new, KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL),
 		0,
 		"a view that never seals must hold no seal index row"
 	);

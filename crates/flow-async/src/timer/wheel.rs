@@ -183,7 +183,7 @@ impl TimerWheel {
 	pub fn next_due_stored(operator: OperatorId, store: &OperatorStore) -> Result<Option<TimerDue>, ValueError> {
 		let wheel = GroupStateRange::Keyspace {
 			group: GroupId::ROOT,
-			keyspace: KeyspaceId::QUEUE_TIMER_WHEEL,
+			keyspace: KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 			start: Bound::Unbounded,
 			end: Bound::Unbounded,
 		};
@@ -214,7 +214,7 @@ impl TimerWheel {
 		while earliest.iter().any(Option::is_none) {
 			let wheel = GroupStateRange::Keyspace {
 				group: GroupId::ROOT,
-				keyspace: KeyspaceId::QUEUE_TIMER_WHEEL,
+				keyspace: KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 				start: match from.as_ref().map(|key| key.to_suffix_bytes()) {
 					Some(suffix) => Bound::Excluded(suffix),
 					None => Bound::Unbounded,
@@ -270,7 +270,7 @@ impl TimerWheel {
 		let take = limit.min(TimersPerScan::MAX.timers());
 		let wheel = GroupStateRange::Keyspace {
 			group: GroupId::ROOT,
-			keyspace: KeyspaceId::QUEUE_TIMER_WHEEL,
+			keyspace: KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 			start: match from.map(|key| key.to_suffix_bytes()) {
 				Some(suffix) => Bound::Excluded(suffix),
 				None => Bound::Unbounded,

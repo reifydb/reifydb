@@ -11,17 +11,17 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId},
 	state::operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 };
-use reifydb_store_operator::queue::map::Queue;
+use reifydb_store_operator::operator_queue::map::OperatorQueue;
 use reifydb_value::error::ValueError;
 
 use crate::transaction::{FlowTransaction, scope::scoped_key};
 
 #[derive(Clone, Default)]
 pub struct TxnOperatorQueues {
-	copies: HashMap<(OperatorId, KeyspaceId), Queue>,
+	copies: HashMap<(OperatorId, KeyspaceId), OperatorQueue>,
 }
 
-fn copy_of<T: FlowTransaction + ?Sized>(txn: &mut T, id: OperatorId, queue: KeyspaceId) -> &mut Queue {
+fn copy_of<T: FlowTransaction + ?Sized>(txn: &mut T, id: OperatorId, queue: KeyspaceId) -> &mut OperatorQueue {
 	if !txn.operator_queues_mut().copies.contains_key(&(id, queue)) {
 		let snapshot = txn.operator_queue_snapshot(id, queue);
 		txn.operator_queues_mut().copies.insert((id, queue), snapshot);

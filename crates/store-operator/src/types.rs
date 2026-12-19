@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;
 
-use crate::queue::QueueFlush;
+use crate::operator_queue::OperatorQueueFlush;
 
 #[derive(Debug, Clone)]
 pub struct OperatorBatch {
@@ -116,7 +116,7 @@ pub struct FlushBatch {
 	pub checkpoints: BTreeMap<FlowId, Option<FlowCheckpoint>>,
 	pub drops: Vec<DropMarker>,
 	pub forgotten: Vec<(OperatorId, GroupId)>,
-	pub queues: Vec<QueueFlush>,
+	pub operator_queues: Vec<OperatorQueueFlush>,
 	pub bytes: ByteSize,
 	pub through: Option<Lsn>,
 }
@@ -127,6 +127,6 @@ impl FlushBatch {
 			&& self.checkpoints.is_empty()
 			&& self.drops.is_empty()
 			&& self.forgotten.is_empty()
-			&& self.queues.is_empty()
+			&& self.operator_queues.is_empty()
 	}
 }

@@ -65,7 +65,7 @@ impl RowTtl {
 	) -> Result<Option<DateTime>, ValueError> {
 		let (keyspace, cursor) = match &partition {
 			Some(partition) => (
-				KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+				KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 				PartitionedRowTtlEntryKey {
 					partition: Asc(partition.clone()),
 					due: Asc(due),
@@ -74,7 +74,7 @@ impl RowTtl {
 				.to_suffix_bytes(),
 			),
 			None => (
-				KeyspaceId::QUEUE_ROW_TTL_ENTRY,
+				KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
 				RowTtlEntryKey {
 					due: Asc(due),
 					row: Asc(row),
@@ -140,7 +140,7 @@ impl RowTtl {
 	) -> Result<Vec<DueEntry>, ValueError> {
 		let (keyspace, start) = match (partition.clone(), from) {
 			(Some(partition), from) => (
-				KeyspaceId::QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+				KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
 				Bound::Included(
 					PartitionedRowTtlEntryKey {
 						partition: Asc(partition),
@@ -151,7 +151,7 @@ impl RowTtl {
 				),
 			),
 			(None, Some(from)) => (
-				KeyspaceId::QUEUE_ROW_TTL_ENTRY,
+				KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
 				Bound::Included(
 					RowTtlEntryKey {
 						due: Asc(from),
@@ -160,7 +160,7 @@ impl RowTtl {
 					.to_suffix_bytes(),
 				),
 			),
-			(None, None) => (KeyspaceId::QUEUE_ROW_TTL_ENTRY, Bound::Unbounded),
+			(None, None) => (KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, Bound::Unbounded),
 		};
 		self.scan(txn, partition, keyspace, start, until, limit)
 	}

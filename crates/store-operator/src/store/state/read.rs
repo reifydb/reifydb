@@ -34,8 +34,8 @@ use tracing::{Span, field::Empty, instrument, warn};
 
 use crate::{
 	error::StoreOperatorError,
+	operator_queue::map::OperatorQueue,
 	persistent::{Enumerate, Fetch, Measure, Persistent},
-	queue::map::Queue,
 	range::RangeSink,
 	store::{
 		StandardOperatorStore,
@@ -46,15 +46,16 @@ use crate::{
 			persistent::PersistentPager,
 		},
 		state::{
-			PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer, queue_target,
+			PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer,
+			operator_queue_target,
 		},
 	},
 	types::{BufferedRange, BufferedState, OperatorBatch, Scan},
 };
 
 impl StandardOperatorStore {
-	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
-		self.resident.queues().snapshot(operator, queue)
+	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
+		self.resident.operator_queues().snapshot(operator, queue)
 	}
 
 	#[instrument(name = "store::operator::state_exists", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
@@ -62,8 +63,8 @@ impl StandardOperatorStore {
 		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());
 		let mut residual: HashMap<OperatorId, (Vec<usize>, Vec<&GroupStateKey>)> = HashMap::new();
 		for (index, (operator, key)) in probes.iter().enumerate() {
-			if let Some((queue, suffix)) = queue_target(key) {
-				existed.push(self.resident.queues().contains(*operator, queue, suffix));
+			if let Some((queue, suffix)) = operator_queue_target(key) {
+				existed.push(self.resident.operator_queues().contains(*operator, queue, suffix));
 				continue;
 			}
 			match self.resolve_presence(*operator, key.as_encoded()) {

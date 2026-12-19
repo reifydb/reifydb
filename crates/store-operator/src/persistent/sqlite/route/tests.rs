@@ -149,7 +149,7 @@ fn a_groupless_keyspace_answers_only_when_root_is_in_the_set() {
 	seed(&store, &groups);
 	seed_groupless(&store);
 
-	let rolling = |key: &EncodedKey| parts(key).1 == KeyspaceId::QUEUE_ROLLING_AGE_OUT;
+	let rolling = |key: &EncodedKey| parts(key).1 == KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
 
 	assert!(!sweep(&store, &groups).iter().any(rolling));
 	assert!(sweep(&store, &[GroupId::ROOT, group(11)]).iter().any(rolling));

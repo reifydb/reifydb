@@ -20,7 +20,7 @@ use reifydb_core::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
 		operator::{
-			keyspace::queue::{QUEUES, queue_slot},
+			keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 			state::{
 				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
 				group_key::GroupStateRange, mask::KeyspaceMask, range::node_prefix,
@@ -46,7 +46,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::queue::map::Queue;
+use reifydb_store_operator::operator_queue::map::OperatorQueue;
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -318,7 +318,7 @@ fn is_operator_queue_key(key: &EncodedKey) -> bool {
 		.and_then(|(_, inner)| {
 			OperatorStateKey::decode_inner(inner.as_slice()).map(|(_, keyspace, _)| keyspace)
 		})
-		.is_some_and(|keyspace| keyspace.is_queue())
+		.is_some_and(|keyspace| keyspace.is_operator_queue())
 }
 
 impl FlowTransaction for EphemeralTransaction {
@@ -362,9 +362,10 @@ impl FlowTransaction for EphemeralTransaction {
 		&mut self.operator_queues
 	}
 
-	fn operator_queue_snapshot(&self, _operator: OperatorId, queue: KeyspaceId) -> Queue {
-		let slot = queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
-		Queue::new(&QUEUES[slot])
+	fn operator_queue_snapshot(&self, _operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
+		let slot = operator_queue_slot(queue)
+			.unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
+		OperatorQueue::new(&OPERATOR_QUEUES[slot])
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

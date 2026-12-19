@@ -24,7 +24,7 @@ use crate::{
 	range::RangeSink,
 	store::{
 		StandardOperatorStore,
-		state::{posted_rows, queue_target, run_keys, run_of},
+		state::{operator_queue_target, posted_rows, run_keys, run_of},
 	},
 	types::{DropMarker, OperatorWrite},
 };
@@ -45,7 +45,7 @@ impl StandardOperatorStore {
 			self.verify_classification(writes);
 			verify_group_scope(writes);
 		}
-		let (state, queued) = split_queue_writes(writes);
+		let (state, queued) = split_operator_queue_writes(writes);
 		{
 			let _applying = self.resident.apply_guard();
 			self.check_checkpoints(checkpoints)?;
@@ -56,7 +56,7 @@ impl StandardOperatorStore {
 				forgets,
 				lsn,
 			);
-			self.apply_queue_writes(&queued);
+			self.apply_operator_queue_writes(&queued);
 			#[cfg(test)]
 			self.write_interlock();
 			self.invalidate_read_batch(&state);
@@ -65,8 +65,8 @@ impl StandardOperatorStore {
 		Ok(())
 	}
 
-	fn apply_queue_writes(&self, writes: &[QueueWrite<'_>]) {
-		let queues = self.resident.queues();
+	fn apply_operator_queue_writes(&self, writes: &[OperatorQueueWrite<'_>]) {
+		let queues = self.resident.operator_queues();
 		for write in writes {
 			match write.post {
 				Some(post) => queues.push(write.operator, write.queue, write.key, post.clone()),
@@ -79,7 +79,7 @@ impl StandardOperatorStore {
 
 	#[instrument(name = "store::operator::drop_operator", level = "debug", skip(self), fields(operator = operator.0))]
 	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
-		self.resident.queues().drop_operator(operator);
+		self.resident.operator_queues().drop_operator(operator);
 		self.resident.record_drop(DropMarker::OperatorState(operator));
 		self.occupancy.unregister(operator);
 		self.range.invalidate_operator(operator);
@@ -116,10 +116,11 @@ impl StandardOperatorStore {
 			if let Some(claimed) = claimed {
 				let observed = match overlay.get(&slot) {
 					Some(pending) => *pending,
-					None => match queue_target(key) {
-						Some((queue, suffix)) => {
-							self.resident.queues().contains(operator, queue, suffix)
-						}
+					None => match operator_queue_target(key) {
+						Some((queue, suffix)) => self
+							.resident
+							.operator_queues()
+							.contains(operator, queue, suffix),
 						None => self.layered_pre_image(operator, key.as_encoded()).is_some(),
 					},
 				};
@@ -168,14 +169,14 @@ impl StandardOperatorStore {
 	}
 }
 
-struct QueueWrite<'a> {
+struct OperatorQueueWrite<'a> {
 	operator: OperatorId,
 	queue: KeyspaceId,
 	key: &'a [u8],
 	post: Option<&'a EncodedPodRow>,
 }
 
-fn split_queue_writes(writes: &[OperatorWrite]) -> (Cow<'_, [OperatorWrite]>, Vec<QueueWrite<'_>>) {
+fn split_operator_queue_writes(writes: &[OperatorWrite]) -> (Cow<'_, [OperatorWrite]>, Vec<OperatorQueueWrite<'_>>) {
 	let mut queued = Vec::new();
 	let mut state = Vec::new();
 	for write in writes {
@@ -195,8 +196,8 @@ fn split_queue_writes(writes: &[OperatorWrite]) -> (Cow<'_, [OperatorWrite]>, Ve
 				key,
 			} => (*operator, key, None),
 		};
-		match queue_target(key) {
-			Some((queue, key)) => queued.push(QueueWrite {
+		match operator_queue_target(key) {
+			Some((queue, key)) => queued.push(OperatorQueueWrite {
 				operator,
 				queue,
 				key,

@@ -431,7 +431,7 @@ impl Apply for TestingPersistent {
 					checkpoints: Default::default(),
 					drops: Vec::new(),
 					forgotten: Vec::new(),
-					queues: Vec::new(),
+					operator_queues: Vec::new(),
 					bytes: batch.bytes,
 					through: None,
 				};

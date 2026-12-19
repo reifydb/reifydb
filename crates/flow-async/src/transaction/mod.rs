@@ -34,7 +34,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{FlowBatch, FlowGet};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::{queue::map::Queue, store::OperatorStore};
+use reifydb_store_operator::{operator_queue::map::OperatorQueue, store::OperatorStore};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -220,7 +220,7 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 
 	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues;
 
-	fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+	fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
 		self.operator_store().operator_queue_snapshot(operator, queue)
 	}
 

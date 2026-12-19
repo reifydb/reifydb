@@ -27,8 +27,8 @@ use crate::{
 };
 
 const OTHER: OperatorId = OperatorId(2);
-const TTL: KeyspaceId = KeyspaceId::QUEUE_ROW_TTL_ENTRY;
-const AGE_OUT: KeyspaceId = KeyspaceId::QUEUE_ROLLING_AGE_OUT;
+const TTL: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
+const AGE_OUT: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
 const META: KeyspaceId = KeyspaceId::SOURCE_WATERMARK;
 
 fn suffix(queue: KeyspaceId, seed: u64) -> Vec<u8> {
@@ -98,7 +98,7 @@ fn replay(store: &StandardOperatorStore, slice: &[(OperatorId, GroupStateKey, Op
 
 fn queued(store: &StandardOperatorStore, operator: OperatorId, queue: KeyspaceId, seed: u64) -> Option<String> {
 	store.resident
-		.queues()
+		.operator_queues()
 		.snapshot(operator, queue)
 		.get(&suffix(queue, seed))
 		.map(|row| String::from_utf8(row.body().to_vec()).unwrap())
@@ -208,17 +208,17 @@ fn replaying_the_same_queue_slice_twice_leaves_the_same_queue() {
 		(OP, queue_key(AGE_OUT, 5), Some("five")),
 	];
 	replay(&store, &slice);
-	let ttl = store.resident.queues().snapshot(OP, TTL);
-	let age_out = store.resident.queues().snapshot(OP, AGE_OUT);
+	let ttl = store.resident.operator_queues().snapshot(OP, TTL);
+	let age_out = store.resident.operator_queues().snapshot(OP, AGE_OUT);
 
 	replay(&store, &slice);
 
-	let again = store.resident.queues().snapshot(OP, TTL);
+	let again = store.resident.operator_queues().snapshot(OP, TTL);
 	assert_eq!((again.entries(), again.bytes()), (ttl.entries(), ttl.bytes()));
 	assert_eq!((again.entries(), again.bytes()), (1, ttl.bytes()));
 	assert_eq!(queued(&store, OP, TTL, 1), None);
 	assert_eq!(queued(&store, OP, TTL, 2).as_deref(), Some("two"));
-	let age_again = store.resident.queues().snapshot(OP, AGE_OUT);
+	let age_again = store.resident.operator_queues().snapshot(OP, AGE_OUT);
 	assert_eq!((age_again.entries(), age_again.bytes()), (age_out.entries(), age_out.bytes()));
 }
 
@@ -227,16 +227,16 @@ fn removing_an_absent_queue_key_is_a_no_op() {
 	// A replayed remove of a key the snapshot never held must neither fail nor touch the live entries.
 	let (store, _guard) = store_fixture();
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
-	assert!(store.resident.queues().snapshot(OP, TTL).is_empty());
+	assert!(store.resident.operator_queues().snapshot(OP, TTL).is_empty());
 
 	apply(&store, &[queue_insert(OP, TTL, 1, "one")]);
 	flush(&store);
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
 
-	let queue = store.resident.queues().snapshot(OP, TTL);
+	let queue = store.resident.operator_queues().snapshot(OP, TTL);
 	assert_eq!(queue.entries(), 1);
 	assert_eq!(queued(&store, OP, TTL, 1).as_deref(), Some("one"));
-	assert!(!store.resident.queues().pending(), "an absent remove must not mark the queue for flush");
+	assert!(!store.resident.operator_queues().pending(), "an absent remove must not mark the queue for flush");
 }
 
 #[test]
@@ -254,8 +254,8 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 
 	store.drop_operator(OP).unwrap();
 
-	assert!(store.resident.queues().snapshot(OP, TTL).is_empty());
-	assert!(store.resident.queues().snapshot(OP, AGE_OUT).is_empty());
+	assert!(store.resident.operator_queues().snapshot(OP, TTL).is_empty());
+	assert!(store.resident.operator_queues().snapshot(OP, AGE_OUT).is_empty());
 	assert_eq!(queued(&store, OTHER, TTL, 1).as_deref(), Some("other"));
 	let probes = [(OP, queue_key(TTL, 1)), (OP, queue_key(AGE_OUT, 2)), (OTHER, queue_key(TTL, 1))];
 	assert_eq!(store.state_exists(&probes).unwrap(), vec![false, false, true]);

@@ -5,23 +5,23 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::queue::{QUEUES, QueueSpec, queue_slot},
+		keyspace::operator_queue::{OPERATOR_QUEUES, OperatorQueueSpec, operator_queue_slot},
 		state::KeyspaceId,
 	},
 };
 use rusqlite::{Connection, Params, Transaction, params};
 
 use crate::{
+	operator_queue::{OperatorQueueFlush, coalesce::OperatorQueueDelete},
 	persistent::sqlite::SqlitePersistent,
-	queue::{QueueFlush, coalesce::QueueDelete},
 };
 
-pub(crate) fn table(spec: &QueueSpec) -> String {
+pub(crate) fn table(spec: &OperatorQueueSpec) -> String {
 	spec.name.to_ascii_lowercase()
 }
 
 pub(crate) fn create_tables(conn: &Connection) {
-	for spec in QUEUES.iter() {
+	for spec in OPERATOR_QUEUES.iter() {
 		conn.execute_batch(&format!(
 			r#"CREATE TABLE IF NOT EXISTS "{}" (
 	"operator" INTEGER NOT NULL,
@@ -35,13 +35,13 @@ pub(crate) fn create_tables(conn: &Connection) {
 	}
 }
 
-pub(crate) fn write(txn: &Transaction, flushes: &[QueueFlush]) {
+pub(crate) fn write(txn: &Transaction, flushes: &[OperatorQueueFlush]) {
 	for flush in flushes {
 		let table = table_of(flush.queue);
 		let operator = flush.operator.0 as i64;
 		for delete in &flush.changes.deletes {
 			match delete {
-				QueueDelete::Lead(lead) => match next_prefix(lead) {
+				OperatorQueueDelete::Lead(lead) => match next_prefix(lead) {
 					Some(next) => execute(
 						txn,
 						&format!(
@@ -57,7 +57,7 @@ pub(crate) fn write(txn: &Transaction, flushes: &[QueueFlush]) {
 						params![operator, lead.as_slice()],
 					),
 				},
-				QueueDelete::Range {
+				OperatorQueueDelete::Range {
 					first,
 					last,
 				} => execute(
@@ -67,7 +67,7 @@ pub(crate) fn write(txn: &Transaction, flushes: &[QueueFlush]) {
 					),
 					params![operator, first.as_slice(), last.as_slice()],
 				),
-				QueueDelete::Key(key) => execute(
+				OperatorQueueDelete::Key(key) => execute(
 					txn,
 					&format!(r#"DELETE FROM "{table}" WHERE "operator" = ?1 AND "key" = ?2"#),
 					params![operator, key.as_slice()],
@@ -86,7 +86,7 @@ pub(crate) fn write(txn: &Transaction, flushes: &[QueueFlush]) {
 }
 
 pub(crate) fn drop_operator(txn: &Transaction, operator: OperatorId) {
-	for spec in QUEUES.iter() {
+	for spec in OPERATOR_QUEUES.iter() {
 		execute(
 			txn,
 			&format!(r#"DELETE FROM "{}" WHERE "operator" = ?1"#, table(spec)),
@@ -96,10 +96,10 @@ pub(crate) fn drop_operator(txn: &Transaction, operator: OperatorId) {
 }
 
 impl SqlitePersistent {
-	pub fn load_queues(&self, each: &mut dyn FnMut(OperatorId, KeyspaceId, &[u8], EncodedPodRow)) {
+	pub fn load_operator_queues(&self, each: &mut dyn FnMut(OperatorId, KeyspaceId, &[u8], EncodedPodRow)) {
 		let guard = self.inner.conn.lock();
 		let conn = guard.as_ref().expect("operator queue load ran without an open connection");
-		for spec in QUEUES.iter() {
+		for spec in OPERATOR_QUEUES.iter() {
 			let mut statement = conn
 				.prepare(&format!(
 					r#"SELECT "operator", "key", "row" FROM "{}" ORDER BY "operator", "key""#,
@@ -132,8 +132,8 @@ impl SqlitePersistent {
 }
 
 fn table_of(queue: KeyspaceId) -> String {
-	let slot = queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
-	table(&QUEUES[slot])
+	let slot = operator_queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
+	table(&OPERATOR_QUEUES[slot])
 }
 
 fn next_prefix(lead: &EncodedKey) -> Option<Vec<u8>> {

@@ -259,7 +259,7 @@ fn keyspace_of(key: &TaggedKey) -> Option<KeyspaceId> {
 }
 
 fn is_timer_row(key: &TaggedKey) -> bool {
-	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::QUEUE_TIMER_WHEEL || keyspace == KeyspaceId::TIMER_INDEX)
+	matches!(keyspace_of(key), Some(keyspace) if keyspace == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL || keyspace == KeyspaceId::TIMER_INDEX)
 }
 
 fn state_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<String> {
@@ -282,21 +282,23 @@ fn window_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<Strin
 }
 
 fn armed(txn: &mut DeferredTransaction, node: OperatorId) -> Vec<(DateTime, TimerKind, Vec<u8>)> {
-	txn.state_range(node, StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::QUEUE_TIMER_WHEEL), "test"))
-		.expect("the wheel must scan")
-		.items
-		.iter()
-		.map(|item| {
-			let TaggedKey::OperatorState(decoded) = &item.key else {
-				panic!("a wheel row must decode");
-			};
-			let suffix =
-				TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
-			let key = decode_payload::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone()))
-				.expect("a wheel row holds its timer key");
-			(suffix.due.0, suffix.kind.0, key)
-		})
-		.collect()
+	txn.state_range(
+		node,
+		StateRange::forward(whole_keyspace(GroupId::ROOT, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL), "test"),
+	)
+	.expect("the wheel must scan")
+	.items
+	.iter()
+	.map(|item| {
+		let TaggedKey::OperatorState(decoded) = &item.key else {
+			panic!("a wheel row must decode");
+		};
+		let suffix = TimerWheelKey::from_suffix_bytes(&decoded.suffix).expect("a wheel row must decode");
+		let key = decode_payload::<Vec<u8>>(&EncodedPodRow::from(item.bytes.clone()))
+			.expect("a wheel row holds its timer key");
+		(suffix.due.0, suffix.kind.0, key)
+	})
+	.collect()
 }
 
 fn armed_of_member(txn: &mut DeferredTransaction, member: u8) -> Vec<(DateTime, TimerKind, Vec<u8>)> {

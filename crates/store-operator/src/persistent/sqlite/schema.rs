@@ -5,7 +5,7 @@ use reifydb_store::sqlite::sample::Samples;
 use rusqlite::Connection;
 
 use crate::persistent::sqlite::{
-	queue::create_tables,
+	operator_queue::create_tables,
 	sample::OperatorSample,
 	sql::{CHECKPOINT_SCHEMA_SQL, META_SCHEMA_SQL},
 };

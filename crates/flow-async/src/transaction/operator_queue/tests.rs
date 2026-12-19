@@ -32,7 +32,7 @@ use crate::transaction::{
 };
 
 const OP: OperatorId = OperatorId(11);
-const ROW_TTL: KeyspaceId = KeyspaceId::QUEUE_ROW_TTL_ENTRY;
+const ROW_TTL: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
 
 type RowTtlQueue = DueOperatorQueue<RowTtlEntry>;
 type PartitionedQueue = DueOperatorQueue<PartitionedRowTtlEntry>;

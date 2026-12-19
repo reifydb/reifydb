@@ -86,7 +86,7 @@ pub fn join_due_from(at: DateTime) -> JoinForgetDueKey {
 pub fn join_due_range() -> GroupStateRange {
 	GroupStateRange::Keyspace {
 		group: GroupId::ROOT,
-		keyspace: KeyspaceId::QUEUE_JOIN_FORGET_DUE,
+		keyspace: KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE,
 		start: Bound::Unbounded,
 		end: Bound::Unbounded,
 	}
@@ -211,7 +211,7 @@ pub trait JoinRowForgetExtension: FlowTransaction {
 		};
 		let range = GroupStateRange::Keyspace {
 			group: GroupId::ROOT,
-			keyspace: KeyspaceId::QUEUE_JOIN_FORGET_DUE,
+			keyspace: KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE,
 			start: from,
 			end: Bound::Unbounded,
 		};
