@@ -11,8 +11,9 @@ use crate::{
 			query::{AstList, AstLiteral},
 		},
 		identifier::MaybeQualifiedFunctionIdentifier,
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

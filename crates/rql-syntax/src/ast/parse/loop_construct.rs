@@ -9,8 +9,9 @@ use crate::{
 			control::{AstBreak, AstContinue, AstFor, AstLoop, AstWhile},
 			expression::AstVariable,
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, token::TokenKind},
 };
 

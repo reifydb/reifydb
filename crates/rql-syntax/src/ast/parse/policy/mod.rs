@@ -15,8 +15,9 @@ use crate::{
 				AstPolicyOperationEntry, AstPolicyScope, AstPolicyTargetType,
 			},
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

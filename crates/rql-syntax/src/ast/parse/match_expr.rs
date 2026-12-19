@@ -3,9 +3,10 @@
 
 use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
-use super::{Parser, Precedence};
+use super::Parser;
 use crate::{
 	ast::ast::expression::{AstMatch, AstMatchArm},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

@@ -59,7 +59,7 @@ pub mod tuple;
 pub mod update;
 pub mod window;
 
-use std::{cmp::PartialOrd, sync::Arc};
+use std::sync::Arc;
 
 use parse_depth::ParseDepth;
 use reifydb_value::{
@@ -74,6 +74,7 @@ use crate::{
 		expression::{AstInfix, InfixOperator},
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -81,20 +82,6 @@ use crate::{
 		token::{Token, TokenKind, Tokens},
 	},
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
-pub(crate) enum Precedence {
-	None,
-	Assignment,
-	LogicOr,
-	LogicAnd,
-	Comparison,
-	Term,
-	Factor,
-	Prefix,
-	Call,
-	Primary,
-}
 
 const fn get_precedence_for_operator(op: Operator) -> Precedence {
 	match op {

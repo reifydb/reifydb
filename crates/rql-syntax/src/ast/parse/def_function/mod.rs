@@ -10,8 +10,9 @@ use crate::{
 			control::{AstDefFunction, AstFunctionParameter, AstReturn, LetValue},
 			expression::AstVariable,
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

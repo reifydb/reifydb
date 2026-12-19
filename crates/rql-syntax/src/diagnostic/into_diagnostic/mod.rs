@@ -1,33 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod print;
 mod statement;
 mod token;
 mod types;
 
 use reifydb_value::error::{Diagnostic, IntoDiagnostic};
 
-use crate::diagnostic::{
-	AstError,
-	into_diagnostic::{
-		statement::{
-			delete_missing_filter_clause, delete_missing_target, insert_missing_source,
-			insert_missing_target, insert_with_duplicate_option, insert_with_unknown_option,
-			operator_missing_braces, operator_with_duplicate_key, update_empty_assignments_block,
-			update_missing_assignments_block, update_missing_filter_clause,
-		},
-		token::{
-			depth_max_exceeded, expected_identifier, take_negative_value, tokenize_error, unexpected_eof,
-			unexpected_token, unsupported_ast_node, unsupported_token,
-		},
-		types::{
-			digest_accuracy_missing, digest_accuracy_not_a_number, digest_accuracy_not_whole_ppm,
-			digest_accuracy_out_of_range, digest_input_not_a_type, digest_input_type_unsupported,
-			digest_too_many_parameters, list_item_constrained, list_item_missing, list_item_not_a_type,
-			list_item_not_scalar, list_too_many_parameters, nested_option, unrecognized_type,
-			unsupported_type_parameters,
+use crate::{
+	diagnostic::{
+		AstError,
+		into_diagnostic::{
+			statement::{
+				delete_missing_filter_clause, delete_missing_target, insert_missing_source,
+				insert_missing_target, insert_with_duplicate_option, insert_with_unknown_option,
+				operator_missing_braces, operator_with_duplicate_key, update_empty_assignments_block,
+				update_missing_assignments_block, update_missing_filter_clause,
+			},
+			token::{
+				depth_max_exceeded, expected_identifier, take_negative_value, tokenize_error,
+				unexpected_eof, unexpected_token, unsupported_ast_node, unsupported_token,
+			},
+			types::{
+				digest_accuracy_missing, digest_accuracy_not_a_number, digest_accuracy_not_whole_ppm,
+				digest_accuracy_out_of_range, digest_input_not_a_type, digest_input_type_unsupported,
+				digest_too_many_parameters, list_item_constrained, list_item_missing,
+				list_item_not_a_type, list_item_not_scalar, list_too_many_parameters, nested_option,
+				unrecognized_type, unsupported_type_parameters,
+			},
 		},
 	},
+	print::error::PrintError,
 };
 
 impl IntoDiagnostic for AstError {
@@ -140,6 +144,19 @@ impl IntoDiagnostic for AstError {
 				fragment,
 				option,
 			} => insert_with_duplicate_option(fragment, option),
+		}
+	}
+}
+
+impl IntoDiagnostic for PrintError {
+	fn into_diagnostic(self) -> Diagnostic {
+		match self {
+			PrintError::Unrepresentable {
+				fragment,
+			} => print::unrepresentable(fragment),
+			PrintError::Unsupported {
+				construct,
+			} => print::unsupported(construct),
 		}
 	}
 }

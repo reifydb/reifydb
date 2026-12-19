@@ -9,9 +9,10 @@ use crate::{
 			Ast,
 			expression::{AstBetween, AstInfix, AstVariable, InfixOperator},
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::{AstError, OperationKind},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

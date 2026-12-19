@@ -11,9 +11,10 @@ use reifydb_value::{
 use crate::{
 	ast::{
 		ast::query::{AstJoin, AstJoinExpressionPair, AstJoinType, AstUsingClause, JoinConnector},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 

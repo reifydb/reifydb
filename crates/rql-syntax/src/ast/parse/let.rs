@@ -10,8 +10,9 @@ use crate::{
 			control::{AstAssign, AstLet, LetValue},
 		},
 		identifier::UnqualifiedIdentifier,
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, token::TokenKind},
 };
 

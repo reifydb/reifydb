@@ -10,8 +10,9 @@ use crate::{
 			create::AstCreate,
 		},
 		identifier::MaybeQualifiedIndexIdentifier,
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

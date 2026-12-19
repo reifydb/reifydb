@@ -28,6 +28,8 @@ macro_rules! keyword {
         }
 
         impl Keyword {
+            pub const ALL: &'static [(&'static str, Keyword)] = &[ $( ($string, Keyword::$variant) ),* ];
+
             pub fn as_str(&self) -> &'static str {
                 match self {
                     $( Keyword::$variant => $string ),*
@@ -191,129 +193,7 @@ References => "REFERENCES",
 Through => "THROUGH",
 }
 
-static KEYWORD_MAP: LazyLock<HashMap<&'static str, Keyword>> = LazyLock::new(|| {
-	let mut map = HashMap::new();
-	map.insert("MAP", Keyword::Map);
-	map.insert("APPLY", Keyword::Apply);
-	map.insert("EXTEND", Keyword::Extend);
-	map.insert("BY", Keyword::By);
-	map.insert("FROM", Keyword::From);
-	map.insert("AGGREGATE", Keyword::Aggregate);
-	map.insert("SORT", Keyword::Sort);
-	map.insert("DISTINCT", Keyword::Distinct);
-	map.insert("CHANGES", Keyword::Changes);
-	map.insert("TAKE", Keyword::Take);
-	map.insert("LEFT", Keyword::Left);
-	map.insert("INNER", Keyword::Inner);
-	map.insert("NATURAL", Keyword::Natural);
-	map.insert("JOIN", Keyword::Join);
-	map.insert("LOOKUP", Keyword::Lookup);
-	map.insert("ON", Keyword::On);
-	map.insert("USING", Keyword::Using);
-	map.insert("INSERT", Keyword::Insert);
-	map.insert("UPDATE", Keyword::Update);
-	map.insert("SET", Keyword::Set);
-	map.insert("DELETE", Keyword::Delete);
-	map.insert("LET", Keyword::Let);
-	map.insert("IF", Keyword::If);
-	map.insert("ELSE", Keyword::Else);
-	map.insert("LOOP", Keyword::Loop);
-	map.insert("WHILE", Keyword::While);
-	map.insert("BREAK", Keyword::Break);
-	map.insert("CONTINUE", Keyword::Continue);
-	map.insert("RETURN", Keyword::Return);
-	map.insert("UDF", Keyword::Udf);
-	map.insert("CALL", Keyword::Call);
-	map.insert("CAST", Keyword::Cast);
-	map.insert("DESCRIBE", Keyword::Describe);
-	map.insert("CREATE", Keyword::Create);
-	map.insert("ALTER", Keyword::Alter);
-	map.insert("DROP", Keyword::Drop);
-	map.insert("FILTER", Keyword::Filter);
-	map.insert("GATE", Keyword::Gate);
-	map.insert("WINDOW", Keyword::Window);
-	map.insert("IN", Keyword::In);
-	map.insert("BETWEEN", Keyword::Between);
-	map.insert("WITH", Keyword::With);
-	map.insert("NAMESPACE", Keyword::Namespace);
-	map.insert("SEQUENCE", Keyword::Sequence);
-	map.insert("SERIES", Keyword::Series);
-	map.insert("SUBSCRIPTION", Keyword::Subscription);
-	map.insert("EPHEMERAL", Keyword::Ephemeral);
-	map.insert("DURABLE", Keyword::Durable);
-	map.insert("TABLE", Keyword::Table);
-	map.insert("RINGBUFFER", Keyword::Ringbuffer);
-	map.insert("QUEUE", Keyword::Queue);
-	map.insert("COLUMN", Keyword::Column);
-	map.insert("PARTITION", Keyword::Partition);
-	map.insert("TRUNCATE", Keyword::Truncate);
-	map.insert("POLICY", Keyword::Policy);
-	map.insert("PROPERTY", Keyword::Property);
-	map.insert("VIEW", Keyword::View);
-	map.insert("DEFERRED", Keyword::Deferred);
-	map.insert("TRANSACTIONAL", Keyword::Transactional);
-	map.insert("INDEX", Keyword::Index);
-	map.insert("UNIQUE", Keyword::Unique);
-	map.insert("PRIMARY", Keyword::Primary);
-	map.insert("KEY", Keyword::Key);
-	map.insert("ASC", Keyword::Asc);
-	map.insert("DESC", Keyword::Desc);
-	map.insert("VALUE", Keyword::Value);
-	map.insert("EXISTS", Keyword::Exists);
-	map.insert("REPLACE", Keyword::Replace);
-	map.insert("CASCADE", Keyword::Cascade);
-	map.insert("RESTRICT", Keyword::Restrict);
-	map.insert("TO", Keyword::To);
-	map.insert("RENAME", Keyword::Rename);
-	map.insert("ROWNUM", Keyword::Rownum);
-	map.insert("DICTIONARY", Keyword::Dictionary);
-	map.insert("FOR", Keyword::For);
-	map.insert("OUTPUT", Keyword::Output);
-	map.insert("APPEND", Keyword::Append);
-	map.insert("ASSERT", Keyword::Assert);
-	map.insert("PATCH", Keyword::Patch);
-	map.insert("ENUM", Keyword::Enum);
-	map.insert("MATCH", Keyword::Match);
-	map.insert("PROCEDURE", Keyword::Procedure);
-	map.insert("EVENT", Keyword::Event);
-	map.insert("HANDLER", Keyword::Handler);
-	map.insert("DISPATCH", Keyword::Dispatch);
-	map.insert("TAG", Keyword::Tag);
-	map.insert("TEST", Keyword::Test);
-	map.insert("TESTS", Keyword::Tests);
-	map.insert("RUN", Keyword::Run);
-	map.insert("USER", Keyword::User);
-	map.insert("SERVICE", Keyword::Service);
-	map.insert("ROLE", Keyword::Role);
-	map.insert("GRANT", Keyword::Grant);
-	map.insert("REVOKE", Keyword::Revoke);
-	map.insert("REQUIRE", Keyword::Require);
-	map.insert("ENABLE", Keyword::Enable);
-	map.insert("DISABLE", Keyword::Disable);
-	map.insert("FUNCTION", Keyword::Function);
-	map.insert("SESSION", Keyword::Session);
-	map.insert("FEATURE", Keyword::Feature);
-	map.insert("ADD", Keyword::Add);
-	map.insert("MIGRATION", Keyword::Migration);
-	map.insert("MIGRATE", Keyword::Migrate);
-	map.insert("ROLLBACK", Keyword::Rollback);
-	map.insert("ATTRIBUTE", Keyword::Attribute);
-	map.insert("AUTHENTICATION", Keyword::Authentication);
-	map.insert("CONTAINS", Keyword::Contains);
-	map.insert("REMOTE", Keyword::Remote);
-	map.insert("ERROR", Keyword::Error);
-	map.insert("RETURNING", Keyword::Returning);
-	map.insert("SOURCE", Keyword::Source);
-	map.insert("SINK", Keyword::Sink);
-	map.insert("BINDING", Keyword::Binding);
-	map.insert("HTTP", Keyword::Http);
-	map.insert("GRPC", Keyword::Grpc);
-	map.insert("WS", Keyword::Ws);
-	map.insert("RELATIONSHIP", Keyword::Relationship);
-	map.insert("REFERENCES", Keyword::References);
-	map.insert("THROUGH", Keyword::Through);
-	map
-});
+static KEYWORD_MAP: LazyLock<HashMap<&'static str, Keyword>> = LazyLock::new(|| Keyword::ALL.iter().copied().collect());
 
 pub fn scan_keyword(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let first_char = cursor.peek()?;

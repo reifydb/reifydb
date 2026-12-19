@@ -6,8 +6,9 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::{
 	ast::{
 		ast::{AstStatement, create_view::AstSubQuery},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::operator::Operator,
 };
 

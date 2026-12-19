@@ -11,10 +11,11 @@ use crate::{
 		},
 		identifier::{MaybeQualifiedProcedureIdentifier, MaybeQualifiedTestIdentifier},
 		parse::{
-			Parser, Precedence,
+			Parser,
 			create::{duplicate_run_as, unexpected_option},
 		},
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

@@ -16,7 +16,7 @@ use crate::{
 		},
 		identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
 		parse::{
-			Parser, Precedence,
+			Parser,
 			create::{
 				QUEUE_VIEW_OPTION_KEYS, ViewStorageKindHint, duplicate_queue_dispatch,
 				missing_queue_view_dispatch, unexpected_option, unexpected_queue_option,
@@ -24,6 +24,7 @@ use crate::{
 			},
 		},
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

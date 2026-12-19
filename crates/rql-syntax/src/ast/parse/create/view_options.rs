@@ -14,13 +14,14 @@ use crate::{
 			create_view::{AstTimestampPrecision, AstViewStorageKind},
 		},
 		parse::{
-			Parser, Precedence,
+			Parser,
 			create::{
 				EVICTION_REASONS, ParsedEviction, ViewStorageKindHint, apply_ttl_eviction,
 				duplicate_eviction,
 			},
 		},
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

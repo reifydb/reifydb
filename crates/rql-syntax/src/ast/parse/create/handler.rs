@@ -11,8 +11,9 @@ use crate::{
 			handler::{AstCreateEvent, AstCreateHandler, AstCreateMigration},
 		},
 		identifier::{MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

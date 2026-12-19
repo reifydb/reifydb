@@ -6,8 +6,9 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 use crate::{
 	ast::{
 		ast::control::{AstBlock, AstElseIf, AstIf},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, separator::Separator},
 };
 

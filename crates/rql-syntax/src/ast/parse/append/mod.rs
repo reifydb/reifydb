@@ -6,7 +6,7 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
-use super::{Parser, Precedence};
+use super::Parser;
 use crate::{
 	ast::ast::{
 		Ast, AstStatement,
@@ -14,6 +14,7 @@ use crate::{
 		expression::AstVariable,
 		query::AstFrom,
 	},
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

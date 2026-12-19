@@ -7,8 +7,9 @@ use crate::{
 	ast::{
 		ast::create::{AstConfigPair, AstCreate, AstCreateSource},
 		identifier::{MaybeQualifiedIdentifier, MaybeQualifiedSourceIdentifier},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

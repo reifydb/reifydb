@@ -12,9 +12,10 @@ use crate::{
 			query::AstLiteral,
 		},
 		identifier::{MaybeQualifiedBindingIdentifier, MaybeQualifiedProcedureIdentifier},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

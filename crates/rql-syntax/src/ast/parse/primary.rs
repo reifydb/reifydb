@@ -18,9 +18,10 @@ use crate::{
 			MaybeQualifiedFunctionIdentifier, MaybeQualifiedNamespaceIdentifier,
 			MaybeQualifiedTestIdentifier,
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

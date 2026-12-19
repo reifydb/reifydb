@@ -9,9 +9,10 @@ use crate::{
 			Ast,
 			query::{AstWindow, AstWindowKind},
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 

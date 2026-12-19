@@ -4,8 +4,9 @@
 use reifydb_value::error::ValueError;
 
 use crate::{
-	ast::parse::{Parser, Precedence, get_precedence_for_operator},
+	ast::parse::{Parser, get_precedence_for_operator},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

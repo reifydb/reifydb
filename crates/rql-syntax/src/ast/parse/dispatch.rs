@@ -4,12 +4,9 @@
 use reifydb_value::error::ValueError;
 
 use crate::{
-	ast::{
-		ast::handler::AstDispatch,
-		identifier::MaybeQualifiedSumTypeIdentifier,
-		parse::{Parser, Precedence},
-	},
+	ast::{ast::handler::AstDispatch, identifier::MaybeQualifiedSumTypeIdentifier, parse::Parser},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

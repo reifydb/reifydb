@@ -20,8 +20,9 @@ use crate::{
 			},
 			token::AstToken,
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,

@@ -8,6 +8,7 @@
 
 pub mod ast;
 pub mod diagnostic;
+pub mod print;
 pub mod token;
 
 pub const NAME: &str = "rql-syntax";

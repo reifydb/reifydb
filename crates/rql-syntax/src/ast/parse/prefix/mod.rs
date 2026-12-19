@@ -10,9 +10,10 @@ use crate::{
 			expression::{AstLiteralNumber, AstPrefix, AstPrefixOperator},
 			query::AstLiteral,
 		},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{operator::Operator, token::TokenKind},
 };
 

@@ -9,9 +9,10 @@ use crate::{
 			Ast,
 			query::{AstFrom, AstLiteral},
 		},
-		parse::{Parser, Precedence, parse},
+		parse::{Parser, parse},
 	},
 	diagnostic::AstError,
+	print::precedence::Precedence,
 	token::{
 		operator::Operator,
 		separator::Separator,

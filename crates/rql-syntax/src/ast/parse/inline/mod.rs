@@ -9,8 +9,9 @@ use reifydb_value::{
 use crate::{
 	ast::{
 		ast::{AstInline, AstInlineKeyedValue},
-		parse::{Parser, Precedence},
+		parse::Parser,
 	},
+	print::precedence::Precedence,
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
