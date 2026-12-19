@@ -39,7 +39,7 @@ use reifydb_flow_async::{
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::operator::{MountedOperator, OperatorMetadata, mount::mount, state::decode_payload},
+	flow::operator::{MountedOperator, OperatorMetadata, mount::mount},
 };
 use reifydb_testing_chaos::operator::{event::Row, subject::Subject};
 use reifydb_value::{
@@ -160,11 +160,10 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			usize::MAX,
 		)
 		.into_iter()
-		.map(|(key, row)| {
+		.map(|(key, _)| {
 			let wheel = TimerWheelKey::from_suffix_bytes(key.as_slice())
 				.expect("a wheel entry must decode as a wheel key");
-			let key = decode_payload::<Vec<u8>>(&row)
-				.expect("an armed timer entry must carry the key it was armed with");
+			let key = wheel.timer_key().to_vec();
 			ArmedTimer {
 				due: wheel.due.0,
 				kind: wheel.kind.0,

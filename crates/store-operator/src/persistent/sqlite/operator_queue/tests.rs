@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
@@ -9,7 +9,7 @@ use reifydb_core::{
 			keyspace::{
 				operator_queue::OPERATOR_QUEUES,
 				row_ttl::{PartitionedRowTtlEntryKey, RowTtlEntryKey},
-				timer::TimerWheelKey,
+				timer::{TimerWheelKey, timer_id},
 			},
 			state::KeyspaceId,
 		},
@@ -57,12 +57,7 @@ fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {
 }
 
 fn wheel_key(due: u64, kind: TimerKind, id: u8) -> Vec<u8> {
-	TimerWheelKey {
-		due: Asc(DateTime::from_order(due)),
-		kind: Asc(kind),
-		id: Asc([id; 16]),
-	}
-	.to_suffix_bytes()
+	TimerWheelKey::new(DateTime::from_order(due), kind, &EncodedKey::new(vec![id; 16])).to_suffix_bytes()
 }
 
 fn in_txn(store: &SqlitePersistent, body: impl FnOnce(&Transaction)) {
@@ -201,10 +196,14 @@ fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
 		}
 	}
 	let wheel = reloaded.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
-	assert_eq!(wheel.unique_due(TimerKind::Tick, &[1; 16]), Some(DateTime::from_order(150)));
-	assert_eq!(wheel.unique_due(TimerKind::Seal, &[2; 16]), None, "a non-unique kind never enters the map");
+	assert_eq!(wheel.unique_due(TimerKind::Tick, &timer_id(&[1; 16])), Some(DateTime::from_order(150)));
+	assert_eq!(
+		wheel.unique_due(TimerKind::Seal, &timer_id(&[2; 16])),
+		None,
+		"a non-unique kind never enters the map"
+	);
 	let other = reloaded.snapshot(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
-	assert_eq!(other.unique_due(TimerKind::ForgetPass, &[3; 16]), Some(DateTime::from_order(300)));
+	assert_eq!(other.unique_due(TimerKind::ForgetPass, &timer_id(&[3; 16])), Some(DateTime::from_order(300)));
 	assert!(reloaded.has_wheel(OP) && reloaded.has_wheel(OTHER), "both loaded wheels must be marked");
 	assert!(!reloaded.has_wheel(OperatorId(9)), "an operator with no wheel rows must not be marked");
 	let mut before = queues.metrics();

@@ -258,7 +258,7 @@ impl DueOperatorQueueKey for TimerWheel {
 		TimerWheelKey {
 			due: Asc(*due),
 			kind: BoundedKey::low(),
-			id: BoundedKey::low(),
+			key: BoundedKey::low(),
 		}
 	}
 }

@@ -11,7 +11,7 @@ const STATE: &[&str] = &[
 	"ecfffffffffffffffe800000003b9aca00fe9b0e69d421e29e32095d9008a2c224ff=010380a8d6b9070201080e0100000000000000000000020001",
 	"ecfffffffffffffffe800000104c533c00c4ee36ed6b37e977ffed1e541f697c59ff=010480f099c58904020108020100000000000000000000020001",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=05",
-	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff178000001087fd48400099aa06d3014798d86001c324468d497f=00",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff178000001087fd484000010000=",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1d800000104c533c00c4ee36ed6b37e977ffed1e541f697c597fffffefb3acc3ff=017fffffefb3acc3ff3b11c91294c816880012e1abe09683a6",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffef=c0ac93ba87808080800100",
 ];
@@ -46,6 +46,6 @@ fn a_single_window_writes_the_keys_timers_and_output_it_wrote_before_member_list
 	assert_eq!(
 		state_rows(&mut txn, OperatorId(1)),
 		STATE,
-		"state rows and wheel rows were captured from the operator at 43a5d2acf5"
+		"state rows were captured from the operator at 43a5d2acf5, the wheel row re-captured after the raw timer key change"
 	);
 }

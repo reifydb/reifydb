@@ -22,6 +22,7 @@ use reifydb_core::{
 			join::JoinRowMappingKey,
 			operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 			suffix_width_of,
+			timer::TimerWheelKey,
 		},
 		state::{
 			KeyspaceId, OperatorStateKey,
@@ -36,6 +37,7 @@ use reifydb_core::{
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
+		typed::SuffixBytes,
 	},
 };
 use reifydb_flow::txn::Resolve;
@@ -150,6 +152,10 @@ impl OperatorQueueAccess for RecordingHost {
 }
 
 fn queue_key(queue: KeyspaceId) -> Vec<u8> {
+	if queue == KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL {
+		return TimerWheelKey::new(DateTime::from_order(3), TimerKind::Seal, &EncodedKey::new([3u8; 16]))
+			.to_suffix_bytes();
+	}
 	let width = OPERATOR_QUEUES[operator_queue_slot(queue).expect("a fixture queue is a queue")]
 		.width
 		.expect("a fixture queue has a fixed key width");

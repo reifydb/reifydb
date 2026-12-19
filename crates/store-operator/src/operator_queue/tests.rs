@@ -12,7 +12,7 @@ use reifydb_core::{
 				due::{ForgetPassQueue, ForgetPassQueueKey, TumblingSeal},
 				operator_queue::{OPERATOR_QUEUES, OperatorQueueKey, operator_queue_slot},
 				row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntryKey},
-				timer::{TimerWheel, TimerWheelKey},
+				timer::{TimerWheel, TimerWheelKey, timer_id},
 			},
 			state::{KeyspaceId, group::GroupId},
 		},
@@ -44,12 +44,7 @@ fn row_ttl_key(due: u64, row: u64) -> Vec<u8> {
 }
 
 fn wheel_key(due: u64, kind: TimerKind, id: u8) -> Vec<u8> {
-	TimerWheelKey {
-		due: Asc(DateTime::from_order(due)),
-		kind: Asc(kind),
-		id: Asc([id; 16]),
-	}
-	.to_suffix_bytes()
+	TimerWheelKey::new(DateTime::from_order(due), kind, &EncodedKey::new(vec![id; 16])).to_suffix_bytes()
 }
 
 fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {
@@ -180,7 +175,7 @@ fn a_non_queue_keyspace_is_refused() {
 fn the_unique_map_follows_the_wheel_on_push_rearm_and_remove() {
 	// A unique (kind, id) must name exactly its one wheel entry, else a re-arm leaves a stale timer firing.
 	let store = OperatorQueueStore::default();
-	let id = [3u8; 16];
+	let id = timer_id(&[3u8; 16]);
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 3), row(b"t"));
 	let wheel = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
 	assert_eq!(wheel.unique_due(TimerKind::Tick, &id), Some(DateTime::from_order(100)));
@@ -208,7 +203,7 @@ fn the_unique_map_follows_the_wheel_on_push_rearm_and_remove() {
 fn removing_a_stale_wheel_entry_keeps_the_newer_unique_due() {
 	// Arm then re-arm before the old entry is removed: dropping the old entry must not erase the new due.
 	let store = OperatorQueueStore::default();
-	let id = [4u8; 16];
+	let id = timer_id(&[4u8; 16]);
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 4), row(b"t"));
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Tick, 4), row(b"t"));
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 4));
@@ -220,7 +215,7 @@ fn removing_a_stale_wheel_entry_keeps_the_newer_unique_due() {
 fn the_unique_map_is_part_of_the_snapshot() {
 	// The map is cloned with the wheel: a dropped txn copy must leave the shared map untouched.
 	let store = OperatorQueueStore::default();
-	let id = [5u8; 16];
+	let id = timer_id(&[5u8; 16]);
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 5), row(b"t"));
 	let mut copy = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL);
 	copy.remove(&wheel_key(100, TimerKind::Tick, 5));
@@ -238,7 +233,7 @@ fn no_queue_but_the_wheel_keeps_a_unique_map() {
 	let bytes = wheel_key(100, TimerKind::Tick, 6);
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, &bytes, row(b""));
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE);
-	assert_eq!(queue.unique_due(TimerKind::Tick, &[6u8; 16]), None);
+	assert_eq!(queue.unique_due(TimerKind::Tick, &timer_id(&[6u8; 16])), None);
 }
 
 #[test]

@@ -7,7 +7,10 @@ use imbl::{HashMap, OrdMap};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	key::operator::{
-		keyspace::{operator_queue::OperatorQueueSpec, timer::TimerWheelKey},
+		keyspace::{
+			operator_queue::OperatorQueueSpec,
+			timer::{TimerWheelKey, timer_id},
+		},
 		state::KeyspaceId,
 	},
 	state::{timer::TimerKind, typed::SuffixBytes},
@@ -52,7 +55,7 @@ impl OperatorQueue {
 		if let Some(unique) = self.unique.as_mut() {
 			let timer = wheel_key(key);
 			if timer.kind.0.is_unique() {
-				unique.insert((timer.kind.0, timer.id.0), timer.due.0);
+				unique.insert((timer.kind.0, timer_id(timer.timer_key())), timer.due.0);
 			}
 		}
 	}
@@ -73,7 +76,7 @@ impl OperatorQueue {
 		self.bytes -= key.len() + row.len();
 		if let Some(unique) = self.unique.as_mut() {
 			let timer = wheel_key(key);
-			let id = (timer.kind.0, timer.id.0);
+			let id = (timer.kind.0, timer_id(timer.timer_key()));
 			if unique.get(&id) == Some(&timer.due.0) {
 				unique.remove(&id);
 			}

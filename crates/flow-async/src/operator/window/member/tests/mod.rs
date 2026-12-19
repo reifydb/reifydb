@@ -59,8 +59,7 @@ use crate::{
 	},
 	timer::{Timer, wheel::TimerWheel},
 	transaction::{
-		FlowTransaction, deferred::DeferredTransaction, operator_queue::OperatorQueueExtension,
-		state::decode_payload, tests::FlowTxn,
+		FlowTransaction, deferred::DeferredTransaction, operator_queue::OperatorQueueExtension, tests::FlowTxn,
 	},
 };
 
@@ -282,10 +281,10 @@ fn window_rows(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<Strin
 fn armed(txn: &mut DeferredTransaction, node: OperatorId) -> Vec<(DateTime, TimerKind, Vec<u8>)> {
 	txn.operator_queue_peek(node, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, usize::MAX)
 		.iter()
-		.map(|(key, row)| {
+		.map(|(key, _)| {
 			let suffix =
 				TimerWheelKey::from_suffix_bytes(key.as_slice()).expect("a wheel entry must decode");
-			let key = decode_payload::<Vec<u8>>(row).expect("a wheel entry holds its timer key");
+			let key = suffix.timer_key().to_vec();
 			(suffix.due.0, suffix.kind.0, key)
 		})
 		.collect()

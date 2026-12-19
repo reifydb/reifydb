@@ -3,7 +3,7 @@
 
 use super::{TimerWheelKey, timer_id};
 use crate::key::typed::{
-	direction::{Asc, Direction},
+	direction::Direction,
 	layout::{KeyColumnType, KeyLayout},
 };
 
@@ -30,16 +30,8 @@ fn a_timer_id_is_stable_across_calls() {
 }
 
 #[test]
-fn timer_ids_order_as_the_unsigned_integers_they_hash_to() {
-	let low = 7u128.to_be_bytes();
-	let high = 8u128.to_be_bytes();
-	assert!(low < high);
-	assert!(Asc(low) < Asc(high));
-}
-
-#[test]
 fn the_wheel_leads_on_due_time() {
 	assert_eq!(TimerWheelKey::COLUMNS[0].name, "due");
 	assert_eq!(TimerWheelKey::COLUMNS[0].direction, Direction::Asc);
-	assert_eq!(TimerWheelKey::COLUMNS[2].ty, KeyColumnType::Blob16);
+	assert_eq!(TimerWheelKey::COLUMNS[2].ty, KeyColumnType::Bytes);
 }

@@ -13,7 +13,7 @@ use reifydb_core::{
 		operator::{
 			keyspace::{
 				row_ttl::{PartitionedRowTtlEntryKey, RowTtlEntryKey},
-				timer::{TimerWheelKey, timer_id},
+				timer::TimerWheelKey,
 			},
 			state::KeyspaceId,
 		},
@@ -907,17 +907,17 @@ fn a_late_fire_that_finds_an_outdated_key_first_still_cuts_the_row_under_its_new
 	assert!(entry_dues(&ttl, &mut txn).is_empty(), "a cut row must leave no entry");
 }
 
-fn wheel(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<(i64, [u8; 16])> {
+fn wheel(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<(i64, Vec<u8>)> {
 	txn.operator_queue_peek(ttl.operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, Bound::Unbounded, 4_096)
 		.into_iter()
 		.map(|(key, _)| TimerWheelKey::from_suffix_bytes(key.as_slice()).unwrap())
 		.filter(|key| key.kind.0 == TimerKind::RowTtl)
-		.map(|key| (key.due.0.to_nanos(), key.id.0))
+		.map(|key| (key.due.0.to_nanos(), key.timer_key().to_vec()))
 		.collect()
 }
 
-fn id_of(ttl: &RowTtl, partition: Partition) -> [u8; 16] {
-	timer_id(ttl.timer_key(&Some(partition)).as_slice())
+fn key_of(ttl: &RowTtl, partition: Partition) -> Vec<u8> {
+	ttl.timer_key(&Some(partition)).as_slice().to_vec()
 }
 
 fn queued_in(ttl: &RowTtl, txn: &mut DeferredTransaction, partition: Partition) -> Vec<(i64, u64)> {
@@ -947,17 +947,17 @@ fn track_keeps_one_timer_per_partition_at_its_earliest_due() {
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let mut ttl = partitioned_row_ttl();
 	track(&mut ttl, &mut txn, written_in(p1(), 1, T0 + HALF));
-	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HALF + HOUR, id_of(&ttl, p1()))]);
+	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HALF + HOUR, key_of(&ttl, p1()))]);
 
 	track(&mut ttl, &mut txn, written_in(p1(), 2, T0));
 	assert_eq!(
 		wheel(&ttl, &mut txn),
-		vec![(T0 + HOUR, id_of(&ttl, p1()))],
+		vec![(T0 + HOUR, key_of(&ttl, p1()))],
 		"an earlier due must move the one timer, not add a second"
 	);
 
 	track(&mut ttl, &mut txn, written_in(p1(), 3, T0 + HOUR));
-	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HOUR, id_of(&ttl, p1()))], "a later due must leave the timer");
+	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HOUR, key_of(&ttl, p1()))], "a later due must leave the timer");
 	assert_eq!(armed_at(&ttl, &mut txn, p1()), Some(T0 + HOUR), "the unique map must name the one wheel entry");
 	assert_eq!(
 		queued_in(&ttl, &mut txn, p1()),
@@ -992,7 +992,7 @@ fn a_partitions_cut_pops_at_most_a_page_and_rearms_at_the_entry_left() {
 	);
 	assert_eq!(
 		wheel(&ttl, &mut txn),
-		vec![(T0 + HOUR, id_of(&ttl, p1()))],
+		vec![(T0 + HOUR, key_of(&ttl, p1()))],
 		"the timer must sit at the entry the page left behind"
 	);
 }
@@ -1017,7 +1017,7 @@ fn a_cut_repushes_a_moved_row_at_its_real_due_and_arms_there() {
 		vec![(T0 + HALF + HOUR, 1)],
 		"the row must be re-pushed at its due"
 	);
-	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HALF + HOUR, id_of(&ttl, p1()))], "the timer must follow it");
+	assert_eq!(wheel(&ttl, &mut txn), vec![(T0 + HALF + HOUR, key_of(&ttl, p1()))], "the timer must follow it");
 }
 
 #[test]
@@ -1066,7 +1066,7 @@ fn a_late_fire_in_one_partition_never_cuts_or_arms_in_a_partition_sorted_before_
 	);
 	assert_eq!(
 		wheel(&ttl, &mut txn),
-		vec![(T0 + HOUR, id_of(&ttl, p1()))],
+		vec![(T0 + HOUR, key_of(&ttl, p1()))],
 		"only the neighbour's own timer may be left"
 	);
 }

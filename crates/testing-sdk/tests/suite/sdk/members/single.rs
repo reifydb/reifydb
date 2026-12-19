@@ -18,7 +18,7 @@ use crate::sdk::{
 const PLAIN_SINGLE: &[&str] = &[
 	"ecfffffffffffffffe8000000218711a00e2a815c0ebc52e78174e1c3267e0affbea1d57ea3f143ad187e8b1e3cd981f5004=010380e888874301000000000000f03f000000000000f03f01",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
-	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1780000002cb50ba400099aa06d3014798d86001c324468d497f=00",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1780000002cb50ba4000010000=",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1d8000000218711a00e2a815c0ebc52e78174e1c3267e0affb7ffffffde78ee5ff=017ffffffde78ee5ff1d57ea3f143ad187e8b1e3cd981f5004",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffef=c0d4e9f38e808080800100",
 	"timer Seal 9223372048855775808 []",
@@ -27,7 +27,7 @@ const PLAIN_SINGLE: &[&str] = &[
 const CARRY_SINGLE: &[&str] = &[
 	"ecfffffffffffffffeffffffffffffffffe2a815c0ebc52e78174e1c3267e0affbe81d57ea3f143ad187e8b1e3cd981f5004=010001010180b4c4c3a1808080800100000180808080808080808001010180b4c4c3a18080808001010380e888874301000000000000f03f000000000000f03f0101000000000000284001000000000000f03f010342544380b4c4c3a18080808001000000000000f03f000000000000284001",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff0000=04",
-	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1780000002cb50ba400099aa06d3014798d86001c324468d497f=00",
+	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1780000002cb50ba4000010000=",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffff1d8000000218711a00e2a815c0ebc52e78174e1c3267e0affb7ffffffde78ee5ff=017ffffffde78ee5ff1d57ea3f143ad187e8b1e3cd981f5004",
 	"ecfffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffef=c0d4e9f38e808080800100",
 	"timer Seal 9223372048855775808 []",
@@ -88,7 +88,11 @@ fn a_single_plain_window_writes_the_keys_timers_and_target_it_wrote_before_membe
 	let diffs = drive(&mut plain);
 
 	assert_eq!(diffs, [1, 1, 1, 0], "every step must reach the one output a single view emits to");
-	assert_eq!(dump(&mut plain), PLAIN_SINGLE, "state rows and timers were captured from the driver at f2acaea47a");
+	assert_eq!(
+		dump(&mut plain),
+		PLAIN_SINGLE,
+		"state rows and timers were captured from the driver at f2acaea47a, the wheel row re-captured after the raw timer key change"
+	);
 }
 
 #[test]
@@ -102,7 +106,7 @@ fn a_single_carry_window_writes_the_keys_timers_and_target_it_wrote_before_membe
 	assert_eq!(
 		dump(&mut carry),
 		CARRY_SINGLE,
-		"state rows and timers were captured from the row driver at ae0399feed"
+		"state rows and timers were captured from the row driver at ae0399feed, the wheel row re-captured after the raw timer key change"
 	);
 
 	// The dump pins bytes only; these trades prove the stored cell still means window 0 closed at 12 and window

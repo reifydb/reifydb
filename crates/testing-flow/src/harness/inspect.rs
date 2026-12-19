@@ -3,8 +3,6 @@
 
 use std::ops::Bound;
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_codec::row::operator::state::decode;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_core::internal_err;
@@ -103,11 +101,11 @@ impl<O: HostOperator> Harness<O> {
 		);
 		self.end(txn);
 		let mut armed = Vec::new();
-		for (wheel_key, row) in entries {
+		for (wheel_key, _) in entries {
 			let Some(wheel) = TimerWheelKey::from_suffix_bytes(wheel_key.as_slice()) else {
-				return internal_err!("a timer wheel row carries no due, kind and id");
+				return internal_err!("a timer wheel row carries no due, kind and key");
 			};
-			let key: Vec<u8> = decode(&row)?;
+			let key = wheel.timer_key().to_vec();
 			armed.push(ArmedTimer {
 				due: wheel.due.0,
 				kind: wheel.kind.0,

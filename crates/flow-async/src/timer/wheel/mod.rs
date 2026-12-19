@@ -4,12 +4,9 @@
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::{
-		operator::{
-			keyspace::timer::{TimerWheel as TimerWheelQueue, TimerWheelKey, timer_id},
-			state::KeyspaceId,
-		},
-		typed::direction::Asc,
+	key::operator::{
+		keyspace::timer::{TimerWheel as TimerWheelQueue, TimerWheelKey, timer_id},
+		state::KeyspaceId,
 	},
 	state::{
 		operator_queue::DueOperatorQueue,
@@ -24,7 +21,6 @@ use crate::{
 	transaction::{
 		FlowTransaction,
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueue},
-		state::{decode_payload, encode_payload},
 	},
 };
 
@@ -41,13 +37,13 @@ impl TimerWheel {
 			if let Some(previous) = previous {
 				DueOperatorQueue::<TimerWheelQueue>::remove(
 					&mut queue(txn, operator),
-					&[wheel_key(previous, timer.kind, &timer.key)],
+					&[TimerWheelKey::new(previous, timer.kind, &timer.key)],
 				)?;
 			}
 		}
 		DueOperatorQueue::<TimerWheelQueue>::arm(
 			&mut queue(txn, operator),
-			vec![(wheel_key(timer.due, timer.kind, &timer.key), encode_payload(&timer.key.to_vec())?)],
+			vec![(TimerWheelKey::new(timer.due, timer.kind, &timer.key), EncodedPodRow::new(&[]))],
 		)
 	}
 
@@ -74,22 +70,20 @@ impl TimerWheel {
 		if limit == 0 {
 			return Ok(Vec::new());
 		}
-		DueOperatorQueue::<TimerWheelQueue>::pop_due(&mut queue(txn, operator), &flow_watermark, limit)?
+		Ok(DueOperatorQueue::<TimerWheelQueue>::pop_due(&mut queue(txn, operator), &flow_watermark, limit)?
 			.into_iter()
-			.map(|(key, row)| {
-				Ok(Timer {
-					due: key.due.0,
-					kind: key.kind.0,
-					key: armed_key(&row)?,
-				})
+			.map(|(key, _)| Timer {
+				due: key.due.0,
+				kind: key.kind.0,
+				key: EncodedKey::new(key.timer_key()),
 			})
-			.collect()
+			.collect())
 	}
 
 	pub fn disarm(operator: OperatorId, txn: &mut impl FlowTransaction, timer: &Timer) -> Result<(), ValueError> {
 		DueOperatorQueue::<TimerWheelQueue>::remove(
 			&mut queue(txn, operator),
-			&[wheel_key(timer.due, timer.kind, &timer.key)],
+			&[TimerWheelKey::new(timer.due, timer.kind, &timer.key)],
 		)
 	}
 
@@ -121,12 +115,12 @@ impl TimerWheel {
 		}
 		let removes: Vec<TimerWheelKey> = moving
 			.iter()
-			.filter_map(|timer| timer.before.map(|due| wheel_key(due, kind, &timer.key)))
+			.filter_map(|timer| timer.before.map(|due| TimerWheelKey::new(due, kind, &timer.key)))
 			.collect();
 		let mut sets = Vec::new();
 		for timer in &moving {
 			if let Some(due) = timer.after {
-				sets.push((wheel_key(due, kind, &timer.key), encode_payload(&timer.key.to_vec())?));
+				sets.push((TimerWheelKey::new(due, kind, &timer.key), EncodedPodRow::new(&[])));
 			}
 		}
 		DueOperatorQueue::<TimerWheelQueue>::remove(&mut queue(txn, operator), &removes)?;
@@ -152,7 +146,10 @@ impl TimerWheel {
 		let Some(due) = txn.operator_queue_unique_due(operator, kind, &timer_id(key.as_slice())) else {
 			return Ok(());
 		};
-		DueOperatorQueue::<TimerWheelQueue>::remove(&mut queue(txn, operator), &[wheel_key(due, kind, key)])
+		DueOperatorQueue::<TimerWheelQueue>::remove(
+			&mut queue(txn, operator),
+			&[TimerWheelKey::new(due, kind, key)],
+		)
 	}
 
 	pub fn earliest_due_by_member(
@@ -162,22 +159,14 @@ impl TimerWheel {
 		members: usize,
 	) -> Result<Vec<Option<DateTime>>, ValueError> {
 		let mut earliest: Vec<Option<DateTime>> = vec![None; members];
-		let mut failed: Option<ValueError> = None;
-		txn.operator_queue_walk(operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &mut |key, row| {
+		txn.operator_queue_walk(operator, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &mut |key, _| {
 			let wheel = TimerWheelKey::from_suffix_bytes(key.as_slice())
 				.unwrap_or_else(|| panic!("timer wheel key of {} bytes does not decode", key.len()));
 			let due = wheel.due.0;
 			if due > through {
 				return false;
 			}
-			let armed = match armed_key(row) {
-				Ok(armed) => armed,
-				Err(err) => {
-					failed = Some(err);
-					return false;
-				}
-			};
-			let slot = split_member_timer_key(armed.as_slice())
+			let slot = split_member_timer_key(wheel.timer_key())
 				.and_then(|(member, _)| earliest.get_mut(usize::from(member)));
 			if let Some(slot) = slot
 				&& slot.is_none()
@@ -186,10 +175,7 @@ impl TimerWheel {
 			}
 			earliest.iter().any(Option::is_none)
 		});
-		match failed {
-			Some(err) => Err(err),
-			None => Ok(earliest),
-		}
+		Ok(earliest)
 	}
 }
 
@@ -198,18 +184,6 @@ fn queue<T: FlowTransaction>(txn: &mut T, operator: OperatorId) -> TxnOperatorQu
 		txn,
 		operator,
 	}
-}
-
-fn wheel_key(due: DateTime, kind: TimerKind, key: &EncodedKey) -> TimerWheelKey {
-	TimerWheelKey {
-		due: Asc(due),
-		kind: Asc(kind),
-		id: Asc(timer_id(key.as_slice())),
-	}
-}
-
-fn armed_key(row: &EncodedPodRow) -> Result<EncodedKey, ValueError> {
-	Ok(EncodedKey::new(&decode_payload::<Vec<u8>>(row)?))
 }
 
 #[cfg(test)]
