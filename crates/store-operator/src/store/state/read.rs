@@ -258,6 +258,7 @@ impl StandardOperatorStore {
 	#[instrument(name = "store::operator::stored_operators", level = "debug", skip(self))]
 	pub fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		let mut operators = self.resident.shared().operators();
+		operators.extend(self.resident.operator_queues().operators());
 		operators.extend(self.persistent.operators()?);
 		operators.sort_unstable();
 		operators.dedup();

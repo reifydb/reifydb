@@ -8,7 +8,10 @@ use std::sync::{
 
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, store::WalFloorCheckpoint},
-	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
+	key::operator::{
+		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
+	},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteTempPathGuard;
@@ -31,8 +34,17 @@ const TTL: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
 const AGE_OUT: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT;
 const META: KeyspaceId = KeyspaceId::SOURCE_WATERMARK;
 
-fn suffix(queue: KeyspaceId, seed: u64) -> Vec<u8> {
-	suffix_bytes(queue, seed)
+fn suffix(keyspace: KeyspaceId, seed: u64) -> Vec<u8> {
+	// Queue ids left the keyspace catalogue, so their width comes from the queue spec.
+	let Some(slot) = operator_queue_slot(keyspace) else {
+		return suffix_bytes(keyspace, seed);
+	};
+	let width = OPERATOR_QUEUES[slot].width.expect("a fixture queue must declare a fixed key width");
+	let mut bytes = vec![0u8; width];
+	let seed = seed.to_be_bytes();
+	let take = seed.len().min(width);
+	bytes[width - take..].copy_from_slice(&seed[seed.len() - take..]);
+	bytes
 }
 
 fn queue_key(queue: KeyspaceId, seed: u64) -> GroupStateKey {
@@ -259,6 +271,36 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 	assert_eq!(queued(&store, OTHER, TTL, 1).as_deref(), Some("other"));
 	let probes = [(OP, queue_key(TTL, 1)), (OP, queue_key(AGE_OUT, 2)), (OTHER, queue_key(TTL, 1))];
 	assert_eq!(store.state_exists(&probes).unwrap(), vec![false, false, true]);
+}
+
+#[test]
+fn an_operator_holding_only_queue_entries_is_listed_until_its_last_entry_leaves() {
+	// An unlisted queue-only operator escapes the orphan sweep, so its timers fire for a flow that is gone.
+	let (store, _guard) = store_fixture();
+	apply(&store, &[queue_insert(OTHER, TTL, 1, "other"), queue_insert(OTHER, AGE_OUT, 2, "two")]);
+
+	assert_eq!(store.stored_operators().unwrap(), vec![OTHER], "a queue entry alone makes an operator stored");
+
+	apply(&store, &[queue_remove(OTHER, TTL, 1)]);
+	assert_eq!(store.stored_operators().unwrap(), vec![OTHER], "one entry left keeps it listed");
+
+	apply(&store, &[queue_remove(OTHER, AGE_OUT, 2)]);
+	assert_eq!(
+		store.stored_operators().unwrap(),
+		Vec::<OperatorId>::new(),
+		"an operator with empty queues holds nothing"
+	);
+}
+
+#[test]
+fn a_dropped_queue_only_operator_is_no_longer_listed() {
+	// A listed operator after its drop makes the orphan sweep drop it again on every pass.
+	let (store, _guard) = store_fixture();
+	apply(&store, &[queue_insert(OP, TTL, 1, "one"), queue_insert(OTHER, TTL, 1, "other")]);
+
+	store.drop_operator(OP).unwrap();
+
+	assert_eq!(store.stored_operators().unwrap(), vec![OTHER]);
 }
 
 struct CountedMeasure {

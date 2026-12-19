@@ -156,6 +156,14 @@ impl OperatorQueueStore {
 		!self.dirty.is_empty()
 	}
 
+	pub fn operators(&self) -> Vec<OperatorId> {
+		self.operators
+			.iter()
+			.filter(|entry| entry.value().lock().queues.iter().any(|queue| !queue.is_empty()))
+			.map(|entry| *entry.key())
+			.collect()
+	}
+
 	pub fn drop_operator(&self, operator: OperatorId) {
 		self.operators.remove(&operator);
 		self.wheels.remove(&operator);
