@@ -33,7 +33,6 @@ use crate::{
 	operator::{
 		drops::DropCounter,
 		host::HostContext,
-		join::forget::JoinForgetIndex,
 		state::seal::check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES},
 	},
 };
@@ -117,7 +116,6 @@ pub struct JoinOperator {
 	right_forget: Option<Duration>,
 	ctx: Arc<FlowContext>,
 	forget_pass_fires: Counter,
-	forget: JoinForgetIndex,
 	columns: JoinedRowsCache,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
@@ -192,7 +190,6 @@ impl JoinOperator {
 				"flow.operator.join.forget_pass_fires_total",
 				"Join forget pass timer fires",
 			),
-			forget: JoinForgetIndex::default(),
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
 			sealed_removes: DropCounter::new(operator, SEALED_REMOVES),
@@ -271,7 +268,7 @@ impl JoinOperator {
 	}
 
 	fn resync_timer(&mut self, host: &mut dyn HostContext, retry: Option<DateTime>) -> Result<(), ValueError> {
-		let earliest = self.forget.min(host)?;
+		let earliest = host.join_forget_min()?;
 		self.arm_forget_pass(host, earliest, retry)
 	}
 }

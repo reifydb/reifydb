@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod column;
-pub(crate) mod forget;
 pub(crate) mod kept;
 pub mod operator;
 pub(crate) mod published;

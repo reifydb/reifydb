@@ -51,8 +51,10 @@ fn every_registered_keyspace_answers_what_it_implies_outside_its_group() {
 		if spec.id == KeyspaceId::SESSION_MEMBER {
 			continue;
 		}
-		if let RootSibling::Derived(_) | RootSibling::OperatorQueue { .. } =
-			root_sibling(GroupId::hashed(Hash128(7)), spec.id, &suffix, &row)
+		if let RootSibling::Derived(_)
+		| RootSibling::OperatorQueue {
+			..
+		} = root_sibling(GroupId::hashed(Hash128(7)), spec.id, &suffix, &row)
 		{
 			derived.push(spec.name);
 		}

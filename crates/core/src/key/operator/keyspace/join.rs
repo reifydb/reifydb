@@ -8,7 +8,7 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 use crate::{
 	key::{
 		operator::{
-			state::{GroupStateKey, KeyspaceId, group::GroupId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{
@@ -18,7 +18,7 @@ use crate::{
 		},
 	},
 	metrics::heap::HeapSize,
-	state::{join::ContentVersion, typed::typed_key},
+	state::join::ContentVersion,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
@@ -239,18 +239,6 @@ impl Keyspace for JoinRowForget {
 			row: suffix.row,
 		}
 	}
-}
-
-pub fn join_forget_due_key(at: DateTime, group: GroupId, side: u8, row: RowNumber) -> GroupStateKey {
-	typed_key::<JoinForgetDue>(
-		GroupId::ROOT,
-		&JoinForgetDueKey {
-			at: Asc(at),
-			group: Desc(group),
-			side: Asc(side),
-			row: Asc(row),
-		},
-	)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

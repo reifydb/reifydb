@@ -12,7 +12,6 @@ use reifydb_core::{
 };
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
 	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
@@ -29,12 +28,12 @@ use crate::{
 			strategy::JoinStrategy,
 		},
 		state::{
-			forget_pass::{StoreForgetter, drain, drain_group, enqueue, queue_key, queued},
+			forget_pass::{StoreForgetter, dequeue, drain, drain_group, enqueue, queued},
 			seal::{check::first_admitted_once, ledger::FiredAt, rule::SealRule},
 		},
 		take::enum_columns,
 	},
-	transaction::join_forget::{DueStart, JoinDueEntry, join_forget_range},
+	transaction::join_forget::{JoinDueEntry, join_forget_range},
 };
 
 impl JoinOperator {
@@ -72,20 +71,15 @@ impl JoinOperator {
 		}
 		let rule = SealRule::of(forget);
 
-		for at in host.join_forget_clear(side.tag(), cleared)?.into_iter().flatten() {
-			self.forget.cleared(at);
-		}
+		host.join_forget_clear(side.tag(), cleared)?;
 
-		let mut sealed = Vec::with_capacity(armed.len());
-		for &(group, row_number, at) in armed {
-			let at = rule.seal_instant(at).at();
-			host.state_remove(from_ref(&queue_key(group)))?;
-			sealed.push((group, row_number, at));
-		}
+		let sealed: Vec<(GroupId, RowNumber, DateTime)> = armed
+			.iter()
+			.map(|&(group, row_number, at)| (group, row_number, rule.seal_instant(at).at()))
+			.collect();
+		let groups: Vec<GroupId> = sealed.iter().map(|&(group, ..)| group).collect();
+		dequeue(host, &groups)?;
 		host.join_forget_arm(side.tag(), &sealed)?;
-		for &(.., at) in &sealed {
-			self.forget.armed(at);
-		}
 
 		self.resync_timer(host, None)
 	}
@@ -243,7 +237,7 @@ impl JoinOperator {
 		if (self.forget_pass_fires.get() as u64).is_multiple_of(QUEUE_SWEEP_EVERY) {
 			let drained = drain(host, &mut StoreForgetter, FORGET_PASS_BATCH)?;
 			stalled = if drained.more {
-				!queued(host, FORGET_PASS_BATCH, None)?.groups.is_empty()
+				!queued(host, FORGET_PASS_BATCH)?.groups.is_empty()
 			} else {
 				!drained.still_queued.is_empty()
 			};
@@ -255,18 +249,14 @@ impl JoinOperator {
 		);
 		let mut emptied: Vec<GroupId> = Vec::new();
 		let mut seen: HashSet<GroupId> = HashSet::new();
-		let mut start = match self.forget.min(host)? {
-			Some(earliest) => DueStart::From(earliest),
-			None => DueStart::Bottom,
-		};
-		let earliest = loop {
-			let page = host.join_due_page(fired.at(), FORGET_PASS_BATCH, &start)?;
-			if page.due.is_empty() {
-				break page.next;
+		loop {
+			let due = host.join_due_pop(fired.at(), FORGET_PASS_BATCH)?;
+			if due.is_empty() {
+				break;
 			}
 			let mut order: Vec<GroupId> = Vec::new();
 			let mut by_group: HashMap<GroupId, Vec<(JoinSide, JoinDueEntry)>> = HashMap::new();
-			for entry in &page.due {
+			for entry in &due {
 				let side = Self::side_of(entry.side)?;
 				by_group.entry(entry.group)
 					.or_insert_with(|| {
@@ -290,15 +280,11 @@ impl JoinOperator {
 					emptied.push(*group);
 				}
 			}
-			host.join_forget_free(&page.due)?;
-			if !page.more {
-				break page.next;
+			host.join_forget_free(&due)?;
+			if due.len() < FORGET_PASS_BATCH {
+				break;
 			}
-			start = match page.resume {
-				Some(cursor) => DueStart::After(cursor),
-				None => break page.next,
-			};
-		};
+		}
 
 		for group in emptied {
 			if host.state_last(join_forget_range(group))?.is_some()
@@ -312,16 +298,6 @@ impl JoinOperator {
 			stalled |= drained.still_queued;
 		}
 
-		reifydb_assertions! {
-			let scanned = host.join_forget_min()?;
-			assert!(
-				scanned == earliest,
-				"the drain read {earliest:?} as the first instant past {fired:?}, but the index now \
-				 holds {scanned:?}; arming the forget pass timer on a stale read leaves a row \
-				 unforgotten until the next fire"
-			);
-		}
-		self.forget.settle(earliest);
 		self.resync_timer(host, stalled.then_some(retry))
 	}
 }

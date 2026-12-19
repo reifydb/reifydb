@@ -10,13 +10,10 @@ use reifydb_value::{
 };
 
 use super::store::{ReadLedger, StoredRead};
-use crate::{
-	operator::{
-		host::HostContext,
-		join::{forget::JoinForgetIndex, state::JoinSide, store::Store},
-		state::seal::{ledger::FiredAt, rule::SealRule},
-	},
-	transaction::join_forget::DueStart,
+use crate::operator::{
+	host::HostContext,
+	join::{state::JoinSide, store::Store},
+	state::seal::{ledger::FiredAt, rule::SealRule},
 };
 
 const LEFT_SIDE: u8 = 0;
@@ -26,14 +23,12 @@ const FORGET_BATCH: usize = 256;
 #[derive(Debug, Default)]
 pub(crate) struct LookupForget {
 	forget: Option<Duration>,
-	index: JoinForgetIndex,
 }
 
 impl LookupForget {
 	pub(crate) fn new(forget: Option<Duration>) -> Self {
 		Self {
 			forget,
-			index: JoinForgetIndex::default(),
 		}
 	}
 
@@ -55,15 +50,10 @@ impl LookupForget {
 		}
 		let rule = SealRule::of(forget);
 		let cleared: Vec<(GroupId, RowNumber)> = cleared.iter().map(|row| (GroupId::ROOT, *row)).collect();
-		for at in host.join_forget_clear(LEFT_SIDE, &cleared)?.into_iter().flatten() {
-			self.index.cleared(at);
-		}
+		host.join_forget_clear(LEFT_SIDE, &cleared)?;
 		let sealed: Vec<(GroupId, RowNumber, DateTime)> =
 			armed.iter().map(|(row, at)| (GroupId::ROOT, *row, rule.seal_instant(*at).at())).collect();
 		host.join_forget_arm(LEFT_SIDE, &sealed)?;
-		for &(.., at) in &sealed {
-			self.index.armed(at);
-		}
 		self.resync_timer(host)
 	}
 
@@ -71,18 +61,14 @@ impl LookupForget {
 		if self.forget.is_none() {
 			return Ok(());
 		}
-		let mut start = match self.index.min(host)? {
-			Some(earliest) => DueStart::From(earliest),
-			None => DueStart::Bottom,
-		};
-		let earliest = loop {
-			let page = host.join_due_page(fired.at(), FORGET_BATCH, &start)?;
-			if page.due.is_empty() {
-				break page.next;
+		loop {
+			let due = host.join_due_pop(fired.at(), FORGET_BATCH)?;
+			if due.is_empty() {
+				break;
 			}
-			let mut ledger = ReadLedger::read(host, page.due.iter().map(|entry| entry.row_number))?;
+			let mut ledger = ReadLedger::read(host, due.iter().map(|entry| entry.row_number))?;
 			let left = Store::new(JoinSide::Left, Vec::new());
-			for entry in &page.due {
+			for entry in &due {
 				if let Some(StoredRead {
 					key: Some(key),
 					..
@@ -96,21 +82,16 @@ impl LookupForget {
 				}
 			}
 			ledger.commit(host)?;
-			host.join_forget_free(&page.due)?;
-			if !page.more {
-				break page.next;
+			host.join_forget_free(&due)?;
+			if due.len() < FORGET_BATCH {
+				break;
 			}
-			start = match page.resume {
-				Some(cursor) => DueStart::After(cursor),
-				None => break page.next,
-			};
-		};
-		self.index.settle(earliest);
+		}
 		self.resync_timer(host)
 	}
 
 	fn resync_timer(&mut self, host: &mut dyn HostContext) -> Result<(), ValueError> {
-		match self.index.min(host)? {
+		match host.join_forget_min()? {
 			Some(at) => host.arm_timer(at, TimerKind::ForgetPass, &Self::timer_key()),
 			None => host.disarm_timer_by_key(TimerKind::ForgetPass, &Self::timer_key()),
 		}

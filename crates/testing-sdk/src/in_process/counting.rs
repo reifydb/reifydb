@@ -28,10 +28,7 @@ use reifydb_flow_async::{
 		host::{HostContext, TxnHostContext},
 		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
 	},
-	transaction::{
-		FlowTransaction, LookupAt,
-		join_forget::{DueStart, JoinDueEntry, JoinDuePage},
-	},
+	transaction::{FlowTransaction, LookupAt, join_forget::JoinDueEntry},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -323,9 +320,9 @@ impl<T: FlowTransaction + Intern> HostContext for CountingHost<'_, T> {
 		self.inner.join_forget_min()
 	}
 
-	fn join_due_page(&mut self, at: DateTime, budget: usize, start: &DueStart) -> Result<JoinDuePage, ValueError> {
-		self.record("join_due_page", 1);
-		self.inner.join_due_page(at, budget, start)
+	fn join_due_pop(&mut self, at: DateTime, budget: usize) -> Result<Vec<JoinDueEntry>, ValueError> {
+		self.record("join_due_pop", 1);
+		self.inner.join_due_pop(at, budget)
 	}
 
 	fn config_uint64(&self, key: ConfigKey) -> u64 {

@@ -44,10 +44,7 @@ use reifydb_flow_async::{
 		host::HostContext,
 		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
 	},
-	transaction::{
-		LookupAt,
-		join_forget::{DueStart, JoinDueEntry, JoinDuePage},
-	},
+	transaction::{LookupAt, join_forget::JoinDueEntry},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -381,18 +378,8 @@ impl HostContext for RecordingHost {
 		Ok(None)
 	}
 
-	fn join_due_page(
-		&mut self,
-		_at: DateTime,
-		_budget: usize,
-		_start: &DueStart,
-	) -> Result<JoinDuePage, ValueError> {
-		Ok(JoinDuePage {
-			due: Vec::new(),
-			resume: None,
-			more: false,
-			next: None,
-		})
+	fn join_due_pop(&mut self, _at: DateTime, _budget: usize) -> Result<Vec<JoinDueEntry>, ValueError> {
+		Ok(Vec::new())
 	}
 
 	fn config_uint64(&self, _key: ConfigKey) -> u64 {

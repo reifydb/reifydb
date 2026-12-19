@@ -56,7 +56,7 @@ use crate::{
 		FlowTransaction, LookupAt,
 		dictionary::DictionaryExtension,
 		forget_pass::ForgetPassExtension,
-		join_forget::{DueStart, JoinDueEntry, JoinDuePage, JoinRowForgetExtension},
+		join_forget::{JoinDueEntry, JoinRowForgetExtension},
 		row_number::RowNumberExtension,
 		state::{StateExtension, StateRange},
 	},
@@ -247,8 +247,8 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		self.txn.join_forget_min(self.operator)
 	}
 
-	fn join_due_page(&mut self, at: DateTime, budget: usize, start: &DueStart) -> Result<JoinDuePage, ValueError> {
-		self.txn.join_due_page(self.operator, at, budget, start)
+	fn join_due_pop(&mut self, at: DateTime, budget: usize) -> Result<Vec<JoinDueEntry>, ValueError> {
+		self.txn.join_due_pop(self.operator, at, budget)
 	}
 
 	fn config_uint64(&self, key: ConfigKey) -> u64 {

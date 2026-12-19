@@ -3,23 +3,23 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::row::{
-	operator::state::{OperatorState, decode},
-	pod::EncodedPodRow,
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{
+		operator::state::{OperatorState, decode},
+		pod::EncodedPodRow,
+	},
 };
 use reifydb_core::{
 	internal_err,
 	key::{
 		operator::{
-			keyspace::due::{ForgetBatch, ForgetBatchKey},
-			state::{GroupStateKey, group::GroupId},
+			keyspace::due::ForgetBatchKey,
+			state::{KeyspaceId, group::GroupId},
 		},
 		typed::direction::Desc,
 	},
-	state::{
-		timer::StateStore,
-		typed::{TypedStateStore, typed_key},
-	},
+	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions};
 
@@ -49,7 +49,7 @@ pub fn enqueue_batches(store: &mut dyn StateStore, groups: &[GroupId]) -> Result
 	if rows.is_empty() {
 		return Ok(());
 	}
-	store.state_set(rows)
+	store.operator_queue_push(KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, rows)
 }
 
 pub fn enqueue_forgotten(store: &mut dyn IdentityForgetPass, groups: &[GroupId]) -> Result<(), ValueError> {
@@ -60,12 +60,12 @@ pub fn enqueue_forgotten(store: &mut dyn IdentityForgetPass, groups: &[GroupId])
 	store.forget_at_flush(&named)
 }
 
-fn batch_key(head: GroupId) -> GroupStateKey {
-	typed_key::<ForgetBatch>(
-		GroupId::ROOT,
-		&ForgetBatchKey {
+fn batch_key(head: GroupId) -> EncodedKey {
+	EncodedKey::new(
+		ForgetBatchKey {
 			group: Desc(head),
-		},
+		}
+		.to_suffix_bytes(),
 	)
 }
 
@@ -101,8 +101,8 @@ where
 {
 	let mut freed = 0usize;
 	loop {
-		let Some((suffix, row)) =
-			store.state_scan_in::<ForgetBatch>(GroupId::ROOT, Bound::Unbounded, Some(1))?.pop()
+		let Some((key, row)) =
+			store.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, Bound::Unbounded, 1)?.pop()
 		else {
 			return Ok((freed, false));
 		};
@@ -113,7 +113,6 @@ where
 		let groups = batch_groups(&row)?;
 		let take = (remaining / ROWS_PER_SEALED_GROUP).max(1).min(groups.len());
 		let (now, rest) = groups.split_at(take);
-		let key = batch_key(suffix.group.0);
 		let source = DrainSource::Batch {
 			spent: rest.is_empty().then(|| key.clone()),
 		};
@@ -123,7 +122,10 @@ where
 			enqueue(store, &outcome.still_queued)?;
 		}
 		if !rest.is_empty() {
-			store.state_set(vec![(key, batch_bytes(rest).encode_state()?)])?;
+			store.operator_queue_push(
+				KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH,
+				vec![(key, batch_bytes(rest).encode_state()?)],
+			)?;
 		}
 	}
 }

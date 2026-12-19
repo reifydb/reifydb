@@ -61,7 +61,7 @@ use crate::{
 		lookup::store::{StoredRead, decode_read, read_key},
 		sink::DurableSink,
 	},
-	timer::{Timer, extension::TimerExtension},
+	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction, LookupAt, LookupContext, LookupVersions, ViewLayers, deferred::DeferredTransaction,
 		substrate::tests::persist, tests::FlowTxn,
@@ -1786,5 +1786,36 @@ fn the_lookup_sample_reports_its_seal_drops_by_reason() {
 			..DropCounts::default()
 		},
 		"the sample must carry each seal count under its own reason"
+	);
+}
+
+#[test]
+fn a_fire_with_more_due_rows_than_one_round_frees_them_all_and_re_arms_at_the_next_due() {
+	// A drain that stopped after one round would leave due rows holding read versions until a fire that may never
+	// come.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let version = put_right(&engine, "a", 10);
+	let mut op = lookup(&table, JoinType::Inner, Some(Duration::from_seconds(10).unwrap()));
+	let mut txn = txn_at(&engine, version);
+	let due: Vec<u64> = (1..=257).collect();
+	let keys: Vec<Option<&str>> = vec![Some("a"); due.len()];
+	run(&mut op, &mut txn, version, Diff::insert(rows(&keys, &due, at_millis(5_000))));
+	run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[10_000], at_millis(30_000))));
+
+	let timer = Timer {
+		due: at_millis(20_000),
+		kind: TimerKind::ForgetPass,
+		key: LookupForget::timer_key(),
+	};
+	txn.disarm_timer(OperatorId(OP), &timer).unwrap();
+	op.on_timer(&mut TxnHostContext::new(&mut txn, OperatorId(OP)), timer).unwrap();
+
+	assert!(due.iter().all(|row| stored_read(&mut txn, *row).is_none()), "every due row is freed across rounds");
+	assert!(stores_a_right_row(&mut txn, 10_000), "the row inside its forget survives");
+	assert_eq!(
+		TimerWheel::armed(OperatorId(OP), &mut txn, TimerKind::ForgetPass, &LookupForget::timer_key()).unwrap(),
+		Some(at_millis(40_001)),
+		"the forget pass re-arms at the earliest due left"
 	);
 }

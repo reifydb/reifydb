@@ -12,12 +12,15 @@ use reifydb_core::{
 		catalog::id::{buffer::SeriesId, object::ViewId},
 		store::WalkStep,
 	},
-	key::operator::{
-		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
-		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, range::unmanaged_key},
+	key::{
+		operator::{
+			keyspace::join::{JoinForgetDueKey, JoinRowForgetState as JoinRowForget},
+			state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, range::unmanaged_key},
+		},
+		typed::direction::{Asc, Desc},
 	},
 	operator_with::{ApplyWith, MemberWith, Windows},
-	state::timer::StateStore,
+	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_flow::operator::source::SourceOperator;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
@@ -180,7 +183,16 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 			},
 			OperatorWrite::Insert {
 				operator,
-				key: join_forget_due_key(at, GroupId::hashed(Hash128(3)), 0, RowNumber(1)),
+				key: GroupStateKey::root(
+					KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE,
+					JoinForgetDueKey {
+						at: Asc(at),
+						group: Desc(GroupId::hashed(Hash128(3))),
+						side: Asc(0),
+						row: Asc(RowNumber(1)),
+					}
+					.to_suffix_bytes(),
+				),
 				post: EncodedPodRow::new(&[]),
 			},
 		],

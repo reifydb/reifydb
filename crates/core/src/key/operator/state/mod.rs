@@ -30,7 +30,7 @@ pub mod range;
 pub struct KeyspaceId(pub u8);
 
 impl KeyspaceId {
-	pub const HIGHEST_DATA: u8 = 0x21;
+	pub const HIGHEST_DATA: u8 = 0x20;
 
 	pub const LOWEST_OPERATOR_QUEUE: u8 = 0xE0;
 
@@ -128,7 +128,6 @@ impl KeyspaceId {
 
 	pub const OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY: Self = Self(0xE6);
 
-	pub const FORGET_CURSOR: Self = Self(0x21);
 	pub const OPERATOR_QUEUE_FORGET_BATCH: Self = Self(0xE7);
 
 	pub fn name(&self) -> Cow<'static, str> {
@@ -161,7 +160,6 @@ impl KeyspaceId {
 			Self::JOIN_PIN => "JOIN_PIN",
 			Self::RINGBUFFER_META => "RINGBUFFER_META",
 			Self::OPERATOR_QUEUE_FORGET_PASS => "OPERATOR_QUEUE_FORGET_PASS",
-			Self::FORGET_CURSOR => "FORGET_CURSOR",
 			Self::OPERATOR_QUEUE_FORGET_BATCH => "OPERATOR_QUEUE_FORGET_BATCH",
 			Self::JOIN_ROW_FORGET => "JOIN_ROW_FORGET",
 			Self::OPERATOR_QUEUE_JOIN_FORGET_DUE => "OPERATOR_QUEUE_JOIN_FORGET_DUE",

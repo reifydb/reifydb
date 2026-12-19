@@ -13,7 +13,10 @@ pub mod row_ttl;
 pub mod timer;
 pub mod window;
 
-use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{operator::state::OperatorState, pod::EncodedPodRow},
+};
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::{
@@ -22,14 +25,14 @@ use crate::{
 			keyspace::{
 				distinct::{DistinctEntry, DistinctLayout},
 				due::{
-					CustomManagedDue, CustomManagedLatest, ForgetBatch, ForgetCursor,
-					ForgetPassQueue, RollingAgeOut, TumblingSeal,
+					CustomManagedDue, CustomManagedLatest, ForgetBatch, ForgetPassQueue,
+					RollingAgeOut, TumblingSeal,
 				},
 				extremum::Extremum,
 				join::{
-					JoinForgetDue, JoinLeft, JoinPin, JoinPublished, JoinRight, JoinRowForget,
-					JoinRowForgetState, JoinRowForgetSuffix, JoinRowMapping, JoinSchema,
-					join_forget_due_key,
+					JoinForgetDue, JoinForgetDueKey, JoinLeft, JoinPin, JoinPublished, JoinRight,
+					JoinRowForget, JoinRowForgetState, JoinRowForgetSuffix, JoinRowMapping,
+					JoinSchema,
 				},
 				lookup::LookupRead,
 				ringbuffer::{
@@ -51,7 +54,7 @@ use crate::{
 			traits::{Keyspace, group_scoped},
 		},
 		typed::{
-			direction::Asc,
+			direction::{Asc, Desc},
 			layout::{KeyColumn, KeyColumnType, KeyLayout},
 		},
 	},
@@ -194,7 +197,6 @@ catalogue!(
 	RollingAgeOut,
 	TumblingSeal,
 	ForgetPassQueue,
-	ForgetCursor,
 	ForgetBatch,
 	DistinctEntry,
 	DistinctLayout,
@@ -217,6 +219,10 @@ catalogue!(
 #[derive(Clone, Debug)]
 pub enum RootSibling {
 	Derived(GroupStateKey),
+	OperatorQueue {
+		queue: KeyspaceId,
+		key: EncodedKey,
+	},
 	OwnerCleared,
 	None,
 }
@@ -251,7 +257,6 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT
 		| KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL
 		| KeyspaceId::OPERATOR_QUEUE_FORGET_PASS
-		| KeyspaceId::FORGET_CURSOR
 		| KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH
 		| KeyspaceId::SOURCE_WATERMARK
 		| KeyspaceId::SEAL_LEDGER
@@ -293,7 +298,18 @@ fn join_row_forget_sibling(group: GroupId, suffix: &[u8], row: &EncodedPodRow) -
 			panic!("a join row forget row will not decode, so its due index key cannot be derived: {err}")
 		}
 	};
-	RootSibling::Derived(join_forget_due_key(at, group, suffix.side.0, suffix.row.0))
+	RootSibling::OperatorQueue {
+		queue: KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE,
+		key: EncodedKey::new(
+			JoinForgetDueKey {
+				at: Asc(at),
+				group: Desc(group),
+				side: Asc(suffix.side.0),
+				row: Asc(suffix.row.0),
+			}
+			.to_suffix_bytes(),
+		),
+	}
 }
 
 fn session_member_sibling(group: GroupId, suffix: &[u8]) -> RootSibling {

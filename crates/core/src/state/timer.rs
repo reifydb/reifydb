@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::cmp::Reverse;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_value::{
@@ -12,7 +12,7 @@ use reifydb_value::{
 use crate::{
 	key::operator::{
 		keyspace::{RootSibling, root_sibling_of},
-		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::{batch::StateBatch, operator_queue::OperatorQueueAccess},
 };
@@ -110,10 +110,19 @@ pub trait StateStore: OperatorQueueAccess {
 
 	fn remove_root_siblings(&mut self, swept: &[(GroupStateKey, EncodedPodRow)]) -> Result<(), ValueError> {
 		let mut siblings = Vec::new();
+		let mut queued: BTreeMap<KeyspaceId, Vec<EncodedKey>> = BTreeMap::new();
 		for (key, row) in swept {
-			if let Some(RootSibling::Derived(sibling)) = root_sibling_of(key, row) {
-				siblings.push(sibling);
+			match root_sibling_of(key, row) {
+				Some(RootSibling::Derived(sibling)) => siblings.push(sibling),
+				Some(RootSibling::OperatorQueue {
+					queue,
+					key,
+				}) => queued.entry(queue).or_default().push(key),
+				_ => {}
 			}
+		}
+		for (queue, keys) in queued {
+			self.operator_queue_remove(queue, &keys)?;
 		}
 		self.state_remove(&siblings)
 	}

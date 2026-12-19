@@ -89,12 +89,12 @@ use crate::{
 		sink::DurableSink,
 		state::tests::{scan_operator, whole_keyspace},
 	},
-	timer::{Timer, extension::TimerExtension},
+	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
-		join_forget::{join_due_range, join_forget_key},
-		operator_queue::TxnOperatorQueues,
+		join_forget::join_forget_key,
+		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
 		pending_get,
 		row_number::RowNumberExtension,
 		state::{StateExtension, StateRange},
@@ -238,7 +238,8 @@ fn join_forget_of(
 }
 
 fn due_index_rows(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
-	txn.state_range(op.operator, StateRange::forward(join_due_range(), "test")).unwrap().items.len()
+	txn.operator_queue_peek(op.operator, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, Bound::Unbounded, usize::MAX)
+		.len()
 }
 
 fn armed_timers(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
@@ -1508,4 +1509,30 @@ fn a_side_with_only_a_drop_refuses_late_rows_and_never_arms_a_stored_row() {
 	assert_eq!(side_rows(&op, &mut txn, group, JoinSide::Left), 1, "the stored row stays");
 	assert_eq!(join_forget_of(&op, &mut txn, group, JoinSide::Left, 42), None, "no forget entry is armed");
 	assert_eq!(armed_timers(&op, &mut txn), 0, "and no forget pass timer is armed");
+}
+
+#[test]
+fn a_fire_with_more_due_rows_than_one_round_frees_them_all_and_re_arms_at_the_next_due() {
+	// A drain that stopped after one round would leave due rows standing until a fire that may never come.
+	let engine = TestEngine::new();
+	let mut op = join(3, Some(seconds(10)), None);
+	let mut txn = txn_at(&engine, 100);
+	let due: Vec<u64> = (1..=FORGET_PASS_BATCH as u64 + 1).collect();
+	insert(&mut op, &mut txn, JoinSide::Left, &rows(&vec![7; due.len()], &due, at_millis(5_000)));
+	let late = rows(&[7], &[10_000], at_millis(30_000));
+	insert(&mut op, &mut txn, JoinSide::Left, &late);
+	let group = group_of(&hash_of(&op, JoinSide::Left, &late, 0));
+
+	fire(&mut op, &mut txn, at_millis(20_000));
+
+	assert!(
+		due.iter().all(|row| join_forget_of(&op, &mut txn, group, JoinSide::Left, *row).is_none()),
+		"every row past its forget is freed, across more than one round"
+	);
+	assert_eq!(join_forget_of(&op, &mut txn, group, JoinSide::Left, 10_000), Some(at_millis(40_001)));
+	assert_eq!(
+		TimerWheel::armed(op.operator, &mut txn, TimerKind::ForgetPass, &JoinOperator::timer_key()).unwrap(),
+		Some(at_millis(40_001)),
+		"the forget pass re-arms at the earliest due left"
+	);
 }

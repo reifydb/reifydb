@@ -6,22 +6,20 @@ pub mod batch;
 use std::{collections::HashMap, ops::Bound, slice::from_ref};
 
 use batch::drain_batches;
-use reifydb_codec::row::{
-	operator::state::{OperatorState, decode},
-	pod::EncodedPodRow,
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	internal_err,
 	key::{
 		operator::{
-			keyspace::due::{ForgetCursor, ForgetPassQueue, ForgetPassQueueKey},
-			state::{GroupStateKey, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
+			keyspace::due::ForgetPassQueueKey,
+			state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::Desc,
 	},
 	state::{
+		operator_queue::OperatorQueueEntry,
 		timer::{StateStore, sweep_order},
-		typed::{TypedStateStore, typed_key},
+		typed::SuffixBytes,
 	},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions};
@@ -56,12 +54,12 @@ impl Forgetter for StoreForgetter {
 	}
 }
 
-pub fn queue_key(group: GroupId) -> GroupStateKey {
-	typed_key::<ForgetPassQueue>(
-		GroupId::ROOT,
-		&ForgetPassQueueKey {
+pub fn queue_key(group: GroupId) -> EncodedKey {
+	EncodedKey::new(
+		ForgetPassQueueKey {
 			group: Desc(group),
-		},
+		}
+		.to_suffix_bytes(),
 	)
 }
 
@@ -74,7 +72,7 @@ pub fn enqueue(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), Val
 			);
 		}
 	}
-	let rows: Vec<(GroupStateKey, EncodedPodRow)> = groups
+	let rows: Vec<OperatorQueueEntry> = groups
 		.iter()
 		.filter(|group| !group.is_root())
 		.map(|group| (queue_key(*group), EncodedPodRow::new(&[])))
@@ -82,13 +80,20 @@ pub fn enqueue(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), Val
 	if rows.is_empty() {
 		return Ok(());
 	}
-	store.state_set(rows)
+	store.operator_queue_push(KeyspaceId::OPERATOR_QUEUE_FORGET_PASS, rows)
+}
+
+pub fn dequeue(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), ValueError> {
+	if groups.is_empty() {
+		return Ok(());
+	}
+	let keys: Vec<EncodedKey> = groups.iter().map(|group| queue_key(*group)).collect();
+	store.operator_queue_remove(KeyspaceId::OPERATOR_QUEUE_FORGET_PASS, &keys)
 }
 
 pub struct Queued {
 	pub groups: Vec<GroupId>,
 	pub more: bool,
-	pub next: Option<GroupId>,
 }
 
 pub struct DrainOutcome {
@@ -103,48 +108,24 @@ impl DrainOutcome {
 	}
 }
 
-pub fn queued(store: &mut dyn StateStore, limit: usize, from: Option<GroupId>) -> Result<Queued, ValueError> {
-	let start = from.map(|group| ForgetPassQueueKey {
-		group: Desc(group),
-	});
-	let bound = match &start {
-		Some(key) => Bound::Included(key),
-		None => Bound::Unbounded,
-	};
-	let page = store.state_scan_in::<ForgetPassQueue>(GroupId::ROOT, bound, Some(limit.saturating_add(1)))?;
+pub fn queued(store: &mut dyn StateStore, limit: usize) -> Result<Queued, ValueError> {
+	let page = store.operator_queue_peek(
+		KeyspaceId::OPERATOR_QUEUE_FORGET_PASS,
+		Bound::Unbounded,
+		limit.saturating_add(1),
+	)?;
 	let more = page.len() > limit;
-	let next = page.get(limit).map(|(suffix, _)| suffix.group.0);
-	let groups = page.into_iter().take(limit).map(|(suffix, _)| suffix.group.0).collect();
+	let mut groups = Vec::with_capacity(page.len().min(limit));
+	for (key, _) in page.into_iter().take(limit) {
+		let Some(suffix) = ForgetPassQueueKey::from_suffix_bytes(key.as_slice()) else {
+			return internal_err!("a forget pass queue key of {} bytes does not decode", key.len());
+		};
+		groups.push(suffix.group.0);
+	}
 	Ok(Queued {
 		groups,
 		more,
-		next,
 	})
-}
-
-fn read_cursor(store: &mut dyn StateStore) -> Result<Option<GroupId>, ValueError> {
-	let Some(row) = store.state_get_in::<ForgetCursor>(GroupId::ROOT, &[()])?.pop().flatten() else {
-		return Ok(None);
-	};
-	let bytes: Vec<u8> = decode(&row)?;
-	match <[u8; GroupId::WIDTH]>::try_from(bytes.as_slice()) {
-		Ok(bytes) => Ok(Some(GroupId::from_bytes(bytes))),
-		Err(_) => internal_err!(
-			"the forget cursor holds {} bytes where a group id needs {}",
-			bytes.len(),
-			GroupId::WIDTH
-		),
-	}
-}
-
-fn write_cursor(store: &mut dyn StateStore, at: Option<GroupId>) -> Result<(), ValueError> {
-	match at {
-		Some(group) => store.state_set_in::<ForgetCursor>(
-			GroupId::ROOT,
-			vec![((), group.as_bytes().to_vec().encode_state()?)],
-		),
-		None => store.state_remove_in::<ForgetCursor>(GroupId::ROOT, &[()]),
-	}
 }
 
 pub struct GroupDrain {
@@ -212,7 +193,7 @@ where
 		);
 	}
 	if group.is_root() {
-		store.state_remove(from_ref(&queue_key(group)))?;
+		dequeue(store, from_ref(&group))?;
 		return Ok(GroupDrain {
 			freed: 0,
 			still_queued: false,
@@ -244,7 +225,7 @@ where
 			still_queued: true,
 		});
 	}
-	store.state_remove(from_ref(&queue_key(group)))?;
+	dequeue(store, from_ref(&group))?;
 	Ok(GroupDrain {
 		freed,
 		still_queued: false,
@@ -275,7 +256,7 @@ where
 			still_queued: true,
 		});
 	}
-	store.state_remove(from_ref(&queue_key(group)))?;
+	dequeue(store, from_ref(&group))?;
 	Ok(GroupDrain {
 		freed,
 		still_queued: false,
@@ -299,8 +280,7 @@ where
 			more: true,
 		});
 	}
-	let from = read_cursor(store)?;
-	let scan = queued(store, budget, from)?;
+	let scan = queued(store, budget)?;
 	let mut outcome = match scan.groups.is_empty() {
 		true => DrainOutcome {
 			freed: 0,
@@ -311,18 +291,6 @@ where
 	};
 	outcome.freed = outcome.freed.saturating_add(batch_freed);
 	outcome.more = scan.more;
-	let next = match (outcome.still_queued.iter().max(), scan.more, from) {
-		(Some(group), _, _) => Some(*group),
-		(None, true, _) => scan.next,
-		(None, false, Some(_)) => {
-			outcome.more = true;
-			None
-		}
-		(None, false, None) => None,
-	};
-	if next != from {
-		write_cursor(store, next)?;
-	}
 	Ok(outcome)
 }
 
@@ -341,7 +309,7 @@ where
 enum DrainSource {
 	Queue,
 	Batch {
-		spent: Option<GroupStateKey>,
+		spent: Option<EncodedKey>,
 	},
 }
 
@@ -395,11 +363,11 @@ where
 	let mut spent = 0usize;
 	let mut still_queued: Vec<GroupId> = Vec::new();
 	let mut forgetting: Vec<GroupId> = Vec::new();
-	let mut finished: Vec<GroupStateKey> = Vec::new();
+	let mut finished: Vec<GroupId> = Vec::new();
 	for (group, freed) in planned {
 		if group.is_root() {
 			if matches!(source, DrainSource::Queue) {
-				finished.push(queue_key(group));
+				finished.push(group);
 			}
 			continue;
 		}
@@ -424,19 +392,17 @@ where
 			spent += outcome.removed.as_u64() as usize;
 			match outcome.more {
 				true => still_queued.push(group),
-				false if matches!(source, DrainSource::Queue) => finished.push(queue_key(group)),
+				false if matches!(source, DrainSource::Queue) => finished.push(group),
 				false => {}
 			}
 		}
 	}
+	dequeue(store, &finished)?;
 	if let DrainSource::Batch {
-		spent,
+		spent: Some(spent),
 	} = source
 	{
-		finished.extend(spent);
-	}
-	if !finished.is_empty() {
-		store.state_remove(&finished)?;
+		store.operator_queue_remove(KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH, from_ref(&spent))?;
 	}
 
 	if let Some(group) = cut_group {

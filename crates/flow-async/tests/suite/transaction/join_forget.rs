@@ -1,26 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Bound, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::operator::state::OperatorState;
+use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
+		keyspace::join::{JoinForgetDueKey, JoinRowForgetState as JoinRowForget},
 		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 	metrics::scan::StoredRowsRead,
+	state::typed::SuffixBytes,
 };
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction,
-	deferred::DeferredTransaction,
-	join_forget::{DueStart, JoinDueEntry, JoinDuePage, JoinRowForgetExtension, join_forget_key},
-	state::StateExtension,
-	substrate::{FlowSubstrate, operator_section},
+use reifydb_flow_async::{
+	operator::{
+		host::TxnHostContext,
+		state::forget_pass::{StoreForgetter, batch::enqueue_batches, drain, enqueue},
+	},
+	transaction::{
+		DeferredParams, FlowTransaction,
+		deferred::DeferredTransaction,
+		join_forget::{JoinDueEntry, JoinRowForgetExtension, join_forget_key},
+		operator_queue::OperatorQueueExtension,
+		state::StateExtension,
+		substrate::{FlowSubstrate, operator_section},
+	},
 };
 use reifydb_runtime::context::{
 	RuntimeContext,
@@ -46,13 +54,6 @@ const ABOVE_HIGH_BIT: u64 = 9_223_372_036_855;
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
-}
-
-fn resume_from(page: &JoinDuePage) -> DueStart {
-	match &page.resume {
-		Some(cursor) => DueStart::After(*cursor),
-		None => DueStart::Bottom,
-	}
 }
 
 fn group() -> GroupId {
@@ -185,12 +186,9 @@ fn an_armed_join_forget_writes_both_its_group_row_and_its_root_due_row() {
 		at_millis(5_000),
 		"the group scoped row carries the instant the point read answers with"
 	);
-	assert!(
-		store.state_get(NODE, &[join_forget_due_key(at_millis(5_000), group(), LEFT, RowNumber(42))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_some(),
+	assert_eq!(
+		committed_due(&engine),
+		vec![entry(group(), LEFT, 42, 5_000)],
 		"and the root due row must be keyed by that exact instant"
 	);
 	assert_eq!(txn.join_forget_min(NODE).unwrap(), Some(at_millis(5_000)));
@@ -216,14 +214,7 @@ fn a_cleared_join_forget_takes_its_root_due_row_with_it() {
 			.is_none(),
 		"the group scoped row must go"
 	);
-	assert!(
-		store.state_get(NODE, &[join_forget_due_key(at_millis(5_000), group(), LEFT, RowNumber(42))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_none(),
-		"and so must the root due row that pointed at it"
-	);
+	assert!(committed_due(&engine).is_empty(), "and so must the root due row that pointed at it");
 	assert_eq!(txn.join_forget_min(NODE).unwrap(), None);
 }
 
@@ -239,13 +230,7 @@ fn a_join_forget_removed_after_its_row_committed_is_invisible_to_the_minimum() {
 	clear(&mut txn, LEFT, 1);
 
 	assert!(
-		engine.inner()
-			.operator_state()
-			.state_get(NODE, &[join_forget_due_key(at_millis(5_000), group(), LEFT, RowNumber(1))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_some(),
+		committed_due(&engine).contains(&entry(group(), LEFT, 1, 5_000)),
 		"precondition: the removed join forget entry's due row is still durable"
 	);
 	assert_eq!(
@@ -266,14 +251,9 @@ fn a_forget_moved_later_in_the_batch_wins_over_the_committed_earlier_one() {
 
 	arm(&mut txn, LEFT, 1, 20_000);
 
-	assert!(
-		engine.inner()
-			.operator_state()
-			.state_get(NODE, &[join_forget_due_key(at_millis(5_000), group(), LEFT, RowNumber(1))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_some(),
+	assert_eq!(
+		committed_due(&engine),
+		vec![entry(group(), LEFT, 1, 5_000)],
 		"precondition: the store still carries the earlier due row"
 	);
 	assert_eq!(
@@ -295,28 +275,12 @@ fn a_re_arm_removes_the_due_row_of_the_instant_it_left_behind() {
 	arm(&mut txn, LEFT, 1, 20_000);
 	commit(&engine, &mut txn);
 
-	let store = engine.inner().operator_state();
-	assert!(
-		store.state_get(NODE, &[join_forget_due_key(at_millis(5_000), group(), LEFT, RowNumber(1))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_none(),
-		"the due row of the instant that was moved away from must not survive the move"
-	);
-	assert!(
-		store.state_get(NODE, &[join_forget_due_key(at_millis(20_000), group(), LEFT, RowNumber(1))])
-			.unwrap()
-			.pop()
-			.flatten()
-			.is_some(),
-		"only the new instant is due"
-	);
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(10_000), 16, &DueStart::Bottom).unwrap().due,
-		Vec::new(),
-		"and nothing is due before it"
+		committed_due(&engine),
+		vec![entry(group(), LEFT, 1, 20_000)],
+		"the due row of the instant that was moved away from must not survive the move, only the new instant is due"
 	);
+	assert_eq!(txn.join_due_pop(NODE, at_millis(10_000), 16).unwrap(), Vec::new(), "and nothing is due before it");
 }
 
 #[test]
@@ -414,18 +378,16 @@ fn the_due_page_folds_a_batchs_own_due_join_forget_in_with_the_committed_ones() 
 	arm(&mut txn, LEFT, 2, 4_000);
 	arm(&mut txn, LEFT, 3, 90_000);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap();
-
-	assert_eq!(
-		page.due,
-		vec![entry(group(), LEFT, 1, 3_000), entry(group(), LEFT, 2, 4_000)],
-		"the committed and the batch's own due join forget entry both come back, oldest due first"
-	);
-	assert!(!page.more);
 	assert_eq!(
 		txn.join_forget_min(NODE).unwrap(),
 		Some(at_millis(3_000)),
-		"and the minimum still reaches past the fire to the earliest of them"
+		"the minimum reaches the earliest of the committed and the batch's own entries"
+	);
+
+	assert_eq!(
+		txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap(),
+		vec![entry(group(), LEFT, 1, 3_000), entry(group(), LEFT, 2, 4_000)],
+		"the committed and the batch's own due join forget entry both come back, oldest due first"
 	);
 }
 
@@ -441,10 +403,7 @@ fn the_due_page_never_returns_a_join_forget_the_batch_already_removed() {
 
 	clear(&mut txn, LEFT, 1);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap();
-
-	assert_eq!(page.due, vec![entry(group(), LEFT, 2, 4_000)]);
-	assert!(!page.more);
+	assert_eq!(txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap(), vec![entry(group(), LEFT, 2, 4_000)]);
 }
 
 #[test]
@@ -456,41 +415,11 @@ fn the_due_page_stops_at_the_fire_and_never_reaches_past_it() {
 	arm(&mut txn, LEFT, 2, 5_001);
 	commit(&engine, &mut txn);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap();
-
 	assert_eq!(
-		page.due,
+		txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap(),
 		vec![entry(group(), LEFT, 1, 5_000)],
 		"the boundary instant is due and the next one is not"
 	);
-	assert!(!page.more);
-}
-
-#[test]
-fn a_due_page_narrower_than_the_operator_resumes_from_its_own_cursor() {
-	// Resuming from the start re-reads every remove the batch has piled up, which is what made this quadratic.
-	let engine = TestEngine::new();
-	let mut txn = deferred(&engine);
-	for row_number in 1u64..=6 {
-		arm(&mut txn, LEFT, row_number, row_number * 1_000);
-	}
-	commit(&engine, &mut txn);
-
-	let first = txn.join_due_page(NODE, at_millis(10_000), 2, &DueStart::Bottom).unwrap();
-	assert_eq!(first.due, vec![entry(group(), LEFT, 1, 1_000), entry(group(), LEFT, 2, 2_000)]);
-	assert!(first.more, "four join forget entries are still due and the page must say so");
-
-	let second = txn.join_due_page(NODE, at_millis(10_000), 2, &resume_from(&first)).unwrap();
-	assert_eq!(
-		second.due,
-		vec![entry(group(), LEFT, 3, 3_000), entry(group(), LEFT, 4, 4_000)],
-		"the cursor must resume past the join forget entries the first page handed out, with nothing removed"
-	);
-	assert!(second.more);
-
-	let third = txn.join_due_page(NODE, at_millis(10_000), 2, &resume_from(&second)).unwrap();
-	assert_eq!(third.due, vec![entry(group(), LEFT, 5, 5_000), entry(group(), LEFT, 6, 6_000)]);
-	assert!(!third.more, "the last page must not claim another one follows it");
 }
 
 #[test]
@@ -506,17 +435,15 @@ fn the_due_read_is_answered_by_the_root_time_index_not_by_a_filtered_full_scan()
 	}
 	commit(&engine, &mut txn);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 2, &DueStart::Bottom).unwrap();
-
 	assert_eq!(
-		page.due,
+		txn.join_due_pop(NODE, at_millis(5_000), 2).unwrap(),
 		vec![entry(group(), LEFT, 1, 1_000), entry(group(), LEFT, 2, 2_000)],
 		"the budget must be spent on due rows, never on the fifty seven the index is there to skip"
 	);
-	assert!(page.more, "and the third due row must still be reachable");
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(5_000), 2, &resume_from(&page)).unwrap().due,
-		vec![entry(group(), LEFT, 3, 3_000)]
+		txn.join_due_pop(NODE, at_millis(5_000), 2).unwrap(),
+		vec![entry(group(), LEFT, 3, 3_000)],
+		"and the third due row must still be reachable"
 	);
 }
 
@@ -547,7 +474,7 @@ fn a_due_page_hands_every_group_back_under_its_own_identity() {
 		"the minimum is the operator's earliest, whichever group holds it"
 	);
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(10_000), 16, &DueStart::Bottom).unwrap().due,
+		txn.join_due_pop(NODE, at_millis(10_000), 16).unwrap(),
 		vec![entry(other(), LEFT, 1, 1_000), entry(group(), LEFT, 1, 9_000)],
 		"and each due entry names the group whose row it frees"
 	);
@@ -596,7 +523,7 @@ fn re_arming_a_join_forget_the_store_already_holds_classifies_as_a_replace() {
 		at_millis(20_000)
 	);
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(90_000), 16, &DueStart::Bottom).unwrap().due,
+		txn.join_due_pop(NODE, at_millis(90_000), 16).unwrap(),
 		vec![entry(group(), LEFT, 1, 20_000)],
 		"and the operator still owns exactly one join forget entry"
 	);
@@ -622,10 +549,7 @@ fn a_re_arm_raised_on_a_later_transaction_is_a_replace_too() {
 		],
 		"a fresh transaction must still see the committed join forget entry as present"
 	);
-	assert_eq!(
-		second.join_due_page(NODE, at_millis(90_000), 16, &DueStart::Bottom).unwrap().due,
-		vec![entry(group(), LEFT, 1, 20_000)]
-	);
+	assert_eq!(second.join_due_pop(NODE, at_millis(90_000), 16).unwrap(), vec![entry(group(), LEFT, 1, 20_000)]);
 }
 
 #[test]
@@ -639,7 +563,7 @@ fn the_two_sides_of_one_row_number_never_share_a_due_row() {
 	commit(&engine, &mut txn);
 
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap().due,
+		deferred(&engine).join_due_pop(NODE, at_millis(5_000), 16).unwrap(),
 		vec![entry(group(), LEFT, 1, 3_000), entry(group(), RIGHT, 1, 4_000)],
 		"one row number holds one forget entry per side, not one between them"
 	);
@@ -647,7 +571,7 @@ fn the_two_sides_of_one_row_number_never_share_a_due_row() {
 	clear(&mut txn, LEFT, 1);
 
 	assert_eq!(
-		txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap().due,
+		txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap(),
 		vec![entry(group(), RIGHT, 1, 4_000)],
 		"clearing one side must leave the other side's forget entry standing"
 	);
@@ -665,27 +589,24 @@ fn a_forget_past_the_high_bit_of_its_nanosecond_encoding_is_not_due_before_one_b
 	commit(&engine, &mut txn);
 
 	assert_eq!(
-		txn.join_due_page(
-			NODE,
-			at_millis(i64::try_from(BELOW_HIGH_BIT).expect("test forget millis fits in i64")),
-			16,
-			&DueStart::Bottom
-		)
-		.unwrap()
-		.due,
+		deferred(&engine)
+			.join_due_pop(
+				NODE,
+				at_millis(i64::try_from(BELOW_HIGH_BIT).expect("test forget millis fits in i64")),
+				16
+			)
+			.unwrap(),
 		vec![entry(group(), LEFT, 1, BELOW_HIGH_BIT)],
 		"the instant above the high bit is later than the fire and must stay out of the page"
 	);
 
 	assert_eq!(
-		txn.join_due_page(
+		txn.join_due_pop(
 			NODE,
 			at_millis(i64::try_from(ABOVE_HIGH_BIT).expect("test forget millis fits in i64")),
-			16,
-			&DueStart::Bottom
+			16
 		)
-		.unwrap()
-		.due,
+		.unwrap(),
 		vec![entry(group(), LEFT, 1, BELOW_HIGH_BIT), entry(group(), LEFT, 2, ABOVE_HIGH_BIT)],
 		"raising the fire past the high bit must order the two the way their instants run"
 	);
@@ -713,10 +634,8 @@ fn clearing_a_join_forget_answers_with_the_instant_it_freed() {
 }
 
 #[test]
-fn a_due_page_reports_the_first_instant_past_the_fire() {
-	// The row a page stops on is the earliest forget entry the drain leaves behind, so the caller can arm its timer
-	// from what it already read. Without it the operator rescans the index it just emptied to learn the same
-	// instant.
+fn a_due_pop_then_free_leaves_the_first_instant_past_the_fire_as_the_minimum() {
+	// The operator arms its timer from the minimum after a drain; any other instant frees too early or never.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	arm(&mut txn, LEFT, 1, 3_000);
@@ -724,52 +643,124 @@ fn a_due_page_reports_the_first_instant_past_the_fire() {
 	arm(&mut txn, LEFT, 3, 9_000);
 	commit(&engine, &mut txn);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap();
+	let due = txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap();
+	assert_eq!(due, vec![entry(group(), LEFT, 1, 3_000), entry(group(), LEFT, 2, 4_000)]);
 
-	assert_eq!(page.due, vec![entry(group(), LEFT, 1, 3_000), entry(group(), LEFT, 2, 4_000)]);
-	assert!(!page.more);
-	assert_eq!(
-		page.next,
-		Some(at_millis(9_000)),
-		"the page must name the first instant it refused, and that instant is the next minimum"
-	);
-
-	txn.join_forget_free(NODE, &page.due).unwrap();
+	txn.join_forget_free(NODE, &due).unwrap();
 
 	assert_eq!(
 		txn.join_forget_min(NODE).unwrap(),
-		page.next,
-		"and freeing everything the page held must leave exactly that instant as the minimum"
+		Some(at_millis(9_000)),
+		"freeing everything the pop took must leave the first instant past the fire as the minimum"
 	);
 }
 
 #[test]
-fn a_due_page_that_fills_its_budget_names_no_instant_past_the_fire() {
-	// A page cut short by its budget never reached the boundary, so anything it named would be a forget entry the
-	// caller still has to free, and arming on it would skip that work.
-	let engine = TestEngine::new();
-	let mut txn = deferred(&engine);
-	for row_number in 1u64..=4 {
-		arm(&mut txn, LEFT, row_number, row_number * 1_000);
-	}
-	arm(&mut txn, LEFT, 9, 90_000);
-	commit(&engine, &mut txn);
-
-	let page = txn.join_due_page(NODE, at_millis(5_000), 2, &DueStart::Bottom).unwrap();
-
-	assert!(page.more, "two of the four due forget entries are still unread");
-	assert_eq!(page.next, None, "a page that stopped on its budget has not seen past the fire");
-}
-
-#[test]
-fn a_due_page_that_empties_the_index_names_no_instant_past_the_fire() {
+fn a_due_pop_that_empties_the_queue_leaves_no_minimum() {
+	// A leftover minimum re-arms a timer on an empty operator, which keeps its groups out of reclamation.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	arm(&mut txn, LEFT, 1, 3_000);
 	commit(&engine, &mut txn);
 
-	let page = txn.join_due_page(NODE, at_millis(5_000), 16, &DueStart::Bottom).unwrap();
+	assert_eq!(txn.join_due_pop(NODE, at_millis(5_000), 16).unwrap(), vec![entry(group(), LEFT, 1, 3_000)]);
+	assert_eq!(
+		txn.join_forget_min(NODE).unwrap(),
+		None,
+		"nothing outlives a fire that covered every armed instant"
+	);
+}
 
-	assert_eq!(page.due, vec![entry(group(), LEFT, 1, 3_000)]);
-	assert_eq!(page.next, None, "nothing outlives a fire that covered every armed instant");
+fn committed_due(engine: &TestEngine) -> Vec<JoinDueEntry> {
+	deferred(engine)
+		.operator_queue_peek(NODE, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE, Bound::Unbounded, usize::MAX)
+		.into_iter()
+		.map(|(key, _)| {
+			let key = JoinForgetDueKey::from_suffix_bytes(key.as_slice())
+				.expect("a join forget due key decodes");
+			JoinDueEntry {
+				at: key.at.0,
+				group: key.group.0,
+				side: key.side.0,
+				row_number: key.row.0,
+			}
+		})
+		.collect()
+}
+
+fn queue_keys(engine: &TestEngine) -> Vec<Vec<EncodedKey>> {
+	let mut txn = deferred(engine);
+	[
+		KeyspaceId::OPERATOR_QUEUE_FORGET_PASS,
+		KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH,
+		KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE,
+	]
+	.into_iter()
+	.map(|queue| {
+		txn.operator_queue_peek(NODE, queue, Bound::Unbounded, usize::MAX)
+			.into_iter()
+			.map(|(key, _)| key)
+			.collect()
+	})
+	.collect()
+}
+
+#[test]
+fn a_due_pop_takes_due_entries_oldest_first_in_rounds_of_its_budget_and_leaves_the_rest() {
+	// A round that skipped or repeated an entry would free a row twice or never; one past the fire would free a
+	// live row.
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine);
+	for row_number in 1u64..=5 {
+		arm(&mut txn, LEFT, row_number, row_number * 1_000);
+	}
+	arm(&mut txn, LEFT, 6, 90_000);
+	commit(&engine, &mut txn);
+
+	let fire = at_millis(10_000);
+	assert_eq!(
+		txn.join_due_pop(NODE, fire, 2).unwrap(),
+		vec![entry(group(), LEFT, 1, 1_000), entry(group(), LEFT, 2, 2_000)]
+	);
+	assert_eq!(
+		txn.join_due_pop(NODE, fire, 2).unwrap(),
+		vec![entry(group(), LEFT, 3, 3_000), entry(group(), LEFT, 4, 4_000)]
+	);
+	assert_eq!(
+		txn.join_due_pop(NODE, fire, 2).unwrap(),
+		vec![entry(group(), LEFT, 5, 5_000)],
+		"a short round ends it"
+	);
+	assert!(txn.join_due_pop(NODE, fire, 2).unwrap().is_empty(), "nothing due is left after a short round");
+	assert_eq!(
+		txn.join_forget_min(NODE).unwrap(),
+		Some(at_millis(90_000)),
+		"the entry past the fire stays and is the next minimum"
+	);
+}
+
+#[test]
+fn a_dropped_transaction_leaves_the_forget_pass_the_forget_batch_and_the_join_due_queues_as_committed() {
+	// A failed commit redoes its step from the shared queues; a pop leaked from a dropped txn would lose those
+	// entries.
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine);
+	arm(&mut txn, LEFT, 1, 3_000);
+	let mut host = TxnHostContext::new(&mut txn, NODE);
+	enqueue(&mut host, &[group()]).unwrap();
+	enqueue_batches(&mut host, &[other()]).unwrap();
+	commit(&engine, &mut txn);
+	let committed = queue_keys(&engine);
+	assert!(
+		committed.iter().all(|keys| keys.len() == 1),
+		"precondition: one entry in each queue, got {committed:?}"
+	);
+
+	let mut dropped = deferred(&engine);
+	assert_eq!(dropped.join_due_pop(NODE, at_millis(5_000), 16).unwrap(), vec![entry(group(), LEFT, 1, 3_000)]);
+	let drained = drain(&mut TxnHostContext::new(&mut dropped, NODE), &mut StoreForgetter, 256).unwrap();
+	assert!(drained.queue_is_empty(), "precondition: the dropped txn emptied both forget queues in its copy");
+	drop(dropped);
+
+	assert_eq!(queue_keys(&engine), committed, "every queue must read as committed after the txn is dropped");
 }
