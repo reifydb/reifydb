@@ -41,7 +41,7 @@ use reifydb_extension::procedure::extern_c::loader::register_procedures_from_dir
 use reifydb_extension::procedure::extern_wasm::loader::register_extern_wasm_procedures_from_dir;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::RqlVersion;
+use reifydb_rql_compiler::RqlCompilerVersion;
 use reifydb_rql_syntax::RqlSyntaxVersion;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_store_multi::MultiStoreVersion;
@@ -301,7 +301,7 @@ impl DatabaseBuilder {
 			OperatorStoreVersion.version(),
 			TransactionVersion.version(),
 			AuthVersion.version(),
-			RqlVersion.version(),
+			RqlCompilerVersion.version(),
 			RqlSyntaxVersion.version(),
 		];
 

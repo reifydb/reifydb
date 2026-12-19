@@ -39,7 +39,7 @@ use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::Engine
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::RqlVersion;
+use reifydb_rql_compiler::RqlCompilerVersion;
 use reifydb_rql_syntax::RqlSyntaxVersion;
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
@@ -221,7 +221,7 @@ impl Bridge {
 			OperatorStoreVersion.version(),
 			TransactionVersion.version(),
 			AuthVersion.version(),
-			RqlVersion.version(),
+			RqlCompilerVersion.version(),
 			RqlSyntaxVersion.version(),
 			flow_subsystem.version(),
 		];

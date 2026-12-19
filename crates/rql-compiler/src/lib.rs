@@ -301,9 +301,9 @@ fn convert_digest_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>])
 use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_value::error::ValueError;
 
-pub struct RqlVersion;
+pub struct RqlCompilerVersion;
 
-impl HasVersion for RqlVersion {
+impl HasVersion for RqlCompilerVersion {
 	fn version(&self) -> SystemVersion {
 		SystemVersion {
 			name: env!("CARGO_PKG_NAME")
