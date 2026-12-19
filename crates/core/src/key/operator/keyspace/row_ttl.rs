@@ -31,11 +31,8 @@ pub struct PartitionedRowTtlEntryKey {
 	pub row: Asc<RowNumber>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct RowTtlArmKey {}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct PartitionedRowTtlArmKey {
+pub struct RowTtlTimerKey {
 	pub partition: Asc<Partition>,
 }
 
@@ -69,46 +66,6 @@ impl Keyspace for PartitionedRowTtlEntry {
 
 	type GroupedKey = PartitionedRowTtlEntryKey;
 	type Suffix = PartitionedRowTtlEntryKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, key.clone())
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RowTtlArm;
-
-impl Keyspace for RowTtlArm {
-	const ID: KeyspaceId = KeyspaceId::ROW_TTL_ARM;
-	const NAME: &'static str = "ROW_TTL_ARM";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = RowTtlArmKey;
-	type Suffix = RowTtlArmKey;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(GroupId::ROOT, *key)
-	}
-
-	fn join(_group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		suffix
-	}
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PartitionedRowTtlArm;
-
-impl Keyspace for PartitionedRowTtlArm {
-	const ID: KeyspaceId = KeyspaceId::PARTITIONED_ROW_TTL_ARM;
-	const NAME: &'static str = "PARTITIONED_ROW_TTL_ARM";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = PartitionedRowTtlArmKey;
-	type Suffix = PartitionedRowTtlArmKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
 		(GroupId::ROOT, key.clone())

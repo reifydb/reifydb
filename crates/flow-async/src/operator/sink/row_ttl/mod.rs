@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -16,7 +16,6 @@ use reifydb_core::{
 		catalog::{flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility},
 		change::Diffs,
 	},
-	key::operator::state::GroupStateKey,
 	state::timer::TimerKind,
 };
 use reifydb_flow::{error::FlowSinkError, operator::sink::RowWrites, txn::FlowGet};
@@ -29,8 +28,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::{
 	error::FlowAsyncError,
 	operator::{OperatorOutput, sink::announce::announce_removed},
-	timer::{Timer, extension::TimerExtension},
-	transaction::{FlowTransaction, deferred::DeferredTransaction, state::StateExtension},
+	timer::Timer,
+	transaction::{FlowTransaction, deferred::DeferredTransaction},
 };
 
 mod due;
@@ -44,7 +43,6 @@ pub struct RowTtl {
 	ttl: Duration,
 	eviction: EvictionVisibility,
 	partitioned: bool,
-	armed: HashMap<Option<Partition>, Option<DateTime>>,
 }
 
 pub struct TimerOutcome {
@@ -61,7 +59,6 @@ pub struct DueCut {
 }
 
 pub(crate) struct DueEntry {
-	due: DateTime,
 	row: RowNumber,
 	key: EncodedKey,
 }
@@ -80,7 +77,6 @@ impl RowTtl {
 			ttl,
 			eviction,
 			partitioned,
-			armed: HashMap::new(),
 		}
 	}
 
@@ -88,7 +84,7 @@ impl RowTtl {
 		if writes.is_empty() {
 			return Ok(());
 		}
-		let mut sets: HashMap<GroupStateKey, EncodedPodRow> = HashMap::new();
+		let mut entries = Vec::new();
 		let mut added: BTreeMap<Option<Partition>, DateTime> = BTreeMap::new();
 		for (row_idx, write) in writes.changes.into_iter().enumerate() {
 			let Some(time) = write.time else {
@@ -102,19 +98,19 @@ impl RowTtl {
 			}
 			let due = time.saturating_add(self.ttl);
 			added.entry(write.partition.clone()).and_modify(|at| *at = (*at).min(due)).or_insert(due);
-			sets.insert(
-				self.entry_key(write.partition, due, write.row),
+			entries.push((
+				write.partition,
+				due,
+				write.row,
 				encode_state(&write.key.to_vec(), "RowTtlEntry")?,
-			);
+			));
 		}
-		if !sets.is_empty() {
-			txn.state_set(self.operator, sets.into_iter().collect())?;
-		}
+		self.push(txn, entries)?;
 
 		for (partition, due) in added {
-			let armed = self.armed_due(txn, partition.clone())?;
+			let armed = self.armed_due(txn, &partition)?;
 			if armed.is_none_or(|at| due < at) {
-				self.arm(txn, partition, armed, Some(due))?;
+				self.arm(txn, &partition, Some(due))?;
 			}
 		}
 		Ok(())
@@ -157,19 +153,14 @@ impl RowTtl {
 			return Ok(None);
 		}
 		let partition = self.timer_partition(&timer.key)?;
-		let armed = self.armed_due(txn, partition.clone())?;
-		let from = armed.map_or(timer.due, |at| at.min(timer.due));
-		let due = self.due_entries(txn, partition.clone(), Some(from), Some(timer.due), CUT_PAGE)?;
-		let last = due.last().map(|entry| (entry.due, entry.row));
+		let due = self.pop(txn, &partition, timer.due, CUT_PAGE)?;
 		let view_keys: Vec<EncodedKey> = due.iter().map(|entry| entry.key.clone()).collect();
 		let stored = txn.get(&view_keys)?;
 		let mut handled = HashSet::with_capacity(due.len());
-		let mut removes = Vec::with_capacity(due.len());
-		let mut sets = Vec::new();
+		let mut moved = Vec::new();
 		let mut keys = Vec::new();
 		let mut cut_rows = Vec::new();
 		for (entry, stored) in due.into_iter().zip(stored) {
-			removes.push(self.entry_key(partition.clone(), entry.due, entry.row));
 			let Some(stored) = stored else {
 				continue;
 			};
@@ -181,27 +172,17 @@ impl RowTtl {
 				cut_rows.push(entry.row);
 				keys.push(entry.key);
 			} else {
-				sets.push((
-					self.entry_key(partition.clone(), at, entry.row),
+				moved.push((
+					partition.clone(),
+					at,
+					entry.row,
 					encode_state(&entry.key.to_vec(), "RowTtlEntry")?,
 				));
 			}
 		}
-		if !removes.is_empty() {
-			txn.state_remove(self.operator, &removes)?;
-		}
-		if !sets.is_empty() {
-			txn.state_set(self.operator, sets)?;
-		}
-		let earliest = match last {
-			Some((due, row)) => self.earliest_after(txn, partition.clone(), due, row)?,
-			None => self.earliest_from(txn, partition.clone(), from)?,
-		};
-		if armed == earliest && earliest == Some(timer.due) {
-			txn.arm_timer(self.operator, timer)?;
-		} else {
-			self.arm(txn, partition.clone(), armed, earliest)?;
-		}
+		self.push(txn, moved)?;
+		let earliest = self.earliest(txn, &partition)?;
+		self.arm(txn, &partition, earliest)?;
 		Ok(Some(DueCut {
 			partition,
 			rows: cut_rows,

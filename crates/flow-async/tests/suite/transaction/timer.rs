@@ -162,7 +162,7 @@ fn due_timers_return_in_at_then_kind_then_id_order() {
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 
-	TimerWheel::arm(NODE, &mut txn, &timer(7_000, TimerKind::RowTtl, "a")).unwrap();
+	TimerWheel::arm(NODE, &mut txn, &timer(7_000, TimerKind::Seal, "a")).unwrap();
 	TimerWheel::arm(NODE, &mut txn, &timer(5_000, TimerKind::RowTtl, "a")).unwrap();
 	TimerWheel::arm(NODE, &mut txn, &timer(5_000, TimerKind::Seal, "z")).unwrap();
 	TimerWheel::arm(NODE, &mut txn, &timer(5_000, TimerKind::Seal, "a")).unwrap();
@@ -173,7 +173,7 @@ fn due_timers_return_in_at_then_kind_then_id_order() {
 			timer(5_000, TimerKind::Seal, "z"),
 			timer(5_000, TimerKind::Seal, "a"),
 			timer(5_000, TimerKind::RowTtl, "a"),
-			timer(7_000, TimerKind::RowTtl, "a"),
+			timer(7_000, TimerKind::Seal, "a"),
 		]
 	);
 }

@@ -30,7 +30,7 @@ pub mod range;
 pub struct KeyspaceId(pub u8);
 
 impl KeyspaceId {
-	pub const HIGHEST_DATA: u8 = 0x23;
+	pub const HIGHEST_DATA: u8 = 0x21;
 
 	pub const LOWEST_OPERATOR_QUEUE: u8 = 0xE0;
 
@@ -131,10 +131,6 @@ impl KeyspaceId {
 	pub const FORGET_CURSOR: Self = Self(0x21);
 	pub const OPERATOR_QUEUE_FORGET_BATCH: Self = Self(0xE7);
 
-	pub const ROW_TTL_ARM: Self = Self(0x22);
-
-	pub const PARTITIONED_ROW_TTL_ARM: Self = Self(0x23);
-
 	pub fn name(&self) -> Cow<'static, str> {
 		match *self {
 			Self::NODE_COUNTER => "NODE_COUNTER",
@@ -185,8 +181,6 @@ impl KeyspaceId {
 			Self::RINGBUFFER_NEXT_ROW => "RINGBUFFER_NEXT_ROW",
 			Self::OPERATOR_QUEUE_ROW_TTL_ENTRY => "OPERATOR_QUEUE_ROW_TTL_ENTRY",
 			Self::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY => "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY",
-			Self::ROW_TTL_ARM => "ROW_TTL_ARM",
-			Self::PARTITIONED_ROW_TTL_ARM => "PARTITIONED_ROW_TTL_ARM",
 			_ => return Cow::Owned(format!("{:#04x}", self.0)),
 		}
 		.into()

@@ -29,7 +29,7 @@ pub enum TimerKind {
 
 impl TimerKind {
 	pub fn is_unique(&self) -> bool {
-		matches!(self, Self::Tick | Self::ForgetPass)
+		matches!(self, Self::RowTtl | Self::Tick | Self::ForgetPass)
 	}
 
 	pub fn name(&self) -> &'static str {
