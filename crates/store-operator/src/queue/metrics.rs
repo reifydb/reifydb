@@ -24,7 +24,7 @@ pub(crate) struct QueueCollector(pub(crate) StandardOperatorStore);
 
 impl MetricsCollector for QueueCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		let metrics = self.0.queues.metrics();
+		let metrics = self.0.resident.queues().metrics();
 		for spec in QUEUES.iter() {
 			let (entries, bytes) = metrics
 				.iter()

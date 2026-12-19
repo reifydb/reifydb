@@ -17,6 +17,7 @@ use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 use reifydb_value::byte_size::ByteSize;
 
 use crate::{
+	queue::QueueStore,
 	resident::{
 		GlobalInner, OPERATOR_LOCAL_FRACTION, OperatorResidentStateMetrics, ResidentLimits, Shared,
 		bucket::BucketTotals, slot::Slot,
@@ -59,6 +60,7 @@ impl Shared {
 			live_heads: Mutex::new(BTreeMap::new()),
 			applied: Mutex::new(None),
 			last_saved: Mutex::new(None),
+			queues: QueueStore::default(),
 			#[cfg(test)]
 			persist_interlock: Mutex::new(None),
 			#[cfg(test)]

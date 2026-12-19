@@ -48,6 +48,7 @@ use crate::persistent::Fetch;
 use crate::{
 	actor::{Waker, resident_evict::EvictMessage, resident_flush::FlushMessage},
 	persistent::PersistentTier,
+	queue::{FrozenQueues, QueueStore},
 	range::{OperatorRangeTier, RangeSink},
 	resident::slot::{Slot, SlotInner},
 	types::{DropMarker, FlushBatch, OperatorWrite, StagedWrite},
@@ -156,6 +157,7 @@ struct FrozenSet {
 	checkpoints: BTreeMap<FlowId, Option<FlowCheckpoint>>,
 	drops: Vec<DropMarker>,
 	forgotten: Vec<(OperatorId, GroupId)>,
+	queues: Vec<FrozenQueues>,
 	bytes: ByteSize,
 	through: Option<Lsn>,
 }
@@ -211,6 +213,7 @@ pub struct Shared {
 	live_heads: Mutex<BTreeMap<u64, Option<Lsn>>>,
 	applied: Mutex<Option<Lsn>>,
 	last_saved: Mutex<Option<Lsn>>,
+	queues: QueueStore,
 	#[cfg(test)]
 	persist_interlock: Mutex<Option<tests::PersistInterlock>>,
 	#[cfg(test)]
@@ -259,6 +262,10 @@ impl Resident {
 
 	pub(crate) fn shared(&self) -> &Shared {
 		&self.shared
+	}
+
+	pub fn queues(&self) -> &QueueStore {
+		&self.shared.queues
 	}
 
 	pub fn attach_flusher(&self, flusher: Waker<FlushMessage>) {

@@ -21,19 +21,20 @@ use reifydb_core::{
 			keyspace::{
 				due::{ForgetPassQueue, ForgetPassQueueKey},
 				join::{JoinLeft, JoinRight},
+				row_ttl::RowTtlEntryKey,
 			},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::{Asc, Desc},
 	},
-	state::typed::typed_key,
+	state::typed::{SuffixBytes, typed_key},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
 	util::hash::Hash128,
-	value::{duration::Duration, row_number::RowNumber},
+	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 use reifydb_wal::lsn::Lsn;
 
@@ -45,6 +46,7 @@ use crate::{
 		Fetch, PersistentTier,
 		testing::{ApplyOutcome, NoFaults, PersistentHooks, TestingPersistent},
 	},
+	queue::QueueStore,
 	range::{OperatorRangeTier, RangeSink, tiers::RangeKeyspaceMetrics},
 	resident::{Resident, ResidentLimits, invalidate_flushed},
 	store::tests::next_lsn,
@@ -1851,4 +1853,69 @@ fn forgets_of_two_operators_forget_only_their_own_groups() {
 	let mut expected = vec![(OP_A, GroupId::hashed(Hash128(7))), (OP_B, GroupId::hashed(Hash128(8)))];
 	expected.sort();
 	assert_eq!(forgotten, expected);
+}
+
+fn queue_key(row_number: u64) -> Vec<u8> {
+	RowTtlEntryKey {
+		due: Asc(DateTime::from_order(10)),
+		row: Asc(RowNumber(row_number)),
+	}
+	.to_suffix_bytes()
+}
+
+fn queue_upserts(batch: &FlushBatch, operator: OperatorId) -> Vec<(Vec<u8>, EncodedPodRow)> {
+	// The upserts the batch carries for one operator's row ttl queue, as raw key bytes.
+	batch.queues
+		.iter()
+		.filter(|flush| flush.operator == operator && flush.queue == KeyspaceId::ROW_TTL_ENTRY)
+		.flat_map(|flush| flush.changes.upserts.iter().map(|(key, row)| (key.as_slice().to_vec(), row.clone())))
+		.collect()
+}
+
+#[test]
+fn a_queue_push_during_the_stage_waits_for_the_next_batch() {
+	// The queue freeze is taken with the resident freeze, before the saved lsn; a later push joins the next batch.
+	let buffer = Resident::new();
+	buffer.queues().push(OP_A, KeyspaceId::ROW_TTL_ENTRY, &queue_key(1), row("before"));
+	let writer = buffer.clone();
+	buffer.set_stage_interlock(Box::new(move || {
+		writer.queues().push(OP_A, KeyspaceId::ROW_TTL_ENTRY, &queue_key(2), row("during"))
+	}));
+
+	let first = buffer.take_for_flush().expect("a queue change alone is worth a batch");
+	assert_eq!(
+		queue_upserts(&first, OP_A),
+		vec![(queue_key(1), row("before"))],
+		"the batch carries the queue as it was at the freeze, not the push made while staging"
+	);
+	buffer.settle_flush(first);
+	assert!(buffer.pending(), "the push made while staging must keep the buffer pending");
+
+	let second = buffer.take_for_flush().expect("the push during the stage makes the next batch");
+	assert_eq!(queue_upserts(&second, OP_A), vec![(queue_key(2), row("during"))]);
+	buffer.settle_flush(second);
+	assert!(!buffer.pending());
+}
+
+#[test]
+fn a_dropped_operator_whose_queue_is_pushed_again_keeps_the_new_rows() {
+	// The flush txn deletes a dropped operator's queue rows first; rows pushed after the drop must survive.
+	let tier = PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults)));
+	let buffer = Resident::new();
+	buffer.attach_sinks(tier.clone(), OperatorRangeTier::Absent, None);
+	buffer.queues().push(OP_A, KeyspaceId::ROW_TTL_ENTRY, &queue_key(1), row("old"));
+	buffer.queues().push(OP_A, KeyspaceId::ROW_TTL_ENTRY, &queue_key(2), row("old"));
+	buffer.flush_all();
+
+	buffer.queues().drop_operator(OP_A);
+	buffer.record_drop(DropMarker::OperatorState(OP_A));
+	buffer.queues().push(OP_A, KeyspaceId::ROW_TTL_ENTRY, &queue_key(1), row("new"));
+	buffer.flush_all();
+
+	let reloaded = QueueStore::default();
+	reloaded.load(&tier);
+	let queue = reloaded.snapshot(OP_A, KeyspaceId::ROW_TTL_ENTRY);
+	assert_eq!(queue.get(&queue_key(1)), Some(&row("new")), "the row pushed after the drop must be on disk");
+	assert!(queue.get(&queue_key(2)).is_none(), "the dropped row must be gone");
+	assert_eq!(queue.entries(), 1);
 }

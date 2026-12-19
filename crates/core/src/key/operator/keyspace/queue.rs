@@ -71,7 +71,7 @@ const fn last_column_width<K: KeyLayout>() -> usize {
 
 impl QueueKey for RollingAgeOut {
 	const ID: KeyspaceId = KeyspaceId::ROLLING_AGE_OUT;
-	const NAME: &'static str = "ROLLING_AGE_OUT";
+	const NAME: &'static str = "QUEUE_ROLLING_AGE_OUT";
 
 	type Key = RollingAgeOutKey;
 
@@ -82,7 +82,7 @@ impl QueueKey for RollingAgeOut {
 
 impl QueueKey for ForgetPassQueue {
 	const ID: KeyspaceId = KeyspaceId::FORGET_PASS_QUEUE;
-	const NAME: &'static str = "FORGET_PASS_QUEUE";
+	const NAME: &'static str = "QUEUE_FORGET_PASS";
 
 	type Key = ForgetPassQueueKey;
 
@@ -93,7 +93,7 @@ impl QueueKey for ForgetPassQueue {
 
 impl QueueKey for TumblingSeal {
 	const ID: KeyspaceId = KeyspaceId::TUMBLING_SEAL;
-	const NAME: &'static str = "TUMBLING_SEAL";
+	const NAME: &'static str = "QUEUE_TUMBLING_SEAL";
 
 	type Key = TumblingSealSuffix;
 
@@ -104,7 +104,7 @@ impl QueueKey for TumblingSeal {
 
 impl QueueKey for JoinForgetDue {
 	const ID: KeyspaceId = KeyspaceId::JOIN_FORGET_DUE;
-	const NAME: &'static str = "JOIN_FORGET_DUE";
+	const NAME: &'static str = "QUEUE_JOIN_FORGET_DUE";
 
 	type Key = JoinForgetDueKey;
 
@@ -115,7 +115,7 @@ impl QueueKey for JoinForgetDue {
 
 impl QueueKey for CustomManagedDue {
 	const ID: KeyspaceId = KeyspaceId::CUSTOM_MANAGED_DUE;
-	const NAME: &'static str = "CUSTOM_MANAGED_DUE";
+	const NAME: &'static str = "QUEUE_CUSTOM_MANAGED_DUE";
 
 	type Key = CustomManagedDueKey;
 
@@ -126,7 +126,7 @@ impl QueueKey for CustomManagedDue {
 
 impl QueueKey for RowTtlEntry {
 	const ID: KeyspaceId = KeyspaceId::ROW_TTL_ENTRY;
-	const NAME: &'static str = "ROW_TTL_ENTRY";
+	const NAME: &'static str = "QUEUE_ROW_TTL_ENTRY";
 
 	type Key = RowTtlEntryKey;
 
@@ -137,7 +137,7 @@ impl QueueKey for RowTtlEntry {
 
 impl QueueKey for PartitionedRowTtlEntry {
 	const ID: KeyspaceId = KeyspaceId::PARTITIONED_ROW_TTL_ENTRY;
-	const NAME: &'static str = "PARTITIONED_ROW_TTL_ENTRY";
+	const NAME: &'static str = "QUEUE_PARTITIONED_ROW_TTL_ENTRY";
 
 	type Key = PartitionedRowTtlEntryKey;
 
@@ -150,7 +150,7 @@ impl QueueKey for PartitionedRowTtlEntry {
 
 impl QueueKey for ForgetBatch {
 	const ID: KeyspaceId = KeyspaceId::FORGET_BATCH;
-	const NAME: &'static str = "FORGET_BATCH";
+	const NAME: &'static str = "QUEUE_FORGET_BATCH";
 
 	type Key = ForgetBatchKey;
 
@@ -161,7 +161,7 @@ impl QueueKey for ForgetBatch {
 
 impl QueueKey for TimerWheel {
 	const ID: KeyspaceId = KeyspaceId::TIMER_WHEEL;
-	const NAME: &'static str = "TIMER_WHEEL";
+	const NAME: &'static str = "QUEUE_TIMER_WHEEL";
 
 	type Key = TimerWheelKey;
 

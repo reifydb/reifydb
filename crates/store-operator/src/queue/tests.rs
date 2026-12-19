@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use std::collections::BTreeMap;
+
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
@@ -23,7 +25,12 @@ use reifydb_value::{
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
 
-use crate::queue::{QueueStore, metrics::QueueMetrics};
+use crate::queue::{
+	FrozenQueues, QueueFlush, QueueStore,
+	coalesce::{QueueChanges, QueueDelete},
+	map::Queue,
+	metrics::QueueMetrics,
+};
 
 const OP: OperatorId = OperatorId(7);
 const OTHER: OperatorId = OperatorId(8);
@@ -348,5 +355,312 @@ fn store_metrics_list_every_non_empty_queue_per_operator() {
 				bytes: wheel_bytes,
 			},
 		]
+	);
+}
+
+fn forget_key(group: u128) -> Vec<u8> {
+	ForgetPassQueueKey {
+		group: Desc(GroupId::hashed(Hash128(group))),
+	}
+	.to_suffix_bytes()
+}
+
+fn encoded(bytes: &[u8]) -> EncodedKey {
+	EncodedKey::new(bytes)
+}
+
+fn flush_cycle(store: &QueueStore) -> Vec<QueueFlush> {
+	// Freeze, diff and settle in the order the flush actor runs them, with no sqlite in between.
+	let frozen = store.freeze();
+	let flushes = frozen.iter().flat_map(FrozenQueues::changes).collect();
+	store.settle();
+	flushes
+}
+
+fn changes_of(flushes: &[QueueFlush], operator: OperatorId, queue: KeyspaceId) -> QueueChanges {
+	// An (operator, queue) pair with nothing to write may be absent; absent means no change.
+	flushes.iter()
+		.find(|flush| flush.operator == operator && flush.queue == queue)
+		.map(|flush| flush.changes.clone())
+		.unwrap_or_default()
+}
+
+fn entries(queue: &Queue) -> Vec<(Vec<u8>, EncodedPodRow)> {
+	// The full entry list in key order, lead and tail joined back into the stored key.
+	let mut out = Vec::new();
+	for (lead, tails) in queue.leads().iter() {
+		for (tail, row) in tails.iter() {
+			let mut key = lead.as_slice().to_vec();
+			key.extend_from_slice(tail.as_slice());
+			out.push((key, row.clone()));
+		}
+	}
+	out
+}
+
+fn covers(delete: &QueueDelete, key: &[u8]) -> bool {
+	// The sqlite meaning of each delete: Lead is every key with that prefix, Range is inclusive.
+	match delete {
+		QueueDelete::Lead(lead) => key.starts_with(lead.as_slice()),
+		QueueDelete::Range {
+			first,
+			last,
+		} => key >= first.as_slice() && key <= last.as_slice(),
+		QueueDelete::Key(one) => key == one.as_slice(),
+	}
+}
+
+fn apply_to_model(model: &mut BTreeMap<Vec<u8>, EncodedPodRow>, changes: &QueueChanges) {
+	// Deletes first, then upserts, as the flush txn runs them.
+	for delete in &changes.deletes {
+		model.retain(|key, _| !covers(delete, key));
+	}
+	for (key, row) in &changes.upserts {
+		model.insert(key.as_slice().to_vec(), row.clone());
+	}
+}
+
+#[test]
+fn popping_a_whole_lead_gives_one_lead_delete_and_no_upsert() {
+	// The hour boundary pops a whole due bucket; one prefix delete must replace 826 row deletes.
+	let store = QueueStore::default();
+	for row_number in 0..826u64 {
+		store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+	}
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(20, 1), row(b"w"));
+	flush_cycle(&store);
+
+	for row_number in 0..826u64 {
+		store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	let flushes = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&flushes, OP, KeyspaceId::ROW_TTL_ENTRY),
+		QueueChanges {
+			deletes: vec![QueueDelete::Lead(encoded(&due_lead(10)))],
+			upserts: Vec::new(),
+		},
+		"a vanished lead is one prefix delete; the untouched lead 20 must not be written again"
+	);
+}
+
+#[test]
+fn a_live_key_between_popped_tails_splits_the_range() {
+	// A range that spans a live key would delete it in sqlite, and the next boot loses that entry.
+	let store = QueueStore::default();
+	for row_number in 1..=5u64 {
+		store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+	}
+	flush_cycle(&store);
+
+	for row_number in [1u64, 2, 4, 5] {
+		store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	let flushes = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&flushes, OP, KeyspaceId::ROW_TTL_ENTRY).deletes,
+		vec![
+			QueueDelete::Range {
+				first: encoded(&row_ttl_key(10, 1)),
+				last: encoded(&row_ttl_key(10, 2)),
+			},
+			QueueDelete::Range {
+				first: encoded(&row_ttl_key(10, 4)),
+				last: encoded(&row_ttl_key(10, 5)),
+			},
+		],
+		"row 3 is live, so the popped tails must split into two ranges around it"
+	);
+}
+
+#[test]
+fn a_lone_popped_tail_is_a_key_delete() {
+	// A single removed tail between live ones has no run to merge with; a range of one is a key.
+	let store = QueueStore::default();
+	for row_number in 1..=3u64 {
+		store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+	}
+	flush_cycle(&store);
+
+	store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1));
+	store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 3));
+	let flushes = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&flushes, OP, KeyspaceId::ROW_TTL_ENTRY).deletes,
+		vec![QueueDelete::Key(encoded(&row_ttl_key(10, 1))), QueueDelete::Key(encoded(&row_ttl_key(10, 3)))],
+	);
+}
+
+#[test]
+fn a_key_removed_and_pushed_again_in_one_flush_is_never_deleted() {
+	// Remove then re-push between two flushes must end present; a delete covering it loses the entry.
+	let store = QueueStore::default();
+	for row_number in 1..=3u64 {
+		store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
+	}
+	flush_cycle(&store);
+
+	for row_number in 1..=3u64 {
+		store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
+	let changes = changes_of(&flush_cycle(&store), OP, KeyspaceId::ROW_TTL_ENTRY);
+	assert!(
+		changes.deletes.iter().all(|delete| !covers(delete, &row_ttl_key(10, 2))),
+		"no delete may cover the re-pushed key: {:?}",
+		changes.deletes
+	);
+	assert_eq!(changes.upserts, vec![(encoded(&row_ttl_key(10, 2)), row(b"new"))]);
+}
+
+#[test]
+fn a_forget_drain_of_three_head_groups_is_one_range() {
+	// Forget queues have an empty lead; a head drain must still be one range, not one delete per group.
+	let store = QueueStore::default();
+	let mut keys: Vec<Vec<u8>> = (1..=5u128).map(forget_key).collect();
+	for key in &keys {
+		store.push(OP, KeyspaceId::FORGET_PASS_QUEUE, key, row(b""));
+	}
+	flush_cycle(&store);
+
+	keys.sort();
+	for key in &keys[..3] {
+		store.remove(OP, KeyspaceId::FORGET_PASS_QUEUE, key);
+	}
+	let flushes = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&flushes, OP, KeyspaceId::FORGET_PASS_QUEUE),
+		QueueChanges {
+			deletes: vec![QueueDelete::Range {
+				first: encoded(&keys[0]),
+				last: encoded(&keys[2]),
+			}],
+			upserts: Vec::new(),
+		}
+	);
+}
+
+#[test]
+fn the_snapshot_diff_equals_a_full_entry_compare_after_random_runs() {
+	// The o7 stop condition: the imbl diff, replayed on a durable model, must match a full walk every flush.
+	let store = QueueStore::default();
+	let mut models: BTreeMap<KeyspaceId, BTreeMap<Vec<u8>, EncodedPodRow>> = BTreeMap::new();
+	let queues = [KeyspaceId::ROW_TTL_ENTRY, KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, KeyspaceId::FORGET_PASS_QUEUE];
+	let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+	let mut next = move |bound: u64| {
+		seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+		(seed >> 33) % bound
+	};
+	for _round in 0..60 {
+		for _op in 0..40 {
+			let queue = queues[next(3) as usize];
+			let key = match queue {
+				KeyspaceId::ROW_TTL_ENTRY => row_ttl_key(next(6), next(12)),
+				KeyspaceId::PARTITIONED_ROW_TTL_ENTRY => {
+					partitioned_key(&[1, 0, 2][..next(4) as usize], next(4), next(6))
+				}
+				_ => forget_key(next(24) as u128),
+			};
+			match next(3) {
+				0 => {
+					store.remove(OP, queue, &key);
+				}
+				_ => store.push(OP, queue, &key, row(&[next(4) as u8])),
+			}
+		}
+		let flushes = flush_cycle(&store);
+		for queue in queues {
+			let model = models.entry(queue).or_default();
+			let changes = changes_of(&flushes, OP, queue);
+			let current = entries(&store.snapshot(OP, queue));
+			for delete in &changes.deletes {
+				assert!(
+					current.iter().all(|(key, _)| !covers(delete, key)),
+					"a delete covers a key live at freeze: {delete:?}"
+				);
+			}
+			apply_to_model(model, &changes);
+			let walked: Vec<(Vec<u8>, EncodedPodRow)> =
+				model.iter().map(|(key, row)| (key.clone(), row.clone())).collect();
+			assert_eq!(walked, current, "the durable copy drifted from the queue for {}", queue.name());
+		}
+	}
+}
+
+#[test]
+fn a_push_after_the_freeze_waits_for_the_next_flush() {
+	// The freeze is one cut: a later push must not join it and must not be lost from the next one.
+	let store = QueueStore::default();
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	let frozen = store.freeze();
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"b"));
+	let first: Vec<QueueFlush> = frozen.iter().flat_map(FrozenQueues::changes).collect();
+	store.settle();
+	assert_eq!(
+		changes_of(&first, OP, KeyspaceId::ROW_TTL_ENTRY).upserts,
+		vec![(encoded(&row_ttl_key(10, 1)), row(b"a"))]
+	);
+
+	let second = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&second, OP, KeyspaceId::ROW_TTL_ENTRY).upserts,
+		vec![(encoded(&row_ttl_key(10, 2)), row(b"b"))],
+		"the push after the freeze must land in the next flush, and the settled one must not repeat"
+	);
+}
+
+#[test]
+fn pending_is_true_only_while_a_change_waits_for_a_freeze() {
+	// The idle flush moves the saved lsn when nothing is pending; an unseen queue change would be skipped.
+	let store = QueueStore::default();
+	assert!(!store.pending());
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	assert!(store.pending(), "a push must be pending");
+	let frozen = store.freeze();
+	assert!(!store.pending(), "a frozen change is in flight, not pending");
+	drop(frozen);
+	store.settle();
+	assert!(!store.pending());
+	store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1));
+	assert!(store.pending(), "a remove must be pending");
+	flush_cycle(&store);
+	store.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1));
+	assert!(!store.pending(), "removing an absent key changes nothing, so nothing is pending");
+}
+
+#[test]
+fn dropping_an_operator_clears_its_queues_and_its_pending_changes() {
+	// A dropped operator must leave no entry, no wheel and nothing for the next flush to write back.
+	let store = QueueStore::default();
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1), row(b"s"));
+	store.push(OTHER, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"b"));
+	store.drop_operator(OP);
+
+	assert!(store.snapshot(OP, KeyspaceId::ROW_TTL_ENTRY).is_empty());
+	assert!(store.snapshot(OP, KeyspaceId::TIMER_WHEEL).is_empty());
+	assert!(store.wheels().is_empty(), "a dropped operator's wheel must leave the set");
+	assert!(store.metrics().iter().all(|metric| metric.operator != OP));
+	let flushes = flush_cycle(&store);
+	assert!(flushes.iter().all(|flush| flush.operator != OP), "nothing of the dropped operator may be written");
+	assert_eq!(store.snapshot(OTHER, KeyspaceId::ROW_TTL_ENTRY).entries(), 1, "other operators are untouched");
+}
+
+#[test]
+fn a_drop_between_freeze_and_settle_does_not_hand_the_old_baseline_to_the_new_queue() {
+	// The drop marker deletes every row later; a re-pushed key judged unchanged against the old baseline is lost.
+	let store = QueueStore::default();
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	let frozen = store.freeze();
+	store.drop_operator(OP);
+	store.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	drop(frozen);
+	store.settle();
+
+	let flushes = flush_cycle(&store);
+	assert_eq!(
+		changes_of(&flushes, OP, KeyspaceId::ROW_TTL_ENTRY).upserts,
+		vec![(encoded(&row_ttl_key(10, 1)), row(b"a"))],
+		"the re-created queue starts from an empty baseline, so its entry must be written again"
 	);
 }

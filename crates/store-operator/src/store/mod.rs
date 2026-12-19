@@ -41,7 +41,7 @@ use crate::{
 	config::OperatorStoreConfig,
 	error::StoreOperatorError,
 	persistent::{Persistent, PersistentTier},
-	queue::{QueueStore, metrics::QueueCollector},
+	queue::metrics::QueueCollector,
 	range::{
 		OperatorRangeTier, RangeSink,
 		tiers::{RangeKeyspaceMetrics, RangeTiers},
@@ -83,7 +83,6 @@ pub struct StandardOperatorStore(Arc<StandardOperatorStoreInner>);
 pub struct StandardOperatorStoreInner {
 	pub(crate) resident: Resident,
 	pub(crate) occupancy: KeyspaceOccupancy,
-	pub(crate) queues: QueueStore,
 	pub(crate) persistent: PersistentTier,
 	pub(crate) range: OperatorRangeTier,
 	pub(crate) pins: CheckpointPins,
@@ -130,6 +129,10 @@ impl StandardOperatorStore {
 				Some(start)
 			},
 		);
+
+		if let Some(persistent) = config.persistent.as_ref() {
+			resident.queues().load(&persistent.storage);
+		}
 
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		let (persistent, flush) = {
@@ -186,7 +189,6 @@ impl StandardOperatorStore {
 		Self(Arc::new(StandardOperatorStoreInner {
 			resident,
 			occupancy: KeyspaceOccupancy::new(),
-			queues: QueueStore::default(),
 			persistent,
 			range,
 			pins: CheckpointPins::new(),

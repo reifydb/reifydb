@@ -1,0 +1,331 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_core::{
+	interface::catalog::flow::OperatorId,
+	key::{
+		operator::{
+			keyspace::{
+				queue::QUEUES,
+				row_ttl::{PartitionedRowTtlEntryKey, RowTtlEntryKey},
+				timer::TimerWheelKey,
+			},
+			state::KeyspaceId,
+		},
+		typed::direction::Asc,
+	},
+	state::{timer::TimerKind, typed::SuffixBytes},
+};
+use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
+use rusqlite::{Transaction, TransactionBehavior, params};
+
+use crate::{
+	persistent::{
+		PersistentTier,
+		sqlite::{
+			SqlitePersistent,
+			queue::{drop_operator, table, write},
+			tests::open,
+		},
+	},
+	queue::{FrozenQueues, QueueFlush, QueueStore, map::Queue},
+};
+
+const OP: OperatorId = OperatorId(7);
+const OTHER: OperatorId = OperatorId(8);
+
+fn row(body: &[u8]) -> EncodedPodRow {
+	EncodedPodRow::new(body)
+}
+
+fn row_ttl_key(due: u64, row: u64) -> Vec<u8> {
+	RowTtlEntryKey {
+		due: Asc(DateTime::from_order(due)),
+		row: Asc(RowNumber(row)),
+	}
+	.to_suffix_bytes()
+}
+
+fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {
+	PartitionedRowTtlEntryKey {
+		partition: Asc(Partition::from_encoded(partition)),
+		due: Asc(DateTime::from_order(due)),
+		row: Asc(RowNumber(row)),
+	}
+	.to_suffix_bytes()
+}
+
+fn wheel_key(due: u64, kind: TimerKind, id: u8) -> Vec<u8> {
+	TimerWheelKey {
+		due: Asc(DateTime::from_order(due)),
+		kind: Asc(kind),
+		id: Asc([id; 16]),
+	}
+	.to_suffix_bytes()
+}
+
+fn in_txn(store: &SqlitePersistent, body: impl FnOnce(&Transaction)) {
+	// One immediate txn per call, like the flush txn, committed at the end.
+	let guard = store.inner.conn.lock();
+	let conn = guard.as_ref().expect("the test store is open");
+	let txn = Transaction::new_unchecked(conn, TransactionBehavior::Immediate).expect("the test txn begins");
+	body(&txn);
+	txn.commit().expect("the test txn commits");
+}
+
+fn flush(queues: &QueueStore, store: &SqlitePersistent) {
+	// Freeze, diff, write and settle, the flush actor's order with sqlite in the middle.
+	let frozen = queues.freeze();
+	let flushes: Vec<QueueFlush> = frozen.iter().flat_map(FrozenQueues::changes).collect();
+	in_txn(store, |txn| write(txn, &flushes));
+	queues.settle();
+}
+
+fn stored(store: &SqlitePersistent, queue: KeyspaceId) -> Vec<(i64, Vec<u8>, Vec<u8>)> {
+	// Every row of one queue table in primary key order, read straight from sqlite.
+	let spec = QUEUES.iter().find(|spec| spec.id == queue).expect("a queue id");
+	let guard = store.inner.conn.lock();
+	let conn = guard.as_ref().expect("the test store is open");
+	let mut statement = conn
+		.prepare(&format!(
+			r#"SELECT "operator", "key", "row" FROM "{}" ORDER BY "operator", "key""#,
+			table(spec)
+		))
+		.expect("the queue table is readable");
+	statement
+		.query_map(params![], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+		.expect("the queue table is readable")
+		.map(|row| row.expect("a queue row decodes"))
+		.collect()
+}
+
+fn keys_of(store: &SqlitePersistent, queue: KeyspaceId, operator: OperatorId) -> Vec<Vec<u8>> {
+	stored(store, queue)
+		.into_iter()
+		.filter(|(stored, _, _)| *stored == operator.0 as i64)
+		.map(|(_, key, _)| key)
+		.collect()
+}
+
+fn loaded(store: &SqlitePersistent) -> QueueStore {
+	// A fresh queue store filled from sqlite, as store open does before replay.
+	let queues = QueueStore::default();
+	queues.load(&PersistentTier::Sqlite(store.clone()));
+	queues
+}
+
+#[test]
+fn every_queue_has_its_table_named_after_the_queue() {
+	// Names follow d7 / d8 (QUEUE_ prefix, QUEUE_FORGET_PASS) and must exist right after open.
+	let store = open();
+	let names: Vec<String> = QUEUES.iter().map(table).collect();
+	assert_eq!(
+		names,
+		vec![
+			"queue_rolling_age_out",
+			"queue_forget_pass",
+			"queue_tumbling_seal",
+			"queue_join_forget_due",
+			"queue_custom_managed_due",
+			"queue_row_ttl_entry",
+			"queue_partitioned_row_ttl_entry",
+			"queue_forget_batch",
+			"queue_timer_wheel",
+		]
+	);
+	for queue in QUEUES {
+		assert!(stored(&store, queue.id).is_empty(), "the {} table must exist and start empty", queue.name);
+	}
+}
+
+#[test]
+fn flush_then_load_gives_the_same_entries_order_and_unique_index() {
+	// Boot rebuilds the queues from sqlite alone; any drift fires a timer twice or never.
+	let store = open();
+	let queues = QueueStore::default();
+	for row_number in 0..50u64 {
+		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10 + row_number % 5, row_number), row(b"r"));
+	}
+	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1), row(b"t"));
+	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(90, TimerKind::Seal, 2), row(b"s"));
+	queues.push(OTHER, KeyspaceId::TIMER_WHEEL, &wheel_key(300, TimerKind::ForgetPass, 3), row(b"f"));
+	queues.push(OTHER, KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, &partitioned_key(&[4, 0], 7, 1), row(b"p"));
+	flush(&queues, &store);
+	queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 0));
+	queues.push(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(150, TimerKind::Tick, 1), row(b"t"));
+	queues.remove(OP, KeyspaceId::TIMER_WHEEL, &wheel_key(100, TimerKind::Tick, 1));
+	flush(&queues, &store);
+
+	let reloaded = loaded(&store);
+	for operator in [OP, OTHER] {
+		for spec in QUEUES {
+			let before = queues.snapshot(operator, spec.id);
+			let after = reloaded.snapshot(operator, spec.id);
+			let walk = |queue: &Queue| {
+				queue.leads()
+					.iter()
+					.flat_map(|(lead, tails)| {
+						tails.iter().map(move |(tail, row)| {
+							(
+								lead.as_slice().to_vec(),
+								tail.as_slice().to_vec(),
+								row.clone(),
+							)
+						})
+					})
+					.collect::<Vec<_>>()
+			};
+			assert_eq!(
+				walk(&after),
+				walk(&before),
+				"{} of operator {} drifted on load",
+				spec.name,
+				operator.0
+			);
+		}
+	}
+	let wheel = reloaded.snapshot(OP, KeyspaceId::TIMER_WHEEL);
+	assert_eq!(wheel.unique_due(TimerKind::Tick, &[1; 16]), Some(DateTime::from_order(150)));
+	assert_eq!(wheel.unique_due(TimerKind::Seal, &[2; 16]), None, "a non-unique kind never enters the map");
+	let other = reloaded.snapshot(OTHER, KeyspaceId::TIMER_WHEEL);
+	assert_eq!(other.unique_due(TimerKind::ForgetPass, &[3; 16]), Some(DateTime::from_order(300)));
+	let mut wheels = reloaded.wheels();
+	wheels.sort();
+	assert_eq!(wheels, vec![OP, OTHER]);
+	let mut before = queues.metrics();
+	let mut after = reloaded.metrics();
+	before.sort_by_key(|metric| (metric.operator, metric.queue));
+	after.sort_by_key(|metric| (metric.operator, metric.queue));
+	assert_eq!(after, before, "load must count entries and bytes like the pushes did");
+	assert!(!reloaded.pending(), "a loaded queue is already durable, so nothing may be pending");
+	assert!(reloaded.freeze().is_empty(), "a loaded queue must not be written back at the first flush");
+}
+
+#[test]
+fn a_popped_lead_leaves_no_row_and_its_neighbours_stay() {
+	// The prefix delete must take exactly the popped due bucket, not the leads around it.
+	let store = open();
+	let queues = QueueStore::default();
+	for row_number in 0..826u64 {
+		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+	}
+	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(9, 1), row(b"before"));
+	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(11, 0), row(b"after"));
+	queues.push(OTHER, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 5), row(b"other"));
+	flush(&queues, &store);
+
+	for row_number in 0..826u64 {
+		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	flush(&queues, &store);
+	assert_eq!(keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OP), vec![row_ttl_key(9, 1), row_ttl_key(11, 0)]);
+	assert_eq!(
+		keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OTHER),
+		vec![row_ttl_key(10, 5)],
+		"the same due of another operator is another row"
+	);
+}
+
+#[test]
+fn a_live_key_between_popped_tails_survives_the_range_deletes() {
+	// The range rule is checked in memory; this checks sqlite honours BETWEEN on the same bytes.
+	let store = open();
+	let queues = QueueStore::default();
+	for row_number in 1..=5u64 {
+		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+	}
+	flush(&queues, &store);
+	for row_number in [1u64, 2, 4, 5] {
+		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	flush(&queues, &store);
+	assert_eq!(keys_of(&store, KeyspaceId::ROW_TTL_ENTRY, OP), vec![row_ttl_key(10, 3)]);
+}
+
+#[test]
+fn a_key_removed_and_pushed_again_in_one_flush_is_present_after_load() {
+	// k3: keys pushed again are written after the deletes, so the last write wins on disk too.
+	let store = open();
+	let queues = QueueStore::default();
+	for row_number in 1..=3u64 {
+		queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
+	}
+	flush(&queues, &store);
+	for row_number in 1..=3u64 {
+		queues.remove(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
+	}
+	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
+	queues.push(OP, KeyspaceId::ROW_TTL_ENTRY, &row_ttl_key(10, 3), row(b"old"));
+	flush(&queues, &store);
+
+	let reloaded = loaded(&store).snapshot(OP, KeyspaceId::ROW_TTL_ENTRY);
+	assert_eq!(reloaded.entries(), 2);
+	assert_eq!(reloaded.get(&row_ttl_key(10, 2)), Some(&row(b"new")));
+	assert_eq!(reloaded.get(&row_ttl_key(10, 3)), Some(&row(b"old")));
+	assert!(reloaded.get(&row_ttl_key(10, 1)).is_none());
+}
+
+#[test]
+fn dropping_an_operator_deletes_its_rows_in_every_queue_table() {
+	// A dropped operator's queue rows would load at the next boot and fire for an operator that is gone.
+	let store = open();
+	let queues = QueueStore::default();
+	for operator in [OP, OTHER] {
+		for spec in QUEUES {
+			let key = match spec.id {
+				KeyspaceId::TIMER_WHEEL => wheel_key(100, TimerKind::Seal, 1),
+				_ => row_ttl_key(10, 1),
+			};
+			queues.push(operator, spec.id, &key, row(b"x"));
+		}
+	}
+	flush(&queues, &store);
+	in_txn(&store, |txn| drop_operator(txn, OP));
+	for spec in QUEUES {
+		assert!(keys_of(&store, spec.id, OP).is_empty(), "{} kept a row of the dropped operator", spec.name);
+		assert_eq!(keys_of(&store, spec.id, OTHER).len(), 1, "{} lost a row of another operator", spec.name);
+	}
+}
+
+#[test]
+fn a_lead_delete_on_one_partition_spares_partitions_sharing_its_bytes() {
+	// Partition bytes may prefix each other; the escaped encoding must keep each lead's prefix delete inside it.
+	let store = open();
+	let queues = QueueStore::default();
+	let partitions: [&[u8]; 5] = [&[], &[1], &[1, 0], &[1, 2], &[1, 0xFF]];
+	for partition in partitions {
+		for due in [7u64, u64::MAX] {
+			for row_number in 1..=3u64 {
+				queues.push(
+					OP,
+					KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
+					&partitioned_key(partition, due, row_number),
+					row(b"p"),
+				);
+			}
+		}
+	}
+	flush(&queues, &store);
+	for due in [7u64, u64::MAX] {
+		for row_number in 1..=3u64 {
+			queues.remove(
+				OP,
+				KeyspaceId::PARTITIONED_ROW_TTL_ENTRY,
+				&partitioned_key(&[1], due, row_number),
+			);
+		}
+	}
+	flush(&queues, &store);
+
+	let mut expected: Vec<Vec<u8>> = Vec::new();
+	for partition in partitions.into_iter().filter(|partition| *partition != [1u8].as_slice()) {
+		for due in [7u64, u64::MAX] {
+			for row_number in 1..=3u64 {
+				expected.push(partitioned_key(partition, due, row_number));
+			}
+		}
+	}
+	expected.sort();
+	assert_eq!(keys_of(&store, KeyspaceId::PARTITIONED_ROW_TTL_ENTRY, OP), expected);
+}

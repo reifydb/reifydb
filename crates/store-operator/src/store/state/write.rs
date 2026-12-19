@@ -63,6 +63,7 @@ impl StandardOperatorStore {
 
 	#[instrument(name = "store::operator::drop_operator", level = "debug", skip(self), fields(operator = operator.0))]
 	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
+		self.resident.queues().drop_operator(operator);
 		self.resident.record_drop(DropMarker::OperatorState(operator));
 		self.occupancy.unregister(operator);
 		self.range.invalidate_operator(operator);

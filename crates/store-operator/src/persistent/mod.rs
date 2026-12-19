@@ -87,6 +87,17 @@ impl PersistentTier {
 		}
 	}
 
+	#[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(unused_variables))]
+	pub fn load_queues(&self, each: &mut dyn FnMut(OperatorId, KeyspaceId, &[u8], EncodedPodRow)) {
+		match self {
+			PersistentTier::Absent => {}
+			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Testing(testing) => testing.durable().tier().load_queues(each),
+			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Sqlite(storage) => storage.load_queues(each),
+		}
+	}
+
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn estimated_rows(&self) -> Option<u64> {
 		match self {

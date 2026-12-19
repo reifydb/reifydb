@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod coalesce;
+mod load;
 pub mod map;
 pub mod metrics;
 
@@ -15,28 +17,71 @@ use reifydb_core::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 
-use crate::queue::{map::Queue, metrics::QueueMetrics};
+use crate::queue::{
+	coalesce::{QueueChanges, coalesce},
+	map::Queue,
+	metrics::QueueMetrics,
+};
 
 #[derive(Default)]
 pub struct QueueStore {
 	operators: DashMap<OperatorId, Mutex<OperatorQueues>>,
 	wheels: DashSet<OperatorId>,
+	dirty: DashSet<OperatorId>,
 }
 
 pub struct OperatorQueues {
 	queues: [Queue; QUEUE_COUNT],
+	flushed: [Queue; QUEUE_COUNT],
+	in_flight: Option<[Queue; QUEUE_COUNT]>,
+}
+
+pub struct FrozenQueues {
+	operator: OperatorId,
+	flushed: [Queue; QUEUE_COUNT],
+	current: [Queue; QUEUE_COUNT],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueueFlush {
+	pub operator: OperatorId,
+	pub queue: KeyspaceId,
+	pub changes: QueueChanges,
+}
+
+impl FrozenQueues {
+	pub fn changes(&self) -> Vec<QueueFlush> {
+		QUEUES.iter()
+			.enumerate()
+			.filter_map(|(slot, spec)| {
+				let changes = coalesce(&self.flushed[slot], &self.current[slot]);
+				(!changes.is_empty()).then(|| QueueFlush {
+					operator: self.operator,
+					queue: spec.id,
+					changes,
+				})
+			})
+			.collect()
+	}
 }
 
 impl OperatorQueues {
 	fn new() -> Self {
 		Self {
 			queues: QUEUES.map(|spec| Queue::new(&spec)),
+			flushed: QUEUES.map(|spec| Queue::new(&spec)),
+			in_flight: None,
 		}
 	}
 }
 
 impl QueueStore {
 	pub fn push(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8], row: EncodedPodRow) {
+		self.insert(operator, queue, key, row);
+		self.dirty.insert(operator);
+	}
+
+	fn insert(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8], row: EncodedPodRow) {
 		let slot = slot(queue);
 		let queues = self.operators.entry(operator).or_insert_with(|| Mutex::new(OperatorQueues::new()));
 		let mut queues = queues.lock();
@@ -54,6 +99,9 @@ impl QueueStore {
 		if queue == KeyspaceId::TIMER_WHEEL && queues.queues[slot].is_empty() {
 			self.wheels.remove(&operator);
 		}
+		if removed.is_some() {
+			self.dirty.insert(operator);
+		}
 		removed
 	}
 
@@ -67,6 +115,45 @@ impl QueueStore {
 
 	pub fn wheels(&self) -> Vec<OperatorId> {
 		self.wheels.iter().map(|operator| *operator).collect()
+	}
+
+	pub fn freeze(&self) -> Vec<FrozenQueues> {
+		let dirty: Vec<OperatorId> = self.dirty.iter().map(|operator| *operator).collect();
+		let mut frozen = Vec::with_capacity(dirty.len());
+		for operator in dirty {
+			self.dirty.remove(&operator);
+			let Some(entry) = self.operators.get(&operator) else {
+				continue;
+			};
+			let mut queues = entry.lock();
+			let current = queues.queues.clone();
+			queues.in_flight = Some(current.clone());
+			frozen.push(FrozenQueues {
+				operator,
+				flushed: queues.flushed.clone(),
+				current,
+			});
+		}
+		frozen
+	}
+
+	pub fn settle(&self) {
+		for entry in self.operators.iter() {
+			let mut queues = entry.value().lock();
+			if let Some(settled) = queues.in_flight.take() {
+				queues.flushed = settled;
+			}
+		}
+	}
+
+	pub fn pending(&self) -> bool {
+		!self.dirty.is_empty()
+	}
+
+	pub fn drop_operator(&self, operator: OperatorId) {
+		self.operators.remove(&operator);
+		self.wheels.remove(&operator);
+		self.dirty.remove(&operator);
 	}
 
 	pub fn metrics(&self) -> Vec<QueueMetrics> {

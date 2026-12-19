@@ -83,6 +83,10 @@ impl Queue {
 		self.leads.get_min().map(|(lead, tails)| (lead, tails))
 	}
 
+	pub(crate) fn leads(&self) -> &OrdMap<EncodedKey, Tails> {
+		&self.leads
+	}
+
 	pub fn unique_due(&self, kind: TimerKind, id: &[u8; 16]) -> Option<DateTime> {
 		self.unique.as_ref()?.get(&(kind, *id)).copied()
 	}

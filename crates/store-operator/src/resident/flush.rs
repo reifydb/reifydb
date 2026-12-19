@@ -25,6 +25,7 @@ use crate::resident::{
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Enumerate, Persistent},
+	queue::FrozenQueues,
 	range::RangeSink,
 	resident::{
 		FILTER_KEYS_MIN, FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, invalidate_flushed, staged_hash,
@@ -60,7 +61,7 @@ impl Resident {
 			let global = self.shared.global.lock();
 			!global.checkpoints.is_empty() || !global.drops.is_empty() || !global.forgotten.is_empty()
 		};
-		staged || self.shared.dirty.load(Ordering::Relaxed) > 0
+		staged || self.shared.dirty.load(Ordering::Relaxed) > 0 || self.shared.queues.pending()
 	}
 
 	#[instrument(name = "store::operator::resident::flush_all", level = "debug", skip_all)]
@@ -203,6 +204,7 @@ impl Resident {
 			touched.push(operator);
 			rows.extend(frozen.rows.into_iter().map(|(keyspace, frozen)| (operator, keyspace, frozen)));
 		}
+		let queues = self.shared.queues.freeze();
 		#[cfg(test)]
 		{
 			let interlock = self.shared.stage_interlock.lock().take();
@@ -215,7 +217,7 @@ impl Resident {
 
 		let mut global = self.shared.global.lock();
 		if rows.is_empty()
-			&& global.checkpoints.is_empty()
+			&& queues.is_empty() && global.checkpoints.is_empty()
 			&& global.drops.is_empty()
 			&& global.forgotten.is_empty()
 		{
@@ -237,6 +239,7 @@ impl Resident {
 			checkpoints,
 			drops,
 			forgotten: mem::take(&mut global.forgotten).into_iter().collect(),
+			queues,
 			bytes,
 			through,
 		})
@@ -249,6 +252,7 @@ impl Resident {
 			checkpoints,
 			drops,
 			forgotten,
+			queues,
 			bytes,
 			through,
 		} = frozen;
@@ -270,6 +274,7 @@ impl Resident {
 			checkpoints,
 			drops,
 			forgotten,
+			queues: queues.iter().flat_map(FrozenQueues::changes).collect(),
 			bytes,
 			through,
 		})
@@ -356,6 +361,7 @@ impl Resident {
 			global.in_flight_drops.clear();
 			self.shared.publish_drops(&global);
 		}
+		self.shared.queues.settle();
 		self.shared.triggered.store(false, Ordering::Release);
 
 		{
