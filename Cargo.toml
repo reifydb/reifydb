@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["scripts/proto-gen"]
+exclude = ["scripts/proto-gen", "patch/loom"]
 
 members = [
     # Core crates
@@ -459,3 +459,6 @@ console_error_panic_hook = "=0.1.7"
 getrandom = { version = "=0.4.3", features = ["wasm_js"] }
 wasm-bindgen-test = "=0.3.79"
 cfg-if = "=1.0.5"
+
+[patch.crates-io]
+loom = { path = "patch/loom" }
