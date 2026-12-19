@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(not(reifydb_single_threaded))]
-use std::thread::JoinHandle;
 use std::{
 	collections::{BTreeMap, HashSet, VecDeque},
 	ops::Deref,
@@ -21,6 +19,8 @@ use reifydb_core::{
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::any::TaggedKey,
 };
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_runtime::sync::thread::JoinHandle;
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{

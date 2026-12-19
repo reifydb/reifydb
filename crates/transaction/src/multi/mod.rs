@@ -28,6 +28,7 @@ impl RangeScope {
 	}
 }
 
+pub mod combining;
 pub mod conflict;
 pub mod done_until;
 pub mod lease;
