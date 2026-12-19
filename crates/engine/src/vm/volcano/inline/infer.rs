@@ -18,7 +18,7 @@ use reifydb_core::{
 		rows::{typed_column, typed_rows},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

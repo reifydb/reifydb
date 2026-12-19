@@ -14,8 +14,8 @@ use reifydb_core::{
 };
 use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::query::QueryPlan;
-use reifydb_rql_frontend::{ast::parse_str, bump::Sources};
+use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_syntax::{ast::parse_str, bump::Sources};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,

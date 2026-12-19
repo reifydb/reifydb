@@ -26,8 +26,8 @@ use reifydb_core::{
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
 };
-use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::{nodes::mutate::InsertTableNode, query::QueryPlan};
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_compiler::{nodes::mutate::InsertTableNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

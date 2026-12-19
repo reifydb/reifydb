@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::drop::DropDurableSubscriptionNode;
+use reifydb_rql_compiler::nodes::drop::DropDurableSubscriptionNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{expression::Expression, interface::catalog::dictionary::Dictionary};
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::{Layout, row::RowExpr},
 };

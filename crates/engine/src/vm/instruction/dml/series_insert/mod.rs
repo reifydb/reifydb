@@ -16,8 +16,8 @@ use reifydb_core::{
 		resolved::buffer::ResolvedSeries,
 	},
 };
-use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::{nodes::mutate::InsertSeriesNode, query::QueryPlan};
+use reifydb_rql_compiler::{nodes::mutate::InsertSeriesNode, query::QueryPlan};
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

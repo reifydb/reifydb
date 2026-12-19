@@ -7,8 +7,8 @@ use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_rql::fingerprint::{request::fingerprint_request, statement::fingerprint_statement};
-use reifydb_rql_frontend::ast::parse_str;
+use reifydb_rql_compiler::fingerprint::{request::fingerprint_request, statement::fingerprint_statement};
+use reifydb_rql_syntax::ast::parse_str;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

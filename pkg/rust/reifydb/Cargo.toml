@@ -28,8 +28,10 @@ reifydb-profiler = { workspace = true }
 reifydb-remote-proxy = { workspace = true }
 reifydb-routine = { workspace = true }
 reifydb-routine-abi = { workspace = true }
-reifydb-rql = { workspace = true }
-reifydb-rql-frontend = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
+reifydb-rql-evaluate = { workspace = true }
+reifydb-rql-graphql = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true }
 reifydb-sqlite = { workspace = true }

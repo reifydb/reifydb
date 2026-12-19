@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::interface::catalog::migration::MigrationAction;
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_core::{error::diagnostic::engine::admin_session_required, internal_error};
-use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::instruction::Instruction;
+use reifydb_rql_compiler::instruction::Instruction;
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, params::Params};
 

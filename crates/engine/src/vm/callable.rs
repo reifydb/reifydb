@@ -13,12 +13,12 @@ use reifydb_core::{
 	internal_error,
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_evaluate::{stack::SymbolTable, tree::row::overlay_row};
 use reifydb_policy::error::PolicyError;
 use reifydb_routine_abi::{
 	Procedure as RoutineProcedure, context::ProcedureContext, output::ProcedureOutput,
 	value_call::assert_declared_columns,
 };
+use reifydb_rql_evaluate::{stack::SymbolTable, tree::row::overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::{CommitVersion, JoinType, SourceVersion},
 	flow::operator::LookupObject,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,

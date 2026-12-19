@@ -5,11 +5,11 @@ use std::mem;
 
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
-use reifydb_rql::plan::logical::{
+use reifydb_rql_compiler::plan::logical::{
 	AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
 	function::ReturnValue,
 };
-use reifydb_rql_frontend::bump::{BumpBox, Sources};
+use reifydb_rql_syntax::bump::{BumpBox, Sources};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

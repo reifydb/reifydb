@@ -11,7 +11,7 @@ use reifydb_core::{
 		change::StagedBatch,
 	},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

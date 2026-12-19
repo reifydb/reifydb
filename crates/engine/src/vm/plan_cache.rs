@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::event::{EventListener, catalog::CatalogChangedEvent};
-use reifydb_rql::compiler::Compiler;
+use reifydb_rql_compiler::compiler::Compiler;
 
 pub struct PlanCacheListener {
 	compiler: Compiler,

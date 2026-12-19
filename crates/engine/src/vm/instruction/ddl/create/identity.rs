@@ -5,11 +5,11 @@ use std::{collections::HashSet, sync::LazyLock};
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_core::interface::{catalog::identity::IdentityAttribute, evaluate::TargetColumn};
-use reifydb_evaluate::{
+use reifydb_rql_compiler::nodes::security::{CreateIdentityNode, IdentityAttributeAssignment};
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 };
-use reifydb_rql::nodes::security::{CreateIdentityNode, IdentityAttributeAssignment};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{

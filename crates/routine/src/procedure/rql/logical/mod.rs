@@ -9,10 +9,10 @@ use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql::plan::logical::{
+use reifydb_rql_compiler::plan::logical::{
 	AppendNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, compile_logical,
 };
-use reifydb_rql_frontend::ast::parse_str;
+use reifydb_rql_syntax::ast::parse_str;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

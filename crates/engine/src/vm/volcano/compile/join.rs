@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::expression::Expression;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };

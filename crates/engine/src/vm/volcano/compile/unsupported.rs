@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::error::diagnostic::operation::lookup_outside_deferred_view;
-use reifydb_rql::nodes::{
+use reifydb_rql_compiler::nodes::{
 	AppendQueryNode as RqlAppendNode, ApplyNode as RqlApplyNode, ChangesNode as RqlChangesNode,
 	LookupNode as RqlLookupNode, WindowNode as RqlWindowNode,
 };

@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::error::diagnostic::catalog::procedure_has_live_bindings;
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::drop::DropProcedureNode;
+use reifydb_rql_compiler::nodes::drop::DropProcedureNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 

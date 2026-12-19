@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, mem::take};
 
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	error::{EvaluateError, typing_cycle_of},
 	stack::widen_integers,
 };

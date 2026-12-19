@@ -21,7 +21,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-routine-abi = { workspace = true }
-reifydb-rql = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 

@@ -42,8 +42,8 @@ reifydb-runtime = { workspace = true }
 reifydb-sub-api = { workspace = true }
 reifydb-sub-flow = { workspace = true }
 reifydb-sub-lifecycle = { workspace = true }
-reifydb-rql = { workspace = true }
-reifydb-rql-frontend = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 
 wasm-bindgen = { workspace = true }
 js-sys = { workspace = true }

@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use reifydb_core::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::compiler::CompilationResult;
+use reifydb_rql_compiler::compiler::CompilationResult;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::{TestTransaction, Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
 use tracing::instrument;

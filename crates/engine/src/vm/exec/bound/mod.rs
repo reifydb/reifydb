@@ -18,7 +18,7 @@ use reifydb_core::{
 	},
 	internal_error,
 };
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::{Layout, Tree, row::overlay_row, typed::TypedTree},
 };

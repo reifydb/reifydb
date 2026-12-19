@@ -13,13 +13,13 @@ use reifydb_core::{
 	internal_err,
 	metrics::heap::HeapSize,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{
 	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
 	context::FlowContext,
 	operator::map::bind_without_layout,
 };
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

@@ -5,15 +5,15 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{interface::catalog::procedure::Procedure, internal_error, testing::CapturedInvocation};
-use reifydb_evaluate::{
+use reifydb_policy::inject_from_policies;
+use reifydb_rql_compiler::{
+	compiler::{CompilationResult, Compiled},
+	nodes::DispatchNode,
+};
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 	tree::row::{eval_constant, overlay_row},
-};
-use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
-	compiler::{CompilationResult, Compiled},
-	nodes::DispatchNode,
 };
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;

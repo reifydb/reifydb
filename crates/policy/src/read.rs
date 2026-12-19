@@ -12,8 +12,8 @@ use reifydb_core::{
 		resolved::object::ResolvedObject,
 	},
 };
-use reifydb_rql::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
-use reifydb_rql_frontend::{
+use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
+use reifydb_rql_syntax::{
 	ast::parse_str,
 	bump::Sources,
 	token::{token::TokenKind, tokenize},

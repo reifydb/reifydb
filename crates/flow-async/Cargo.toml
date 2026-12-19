@@ -20,9 +20,9 @@ runtime = [
     "dep:reifydb-catalog",
     "dep:reifydb-flow",
     "reifydb-flow/runtime",
-    "dep:reifydb-evaluate",
+    "dep:reifydb-rql-evaluate",
     "dep:reifydb-routine-abi",
-    "dep:reifydb-rql",
+    "dep:reifydb-rql-compiler",
     "dep:reifydb-runtime",
     "dep:reifydb-store-operator",
     "dep:reifydb-transaction",
@@ -36,10 +36,10 @@ runtime = [
 reifydb-catalog = { workspace = true, optional = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
-reifydb-evaluate = { workspace = true, optional = true }
+reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
-reifydb-rql = { workspace = true, optional = true }
+reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
 reifydb-transaction = { workspace = true, optional = true }

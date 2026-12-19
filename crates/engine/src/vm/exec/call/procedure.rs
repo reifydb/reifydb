@@ -7,13 +7,13 @@ use reifydb_core::{
 	interface::catalog::procedure::{Procedure, ProcedureParam, RunAs},
 	internal_error,
 };
-use reifydb_evaluate::stack::{Variable, strip_dollar_prefix};
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{CompilationResult, Compiled},
 	instruction::Instruction,
 };
+use reifydb_rql_evaluate::stack::{Variable, strip_dollar_prefix};
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

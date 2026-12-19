@@ -12,8 +12,8 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_rql_evaluate::expression::context::EvalContext;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

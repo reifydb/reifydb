@@ -13,12 +13,12 @@ use reifydb_codec::{
 use reifydb_core::{
 	expression::Expression, interface::catalog::dictionary::Dictionary, internal_err, value::key::extend_key,
 };
-use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::source::{decode_ids, decoded_type, dictionary_column},
 };
 use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::{Hash128, xxh3_128},

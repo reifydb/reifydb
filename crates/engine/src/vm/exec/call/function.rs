@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
-use reifydb_rql::nodes::FunctionParameter;
+use reifydb_rql_compiler::nodes::FunctionParameter;
+use reifydb_rql_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

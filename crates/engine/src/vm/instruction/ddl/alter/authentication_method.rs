@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::security::{AlterAuthenticationMethodNode, AlterMethodTtl};
+use reifydb_rql_compiler::nodes::security::{AlterAuthenticationMethodNode, AlterMethodTtl};
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -3,8 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{
 		AggregateNode as RqlAggregateNode, AssertNode as RqlAssertNode, DistinctNode as RqlDistinctNode,
 		ExtendNode as RqlExtendNode, FilterNode as RqlFilterNode, GateNode as RqlGateNode,
@@ -13,6 +12,7 @@ use reifydb_rql::{
 	},
 	query::{QueryPlan as RqlQueryPlan, extract_resolved_source},
 };
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

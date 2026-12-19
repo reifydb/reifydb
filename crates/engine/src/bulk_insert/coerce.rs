@@ -10,8 +10,8 @@ use reifydb_core::{
 		write::check_digest_write_type,
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{
 	error::ValueError,

@@ -13,12 +13,12 @@ use reifydb_core::{
 	interface::catalog::migration::{Migration, MigrationAction},
 	internal_error,
 };
-use reifydb_evaluate::stack::Variable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{CompilationResult, Compiled, IncrementalCompilation},
 	instruction::Instruction,
 };
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 

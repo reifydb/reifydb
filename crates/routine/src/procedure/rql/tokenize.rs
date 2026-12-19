@@ -7,7 +7,7 @@ use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql_frontend::token::{token::TokenKind, tokenize};
+use reifydb_rql_syntax::token::{token::TokenKind, tokenize};
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

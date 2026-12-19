@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::id::object::TableId,
 	key::{any::TaggedKey, row::RowKey},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::{counting::Counters, transaction::Transaction};
 use reifydb_value::{

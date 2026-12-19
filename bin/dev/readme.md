@@ -65,7 +65,7 @@ cargo build -p dev --release
 ## Limitations / notes
 
 - `NODE_TYPE` in `catalog.rs` mirrors the `FlowNodeType` declaration order in
-  `crates/rql/src/flow/node.rs` by hand; if that enum's order changes, operator labels here go
+  `crates/rql-compiler/src/flow/node.rs` by hand; if that enum's order changes, operator labels here go
   wrong until it is re-synced.
 - Objects with no catalog entry are shown as `(unmapped)` rather than dropped.
 - There is no on-disk sizing lens. The `storage` subcommand and its `dbstat` reader were removed;

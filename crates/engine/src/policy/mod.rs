@@ -8,17 +8,17 @@ use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{CallableOp, DataOp, DurableSubscriptionOp, PolicyTargetType, SessionOp},
 };
-use reifydb_evaluate::{
-	expression::context::EvalContext,
-	stack::SymbolTable,
-	tree::row::{RowExpr, overlay_row},
-};
 use reifydb_policy::{
 	enforce::{
 		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
 		enforce_session_policy,
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
+};
+use reifydb_rql_evaluate::{
+	expression::context::EvalContext,
+	stack::SymbolTable,
+	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};

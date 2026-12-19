@@ -20,7 +20,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_test_harness::assert::rows;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_rql_frontend::bump::BumpFragment;
+use reifydb_rql_syntax::bump::BumpFragment;
 use reifydb_value::fragment::{StatementColumn, StatementLine};
 
 pub struct Cursor<'bump> {

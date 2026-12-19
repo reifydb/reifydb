@@ -9,8 +9,8 @@ use reifydb_core::{
 		table::Table,
 	},
 };
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::create::CreateColumnPropertyNode;
+use reifydb_rql_compiler::nodes::create::CreateColumnPropertyNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 

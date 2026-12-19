@@ -14,7 +14,7 @@ members = [
     "crates/codec",
     "crates/core",
     "crates/engine",
-    "crates/evaluate",
+    "crates/rql-evaluate",
     "crates/export",
     "crates/extension",
     "crates/filter",
@@ -27,8 +27,8 @@ members = [
     "crates/macro-impl",
     "crates/runtime",
     "crates/sdk",
-    "crates/rql",
-    "crates/rql-frontend",
+    "crates/rql-compiler",
+    "crates/rql-syntax",
     "crates/rql-graphql",
     "crates/sqlite",
     "crates/store",
@@ -109,7 +109,7 @@ default-members = [
     "crates/codec",
     "crates/core",
     "crates/engine",
-    "crates/evaluate",
+    "crates/rql-evaluate",
     "crates/export",
     "crates/extension",
     "crates/filter",
@@ -122,8 +122,8 @@ default-members = [
     "crates/macro-impl",
     "crates/runtime",
     "crates/sdk",
-    "crates/rql",
-    "crates/rql-frontend",
+    "crates/rql-compiler",
+    "crates/rql-syntax",
     "crates/rql-graphql",
     "crates/sqlite",
     "crates/store",
@@ -262,7 +262,7 @@ reifydb-catalog = { version = "0.10.6", path = "crates/catalog" }
 reifydb-codec = { version = "0.10.6", path = "crates/codec" }
 reifydb-core = { version = "0.10.6", path = "crates/core" }
 reifydb-engine = { version = "0.10.6", path = "crates/engine" }
-reifydb-evaluate = { version = "0.10.6", path = "crates/evaluate" }
+reifydb-rql-evaluate = { version = "0.10.6", path = "crates/rql-evaluate" }
 reifydb-export = { version = "0.10.6", path = "crates/export" }
 reifydb-extension = { version = "0.10.6", path = "crates/extension" }
 reifydb-filter = { version = "0.10.6", path = "crates/filter" }
@@ -273,8 +273,8 @@ reifydb-policy = { version = "0.10.6", path = "crates/policy" }
 reifydb-profiler = { version = "0.10.6", path = "crates/profiler" }
 reifydb-runtime = { version = "0.10.6", path = "crates/runtime" }
 reifydb-sdk = { version = "0.10.6", path = "crates/sdk" }
-reifydb-rql = { version = "0.10.6", path = "crates/rql" }
-reifydb-rql-frontend = { version = "0.10.6", path = "crates/rql-frontend" }
+reifydb-rql-compiler = { version = "0.10.6", path = "crates/rql-compiler" }
+reifydb-rql-syntax = { version = "0.10.6", path = "crates/rql-syntax" }
 reifydb-rql-graphql = { version = "0.10.6", path = "crates/rql-graphql" }
 reifydb-sqlite = { version = "0.10.6", path = "crates/sqlite" }
 reifydb-store = { version = "0.10.6", path = "crates/store" }

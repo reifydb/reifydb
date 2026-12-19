@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::{Expression, name::display_label};
-use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
+use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

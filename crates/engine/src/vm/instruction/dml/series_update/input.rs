@@ -25,9 +25,9 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_policy::enforce::CompiledWritePolicies;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},

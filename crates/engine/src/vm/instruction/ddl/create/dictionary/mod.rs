@@ -3,8 +3,8 @@
 
 use reifydb_catalog::catalog::dictionary::DictionaryToCreate;
 use reifydb_core::interface::catalog::change::CatalogTrackDictionaryChangeOperations;
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::create::CreateDictionaryNode;
+use reifydb_rql_compiler::nodes::create::CreateDictionaryNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

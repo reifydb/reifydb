@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_rql::nodes::{
+use reifydb_rql_compiler::nodes::{
 	CallFunctionNode as RqlCallFunctionNode, GeneratorNode as RqlGeneratorNode,
 	InlineDataNode as RqlInlineDataNode, ReturningNode as RqlReturningNode,
 	ReturningScanNode as RqlReturningScanNode, RunTestsNode as RqlRunTestsNode, VariableNode as RqlVariableNode,

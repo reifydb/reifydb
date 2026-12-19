@@ -24,8 +24,8 @@ use reifydb_core::{
 		write::check_digest_write_type,
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::{ConstraintKind, TypeError, ValueError},

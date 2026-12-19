@@ -12,7 +12,7 @@ use reifydb_core::{
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_rql::expression::json::JsonExpression;
+use reifydb_rql_compiler::expression::json::JsonExpression;
 use reifydb_value::{
 	error::ValueError,
 	fragment::sources::WithSources,

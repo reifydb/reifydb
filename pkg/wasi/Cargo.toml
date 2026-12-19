@@ -35,8 +35,8 @@ reifydb-auth = { workspace = true }
 reifydb-transaction = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sub-flow = { workspace = true }
-reifydb-rql = { workspace = true }
-reifydb-rql-frontend = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 
 serde_json = { workspace = true }
 

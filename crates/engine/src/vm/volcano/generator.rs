@@ -5,8 +5,8 @@ use std::{sync::Arc, vec::IntoIter};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::Expression;
-use reifydb_evaluate::tree::{Layout, Tree, row::eval_constant};
 use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
+use reifydb_rql_evaluate::tree::{Layout, Tree, row::eval_constant};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

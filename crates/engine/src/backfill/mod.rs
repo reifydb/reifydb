@@ -26,7 +26,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_evaluate::stack::SymbolTable;
 #[cfg(feature = "testing")]
 use reifydb_flow::backfill::testing::{InstalledScanHooks, TestingScan};
 use reifydb_flow::{
@@ -34,6 +33,7 @@ use reifydb_flow::{
 	operator::source::series_layout,
 };
 use reifydb_routine_abi::value_call::{border_layout, storage_value};
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

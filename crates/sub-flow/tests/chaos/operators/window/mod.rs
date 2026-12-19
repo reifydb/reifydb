@@ -12,7 +12,7 @@ use std::sync::Arc;
 use reifydb_core::{common::WindowKind, interface::catalog::flow::OperatorId};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::value::duration::Duration;

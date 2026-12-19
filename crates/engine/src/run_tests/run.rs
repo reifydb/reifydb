@@ -13,12 +13,12 @@ use reifydb_core::{
 	internal_error,
 	testing::{CapturedEvent, CapturedInvocation},
 };
-use reifydb_evaluate::stack::Variable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::CompilationResult,
 	nodes::{RunTestsNode, RunTestsScope},
 };
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::transaction::{
 	TestTransaction, Transaction, admin::AdminTransaction, deny_default::DenyDefault,

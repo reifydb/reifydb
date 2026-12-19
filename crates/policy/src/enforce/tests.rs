@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use bumpalo::Bump;
-use reifydb_rql_frontend::ast::parse_str;
+use reifydb_rql_syntax::ast::parse_str;
 
 use super::{compile_policy_condition, reads_row};
 

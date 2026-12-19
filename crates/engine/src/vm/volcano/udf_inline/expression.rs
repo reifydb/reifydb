@@ -15,7 +15,7 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_rql::instruction::Instruction;
+use reifydb_rql_compiler::instruction::Instruction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},

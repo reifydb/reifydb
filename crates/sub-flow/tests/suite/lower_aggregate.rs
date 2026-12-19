@@ -11,7 +11,7 @@ use reifydb_core::{
 };
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
 use reifydb_value::{
 	fragment::Fragment,

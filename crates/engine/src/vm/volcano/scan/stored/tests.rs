@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_evaluate::tree::row::overlay_row;
+use reifydb_rql_evaluate::tree::row::overlay_row;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, field::FieldType},

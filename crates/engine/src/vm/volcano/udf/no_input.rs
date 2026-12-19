@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::Expression;
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	expression::udf_extract::ExtractedUdf,
 	tree::row::{RowExpr, overlay_row},
 };

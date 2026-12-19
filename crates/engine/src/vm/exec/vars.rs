@@ -6,7 +6,7 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::internal_error;
-use reifydb_evaluate::stack::{Variable, field_label, strip_dollar_prefix};
+use reifydb_rql_evaluate::stack::{Variable, field_label, strip_dollar_prefix};
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,

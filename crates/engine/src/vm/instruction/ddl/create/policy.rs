@@ -3,9 +3,9 @@
 
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
-use reifydb_evaluate::stack::Variable;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_policy::reject_body_scan;
-use reifydb_rql::nodes::security::CreatePolicyNode;
+use reifydb_rql_compiler::nodes::security::CreatePolicyNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_evaluate::stack::Variable;
 use reifydb_routine_abi::{
 	Procedure as RoutineProcedure,
 	context::FunctionContext as RoutineFunctionContext,
 	value_call::{call_value, result_type},
 };
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

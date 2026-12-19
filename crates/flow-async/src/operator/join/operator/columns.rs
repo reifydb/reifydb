@@ -15,7 +15,7 @@ use reifydb_core::{
 	},
 	row::JoinPick,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_value::{
 	error,
 	error::ValueError,

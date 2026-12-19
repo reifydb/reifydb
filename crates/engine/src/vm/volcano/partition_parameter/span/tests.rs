@@ -4,7 +4,7 @@
 use std::{cmp::Ordering, slice::from_ref};
 
 use reifydb_core::{expression::reference::VariableExpression, partition::partition_of_values};
-use reifydb_evaluate::stack::Variable;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_value::{
 	fragment::Fragment,

@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{HostOperator, OperatorOutput, gate::GateOperator, host::TxnHostContext};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},

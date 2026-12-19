@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;

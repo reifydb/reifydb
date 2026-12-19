@@ -9,12 +9,12 @@ use reifydb_core::{
 	internal_error,
 	metrics::execution::{ExecutionMetrics, StatementMetrics},
 };
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{Compiled, IncrementalCompilation, constrain_policy},
 	fingerprint::request::fingerprint_request,
 };
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

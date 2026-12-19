@@ -13,8 +13,8 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_evaluate::stack::Variable;
 use reifydb_flow::writer::series::update_series_metadata_for_insert;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::{error::TransactionError, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

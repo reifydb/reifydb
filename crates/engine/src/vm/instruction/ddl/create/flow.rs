@@ -18,13 +18,13 @@ use reifydb_core::{
 	},
 	util::ioc::IocContainer,
 };
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::{
 	compiler::compile_flow,
 	time_domain::{check_join_drop_requirements, check_window_time_requirements, source_time_domain},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, fragment::Fragment, return_error};
 

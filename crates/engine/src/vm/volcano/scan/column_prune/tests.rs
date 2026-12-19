@@ -9,7 +9,7 @@ use reifydb_core::{
 	},
 	value::stats::{BoundOp, ValueRange},
 };
-use reifydb_evaluate::stack::Variable;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, datetime::DateTime, value_type::ValueType},

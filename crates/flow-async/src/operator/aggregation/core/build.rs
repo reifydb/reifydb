@@ -9,7 +9,6 @@ use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::{
 	aggregate::{
 		AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates, synthetic_aggregate_column_name,
@@ -19,6 +18,7 @@ use reifydb_flow::{
 	operator::{layout_context, map::layout_column},
 };
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

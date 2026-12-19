@@ -3,9 +3,9 @@
 
 use reifydb_catalog::catalog::{handler::HandlerToCreate, procedure::ProcedureToCreate};
 use reifydb_core::interface::catalog::procedure::{RqlTrigger, RunAs};
-use reifydb_evaluate::stack::Variable;
 use reifydb_policy::error::PolicyError;
-use reifydb_rql::nodes::create::CreateProcedureNode;
+use reifydb_rql_compiler::nodes::create::CreateProcedureNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::interface::catalog::view::ViewStorageKind;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{
 		PartitionParameterScanNode as RqlPartitionParameterScanNode,
 		RingBufferScanNode as RqlRingBufferScanNode, RowParameterLookupNode as RqlRowParameterLookupNode,

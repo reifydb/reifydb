@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::TimeSource, expression::Expression, interface::catalog::namespace::Namespace, internal_error,
 };
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql_compiler::query::QueryPlan;
 use reifydb_value::error::ValueError;
 
 use crate::error::EngineError;

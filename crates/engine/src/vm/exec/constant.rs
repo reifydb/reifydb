@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{expression::Expression, value::write::check_digest_write_type};
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, eval::cast_value_for_write},
 	tree::row::eval_constant,
 };

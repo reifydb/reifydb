@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql::query::QueryPlan as RqlQueryPlan;
+use reifydb_rql_compiler::query::QueryPlan as RqlQueryPlan;
 use reifydb_value::fragment::Fragment;
 
 pub(crate) fn extract_source_name_from_query(plan: &RqlQueryPlan) -> Option<Fragment> {

@@ -15,9 +15,9 @@ use reifydb_codec::frame::Frame;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::metrics::execution::ExecutionMetrics;
 use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::compiler::CompilationResult;
+use reifydb_rql_compiler::compiler::CompilationResult;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::{RqlExecutor, Transaction, deny_default::DenyDefault};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;

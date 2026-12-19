@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	operator_with::{WindowWith, Windows},
 };
-use reifydb_rql::{nodes::WindowNode, query::QueryPlan};
+use reifydb_rql_compiler::{nodes::WindowNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

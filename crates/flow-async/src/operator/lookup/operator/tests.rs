@@ -35,7 +35,7 @@ use reifydb_core::{
 	state::timer::{StateStore, TimerKind},
 };
 use reifydb_flow::operator::{sink::table::TableSink, source::catalog_layout};
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};

@@ -5,8 +5,8 @@ use std::ops::Bound;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::partition::partition_of_exact_values;
-use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::PartitionKey;
+use reifydb_rql_compiler::nodes::PartitionKey;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

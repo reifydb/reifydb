@@ -43,7 +43,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing_chaos::operator::event::Row as EventRow;
 use reifydb_testing_flow::{
 	generator,

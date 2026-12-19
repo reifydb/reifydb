@@ -66,7 +66,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};

@@ -14,7 +14,7 @@ use reifydb_core::{
 	error::diagnostic::operation::distinct_key_unkeyable, interface::change::Diff,
 	key::operator::state::group::GroupId, value::key::extend_key,
 };
-use reifydb_evaluate::tree::row::RowExpr;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,

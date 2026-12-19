@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowOverlayIndex, RowSlot},
 };
-use reifydb_evaluate::tree::row::overlay_row;
+use reifydb_rql_evaluate::tree::row::overlay_row;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

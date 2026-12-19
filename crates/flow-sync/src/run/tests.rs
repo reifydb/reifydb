@@ -30,7 +30,7 @@ use reifydb_core::{
 };
 use reifydb_flow::operator::sink::view::row_key;
 use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},

@@ -3,8 +3,8 @@
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::series::SeriesKey;
-use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::{PartitionKey, SeriesBound};
+use reifydb_rql_compiler::nodes::{PartitionKey, SeriesBound};
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -26,7 +26,7 @@ use reifydb_flow::{
 use reifydb_flow_async::operator::{
 	HostOperator, OperatorOutput, aggregation::operator::AggregateOperator, gate::GateOperator, host::HostContext,
 };
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing_chaos::{
 	corpus::Corpus,

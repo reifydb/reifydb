@@ -13,7 +13,7 @@ use reifydb_core::{
 	interface::catalog::{column::ColumnIndex, view::ViewSortKey},
 	sort::SortKey,
 };
-use reifydb_rql::{nodes::create::CompiledViewStorageKind, query::QueryPlan};
+use reifydb_rql_compiler::{nodes::create::CompiledViewStorageKind, query::QueryPlan};
 
 fn outermost_sort(plan: &QueryPlan) -> Option<&Vec<SortKey>> {
 	let mut current = plan;

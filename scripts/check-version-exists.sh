@@ -61,7 +61,7 @@ RUST_CRATES=(
     "reifydb-macro-impl"
     "reifydb-metric"
     "reifydb-policy"
-    "reifydb-rql"
+    "reifydb-rql-compiler"
     "reifydb-runtime"
     "reifydb-sdk"
     "reifydb-sql"

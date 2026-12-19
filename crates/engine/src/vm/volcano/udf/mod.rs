@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	error::typing_cycle_of,
 	expression::{
 		context::EvalContext,

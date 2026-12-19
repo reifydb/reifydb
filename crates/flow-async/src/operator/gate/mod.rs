@@ -20,10 +20,10 @@ use reifydb_core::{
 	},
 	metrics::heap::{HeapSize, OperatorSample},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_macro::operator_state;
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

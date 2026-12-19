@@ -11,14 +11,14 @@ use reifydb_routine_abi::{
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
-use reifydb_rql_frontend::ast::ast::{
+use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, token::lexer::Lexer};
+use reifydb_rql_syntax::ast::ast::{
 	Ast, AstInline,
 	control::{AstFor, AstLet, LetValue},
 	dml::{AstAppend, AstAppendSource},
 	expression::InfixOperator,
 	query::{AstFrom, AstJoin, AstList, AstLiteral, AstSkip, AstTake, AstTakeValue},
 };
-use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, token::lexer::Lexer};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,

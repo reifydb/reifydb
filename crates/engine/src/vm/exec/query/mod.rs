@@ -11,8 +11,8 @@ use reifydb_codec::{
 	},
 };
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
-use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql_compiler::query::QueryPlan;
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -13,7 +13,7 @@ use reifydb_core::{
 	internal_error,
 	util::budget::MemoryBudget,
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
+use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_assertions)]

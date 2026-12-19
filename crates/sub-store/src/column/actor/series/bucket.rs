@@ -23,7 +23,7 @@ use reifydb_engine::vm::volcano::{
 		series::SeriesScanNode,
 	},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_store_column::{
 	bucket::{Bucket, is_closed},
 	device::BlockFileKey,

@@ -11,7 +11,7 @@ use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	optimize::optimize_physical,
 	plan::{
 		logical::compile_logical,
@@ -24,7 +24,7 @@ use reifydb_rql::{
 		system_columns::check_system_columns,
 	},
 };
-use reifydb_rql_frontend::{ast::parse_str, bump::Sources};
+use reifydb_rql_syntax::{ast::parse_str, bump::Sources};
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

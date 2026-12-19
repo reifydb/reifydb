@@ -15,11 +15,11 @@ use reifydb_core::{
 	internal_err,
 	key::{any::TaggedKey, row::RowKeyRange},
 };
-use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{RowKey as RqlRowKey, RowKeyPredicate},
 	plan::logical::row_predicate::RowPredicate,
 };
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

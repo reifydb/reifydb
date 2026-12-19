@@ -11,7 +11,7 @@ use reifydb_catalog::{
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine_abi::{Procedure, registry::Routines};
-use reifydb_rql::compiler::Compiler;
+use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;

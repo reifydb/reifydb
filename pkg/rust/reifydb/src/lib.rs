@@ -92,8 +92,13 @@ pub mod routine {
 	pub use reifydb_routine_abi as abi;
 }
 pub use reifydb_routine::{function, procedure};
-pub use reifydb_rql as rql;
-pub use reifydb_rql::error::RqlError;
+pub mod rql {
+	pub use reifydb_rql_compiler as compiler;
+	pub use reifydb_rql_evaluate as evaluate;
+	pub use reifydb_rql_graphql as graphql;
+	pub use reifydb_rql_syntax as syntax;
+}
+pub use reifydb_rql_compiler::error::RqlError;
 pub use reifydb_runtime as runtime;
 pub use reifydb_runtime::{
 	Runtime, RuntimeConfig, RuntimeHandle,

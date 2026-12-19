@@ -6,7 +6,7 @@ use reifydb_core::{
 	expression::{Expression, constant::ConstantExpression},
 	operator_with::{ApplyWith, WindowWith, Windows, WithSpan},
 };
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{ApplyNode, EnvironmentNode, ExtendNode, FilterNode, WindowNode},
 	query::QueryPlan,
 };

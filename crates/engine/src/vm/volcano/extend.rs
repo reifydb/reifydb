@@ -13,7 +13,7 @@ use reifydb_core::{
 	interface::resolved::object::ResolvedObject,
 	internal_error,
 };
-use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
+use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::field::FieldType};
 use tracing::instrument;

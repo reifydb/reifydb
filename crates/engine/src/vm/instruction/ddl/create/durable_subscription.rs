@@ -16,9 +16,9 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{change::CatalogTrackViewChangeOperations, id::object::NamespaceId},
 };
-use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::compiler::compile_flow;
-use reifydb_rql::nodes::create::CreateDurableSubscriptionNode;
+use reifydb_rql_compiler::nodes::create::CreateDurableSubscriptionNode;
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 

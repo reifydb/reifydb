@@ -10,7 +10,7 @@ use reifydb_core::{
 	row::JoinPick,
 	sort::{SortDirection, SortKey},
 };
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

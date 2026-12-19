@@ -10,9 +10,9 @@ use reifydb_core::{
 	expression::Expression,
 	internal_error,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_routine_abi::{Accumulator, context::FunctionContext, error::RoutineError};
+use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_value::{
 	error,
 	error::ValueError,

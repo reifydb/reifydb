@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::{error::CoreError, internal_error};
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	stack::{Variable, strip_dollar_prefix},
 	tree::row::overlay_row,
 };

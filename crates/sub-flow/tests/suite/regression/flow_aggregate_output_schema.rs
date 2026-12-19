@@ -16,7 +16,7 @@ use reifydb_flow_async::operator::{
 	aggregation::operator::AggregateOperator,
 	window::operator::{WindowConfig, WindowOperator},
 };
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::{

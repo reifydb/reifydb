@@ -8,8 +8,8 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::internal_error;
-use reifydb_evaluate::tree::row::overlay_row;
-use reifydb_rql::nodes::ImageHalf;
+use reifydb_rql_evaluate::tree::row::overlay_row;
+use reifydb_rql_compiler::nodes::ImageHalf;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

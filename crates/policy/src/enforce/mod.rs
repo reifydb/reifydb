@@ -9,8 +9,8 @@ use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType},
 };
-use reifydb_rql::expression::ExpressionCompiler;
-use reifydb_rql_frontend::{
+use reifydb_rql_compiler::expression::ExpressionCompiler;
+use reifydb_rql_syntax::{
 	ast::{ast::Ast, parse_str},
 	bump::BumpBox,
 };

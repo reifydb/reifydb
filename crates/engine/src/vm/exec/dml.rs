@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
-use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::instruction::Instruction;
+use reifydb_rql_compiler::instruction::Instruction;
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 

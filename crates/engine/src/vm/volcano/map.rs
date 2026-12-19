@@ -15,11 +15,11 @@ use reifydb_core::{
 	},
 	value::write::check_digest_write_type,
 };
-use reifydb_evaluate::{
+use reifydb_rql_compiler::expression::variant::resolve_enum_equality;
+use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, eval::cast_value_for_write},
 	tree::row::{RowExpr, overlay_row},
 };
-use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

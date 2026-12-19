@@ -10,12 +10,12 @@ use reifydb_core::{
 	expression::reference::VariableExpression, interface::catalog::object::ObjectId, internal_error,
 	partition::partition_of_exact_values,
 };
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::child_plans;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{PartitionKey, PartitionParameterScanNode, TableScanNode, ViewScanNode},
 	query::QueryPlan,
 };
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

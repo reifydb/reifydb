@@ -12,7 +12,7 @@ use reifydb_core::interface::catalog::{
 	relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
 	table::Table,
 };
-use reifydb_rql_frontend::ast::ast::{Ast, AstStatement};
+use reifydb_rql_syntax::ast::ast::{Ast, AstStatement};
 use reifydb_transaction::transaction::Transaction;
 use thiserror::Error;
 

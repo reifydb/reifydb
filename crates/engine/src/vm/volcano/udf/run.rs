@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_evaluate::{
+use reifydb_rql_evaluate::{
 	expression::udf_extract::ExtractedUdf,
 	stack::{SymbolTable, Variable, strip_dollar_prefix},
 };

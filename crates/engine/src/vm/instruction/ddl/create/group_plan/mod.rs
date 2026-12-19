@@ -4,7 +4,7 @@
 use std::mem;
 
 use reifydb_core::{common::WindowKind, operator_with::Windows};
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql_compiler::query::QueryPlan;
 
 use super::{is_windowed_node, plan_expressions_and_inputs};
 

@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use reifydb_core::internal_error;
-use reifydb_evaluate::stack::Variable;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{CompilationResult, Compiled},
 	nodes::{AssertBlockNode, DispatchNode, MigrateNode, RollbackMigrationNode},
 };
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},

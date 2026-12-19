@@ -26,14 +26,14 @@ reifydb-routine-abi = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
-reifydb-evaluate = { workspace = true }
+reifydb-rql-evaluate = { workspace = true }
 reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-sync = { workspace = true }
 reifydb-policy = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-rql = { workspace = true }
-reifydb-rql-frontend = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
 reifydb-store-multi = { workspace = true }
 reifydb-store-operator = { workspace = true }

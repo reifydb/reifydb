@@ -26,7 +26,7 @@ use reifydb_core::{
 	internal_err,
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::query::QueryPlan;
+use reifydb_rql_compiler::query::QueryPlan;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 pub mod group;

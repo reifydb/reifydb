@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_evaluate::tree::Layout;
+use reifydb_rql_evaluate::tree::Layout;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, dictionary::DictionaryId},

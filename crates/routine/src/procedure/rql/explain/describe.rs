@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::JoinType,
 	interface::{catalog::partition::PartitionColumn, resolved::object::ResolvedObject},
 };
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	nodes::{PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode},
 	plan::physical::{
 		AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,

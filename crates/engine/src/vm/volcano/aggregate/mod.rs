@@ -20,8 +20,8 @@ use reifydb_core::{
 		key::extend_key,
 	},
 };
-use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_routine_abi::{Function, LiteralArgument};
+use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

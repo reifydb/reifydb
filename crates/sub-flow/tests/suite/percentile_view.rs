@@ -22,7 +22,7 @@ use reifydb_flow_async::operator::{
 	aggregation::core::{Aggregation, EmitRow, SlotInput},
 	window::operator::{WindowConfig, WindowOperator},
 };
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::{assert::rows, engine::TestEngine};

@@ -25,10 +25,10 @@ use reifydb_core::{
 	},
 	util::ioc::IocContainer,
 };
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, spawner::Spawner},
 	sleep::ClockSleeper,

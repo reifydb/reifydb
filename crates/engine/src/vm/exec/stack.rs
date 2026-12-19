@@ -10,7 +10,7 @@ use reifydb_codec::{
 	},
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
+use reifydb_rql_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

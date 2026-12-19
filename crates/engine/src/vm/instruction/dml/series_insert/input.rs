@@ -24,7 +24,7 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	value::write::check_digest_write_type,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -6,14 +6,14 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{interface::catalog::procedure::Procedure, internal_error};
-use reifydb_evaluate::stack::{BodyTyper, Callable, Variable, infer_return_type};
 use reifydb_policy::inject_from_policies;
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{CompilationResult, Compiled},
 	instruction::Instruction,
 	nodes::FunctionParameter,
 	query::QueryPlan,
 };
+use reifydb_rql_evaluate::stack::{BodyTyper, Callable, Variable, infer_return_type};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

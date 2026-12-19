@@ -5,8 +5,8 @@ use reifydb_core::expression::{
 	Expression,
 	reference::{CallExpression, IdentExpression},
 };
-use reifydb_evaluate::stack::{Callable, strip_dollar_prefix};
-use reifydb_rql::nodes::{ScalarNode, VariableNode};
+use reifydb_rql_compiler::nodes::{ScalarNode, VariableNode};
+use reifydb_rql_evaluate::stack::{Callable, strip_dollar_prefix};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

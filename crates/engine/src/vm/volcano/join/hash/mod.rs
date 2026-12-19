@@ -11,7 +11,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::{error::diagnostic::query::column_not_found, expression::Expression, internal_error};
-use reifydb_evaluate::tree::row::RowExpr;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;

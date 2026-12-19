@@ -5,18 +5,18 @@ use std::sync::Arc;
 
 use reifydb_codec::row::view::Row;
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
-use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	analyze::{QueryAnalyzer, explain_analyze_columns},
 	error::RoutineError,
 	output::ProcedureOutput,
 };
-use reifydb_rql::{
+use reifydb_rql_compiler::{
 	compiler::{CompilationResult, Compiled},
 	instruction::Instruction,
 	query::QueryPlan,
 };
+use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

@@ -3,11 +3,11 @@
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::change::Diff;
-use reifydb_evaluate::{
+use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::row::{RowExpr, overlay_row},
 };
-use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,

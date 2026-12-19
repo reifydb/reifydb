@@ -19,7 +19,7 @@ use reifydb_core::{
 		resolved::object::ResolvedObject,
 	},
 };
-use reifydb_rql::expression::variant::{check_enum, declared_sumtype_id};
+use reifydb_rql_compiler::expression::variant::{check_enum, declared_sumtype_id};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

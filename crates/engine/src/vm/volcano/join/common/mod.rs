@@ -15,7 +15,7 @@ use reifydb_core::{
 	internal_error,
 	value::{group::common_key_type, key::extend_key},
 };
-use reifydb_evaluate::tree::row::RowExpr;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,

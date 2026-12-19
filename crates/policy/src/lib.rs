@@ -18,8 +18,8 @@ use std::sync::Arc;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
-use reifydb_rql::plan::logical::{LogicalPlan, compile_logical};
-use reifydb_rql_frontend::{
+use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
+use reifydb_rql_syntax::{
 	ast::{ast::Ast, parse_str},
 	bump::{BumpBox, Sources},
 };

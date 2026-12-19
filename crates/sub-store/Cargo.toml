@@ -17,7 +17,7 @@ reifydb-build = { workspace = true }
 reifydb-catalog = { workspace = true, optional = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true, optional = true }
-reifydb-evaluate = { workspace = true, optional = true }
+reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
@@ -34,7 +34,7 @@ column = [
 	"dep:reifydb-catalog",
 	"dep:reifydb-engine",
 	"reifydb-engine/column",
-	"dep:reifydb-evaluate",
+	"dep:reifydb-rql-evaluate",
 	"dep:reifydb-extension",
 	"dep:reifydb-store-column",
 	"dep:reifydb-transaction",

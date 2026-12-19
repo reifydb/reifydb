@@ -14,7 +14,7 @@ use reifydb_flow::{
 	operator::{extend::ExtendOperator, filter::FilterOperator, map::MapOperator},
 };
 use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing_chaos::{
 	corpus::Corpus,

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use rand::{RngExt, rngs::StdRng};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::distinct::operator::DistinctOperator;
-use reifydb_rql::expression::parse_expression;
+use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing_chaos::{
 	corpus::Corpus,

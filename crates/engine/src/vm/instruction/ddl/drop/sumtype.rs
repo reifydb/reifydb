@@ -3,8 +3,8 @@
 
 use reifydb_catalog::error::CatalogObjectKind;
 use reifydb_core::interface::catalog::sumtype::SumTypeKind;
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::drop::DropSumTypeNode;
+use reifydb_rql_compiler::nodes::drop::DropSumTypeNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,

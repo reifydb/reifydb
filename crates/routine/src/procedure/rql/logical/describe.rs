@@ -4,13 +4,13 @@
 use std::fmt::Display;
 
 use reifydb_core::common::JoinType;
-use reifydb_rql::plan::logical::{
+use reifydb_rql_compiler::plan::logical::{
 	AggregateNode, AlterSequenceNode, AppendNode, AssertNode, CreateColumnPropertyNode, CreateIndexNode,
 	CreatePrimaryKeyNode, DistinctNode, ExtendNode, FilterNode, GateNode, GeneratorNode, InlineDataNode,
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, MapNode, ObjectScanNode, OrderNode,
 	PatchNode, RemoteScanNode, ScalarNode, TakeNode, VariableSourceNode,
 };
-use reifydb_rql_frontend::ast::ast::identity::AstAlterPolicyAction;
+use reifydb_rql_syntax::ast::ast::identity::AstAlterPolicyAction;
 
 pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 	match plan {

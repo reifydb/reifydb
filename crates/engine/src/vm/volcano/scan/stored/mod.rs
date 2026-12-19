@@ -14,7 +14,7 @@ use reifydb_core::{
 	interface::catalog::{column::Column, dictionary::Dictionary},
 	internal_error,
 };
-use reifydb_evaluate::tree::row::overlay_row;
+use reifydb_rql_evaluate::tree::row::overlay_row;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

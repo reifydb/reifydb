@@ -8,9 +8,9 @@ use reifydb_catalog::{
 	store::{row_settings::create::create_row_settings, series::shape::deserialize_encoding_config},
 };
 use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
-use reifydb_evaluate::stack::Variable;
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
-use reifydb_rql::nodes::create::CreateSeriesNode;
+use reifydb_rql_compiler::nodes::create::CreateSeriesNode;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

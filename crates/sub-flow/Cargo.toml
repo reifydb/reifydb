@@ -56,7 +56,7 @@ reifydb-store-multi = { workspace = true, features = ["testing"] }
 reifydb-store-operator = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
 reifydb-value = { workspace = true }
-reifydb-rql = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-sub-lifecycle = { workspace = true }

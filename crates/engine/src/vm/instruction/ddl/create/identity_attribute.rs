@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_evaluate::stack::Variable;
-use reifydb_rql::nodes::security::CreateIdentityAttributeNode;
-use reifydb_rql_frontend::token::keyword::is_keyword;
+use reifydb_rql_compiler::nodes::security::CreateIdentityAttributeNode;
+use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_syntax::token::keyword::is_keyword;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,

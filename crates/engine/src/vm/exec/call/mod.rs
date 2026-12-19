@@ -14,12 +14,12 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::value::cast::cast_scalar;
-use reifydb_evaluate::{
+use reifydb_rql_compiler::instruction::{CompiledClosure, CompiledFunction};
+use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, Variable, strip_dollar_prefix},
 	tree::row::overlay_row,
 };
-use reifydb_rql::instruction::{CompiledClosure, CompiledFunction};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

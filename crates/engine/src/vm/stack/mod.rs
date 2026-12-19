@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::internal;
-use reifydb_evaluate::stack::Variable;
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_value::{error, error::ValueError};
 
 #[derive(Debug, Clone)]

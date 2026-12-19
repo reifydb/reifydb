@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::Expression;
-use reifydb_evaluate::tree::row::RowExpr;
+use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
