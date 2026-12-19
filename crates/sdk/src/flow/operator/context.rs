@@ -18,6 +18,7 @@ use reifydb_core::{
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::OperatorQueueEntry,
 		timer::{TimerKind, TimerMove},
 	},
 };
@@ -484,6 +485,36 @@ pub trait GuestContext<C = Windowed>: GuestEmitContext {
 	where
 		C: WindowClass;
 	fn forget_groups_at_flush(&mut self, groups: &[GroupId]) -> Result<(), SdkError>
+	where
+		C: WindowClass;
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), SdkError>
+	where
+		C: WindowClass;
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass;
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass;
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass;
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), SdkError>
 	where
 		C: WindowClass;
 }

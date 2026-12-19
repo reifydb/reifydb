@@ -4,17 +4,25 @@
 use std::{
 	cell::{Cell, RefCell},
 	collections::HashMap,
+	ops::Bound,
 	rc::Rc,
 };
 
-use reifydb_codec::{key::encoded::EncodedKeyRange, row::shape::RowShape};
+use reifydb_codec::{
+	key::encoded::EncodedKeyRange,
+	row::{pod::EncodedPodRow, shape::RowShape},
+};
 use reifydb_core::{
 	common::{CommitVersion, OperatorClass, SourceVersion},
 	interface::catalog::{
 		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
 	},
 	key::operator::{
-		keyspace::{join::JoinRowMappingKey, suffix_width_of},
+		keyspace::{
+			join::JoinRowMappingKey,
+			queue::{QUEUES, queue_slot},
+			suffix_width_of,
+		},
 		state::{
 			KeyspaceId, OperatorStateKey,
 			group::GroupId,
@@ -25,6 +33,7 @@ use reifydb_core::{
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 	},
@@ -58,7 +67,11 @@ use crate::operator::callbacks::extern_c::{
 	context::{ExternCHostContext, new_extern_c_context},
 	create_host_callbacks,
 	state::{
-		range::{host_state_iterator_free, host_state_range, host_state_sweep},
+		operator_queue::{
+			host_operator_queue_first, host_operator_queue_peek, host_operator_queue_pop,
+			host_operator_queue_push, host_operator_queue_remove,
+		},
+		range::{host_state_iterator_free, host_state_iterator_next, host_state_range, host_state_sweep},
 		row_number::host_remove_row_number,
 		timer::{host_arm_timer, host_disarm_timer, host_rearm_timers},
 	},
@@ -91,6 +104,114 @@ impl TimerStore for RecordingHost {
 	fn flow_watermark(&mut self) -> Result<Option<DateTime>, ValueError> {
 		Ok(None)
 	}
+}
+
+impl OperatorQueueAccess for RecordingHost {
+	fn operator_queue_push(
+		&mut self,
+		_queue: KeyspaceId,
+		_rows: Vec<OperatorQueueEntry>,
+	) -> Result<(), ValueError> {
+		self.reached.set(true);
+		Ok(())
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_through: &[u8],
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.reached.set(true);
+		Ok(vec![popped_seal_entry()])
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		self.reached.set(true);
+		Ok(Some(popped_seal_entry()))
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.reached.set(true);
+		Ok(vec![popped_seal_entry()])
+	}
+
+	fn operator_queue_remove(&mut self, _queue: KeyspaceId, _keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.reached.set(true);
+		Ok(())
+	}
+}
+
+fn queue_key(queue: KeyspaceId) -> Vec<u8> {
+	let width = QUEUES[queue_slot(queue).expect("a fixture queue is a queue")]
+		.width
+		.expect("a fixture queue has a fixed key width");
+	vec![3u8; width]
+}
+
+fn popped_seal_entry() -> OperatorQueueEntry {
+	(EncodedKey::new(queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL)), EncodedPodRow::new(&[9]))
+}
+
+fn queue_push(ctx: *mut ExternCContextRaw, queue: KeyspaceId, key: &[u8]) -> i32 {
+	let value = EncodedPodRow::new(&[1]);
+	let row = [ExternCStateEntry {
+		key: ExternCStateSlice {
+			ptr: key.as_ptr(),
+			len: key.len(),
+		},
+		value: ExternCStateSlice {
+			ptr: value.bytes().as_ptr(),
+			len: value.bytes().len(),
+		},
+	}];
+	host_operator_queue_push(1, ctx, queue.0, row.as_ptr(), row.len())
+}
+
+fn queue_remove(ctx: *mut ExternCContextRaw, queue: KeyspaceId, key: &[u8]) -> i32 {
+	let keys = [ExternCKeyRef {
+		ptr: key.as_ptr(),
+		len: key.len(),
+	}];
+	host_operator_queue_remove(1, ctx, queue.0, keys.as_ptr(), keys.len())
+}
+
+fn drained(iterator: *mut ExternCStateIterator) -> Vec<(Vec<u8>, Vec<u8>)> {
+	let empty = ExternCStateSlice {
+		ptr: ptr::null(),
+		len: 0,
+	};
+	let mut out = [ExternCStateEntry {
+		key: empty,
+		value: empty,
+	}; 8];
+	let mut len = 0usize;
+	host_state_iterator_next(iterator, out.as_mut_ptr(), out.len(), &mut len);
+	let entries = out[..len]
+		.iter()
+		.map(|entry| {
+			// SAFETY: the host filled `len` entries whose slices stay valid until the iterator is freed
+			// below.
+			unsafe {
+				(
+					from_raw_parts(entry.key.ptr, entry.key.len).to_vec(),
+					from_raw_parts(entry.value.ptr, entry.value.len).to_vec(),
+				)
+			}
+		})
+		.collect();
+	host_state_iterator_free(iterator);
+	entries
 }
 
 impl StateStore for RecordingHost {
@@ -872,5 +993,109 @@ fn a_one_byte_row_does_cross_the_guest_boundary() {
 	// SAFETY: write_buffer returned OK, so ptr owns exactly output.len host-allocated bytes.
 	unsafe {
 		host_free(output.ptr as *mut u8, output.len);
+	}
+}
+
+#[test]
+fn only_a_windowed_guest_pushes_and_removes_and_only_on_the_queues_it_owns() {
+	// A guest that reaches a queue it does not own could pop the wheel or row ttl entries of its host.
+	for class in CLASSES {
+		for queue in [
+			KeyspaceId::QUEUE_TUMBLING_SEAL,
+			KeyspaceId::QUEUE_ROW_TTL_ENTRY,
+			KeyspaceId::QUEUE_TIMER_WHEEL,
+		] {
+			let owns = class == OperatorClass::Windowed && queue == KeyspaceId::QUEUE_TUMBLING_SEAL;
+			let key = queue_key(queue);
+			let pushed = with_class_context(class, |ctx| queue_push(ctx, queue, &key));
+			let removed = with_class_context(class, |ctx| queue_remove(ctx, queue, &key));
+			let expected = if owns {
+				EXTERN_C_OK
+			} else {
+				EXTERN_C_ERROR_INTERNAL
+			};
+			assert_eq!(pushed, (expected, owns), "{class:?} pushing to {queue:?}");
+			assert_eq!(removed, (expected, owns), "{class:?} removing from {queue:?}");
+		}
+	}
+}
+
+#[test]
+fn a_guest_queue_key_of_the_wrong_width_never_reaches_the_host() {
+	// The host splits a key at its fixed lead width; a short key would panic the host on guest input.
+	let mut short = queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL);
+	short.pop();
+	let pushed = with_class_context(OperatorClass::Windowed, |ctx| {
+		queue_push(ctx, KeyspaceId::QUEUE_TUMBLING_SEAL, &short)
+	});
+	let removed = with_class_context(OperatorClass::Windowed, |ctx| {
+		queue_remove(ctx, KeyspaceId::QUEUE_TUMBLING_SEAL, &short)
+	});
+	assert_eq!(pushed, (EXTERN_C_ERROR_INTERNAL, false));
+	assert_eq!(removed, (EXTERN_C_ERROR_INTERNAL, false));
+}
+
+#[test]
+fn a_guest_queue_pop_hands_back_the_entries_the_host_popped() {
+	// The popped entries leave the host copy; a lost entry over the wire is a window that never seals.
+	let through = [0xFFu8; 8];
+	let mut entries = Vec::new();
+	let (status, reached) = with_class_context(OperatorClass::Windowed, |ctx| {
+		let mut iterator: *mut ExternCStateIterator = ptr::null_mut();
+		let status = host_operator_queue_pop(
+			1,
+			ctx,
+			KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+			ptr::null(),
+			0,
+			BOUND_UNBOUNDED,
+			through.as_ptr(),
+			through.len(),
+			usize::MAX,
+			&mut iterator,
+		);
+		if status == EXTERN_C_OK {
+			entries = drained(iterator);
+		}
+		status
+	});
+	assert_eq!((status, reached), (EXTERN_C_OK, true));
+	assert_eq!(
+		entries,
+		vec![(queue_key(KeyspaceId::QUEUE_TUMBLING_SEAL), EncodedPodRow::new(&[9]).bytes().to_vec())]
+	);
+}
+
+#[test]
+fn a_guest_cannot_read_the_head_of_a_queue_it_does_not_own() {
+	// Peek and first expose the due head; a custom guest reading the wheel learns its host's timers.
+	for class in [OperatorClass::Managed, OperatorClass::Unmanaged, OperatorClass::Nostate] {
+		let (first, first_reached) = with_class_context(class, |ctx| {
+			let mut iterator: *mut ExternCStateIterator = ptr::null_mut();
+			host_operator_queue_first(
+				1,
+				ctx,
+				KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+				ptr::null(),
+				0,
+				BOUND_UNBOUNDED,
+				&mut iterator,
+			)
+		});
+		let (peek, peek_reached) = with_class_context(class, |ctx| {
+			let mut iterator: *mut ExternCStateIterator = ptr::null_mut();
+			host_operator_queue_peek(
+				1,
+				ctx,
+				KeyspaceId::QUEUE_TUMBLING_SEAL.0,
+				ptr::null(),
+				0,
+				BOUND_UNBOUNDED,
+				1,
+				&mut iterator,
+			)
+		});
+		assert_eq!((first, first_reached), (EXTERN_C_ERROR_INTERNAL, false), "{class:?} first");
+		assert_eq!((peek, peek_reached), (EXTERN_C_ERROR_INTERNAL, false), "{class:?} peek");
 	}
 }

@@ -19,9 +19,7 @@ struct BatchIterator {
 }
 
 impl BatchIterator {
-	fn new(entries: Vec<(GroupStateKey, EncodedBytes)>) -> Self {
-		let items = entries.into_iter().map(|(key, bytes)| (key.as_slice().to_vec(), bytes.to_vec())).collect();
-
+	fn new(items: Vec<(Vec<u8>, Vec<u8>)>) -> Self {
 		Self {
 			items,
 			index: 0,
@@ -59,7 +57,13 @@ impl IteratorRegistry {
 }
 
 pub(crate) fn create_iterator(entries: Vec<(GroupStateKey, EncodedBytes)>) -> StateIteratorHandle {
-	let iter = BatchIterator::new(entries);
+	create_entry_iterator(
+		entries.into_iter().map(|(key, bytes)| (key.as_slice().to_vec(), bytes.to_vec())).collect(),
+	)
+}
+
+pub(crate) fn create_entry_iterator(items: Vec<(Vec<u8>, Vec<u8>)>) -> StateIteratorHandle {
+	let iter = BatchIterator::new(items);
 	ITERATOR_REGISTRY.with(|r| r.borrow_mut().insert(iter))
 }
 

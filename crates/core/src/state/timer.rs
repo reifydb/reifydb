@@ -14,7 +14,7 @@ use crate::{
 		keyspace::{RootSibling, root_sibling_of},
 		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
-	state::batch::StateBatch,
+	state::{batch::StateBatch, operator_queue::OperatorQueueAccess},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,7 +66,7 @@ pub fn sweep_order(groups: &[GroupId]) -> Vec<GroupId> {
 	ordered
 }
 
-pub trait StateStore {
+pub trait StateStore: OperatorQueueAccess {
 	fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError>;
 
 	fn state_classify(&mut self, _key: &GroupStateKey, _exists: bool) {}

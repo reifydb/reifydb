@@ -26,13 +26,15 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+		operator::state::{
+			GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+		},
 		row::partitioned::PartitionedRowKey,
 	},
 };
 use reifydb_flow::txn::{FlowBatch, FlowGet};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{queue::map::Queue, store::OperatorStore};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -44,6 +46,7 @@ pub mod deferred;
 pub mod dictionary;
 pub mod forget_pass;
 pub mod join_forget;
+pub mod operator_queue;
 pub mod output_watermark;
 pub mod read;
 pub mod row_number;
@@ -57,7 +60,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
 	timer::{Timer, TimerDue},
-	transaction::{read::flow_merge_pending_iterator, substrate::FlowSubstrate},
+	transaction::{operator_queue::TxnOperatorQueues, read::flow_merge_pending_iterator, substrate::FlowSubstrate},
 };
 
 pub struct DeferredParams {
@@ -214,6 +217,12 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 	fn pending_mut(&mut self) -> &mut Pending;
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue>;
+
+	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues;
+
+	fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+		self.operator_store().operator_queue_snapshot(operator, queue)
+	}
 
 	fn read_totals_mut(&mut self) -> Option<&mut HashMap<OperatorId, ReadTotals>> {
 		None

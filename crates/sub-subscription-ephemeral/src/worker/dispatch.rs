@@ -159,11 +159,15 @@ impl EphemeralSubscriptionWorkerActor {
 			flow_engine.clock().clone(),
 			flow_engine.substrate().clone(),
 		);
+		txn.operator_queues = flow_state.operator_queues.clone();
 
 		let flow_change =
 			Change::from_flow(operator_id, change.version, change.diffs.clone(), change.changed_at);
 		match flow_engine.process(&mut txn, vec![flow_change], flow_id) {
-			Ok(()) => txn.merge_state(),
+			Ok(()) => {
+				txn.merge_state();
+				flow_state.operator_queues = txn.take_operator_queues();
+			}
 			Err(e) => {
 				warn!(flow_id = flow_id.0, error = %e, "subscription flow change processing failed; change dropped");
 			}

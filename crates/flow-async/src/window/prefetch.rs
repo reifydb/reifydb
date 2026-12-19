@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+	collections::{BTreeMap, HashMap},
+	ops::Bound,
+};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	actors::pending::PendingWrite,
-	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		timer::{GroupSweep, StateStore},
 	},
 };
@@ -80,6 +86,43 @@ impl<'a> Prefetched<'a> {
 			self.store.state_remove(&removes)?;
 		}
 		Ok(())
+	}
+}
+
+impl OperatorQueueAccess for Prefetched<'_> {
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		self.store.operator_queue_push(queue, rows)
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.store.operator_queue_pop(queue, from, through, limit)
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		self.store.operator_queue_first(queue, from)
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.store.operator_queue_peek(queue, from, limit)
+	}
+
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.store.operator_queue_remove(queue, keys)
 	}
 }
 

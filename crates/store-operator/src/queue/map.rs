@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Bound;
+
 use imbl::{HashMap, OrdMap};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
@@ -62,6 +64,11 @@ impl Queue {
 		if tails.is_empty() {
 			self.leads.remove(lead);
 		}
+		self.forget(key, &row);
+		Some(row)
+	}
+
+	fn forget(&mut self, key: &[u8], row: &EncodedPodRow) {
 		self.entries -= 1;
 		self.bytes -= key.len() + row.len();
 		if let Some(unique) = self.unique.as_mut() {
@@ -71,12 +78,65 @@ impl Queue {
 				unique.remove(&id);
 			}
 		}
-		Some(row)
 	}
 
 	pub fn get(&self, key: &[u8]) -> Option<&EncodedPodRow> {
 		let (lead, tail) = key.split_at((self.lead_len)(key));
 		self.leads.get(lead)?.get(tail)
+	}
+
+	pub fn pop_through(
+		&mut self,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Vec<(EncodedKey, EncodedPodRow)> {
+		let mut popped = Vec::new();
+		if past(from, through) {
+			return popped;
+		}
+		while popped.len() < limit {
+			let Some((lead, tails)) = self
+				.leads
+				.range::<_, [u8]>((from, Bound::Included(through)))
+				.next()
+				.map(|(lead, tails)| (lead.clone(), tails.clone()))
+			else {
+				break;
+			};
+			let room = limit - popped.len();
+			let taken: Vec<(EncodedKey, EncodedPodRow)> = if tails.len() <= room {
+				self.leads.remove(lead.as_slice());
+				tails.into_iter().collect()
+			} else {
+				let taken: Vec<(EncodedKey, EncodedPodRow)> = tails
+					.iter()
+					.take(room)
+					.map(|(tail, row)| (tail.clone(), row.clone()))
+					.collect();
+				let rest = self.leads.get_mut(lead.as_slice()).expect("the lead was just read");
+				for (tail, _) in &taken {
+					rest.remove(tail.as_slice());
+				}
+				taken
+			};
+			for (tail, row) in taken {
+				let key = joined(&lead, &tail);
+				self.forget(key.as_slice(), &row);
+				popped.push((key, row));
+			}
+		}
+		popped
+	}
+
+	pub fn peek(&self, from: Bound<&[u8]>, limit: usize) -> Vec<(EncodedKey, EncodedPodRow)> {
+		self.leads
+			.range::<_, [u8]>((from, Bound::Unbounded))
+			.flat_map(|(lead, tails)| {
+				tails.iter().map(move |(tail, row)| (joined(lead, tail), row.clone()))
+			})
+			.take(limit)
+			.collect()
 	}
 
 	pub fn first(&self) -> Option<(&EncodedKey, &Tails)> {
@@ -102,6 +162,21 @@ impl Queue {
 	pub fn is_empty(&self) -> bool {
 		self.entries == 0
 	}
+}
+
+fn past(from: Bound<&[u8]>, through: &[u8]) -> bool {
+	match from {
+		Bound::Included(start) => start > through,
+		Bound::Excluded(start) => start >= through,
+		Bound::Unbounded => false,
+	}
+}
+
+fn joined(lead: &EncodedKey, tail: &EncodedKey) -> EncodedKey {
+	let mut key = Vec::with_capacity(lead.len() + tail.len());
+	key.extend_from_slice(lead.as_slice());
+	key.extend_from_slice(tail.as_slice());
+	EncodedKey::new(key)
 }
 
 fn is_wheel(spec: &QueueSpec) -> bool {

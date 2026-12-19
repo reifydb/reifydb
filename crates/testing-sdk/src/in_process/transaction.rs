@@ -27,7 +27,10 @@ use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
 	timer::{Timer, TimerDue},
-	transaction::{FlowTransaction, dictionary::DictionaryExtension, pending_get, substrate::FlowSubstrate},
+	transaction::{
+		FlowTransaction, dictionary::DictionaryExtension, operator_queue::TxnOperatorQueues, pending_get,
+		substrate::FlowSubstrate,
+	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, transaction::TransactionContext};
 use reifydb_store_operator::store::OperatorStore;
@@ -53,6 +56,7 @@ pub struct TestFlowTransaction {
 	substrate: FlowSubstrate,
 	pending: Pending,
 	armed: Vec<TimerDue>,
+	operator_queues: TxnOperatorQueues,
 	batch_time: Option<DateTime>,
 	flow_watermark: Option<DateTime>,
 	source_watermarks: HashMap<OperatorId, i64>,
@@ -80,6 +84,7 @@ impl TestFlowTransaction {
 			),
 			pending: Pending::new(),
 			armed: Vec::new(),
+			operator_queues: TxnOperatorQueues::default(),
 			batch_time: None,
 			flow_watermark: None,
 			source_watermarks: HashMap::new(),
@@ -127,6 +132,10 @@ impl FlowTransaction for TestFlowTransaction {
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
 		&mut self.armed
+	}
+
+	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {
+		&mut self.operator_queues
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

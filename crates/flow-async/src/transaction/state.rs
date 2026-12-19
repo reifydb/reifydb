@@ -47,6 +47,34 @@ const PENDING_LAST_PAGE: usize = 64;
 const SCAN_PAGE: WalkStep = WalkStep::of(1024);
 const UNDECODABLE_STATE_KEY: &str = "a scoped operator-state key must decode";
 
+fn deny_operator_queue_keys<'a>(keys: impl IntoIterator<Item = &'a GroupStateKey>) {
+	for key in keys {
+		if let Some(keyspace) = key.keyspace().filter(|keyspace| keyspace.is_queue()) {
+			panic!(
+				"state call on queue keyspace {}; operator queues are reached only through the operator queue calls",
+				keyspace.name()
+			);
+		}
+	}
+}
+
+fn deny_operator_queue_range(range: &GroupStateRange) {
+	match range {
+		GroupStateRange::Keyspace {
+			keyspace,
+			..
+		} if keyspace.is_queue() => panic!(
+			"state range over queue keyspace {}; operator queues are reached only through the operator queue calls",
+			keyspace.name()
+		),
+		GroupStateRange::Group(group) | GroupStateRange::GroupIdentity(group) if group.is_root() => panic!(
+			"state range {range:?} spans every queue keyspace of the root group; operator queues are reached only \
+			 through the operator queue calls"
+		),
+		_ => {}
+	}
+}
+
 pub(crate) fn encode_payload<T: OperatorState>(value: &T) -> Result<EncodedPodRow, ValueError> {
 	Ok(value.encode_state()?)
 }
@@ -125,6 +153,7 @@ pub trait StateExtension: FlowTransaction {
 		id: OperatorId,
 		keys: &[GroupStateKey],
 	) -> Result<Vec<Option<EncodedPodRow>>, ValueError> {
+		deny_operator_queue_keys(keys);
 		let mut answers: Vec<Option<EncodedPodRow>> = Vec::with_capacity(keys.len());
 		let mut missed: Vec<usize> = Vec::new();
 		for (slot, key) in keys.iter().enumerate() {
@@ -162,6 +191,7 @@ pub trait StateExtension: FlowTransaction {
 		key_count = keys.len()
 	))]
 	fn state_batch(&mut self, id: OperatorId, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
+		deny_operator_queue_keys(&keys);
 		let batch = StateBatch::read(keys, |keys| self.state_get(id, keys))?;
 		for slot in 0..batch.len() {
 			self.state_classify(id, batch.key(slot), batch.value(slot).is_some());
@@ -174,6 +204,7 @@ pub trait StateExtension: FlowTransaction {
 		write_count = field::Empty
 	))]
 	fn state_write_batch(&mut self, id: OperatorId, batch: StateBatch) -> Result<(), ValueError> {
+		deny_operator_queue_keys((0..batch.len()).map(|slot| batch.key(slot)));
 		let writes: Vec<_> =
 			batch.into_writes().into_iter().map(|(key, write)| (scoped_key(id, &key), write)).collect();
 		Span::current().record("write_count", writes.len());
@@ -186,6 +217,7 @@ pub trait StateExtension: FlowTransaction {
 		key_count = rows.len()
 	))]
 	fn state_set(&mut self, id: OperatorId, rows: Vec<(GroupStateKey, EncodedPodRow)>) -> Result<(), ValueError> {
+		deny_operator_queue_keys(rows.iter().map(|(key, _)| key));
 		for (key, _) in &rows {
 			check_batch_key(key)?;
 		}
@@ -202,6 +234,7 @@ pub trait StateExtension: FlowTransaction {
 		key_count = keys.len()
 	))]
 	fn state_remove(&mut self, id: OperatorId, keys: &[GroupStateKey]) -> Result<(), ValueError> {
+		deny_operator_queue_keys(keys);
 		check_batch_keys(keys)?;
 		let writes = keys
 			.iter()
@@ -229,6 +262,7 @@ pub trait StateExtension: FlowTransaction {
 		id: OperatorId,
 		query: StateRange,
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
+		deny_operator_queue_range(&query.range);
 		let read = StoredRowsRead::sample();
 		let memory = MemoryRowsRead::sample();
 		let dead = DeadEntries::sample();
@@ -273,6 +307,7 @@ pub trait StateExtension: FlowTransaction {
 		range: GroupStateRange,
 		site: &'static str,
 	) -> Result<Option<MultiVersionRow<TaggedKey>>, ValueError> {
+		deny_operator_queue_range(&range);
 		let read = StoredRowsRead::sample();
 		let memory = MemoryRowsRead::sample();
 		let dead = DeadEntries::sample();
@@ -385,6 +420,7 @@ pub trait StateExtension: FlowTransaction {
 		id: OperatorId,
 		range: GroupStateRange,
 	) -> Result<Option<MultiVersionRow<TaggedKey>>, ValueError> {
+		deny_operator_queue_range(&range);
 		let prefix = node_prefix(id);
 		let operator_range = range.for_operator(id);
 		let prefixed_range = operator_range.encode();

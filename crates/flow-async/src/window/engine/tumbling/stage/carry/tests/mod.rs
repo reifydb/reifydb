@@ -3,7 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
-	ops::Range,
+	ops::{Bound, Range},
 	slice::from_ref,
 };
 
@@ -24,6 +24,7 @@ use reifydb_core::{
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
 		timer::{GroupSweep, StateStore, TimerKind, TimerStore},
 	},
@@ -355,6 +356,43 @@ impl IdentityForgetPass for Counted {
 
 	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
 		self.inner.forget_at_flush(groups)
+	}
+}
+
+impl OperatorQueueAccess for Counted {
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		self.inner.operator_queue_push(queue, rows)
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_pop(queue, from, through, limit)
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_first(queue, from)
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_peek(queue, from, limit)
+	}
+
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.inner.operator_queue_remove(queue, keys)
 	}
 }
 

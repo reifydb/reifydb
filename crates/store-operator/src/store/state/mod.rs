@@ -29,6 +29,7 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
+	queue::map::Queue,
 	store::{OperatorStore, StandardOperatorStore},
 	types::{BufferedRange, OperatorBatch, OperatorWrite, Scan},
 };
@@ -66,6 +67,12 @@ impl OperatorStore {
 	pub fn invalidate_group(&self, operator: OperatorId, group: GroupId) -> Result<(), StoreOperatorError> {
 		match self {
 			OperatorStore::Standard(store) => store.invalidate_group(operator, group),
+		}
+	}
+
+	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+		match self {
+			OperatorStore::Standard(store) => store.operator_queue_snapshot(operator, queue),
 		}
 	}
 

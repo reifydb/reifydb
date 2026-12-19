@@ -35,6 +35,7 @@ use tracing::{Span, field::Empty, instrument, warn};
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Enumerate, Fetch, Measure, Persistent},
+	queue::map::Queue,
 	range::RangeSink,
 	store::{
 		StandardOperatorStore,
@@ -52,6 +53,10 @@ use crate::{
 };
 
 impl StandardOperatorStore {
+	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> Queue {
+		self.resident.queues().snapshot(operator, queue)
+	}
+
 	#[instrument(name = "store::operator::state_exists", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
 	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
 		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());

@@ -10,6 +10,7 @@ use reifydb_core::{
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore, sweep_order},
 	},
 };
@@ -82,6 +83,43 @@ impl<C: GuestContext> IdentityForgetPass for GuestAsHost<'_, C> {
 
 	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
 		Ok(self.0.forget_groups_at_flush(groups)?)
+	}
+}
+
+impl<C: GuestContext> OperatorQueueAccess for GuestAsHost<'_, C> {
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		Ok(self.0.operator_queue_push(queue, rows)?)
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		Ok(self.0.operator_queue_pop(queue, from, through, limit)?)
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		Ok(self.0.operator_queue_first(queue, from)?)
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		Ok(self.0.operator_queue_peek(queue, from, limit)?)
+	}
+
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		Ok(self.0.operator_queue_remove(queue, keys)?)
 	}
 }
 

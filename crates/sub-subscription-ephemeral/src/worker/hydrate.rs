@@ -151,9 +151,11 @@ impl EphemeralSubscriptionWorkerActor {
 			flow_engine.clock().clone(),
 			flow_engine.substrate().clone(),
 		);
+		txn.operator_queues = mem::take(&mut flow_state.operator_queues);
 		flow_engine.process(&mut txn, vec![change], flow_id)?;
 		txn.merge_state();
 		flow_state.keyed_state = txn.take_state();
+		flow_state.operator_queues = txn.take_operator_queues();
 		Ok(())
 	}
 

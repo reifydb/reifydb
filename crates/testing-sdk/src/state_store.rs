@@ -7,10 +7,12 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{
-		GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask, range::inner_range,
+		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+		range::inner_range,
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
 		timer::{GroupSweep, StateStore, TimerKind, TimerStore},
 	},
@@ -57,6 +59,47 @@ impl TimerStore for MemoryStateStore {
 
 	fn flow_watermark(&mut self) -> Result<Option<DateTime>, ValueError> {
 		Ok(None)
+	}
+}
+
+impl OperatorQueueAccess for MemoryStateStore {
+	fn operator_queue_push(
+		&mut self,
+		_queue: KeyspaceId,
+		_rows: Vec<OperatorQueueEntry>,
+	) -> Result<(), ValueError> {
+		unreachable!("the memory state store holds no operator queue")
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_through: &[u8],
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		unreachable!("the memory state store holds no operator queue")
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		unreachable!("the memory state store holds no operator queue")
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		unreachable!("the memory state store holds no operator queue")
+	}
+
+	fn operator_queue_remove(&mut self, _queue: KeyspaceId, _keys: &[EncodedKey]) -> Result<(), ValueError> {
+		unreachable!("the memory state store holds no operator queue")
 	}
 }
 

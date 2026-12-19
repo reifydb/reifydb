@@ -20,7 +20,7 @@ use reifydb_engine::{
 	engine::StandardEngine,
 	ephemeral_subscription::{EphemeralSubscriptionContext, HydrateError, HydrateOutcome},
 };
-use reifydb_flow_async::engine::FlowEngineInner;
+use reifydb_flow_async::{engine::FlowEngineInner, transaction::operator_queue::TxnOperatorQueues};
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -88,6 +88,7 @@ pub enum EphemeralSubscriptionWorkerMessage {
 
 struct EphemeralSubscriptionFlowState {
 	keyed_state: HashMap<EncodedKey, EncodedBytes>,
+	operator_queues: TxnOperatorQueues,
 	gate: CommitVersion,
 	identity: IdentityId,
 	held: Option<Vec<Change>>,
@@ -103,6 +104,7 @@ impl EphemeralSubscriptionFlowState {
 	) -> Self {
 		Self {
 			keyed_state: HashMap::new(),
+			operator_queues: TxnOperatorQueues::default(),
 			gate,
 			identity,
 			held: hydration_enabled.then(Vec::new),

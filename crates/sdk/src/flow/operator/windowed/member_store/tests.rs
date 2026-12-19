@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice::from_ref};
+use std::{collections::HashMap, ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
-	key::operator::{keyspace::suffix_width_of, state::KeyspaceId},
-	state::timer::split_member_timer_key,
+	key::operator::{
+		keyspace::{
+			queue::{QUEUES, queue_slot},
+			suffix_width_of,
+		},
+		state::KeyspaceId,
+	},
+	state::{
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
+		timer::split_member_timer_key,
+	},
 };
 use reifydb_flow_async::{
 	operator::host::TxnHostContext,
 	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
-	transaction::{FlowTransaction, state::StateExtension},
+	transaction::{FlowTransaction, operator_queue::TxnOperatorQueue, state::StateExtension},
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
@@ -244,4 +253,52 @@ fn an_in_process_node_names_its_forgotten_groups_under_the_node_id_after_a_membe
 	});
 
 	assert_eq!(txn.pending().forgets().last(), Some(&(NODE, doomed)));
+}
+
+fn seal_entry(byte: u8) -> OperatorQueueEntry {
+	let width = QUEUES[queue_slot(KeyspaceId::QUEUE_TUMBLING_SEAL).expect("the seal queue is a queue")]
+		.width
+		.expect("the seal queue has a fixed key width");
+	(EncodedKey::new(vec![byte; width]), EncodedPodRow::new(&[byte]))
+}
+
+fn seal_head(txn: &mut TestFlowTransaction, operator: OperatorId) -> Option<OperatorQueueEntry> {
+	TxnOperatorQueue {
+		txn,
+		operator,
+	}
+	.operator_queue_first(KeyspaceId::QUEUE_TUMBLING_SEAL, Bound::Unbounded)
+	.unwrap()
+}
+
+#[test]
+fn an_in_process_member_pushes_its_queue_entries_under_its_own_state_id() {
+	// Fails when the push leaves the guest on the node id, so the member's seal entry fires for the wrong window.
+	let mut txn = transaction();
+	on_members(&mut txn, |ctx| {
+		MemberStore::new(ctx, STATE_A, 0)
+			.operator_queue_push(KeyspaceId::QUEUE_TUMBLING_SEAL, vec![seal_entry(4)])
+	})
+	.unwrap();
+	assert_eq!(seal_head(&mut txn, STATE_A), Some(seal_entry(4)));
+	assert_eq!(seal_head(&mut txn, NODE), None);
+	assert_eq!(seal_head(&mut txn, STATE_B), None);
+}
+
+#[test]
+fn an_in_process_guest_pops_what_it_pushed_through_the_host_copy() {
+	// Fails when the guest path reads the shared store instead of the txn copy, so its own pushes are invisible.
+	let mut txn = transaction();
+	let (popped, left) = on_members(&mut txn, |ctx| {
+		let mut guest = GuestAsHost(ctx);
+		guest.operator_queue_push(KeyspaceId::QUEUE_TUMBLING_SEAL, vec![seal_entry(7), seal_entry(2)]).unwrap();
+		let popped = guest
+			.operator_queue_pop(KeyspaceId::QUEUE_TUMBLING_SEAL, Bound::Unbounded, &[0xFF; 8], 10)
+			.unwrap();
+		let left = guest.operator_queue_peek(KeyspaceId::QUEUE_TUMBLING_SEAL, Bound::Unbounded, 10).unwrap();
+		(popped, left)
+	});
+	assert_eq!(popped, vec![seal_entry(2), seal_entry(7)]);
+	assert!(left.is_empty(), "a popped entry must leave the copy");
+	assert_eq!(seal_head(&mut txn, NODE), None);
 }

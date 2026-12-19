@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{marker::PhantomData, mem};
+use std::{marker::PhantomData, mem, ops::Bound};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -12,8 +12,11 @@ use reifydb_core::{
 	common::OperatorClass,
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, change::Diff},
-	key::operator::state::group::GroupId,
-	state::timer::{TimerKind, TimerMove},
+	key::operator::state::{KeyspaceId, group::GroupId},
+	state::{
+		operator_queue::OperatorQueueEntry,
+		timer::{TimerKind, TimerMove},
+	},
 };
 use reifydb_flow_async::operator::{
 	EmittedDiffs, TargetedDiffs, host::HostContext, state::forget_pass_outcome::ForgetPassOutcome,
@@ -409,6 +412,61 @@ impl<C> GuestContext<C> for InProcessContext<'_> {
 		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
 		// that borrow live for 'a and &mut self makes the deref unique.
 		unsafe { (*self.host).forget_at_flush(groups) }.map_err(to_sdk_err)
+	}
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).operator_queue_push(queue, rows) }.map_err(to_sdk_err)
+	}
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).operator_queue_pop(queue, from, through, limit) }.map_err(to_sdk_err)
+	}
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).operator_queue_first(queue, from) }.map_err(to_sdk_err)
+	}
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).operator_queue_peek(queue, from, limit) }.map_err(to_sdk_err)
+	}
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), SdkError>
+	where
+		C: WindowClass,
+	{
+		// SAFETY: host is the &'a mut dyn HostContext this context was built from; PhantomData keeps
+		// that borrow live for 'a and &mut self makes the deref unique.
+		unsafe { (*self.host).operator_queue_remove(queue, keys) }.map_err(to_sdk_err)
 	}
 }
 

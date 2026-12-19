@@ -51,6 +51,7 @@ use crate::{
 			deferred_storage_get, deferred_storage_range,
 		},
 		dictionary::DictionaryExtension,
+		operator_queue::TxnOperatorQueues,
 		pending_get,
 		read::{ReadFrom, flow_merge_pending_iterator, range_read_from},
 		substrate::FlowSubstrate,
@@ -112,6 +113,10 @@ impl FlowTransaction for DeferredTransaction {
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
 		&mut self.armed
+	}
+
+	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {
+		&mut self.operator_queues
 	}
 
 	fn read_totals_mut(&mut self) -> Option<&mut HashMap<OperatorId, ReadTotals>> {

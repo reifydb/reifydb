@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{borrow::Cow, collections::BTreeSet};
+use std::{borrow::Cow, collections::BTreeSet, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
@@ -9,10 +9,13 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+		operator::state::{
+			GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+		},
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
@@ -31,6 +34,7 @@ use crate::{
 	transaction::{
 		FlowTransaction,
 		forget_pass::ForgetPassExtension,
+		operator_queue::OperatorQueueExtension,
 		row_number::RowNumberExtension,
 		state::{StateExtension, StateRange},
 	},
@@ -67,6 +71,45 @@ impl<T: FlowTransaction> TimerStore for TxnHostContext<'_, T> {
 
 	fn rearm_timers(&mut self, kind: TimerKind, moves: &[TimerMove]) -> Result<(), ValueError> {
 		self.txn.rearm_timers(self.timer_operator()?, kind, moves)
+	}
+}
+
+impl<T: FlowTransaction> OperatorQueueAccess for TxnHostContext<'_, T> {
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		self.txn.operator_queue_push(self.target, queue, rows);
+		Ok(())
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		Ok(self.txn.operator_queue_pop(self.target, queue, from, through, limit))
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		Ok(self.txn.operator_queue_first(self.target, queue, from))
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		Ok(self.txn.operator_queue_peek(self.target, queue, from, limit))
+	}
+
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.txn.operator_queue_remove(self.target, queue, keys);
+		Ok(())
 	}
 }
 

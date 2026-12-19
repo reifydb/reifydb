@@ -192,4 +192,54 @@ pub struct StateCallbacks {
 		removed_out: *mut usize,
 		more_out: *mut u8,
 	) -> i32,
+
+	pub operator_queue_push: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		queue: u8,
+		rows: *const ExternCStateEntry,
+		rows_len: usize,
+	) -> i32,
+
+	pub operator_queue_pop: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		queue: u8,
+		from: *const u8,
+		from_len: usize,
+		from_bound_type: u8,
+		through: *const u8,
+		through_len: usize,
+		limit: usize,
+		iterator_out: *mut *mut ExternCStateIterator,
+	) -> i32,
+
+	pub operator_queue_first: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		queue: u8,
+		from: *const u8,
+		from_len: usize,
+		from_bound_type: u8,
+		iterator_out: *mut *mut ExternCStateIterator,
+	) -> i32,
+
+	pub operator_queue_peek: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		queue: u8,
+		from: *const u8,
+		from_len: usize,
+		from_bound_type: u8,
+		limit: usize,
+		iterator_out: *mut *mut ExternCStateIterator,
+	) -> i32,
+
+	pub operator_queue_remove: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		queue: u8,
+		keys: *const ExternCKeyRef,
+		keys_len: usize,
+	) -> i32,
 }

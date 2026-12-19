@@ -6,10 +6,12 @@ use std::{collections::HashMap, ops::Bound};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	key::operator::state::{
-		GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask, range::unmanaged_key,
+		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+		range::unmanaged_key,
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
 		timer::{GroupSweep, TimerKind, TimerStore},
 	},
@@ -81,6 +83,47 @@ impl TimerStore for MockStore {
 
 	fn flow_watermark(&mut self) -> Result<Option<DateTime>, ValueError> {
 		Ok(None)
+	}
+}
+
+impl OperatorQueueAccess for MockStore {
+	fn operator_queue_push(
+		&mut self,
+		_queue: KeyspaceId,
+		_rows: Vec<OperatorQueueEntry>,
+	) -> Result<(), ValueError> {
+		unreachable!("the mock store holds no queue")
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_through: &[u8],
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		unreachable!("the mock store holds no queue")
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		unreachable!("the mock store holds no queue")
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		_queue: KeyspaceId,
+		_from: Bound<&[u8]>,
+		_limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		unreachable!("the mock store holds no queue")
+	}
+
+	fn operator_queue_remove(&mut self, _queue: KeyspaceId, _keys: &[EncodedKey]) -> Result<(), ValueError> {
+		unreachable!("the mock store holds no queue")
 	}
 }
 

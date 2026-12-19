@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -14,10 +14,11 @@ use reifydb_core::{
 	},
 	key::operator::{
 		keyspace::join::JoinRowMappingKey,
-		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::{
 		batch::StateBatch,
+		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
@@ -83,6 +84,43 @@ impl<T: FlowTransaction> TimerStore for CountingHost<'_, T> {
 	fn flow_watermark(&mut self) -> Result<Option<DateTime>, ValueError> {
 		self.record("flow_watermark", 1);
 		self.inner.flow_watermark()
+	}
+}
+
+impl<T: FlowTransaction> OperatorQueueAccess for CountingHost<'_, T> {
+	fn operator_queue_push(&mut self, queue: KeyspaceId, rows: Vec<OperatorQueueEntry>) -> Result<(), ValueError> {
+		self.inner.operator_queue_push(queue, rows)
+	}
+
+	fn operator_queue_pop(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		through: &[u8],
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_pop(queue, from, through, limit)
+	}
+
+	fn operator_queue_first(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+	) -> Result<Option<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_first(queue, from)
+	}
+
+	fn operator_queue_peek(
+		&mut self,
+		queue: KeyspaceId,
+		from: Bound<&[u8]>,
+		limit: usize,
+	) -> Result<Vec<OperatorQueueEntry>, ValueError> {
+		self.inner.operator_queue_peek(queue, from, limit)
+	}
+
+	fn operator_queue_remove(&mut self, queue: KeyspaceId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.inner.operator_queue_remove(queue, keys)
 	}
 }
 

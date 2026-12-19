@@ -94,6 +94,7 @@ use crate::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
 		join_forget::{join_due_range, join_forget_key},
+		operator_queue::TxnOperatorQueues,
 		pending_get,
 		row_number::RowNumberExtension,
 		state::{StateExtension, StateRange},
@@ -405,6 +406,10 @@ impl FlowTransaction for CountingTxn {
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
 		self.inner.armed_mut()
+	}
+
+	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {
+		self.inner.operator_queues_mut()
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

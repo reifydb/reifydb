@@ -38,6 +38,7 @@ use super::{
 };
 use crate::procedure::callbacks::extern_c::memory::{host_alloc, host_free};
 
+pub(crate) mod operator_queue;
 pub(crate) mod range;
 pub(crate) mod row_number;
 pub(crate) mod timer;

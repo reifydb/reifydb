@@ -19,9 +19,12 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{
-			GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
-			mask::KeyspaceMask, range::node_prefix,
+		operator::{
+			keyspace::queue::{QUEUES, queue_slot},
+			state::{
+				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
+				group_key::GroupStateRange, mask::KeyspaceMask, range::node_prefix,
+			},
 		},
 	},
 };
@@ -35,6 +38,7 @@ use reifydb_flow_async::{
 	transaction::{
 		FlowTransaction,
 		dictionary::DictionaryExtension,
+		operator_queue::TxnOperatorQueues,
 		pending_get,
 		read::{ReadFrom, range_read_from, read_from},
 		scope::scoped_key,
@@ -42,6 +46,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
+use reifydb_store_operator::queue::map::Queue;
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -59,6 +64,7 @@ pub struct EphemeralTransaction {
 	pub query: MultiReadTransaction,
 	pub catalog: Catalog,
 	pub armed: Vec<TimerDue>,
+	pub operator_queues: TxnOperatorQueues,
 	pub clock: Clock,
 	pub batch_time: Option<DateTime>,
 	pub flow_watermark: Option<DateTime>,
@@ -88,6 +94,7 @@ impl EphemeralTransaction {
 			query,
 			catalog,
 			armed: Vec::new(),
+			operator_queues: TxnOperatorQueues::default(),
 			clock,
 			batch_time: None,
 			flow_watermark: None,
@@ -101,6 +108,9 @@ impl EphemeralTransaction {
 	pub fn merge_state(&mut self) {
 		let own = mem::take(&mut self.pending);
 		for (key, write) in own.iter_sorted() {
+			if is_operator_queue_key(key) {
+				continue;
+			}
 			if matches!(read_from(key), ReadFrom::OperatorState | ReadFrom::StateQuery) {
 				match write {
 					PendingWrite::Set(row) => {
@@ -114,6 +124,10 @@ impl EphemeralTransaction {
 				}
 			}
 		}
+	}
+
+	pub fn take_operator_queues(&mut self) -> TxnOperatorQueues {
+		mem::take(&mut self.operator_queues)
 	}
 
 	pub fn take_state(&mut self) -> HashMap<EncodedKey, EncodedBytes> {
@@ -299,6 +313,14 @@ impl Intern for EphemeralTransaction {
 	}
 }
 
+fn is_operator_queue_key(key: &EncodedKey) -> bool {
+	OperatorStateKey::decode_operator(key)
+		.and_then(|(_, inner)| {
+			OperatorStateKey::decode_inner(inner.as_slice()).map(|(_, keyspace, _)| keyspace)
+		})
+		.is_some_and(|keyspace| keyspace.is_queue())
+}
+
 impl FlowTransaction for EphemeralTransaction {
 	fn version(&self) -> CommitVersion {
 		self.version
@@ -334,6 +356,15 @@ impl FlowTransaction for EphemeralTransaction {
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
 		&mut self.armed
+	}
+
+	fn operator_queues_mut(&mut self) -> &mut TxnOperatorQueues {
+		&mut self.operator_queues
+	}
+
+	fn operator_queue_snapshot(&self, _operator: OperatorId, queue: KeyspaceId) -> Queue {
+		let slot = queue_slot(queue).unwrap_or_else(|| panic!("keyspace {} is not a queue", queue.name()));
+		Queue::new(&QUEUES[slot])
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

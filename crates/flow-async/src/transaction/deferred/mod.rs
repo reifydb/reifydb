@@ -36,6 +36,7 @@ use crate::{
 	timer::TimerDue,
 	transaction::{
 		DeferredParams, LookupContext,
+		operator_queue::TxnOperatorQueues,
 		read::{OperatorStateRangeIter, ReadFrom, range_read_from, read_from},
 		scope::{OperatorScope, operator_state_coordinates},
 		substrate::FlowSubstrate,
@@ -61,6 +62,7 @@ pub struct DeferredTransaction {
 	pub emitted: bool,
 	pub captured: Option<Vec<(ViewId, Diff)>>,
 	pub armed: Vec<TimerDue>,
+	pub operator_queues: TxnOperatorQueues,
 	pub read_totals: HashMap<OperatorId, ReadTotals>,
 	pub clock: Clock,
 
@@ -100,6 +102,7 @@ impl DeferredTransaction {
 			emitted: false,
 			captured: None,
 			armed: Vec::new(),
+			operator_queues: TxnOperatorQueues::default(),
 			read_totals: HashMap::new(),
 			clock: params.clock,
 			batch_time: None,
