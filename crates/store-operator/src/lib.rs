@@ -13,6 +13,7 @@ pub mod bound;
 pub mod config;
 pub mod error;
 pub mod persistent;
+pub mod queue;
 pub mod range;
 pub mod resident;
 pub mod store;

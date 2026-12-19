@@ -6,10 +6,11 @@
 // option. This file may not be copied, modified, or distributed
 // except according to those terms.
 
-#[cfg(feature="serde1")] use serde::{Serialize, Deserialize};
-use rand_core::impls::{next_u64_via_u32, fill_bytes_via_next};
+use rand_core::impls::{fill_bytes_via_next, next_u64_via_u32};
 use rand_core::le::read_u32_into;
-use rand_core::{SeedableRng, RngCore, Error};
+use rand_core::{RngCore, SeedableRng};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
 
 /// A xoshiro128+ random number generator.
 ///
@@ -21,7 +22,7 @@ use rand_core::{SeedableRng, RngCore, Error};
 /// reference source code](http://xoshiro.di.unimi.it/xoshiro128starstar.c) by
 /// David Blackman and Sebastiano Vigna.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature="serde1", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Xoshiro128Plus {
     s: [u32; 4],
 }
@@ -45,6 +46,15 @@ impl Xoshiro128Plus {
     pub fn jump(&mut self) {
         impl_jump!(u32, self, [0x8764000b, 0xf542d2d3, 0x6fa035c3, 0x77f2db5b]);
     }
+
+    /// Jump forward, equivalently to 2^96 calls to `next_u32()`.
+    ///
+    /// This can be used to generate 2^32 starting points, from each of which
+    /// `jump()` will generate 2^32 non-overlapping subsequences for parallel
+    /// distributed computations.
+    pub fn long_jump(&mut self) {
+        impl_jump!(u32, self, [0xb523952e, 0x0b6f099f, 0xccf5a0ef, 0x1c580662]);
+    }
 }
 
 impl SeedableRng for Xoshiro128Plus {
@@ -54,7 +64,7 @@ impl SeedableRng for Xoshiro128Plus {
     /// mapped to a different seed.
     #[inline]
     fn from_seed(seed: [u8; 16]) -> Xoshiro128Plus {
-        deal_with_zero_seed!(seed, Self);
+        deal_with_zero_seed!(seed, Self, 16);
         let mut state = [0; 4];
         read_u32_into(&seed, &mut state);
         Xoshiro128Plus { s: state }
@@ -83,12 +93,6 @@ impl RngCore for Xoshiro128Plus {
     fn fill_bytes(&mut self, dest: &mut [u8]) {
         fill_bytes_via_next(self, dest);
     }
-
-    #[inline]
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -97,16 +101,39 @@ mod tests {
 
     #[test]
     fn reference() {
-        let mut rng = Xoshiro128Plus::from_seed(
-            [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
+        let mut rng = Xoshiro128Plus::from_seed([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
         // These values were produced with the reference implementation:
         // http://xoshiro.di.unimi.it/xoshiro128plus.c
         let expected = [
-            5, 12295, 25178119, 27286542, 39879690, 1140358681, 3276312097,
-            4110231701, 399823256, 2144435200,
+            5, 12295, 25178119, 27286542, 39879690, 1140358681, 3276312097, 4110231701, 399823256,
+            2144435200,
         ];
         for &e in &expected {
             assert_eq!(rng.next_u32(), e);
         }
+    }
+
+    #[test]
+    fn test_jump() {
+        let mut rng = Xoshiro128Plus::from_seed([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
+        rng.jump();
+        // These values were produced by instrumenting the reference implementation:
+        // http://xoshiro.di.unimi.it/xoshiro128plus.c
+        assert_eq!(rng.s[0], 2843103750);
+        assert_eq!(rng.s[1], 2038079848);
+        assert_eq!(rng.s[2], 1533207345);
+        assert_eq!(rng.s[3], 44816753);
+    }
+
+    #[test]
+    fn test_long_jump() {
+        let mut rng = Xoshiro128Plus::from_seed([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0]);
+        rng.long_jump();
+        // These values were produced by instrumenting the reference implementation:
+        // http://xoshiro.di.unimi.it/xoshiro128plus.c
+        assert_eq!(rng.s[0], 1611968294);
+        assert_eq!(rng.s[1], 2125834322);
+        assert_eq!(rng.s[2], 966769569);
+        assert_eq!(rng.s[3], 3193880526);
     }
 }

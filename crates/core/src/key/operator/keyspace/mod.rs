@@ -6,6 +6,7 @@ pub mod due;
 pub mod extremum;
 pub mod join;
 pub mod lookup;
+pub mod queue;
 pub mod ringbuffer;
 pub mod root;
 pub mod row_ttl;

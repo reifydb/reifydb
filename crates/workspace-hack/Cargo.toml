@@ -43,6 +43,7 @@ parking_lot_core = { version = "0.9", default-features = false, features = ["nig
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
+rand_core = { version = "0.9", default-features = false, features = ["os_rng", "std"] }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
@@ -100,6 +101,7 @@ parking_lot_core = { version = "0.9", default-features = false, features = ["nig
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
+rand_core = { version = "0.9", default-features = false, features = ["os_rng", "std"] }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }

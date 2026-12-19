@@ -6,10 +6,11 @@
 // option. This file may not be copied, modified, or distributed
 // except according to those terms.
 
-#[cfg(feature="serde1")] use serde::{Serialize, Deserialize};
-use rand_core::le::read_u64_into;
 use rand_core::impls::fill_bytes_via_next;
+use rand_core::le::read_u64_into;
 use rand_core::{RngCore, SeedableRng};
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Serialize};
 
 /// A xoroshiro128** random number generator.
 ///
@@ -21,7 +22,7 @@ use rand_core::{RngCore, SeedableRng};
 /// David Blackman and Sebastiano Vigna.
 #[allow(missing_copy_implementations)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature="serde1", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Xoroshiro128StarStar {
     s0: u64,
     s1: u64,
@@ -74,12 +75,6 @@ impl RngCore for Xoroshiro128StarStar {
     fn fill_bytes(&mut self, dest: &mut [u8]) {
         fill_bytes_via_next(self, dest);
     }
-
-    #[inline]
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
 }
 
 impl SeedableRng for Xoroshiro128StarStar {
@@ -88,14 +83,11 @@ impl SeedableRng for Xoroshiro128StarStar {
     /// Create a new `Xoroshiro128StarStar`.  If `seed` is entirely 0, it will be
     /// mapped to a different seed.
     fn from_seed(seed: [u8; 16]) -> Xoroshiro128StarStar {
-        deal_with_zero_seed!(seed, Self);
+        deal_with_zero_seed!(seed, Self, 16);
         let mut s = [0; 2];
         read_u64_into(&seed, &mut s);
 
-        Xoroshiro128StarStar {
-            s0: s[0],
-            s1: s[1],
-        }
+        Xoroshiro128StarStar { s0: s[0], s1: s[1] }
     }
 
     /// Seed a `Xoroshiro128StarStar` from a `u64` using `SplitMix64`.
@@ -110,14 +102,21 @@ mod tests {
 
     #[test]
     fn reference() {
-        let mut rng = Xoroshiro128StarStar::from_seed(
-            [1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
+        let mut rng =
+            Xoroshiro128StarStar::from_seed([1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
         // These values were produced with the reference implementation:
         // http://xoshiro.di.unimi.it/xoshiro128starstar.c
         let expected = [
-            5760, 97769243520, 9706862127477703552, 9223447511460779954,
-            8358291023205304566, 15695619998649302768, 8517900938696309774,
-            16586480348202605369, 6959129367028440372, 16822147227405758281,
+            5760,
+            97769243520,
+            9706862127477703552,
+            9223447511460779954,
+            8358291023205304566,
+            15695619998649302768,
+            8517900938696309774,
+            16586480348202605369,
+            6959129367028440372,
+            16822147227405758281,
         ];
         for &e in &expected {
             assert_eq!(rng.next_u64(), e);

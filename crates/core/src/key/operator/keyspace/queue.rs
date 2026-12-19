@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::fmt::Debug;
+
+use crate::key::{
+	operator::{
+		keyspace::{
+			due::{
+				CustomManagedDue, CustomManagedDueKey, ForgetBatch, ForgetBatchKey, ForgetPassQueue,
+				ForgetPassQueueKey, RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix,
+			},
+			join::{JoinForgetDue, JoinForgetDueKey},
+			row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey},
+			timer::{TimerWheel, TimerWheelKey},
+		},
+		state::KeyspaceId,
+	},
+	typed::layout::KeyLayout,
+};
+
+pub const QUEUE_COUNT: usize = 9;
+
+pub const QUEUES: [QueueSpec; QUEUE_COUNT] = [
+	spec::<RollingAgeOut>(),
+	spec::<ForgetPassQueue>(),
+	spec::<TumblingSeal>(),
+	spec::<JoinForgetDue>(),
+	spec::<CustomManagedDue>(),
+	spec::<RowTtlEntry>(),
+	spec::<PartitionedRowTtlEntry>(),
+	spec::<ForgetBatch>(),
+	spec::<TimerWheel>(),
+];
+
+pub trait QueueKey: Copy + Debug + 'static {
+	const ID: KeyspaceId;
+	const NAME: &'static str;
+
+	type Key: KeyLayout;
+
+	fn lead_len(key: &[u8]) -> usize;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct QueueSpec {
+	pub id: KeyspaceId,
+	pub name: &'static str,
+	pub lead_len: fn(&[u8]) -> usize,
+}
+
+const fn spec<Q: QueueKey>() -> QueueSpec {
+	QueueSpec {
+		id: Q::ID,
+		name: Q::NAME,
+		lead_len: Q::lead_len,
+	}
+}
+
+pub fn queue_slot(id: KeyspaceId) -> Option<usize> {
+	QUEUES.iter().position(|spec| spec.id == id)
+}
+
+const fn first_column_width<K: KeyLayout>() -> usize {
+	K::COLUMNS[0].ty.width()
+}
+
+const fn last_column_width<K: KeyLayout>() -> usize {
+	K::COLUMNS[K::COLUMNS.len() - 1].ty.width()
+}
+
+impl QueueKey for RollingAgeOut {
+	const ID: KeyspaceId = KeyspaceId::ROLLING_AGE_OUT;
+	const NAME: &'static str = "ROLLING_AGE_OUT";
+
+	type Key = RollingAgeOutKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
+
+impl QueueKey for ForgetPassQueue {
+	const ID: KeyspaceId = KeyspaceId::FORGET_PASS_QUEUE;
+	const NAME: &'static str = "FORGET_PASS_QUEUE";
+
+	type Key = ForgetPassQueueKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		0
+	}
+}
+
+impl QueueKey for TumblingSeal {
+	const ID: KeyspaceId = KeyspaceId::TUMBLING_SEAL;
+	const NAME: &'static str = "TUMBLING_SEAL";
+
+	type Key = TumblingSealSuffix;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
+
+impl QueueKey for JoinForgetDue {
+	const ID: KeyspaceId = KeyspaceId::JOIN_FORGET_DUE;
+	const NAME: &'static str = "JOIN_FORGET_DUE";
+
+	type Key = JoinForgetDueKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
+
+impl QueueKey for CustomManagedDue {
+	const ID: KeyspaceId = KeyspaceId::CUSTOM_MANAGED_DUE;
+	const NAME: &'static str = "CUSTOM_MANAGED_DUE";
+
+	type Key = CustomManagedDueKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
+
+impl QueueKey for RowTtlEntry {
+	const ID: KeyspaceId = KeyspaceId::ROW_TTL_ENTRY;
+	const NAME: &'static str = "ROW_TTL_ENTRY";
+
+	type Key = RowTtlEntryKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
+
+impl QueueKey for PartitionedRowTtlEntry {
+	const ID: KeyspaceId = KeyspaceId::PARTITIONED_ROW_TTL_ENTRY;
+	const NAME: &'static str = "PARTITIONED_ROW_TTL_ENTRY";
+
+	type Key = PartitionedRowTtlEntryKey;
+
+	fn lead_len(key: &[u8]) -> usize {
+		key.len().checked_sub(const { last_column_width::<Self::Key>() }).unwrap_or_else(|| {
+			panic!("{} key of {} bytes is shorter than its row tail", Self::NAME, key.len())
+		})
+	}
+}
+
+impl QueueKey for ForgetBatch {
+	const ID: KeyspaceId = KeyspaceId::FORGET_BATCH;
+	const NAME: &'static str = "FORGET_BATCH";
+
+	type Key = ForgetBatchKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		0
+	}
+}
+
+impl QueueKey for TimerWheel {
+	const ID: KeyspaceId = KeyspaceId::TIMER_WHEEL;
+	const NAME: &'static str = "TIMER_WHEEL";
+
+	type Key = TimerWheelKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		const { first_column_width::<Self::Key>() }
+	}
+}
