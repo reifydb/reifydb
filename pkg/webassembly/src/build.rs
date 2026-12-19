@@ -38,6 +38,12 @@ use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::RqlCompilerVersion;
+use reifydb_rql_expression::{
+	DESCRIPTION as RQL_EXPRESSION_DESCRIPTION, NAME as RQL_EXPRESSION_NAME, VERSION as RQL_EXPRESSION_VERSION,
+};
+use reifydb_rql_syntax::{
+	DESCRIPTION as RQL_SYNTAX_DESCRIPTION, NAME as RQL_SYNTAX_NAME, VERSION as RQL_SYNTAX_VERSION,
+};
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
 	context::{RuntimeContext, spawner::Spawner},
@@ -222,16 +228,8 @@ impl WasmDB {
 			TransactionVersion.version(),
 			AuthVersion.version(),
 			RqlCompilerVersion.version(),
-			SystemVersion::module(
-				reifydb_rql_syntax::NAME,
-				reifydb_rql_syntax::VERSION,
-				reifydb_rql_syntax::DESCRIPTION,
-			),
-			SystemVersion::module(
-				reifydb_rql_expression::NAME,
-				reifydb_rql_expression::VERSION,
-				reifydb_rql_expression::DESCRIPTION,
-			),
+			SystemVersion::module(RQL_SYNTAX_NAME, RQL_SYNTAX_VERSION, RQL_SYNTAX_DESCRIPTION),
+			SystemVersion::module(RQL_EXPRESSION_NAME, RQL_EXPRESSION_VERSION, RQL_EXPRESSION_DESCRIPTION),
 			flow_subsystem.version(),
 			lifecycle_subsystem.version(),
 		];

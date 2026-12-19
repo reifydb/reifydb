@@ -4,7 +4,7 @@
 use std::{
 	cell::RefCell,
 	collections::HashMap,
-	fmt,
+	error, fmt,
 	fmt::{Display, Formatter},
 	marker::PhantomData,
 	sync::Arc,
@@ -15,6 +15,8 @@ use serde::{
 	de::{self, MapAccess, SeqAccess, Visitor},
 	ser::{self, SerializeStruct},
 };
+
+const FIELDS: &[&str] = &["sources", "value"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WithSources<T> {
@@ -67,7 +69,7 @@ fn key(source: &Arc<str>) -> usize {
 	Arc::as_ptr(source) as *const u8 as usize
 }
 
-pub(super) fn source_id(source: &Arc<str>) -> Option<u32> {
+pub(crate) fn source_id(source: &Arc<str>) -> Option<u32> {
 	TABLE.with(|cell| {
 		let mut guard = cell.borrow_mut();
 		let table = guard.as_mut()?;
@@ -86,7 +88,7 @@ pub(super) fn source_id(source: &Arc<str>) -> Option<u32> {
 	})
 }
 
-pub(super) fn source(id: u32) -> Result<Arc<str>, &'static str> {
+pub(crate) fn source(id: u32) -> Result<Arc<str>, &'static str> {
 	TABLE.with(|cell| match &*cell.borrow() {
 		Some(Table {
 			mode: Mode::Read,
@@ -130,8 +132,6 @@ impl<T: Serialize> Serialize for WithSources<T> {
 		state.end()
 	}
 }
-
-const FIELDS: &[&str] = &["sources", "value"];
 
 #[derive(Deserialize)]
 #[serde(field_identifier, rename_all = "lowercase")]
@@ -223,7 +223,7 @@ impl Display for CollectError {
 	}
 }
 
-impl std::error::Error for CollectError {}
+impl error::Error for CollectError {}
 
 impl ser::Error for CollectError {
 	fn custom<M: Display>(message: M) -> Self {

@@ -37,6 +37,7 @@ mod client_trait;
 mod connection;
 mod durable_consume;
 mod ephemeral_subscribe;
+mod reconnect;
 mod wire;
 
 pub(crate) enum ClientResponse {
@@ -88,7 +89,7 @@ impl WsClientOptions {
 	}
 }
 
-enum Flow {
+pub(crate) enum Flow {
 	Continue,
 	Closed,
 }

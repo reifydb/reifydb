@@ -202,7 +202,11 @@ impl Parser {
 					ttl = Some(self.consume_duration_or_forever()?);
 				}
 				_other => {
-					return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_DEDUPLICATE_KEYS));
+					return Err(unexpected_queue_option(
+						&self.tokens,
+						&key,
+						QUEUE_DEDUPLICATE_KEYS,
+					));
 				}
 			}
 

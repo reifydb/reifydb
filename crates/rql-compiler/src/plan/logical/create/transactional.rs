@@ -12,6 +12,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::plan::logical::{
 	Compiler, LogicalPlan,
 	create::{node::CreateTransactionalViewNode, reject_unsupported_partition_columns, reject_value_mode_on_queue},
+	syntax,
 };
 
 impl Compiler {
@@ -81,7 +82,7 @@ impl Compiler {
 			if_not_exists: false,
 			columns,
 			as_clause: with,
-			storage_kind: crate::plan::logical::syntax::view_storage_kind(ast.storage_kind),
+			storage_kind: syntax::view_storage_kind(ast.storage_kind),
 			ttl,
 			persistent,
 		}))

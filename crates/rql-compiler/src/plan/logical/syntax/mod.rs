@@ -20,9 +20,6 @@ use reifydb_rql_syntax::ast::ast::{
 	query::AstJoinType,
 };
 
-#[cfg(test)]
-mod tests;
-
 pub(crate) fn join_type(join: AstJoinType) -> JoinType {
 	match join {
 		AstJoinType::Inner => JoinType::Inner,
@@ -108,3 +105,6 @@ pub(crate) fn view_storage_kind(kind: AstViewStorageKind) -> CompiledViewStorage
 		},
 	}
 }
+
+#[cfg(test)]
+mod tests;
