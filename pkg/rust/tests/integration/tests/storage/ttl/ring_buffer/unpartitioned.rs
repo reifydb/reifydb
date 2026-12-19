@@ -107,7 +107,7 @@ fn a_row_flushed_after_the_scan_passed_its_slot_is_still_evicted() {
 
 	age_past_ttl(&db);
 	settle(&db);
-	assert_eq!(db.row_count("from test::rb"), 1, "only the flushed row is in the expiry index on the first pass");
+	assert_eq!(db.row_count("from test::rb"), 0, "an unflushed row past its ttl is evicted on the first pass");
 
 	flush_to_disk(&db);
 	await_evicted(&db, "from test::rb", 0);

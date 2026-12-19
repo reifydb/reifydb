@@ -24,6 +24,7 @@ use reifydb_core::{
 	row::Ttl,
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_store_commit::RangeCursor;
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
@@ -50,6 +51,7 @@ pub struct EvictorState {
 	running: bool,
 	cursors: HashMap<CursorKey, TaggedKey>,
 	expiry_cursors: HashMap<CursorKey, ExpiryCursor>,
+	resident_cursors: HashMap<CursorKey, RangeCursor>,
 	resume: Option<StorageId>,
 	failures: HashMap<StorageId, u32>,
 }
@@ -58,6 +60,7 @@ impl EvictorState {
 	fn clear_cursors(&mut self, storage: StorageId) {
 		self.cursors.retain(|key, _| key.0 != storage);
 		self.expiry_cursors.retain(|key, _| key.0 != storage);
+		self.resident_cursors.retain(|key, _| key.0 != storage);
 	}
 
 	fn record_failure(&mut self, storage: StorageId, error: &ValueError, budget: &mut u64, tally: &mut ClassTally) {
@@ -357,7 +360,30 @@ impl Evictor {
 					true
 				}
 			};
-			return Ok((scan.expired, drained));
+			if !drained {
+				return Ok((scan.expired, false));
+			}
+			let mut cursor = state.resident_cursors.remove(cursor_key).unwrap_or_default();
+			let resident = scan::scan_expired_resident(
+				txn,
+				self.store.commit(),
+				kind,
+				family,
+				expiry_floor,
+				&mut cursor,
+				batch_size,
+			)?;
+			let drained = cursor.is_exhausted();
+			if !drained {
+				state.resident_cursors.insert(cursor_key.clone(), cursor);
+			}
+			let mut expired = scan.expired;
+			for key in resident.expired {
+				if !expired.contains(&key) {
+					expired.push(key);
+				}
+			}
+			return Ok((expired, drained));
 		}
 
 		let range = scan::resume_range(keyspace, state.cursors.get(cursor_key));

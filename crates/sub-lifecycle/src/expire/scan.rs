@@ -9,6 +9,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 	lifecycle::class::InstantFloor,
 };
+use reifydb_store_commit::{MultiVersionScope, RangeCursor, store::CommitStore};
 use reifydb_store_multi::tier::persistent::MultiPersistentTier;
 use reifydb_transaction::{multi::RangeScope, transaction::command::CommandTransaction};
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
@@ -56,6 +57,40 @@ pub fn scan_expired_indexed(
 	Ok(ExpiredIndexScan {
 		expired,
 		next_cursor,
+	})
+}
+
+pub fn scan_expired_resident(
+	txn: &mut CommandTransaction,
+	commit: &CommitStore,
+	kind: EntryKind,
+	family: RowFamily,
+	expiry_floor: InstantFloor,
+	cursor: &mut RangeCursor,
+	limit: usize,
+) -> Result<ExpiredIndexScan, ValueError> {
+	let scope = MultiVersionScope::AsOf {
+		read: txn.version(),
+	};
+	let batch = commit.range_next(kind, cursor, Bound::Unbounded, Bound::Unbounded, scope, limit);
+
+	let mut expired = Vec::with_capacity(batch.entries.len());
+	for entry in batch.entries {
+		if entry.value.is_none() {
+			continue;
+		}
+		let key = TaggedKey::decode(&entry.key).expect("a resident row key must decode");
+		let Some(row) = txn.get(&[key.clone()])?.pop().flatten() else {
+			continue;
+		};
+		if family.time(&row.bytes).is_some_and(|time| time < expiry_floor.instant()) {
+			expired.push(key);
+		}
+	}
+
+	Ok(ExpiredIndexScan {
+		expired,
+		next_cursor: None,
 	})
 }
 
