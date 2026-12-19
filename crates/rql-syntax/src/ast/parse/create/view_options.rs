@@ -29,8 +29,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_view_as_clause(&mut self) -> Result<Option<AstStatement<'bump>>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_view_as_clause(&mut self) -> Result<Option<AstStatement>, ValueError> {
 		if self.consume_if(TokenKind::Operator(Operator::As))?.is_some() {
 			self.consume_operator(Operator::OpenCurly)?;
 
@@ -59,7 +59,7 @@ impl<'bump> Parser<'bump> {
 				nodes: query_nodes,
 				has_pipes,
 				is_output: false,
-				rql: "",
+				rql: Fragment::None,
 			}))
 		} else {
 			Ok(None)
@@ -68,8 +68,8 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_view_capacity(&mut self) -> Result<u64, ValueError> {
 		let token = self.consume(TokenKind::Literal(Literal::Number))?;
-		token.fragment.text().parse::<u64>().map_err(|_| {
-			let fragment = token.fragment.to_owned();
+		self.tokens.text(&token).parse::<u64>().map_err(|_| {
+			let fragment = self.tokens.fragment(&token);
 			ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "valid capacity number".to_string(),
@@ -82,13 +82,13 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_timestamp_precision(&mut self) -> Result<AstTimestampPrecision, ValueError> {
 		let token = self.consume_identifier()?;
-		Ok(match token.fragment.text() {
+		Ok(match self.tokens.text(&token) {
 			"second" => AstTimestampPrecision::Second,
 			"millisecond" => AstTimestampPrecision::Millisecond,
 			"microsecond" => AstTimestampPrecision::Microsecond,
 			"nanosecond" => AstTimestampPrecision::Nanosecond,
 			_ => {
-				let fragment = token.fragment.to_owned();
+				let fragment = self.tokens.fragment(&token);
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "second, millisecond, microsecond, or nanosecond".to_string(),
@@ -103,7 +103,7 @@ impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_view_storage_with_clause(
 		&mut self,
 		hint: ViewStorageKindHint,
-	) -> Result<(AstViewStorageKind, Option<AstRowSettings<'bump>>), ValueError> {
+	) -> Result<(AstViewStorageKind, Option<AstRowSettings>), ValueError> {
 		self.consume_keyword(Keyword::With)?;
 		self.consume_operator(Operator::OpenCurly)?;
 
@@ -114,7 +114,7 @@ impl<'bump> Parser<'bump> {
 			ViewStorageKindHint::RingBuffer => {
 				let mut capacity: Option<u64> = None;
 				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
-				let mut eviction: Option<ParsedEviction<'bump>> = None;
+				let mut eviction: Option<ParsedEviction> = None;
 
 				loop {
 					self.skip_new_line()?;
@@ -125,7 +125,7 @@ impl<'bump> Parser<'bump> {
 					let key = self.consume_identifier()?;
 					self.consume_operator(Operator::Colon)?;
 
-					match key.fragment.text() {
+					match self.tokens.text(&key) {
 						"capacity" => {
 							capacity = Some(self.parse_view_capacity()?);
 						}
@@ -137,12 +137,12 @@ impl<'bump> Parser<'bump> {
 						}
 						"eviction" => {
 							if eviction.is_some() {
-								return Err(duplicate_eviction(&key));
+								return Err(duplicate_eviction(&self.tokens, &key));
 							}
 							eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 						}
 						other => {
-							let fragment = key.fragment.to_owned();
+							let fragment = self.tokens.fragment(&key);
 							return Err(ValueError::from(TypeError::Ast {
 								kind: AstErrorKind::UnexpectedToken {
 									expected: "'capacity', 'eviction', 'partition', or 'row'"
@@ -173,7 +173,7 @@ impl<'bump> Parser<'bump> {
 					})
 				})?;
 
-				apply_ttl_eviction(&mut settings, eviction)?;
+				apply_ttl_eviction(&self.tokens, &mut settings, eviction)?;
 				Ok((
 					AstViewStorageKind::RingBuffer {
 						capacity,
@@ -186,7 +186,7 @@ impl<'bump> Parser<'bump> {
 				let mut key_column: Option<String> = None;
 				let mut precision: Option<AstTimestampPrecision> = None;
 				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
-				let mut eviction: Option<ParsedEviction<'bump>> = None;
+				let mut eviction: Option<ParsedEviction> = None;
 
 				loop {
 					self.skip_new_line()?;
@@ -197,10 +197,10 @@ impl<'bump> Parser<'bump> {
 					let key = self.consume_identifier()?;
 					self.consume_operator(Operator::Colon)?;
 
-					match key.fragment.text() {
+					match self.tokens.text(&key) {
 						"key" => {
 							let token = self.consume_identifier()?;
-							key_column = Some(token.fragment.text().to_string());
+							key_column = Some(self.tokens.text(&token).to_string());
 						}
 						"precision" => {
 							precision = Some(self.parse_timestamp_precision()?);
@@ -213,12 +213,12 @@ impl<'bump> Parser<'bump> {
 						}
 						"eviction" => {
 							if eviction.is_some() {
-								return Err(duplicate_eviction(&key));
+								return Err(duplicate_eviction(&self.tokens, &key));
 							}
 							eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 						}
 						other => {
-							let fragment = key.fragment.to_owned();
+							let fragment = self.tokens.fragment(&key);
 							return Err(ValueError::from(TypeError::Ast {
 								kind: AstErrorKind::UnexpectedToken {
 									expected: "'key', 'precision', 'partition', 'row', or 'eviction'"
@@ -238,7 +238,7 @@ impl<'bump> Parser<'bump> {
 
 				self.consume_operator(Operator::CloseCurly)?;
 
-				apply_ttl_eviction(&mut settings, eviction)?;
+				apply_ttl_eviction(&self.tokens, &mut settings, eviction)?;
 				let key_column = key_column.unwrap_or_default();
 				Ok((
 					AstViewStorageKind::Series {
@@ -252,7 +252,7 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	pub(crate) fn parse_view_with_clause(&mut self) -> Result<AstViewWithClause<'bump>, ValueError> {
+	pub(crate) fn parse_view_with_clause(&mut self) -> Result<AstViewWithClause, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut clause = AstViewWithClause::default();
@@ -267,7 +267,7 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"partition" => {
 					clause.partition_by = self.parse_partition_config()?;
 				}
@@ -276,12 +276,12 @@ impl<'bump> Parser<'bump> {
 				}
 				"eviction" => {
 					if eviction.is_some() {
-						return Err(duplicate_eviction(&key));
+						return Err(duplicate_eviction(&self.tokens, &key));
 					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
 				other => {
-					let fragment = key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "'eviction', 'partition', or 'row'".to_string(),
@@ -296,7 +296,7 @@ impl<'bump> Parser<'bump> {
 		}
 
 		self.consume_operator(Operator::CloseCurly)?;
-		apply_ttl_eviction(&mut clause.settings, eviction)?;
+		apply_ttl_eviction(&self.tokens, &mut clause.settings, eviction)?;
 		Ok(clause)
 	}
 }

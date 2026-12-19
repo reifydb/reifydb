@@ -14,9 +14,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_lookup_with<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-	) -> Result<LookupWith, ValueError> {
+	pub(crate) fn compile_lookup_with(with: Option<&AstOperatorWith>) -> Result<LookupWith, ValueError> {
 		let mut lookup = LookupWith::default();
 		let mut exact = None;
 		let mut forget_key = None;
@@ -43,7 +41,7 @@ impl Compiler {
 	}
 }
 
-fn compile_lookup_emit(entry: &AstOperatorWithEntry<'_>) -> Result<Emit, ValueError> {
+fn compile_lookup_emit(entry: &AstOperatorWithEntry) -> Result<Emit, ValueError> {
 	let token = literal(entry)?;
 	match literal_boolean(token) {
 		Some(on) => Ok(Emit::from(on)),
@@ -51,7 +49,7 @@ fn compile_lookup_emit(entry: &AstOperatorWithEntry<'_>) -> Result<Emit, ValueEr
 	}
 }
 
-fn compile_lookup_left_span(entry: &AstOperatorWithEntry<'_>) -> Result<Duration, ValueError> {
+fn compile_lookup_left_span(entry: &AstOperatorWithEntry) -> Result<Duration, ValueError> {
 	let Some(AstOperatorWithValue::Block(sides)) = &entry.value else {
 		return Err(unknown_key(entry, "a block such as { left: 10s }"));
 	};

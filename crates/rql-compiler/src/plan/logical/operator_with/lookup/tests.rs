@@ -4,18 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_core::operator_with::{Emit, LookupWith};
-use reifydb_rql_syntax::{
-	ast::{ast::Ast, parse_str},
-	bump::Bump,
-};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::plan::logical::Compiler;
 
 fn lookup_with(source: &str) -> Result<LookupWith, ValueError> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let statements = parse_str(&bump, &shared_source)?;
+	let statements = parse(&shared_source)?;
 	let Some(Ast::Lookup(lookup)) = statements[0].nodes.first() else {
 		panic!("expected a lookup node in: {source}");
 	};

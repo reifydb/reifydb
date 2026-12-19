@@ -12,13 +12,13 @@ use crate::{
 	token::keyword::Keyword,
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_map(&mut self) -> Result<AstMap<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_map(&mut self) -> Result<AstMap, ValueError> {
 		let (token, nodes, rql) =
 			self.parse_keyword_with_braced_expressions(Keyword::Map, OperationKind::Map)?;
 		reject_duplicate_aliases(&nodes)?;
 		Ok(AstMap {
-			token,
+			token: self.tokens.fragment(&token),
 			nodes,
 			rql,
 		})

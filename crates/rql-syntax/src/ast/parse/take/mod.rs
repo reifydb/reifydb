@@ -15,8 +15,8 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_take(&mut self) -> Result<AstTake<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_take(&mut self) -> Result<AstTake, ValueError> {
 		let token = self.consume_keyword(Keyword::Take)?;
 
 		let has_braces = !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly);
@@ -34,22 +34,22 @@ impl<'bump> Parser<'bump> {
 		match take {
 			Ast::Literal(literal) => match literal {
 				AstLiteral::Number(number) => {
-					let take_value: i64 = number.value().parse().unwrap();
+					let take_value: i64 = number.0.text().parse().unwrap();
 					if take_value < 0 {
 						return Err(AstError::TakeNegativeValue {
-							fragment: number.0.fragment.to_owned(),
+							fragment: number.0.to_owned(),
 						}
 						.into());
 					}
 					Ok(AstTake {
-						token,
+						token: self.tokens.fragment(&token),
 						take: AstTakeValue::Literal(take_value as usize),
 					})
 				}
 				_ => unimplemented!(),
 			},
 			Ast::Variable(var) => Ok(AstTake {
-				token,
+				token: self.tokens.fragment(&token),
 				take: AstTakeValue::Variable(var.token),
 			}),
 			_ => unimplemented!(),

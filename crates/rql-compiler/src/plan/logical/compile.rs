@@ -12,7 +12,6 @@ use reifydb_rql_syntax::{
 		create_object::AstRunTests,
 		expression::{AstInfix, InfixOperator},
 	},
-	bump::BumpBox,
 	diagnostic::AstError,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -31,11 +30,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub fn compile<'bump>(
-		&self,
-		ast: AstStatement<'bump>,
-		tx: &mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'bump>>, ValueError> {
+	pub fn compile(&self, ast: AstStatement, tx: &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError> {
 		if ast.is_empty() {
 			return Ok(Vec::new());
 		}
@@ -66,11 +61,11 @@ impl Compiler {
 		Ok(result)
 	}
 
-	pub(crate) fn compile_query_step<'bump>(
+	pub(crate) fn compile_query_step(
 		&self,
-		node: Ast<'bump>,
+		node: Ast,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		Ok(match self.compile_single(node, tx)? {
 			LogicalPlan::Scalar(ScalarNode::Expression(alias)) => LogicalPlan::Map(MapNode {
 				map: vec![Expression::Alias(alias)],
@@ -81,15 +76,11 @@ impl Compiler {
 		})
 	}
 
-	pub fn compile_single<'bump>(
-		&self,
-		node: Ast<'bump>,
-		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub fn compile_single(&self, node: Ast, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match node {
-			Ast::Create(node) => self.compile_create(BumpBox::into_inner(node), tx),
+			Ast::Create(node) => self.compile_create(*node, tx),
 			Ast::Drop(node) => self.compile_drop(node),
-			Ast::Alter(node) => self.compile_alter(BumpBox::into_inner(node), tx),
+			Ast::Alter(node) => self.compile_alter(*node, tx),
 			Ast::Delete(node) => self.compile_delete(node, tx),
 			Ast::Insert(node) => self.compile_insert(node, tx),
 			Ast::Update(node) => self.compile_update(node, tx),
@@ -103,16 +94,16 @@ impl Compiler {
 			Ast::Continue(_) => Ok(LogicalPlan::Continue),
 			Ast::Let(node) => self.compile_let(node, tx),
 			Ast::Assign(node) => self.compile_assign(node, tx),
-			Ast::StatementExpression(node) => self.compile_scalar(BumpBox::into_inner(node.expression)),
+			Ast::StatementExpression(node) => self.compile_scalar(*node.expression),
 			Ast::Prefix(node) => self.compile_scalar(Ast::Prefix(node)),
 			Ast::Infix(infix_node) => match infix_node.operator {
 				InfixOperator::Assign(_) => self.compile_infix(infix_node),
 
 				InfixOperator::Call(_) if matches!(*infix_node.left, Ast::Variable(_)) => {
-					let Ast::Variable(var) = BumpBox::into_inner(infix_node.left) else {
+					let Ast::Variable(var) = *infix_node.left else {
 						unreachable!()
 					};
-					let right = BumpBox::into_inner(infix_node.right);
+					let right = *infix_node.right;
 					let args_nodes = match right {
 						Ast::Tuple(tuple) => tuple.nodes,
 						other => vec![other],
@@ -122,7 +113,7 @@ impl Compiler {
 						arguments.push(ExpressionCompiler::compile(arg)?);
 					}
 					Ok(LogicalPlan::CallFunction(function::CallFunctionNode {
-						name: var.token.fragment.to_owned(),
+						name: var.token.to_owned(),
 						arguments,
 						is_procedure_call: false,
 					}))
@@ -158,8 +149,8 @@ impl Compiler {
 			Ast::Filter(node) => self.compile_filter(node),
 			Ast::Gate(node) => self.compile_gate(node),
 			Ast::From(node) => self.compile_from(node, tx),
-			Ast::Join(node) => self.compile_join(BumpBox::into_inner(node), tx),
-			Ast::Lookup(node) => self.compile_lookup(BumpBox::into_inner(node), tx),
+			Ast::Join(node) => self.compile_join(*node, tx),
+			Ast::Lookup(node) => self.compile_lookup(*node, tx),
 			Ast::Take(node) => self.compile_take(node),
 			Ast::Sort(node) => self.compile_sort(node),
 			Ast::Distinct(node) => self.compile_distinct(node),
@@ -171,13 +162,13 @@ impl Compiler {
 			Ast::Window(node) => self.compile_window(node),
 			Ast::Identifier(ref id) => Err(AstError::UnsupportedAstNode {
 				node_type: "standalone identifier".to_string(),
-				fragment: id.token.fragment.to_owned(),
+				fragment: id.token.to_owned(),
 			}
 			.into()),
 
 			Ast::Literal(_) => self.compile_scalar(node),
 			Ast::Variable(var) => {
-				let name = var.token.fragment.to_owned();
+				let name = var.token.to_owned();
 				Ok(LogicalPlan::Scalar(ScalarNode::Variable(VariableSourceNode {
 					name,
 				})))
@@ -194,7 +185,7 @@ impl Compiler {
 			}
 			Ast::Block(_) => Err(AstError::UnsupportedAstNode {
 				node_type: "standalone block".to_string(),
-				fragment: node.token().fragment.to_owned(),
+				fragment: node.token().to_owned(),
 			}
 			.into()),
 			Ast::DefFunction(node) => self.compile_def_function(node, tx),
@@ -235,15 +226,15 @@ impl Compiler {
 					format!("{:?}", node).split('(').next().unwrap_or("Unknown").to_string();
 				Err(AstError::UnsupportedAstNode {
 					node_type: node_type.to_string(),
-					fragment: node.token().fragment.to_owned(),
+					fragment: node.token().to_owned(),
 				}
 				.into())
 			}
 		}
 	}
 
-	pub(crate) fn compile_scalar<'bump>(&self, scalar_node: Ast<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
-		let fragment = scalar_node.token().fragment.to_owned();
+	pub(crate) fn compile_scalar(&self, scalar_node: Ast) -> Result<LogicalPlan, ValueError> {
+		let fragment = scalar_node.token().to_owned();
 		let expr = ExpressionCompiler::compile(scalar_node)?;
 		let alias_expr = AliasExpression {
 			alias: IdentExpression(Fragment::internal("value")),
@@ -254,24 +245,24 @@ impl Compiler {
 		Ok(LogicalPlan::Scalar(ScalarNode::Expression(alias_expr)))
 	}
 
-	fn compile_infix<'bump>(&self, node: AstInfix<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	fn compile_infix(&self, node: AstInfix) -> Result<LogicalPlan, ValueError> {
 		match node.operator {
 			InfixOperator::Assign(_token) => {
-				let variable = match BumpBox::into_inner(node.left) {
+				let variable = match *node.left {
 					Ast::Variable(var) => var,
 					_ => {
 						return Err(AstError::UnsupportedAstNode {
 							node_type: "assignment to non-variable".to_string(),
-							fragment: node.token.fragment.to_owned(),
+							fragment: node.token.to_owned(),
 						}
 						.into());
 					}
 				};
 
-				let expr = ExpressionCompiler::compile(BumpBox::into_inner(node.right))?;
+				let expr = ExpressionCompiler::compile(*node.right)?;
 				let value = AssignValue::Expression(expr);
 
-				let name_text = variable.token.fragment.text();
+				let name_text = variable.token.text();
 				let clean_name = name_text.strip_prefix('$').unwrap_or(name_text);
 
 				Ok(LogicalPlan::Assign(AssignNode {
@@ -281,7 +272,7 @@ impl Compiler {
 			}
 			_ => Err(AstError::UnsupportedAstNode {
 				node_type: "infix operation as statement".to_string(),
-				fragment: node.token.fragment.to_owned(),
+				fragment: node.token.to_owned(),
 			}
 			.into()),
 		}
@@ -292,7 +283,7 @@ impl Compiler {
 pub(crate) fn find_remote_target<'b>(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-	ast: AstStatement<'b>,
+	ast: AstStatement,
 ) -> Result<Option<Namespace>, ValueError> {
 	let compiler = Compiler {
 		catalog: catalog.clone(),

@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use reifydb_value::value::system_columns::SystemColumn;
 
-use reifydb_value::{
-	fragment::{StatementColumn, StatementLine},
-	value::system_columns::SystemColumn,
-};
+use crate::token::token::Span;
 
-use crate::bump::BumpFragment;
-
-pub struct Cursor<'bump> {
-	source: &'bump Arc<str>,
-	input: &'bump str,
+pub struct Cursor<'a> {
+	input: &'a str,
 	pos: usize,
 	line: u32,
 	column: u32,
@@ -22,9 +16,8 @@ pub struct Cursor<'bump> {
 	current_char_len: usize,
 }
 
-impl<'bump> Cursor<'bump> {
-	pub fn new(source: &'bump Arc<str>) -> Self {
-		let input: &'bump str = source;
+impl<'a> Cursor<'a> {
+	pub fn new(input: &'a str) -> Self {
 		let (current_char, current_char_len) = if input.is_empty() {
 			(None, 0)
 		} else {
@@ -33,7 +26,6 @@ impl<'bump> Cursor<'bump> {
 		};
 
 		Self {
-			source,
 			input,
 			pos: 0,
 			line: 1,
@@ -93,7 +85,7 @@ impl<'bump> Cursor<'bump> {
 		}
 	}
 
-	pub fn consume_while<F>(&mut self, mut predicate: F) -> &'bump str
+	pub fn consume_while<F>(&mut self, mut predicate: F) -> &'a str
 	where
 		F: FnMut(char) -> bool,
 	{
@@ -189,32 +181,32 @@ impl<'bump> Cursor<'bump> {
 		self.column
 	}
 
-	pub fn make_fragment(&self, start_pos: usize, start_line: u32, start_column: u32) -> BumpFragment<'bump> {
-		BumpFragment::Statement {
-			source: self.source,
-			text: &self.input[start_pos..self.pos],
-			offset: start_pos,
-			source_end: self.pos,
-			line: StatementLine(start_line),
-			column: StatementColumn(start_column),
+	pub fn make_span(&self, start_pos: usize, start_line: u32, start_column: u32) -> Span {
+		Span {
+			start: start_pos as u32,
+			end: self.pos as u32,
+			outer_start: start_pos as u32,
+			outer_end: self.pos as u32,
+			line: start_line,
+			column: start_column,
 		}
 	}
 
-	pub fn make_utf8_fragment(
+	pub fn make_quoted_span(
 		&self,
 		text_start: usize,
 		text_end: usize,
 		start_line: u32,
 		start_column: u32,
 		token_offset: usize,
-	) -> BumpFragment<'bump> {
-		BumpFragment::Statement {
-			source: self.source,
-			text: &self.input[text_start..text_end],
-			offset: token_offset,
-			source_end: self.pos,
-			line: StatementLine(start_line),
-			column: StatementColumn(start_column),
+	) -> Span {
+		Span {
+			start: text_start as u32,
+			end: text_end as u32,
+			outer_start: token_offset as u32,
+			outer_end: self.pos as u32,
+			line: start_line,
+			column: start_column,
 		}
 	}
 
@@ -238,7 +230,7 @@ impl<'bump> Cursor<'bump> {
 		self.current_char_len = state.current_char_len;
 	}
 
-	pub fn remaining_input(&self) -> &'bump str {
+	pub fn remaining_input(&self) -> &'a str {
 		&self.input[self.pos..]
 	}
 }

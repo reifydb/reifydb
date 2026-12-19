@@ -14,19 +14,19 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_migrate(&mut self) -> Result<AstMigrate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_migrate(&mut self) -> Result<AstMigrate, ValueError> {
 		let token = self.consume_keyword(Keyword::Migrate)?;
 
 		let target = if (self.consume_if(TokenKind::Keyword(Keyword::To))?).is_some() {
 			match &self.current()?.kind {
 				TokenKind::Literal(Literal::Text) => {
-					let text = self.current()?.fragment.text().to_string();
+					let text = self.current().map(|t| self.tokens.text(&t).to_string())?;
 					self.advance()?;
 					Some(text)
 				}
 				_ => {
-					let fragment = self.current()?.fragment.to_owned();
+					let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "migration name as string literal".to_string(),
@@ -44,24 +44,24 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstMigrate {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
 		})
 	}
 
-	pub(crate) fn parse_rollback_migration(&mut self) -> Result<AstRollbackMigration<'bump>, ValueError> {
+	pub(crate) fn parse_rollback_migration(&mut self) -> Result<AstRollbackMigration, ValueError> {
 		let token = self.consume_keyword(Keyword::Rollback)?;
 		self.consume_keyword(Keyword::Migration)?;
 
 		let target = if (self.consume_if(TokenKind::Keyword(Keyword::To))?).is_some() {
 			match &self.current()?.kind {
 				TokenKind::Literal(Literal::Text) => {
-					let text = self.current()?.fragment.text().to_string();
+					let text = self.current().map(|t| self.tokens.text(&t).to_string())?;
 					self.advance()?;
 					Some(text)
 				}
 				_ => {
-					let fragment = self.current()?.fragment.to_owned();
+					let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "migration name as string literal".to_string(),
@@ -79,7 +79,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstRollbackMigration {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
 		})
 	}

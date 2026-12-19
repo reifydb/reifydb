@@ -22,7 +22,6 @@ use std::{
 	},
 };
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
@@ -36,10 +35,7 @@ use reifydb_rql_plan::{
 	instruction::{Addr, Instruction},
 	query::QueryPlan,
 };
-use reifydb_rql_syntax::{
-	ast::{ast::AstStatement, parse_str},
-	bump::Sources,
-};
+use reifydb_rql_syntax::ast::{ast::AstStatement, parse};
 use reifydb_runtime::cache::sync::SyncLru;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, util::hash::xxh3_128, value::system_columns::SystemColumn};
@@ -56,13 +52,7 @@ use crate::{
 
 pub fn constrain_policy<F>(f: F) -> F
 where
-	F: for<'a> Fn(
-		Vec<LogicalPlan<'a>>,
-		&'a Bump,
-		&'a Sources,
-		&Catalog,
-		&mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+	F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 {
 	f
 }
@@ -165,13 +155,7 @@ impl Compiler {
 		policy: F,
 	) -> Result<CompilationResult, ValueError>
 	where
-		F: for<'a> Fn(
-			Vec<LogicalPlan<'a>>,
-			&'a Bump,
-			&'a Sources,
-			&Catalog,
-			&mut Transaction<'_>,
-		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
 		let cacheable = tx.identity().is_privileged();
 		let fingerprint = CompilationFingerprint::from(xxh3_128(query.as_bytes()));
@@ -180,9 +164,7 @@ impl Compiler {
 		}
 
 		let source: Arc<str> = Arc::from(query);
-		let bump = Bump::new();
-		let sources = Sources::new();
-		let statements = parse_str(&bump, &source)?;
+		let statements = parse(&source)?;
 
 		let has_ddl = statements.iter().any(|s| s.contains_ddl());
 		let total_statements = statements.len();
@@ -200,9 +182,9 @@ impl Compiler {
 		for statement in statements {
 			let is_output = statement.is_output;
 			let fingerprint = fingerprint_statement(&statement);
-			let normalized_rql = normalize_statement(&statement);
+			let normalized_rql = normalize_statement(&statement)?;
 			if let Some(mut physical) =
-				plan(&bump, &sources, &self.0.catalog, tx, statement, &policy)?
+				plan(&self.0.catalog, tx, statement, &policy)?
 			{
 				optimize_physical(&mut physical);
 				let named_system_columns = named_system_columns(&mut physical)?;
@@ -223,24 +205,16 @@ impl Compiler {
 		Ok(CompilationResult::Ready(plans))
 	}
 
-	pub fn compile_query_plan<'b, F>(
+	pub fn compile_query_plan<F>(
 		&self,
-		bump: &'b Bump,
-		sources: &'b Sources,
 		tx: &mut Transaction<'_>,
-		statement: AstStatement<'b>,
+		statement: AstStatement,
 		policy: F,
 	) -> Result<Option<(QueryPlan, Vec<SystemColumn>)>, ValueError>
 	where
-		F: for<'a> Fn(
-			Vec<LogicalPlan<'a>>,
-			&'a Bump,
-			&'a Sources,
-			&Catalog,
-			&mut Transaction<'_>,
-		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
-		let Some(mut physical) = plan(bump, sources, &self.0.catalog, tx, statement, &policy)?
+		let Some(mut physical) = plan(&self.0.catalog, tx, statement, &policy)?
 		else {
 			return Ok(None);
 		};
@@ -258,30 +232,22 @@ impl Compiler {
 		policy: &F,
 	) -> Result<Option<Compiled>, ValueError>
 	where
-		F: for<'a> Fn(
-			Vec<LogicalPlan<'a>>,
-			&'a Bump,
-			&'a Sources,
-			&Catalog,
-			&mut Transaction<'_>,
-		) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
 		if state.current >= state.total_statements {
 			return Ok(None);
 		}
 
 		let source: Arc<str> = Arc::from(state.query.as_str());
-		let bump = Bump::new();
-		let sources = Sources::new();
-		let statements = parse_str(&bump, &source)?;
+		let statements = parse(&source)?;
 		let idx = state.current;
 		state.current += 1;
 
 		let statement = statements.into_iter().nth(idx).unwrap();
 		let is_output = statement.is_output;
 		let fingerprint = fingerprint_statement(&statement);
-		let normalized_rql = normalize_statement(&statement);
-		if let Some(mut physical) = plan(&bump, &sources, &self.0.catalog, tx, statement, policy)? {
+		let normalized_rql = normalize_statement(&statement)?;
+		if let Some(mut physical) = plan(&self.0.catalog, tx, statement, policy)? {
 			optimize_physical(&mut physical);
 			let named_system_columns = named_system_columns(&mut physical)?;
 			Ok(Some(Compiled {
@@ -298,8 +264,7 @@ impl Compiler {
 
 	pub fn remote_target(&self, tx: &mut Transaction<'_>, query: &str) -> Result<Option<Namespace>, ValueError> {
 		let source: Arc<str> = Arc::from(query);
-		let bump = Bump::new();
-		for statement in parse_str(&bump, &source)? {
+		for statement in parse(&source)? {
 			if let Some(namespace) = find_remote_target(&self.0.catalog, tx, statement)? {
 				return Ok(Some(namespace));
 			}

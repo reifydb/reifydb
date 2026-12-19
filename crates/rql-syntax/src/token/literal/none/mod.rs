@@ -7,7 +7,7 @@ use crate::token::{
 	token::{Literal, Token, TokenKind},
 };
 
-pub fn scan_none<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_none(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -18,7 +18,7 @@ pub fn scan_none<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 			cursor.consume_str_ignore_case("none");
 			return Some(Token {
 				kind: TokenKind::Literal(Literal::None),
-				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 	}

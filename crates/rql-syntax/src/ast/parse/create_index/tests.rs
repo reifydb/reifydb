@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::ast::{
 	ast::{
 		Ast,
@@ -17,11 +15,10 @@ use crate::ast::{
 
 #[test]
 fn test_create_index() {
-	let bump = Bump::new();
 	let source = r#"create index idx_email on test::users {email}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -54,11 +51,10 @@ fn test_create_index() {
 
 #[test]
 fn test_create_unique_index() {
-	let bump = Bump::new();
 	let source = r#"create unique index idx_email on test::users {email}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -90,11 +86,10 @@ fn test_create_unique_index() {
 
 #[test]
 fn test_create_composite_index() {
-	let bump = Bump::new();
 	let source = r#"create index idx_name on test::users {last_name, first_name}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -121,11 +116,10 @@ fn test_create_composite_index() {
 
 #[test]
 fn test_create_index_with_ordering() {
-	let bump = Bump::new();
 	let source = r#"create index idx_status on test::users {created_at:desc, status:asc}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -154,11 +148,10 @@ fn test_create_index_with_ordering() {
 
 #[test]
 fn test_create_index_with_single_filter() {
-	let bump = Bump::new();
 	let source = r#"create index idx_active_email on test::users {email} filter active == true"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -185,11 +178,10 @@ fn test_create_index_with_single_filter() {
 
 #[test]
 fn test_create_index_with_multiple_filters() {
-	let bump = Bump::new();
 	let source = r#"create index idx_filtered on test::users {email} filter active == true filter age > 18 filter country == "US""#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -218,11 +210,10 @@ fn test_create_index_with_multiple_filters() {
 
 #[test]
 fn test_create_index_with_filters_and_map() {
-	let bump = Bump::new();
 	let source = r#"create index idx_comptokenize on test::users {email} filter active == true filter age > 18 map email"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 

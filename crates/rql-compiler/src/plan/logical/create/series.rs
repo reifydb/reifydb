@@ -32,11 +32,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_series<'bump>(
+	pub(crate) fn compile_create_series(
 		&self,
-		ast: AstCreateSeries<'bump>,
+		ast: AstCreateSeries,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut columns: Vec<SeriesColumnToCreate> = vec![];
 
 		let series_ns_segments: Vec<&str> = ast.series.namespace.iter().map(|n| n.text()).collect();

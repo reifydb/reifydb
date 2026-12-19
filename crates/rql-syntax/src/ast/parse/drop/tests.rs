@@ -3,18 +3,15 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{ast::parse::Parser, token::tokenize};
 
 #[test]
 fn test_drop_table_basic() {
-	let bump = Bump::new();
 	let source = "DROP TABLE users";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Table(drop) = result else {
@@ -28,11 +25,10 @@ fn test_drop_table_basic() {
 
 #[test]
 fn test_drop_table_if_exists_qualified() {
-	let bump = Bump::new();
 	let source = "DROP TABLE IF EXISTS analytics::users CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Table(drop) = result else {
@@ -46,11 +42,10 @@ fn test_drop_table_if_exists_qualified() {
 
 #[test]
 fn test_drop_view_basic() {
-	let bump = Bump::new();
 	let source = "DROP VIEW my_view";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::View(drop) = result else {
@@ -64,11 +59,10 @@ fn test_drop_view_basic() {
 
 #[test]
 fn test_drop_view_if_exists_qualified() {
-	let bump = Bump::new();
 	let source = "DROP VIEW IF EXISTS ns::my_view CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::View(drop) = result else {
@@ -82,11 +76,10 @@ fn test_drop_view_if_exists_qualified() {
 
 #[test]
 fn test_drop_ringbuffer_basic() {
-	let bump = Bump::new();
 	let source = "DROP RINGBUFFER my_buffer";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::RingBuffer(drop) = result else {
@@ -100,11 +93,10 @@ fn test_drop_ringbuffer_basic() {
 
 #[test]
 fn test_drop_ringbuffer_if_exists_qualified() {
-	let bump = Bump::new();
 	let source = "DROP RINGBUFFER IF EXISTS ns::my_buffer";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::RingBuffer(drop) = result else {
@@ -117,11 +109,10 @@ fn test_drop_ringbuffer_if_exists_qualified() {
 
 #[test]
 fn test_drop_queue_basic() {
-	let bump = Bump::new();
 	let source = "DROP QUEUE my_queue";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Queue(drop) = result else {
@@ -135,11 +126,10 @@ fn test_drop_queue_basic() {
 
 #[test]
 fn test_drop_queue_if_exists_qualified_cascade() {
-	let bump = Bump::new();
 	let source = "DROP QUEUE IF EXISTS ns::my_queue CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Queue(drop) = result else {
@@ -153,11 +143,10 @@ fn test_drop_queue_if_exists_qualified_cascade() {
 
 #[test]
 fn test_drop_namespace_basic() {
-	let bump = Bump::new();
 	let source = "DROP NAMESPACE analytics";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Namespace(drop) = result else {
@@ -171,11 +160,10 @@ fn test_drop_namespace_basic() {
 
 #[test]
 fn test_drop_namespace_if_exists_cascade() {
-	let bump = Bump::new();
 	let source = "DROP NAMESPACE IF EXISTS analytics CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Namespace(drop) = result else {
@@ -188,11 +176,10 @@ fn test_drop_namespace_if_exists_cascade() {
 
 #[test]
 fn test_drop_dictionary_basic() {
-	let bump = Bump::new();
 	let source = "DROP DICTIONARY my_dict";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Dictionary(drop) = result else {
@@ -206,11 +193,10 @@ fn test_drop_dictionary_basic() {
 
 #[test]
 fn test_drop_dictionary_if_exists_qualified() {
-	let bump = Bump::new();
 	let source = "DROP DICTIONARY IF EXISTS ns::my_dict CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Dictionary(drop) = result else {
@@ -224,11 +210,10 @@ fn test_drop_dictionary_if_exists_qualified() {
 
 #[test]
 fn test_drop_enum_basic() {
-	let bump = Bump::new();
 	let source = "DROP ENUM my_enum";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Enum(drop) = result else {
@@ -242,11 +227,10 @@ fn test_drop_enum_basic() {
 
 #[test]
 fn test_drop_enum_if_exists_qualified() {
-	let bump = Bump::new();
 	let source = "DROP ENUM IF EXISTS ns::my_enum CASCADE";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::Enum(drop) = result else {
@@ -260,11 +244,10 @@ fn test_drop_enum_if_exists_qualified() {
 
 #[test]
 fn test_drop_durable_subscription_basic() {
-	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION alice::orders_feed";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::DurableSubscription(drop) = result else {
@@ -277,11 +260,10 @@ fn test_drop_durable_subscription_basic() {
 
 #[test]
 fn test_drop_durable_subscription_if_exists() {
-	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION IF EXISTS alice::orders_feed";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	let AstDrop::DurableSubscription(drop) = result else {
@@ -293,11 +275,10 @@ fn test_drop_durable_subscription_if_exists() {
 
 #[test]
 fn test_drop_durable_subscription_policy_stays_a_policy_drop() {
-	let bump = Bump::new();
 	let source = "DROP DURABLE SUBSCRIPTION POLICY orders_connect";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse_drop().unwrap();
 
 	assert!(matches!(result, AstDrop::Policy(_)));

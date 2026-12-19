@@ -12,11 +12,10 @@ use crate::{
 		},
 		parse::Parser,
 	},
-	bump::Bump,
 	token::tokenize,
 };
 
-fn only_lookup<'a, 'b>(nodes: &'a [Ast<'b>]) -> &'a AstLookup<'b> {
+fn only_lookup(nodes: &[Ast]) -> &AstLookup {
 	match nodes.first() {
 		Some(Ast::Lookup(lookup)) => lookup,
 		other => panic!("expected a lookup node, got {:?}", other),
@@ -25,11 +24,10 @@ fn only_lookup<'a, 'b>(nodes: &'a [Ast<'b>]) -> &'a AstLookup<'b> {
 
 #[test]
 fn test_inner_lookup_with_forget() {
-	let bump = Bump::new();
 	let source = "inner lookup { from polaris::pool } as info using (pool, info.pool) and (pair, info.pair) with { forget: { left: 10s } }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -73,11 +71,10 @@ fn test_inner_lookup_with_forget() {
 
 #[test]
 fn test_left_lookup_with_forget() {
-	let bump = Bump::new();
 	let source = "left lookup { from polaris::price::usd } as base using (info_base_mint, base.mint) with { emit: false, forget: { left: 10s } }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -91,11 +88,10 @@ fn test_left_lookup_with_forget() {
 
 #[test]
 fn test_lookup_after_from_in_pipeline() {
-	let bump = Bump::new();
 	let source = "from test::orders inner lookup { from test::users } as u using (user_id, u.id) with { emit: false, forget: { left: 1m } }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 	assert_eq!(result[0].nodes.len(), 2);
@@ -107,31 +103,28 @@ fn test_lookup_after_from_in_pipeline() {
 
 #[test]
 fn test_inner_join_still_parses_as_join() {
-	let bump = Bump::new();
 	let source = "inner join { from test::users } as u using (user_id, u.id)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert!(matches!(result[0].nodes.first(), Some(Ast::Join(_))));
 }
 
 #[test]
 fn test_lookup_without_alias_fails() {
-	let bump = Bump::new();
 	let source = "inner lookup { from test::users } using (user_id, u.id) with { emit: false }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	assert!(parser.parse().is_err());
 }
 
 #[test]
 fn test_lookup_without_using_fails() {
-	let bump = Bump::new();
 	let source = "inner lookup { from test::users } as u with { emit: false }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	assert!(parser.parse().is_err());
 }

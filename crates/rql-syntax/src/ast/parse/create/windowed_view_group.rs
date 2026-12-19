@@ -32,12 +32,12 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn parse_deferred_windowed_view_group(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		hint: ViewStorageKindHint,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -49,21 +49,21 @@ impl<'bump> Parser<'bump> {
 
 		let as_start = self.token_index;
 		let Some(first) = self.parse_view_as_clause()? else {
-			return Err(unexpected_option(&self.current()?, "'as'"));
+			return Err(unexpected_option(&self.tokens, &self.current()?, "'as'"));
 		};
 		let as_end = self.token_index;
 		let mut as_clauses = vec![first];
 		for _ in 1..members.len() {
 			self.token_index = as_start;
 			let Some(copy) = self.parse_view_as_clause()? else {
-				return Err(unexpected_option(&self.current()?, "'as'"));
+				return Err(unexpected_option(&self.tokens, &self.current()?, "'as'"));
 			};
 			as_clauses.push(copy);
 		}
 		self.token_index = as_end;
 
 		Ok(AstCreate::DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup {
-			token,
+			token: self.tokens.fragment(&token),
 			group,
 			columns,
 			storage_kind,
@@ -75,12 +75,12 @@ impl<'bump> Parser<'bump> {
 	fn parse_windowed_view_group_with_clause(
 		&mut self,
 		hint: ViewStorageKindHint,
-	) -> Result<(AstViewStorageKind, Vec<AstWindowedViewGroupMember<'bump>>), ValueError> {
+	) -> Result<(AstViewStorageKind, Vec<AstWindowedViewGroupMember>), ValueError> {
 		let open = self.consume_operator(Operator::OpenCurly)?;
 
-		let mut members: Option<Vec<AstWindowedViewGroupMember<'bump>>> = None;
+		let mut members: Option<Vec<AstWindowedViewGroupMember>> = None;
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
-		let mut eviction: Option<ParsedEviction<'bump>> = None;
+		let mut eviction: Option<ParsedEviction> = None;
 		let mut capacity: Option<u64> = None;
 		let mut key_column: Option<String> = None;
 		let mut precision: Option<AstTimestampPrecision> = None;
@@ -94,7 +94,7 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match (key.fragment.text(), &hint) {
+			match (self.tokens.text(&key), &hint) {
 				("members", _) => {
 					members = Some(self.parse_windowed_view_group_members()?);
 				}
@@ -103,7 +103,7 @@ impl<'bump> Parser<'bump> {
 				}
 				("eviction", _) => {
 					if eviction.is_some() {
-						return Err(duplicate_eviction(&key));
+						return Err(duplicate_eviction(&self.tokens, &key));
 					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
@@ -111,7 +111,9 @@ impl<'bump> Parser<'bump> {
 					capacity = Some(self.parse_view_capacity()?);
 				}
 				("key", ViewStorageKindHint::Series) => {
-					key_column = Some(self.consume_identifier()?.fragment.text().to_string());
+					key_column = Some(self
+						.consume_identifier()
+						.map(|t| self.tokens.text(&t).to_string())?);
 				}
 				("precision", ViewStorageKindHint::Series) => {
 					precision = Some(self.parse_timestamp_precision()?);
@@ -126,7 +128,7 @@ impl<'bump> Parser<'bump> {
 							"'members', 'key', 'precision', 'partition', or 'eviction'"
 						}
 					};
-					return Err(unexpected_option(&key, expected));
+					return Err(unexpected_option(&self.tokens, &key, expected));
 				}
 			}
 
@@ -137,7 +139,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		let Some(mut members) = members else {
-			return Err(unexpected_option(&open, "'members'"));
+			return Err(unexpected_option(&self.tokens, &open, "'members'"));
 		};
 
 		if let Some(eviction) = eviction
@@ -148,12 +150,12 @@ impl<'bump> Parser<'bump> {
 				if let Some(settings) = &mut member.settings
 					&& settings.ttl.is_some()
 				{
-					settings.ttl_eviction = ttl;
+					settings.ttl_eviction = ttl.clone();
 					applied = true;
 				}
 			}
 			if !applied {
-				return Err(ttl_eviction_without_row_ttl(&token));
+				return Err(ttl_eviction_without_row_ttl(&self.tokens, &token));
 			}
 		}
 
@@ -169,7 +171,7 @@ impl<'bump> Parser<'bump> {
 						},
 						message: "ringbuffer view group requires 'capacity' in WITH clause"
 							.to_string(),
-						fragment: open.fragment.to_owned(),
+						fragment: self.tokens.fragment(&open),
 					}));
 				};
 				AstViewStorageKind::RingBuffer {
@@ -187,7 +189,7 @@ impl<'bump> Parser<'bump> {
 		Ok((storage_kind, members))
 	}
 
-	fn parse_windowed_view_group_members(&mut self) -> Result<Vec<AstWindowedViewGroupMember<'bump>>, ValueError> {
+	fn parse_windowed_view_group_members(&mut self) -> Result<Vec<AstWindowedViewGroupMember>, ValueError> {
 		self.consume_operator(Operator::OpenBracket)?;
 		let mut members = Vec::new();
 		loop {
@@ -203,7 +205,7 @@ impl<'bump> Parser<'bump> {
 		Ok(members)
 	}
 
-	fn parse_windowed_view_group_member(&mut self) -> Result<AstWindowedViewGroupMember<'bump>, ValueError> {
+	fn parse_windowed_view_group_member(&mut self) -> Result<AstWindowedViewGroupMember, ValueError> {
 		let token = self.consume_operator(Operator::OpenCurly)?;
 		let mut view = None;
 		let mut duration = None;
@@ -217,7 +219,7 @@ impl<'bump> Parser<'bump> {
 			}
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
-			let duplicate = match key.fragment.text() {
+			let duplicate = match self.tokens.text(&key) {
 				"view" => {
 					let mut segments = self.parse_double_colon_separated_identifiers()?;
 					let name = segments.pop().unwrap().into_fragment();
@@ -235,6 +237,7 @@ impl<'bump> Parser<'bump> {
 				"row" => settings.replace(self.parse_row_config()?).is_some(),
 				_ => {
 					return Err(unexpected_option(
+						&self.tokens,
 						&key,
 						"'view', 'duration', 'pane', 'immutable', or 'row'",
 					));
@@ -242,8 +245,8 @@ impl<'bump> Parser<'bump> {
 			};
 			if duplicate {
 				return Err(AstError::OperatorWithDuplicateKey {
-					key: key.fragment.text().to_string(),
-					fragment: key.fragment.to_owned(),
+					key: self.tokens.text(&key).to_string(),
+					fragment: self.tokens.fragment(&key),
 				}
 				.into());
 			}
@@ -252,13 +255,13 @@ impl<'bump> Parser<'bump> {
 		}
 		self.consume_operator(Operator::CloseCurly)?;
 		let Some(view) = view else {
-			return Err(unexpected_option(&token, "a member with 'view'"));
+			return Err(unexpected_option(&self.tokens, &token, "a member with 'view'"));
 		};
 		let Some(duration) = duration else {
-			return Err(unexpected_option(&token, "a member with 'duration'"));
+			return Err(unexpected_option(&self.tokens, &token, "a member with 'duration'"));
 		};
 		Ok(AstWindowedViewGroupMember {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			duration,
 			pane,
@@ -267,9 +270,9 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	fn parse_member_with_entry(&mut self, key: Token<'bump>) -> Result<AstOperatorWithEntry<'bump>, ValueError> {
+	fn parse_member_with_entry(&mut self, key: Token<TokenKind>) -> Result<AstOperatorWithEntry, ValueError> {
 		Ok(AstOperatorWithEntry {
-			key: AstOperatorWithKey::Word(key),
+			key: AstOperatorWithKey::Word(self.tokens.fragment(&key)),
 			value: Some(self.parse_operator_with_value()?),
 		})
 	}

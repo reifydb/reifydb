@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::namespace::Namespace;
-use reifydb_rql_syntax::{ast::ast::AstStatement, bump::Sources};
+use reifydb_rql_syntax::ast::ast::AstStatement;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
@@ -21,23 +20,15 @@ pub mod logical;
 pub mod physical;
 pub mod system_columns;
 
-#[instrument(name = "rql::plan", level = "trace", skip(bump, sources, catalog, rx, statement, policy))]
-pub fn plan<'a>(
-	bump: &'a Bump,
-	sources: &'a Sources,
+#[instrument(name = "rql::plan", level = "trace", skip(catalog, rx, statement, policy))]
+pub fn plan(
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
-	statement: AstStatement<'a>,
-	policy: impl Fn(
-		Vec<LogicalPlan<'a>>,
-		&'a Bump,
-		&'a Sources,
-		&Catalog,
-		&mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'a>>, ValueError>,
+	statement: AstStatement,
+	policy: impl Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 ) -> Result<Option<PhysicalPlan>, ValueError> {
 	let logical = compile_logical(catalog, rx, statement)?;
-	let logical = policy(logical, bump, sources, catalog, rx)?;
+	let logical = policy(logical, catalog, rx)?;
 	let physical = compile_physical(catalog, rx, logical)?;
 	Ok(physical)
 }

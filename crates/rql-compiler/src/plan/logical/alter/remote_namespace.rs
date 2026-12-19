@@ -13,10 +13,10 @@ pub struct AlterRemoteNamespaceNode {
 }
 
 impl Compiler {
-	pub(crate) fn compile_alter_remote_namespace<'bump>(
+	pub(crate) fn compile_alter_remote_namespace(
 		&self,
-		ast: AstAlterRemoteNamespace<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+		ast: AstAlterRemoteNamespace,
+	) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::AlterRemoteNamespace(AlterRemoteNamespaceNode {
 			namespace: ast.namespace.segments.into_iter().map(|f| f.to_owned()).collect(),
 			grpc: ast.grpc.to_owned(),

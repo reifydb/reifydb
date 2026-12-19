@@ -20,8 +20,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_dictionary(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_dictionary(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
 			self.consume_keyword(Keyword::Exists)?;
@@ -46,7 +46,7 @@ impl<'bump> Parser<'bump> {
 		let id_type = self.parse_type()?;
 
 		Ok(AstCreate::Dictionary(AstCreateDictionary {
-			token,
+			token: self.tokens.fragment(&token),
 			if_not_exists,
 			dictionary,
 			value_type,
@@ -54,7 +54,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_enum(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_enum(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
 			self.consume_keyword(Keyword::Exists)?;
@@ -105,7 +105,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Enum(AstCreateSumType {
-			token,
+			token: self.tokens.fragment(&token),
 			if_not_exists,
 			name: sumtype_ident,
 			variants,

@@ -14,10 +14,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_binding<'bump>(
+	pub(crate) fn compile_create_binding(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateBindingNode<'_>,
+		create: logical::create::node::CreateBindingNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

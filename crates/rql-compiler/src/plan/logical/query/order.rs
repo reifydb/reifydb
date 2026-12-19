@@ -8,7 +8,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, OrderNode};
 
 impl Compiler {
-	pub(crate) fn compile_sort<'bump>(&self, ast: AstSort<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_sort(&self, ast: AstSort) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::Order(OrderNode {
 			by: ast.columns
 				.into_iter()

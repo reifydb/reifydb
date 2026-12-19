@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
 		identifier::{MaybeQualifiedColumnIdentifier, UnqualifiedIdentifier},
 		parse::Parser,
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 	token::{
 		operator::Operator,
@@ -16,21 +15,21 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_identifier(&mut self) -> Result<UnqualifiedIdentifier<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_identifier(&mut self) -> Result<UnqualifiedIdentifier, ValueError> {
 		let token = self.consume_identifier()?;
-		Ok(UnqualifiedIdentifier::new(token))
+		Ok(UnqualifiedIdentifier::new(self.tokens.fragment(&token)))
 	}
 
-	pub(crate) fn parse_as_identifier(&mut self) -> Result<UnqualifiedIdentifier<'bump>, ValueError> {
+	pub(crate) fn parse_as_identifier(&mut self) -> Result<UnqualifiedIdentifier, ValueError> {
 		let token = self.consume_identifier()?;
-		Ok(UnqualifiedIdentifier::new(token))
+		Ok(UnqualifiedIdentifier::new(self.tokens.fragment(&token)))
 	}
 
-	pub(crate) fn parse_identifier_with_hyphens(&mut self) -> Result<UnqualifiedIdentifier<'bump>, ValueError> {
+	pub(crate) fn parse_identifier_with_hyphens(&mut self) -> Result<UnqualifiedIdentifier, ValueError> {
 		let first_token = self.advance()?;
 
-		let is_identifier_like = |token: &Token| {
+		let is_identifier_like = |token: &Token<TokenKind>| {
 			matches!(
 				token.kind,
 				TokenKind::Identifier | TokenKind::Keyword(_) | TokenKind::Literal(Literal::Number)
@@ -40,45 +39,40 @@ impl<'bump> Parser<'bump> {
 		if matches!(first_token.kind, TokenKind::Literal(Literal::Number)) {
 			let has_hyphen_continuation = !self.is_eof()
 				&& self.current_expect_operator(Operator::Minus).is_ok()
-				&& self.token_index + 1 < self.tokens.len()
-				&& is_identifier_like(&self.tokens[self.token_index + 1]);
+				&& self.token_index + 1 < self.tokens.as_slice().len()
+				&& is_identifier_like(&self.tokens.as_slice()[self.token_index + 1]);
 			if !has_hyphen_continuation {
 				return Err(AstError::UnexpectedToken {
 					expected: "identifier (identifiers cannot start with digits)".to_string(),
-					fragment: first_token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&first_token),
 				}
 				.into());
 			}
 		}
-		let start_line = first_token.fragment.line();
-		let start_column = first_token.fragment.column();
-		let first_fragment = first_token.fragment;
+		let start_line = first_token.span.line;
+		let start_column = first_token.span.column;
+		let first_fragment = self.tokens.fragment(&first_token);
 
 		if self.is_eof()
 			|| self.current_expect_operator(Operator::Minus).is_err()
-			|| self.token_index + 1 >= self.tokens.len()
-			|| !is_identifier_like(&self.tokens[self.token_index + 1])
+			|| self.token_index + 1 >= self.tokens.as_slice().len()
+			|| !is_identifier_like(&self.tokens.as_slice()[self.token_index + 1])
 		{
-			let fragment = BumpFragment::derived(
-				self.bump(),
-				first_token.fragment.text(),
-				start_line,
-				start_column,
-			);
+			let fragment = Fragment::statement(self.tokens.text(&first_token), start_line, start_column);
 			return Ok(UnqualifiedIdentifier::from_fragment(fragment));
 		}
 
-		let mut combined = String::from(first_token.fragment.text());
+		let mut combined = String::from(self.tokens.text(&first_token));
 
 		while !self.is_eof()
 			&& self.current_expect_operator(Operator::Minus).is_ok()
-			&& self.token_index + 1 < self.tokens.len()
-			&& is_identifier_like(&self.tokens[self.token_index + 1])
+			&& self.token_index + 1 < self.tokens.as_slice().len()
+			&& is_identifier_like(&self.tokens.as_slice()[self.token_index + 1])
 		{
 			self.consume_operator(Operator::Minus)?;
 			let next_token = self.advance()?;
 			combined.push('-');
-			combined.push_str(next_token.fragment.text());
+			combined.push_str(self.tokens.text(&next_token));
 		}
 
 		if combined.contains("--") {
@@ -89,14 +83,14 @@ impl<'bump> Parser<'bump> {
 			.into());
 		}
 
-		let fragment = BumpFragment::derived(self.bump(), &combined, start_line, start_column);
+		let fragment = Fragment::statement(&combined, start_line, start_column);
 
 		Ok(UnqualifiedIdentifier::from_fragment(fragment))
 	}
 
 	pub(crate) fn parse_double_colon_separated_identifiers(
 		&mut self,
-	) -> Result<Vec<UnqualifiedIdentifier<'bump>>, ValueError> {
+	) -> Result<Vec<UnqualifiedIdentifier>, ValueError> {
 		let mut segments = vec![self.parse_identifier_with_hyphens()?];
 		while !self.is_eof() && self.current_expect_operator(Operator::DoubleColon).is_ok() {
 			self.consume_operator(Operator::DoubleColon)?;
@@ -105,7 +99,7 @@ impl<'bump> Parser<'bump> {
 		Ok(segments)
 	}
 
-	pub(crate) fn parse_column_identifier(&mut self) -> Result<MaybeQualifiedColumnIdentifier<'bump>, ValueError> {
+	pub(crate) fn parse_column_identifier(&mut self) -> Result<MaybeQualifiedColumnIdentifier, ValueError> {
 		let mut ns_table_segments = self.parse_double_colon_separated_identifiers()?;
 
 		if !self.is_eof() && self.current_expect_operator(Operator::Dot).is_ok() {
@@ -126,8 +120,8 @@ impl<'bump> Parser<'bump> {
 	}
 
 	fn segments_to_column_identifier(
-		mut segments: Vec<UnqualifiedIdentifier<'bump>>,
-	) -> Result<MaybeQualifiedColumnIdentifier<'bump>, ValueError> {
+		mut segments: Vec<UnqualifiedIdentifier>,
+	) -> Result<MaybeQualifiedColumnIdentifier, ValueError> {
 		match segments.len() {
 			1 => {
 				let col = segments.remove(0);

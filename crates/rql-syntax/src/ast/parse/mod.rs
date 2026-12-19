@@ -61,10 +61,10 @@ pub mod window;
 
 use std::{cmp::PartialOrd, sync::Arc};
 
-use bumpalo::Bump;
 use parse_depth::ParseDepth;
 use reifydb_value::{
 	error::{ValueError, diagnostic::query::duplicate_field},
+	fragment::{Fragment, StatementColumn, StatementLine},
 	return_error,
 };
 
@@ -73,13 +73,12 @@ use crate::{
 		Ast, AstStatement,
 		expression::{AstInfix, InfixOperator},
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
 		separator::Separator,
-		token::{Token, TokenKind},
+		token::{Token, TokenKind, Tokens},
 	},
 };
 
@@ -117,8 +116,8 @@ const fn get_precedence_for_operator(op: Operator) -> Precedence {
 	}
 }
 
-pub fn parse<'bump>(bump: &'bump Bump, tokens: Vec<Token<'bump>>) -> Result<Vec<AstStatement<'bump>>, ValueError> {
-	let mut parser = Parser::new(bump, tokens);
+pub fn parse(tokens: Tokens<TokenKind>) -> Result<Vec<AstStatement>, ValueError> {
+	let mut parser = Parser::new(tokens);
 	parser.parse()
 }
 
@@ -126,7 +125,7 @@ pub(crate) fn is_block_terminated(node: &Ast) -> bool {
 	matches!(node, Ast::If(_) | Ast::Match(_) | Ast::Loop(_) | Ast::While(_) | Ast::For(_) | Ast::DefFunction(_))
 }
 
-pub(crate) fn reject_duplicate_aliases(nodes: &[Ast<'_>]) -> Result<(), ValueError> {
+pub(crate) fn reject_duplicate_aliases(nodes: &[Ast]) -> Result<(), ValueError> {
 	let mut seen: Vec<&str> = Vec::with_capacity(nodes.len());
 	for node in nodes {
 		let Ast::Infix(AstInfix {
@@ -137,7 +136,7 @@ pub(crate) fn reject_duplicate_aliases(nodes: &[Ast<'_>]) -> Result<(), ValueErr
 		else {
 			continue;
 		};
-		let fragment = &right.token().fragment;
+		let fragment = right.token();
 		let name = fragment.text().trim_matches('"');
 		if seen.contains(&name) {
 			return_error!(duplicate_field(fragment.to_owned(), fragment.text()));
@@ -147,57 +146,36 @@ pub(crate) fn reject_duplicate_aliases(nodes: &[Ast<'_>]) -> Result<(), ValueErr
 	Ok(())
 }
 
-pub(crate) struct Parser<'bump> {
-	bump: &'bump Bump,
-	source: &'bump str,
-	shared: Option<&'bump Arc<str>>,
-	tokens: Vec<Token<'bump>>,
+pub(crate) struct Parser {
+	tokens: Tokens<TokenKind>,
 	token_index: usize,
 	depth: usize,
 }
 
-impl<'bump> Parser<'bump> {
-	fn new(bump: &'bump Bump, tokens: Vec<Token<'bump>>) -> Self {
-		let shared = tokens.iter().find_map(|token| token.fragment.source());
-		let source = shared.map(|shared| &**shared).unwrap_or("");
+impl Parser {
+	fn new(tokens: Tokens<TokenKind>) -> Self {
 		Self {
-			bump,
-			source,
-			shared,
 			tokens,
 			token_index: 0,
 			depth: 0,
 		}
 	}
 
-	#[inline(always)]
-	pub(crate) fn bump(&self) -> &'bump Bump {
-		self.bump
-	}
-
-	pub(crate) fn source_since(&self, start_offset: usize) -> &'bump str {
+	pub(crate) fn source_since(&self, start: &Token<TokenKind>) -> Fragment {
 		let end = if self.token_index > 0 {
-			let prev = &self.tokens[self.token_index - 1];
-			prev.fragment.source_end()
+			self.tokens.as_slice()[self.token_index - 1].span.outer_end
 		} else {
-			start_offset
+			start.span.outer_start
 		};
-		&self.source[start_offset..end]
-	}
-
-	pub(crate) fn span_since(&self, start: &BumpFragment<'bump>) -> BumpFragment<'bump> {
-		let text = self.source_since(start.offset());
-		BumpFragment::Statement {
-			source: self.shared.expect("a parsed token carries the query source"),
-			text,
-			offset: start.offset(),
-			source_end: start.offset() + text.len(),
-			line: start.line(),
-			column: start.column(),
+		Fragment::Statement {
+			source: Arc::clone(self.tokens.source()),
+			range: start.span.outer_start..end,
+			line: StatementLine(start.span.line),
+			column: StatementColumn(start.span.column),
 		}
 	}
 
-	fn parse(&mut self) -> Result<Vec<AstStatement<'bump>>, ValueError> {
+	fn parse(&mut self) -> Result<Vec<AstStatement>, ValueError> {
 		let mut result = Vec::with_capacity(4);
 		loop {
 			if self.is_eof() {
@@ -209,12 +187,8 @@ impl<'bump> Parser<'bump> {
 		Ok(result)
 	}
 
-	pub(crate) fn parse_statement(&mut self) -> Result<AstStatement<'bump>, ValueError> {
-		let start_offset = if let Ok(current) = self.current() {
-			current.fragment.offset()
-		} else {
-			self.source.len()
-		};
+	pub(crate) fn parse_statement(&mut self) -> Result<AstStatement, ValueError> {
+		let start = self.current().ok();
 
 		let is_output = if !self.is_eof() && self.current()?.is_keyword(Keyword::Output) {
 			self.advance()?;
@@ -261,14 +235,14 @@ impl<'bump> Parser<'bump> {
 				) {
 					return Err(AstError::UnexpectedToken {
 						expected: "semicolon or end of statement after DDL command".to_string(),
-						fragment: self.current()?.fragment.to_owned(),
+						fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 					}
 					.into());
 				}
 			}
 		}
 
-		let rql = self.source_since(start_offset);
+		let rql = start.map_or(Fragment::None, |start| self.source_since(&start));
 
 		Ok(AstStatement {
 			nodes,
@@ -278,12 +252,8 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	pub(crate) fn parse_statement_content(&mut self) -> Result<AstStatement<'bump>, ValueError> {
-		let start_offset = if let Ok(current) = self.current() {
-			current.fragment.offset()
-		} else {
-			self.source.len()
-		};
+	pub(crate) fn parse_statement_content(&mut self) -> Result<AstStatement, ValueError> {
+		let start = self.current().ok();
 
 		let mut nodes = Vec::with_capacity(8);
 		let mut has_pipes = false;
@@ -309,7 +279,7 @@ impl<'bump> Parser<'bump> {
 			}
 		}
 
-		let rql = self.source_since(start_offset);
+		let rql = start.map_or(Fragment::None, |start| self.source_since(&start));
 
 		Ok(AstStatement {
 			nodes,
@@ -319,12 +289,12 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	pub(crate) fn parse_node(&mut self, precedence: Precedence) -> Result<Ast<'bump>, ValueError> {
+	pub(crate) fn parse_node(&mut self, precedence: Precedence) -> Result<Ast, ValueError> {
 		self.depth += 1;
 		if self.depth > ParseDepth::MAX.depth() {
 			self.depth -= 1;
 			return Err(AstError::MaxDepthExceeded {
-				fragment: self.current()?.fragment.to_owned(),
+				fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 			}
 			.into());
 		}
@@ -333,7 +303,11 @@ impl<'bump> Parser<'bump> {
 		result
 	}
 
-	fn parse_node_inner(&mut self, precedence: Precedence) -> Result<Ast<'bump>, ValueError> {
+	fn parse_node_inner(&mut self, precedence: Precedence) -> Result<Ast, ValueError> {
+		let start = self.tokens.as_slice()[self.token_index..]
+			.iter()
+			.copied()
+			.find(|token| !token.is_separator(Separator::NewLine));
 		let mut left = self.parse_primary()?;
 
 		if matches!(left, Ast::Create(_) | Ast::Alter(_) | Ast::Drop(_) | Ast::Grant(_) | Ast::Revoke(_)) {
@@ -391,7 +365,10 @@ impl<'bump> Parser<'bump> {
 					left = self.parse_assign(left)?;
 				}
 				_ => {
-					let infix = self.parse_infix(left)?;
+					let Some(start) = start else {
+						break;
+					};
+					let infix = self.parse_infix(start, left)?;
 					left = Ast::Infix(infix);
 				}
 			}

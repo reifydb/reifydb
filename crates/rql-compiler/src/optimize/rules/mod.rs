@@ -11,9 +11,9 @@ use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 use crate::plan::logical::{ExtendNode, FilterNode, MapNode, tree::QueryTree};
 
-type Input<'bump> = Box<QueryTree<'bump>>;
+type Input = Box<QueryTree>;
 
-pub(crate) fn optimize_tree<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
+pub(crate) fn optimize_tree(tree: QueryTree) -> QueryTree {
 	match map_inputs(tree) {
 		QueryTree::Filter {
 			node,
@@ -27,7 +27,7 @@ pub(crate) fn optimize_tree<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
 	}
 }
 
-fn push_filter<'bump>(filter: FilterNode, input: Input<'bump>) -> QueryTree<'bump> {
+fn push_filter(filter: FilterNode, input: Input) -> QueryTree {
 	if blocks_moving(&filter) {
 		return QueryTree::Filter {
 			node: filter,
@@ -67,7 +67,7 @@ fn blocks_moving(filter: &FilterNode) -> bool {
 	filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)))
 }
 
-fn passes_map<'bump>(filter: &FilterNode, map: &MapNode, input: &QueryTree<'bump>) -> bool {
+fn passes_map(filter: &FilterNode, map: &MapNode, input: &QueryTree) -> bool {
 	column_refs(&filter.condition).iter().all(|r| {
 		let name = r.name.text();
 		(is_system_column(name) && user_column_below(input, name) == Some(false))
@@ -80,15 +80,15 @@ fn passes_extend(filter: &FilterNode, extend: &ExtendNode) -> bool {
 	column_refs(&filter.condition).iter().all(|r| written.iter().all(|w| w.text() != r.name.text()))
 }
 
-fn opt<'bump>(input: Input<'bump>) -> Input<'bump> {
+fn opt(input: Input) -> Input {
 	Box::new(optimize_tree(*input))
 }
 
-fn opt_some<'bump>(input: Option<Input<'bump>>) -> Option<Input<'bump>> {
+fn opt_some(input: Option<Input>) -> Option<Input> {
 	input.map(|input| opt(input))
 }
 
-fn map_inputs<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
+fn map_inputs(tree: QueryTree) -> QueryTree {
 	match tree {
 		QueryTree::Aggregate {
 			node,
@@ -338,7 +338,7 @@ fn map_inputs<'bump>(tree: QueryTree<'bump>) -> QueryTree<'bump> {
 	}
 }
 
-fn user_column_below(tree: &QueryTree<'_>, name: &str) -> Option<bool> {
+fn user_column_below(tree: &QueryTree, name: &str) -> Option<bool> {
 	match tree {
 		QueryTree::SourceScan {
 			node,

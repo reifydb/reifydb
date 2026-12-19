@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
 	ast::{
-		ast::{
-			AstStatement,
-			column::AstColumnToCreate,
-			create_object::{
-				AstPartitionColumn, AstQueueDispatch, AstQueueDone, AstQueueRetry, AstRowSettings,
-			},
-			query::AstOperatorWithEntry,
-		},
-		identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
+		AstStatement,
+		column::AstColumnToCreate,
+		create_object::{AstPartitionColumn, AstQueueDispatch, AstQueueDone, AstQueueRetry, AstRowSettings},
+		query::AstOperatorWithEntry,
 	},
-	token::token::Token,
+	identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
 };
 
 #[derive(Debug)]
-pub struct AstSubQuery<'bump> {
-	pub token: Token<'bump>,
-	pub statement: AstStatement<'bump>,
+pub struct AstSubQuery {
+	pub token: Fragment,
+	pub statement: AstStatement,
 }
 
 #[derive(Debug)]
@@ -42,18 +39,18 @@ pub enum AstViewStorageKind {
 }
 
 #[derive(Debug)]
-pub struct AstQueueViewOptions<'bump> {
-	pub dispatch: AstQueueDispatch<'bump>,
-	pub done: Option<AstQueueDone<'bump>>,
-	pub retry: Option<AstQueueRetry<'bump>>,
+pub struct AstQueueViewOptions {
+	pub dispatch: AstQueueDispatch,
+	pub done: Option<AstQueueDone>,
+	pub retry: Option<AstQueueRetry>,
 }
 
 #[derive(Debug, Default)]
-pub struct AstQueueOptions<'bump> {
+pub struct AstQueueOptions {
 	pub partition_by: Vec<AstPartitionColumn>,
-	pub dispatch: Option<AstQueueDispatch<'bump>>,
-	pub done: Option<AstQueueDone<'bump>>,
-	pub retry: Option<AstQueueRetry<'bump>>,
+	pub dispatch: Option<AstQueueDispatch>,
+	pub done: Option<AstQueueDone>,
+	pub retry: Option<AstQueueRetry>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -65,51 +62,51 @@ pub enum AstTimestampPrecision {
 }
 
 #[derive(Debug)]
-pub struct AstCreateDeferredView<'bump> {
-	pub token: Token<'bump>,
-	pub view: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub as_clause: Option<AstStatement<'bump>>,
+pub struct AstCreateDeferredView {
+	pub token: Fragment,
+	pub view: MaybeQualifiedDeferredViewIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
+	pub as_clause: Option<AstStatement>,
 	pub storage_kind: AstViewStorageKind,
-	pub settings: Option<AstRowSettings<'bump>>,
-	pub queue: Option<AstQueueViewOptions<'bump>>,
+	pub settings: Option<AstRowSettings>,
+	pub queue: Option<AstQueueViewOptions>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateDurableSubscription<'bump> {
-	pub token: Token<'bump>,
-	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub queue: AstQueueOptions<'bump>,
-	pub as_clause: AstStatement<'bump>,
+pub struct AstCreateDurableSubscription {
+	pub token: Fragment,
+	pub subscription: MaybeQualifiedDeferredViewIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
+	pub queue: AstQueueOptions,
+	pub as_clause: AstStatement,
 }
 
 #[derive(Debug)]
-pub struct AstCreateDeferredWindowedViewGroup<'bump> {
-	pub token: Token<'bump>,
-	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
+pub struct AstCreateDeferredWindowedViewGroup {
+	pub token: Fragment,
+	pub group: MaybeQualifiedDeferredViewIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
 	pub storage_kind: AstViewStorageKind,
-	pub members: Vec<AstWindowedViewGroupMember<'bump>>,
-	pub as_clauses: Vec<AstStatement<'bump>>,
+	pub members: Vec<AstWindowedViewGroupMember>,
+	pub as_clauses: Vec<AstStatement>,
 }
 
 #[derive(Debug)]
-pub struct AstWindowedViewGroupMember<'bump> {
-	pub token: Token<'bump>,
-	pub view: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub duration: AstOperatorWithEntry<'bump>,
-	pub pane: Option<AstOperatorWithEntry<'bump>>,
-	pub immutable: Option<AstOperatorWithEntry<'bump>>,
-	pub settings: Option<AstRowSettings<'bump>>,
+pub struct AstWindowedViewGroupMember {
+	pub token: Fragment,
+	pub view: MaybeQualifiedDeferredViewIdentifier,
+	pub duration: AstOperatorWithEntry,
+	pub pane: Option<AstOperatorWithEntry>,
+	pub immutable: Option<AstOperatorWithEntry>,
+	pub settings: Option<AstRowSettings>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateTransactionalView<'bump> {
-	pub token: Token<'bump>,
-	pub view: MaybeQualifiedTransactionalViewIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub as_clause: Option<AstStatement<'bump>>,
+pub struct AstCreateTransactionalView {
+	pub token: Fragment,
+	pub view: MaybeQualifiedTransactionalViewIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
+	pub as_clause: Option<AstStatement>,
 	pub storage_kind: AstViewStorageKind,
-	pub settings: Option<AstRowSettings<'bump>>,
+	pub settings: Option<AstRowSettings>,
 }

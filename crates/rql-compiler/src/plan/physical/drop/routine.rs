@@ -14,10 +14,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_drop_procedure<'bump>(
+	pub(crate) fn compile_drop_procedure(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropProcedureNode<'_>,
+		drop: logical::drop::node::DropProcedureNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.procedure.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -60,10 +60,10 @@ impl Compiler {
 		}
 	}
 
-	pub(crate) fn compile_drop_handler<'bump>(
+	pub(crate) fn compile_drop_handler(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropHandlerNode<'_>,
+		drop: logical::drop::node::DropHandlerNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.handler.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -114,10 +114,10 @@ impl Compiler {
 		}
 	}
 
-	pub(crate) fn compile_drop_test<'bump>(
+	pub(crate) fn compile_drop_test(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropTestNode<'_>,
+		drop: logical::drop::node::DropTestNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.test.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

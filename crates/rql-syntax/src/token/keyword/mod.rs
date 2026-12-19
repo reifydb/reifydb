@@ -315,7 +315,7 @@ static KEYWORD_MAP: LazyLock<HashMap<&'static str, Keyword>> = LazyLock::new(|| 
 	map
 });
 
-pub fn scan_keyword<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_keyword(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let first_char = cursor.peek()?;
 	if !first_char.is_ascii_alphabetic() {
 		return None;
@@ -346,7 +346,7 @@ pub fn scan_keyword<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 			}
 			return Some(Token {
 				kind: TokenKind::Keyword(keyword),
-				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 	}

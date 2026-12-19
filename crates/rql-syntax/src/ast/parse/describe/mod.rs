@@ -8,18 +8,17 @@ use crate::{
 		ast::query::AstDescribe,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{keyword::Keyword, operator::Operator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_describe(&mut self) -> Result<AstDescribe<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_describe(&mut self) -> Result<AstDescribe, ValueError> {
 		let token = self.consume_keyword(Keyword::Describe)?;
 		self.consume_operator(Operator::OpenCurly)?;
-		let node = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+		let node = Box::new(self.parse_node(Precedence::None)?);
 		self.consume_operator(Operator::CloseCurly)?;
 		Ok(AstDescribe::Query {
-			token,
+			token: self.tokens.fragment(&token),
 			node,
 		})
 	}

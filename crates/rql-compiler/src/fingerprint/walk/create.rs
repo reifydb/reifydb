@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::ast::{create::*, identity::*},
-	bump::BumpBox,
-};
+use reifydb_rql_syntax::ast::ast::{create::*, identity::*};
 
 use crate::fingerprint::walk::{
 	FingerprintBuffer, fingerprint_ast_slice, tag,
 	write::{write_ast_type, write_column_defs, write_statement, write_variants},
 };
 
-pub(crate) fn fingerprint_create(buf: &mut FingerprintBuffer, node: &BumpBox<'_, AstCreate<'_>>) {
+pub(crate) fn fingerprint_create(buf: &mut FingerprintBuffer, node: &Box<AstCreate>) {
 	buf.write_u8(tag::CREATE);
 	match node.as_ref() {
 		AstCreate::Table(n) => {

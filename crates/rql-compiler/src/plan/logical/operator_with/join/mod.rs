@@ -8,14 +8,19 @@ use reifydb_core::{
 };
 use reifydb_rql_syntax::{
 	ast::{
-		ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+		ast::{
+			query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+			token::AstToken,
+		},
 		identifier::MaybeQualifiedColumnObject,
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
-	token::{keyword::Keyword, token::Token},
+	token::{keyword::Keyword, token::TokenKind},
 };
-use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
 
 use crate::{
 	duration::{DurationBound, compile_duration},
@@ -27,7 +32,7 @@ use crate::{
 
 const JOIN_WITH_KEYS: &str = "drop, forget, emit, exact, latest, or earliest";
 
-fn compile_join_emit(entry: &AstOperatorWithEntry<'_>) -> Result<Emit, ValueError> {
+fn compile_join_emit(entry: &AstOperatorWithEntry) -> Result<Emit, ValueError> {
 	let token = literal(entry)?;
 	literal_boolean(token).map(Emit::from).ok_or_else(|| {
 		AstError::UnexpectedToken {
@@ -39,9 +44,9 @@ fn compile_join_emit(entry: &AstOperatorWithEntry<'_>) -> Result<Emit, ValueErro
 }
 
 impl Compiler {
-	pub(crate) fn compile_join_with<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-		alias: &BumpFragment<'bump>,
+	pub(crate) fn compile_join_with(
+		with: Option<&AstOperatorWith>,
+		alias: &Fragment,
 	) -> Result<JoinWith, ValueError> {
 		let mut join = JoinWith::default();
 		let mut picked = false;
@@ -100,7 +105,7 @@ impl Compiler {
 	}
 }
 
-fn compile_join_spans(entry: &AstOperatorWithEntry<'_>) -> Result<JoinSpans, ValueError> {
+fn compile_join_spans(entry: &AstOperatorWithEntry) -> Result<JoinSpans, ValueError> {
 	let Some(AstOperatorWithValue::Block(sides)) = &entry.value else {
 		return Err(unknown_key(entry, "a block such as { left: 1h, right: 2h }"));
 	};
@@ -123,9 +128,9 @@ fn compile_join_spans(entry: &AstOperatorWithEntry<'_>) -> Result<JoinSpans, Val
 }
 
 fn compile_join_pick(
-	entry: &AstOperatorWithEntry<'_>,
+	entry: &AstOperatorWithEntry,
 	direction_default: SortDirection,
-	alias: &BumpFragment<'_>,
+	alias: &Fragment,
 ) -> Result<Option<JoinPick>, ValueError> {
 	let columns = match &entry.value {
 		Some(AstOperatorWithValue::Block(columns)) => columns,
@@ -143,7 +148,7 @@ fn compile_join_pick(
 	let mut keys = Vec::with_capacity(columns.len());
 	for column in columns {
 		let name = match &column.key {
-			AstOperatorWithKey::Word(token) => token.fragment.to_owned(),
+			AstOperatorWithKey::Word(token) => token.to_owned(),
 			AstOperatorWithKey::Column(column) => {
 				let owned = match &column.object {
 					MaybeQualifiedColumnObject::Unqualified => true,
@@ -185,10 +190,10 @@ fn compile_join_pick(
 	}))
 }
 
-fn direction(token: &Token<'_>) -> Result<SortDirection, ValueError> {
-	if token.is_keyword(Keyword::Asc) {
+fn direction(token: &AstToken) -> Result<SortDirection, ValueError> {
+	if token.kind == TokenKind::Keyword(Keyword::Asc) {
 		Ok(SortDirection::Asc)
-	} else if token.is_keyword(Keyword::Desc) {
+	} else if token.kind == TokenKind::Keyword(Keyword::Desc) {
 		Ok(SortDirection::Desc)
 	} else {
 		Err(AstError::UnexpectedToken {

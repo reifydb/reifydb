@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, create::AstCreate},
@@ -15,7 +13,6 @@ use crate::{
 
 #[test]
 fn test_create_sink_basic() {
-	let bump = Bump::new();
 	let input = r#"CREATE SINK shop::order_export AS {
 		FROM shop::orders
 		TO postgres {
@@ -24,8 +21,8 @@ fn test_create_sink_basic() {
 		}
 	}"#;
 	let shared_source: Arc<str> = Arc::from(input);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -50,7 +47,6 @@ fn test_create_sink_basic() {
 
 #[test]
 fn test_create_sink_no_namespace() {
-	let bump = Bump::new();
 	let input = r#"CREATE SINK my_export AS {
 		FROM events
 		TO kafka {
@@ -59,8 +55,8 @@ fn test_create_sink_no_namespace() {
 		}
 	}"#;
 	let shared_source: Arc<str> = Arc::from(input);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 

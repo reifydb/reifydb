@@ -7,12 +7,9 @@ use reifydb_core::{
 	operator_with::{Emit, JoinWith},
 	sort::SortDirection,
 };
-use reifydb_rql_syntax::{
-	ast::{
-		ast::{Ast, query::AstJoin},
-		parse_str,
-	},
-	bump::Bump,
+use reifydb_rql_syntax::ast::{
+	ast::{Ast, query::AstJoin},
+	parse,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -22,9 +19,8 @@ use reifydb_value::{
 use crate::plan::logical::Compiler;
 
 fn join_with(source: &str) -> Result<JoinWith, ValueError> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let statements = parse_str(&bump, &shared_source)?;
+	let statements = parse(&shared_source)?;
 	let Some(Ast::Join(join)) = statements[0].nodes.first() else {
 		panic!("not join")
 	};

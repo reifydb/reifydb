@@ -17,15 +17,15 @@ use crate::plan::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_join_inner<'bump>(
+	pub(crate) fn compile_join_inner(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Box<QueryTree<'bump>>,
-		right: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
+		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
@@ -50,15 +50,15 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_join_left<'bump>(
+	pub(crate) fn compile_join_left(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Box<QueryTree<'bump>>,
-		right: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
+		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
@@ -83,7 +83,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_join_natural<'bump>(
+	pub(crate) fn compile_join_natural(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		join_type: JoinType,
@@ -91,8 +91,8 @@ impl Compiler {
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Box<QueryTree<'bump>>,
-		right: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
+		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
@@ -118,15 +118,15 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_lookup<'bump>(
+	pub(crate) fn compile_lookup(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		join_type: JoinType,
 		on: Vec<Expression>,
 		alias: Fragment,
 		with: LookupWith,
-		input: Box<QueryTree<'bump>>,
-		right: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
+		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let alias = alias.to_owned();
 		let left = self.compile_tree(rx, *input)?;

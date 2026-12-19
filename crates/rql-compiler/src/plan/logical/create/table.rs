@@ -6,10 +6,7 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
-use reifydb_rql_syntax::{
-	ast::ast::{column::AstType, create_object::AstCreateTable},
-	bump::BumpFragment,
-};
+use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateTable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
@@ -28,11 +25,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_table<'bump>(
+	pub(crate) fn compile_create_table(
 		&self,
-		ast: AstCreateTable<'bump>,
+		ast: AstCreateTable,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut columns: Vec<TableColumnToCreate> = vec![];
 
 		let table_ns_segments: Vec<&str> = ast.table.namespace.iter().map(|n| n.text()).collect();
@@ -119,11 +116,11 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn resolve_sumtype_constraint<'bump>(
+	pub(crate) fn resolve_sumtype_constraint(
 		&self,
 		tx: &mut Transaction<'_>,
-		namespace: &BumpFragment<'bump>,
-		name: &BumpFragment<'bump>,
+		namespace: &Fragment,
+		name: &Fragment,
 		optional: bool,
 	) -> Result<TypeConstraint, ValueError> {
 		let ns_name = namespace.text();

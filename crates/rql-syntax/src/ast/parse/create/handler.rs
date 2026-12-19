@@ -21,8 +21,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_event(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_event(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name_frag = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -65,13 +65,13 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Event(AstCreateEvent {
-			token,
+			token: self.tokens.fragment(&token),
 			name: sumtype_ident,
 			variants,
 		}))
 	}
 
-	pub(crate) fn parse_handler(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_handler(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name_frag = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -118,9 +118,9 @@ impl<'bump> Parser<'bump> {
 
 		let body_end_pos = self.token_index;
 		let body_source = if body_start_pos < body_end_pos {
-			let start = self.tokens[body_start_pos].fragment.offset();
-			let end = self.tokens[body_end_pos - 1].fragment.source_end();
-			self.source[start..end].trim().to_string()
+			let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+			self.tokens.source()[start..end].trim().to_string()
 		} else {
 			String::new()
 		};
@@ -128,7 +128,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Handler(AstCreateHandler {
-			token,
+			token: self.tokens.fragment(&token),
 			name: handler_name,
 			on_event,
 			on_variant,
@@ -137,15 +137,15 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_migration(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_migration(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let name = match &self.current()?.kind {
 			TokenKind::Literal(Literal::Text) => {
-				let text = self.current()?.fragment.text().to_string();
+				let text = self.current().map(|t| self.tokens.text(&t).to_string())?;
 				self.advance()?;
 				text
 			}
 			_ => {
-				let fragment = self.current()?.fragment.to_owned();
+				let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "migration name as string literal".to_string(),
@@ -165,7 +165,7 @@ impl<'bump> Parser<'bump> {
 		let mut depth = 1u32;
 		while depth > 0 {
 			if self.is_eof() {
-				let fragment = self.tokens[body_start_pos].fragment.to_owned();
+				let fragment = self.tokens.fragment(&self.tokens.as_slice()[body_start_pos]);
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "closing '}'".to_string(),
@@ -193,9 +193,9 @@ impl<'bump> Parser<'bump> {
 
 		let body_end_pos = self.token_index;
 		let body_source = if body_start_pos < body_end_pos {
-			let start = self.tokens[body_start_pos].fragment.offset();
-			let end = self.tokens[body_end_pos - 1].fragment.source_end();
-			self.source[start..end].trim().to_string()
+			let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+			self.tokens.source()[start..end].trim().to_string()
 		} else {
 			String::new()
 		};
@@ -209,7 +209,7 @@ impl<'bump> Parser<'bump> {
 			let mut depth = 1u32;
 			while depth > 0 {
 				if self.is_eof() {
-					let fragment = self.tokens[rb_start_pos].fragment.to_owned();
+					let fragment = self.tokens.fragment(&self.tokens.as_slice()[rb_start_pos]);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "closing '}'".to_string(),
@@ -238,10 +238,10 @@ impl<'bump> Parser<'bump> {
 
 			let rb_end_pos = self.token_index;
 			let rb_source = if rb_start_pos < rb_end_pos {
-				let start = self.tokens[rb_start_pos].fragment.offset();
-				let end = self.tokens[rb_end_pos - 1].fragment.offset()
-					+ self.tokens[rb_end_pos - 1].fragment.text().len();
-				self.source[start..end].trim().to_string()
+				let start = self.tokens.as_slice()[rb_start_pos].span.outer_start as usize;
+				let end = self.tokens.as_slice()[rb_end_pos - 1].span.outer_start as usize
+					+ self.tokens.text(&self.tokens.as_slice()[rb_end_pos - 1]).len();
+				self.tokens.source()[start..end].trim().to_string()
 			} else {
 				String::new()
 			};
@@ -253,7 +253,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstCreate::Migration(AstCreateMigration {
-			token,
+			token: self.tokens.fragment(&token),
 			name,
 			body_source,
 			rollback_body_source,

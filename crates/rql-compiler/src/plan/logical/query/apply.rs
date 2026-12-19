@@ -10,7 +10,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_apply<'bump>(&self, ast: AstApply<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_apply(&self, ast: AstApply) -> Result<LogicalPlan, ValueError> {
 		let params = ast
 			.params
 			.into_iter()

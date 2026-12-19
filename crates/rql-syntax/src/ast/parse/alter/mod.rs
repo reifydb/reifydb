@@ -27,8 +27,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_alter(&mut self) -> Result<AstAlter<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_alter(&mut self) -> Result<AstAlter, ValueError> {
 		let token = self.consume_keyword(Keyword::Alter)?;
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Authentication))?).is_some() {
@@ -129,7 +129,7 @@ impl<'bump> Parser<'bump> {
 			return self.parse_alter_policy(token, AstPolicyTargetType::Feature);
 		}
 
-		let fragment = self.current()?.fragment.to_owned();
+		let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 		Err(ValueError::from(TypeError::Ast {
 			kind: AstErrorKind::UnexpectedToken {
 				expected: "SEQUENCE, FLOW, TABLE, USER, or a policy target type after ALTER"
@@ -140,10 +140,10 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	fn parse_alter_sequence(&mut self, token: Token<'bump>) -> Result<AstAlter<'bump>, ValueError> {
+	fn parse_alter_sequence(&mut self, token: Token<TokenKind>) -> Result<AstAlter, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		if segments.len() < 2 {
-			let fragment = token.fragment.to_owned();
+			let fragment = self.tokens.fragment(&token);
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "table.column or namespace.table.column after ALTER SEQUENCE"
@@ -169,17 +169,17 @@ impl<'bump> Parser<'bump> {
 		let value_token = self.consume(TokenKind::Literal(Literal::Number))?;
 
 		let column = column_token.into_fragment();
-		let value = AstLiteral::Number(AstLiteralNumber(value_token));
+		let value = AstLiteral::Number(AstLiteralNumber(self.tokens.fragment(&value_token)));
 
 		Ok(AstAlter::Sequence(AstAlterSequence {
-			token,
+			token: self.tokens.fragment(&token),
 			sequence,
 			column,
 			value,
 		}))
 	}
 
-	fn parse_alter_table(&mut self, token: Token<'bump>) -> Result<AstAlter<'bump>, ValueError> {
+	fn parse_alter_table(&mut self, token: Token<TokenKind>) -> Result<AstAlter, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -205,7 +205,7 @@ impl<'bump> Parser<'bump> {
 				self.consume_keyword(Keyword::Column)?;
 				let col_name = self.consume_identifier()?;
 				AstAlterTableAction::DropColumn {
-					column: col_name.fragment,
+					column: self.tokens.fragment(&col_name),
 				}
 			}
 		} else if self.current()?.is_keyword(Keyword::Truncate) {
@@ -223,11 +223,11 @@ impl<'bump> Parser<'bump> {
 			self.consume_keyword(Keyword::To)?;
 			let new_name = self.consume_identifier()?;
 			AstAlterTableAction::RenameColumn {
-				old_name: old_name.fragment,
-				new_name: new_name.fragment,
+				old_name: self.tokens.fragment(&old_name),
+				new_name: self.tokens.fragment(&new_name),
 			}
 		} else {
-			let fragment = self.current()?.fragment.to_owned();
+			let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "ADD, DROP, or RENAME".to_string(),
@@ -242,13 +242,13 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstAlter::Table(AstAlterTable {
-			token,
+			token: self.tokens.fragment(&token),
 			table,
 			action,
 		}))
 	}
 
-	fn parse_alter_remote_namespace(&mut self, token: Token<'bump>) -> Result<AstAlter<'bump>, ValueError> {
+	fn parse_alter_remote_namespace(&mut self, token: Token<TokenKind>) -> Result<AstAlter, ValueError> {
 		let segments = self.parse_double_colon_separated_identifiers()?;
 
 		let namespace = MaybeQualifiedNamespaceIdentifier::new(
@@ -270,13 +270,13 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"grpc" => {
 					let value = self.consume_literal(Literal::Text)?;
-					grpc = Some(value.fragment);
+					grpc = Some(self.tokens.fragment(&value));
 				}
 				_other => {
-					let fragment = key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "'grpc'".to_string(),
@@ -310,12 +310,12 @@ impl<'bump> Parser<'bump> {
 					expected: "'grpc' key in WITH block".to_string(),
 				},
 				message: "ALTER REMOTE NAMESPACE requires 'grpc' in WITH block".to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			})
 		})?;
 
 		Ok(AstAlter::RemoteNamespace(AstAlterRemoteNamespace {
-			token,
+			token: self.tokens.fragment(&token),
 			namespace,
 			grpc,
 		}))

@@ -3,22 +3,18 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::token::tokenize;
 
 #[test]
 fn test_desc() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from("desc");
-	let tokens = tokenize(&bump, &shared_source).unwrap();
-	assert_eq!(tokens.len(), 1);
-	assert_eq!(tokens[0].kind, TokenKind::Keyword(Keyword::Desc));
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	assert_eq!(tokens.as_slice().len(), 1);
+	assert_eq!(tokens.as_slice()[0].kind, TokenKind::Keyword(Keyword::Desc));
 }
 
 fn check_keyword(keyword: Keyword, repr: &str) {
-	let bump = Bump::new();
 	for mode in [false, true] {
 		let input_str = if mode {
 			format!("{repr} rest")
@@ -27,12 +23,17 @@ fn check_keyword(keyword: Keyword, repr: &str) {
 		};
 
 		let shared_source: Arc<str> = Arc::from(&*input_str);
-		let tokens = tokenize(&bump, &shared_source).unwrap();
-		assert!(tokens.len() >= 2);
-		assert_eq!(TokenKind::Keyword(keyword), tokens[0].kind, "type mismatch for keyword: {}", repr);
-		assert_eq!(tokens[0].fragment.text().to_lowercase(), repr.to_lowercase());
-		assert_eq!(tokens[0].fragment.column().0, 1);
-		assert_eq!(tokens[0].fragment.line().0, 1);
+		let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+		assert!(tokens.as_slice().len() >= 2);
+		assert_eq!(
+			TokenKind::Keyword(keyword),
+			tokens.as_slice()[0].kind,
+			"type mismatch for keyword: {}",
+			repr
+		);
+		assert_eq!(tokens.text(&tokens.as_slice()[0]).to_lowercase(), repr.to_lowercase());
+		assert_eq!(tokens.as_slice()[0].span.column, 1);
+		assert_eq!(tokens.as_slice()[0].span.line, 1);
 	}
 }
 
@@ -150,8 +151,6 @@ test_keyword_through => (Through, "THROUGH"),
 }
 
 fn check_no_keyword(repr: &str) {
-	let bump = Bump::new();
-
 	let test_cases = vec![
 		format!("{repr}_something_else"),
 		format!("{repr}SomethingElse"),
@@ -162,23 +161,23 @@ fn check_no_keyword(repr: &str) {
 	for input_str in test_cases {
 		let input = format!("{input_str} rest");
 		let shared_source: Arc<str> = Arc::from(&*input);
-		let tokens = tokenize(&bump, &shared_source).unwrap();
-		assert!(!tokens.is_empty());
+		let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+		assert!(!tokens.as_slice().is_empty());
 		assert_eq!(
-			tokens[0].kind,
+			tokens.as_slice()[0].kind,
 			TokenKind::Identifier,
 			"Input '{}' should produce an identifier, not a keyword",
 			input_str
 		);
-		assert_eq!(tokens[0].fragment.text(), &input_str);
+		assert_eq!(tokens.text(&tokens.as_slice()[0]), &input_str);
 	}
 
 	let input = format!("{repr} rest");
 	let shared_source: Arc<str> = Arc::from(&*input);
-	let tokens = tokenize(&bump, &shared_source).unwrap();
-	assert!(tokens.len() >= 2);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	assert!(tokens.as_slice().len() >= 2);
 	assert!(
-		matches!(tokens[0].kind, TokenKind::Keyword(_)),
+		matches!(tokens.as_slice()[0].kind, TokenKind::Keyword(_)),
 		"Input '{}' should be parsed as a keyword in case-insensitive mode",
 		repr
 	);
@@ -302,13 +301,12 @@ fn test_is_keyword() {
 
 #[test]
 fn test_select_is_not_keyword() {
-	let bump = Bump::new();
 	for input in ["SELECT rest", "select rest"] {
 		let shared_source: Arc<str> = Arc::from(input);
-		let tokens = tokenize(&bump, &shared_source).unwrap();
-		assert!(tokens.len() >= 2);
+		let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+		assert!(tokens.as_slice().len() >= 2);
 		assert_eq!(
-			tokens[0].kind,
+			tokens.as_slice()[0].kind,
 			TokenKind::Identifier,
 			"Input '{}' should produce an identifier, not a keyword",
 			input

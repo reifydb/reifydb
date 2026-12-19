@@ -3,6 +3,7 @@
 
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError, diagnostic::query::duplicate_field},
+	fragment::Fragment,
 	return_error,
 };
 
@@ -17,10 +18,10 @@ use crate::{
 				AstCreateAuthentication, AstCreateAuthenticationMethod, AstDropAuthentication,
 				AstDropAuthenticationMethod,
 			},
+			token::AstToken,
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpFragment,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -31,29 +32,26 @@ use crate::{
 
 const METHOD: &str = "method";
 
-struct MethodSettings<'bump> {
-	ttl: Option<Token<'bump>>,
-	promote_guest: Option<Token<'bump>>,
-	settings: Vec<AstAuthenticationMethodSetting<'bump>>,
+struct MethodSettings {
+	ttl: Option<Token<TokenKind>>,
+	promote_guest: Option<Token<TokenKind>>,
+	settings: Vec<AstAuthenticationMethodSetting>,
 }
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_create_authentication(
-		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_create_authentication(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		self.consume_keyword(Keyword::For)?;
 		let user_token = self.consume_identifier()?;
 		let entries = self.parse_body_entries()?;
 
 		Ok(AstCreate::Authentication(AstCreateAuthentication {
-			token,
-			user: user_token.fragment,
+			token: self.tokens.fragment(&token),
+			user: self.tokens.fragment(&user_token),
 			entries,
 		}))
 	}
 
-	pub(crate) fn parse_drop_authentication(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	pub(crate) fn parse_drop_authentication(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		self.consume_keyword(Keyword::For)?;
 		let user_token = self.consume_identifier()?;
@@ -62,12 +60,12 @@ impl<'bump> Parser<'bump> {
 		let method = entries
 			.iter()
 			.find(|e| e.key.text() == "method")
-			.map(|e| e.value.as_identifier().token.fragment)
-			.unwrap_or(BumpFragment::None);
+			.map(|e| e.value.as_identifier().token.clone())
+			.unwrap_or(Fragment::None);
 
 		Ok(AstDrop::Authentication(AstDropAuthentication {
-			token,
-			user: user_token.fragment,
+			token: self.tokens.fragment(&token),
+			user: self.tokens.fragment(&user_token),
 			if_exists,
 			method,
 		}))
@@ -75,7 +73,7 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn consume_method_word(&mut self) -> Result<bool, ValueError> {
 		let current = self.current()?;
-		if current.kind == TokenKind::Identifier && current.fragment.text().eq_ignore_ascii_case(METHOD) {
+		if current.kind == TokenKind::Identifier && self.tokens.text(&current).eq_ignore_ascii_case(METHOD) {
 			self.advance()?;
 			return Ok(true);
 		}
@@ -86,7 +84,7 @@ impl<'bump> Parser<'bump> {
 		if self.consume_method_word()? {
 			return Ok(());
 		}
-		let fragment = self.current()?.fragment.to_owned();
+		let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 		Err(ValueError::from(TypeError::Ast {
 			kind: AstErrorKind::UnexpectedToken {
 				expected: "'method'".to_string(),
@@ -98,14 +96,14 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_create_authentication_method(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstCreate, ValueError> {
 		let name = self.consume_identifier()?;
 		self.consume_keyword(Keyword::With)?;
 		let settings = self.parse_authentication_method_settings()?;
 
 		let Some(ttl) = settings.ttl else {
-			let fragment = name.fragment.to_owned();
+			let fragment = self.tokens.fragment(&name);
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "'ttl' is required for an authentication method".to_string(),
@@ -119,49 +117,61 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstCreate::AuthenticationMethod(AstCreateAuthenticationMethod {
-			token,
-			name: name.fragment,
-			ttl,
-			promote_guest: settings.promote_guest,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name),
+			ttl: AstToken {
+				kind: ttl.kind,
+				fragment: self.tokens.fragment(&ttl),
+			},
+			promote_guest: settings.promote_guest.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
 			settings: settings.settings,
 		}))
 	}
 
 	pub(crate) fn parse_alter_authentication_method(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstAlter<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstAlter, ValueError> {
 		let name = self.consume_identifier()?;
 		self.consume_keyword(Keyword::With)?;
 		let settings = self.parse_authentication_method_settings()?;
 
 		Ok(AstAlter::AuthenticationMethod(AstAlterAuthenticationMethod {
-			token,
-			name: name.fragment,
-			ttl: settings.ttl,
-			promote_guest: settings.promote_guest,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name),
+			ttl: settings.ttl.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
+			promote_guest: settings.promote_guest.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
 			settings: settings.settings,
 		}))
 	}
 
 	pub(crate) fn parse_drop_authentication_method(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstDrop<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name = self.consume_identifier()?;
 
 		Ok(AstDrop::AuthenticationMethod(AstDropAuthenticationMethod {
-			token,
-			name: name.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name),
 			if_exists,
 		}))
 	}
 
-	fn parse_authentication_method_settings(&mut self) -> Result<MethodSettings<'bump>, ValueError> {
+	fn parse_authentication_method_settings(&mut self) -> Result<MethodSettings, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut seen: Vec<Token<'bump>> = Vec::new();
+		let mut seen: Vec<Token<TokenKind>> = Vec::new();
 		let mut parsed = MethodSettings {
 			ttl: None,
 			promote_guest: None,
@@ -175,19 +185,19 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let key = self.consume_identifier()?;
-			if seen.iter().any(|earlier| earlier.fragment.text() == key.fragment.text()) {
-				return_error!(duplicate_field(key.fragment.to_owned(), key.fragment.text()));
+			if seen.iter().any(|earlier| self.tokens.text(&earlier) == self.tokens.text(&key)) {
+				return_error!(duplicate_field(self.tokens.fragment(&key), self.tokens.text(&key)));
 			}
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"ttl" => parsed.ttl = Some(self.consume_duration_or_forever()?),
 				"promote_guest" => parsed.promote_guest = Some(self.consume_boolean("promote_guest")?),
 				_ => {
 					let value = self.consume_setting_text(&key)?;
 					parsed.settings.push(AstAuthenticationMethodSetting {
-						key: key.fragment,
-						value: value.fragment,
+						key: self.tokens.fragment(&key),
+						value: self.tokens.fragment(&value),
 					});
 				}
 			}
@@ -206,26 +216,26 @@ impl<'bump> Parser<'bump> {
 		Ok(parsed)
 	}
 
-	fn consume_setting_text(&mut self, key: &Token<'bump>) -> Result<Token<'bump>, ValueError> {
+	fn consume_setting_text(&mut self, key: &Token<TokenKind>) -> Result<Token<TokenKind>, ValueError> {
 		let current = self.current()?;
 		if current.kind == TokenKind::Literal(Literal::Text) {
 			return self.advance();
 		}
-		let fragment = current.fragment.to_owned();
+		let fragment = self.tokens.fragment(&current);
 		Err(ValueError::from(TypeError::Ast {
 			kind: AstErrorKind::UnexpectedToken {
 				expected: "a string literal".to_string(),
 			},
 			message: format!(
 				"expected string literal for '{}', found `{}`",
-				key.fragment.text(),
+				self.tokens.text(&key),
 				fragment.text()
 			),
 			fragment,
 		}))
 	}
 
-	pub(crate) fn parse_body_entries(&mut self) -> Result<Vec<AstBodyEntry<'bump>>, ValueError> {
+	pub(crate) fn parse_body_entries(&mut self) -> Result<Vec<AstBodyEntry>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 		self.skip_new_line()?;
 
@@ -243,7 +253,7 @@ impl<'bump> Parser<'bump> {
 			let value = self.parse_node(Precedence::None)?;
 
 			entries.push(AstBodyEntry {
-				key: key_token.fragment,
+				key: self.tokens.fragment(&key_token),
 				value,
 			});
 

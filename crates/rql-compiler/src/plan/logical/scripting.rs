@@ -11,14 +11,14 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_closure<'bump>(
+	pub(crate) fn compile_closure(
 		&self,
-		ast: AstClosure<'bump>,
+		ast: AstClosure,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut parameters = Vec::new();
 		for param in ast.parameters {
-			let param_name = param.variable.token.fragment;
+			let param_name = param.variable.token;
 			let type_constraint = if let Some(ref ty) = param.type_annotation {
 				Some(convert_data_type_with_constraints(ty)?)
 			} else {

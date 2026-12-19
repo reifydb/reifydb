@@ -1,49 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	ast::{
-		ast::{Ast, query::AstLiteral},
-		identifier::{
-			MaybeQualifiedColumnIdentifier, MaybeQualifiedDictionaryIdentifier,
-			MaybeQualifiedIndexIdentifier, MaybeQualifiedTableIdentifier,
-		},
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
+	ast::{Ast, query::AstLiteral},
+	identifier::{
+		MaybeQualifiedColumnIdentifier, MaybeQualifiedDictionaryIdentifier, MaybeQualifiedIndexIdentifier,
+		MaybeQualifiedTableIdentifier,
 	},
-	bump::{BumpBox, BumpFragment},
-	token::token::Token,
 };
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstType<'bump> {
-	Named(BumpFragment<'bump>),
+pub enum AstType {
+	Named(Fragment),
 	Parameterized {
-		name: BumpFragment<'bump>,
-		params: Vec<AstTypeParameter<'bump>>,
+		name: Fragment,
+		params: Vec<AstTypeParameter>,
 	},
-	Optional(Box<AstType<'bump>>),
+	Optional(Box<AstType>),
 	Qualified {
-		namespace: BumpFragment<'bump>,
-		name: BumpFragment<'bump>,
+		namespace: Fragment,
+		name: Fragment,
 	},
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstTypeParameter<'bump> {
-	Type(AstType<'bump>),
-	Literal(AstLiteral<'bump>),
+pub enum AstTypeParameter {
+	Type(AstType),
+	Literal(AstLiteral),
 }
 
-impl<'bump> AstTypeParameter<'bump> {
-	pub fn fragment(&self) -> BumpFragment<'bump> {
+impl AstTypeParameter {
+	pub fn fragment(&self) -> Fragment {
 		match self {
-			AstTypeParameter::Type(ty) => *ty.name_fragment(),
+			AstTypeParameter::Type(ty) => ty.name_fragment().clone(),
 			AstTypeParameter::Literal(literal) => literal.clone().fragment(),
 		}
 	}
 }
 
-impl<'bump> AstType<'bump> {
-	pub fn name_fragment(&self) -> &BumpFragment<'bump> {
+impl AstType {
+	pub fn name_fragment(&self) -> &Fragment {
 		match self {
 			AstType::Named(fragment) => fragment,
 			AstType::Parameterized {
@@ -58,7 +56,7 @@ impl<'bump> AstType<'bump> {
 		}
 	}
 
-	pub fn namespace_fragment(&self) -> Option<&BumpFragment<'bump>> {
+	pub fn namespace_fragment(&self) -> Option<&Fragment> {
 		match self {
 			AstType::Qualified {
 				namespace,
@@ -70,18 +68,18 @@ impl<'bump> AstType<'bump> {
 }
 
 #[derive(Debug)]
-pub struct AstColumnToCreate<'bump> {
-	pub name: BumpFragment<'bump>,
-	pub ty: AstType<'bump>,
-	pub properties: Vec<AstColumnProperty<'bump>>,
+pub struct AstColumnToCreate {
+	pub name: Fragment,
+	pub ty: AstType,
+	pub properties: Vec<AstColumnProperty>,
 }
 
 #[derive(Debug)]
-pub enum AstColumnProperty<'bump> {
+pub enum AstColumnProperty {
 	AutoIncrement,
-	Dictionary(MaybeQualifiedDictionaryIdentifier<'bump>),
-	Saturation(BumpBox<'bump, Ast<'bump>>),
-	Default(BumpBox<'bump, Ast<'bump>>),
+	Dictionary(MaybeQualifiedDictionaryIdentifier),
+	Saturation(Box<Ast>),
+	Default(Box<Ast>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -99,24 +97,24 @@ pub enum AstSortDirection {
 }
 
 #[derive(Debug)]
-pub struct AstCreateIndex<'bump> {
-	pub token: Token<'bump>,
+pub struct AstCreateIndex {
+	pub token: Fragment,
 	pub index_type: AstIndexType,
-	pub index: MaybeQualifiedIndexIdentifier<'bump>,
-	pub columns: Vec<AstIndexColumn<'bump>>,
-	pub filters: Vec<BumpBox<'bump, Ast<'bump>>>,
-	pub map: Option<BumpBox<'bump, Ast<'bump>>>,
+	pub index: MaybeQualifiedIndexIdentifier,
+	pub columns: Vec<AstIndexColumn>,
+	pub filters: Vec<Box<Ast>>,
+	pub map: Option<Box<Ast>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstIndexColumn<'bump> {
-	pub column: MaybeQualifiedColumnIdentifier<'bump>,
+pub struct AstIndexColumn {
+	pub column: MaybeQualifiedColumnIdentifier,
 	pub order: Option<AstSortDirection>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstPrimaryKey<'bump> {
-	pub columns: Vec<AstIndexColumn<'bump>>,
+pub struct AstPrimaryKey {
+	pub columns: Vec<AstIndexColumn>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,21 +124,21 @@ pub enum AstColumnPropertyKind {
 }
 
 #[derive(Debug)]
-pub struct AstColumnPropertyEntry<'bump> {
+pub struct AstColumnPropertyEntry {
 	pub kind: AstColumnPropertyKind,
-	pub value: BumpBox<'bump, Ast<'bump>>,
+	pub value: Box<Ast>,
 }
 
 #[derive(Debug)]
-pub struct AstCreatePrimaryKey<'bump> {
-	pub token: Token<'bump>,
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub columns: Vec<AstIndexColumn<'bump>>,
+pub struct AstCreatePrimaryKey {
+	pub token: Fragment,
+	pub table: MaybeQualifiedTableIdentifier,
+	pub columns: Vec<AstIndexColumn>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateColumnProperty<'bump> {
-	pub token: Token<'bump>,
-	pub column: MaybeQualifiedColumnIdentifier<'bump>,
-	pub properties: Vec<AstColumnPropertyEntry<'bump>>,
+pub struct AstCreateColumnProperty {
+	pub token: Fragment,
+	pub column: MaybeQualifiedColumnIdentifier,
+	pub properties: Vec<AstColumnPropertyEntry>,
 }

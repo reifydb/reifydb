@@ -10,7 +10,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_extend<'bump>(&self, ast: AstExtend<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_extend(&self, ast: AstExtend) -> Result<LogicalPlan, ValueError> {
 		let extend = ast
 			.nodes
 			.into_iter()

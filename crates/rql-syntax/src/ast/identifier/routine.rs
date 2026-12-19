@@ -1,122 +1,121 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	ast::identifier::{
-		MaybeQualifiedBindingIdentifier, MaybeQualifiedFunctionIdentifier, MaybeQualifiedHandlerIdentifier,
-		MaybeQualifiedIdentifier, MaybeQualifiedProcedureIdentifier, MaybeQualifiedSinkIdentifier,
-		MaybeQualifiedSourceIdentifier, MaybeQualifiedTestIdentifier,
-	},
-	bump::BumpFragment,
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::identifier::{
+	MaybeQualifiedBindingIdentifier, MaybeQualifiedFunctionIdentifier, MaybeQualifiedHandlerIdentifier,
+	MaybeQualifiedIdentifier, MaybeQualifiedProcedureIdentifier, MaybeQualifiedSinkIdentifier,
+	MaybeQualifiedSourceIdentifier, MaybeQualifiedTestIdentifier,
 };
 
-impl<'bump> MaybeQualifiedFunctionIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedFunctionIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespaces: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespaces(mut self, namespaces: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespaces(mut self, namespaces: Vec<Fragment>) -> Self {
 		self.namespaces = namespaces;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedProcedureIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedProcedureIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedTestIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedTestIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedSourceIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedSourceIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedHandlerIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedHandlerIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedSinkIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedSinkIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}
 }
 
-impl<'bump> MaybeQualifiedBindingIdentifier<'bump> {
-	pub fn new(name: BumpFragment<'bump>) -> Self {
+impl MaybeQualifiedBindingIdentifier {
+	pub fn new(name: Fragment) -> Self {
 		Self {
 			namespace: Vec::new(),
 			name,
 		}
 	}
 
-	pub fn with_namespace(mut self, namespace: Vec<BumpFragment<'bump>>) -> Self {
+	pub fn with_namespace(mut self, namespace: Vec<Fragment>) -> Self {
 		self.namespace = namespace;
 		self
 	}

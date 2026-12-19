@@ -3,15 +3,11 @@
 
 use std::{slice::Iter, sync::Arc};
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_compiler::expression::ExpressionCompiler;
 use reifydb_rql_expression::Expression;
-use reifydb_rql_syntax::{
-	ast::{ast::Ast, parse_str},
-	bump::BumpBox,
-};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 use tracing::instrument;
@@ -90,9 +86,8 @@ pub fn compile_write_policies(
 	if policies.is_empty() {
 		return Err(no_policy_error(target));
 	}
-	let bump = Bump::new();
 	let mut conditions = Vec::new();
-	for_each_policy_condition(&policies, &bump, |policy, condition_expr| {
+	for_each_policy_condition(&policies, |policy, condition_expr| {
 		conditions.push(CompiledCondition {
 			policy_name: policy.name.as_deref().unwrap_or("<unnamed>").to_string(),
 			reads_row: reads_row(condition_expr),
@@ -199,8 +194,7 @@ fn evaluate_session_policies(
 			 default-deny decision, silently admitting the session (policies={count})"
 		);
 	}
-	let bump = Bump::new();
-	for_each_policy_condition(policies, &bump, |_policy, condition_expr| {
+	for_each_policy_condition(policies, |_policy, condition_expr| {
 		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
 		if passed {
 			return Ok(());
@@ -245,9 +239,8 @@ fn evaluate_identity_policies(
 			 identity past policy enforcement (policies={count})"
 		);
 	}
-	let bump = Bump::new();
 	let target_name = format!("{}::{}", target.namespace, target.object);
-	for_each_policy_condition(policies, &bump, |policy, condition_expr| {
+	for_each_policy_condition(policies, |policy, condition_expr| {
 		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
 		if passed {
 			return Ok(());
@@ -289,17 +282,13 @@ fn no_policy_error(target: &PolicyTarget<'_>) -> ValueError {
 	.into()
 }
 
-fn for_each_policy_condition<F>(
-	policies: &[(Policy, PolicyOperation)],
-	bump: &Bump,
-	mut on_condition: F,
-) -> Result<(), ValueError>
+fn for_each_policy_condition<F>(policies: &[(Policy, PolicyOperation)], mut on_condition: F) -> Result<(), ValueError>
 where
 	F: FnMut(&Policy, &Expression) -> Result<(), ValueError>,
 {
 	for (policy, op) in policies {
 		let body_source: Arc<str> = Arc::from(op.body_source.as_str());
-		let statements = parse_str(bump, &body_source)?;
+		let statements = parse(&body_source)?;
 		for stmt in statements {
 			for node in stmt.nodes {
 				let Some(condition_expr) = compile_policy_condition(node)? else {
@@ -313,10 +302,10 @@ where
 }
 
 #[inline]
-fn compile_policy_condition(node: Ast<'_>) -> Result<Option<Expression>, ValueError> {
+fn compile_policy_condition(node: Ast) -> Result<Option<Expression>, ValueError> {
 	let expr = match node {
-		Ast::Require(req) => ExpressionCompiler::compile(BumpBox::into_inner(req.body))?,
-		Ast::Filter(filter) => ExpressionCompiler::compile(BumpBox::into_inner(filter.node))?,
+		Ast::Require(req) => ExpressionCompiler::compile(*req.body)?,
+		Ast::Filter(filter) => ExpressionCompiler::compile(*filter.node)?,
 		_ => return Ok(None),
 	};
 	Ok(Some(expr))

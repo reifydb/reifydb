@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, dml::AstAppend, query::AstFrom},
@@ -15,11 +13,10 @@ use crate::{
 
 #[test]
 fn test_append_query_basic() {
-	let bump = Bump::new();
 	let source = "append { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -48,11 +45,10 @@ fn test_append_query_basic() {
 
 #[test]
 fn test_append_query_with_from() {
-	let bump = Bump::new();
 	let source = "from test::source1 append { from test::source2 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -84,11 +80,10 @@ fn test_append_query_with_from() {
 
 #[test]
 fn test_append_query_chained() {
-	let bump = Bump::new();
 	let source = "from test::source1 append { from test::source2 } append { from test::source3 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -102,11 +97,10 @@ fn test_append_query_chained() {
 
 #[test]
 fn test_append_query_without_ttl() {
-	let bump = Bump::new();
 	let source = "append { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -121,33 +115,30 @@ fn test_append_query_without_ttl() {
 
 #[test]
 fn test_append_query_rejects_a_forget_duration() {
-	let bump = Bump::new();
 	let source = "append { from test::orders } with { forget: 1h }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 
 	assert!(parser.parse().is_err(), "a forget on append must be rejected");
 }
 
 #[test]
 fn test_append_query_rejects_a_full_forget_config() {
-	let bump = Bump::new();
 	let source = "append { from test::orders } with { forget: 30m, on: updated }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 
 	assert!(parser.parse().is_err(), "a forget on append must be rejected");
 }
 
 #[test]
 fn test_append_query_with_unknown_key_rejected() {
-	let bump = Bump::new();
 	let source = "append { from test::orders } with { unknown: 'foo' }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
 	assert!(result.is_err(), "append should reject unknown WITH keys");
 }

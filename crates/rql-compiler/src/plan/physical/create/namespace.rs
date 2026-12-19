@@ -11,7 +11,7 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_namespace<'bump>(
+	pub(crate) fn compile_create_namespace(
 		&mut self,
 		_rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateNamespaceNode,
@@ -22,7 +22,7 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_create_remote_namespace<'bump>(
+	pub(crate) fn compile_create_remote_namespace(
 		&mut self,
 		_rx: &mut Transaction<'_>,
 		create: logical::create::node::CreateRemoteNamespaceNode,

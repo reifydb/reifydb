@@ -3,7 +3,6 @@
 
 use std::sync::{Arc, LazyLock};
 
-use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
@@ -92,18 +91,16 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 		};
 
 		let source: Arc<str> = Arc::from(query.as_str());
-		let bump = Bump::new();
-		let tokens =
-			Lexer::new(&bump, &source).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
-				procedure: Fragment::internal("graphql::explain"),
-				reason: format!("{e}"),
-			})?;
-		let mut parser = Parser::new(&bump, tokens);
+		let tokens = Lexer::new(&source).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
+			procedure: Fragment::internal("graphql::explain"),
+			reason: format!("{e}"),
+		})?;
+		let mut parser = Parser::new(tokens);
 		let operation = parser.parse_operation().map_err(|e| RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal("graphql::explain"),
 			reason: format!("{e}"),
 		})?;
-		let statement = Compiler::new(&bump, ctx.catalog.clone()).compile(ctx.tx, &operation).map_err(|e| {
+		let statement = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &operation).map_err(|e| {
 			RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("graphql::explain"),
 				reason: format!("{e}"),
@@ -144,7 +141,7 @@ fn explain_columns() -> Vec<(String, TypeSpec)> {
 	])
 }
 
-fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {
+fn flatten(ast: &Ast, depth: usize, rows: &mut Vec<(String, String)>) {
 	let indent = "  ".repeat(depth);
 	match ast {
 		Ast::For(AstFor {
@@ -155,7 +152,7 @@ fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {
 		}) => {
 			rows.push((
 				"For".to_string(),
-				format!("{}{} in {}", indent, variable.token.value(), render_let_value(iterable)),
+				format!("{}{} in {}", indent, variable.token.text(), render_let_value(iterable)),
 			));
 			for stmt in &body.statements {
 				for node in &stmt.nodes {
@@ -170,7 +167,7 @@ fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {
 	}
 }
 
-fn kind_of(ast: &Ast<'_>) -> &'static str {
+fn kind_of(ast: &Ast) -> &'static str {
 	match ast {
 		Ast::From(_) => "From",
 		Ast::Filter(_) => "Filter",
@@ -193,7 +190,7 @@ fn kind_of(ast: &Ast<'_>) -> &'static str {
 	}
 }
 
-fn detail_of(ast: &Ast<'_>) -> String {
+fn detail_of(ast: &Ast) -> String {
 	match ast {
 		Ast::From(AstFrom::Source {
 			source,
@@ -205,7 +202,7 @@ fn detail_of(ast: &Ast<'_>) -> String {
 		Ast::From(AstFrom::Variable {
 			variable,
 			..
-		}) => variable.token.value().to_string(),
+		}) => variable.token.text().to_string(),
 		Ast::From(_) => String::new(),
 		Ast::Join(node) => match &**node {
 			AstJoin::NaturalJoin {
@@ -230,7 +227,7 @@ fn detail_of(ast: &Ast<'_>) -> String {
 		Ast::Take(AstTake {
 			take: AstTakeValue::Variable(t),
 			..
-		}) => format!("${}", t.value()),
+		}) => format!("${}", t.text()),
 		Ast::Skip(AstSkip {
 			skip: AstTakeValue::Literal(n),
 			..
@@ -238,7 +235,7 @@ fn detail_of(ast: &Ast<'_>) -> String {
 		Ast::Skip(AstSkip {
 			skip: AstTakeValue::Variable(t),
 			..
-		}) => format!("${}", t.value()),
+		}) => format!("${}", t.text()),
 		Ast::Filter(filter) => render(&filter.node),
 		Ast::Map(map) => map.nodes.iter().map(render).collect::<Vec<_>>().join(", "),
 		Ast::Let(AstLet {
@@ -266,7 +263,7 @@ fn detail_of(ast: &Ast<'_>) -> String {
 				.map(|s| s.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | "))
 				.collect::<Vec<_>>()
 				.join("; ");
-			format!("{} in {} {{ {} }}", variable.token.value(), render_let_value(iterable), body_str)
+			format!("{} in {} {{ {} }}", variable.token.text(), render_let_value(iterable), body_str)
 		}
 		Ast::Append(AstAppend::IntoVariable {
 			target,
@@ -279,12 +276,12 @@ fn detail_of(ast: &Ast<'_>) -> String {
 				}
 				AstAppendSource::Inline(list) => render_list(list),
 			};
-			format!("{} from {}", target.token.value(), src_str)
+			format!("{} from {}", target.token.text(), src_str)
 		}
 		Ast::Append(AstAppend::Query {
 			..
 		}) => "query".to_string(),
-		Ast::Variable(v) => v.token.value().to_string(),
+		Ast::Variable(v) => v.token.text().to_string(),
 		Ast::List(list) => render_list(list),
 		Ast::Inline(inline) => render_inline(inline),
 		Ast::SubQuery(sq) => {
@@ -295,7 +292,7 @@ fn detail_of(ast: &Ast<'_>) -> String {
 	}
 }
 
-fn render_pipeline_node(ast: &Ast<'_>) -> String {
+fn render_pipeline_node(ast: &Ast) -> String {
 	match ast {
 		Ast::From(AstFrom::Source {
 			source,
@@ -304,7 +301,7 @@ fn render_pipeline_node(ast: &Ast<'_>) -> String {
 		Ast::From(AstFrom::Variable {
 			variable,
 			..
-		}) => format!("from {}", variable.token.value()),
+		}) => format!("from {}", variable.token.text()),
 		Ast::Filter(filter) => format!("filter {}", render(&filter.node)),
 		Ast::Map(map) => {
 			let cols = map.nodes.iter().map(render).collect::<Vec<_>>().join(", ");
@@ -322,12 +319,12 @@ fn render_pipeline_node(ast: &Ast<'_>) -> String {
 	}
 }
 
-fn render_list(list: &AstList<'_>) -> String {
+fn render_list(list: &AstList) -> String {
 	let inner = list.nodes.iter().map(render).collect::<Vec<_>>().join(", ");
 	format!("[{}]", inner)
 }
 
-fn render_inline(inline: &AstInline<'_>) -> String {
+fn render_inline(inline: &AstInline) -> String {
 	let body = inline
 		.keyed_values
 		.iter()
@@ -337,7 +334,7 @@ fn render_inline(inline: &AstInline<'_>) -> String {
 	format!("{{{}}}", body)
 }
 
-fn render_let_value(value: &LetValue<'_>) -> String {
+fn render_let_value(value: &LetValue) -> String {
 	match value {
 		LetValue::Statement(stmt) => {
 			stmt.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ")
@@ -346,7 +343,7 @@ fn render_let_value(value: &LetValue<'_>) -> String {
 	}
 }
 
-fn render(ast: &Ast<'_>) -> String {
+fn render(ast: &Ast) -> String {
 	match ast {
 		Ast::Identifier(ident) => ident.text().to_string(),
 		Ast::Literal(AstLiteral::Number(n)) => n.value().to_string(),
@@ -366,18 +363,18 @@ fn render(ast: &Ast<'_>) -> String {
 				render(&infix.right)
 			),
 		},
-		Ast::Variable(v) => v.token.value().to_string(),
+		Ast::Variable(v) => v.token.text().to_string(),
 		Ast::Inline(inline) => render_inline(inline),
 		Ast::List(list) => render_list(list),
 		Ast::SubQuery(sq) => {
 			let body = sq.statement.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ");
 			format!("({})", body)
 		}
-		_ => ast.token().fragment.text().to_string(),
+		_ => ast.token().text().to_string(),
 	}
 }
 
-fn operator_symbol(op: &InfixOperator<'_>) -> &'static str {
+fn operator_symbol(op: &InfixOperator) -> &'static str {
 	match op {
 		InfixOperator::Add(_) => "+",
 		InfixOperator::Subtract(_) => "-",

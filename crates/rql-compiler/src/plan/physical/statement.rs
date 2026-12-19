@@ -16,10 +16,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_statement<'bump>(
+	pub(crate) fn compile_statement(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		plan: LogicalPlan<'bump>,
+		plan: LogicalPlan,
 	) -> Result<PhysicalPlan, ValueError> {
 		match plan {
 			LogicalPlan::CreateNamespace(create) => self.compile_create_namespace(rx, create),
@@ -188,10 +188,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	fn compile_run_tests<'bump>(
+	fn compile_run_tests(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		scope: logical::create::node::RunTestsNode<'bump>,
+		scope: logical::create::node::RunTestsNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		match scope {
 			logical::create::node::RunTestsNode::All => {
@@ -258,7 +258,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	fn compile_create_migration<'bump>(
+	fn compile_create_migration(
 		&mut self,
 		create: logical::create::node::CreateMigrationNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -270,7 +270,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	fn compile_alter_remote_namespace<'bump>(
+	fn compile_alter_remote_namespace(
 		&mut self,
 		alter: logical::alter::remote_namespace::AlterRemoteNamespaceNode,
 	) -> Result<PhysicalPlan, ValueError> {

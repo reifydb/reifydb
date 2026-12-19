@@ -9,18 +9,17 @@ use crate::{
 		identifier::UnresolvedObjectIdentifier,
 		parse::Parser,
 	},
-	bump::BumpBox,
 	diagnostic::{AstError, OperationKind},
 	token::{keyword::Keyword, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_delete(&mut self) -> Result<AstDelete<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_delete(&mut self) -> Result<AstDelete, ValueError> {
 		let token = self.consume_keyword(Keyword::Delete)?;
 
 		if self.is_eof() || !matches!(self.current()?.kind, TokenKind::Identifier | TokenKind::Keyword(_)) {
 			return Err(AstError::DeleteMissingTarget {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -36,7 +35,7 @@ impl<'bump> Parser<'bump> {
 
 		if self.is_eof() || !self.current()?.is_keyword(Keyword::Filter) {
 			return Err(AstError::DeleteMissingFilterClause {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -44,7 +43,7 @@ impl<'bump> Parser<'bump> {
 
 		let take = if !self.is_eof() && self.current()?.is_keyword(Keyword::Take) {
 			let take = self.parse_take()?;
-			Some(BumpBox::new_in(Ast::Take(take), self.bump()))
+			Some(Box::new(Ast::Take(take)))
 		} else {
 			None
 		};
@@ -55,7 +54,7 @@ impl<'bump> Parser<'bump> {
 			if !had_braces {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::Returning,
-					fragment: returning_token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&returning_token),
 				}
 				.into());
 			}
@@ -65,9 +64,9 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstDelete {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
-			filter: BumpBox::new_in(Ast::Filter(filter), self.bump()),
+			filter: Box::new(Ast::Filter(filter)),
 			take,
 			returning,
 		})

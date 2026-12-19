@@ -10,80 +10,80 @@ use reifydb_rql_syntax::ast::identifier::{
 use crate::plan::logical::LogicalPlan;
 
 #[derive(Debug)]
-pub struct DeleteTableNode<'bump> {
-	pub target: MaybeQualifiedTableIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct DeleteTableNode {
+	pub target: MaybeQualifiedTableIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct DeleteRingBufferNode<'bump> {
-	pub target: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct DeleteRingBufferNode {
+	pub target: MaybeQualifiedRingBufferIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertTableNode<'bump> {
-	pub target: MaybeQualifiedTableIdentifier<'bump>,
-	pub source: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct InsertTableNode {
+	pub target: MaybeQualifiedTableIdentifier,
+	pub source: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertRingBufferNode<'bump> {
-	pub target: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub source: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct InsertRingBufferNode {
+	pub target: MaybeQualifiedRingBufferIdentifier,
+	pub source: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertQueueNode<'bump> {
-	pub target: MaybeQualifiedQueueIdentifier<'bump>,
-	pub source: Box<LogicalPlan<'bump>>,
+pub struct InsertQueueNode {
+	pub target: MaybeQualifiedQueueIdentifier,
+	pub source: Box<LogicalPlan>,
 	pub deduplication_key: Option<Expression>,
 	pub not_before: Option<Expression>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertDictionaryNode<'bump> {
-	pub target: MaybeQualifiedDictionaryIdentifier<'bump>,
-	pub source: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct InsertDictionaryNode {
+	pub target: MaybeQualifiedDictionaryIdentifier,
+	pub source: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct InsertSeriesNode<'bump> {
-	pub target: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub source: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct InsertSeriesNode {
+	pub target: MaybeQualifiedSeriesIdentifier,
+	pub source: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct DeleteSeriesNode<'bump> {
-	pub target: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct DeleteSeriesNode {
+	pub target: MaybeQualifiedSeriesIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateTableNode<'bump> {
-	pub target: MaybeQualifiedTableIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct UpdateTableNode {
+	pub target: MaybeQualifiedTableIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateRingBufferNode<'bump> {
-	pub target: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct UpdateRingBufferNode {
+	pub target: MaybeQualifiedRingBufferIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct UpdateSeriesNode<'bump> {
-	pub target: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub input: Box<LogicalPlan<'bump>>,
-	pub returning: Option<Vec<LogicalPlan<'bump>>>,
+pub struct UpdateSeriesNode {
+	pub target: MaybeQualifiedSeriesIdentifier,
+	pub input: Box<LogicalPlan>,
+	pub returning: Option<Vec<LogicalPlan>>,
 }

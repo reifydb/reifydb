@@ -26,8 +26,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_table(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_table(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
 			self.consume_keyword(Keyword::Exists)?;
@@ -61,7 +61,7 @@ impl<'bump> Parser<'bump> {
 				let key = self.consume_identifier()?;
 				self.consume_operator(Operator::Colon)?;
 
-				match key.fragment.text() {
+				match self.tokens.text(&key) {
 					"row" => {
 						settings = Some(self.parse_row_config()?);
 					}
@@ -73,12 +73,12 @@ impl<'bump> Parser<'bump> {
 					}
 					"eviction" => {
 						if eviction.is_some() {
-							return Err(duplicate_eviction(&key));
+							return Err(duplicate_eviction(&self.tokens, &key));
 						}
 						eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 					}
 					_other => {
-						let fragment = key.fragment.to_owned();
+						let fragment = self.tokens.fragment(&key);
 						return Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::UnexpectedToken {
 								expected: "'row', 'partition', 'time', or 'eviction'"
@@ -107,10 +107,10 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::CloseCurly)?;
 		}
 
-		apply_ttl_eviction(&mut settings, eviction)?;
+		apply_ttl_eviction(&self.tokens, &mut settings, eviction)?;
 
 		Ok(AstCreate::Table(AstCreateTable {
-			token,
+			token: self.tokens.fragment(&token),
 			table,
 			if_not_exists,
 			columns,
@@ -120,7 +120,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_ringbuffer(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_ringbuffer(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -133,7 +133,7 @@ impl<'bump> Parser<'bump> {
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut settings = None;
 		let mut time_declaration = AstTimeDeclaration::default();
-		let mut eviction: Option<ParsedEviction<'bump>> = None;
+		let mut eviction: Option<ParsedEviction> = None;
 
 		loop {
 			self.skip_new_line()?;
@@ -162,21 +162,21 @@ impl<'bump> Parser<'bump> {
 							},
 							message: format!(
 								"expected 'capacity', 'eviction', 'partition', or 'row', found `{}`",
-								current.fragment.text()
+								self.tokens.text(&current)
 							),
-							fragment: current.fragment.to_owned(),
+							fragment: self.tokens.fragment(&current),
 						}));
 					}
 				}
 			};
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"capacity" => {
 					let capacity_token = self.consume(TokenKind::Literal(Literal::Number))?;
-					capacity =
-						Some(capacity_token.fragment.text().parse::<u64>().map_err(|_| {
-							let fragment = capacity_token.fragment.to_owned();
+					capacity = Some(self.tokens.text(&capacity_token).parse::<u64>().map_err(
+						|_| {
+							let fragment = self.tokens.fragment(&capacity_token);
 							ValueError::from(TypeError::Ast {
 								kind: AstErrorKind::UnexpectedToken {
 									expected: "valid capacity number".to_string(),
@@ -188,7 +188,8 @@ impl<'bump> Parser<'bump> {
 								),
 								fragment,
 							})
-						})?);
+						},
+					)?);
 				}
 				"partition" => {
 					partition_by = self.parse_partition_config()?;
@@ -201,12 +202,12 @@ impl<'bump> Parser<'bump> {
 				}
 				"eviction" => {
 					if eviction.is_some() {
-						return Err(duplicate_eviction(&key));
+						return Err(duplicate_eviction(&self.tokens, &key));
 					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
 				_other => {
-					let fragment = key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected:
@@ -240,7 +241,7 @@ impl<'bump> Parser<'bump> {
 			let fragment = self
 				.current()
 				.ok()
-				.map(|t| t.fragment.to_owned())
+				.map(|t| self.tokens.fragment(&t))
 				.unwrap_or_else(|| Fragment::internal("end of input"));
 			ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
@@ -256,10 +257,10 @@ impl<'bump> Parser<'bump> {
 		})?;
 
 		let ringbuffer = MaybeQualifiedRingBufferIdentifier::new(name).with_namespace(namespace);
-		apply_ttl_eviction(&mut settings, eviction)?;
+		apply_ttl_eviction(&self.tokens, &mut settings, eviction)?;
 
 		Ok(AstCreate::RingBuffer(AstCreateRingBuffer {
-			token,
+			token: self.tokens.fragment(&token),
 			ringbuffer,
 			columns,
 			capacity,

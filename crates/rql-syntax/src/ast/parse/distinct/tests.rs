@@ -3,18 +3,15 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{ast::parse::Ast, token::tokenize};
 
 #[test]
 fn test_distinct_empty_braces() {
-	let bump = Bump::new();
 	let source = "DISTINCT {}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -27,11 +24,10 @@ fn test_distinct_empty_braces() {
 
 #[test]
 fn test_distinct_single_column() {
-	let bump = Bump::new();
 	let source = "DISTINCT {name}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -45,11 +41,10 @@ fn test_distinct_single_column() {
 
 #[test]
 fn test_distinct_multiple_columns() {
-	let bump = Bump::new();
 	let source = "DISTINCT {name, age}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -64,11 +59,10 @@ fn test_distinct_multiple_columns() {
 
 #[test]
 fn test_distinct_bare_at_eof() {
-	let bump = Bump::new();
 	let source = "DISTINCT";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -81,11 +75,10 @@ fn test_distinct_bare_at_eof() {
 
 #[test]
 fn test_distinct_bare_followed_by_operator() {
-	let bump = Bump::new();
 	let source = "DISTINCT FROM users";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	let statement = &result[0];
@@ -99,11 +92,10 @@ fn test_distinct_bare_followed_by_operator() {
 
 #[test]
 fn test_distinct_no_ttl_when_with_clause_absent() {
-	let bump = Bump::new();
 	let source = "DISTINCT { x }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();

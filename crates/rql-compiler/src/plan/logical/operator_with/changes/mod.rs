@@ -2,11 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
-use reifydb_rql_syntax::{
-	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
-	token::token::Token,
-};
-use reifydb_value::error::ValueError;
+use reifydb_rql_syntax::ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	error::RqlError,
@@ -17,9 +14,9 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_changes_with<'bump>(
-		token: &Token<'bump>,
-		with: Option<&AstOperatorWith<'bump>>,
+	pub(crate) fn compile_changes_with(
+		token: &Fragment,
+		with: Option<&AstOperatorWith>,
 	) -> Result<ChangesWith, ValueError> {
 		let mut changes = ChangesWith::default();
 		for entry in entries(with) {
@@ -35,7 +32,7 @@ impl Compiler {
 	}
 }
 
-fn compile_insert(entry: &AstOperatorWithEntry<'_>) -> Result<InsertTo, ValueError> {
+fn compile_insert(entry: &AstOperatorWithEntry) -> Result<InsertTo, ValueError> {
 	match target(entry)? {
 		"insert" => Ok(InsertTo::Insert),
 		"drop" => Ok(InsertTo::Drop),
@@ -43,7 +40,7 @@ fn compile_insert(entry: &AstOperatorWithEntry<'_>) -> Result<InsertTo, ValueErr
 	}
 }
 
-fn compile_delete(entry: &AstOperatorWithEntry<'_>) -> Result<DeleteTo, ValueError> {
+fn compile_delete(entry: &AstOperatorWithEntry) -> Result<DeleteTo, ValueError> {
 	match target(entry)? {
 		"delete" => Ok(DeleteTo::Delete),
 		"insert" => Ok(DeleteTo::Insert),
@@ -52,7 +49,7 @@ fn compile_delete(entry: &AstOperatorWithEntry<'_>) -> Result<DeleteTo, ValueErr
 	}
 }
 
-fn compile_update(entry: &AstOperatorWithEntry<'_>, changes: &mut ChangesWith) -> Result<(), ValueError> {
+fn compile_update(entry: &AstOperatorWithEntry, changes: &mut ChangesWith) -> Result<(), ValueError> {
 	changes.update = match target(entry)? {
 		"update" => UpdateTo::Update,
 		"insert" => UpdateTo::Insert,
@@ -63,7 +60,7 @@ fn compile_update(entry: &AstOperatorWithEntry<'_>, changes: &mut ChangesWith) -
 	Ok(())
 }
 
-fn target<'a>(entry: &'a AstOperatorWithEntry<'_>) -> Result<&'a str, ValueError> {
+fn target<'a>(entry: &'a AstOperatorWithEntry) -> Result<&'a str, ValueError> {
 	match &entry.value {
 		Some(AstOperatorWithValue::Word(token)) => Ok(token.fragment.text()),
 		Some(AstOperatorWithValue::Block(settings)) => {
@@ -82,7 +79,7 @@ fn target<'a>(entry: &'a AstOperatorWithEntry<'_>) -> Result<&'a str, ValueError
 	}
 }
 
-fn compile_on(entry: &AstOperatorWithEntry<'_>) -> Result<Vec<String>, ValueError> {
+fn compile_on(entry: &AstOperatorWithEntry) -> Result<Vec<String>, ValueError> {
 	let Some(AstOperatorWithValue::Block(settings)) = &entry.value else {
 		return Ok(Vec::new());
 	};
@@ -103,11 +100,11 @@ fn compile_on(entry: &AstOperatorWithEntry<'_>) -> Result<Vec<String>, ValueErro
 		.collect()
 }
 
-fn check_changes(token: &Token<'_>, changes: &ChangesWith) -> Result<(), ValueError> {
+fn check_changes(token: &Fragment, changes: &ChangesWith) -> Result<(), ValueError> {
 	let refuse = |reason: &str| -> Result<(), ValueError> {
 		Err(RqlError::ChangesWithRefused {
 			reason: reason.to_string(),
-			fragment: token.fragment.to_owned(),
+			fragment: token.clone(),
 		}
 		.into())
 	};

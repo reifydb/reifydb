@@ -6,7 +6,6 @@ mod series_scan;
 
 use std::sync::{Arc, LazyLock};
 
-use bumpalo::Bump;
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
@@ -24,7 +23,7 @@ use reifydb_rql_compiler::{
 		system_columns::check_system_columns,
 	},
 };
-use reifydb_rql_syntax::{ast::parse_str, bump::Sources};
+use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},
@@ -72,14 +71,12 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 		let query = extract_query(ctx.params, "rql::explain")?;
 
 		let source: Arc<str> = Arc::from(query.as_str());
-		let bump = Bump::new();
-		let sources = Sources::new();
-		let statements = parse_str(&bump, &source)?;
+		let statements = parse(&source)?;
 
 		let mut walker = PhysicalWalker::default();
 		for statement in statements {
 			let logical = compile_logical(ctx.catalog, ctx.tx, statement)?;
-			let logical = inject_from_policies(logical, &bump, &sources, ctx.catalog, ctx.tx)?;
+			let logical = inject_from_policies(logical, ctx.catalog, ctx.tx)?;
 			if let Some(mut plan) = compile_physical(ctx.catalog, ctx.tx, logical)? {
 				optimize_physical(&mut plan);
 				check_system_columns(&mut plan)?;

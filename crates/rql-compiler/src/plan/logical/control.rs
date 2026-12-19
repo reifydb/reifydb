@@ -7,45 +7,45 @@ use reifydb_value::fragment::Fragment;
 use crate::plan::logical::{AssignValue, ElseIfBranch, LetValue, LogicalPlan, function};
 
 #[derive(Debug)]
-pub struct DeclareNode<'bump> {
+pub struct DeclareNode {
 	pub name: Fragment,
-	pub value: LetValue<'bump>,
+	pub value: LetValue,
 }
 
 #[derive(Debug)]
-pub struct AssignNode<'bump> {
+pub struct AssignNode {
 	pub name: Fragment,
-	pub value: AssignValue<'bump>,
+	pub value: AssignValue,
 }
 
 #[derive(Debug)]
-pub struct ConditionalNode<'bump> {
+pub struct ConditionalNode {
 	pub condition: Expression,
-	pub then_branch: Vec<Vec<LogicalPlan<'bump>>>,
-	pub else_ifs: Vec<ElseIfBranch<'bump>>,
-	pub else_branch: Option<Vec<Vec<LogicalPlan<'bump>>>>,
+	pub then_branch: Vec<Vec<LogicalPlan>>,
+	pub else_ifs: Vec<ElseIfBranch>,
+	pub else_branch: Option<Vec<Vec<LogicalPlan>>>,
 }
 
 #[derive(Debug)]
-pub struct LoopNode<'bump> {
-	pub body: Vec<Vec<LogicalPlan<'bump>>>,
+pub struct LoopNode {
+	pub body: Vec<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct WhileNode<'bump> {
+pub struct WhileNode {
 	pub condition: Expression,
-	pub body: Vec<Vec<LogicalPlan<'bump>>>,
+	pub body: Vec<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct ForNode<'bump> {
+pub struct ForNode {
 	pub variable_name: Fragment,
-	pub iterable: Vec<LogicalPlan<'bump>>,
-	pub body: Vec<Vec<LogicalPlan<'bump>>>,
+	pub iterable: Vec<LogicalPlan>,
+	pub body: Vec<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct DefineClosureNode<'bump> {
+pub struct DefineClosureNode {
 	pub parameters: Vec<function::FunctionParameter>,
-	pub body: Vec<Vec<LogicalPlan<'bump>>>,
+	pub body: Vec<Vec<LogicalPlan>>,
 }

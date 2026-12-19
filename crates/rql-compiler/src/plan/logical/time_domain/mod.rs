@@ -20,18 +20,18 @@ pub enum TimeDeclaration {
 	Processing,
 }
 
-impl From<&AstTimeDeclaration<'_>> for TimeDeclaration {
-	fn from(ast: &AstTimeDeclaration<'_>) -> Self {
+impl From<&AstTimeDeclaration> for TimeDeclaration {
+	fn from(ast: &AstTimeDeclaration) -> Self {
 		match ast {
 			AstTimeDeclaration::Undeclared => TimeDeclaration::Undeclared,
 			AstTimeDeclaration::None(token) => TimeDeclaration::None {
-				fragment: token.fragment.to_owned(),
+				fragment: token.to_owned(),
 			},
 			AstTimeDeclaration::Event {
 				column,
 				..
 			} => TimeDeclaration::Event {
-				column: column.fragment.to_owned(),
+				column: column.to_owned(),
 			},
 			AstTimeDeclaration::Processing(_) => TimeDeclaration::Processing,
 		}

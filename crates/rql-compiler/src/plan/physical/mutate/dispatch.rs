@@ -13,10 +13,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_dispatch<'bump>(
+	pub(crate) fn compile_dispatch(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		dispatch: logical::DispatchNode<'_>,
+		dispatch: logical::DispatchNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = dispatch.on_event.namespace.iter().map(|n| n.text()).collect();
 		let ns_name: String = if ns_segments.is_empty() {

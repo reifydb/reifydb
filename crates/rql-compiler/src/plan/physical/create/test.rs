@@ -12,10 +12,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_test<'bump>(
+	pub(crate) fn compile_create_test(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateTestNode<'_>,
+		create: logical::create::node::CreateTestNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.test.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

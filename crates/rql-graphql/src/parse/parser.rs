@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
-use reifydb_rql_syntax::bump::BumpBox;
+use reifydb_rql_syntax::token::token::{Span, Token, Tokens};
+use reifydb_value::fragment::Fragment;
 use thiserror::Error;
 
-use crate::{
-	ast::ast::*,
-	token::token::{Token, TokenKind},
-};
+use crate::{ast::ast::*, token::token::TokenKind};
 
 #[derive(Error, Debug)]
 pub enum ParserError {
@@ -18,45 +15,44 @@ pub enum ParserError {
 	UnexpectedEOF(TokenKind, u32, u32),
 }
 
-pub struct Parser<'bump> {
-	tokens: BumpVec<'bump, Token<'bump>>,
+pub struct Parser {
+	tokens: Tokens<TokenKind>,
 	pos: usize,
-	bump: &'bump Bump,
 }
 
-impl<'bump> Parser<'bump> {
-	pub fn new(bump: &'bump Bump, tokens: BumpVec<'bump, Token<'bump>>) -> Self {
+impl Parser {
+	pub fn new(tokens: Tokens<TokenKind>) -> Self {
 		Self {
 			tokens,
 			pos: 0,
-			bump,
 		}
 	}
 
-	pub fn parse_operation(&mut self) -> Result<AstOperation<'bump>, ParserError> {
+	pub fn parse_operation(&mut self) -> Result<AstOperation, ParserError> {
 		let token = self.peek();
 		let mut op_token = token;
 		let mut name = None;
 
-		if token.kind == TokenKind::Name && token.value() == "query" {
+		if token.kind == TokenKind::Name && self.tokens.text(&token) == "query" {
 			op_token = self.consume();
 			if self.peek().kind == TokenKind::Name {
-				name = Some(self.consume().fragment);
+				let t = self.consume();
+				name = Some(self.tokens.fragment(&t));
 			}
 		}
 
 		let selections = self.parse_selection_set()?;
 
 		Ok(AstOperation {
-			token: op_token,
+			token: self.tokens.fragment(&op_token),
 			name,
 			selections,
 		})
 	}
 
-	fn parse_selection_set(&mut self) -> Result<BumpVec<'bump, AstSelection<'bump>>, ParserError> {
+	fn parse_selection_set(&mut self) -> Result<Vec<AstSelection>, ParserError> {
 		self.expect(TokenKind::BraceOpen)?;
-		let mut selections = BumpVec::new_in(self.bump);
+		let mut selections = Vec::new();
 
 		while self.peek().kind != TokenKind::BraceClose && !self.is_eof() {
 			selections.push(self.parse_selection()?);
@@ -66,20 +62,21 @@ impl<'bump> Parser<'bump> {
 		Ok(selections)
 	}
 
-	fn parse_selection(&mut self) -> Result<AstSelection<'bump>, ParserError> {
+	fn parse_selection(&mut self) -> Result<AstSelection, ParserError> {
 		let field = self.parse_field()?;
-		Ok(AstSelection::Field(BumpBox::new_in(field, self.bump)))
+		Ok(AstSelection::Field(Box::new(field)))
 	}
 
-	fn parse_field(&mut self) -> Result<AstField<'bump>, ParserError> {
+	fn parse_field(&mut self) -> Result<AstField, ParserError> {
 		let token = self.expect(TokenKind::Name)?;
-		let mut name = token.fragment;
+		let mut name = self.tokens.fragment(&token);
 		let mut alias = None;
 
 		if self.peek().kind == TokenKind::Colon {
 			self.consume();
 			alias = Some(name);
-			name = self.expect(TokenKind::Name)?.fragment;
+			let t = self.expect(TokenKind::Name)?;
+			name = self.tokens.fragment(&t);
 		}
 
 		let arguments = if self.peek().kind == TokenKind::ParenOpen {
@@ -95,7 +92,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstField {
-			token,
+			token: self.tokens.fragment(&token),
 			alias,
 			name,
 			arguments,
@@ -103,17 +100,17 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	fn parse_arguments(&mut self) -> Result<BumpVec<'bump, AstArgument<'bump>>, ParserError> {
+	fn parse_arguments(&mut self) -> Result<Vec<AstArgument>, ParserError> {
 		self.expect(TokenKind::ParenOpen)?;
-		let mut arguments = BumpVec::new_in(self.bump);
+		let mut arguments = Vec::new();
 
 		while self.peek().kind != TokenKind::ParenClose && !self.is_eof() {
 			let token = self.expect(TokenKind::Name)?;
-			let name = token.fragment;
+			let name = self.tokens.fragment(&token);
 			self.expect(TokenKind::Colon)?;
 			let value = self.parse_value()?;
 			arguments.push(AstArgument {
-				token,
+				token: self.tokens.fragment(&token),
 				name,
 				value,
 			});
@@ -123,23 +120,23 @@ impl<'bump> Parser<'bump> {
 		Ok(arguments)
 	}
 
-	fn parse_value(&mut self) -> Result<AstValue<'bump>, ParserError> {
+	fn parse_value(&mut self) -> Result<AstValue, ParserError> {
 		let token = self.peek();
 		match token.kind {
 			TokenKind::Dollar => {
 				self.consume();
 				let var = self.expect(TokenKind::Name)?;
-				Ok(AstValue::Variable(var))
+				Ok(AstValue::Variable(self.tokens.fragment(&var)))
 			}
-			TokenKind::IntLiteral => Ok(AstValue::Int(self.consume())),
-			TokenKind::FloatLiteral => Ok(AstValue::Float(self.consume())),
-			TokenKind::StringLiteral => Ok(AstValue::String(self.consume())),
-			TokenKind::BooleanLiteral => Ok(AstValue::Bool(self.consume())),
+			TokenKind::IntLiteral => Ok(AstValue::Int(self.consume_fragment())),
+			TokenKind::FloatLiteral => Ok(AstValue::Float(self.consume_fragment())),
+			TokenKind::StringLiteral => Ok(AstValue::String(self.consume_fragment())),
+			TokenKind::BooleanLiteral => Ok(AstValue::Bool(self.consume_fragment())),
 			TokenKind::Name => {
-				let t = self.consume();
-				if t.value() == "null" {
+				let t = self.consume_fragment();
+				if t.text() == "null" {
 					Ok(AstValue::Null(t))
-				} else if t.value() == "true" || t.value() == "false" {
+				} else if t.text() == "true" || t.text() == "false" {
 					Ok(AstValue::Bool(t))
 				} else {
 					Ok(AstValue::Enum(t))
@@ -147,7 +144,7 @@ impl<'bump> Parser<'bump> {
 			}
 			TokenKind::BracketOpen => {
 				self.consume();
-				let mut values = BumpVec::new_in(self.bump);
+				let mut values = Vec::new();
 				while self.peek().kind != TokenKind::BracketClose && !self.is_eof() {
 					values.push(self.parse_value()?);
 				}
@@ -156,14 +153,14 @@ impl<'bump> Parser<'bump> {
 			}
 			TokenKind::BraceOpen => {
 				self.consume();
-				let mut fields = BumpVec::new_in(self.bump);
+				let mut fields = Vec::new();
 				while self.peek().kind != TokenKind::BraceClose && !self.is_eof() {
 					let t = self.expect(TokenKind::Name)?;
-					let name = t.fragment;
+					let name = self.tokens.fragment(&t);
 					self.expect(TokenKind::Colon)?;
 					let value = self.parse_value()?;
 					fields.push(AstObjectField {
-						token: t,
+						token: self.tokens.fragment(&t),
 						name,
 						value,
 					});
@@ -174,47 +171,55 @@ impl<'bump> Parser<'bump> {
 			_ => Err(ParserError::UnexpectedToken(
 				token.kind,
 				TokenKind::Name,
-				token.fragment.line().0,
-				token.fragment.column().0,
+				token.span.line,
+				token.span.column,
 			)),
 		}
 	}
 
-	fn expect(&mut self, kind: TokenKind) -> Result<Token<'bump>, ParserError> {
+	fn expect(&mut self, kind: TokenKind) -> Result<Token<TokenKind>, ParserError> {
 		let token = self.peek();
 		if token.kind == kind {
 			Ok(self.consume())
 		} else if self.is_eof() {
-			Err(ParserError::UnexpectedEOF(kind, token.fragment.line().0, token.fragment.column().0))
+			Err(ParserError::UnexpectedEOF(kind, token.span.line, token.span.column))
 		} else {
-			Err(ParserError::UnexpectedToken(
-				token.kind,
-				kind,
-				token.fragment.line().0,
-				token.fragment.column().0,
-			))
+			Err(ParserError::UnexpectedToken(token.kind, kind, token.span.line, token.span.column))
 		}
 	}
 
-	fn consume(&mut self) -> Token<'bump> {
-		let token = self.tokens[self.pos];
+	fn consume(&mut self) -> Token<TokenKind> {
+		let token = self.tokens.as_slice()[self.pos];
 		self.pos += 1;
 		token
 	}
 
-	fn peek(&self) -> Token<'bump> {
-		if self.pos < self.tokens.len() {
-			self.tokens[self.pos]
+	fn consume_fragment(&mut self) -> Fragment {
+		let token = self.consume();
+		self.tokens.fragment(&token)
+	}
+
+	fn peek(&self) -> Token<TokenKind> {
+		let tokens = self.tokens.as_slice();
+		if self.pos < tokens.len() {
+			tokens[self.pos]
 		} else {
-			let last_fragment = self.tokens.last().map(|t| t.fragment).unwrap_or_default();
+			let span = tokens.last().map(|t| t.span).unwrap_or(Span {
+				start: 0,
+				end: 0,
+				outer_start: 0,
+				outer_end: 0,
+				line: 1,
+				column: 0,
+			});
 			Token {
 				kind: TokenKind::EOF,
-				fragment: last_fragment,
+				span,
 			}
 		}
 	}
 
 	fn is_eof(&self) -> bool {
-		self.pos >= self.tokens.len()
+		self.pos >= self.tokens.as_slice().len()
 	}
 }

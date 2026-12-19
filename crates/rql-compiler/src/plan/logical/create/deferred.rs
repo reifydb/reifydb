@@ -93,11 +93,11 @@ pub(crate) fn reject_reserved_queue_view_columns(
 }
 
 impl Compiler {
-	pub(crate) fn compile_deferred_view<'bump>(
+	pub(crate) fn compile_deferred_view(
 		&self,
-		ast: AstCreateDeferredView<'bump>,
+		ast: AstCreateDeferredView,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let view_ns_segments: Vec<&str> = ast.view.namespace.iter().map(|n| n.text()).collect();
 		let mut columns = self.compile_view_columns(ast.columns, &view_ns_segments, tx)?;
 
@@ -162,9 +162,9 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_view_columns<'bump>(
+	pub(crate) fn compile_view_columns(
 		&self,
-		ast_columns: Vec<AstColumnToCreate<'bump>>,
+		ast_columns: Vec<AstColumnToCreate>,
 		view_ns_segments: &[&str],
 		tx: &mut Transaction<'_>,
 	) -> Result<Vec<ViewColumnToCreate>, ValueError> {

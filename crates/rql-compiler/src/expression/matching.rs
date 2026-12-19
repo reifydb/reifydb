@@ -8,14 +8,14 @@ use reifydb_rql_expression::{
 	compound::{ElseIfExpression, IfExpression},
 	constant::ConstantExpression,
 };
-use reifydb_rql_syntax::{ast, ast::ast::control::AstBlock, bump::BumpBox, diagnostic::AstError};
+use reifydb_rql_syntax::{ast, ast::ast::control::AstBlock, diagnostic::AstError};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::expression::ExpressionCompiler;
 
 impl ExpressionCompiler {
-	pub(crate) fn compile_block_as_expr(block: AstBlock<'_>) -> Result<Expression, ValueError> {
-		let fragment = block.token.fragment.to_owned();
+	pub(crate) fn compile_block_as_expr(block: AstBlock) -> Result<Expression, ValueError> {
+		let fragment = block.token.to_owned();
 
 		let mut statements = block.statements.into_iter();
 		let Some(first_stmt) = statements.next() else {
@@ -48,9 +48,9 @@ impl ExpressionCompiler {
 		Self::compile(first_node)
 	}
 
-	fn compile_match_arm_result(result: LetValue<'_>) -> Result<Expression, ValueError> {
+	fn compile_match_arm_result(result: LetValue) -> Result<Expression, ValueError> {
 		match result {
-			LetValue::Expression(expr) => Self::compile(BumpBox::into_inner(expr)),
+			LetValue::Expression(expr) => Self::compile(*expr),
 			LetValue::Statement(_) => Err(AstError::UnsupportedAstNode {
 				node_type: "braced query result in a scalar MATCH".to_string(),
 				fragment: Fragment::internal("match"),
@@ -59,11 +59,11 @@ impl ExpressionCompiler {
 		}
 	}
 
-	pub(crate) fn compile_match(match_ast: ast::ast::expression::AstMatch<'_>) -> Result<Expression, ValueError> {
-		let fragment = match_ast.token.fragment.to_owned();
+	pub(crate) fn compile_match(match_ast: ast::ast::expression::AstMatch) -> Result<Expression, ValueError> {
+		let fragment = match_ast.token.to_owned();
 
 		let subject = match match_ast.subject {
-			Some(s) => Some(Self::compile(BumpBox::into_inner(s))?),
+			Some(s) => Some(Self::compile(*s)?),
 			None => None,
 		};
 
@@ -83,7 +83,7 @@ impl ExpressionCompiler {
 					result,
 				} => {
 					let subject_expr = subject.clone().expect("Value arm requires a MATCH subject");
-					let pattern_expr = Self::compile(BumpBox::into_inner(pattern))?;
+					let pattern_expr = Self::compile(*pattern)?;
 
 					let mut condition = Expression::Equal(EqExpression {
 						left: Box::new(subject_expr),
@@ -92,7 +92,7 @@ impl ExpressionCompiler {
 					});
 
 					if let Some(guard) = guard {
-						let guard_expr = Self::compile(BumpBox::into_inner(guard))?;
+						let guard_expr = Self::compile(*guard)?;
 						condition = Expression::And(AndExpression {
 							left: Box::new(condition),
 							right: Box::new(guard_expr),
@@ -108,10 +108,10 @@ impl ExpressionCompiler {
 					guard,
 					result,
 				} => {
-					let mut cond = Self::compile(BumpBox::into_inner(condition))?;
+					let mut cond = Self::compile(*condition)?;
 
 					if let Some(guard) = guard {
-						let guard_expr = Self::compile(BumpBox::into_inner(guard))?;
+						let guard_expr = Self::compile(*guard)?;
 						cond = Expression::And(AndExpression {
 							left: Box::new(cond),
 							right: Box::new(guard_expr),

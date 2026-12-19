@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::token::token::{Literal, Token, TokenKind};
+use reifydb_rql_syntax::{
+	ast::ast::token::AstToken,
+	token::token::{Literal, TokenKind},
+};
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
 	value::{duration::Duration, temporal::parse::duration::parse_duration},
 };
 
@@ -13,9 +17,12 @@ pub(crate) enum DurationBound {
 	AllowZero,
 }
 
-pub(crate) fn compile_duration(token: &Token<'_>, bound: DurationBound, context: &str) -> Result<Duration, ValueError> {
+pub(crate) fn compile_duration(token: &AstToken, bound: DurationBound, context: &str) -> Result<Duration, ValueError> {
 	if token.kind != TokenKind::Literal(Literal::Duration) {
-		return Err(invalid_option(token, &format!("a bare duration literal such as `2h` for {}", context)));
+		return Err(invalid_option(
+			&token.fragment,
+			&format!("a bare duration literal such as `2h` for {}", context),
+		));
 	}
 
 	let duration = parse_duration(token.fragment.to_owned())?;
@@ -25,18 +32,18 @@ pub(crate) fn compile_duration(token: &Token<'_>, bound: DurationBound, context:
 			DurationBound::Positive => format!("a positive duration for {}", context),
 			DurationBound::AllowZero => format!("a non-negative duration for {}", context),
 		};
-		return Err(invalid_option(token, &expected));
+		return Err(invalid_option(&token.fragment, &expected));
 	}
 
 	Ok(duration)
 }
 
-pub(crate) fn invalid_option(token: &Token<'_>, expected: &str) -> ValueError {
+pub(crate) fn invalid_option(fragment: &Fragment, expected: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: expected.to_string(),
 		},
-		message: format!("expected {}, found `{}`", expected, token.fragment.text()),
-		fragment: token.fragment.to_owned(),
+		message: format!("expected {}, found `{}`", expected, fragment.text()),
+		fragment: fragment.clone(),
 	})
 }

@@ -12,7 +12,7 @@ use reifydb_rql_compiler::plan::logical::{
 };
 use reifydb_rql_syntax::ast::ast::identity::AstAlterPolicyAction;
 
-pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
+pub(crate) fn describe(plan: &LogicalPlan) -> (&'static str, String) {
 	match plan {
 		LogicalPlan::Loop(_) => ("Loop", String::new()),
 		LogicalPlan::While(_) => ("While", String::new()),

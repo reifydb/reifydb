@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{
 	ast::ast::{Ast, expression::InfixOperator},
@@ -13,11 +11,10 @@ use crate::{
 
 #[test]
 fn test_patch_colon_syntax() {
-	let bump = Bump::new();
 	let source = "PATCH {status: \"active\"}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -35,11 +32,10 @@ fn test_patch_colon_syntax() {
 
 #[test]
 fn test_patch_multiple_assignments() {
-	let bump = Bump::new();
 	let source = "PATCH {status: \"active\", score: 100}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -63,11 +59,10 @@ fn test_patch_multiple_assignments() {
 
 #[test]
 fn test_patch_without_braces_fails() {
-	let bump = Bump::new();
 	let source = "PATCH 1";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "PATCH_001");

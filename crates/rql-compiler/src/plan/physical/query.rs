@@ -27,11 +27,11 @@ use crate::plan::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_aggregate<'bump>(
+	pub(crate) fn compile_aggregate(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		aggregate: logical::AggregateNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -52,11 +52,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assert<'bump>(
+	pub(crate) fn compile_assert(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		assert_node: logical::AssertNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
@@ -78,7 +78,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assert_block<'bump>(
+	pub(crate) fn compile_assert_block(
 		&mut self,
 		node: logical::AssertBlockNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -90,11 +90,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_filter<'bump>(
+	pub(crate) fn compile_filter(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		filter: logical::FilterNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -366,11 +366,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_gate<'bump>(
+	pub(crate) fn compile_gate(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		gate: logical::GateNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -386,7 +386,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_generator<'bump>(
+	pub(crate) fn compile_generator(
 		&mut self,
 		generator: logical::GeneratorNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -397,7 +397,7 @@ impl Compiler {
 	}
 }
 
-fn bound_series_scan<'bump>(input: PhysicalPlan, condition: &Expression) -> PhysicalPlan {
+fn bound_series_scan(input: PhysicalPlan, condition: &Expression) -> PhysicalPlan {
 	match input {
 		PhysicalPlan::SeriesScan(mut scan) => {
 			let bounds = extract_column_bounds(condition, &scan.source.def().columns);

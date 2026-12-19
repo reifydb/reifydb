@@ -7,7 +7,10 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+		ast::{
+			query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+			token::AstToken,
+		},
 		parse::Parser,
 	},
 	diagnostic::AstError,
@@ -25,8 +28,8 @@ enum Level {
 	Block,
 }
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_operator_with(&mut self) -> Result<Option<AstOperatorWith<'bump>>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_operator_with(&mut self) -> Result<Option<AstOperatorWith>, ValueError> {
 		if self.is_eof() || !self.current()?.is_keyword(Keyword::With) {
 			return Ok(None);
 		}
@@ -35,17 +38,17 @@ impl<'bump> Parser<'bump> {
 		if !self.is_eof() && self.current()?.is_keyword(Keyword::With) {
 			return Err(AstError::UnexpectedToken {
 				expected: "a single WITH block".to_string(),
-				fragment: self.current()?.fragment.to_owned(),
+				fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 			}
 			.into());
 		}
 		Ok(Some(AstOperatorWith {
-			token,
+			token: self.tokens.fragment(&token),
 			entries,
 		}))
 	}
 
-	fn parse_operator_with_block(&mut self, level: Level) -> Result<Vec<AstOperatorWithEntry<'bump>>, ValueError> {
+	fn parse_operator_with_block(&mut self, level: Level) -> Result<Vec<AstOperatorWithEntry>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 		let mut entries = Vec::new();
 		let mut seen = HashSet::new();
@@ -56,10 +59,10 @@ impl<'bump> Parser<'bump> {
 				break;
 			}
 
-			let start = self.current()?.fragment.offset();
+			let start = self.current()?;
 			let key = self.parse_operator_with_key()?;
-			let text = self.source_since(start);
-			if !seen.insert(text) {
+			let text = self.source_since(&start);
+			if !seen.insert(text.clone()) {
 				return Err(AstError::OperatorWithDuplicateKey {
 					key: text.to_string(),
 					fragment: key.fragment(),
@@ -75,7 +78,7 @@ impl<'bump> Parser<'bump> {
 			} else {
 				return Err(AstError::UnexpectedToken {
 					expected: "`:` and a value".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			};
@@ -92,12 +95,13 @@ impl<'bump> Parser<'bump> {
 			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
-			if self.tokens[self.token_index - 1].kind == TokenKind::Separator(Separator::NewLine) {
+			if self.tokens.as_slice()[self.token_index - 1].kind == TokenKind::Separator(Separator::NewLine)
+			{
 				continue;
 			}
 			return Err(AstError::UnexpectedToken {
 				expected: ", or }".to_string(),
-				fragment: self.current()?.fragment.to_owned(),
+				fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 			}
 			.into());
 		}
@@ -106,29 +110,38 @@ impl<'bump> Parser<'bump> {
 		Ok(entries)
 	}
 
-	fn parse_operator_with_key(&mut self) -> Result<AstOperatorWithKey<'bump>, ValueError> {
-		let qualified = self.tokens.get(self.token_index + 1).is_some_and(|next: &Token<'bump>| {
-			next.is_operator(Operator::Dot) || next.is_operator(Operator::DoubleColon)
-		});
+	fn parse_operator_with_key(&mut self) -> Result<AstOperatorWithKey, ValueError> {
+		let qualified =
+			self.tokens.as_slice().get(self.token_index + 1).is_some_and(|next: &Token<TokenKind>| {
+				next.is_operator(Operator::Dot) || next.is_operator(Operator::DoubleColon)
+			});
 		if qualified {
 			return Ok(AstOperatorWithKey::Column(self.parse_column_identifier()?));
 		}
-		Ok(AstOperatorWithKey::Word(self.consume_identifier()?))
+		Ok(AstOperatorWithKey::Word(self.consume_identifier().map(|t| self.tokens.fragment(&t))?))
 	}
 
-	pub(crate) fn parse_operator_with_value(&mut self) -> Result<AstOperatorWithValue<'bump>, ValueError> {
+	pub(crate) fn parse_operator_with_value(&mut self) -> Result<AstOperatorWithValue, ValueError> {
 		let current = self.current()?;
 		if current.is_operator(Operator::OpenCurly) {
 			return Ok(AstOperatorWithValue::Block(self.parse_operator_with_block(Level::Block)?));
 		}
 		match current.kind {
-			TokenKind::Literal(_) => Ok(AstOperatorWithValue::Literal(self.advance()?)),
+			TokenKind::Literal(_) => {
+				Ok(AstOperatorWithValue::Literal(self.advance().map(|t| AstToken {
+					kind: t.kind,
+					fragment: self.tokens.fragment(&t),
+				})?))
+			}
 			TokenKind::Identifier | TokenKind::Keyword(_) => {
-				Ok(AstOperatorWithValue::Word(self.advance()?))
+				Ok(AstOperatorWithValue::Word(self.advance().map(|t| AstToken {
+					kind: t.kind,
+					fragment: self.tokens.fragment(&t),
+				})?))
 			}
 			_ => Err(AstError::UnexpectedToken {
 				expected: "a literal, a word or a { } block".to_string(),
-				fragment: current.fragment.to_owned(),
+				fragment: self.tokens.fragment(&current),
 			}
 			.into()),
 		}

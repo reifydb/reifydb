@@ -12,10 +12,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_primary_key<'bump>(
+	pub(crate) fn compile_create_primary_key(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreatePrimaryKeyNode<'_>,
+		create: logical::CreatePrimaryKeyNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

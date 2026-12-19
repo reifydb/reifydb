@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -14,7 +14,6 @@ use crate::{
 		identifier::{MaybeQualifiedBindingIdentifier, MaybeQualifiedProcedureIdentifier},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 	token::{
 		keyword::Keyword,
@@ -24,12 +23,12 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn parse_create_binding(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		kind: AstBindingProtocolKind,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -79,14 +78,14 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstCreate::Binding(AstCreateBinding {
-			token,
+			token: self.tokens.fragment(&token),
 			name: binding_ident,
 			procedure,
 			protocol,
 		}))
 	}
 
-	pub(crate) fn parse_drop_binding(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	pub(crate) fn parse_drop_binding(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.consume_if(TokenKind::Keyword(Keyword::If))?.is_some();
 		if if_exists {
 			self.consume_keyword(Keyword::Exists)?;
@@ -98,16 +97,14 @@ impl<'bump> Parser<'bump> {
 		let binding = MaybeQualifiedBindingIdentifier::new(name).with_namespace(namespace);
 
 		Ok(AstDrop::Binding(AstDropBinding {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			binding,
 		}))
 	}
 }
 
-fn parse_with_block<'bump>(
-	parser: &mut Parser<'bump>,
-) -> Result<Vec<(BumpFragment<'bump>, BumpFragment<'bump>)>, ValueError> {
+fn parse_with_block(parser: &mut Parser) -> Result<Vec<(Fragment, Fragment)>, ValueError> {
 	parser.consume_operator(Operator::OpenCurly)?;
 	let mut pairs = Vec::new();
 
@@ -118,7 +115,7 @@ fn parse_with_block<'bump>(
 			break;
 		}
 
-		let key = parser.consume_identifier()?.fragment;
+		let key = parser.consume_identifier().map(|t| parser.tokens.fragment(&t))?;
 		parser.consume_operator(Operator::Colon)?;
 
 		let value_node = parser.parse_node(Precedence::None)?;
@@ -141,12 +138,12 @@ fn parse_with_block<'bump>(
 	Ok(pairs)
 }
 
-fn extract_text_literal<'bump>(node: &Ast<'bump>) -> Result<BumpFragment<'bump>, ValueError> {
+fn extract_text_literal(node: &Ast) -> Result<Fragment, ValueError> {
 	match node {
-		Ast::Literal(AstLiteral::Text(text)) => Ok(text.0.fragment),
+		Ast::Literal(AstLiteral::Text(text)) => Ok(text.0.clone()),
 		other => Err(AstError::UnexpectedToken {
 			expected: "string literal".to_string(),
-			fragment: other.token().fragment.to_owned(),
+			fragment: other.token().to_owned(),
 		}
 		.into()),
 	}

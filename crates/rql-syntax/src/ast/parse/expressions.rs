@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -11,7 +11,6 @@ use crate::{
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::{BumpBox, BumpFragment},
 	diagnostic::{AstError, OperationKind},
 	token::{
 		keyword::Keyword,
@@ -21,59 +20,59 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_between(&mut self, value: Ast<'bump>) -> Result<AstBetween<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_between(&mut self, value: Ast) -> Result<AstBetween, ValueError> {
 		let token = self.consume_keyword(Keyword::Between)?;
-		let lower = BumpBox::new_in(self.parse_node(Precedence::Comparison)?, self.bump());
+		let lower = Box::new(self.parse_node(Precedence::Comparison)?);
 		self.consume_operator(Operator::And)?;
-		let upper = BumpBox::new_in(self.parse_node(Precedence::Comparison)?, self.bump());
+		let upper = Box::new(self.parse_node(Precedence::Comparison)?);
 
 		Ok(AstBetween {
-			token,
-			value: BumpBox::new_in(value, self.bump()),
+			token: self.tokens.fragment(&token),
+			value: Box::new(value),
 			lower,
 			upper,
 		})
 	}
 
-	pub(crate) fn parse_in(&mut self, value: Ast<'bump>, negated: bool) -> Result<AstInfix<'bump>, ValueError> {
+	pub(crate) fn parse_in(&mut self, value: Ast, negated: bool) -> Result<AstInfix, ValueError> {
 		if negated {
 			self.consume_operator(Operator::Not)?;
 		}
 		let in_token = self.consume_keyword(Keyword::In)?;
 		let right = if self.current()?.kind == TokenKind::Variable {
 			Ast::Variable(AstVariable {
-				token: self.advance()?,
+				token: self.advance().map(|t| self.tokens.fragment(&t))?,
 			})
 		} else {
 			Ast::List(self.parse_list()?)
 		};
 
 		let operator = if negated {
-			InfixOperator::NotIn(in_token)
+			InfixOperator::NotIn(self.tokens.fragment(&in_token))
 		} else {
-			InfixOperator::In(in_token)
+			InfixOperator::In(self.tokens.fragment(&in_token))
 		};
 
 		Ok(AstInfix {
-			token: *value.token(),
-			left: BumpBox::new_in(value, self.bump()),
+			token: value.token().clone(),
+			left: Box::new(value),
 			operator,
-			right: BumpBox::new_in(right, self.bump()),
-			full_fragment: BumpFragment::None,
+			right: Box::new(right),
+			full_fragment: Fragment::None,
 		})
 	}
 
-	pub(crate) fn parse_contains(&mut self, value: Ast<'bump>) -> Result<AstInfix<'bump>, ValueError> {
+	pub(crate) fn parse_contains(&mut self, value: Ast) -> Result<AstInfix, ValueError> {
 		let contains_token = self.consume_keyword(Keyword::Contains)?;
 		let right = Ast::List(self.parse_list()?);
 
 		Ok(AstInfix {
-			token: *value.token(),
-			left: BumpBox::new_in(value, self.bump()),
-			operator: InfixOperator::Contains(contains_token),
-			right: BumpBox::new_in(right, self.bump()),
-			full_fragment: BumpFragment::None,
+			token: value.token().clone(),
+			left: Box::new(value),
+			operator: InfixOperator::Contains(self.tokens.fragment(&contains_token)),
+			right: Box::new(right),
+			full_fragment: Fragment::None,
 		})
 	}
 
@@ -81,7 +80,7 @@ impl<'bump> Parser<'bump> {
 		&mut self,
 		allow_colon_alias: bool,
 		break_on: Option<Keyword>,
-	) -> Result<(Vec<Ast<'bump>>, bool), ValueError> {
+	) -> Result<(Vec<Ast>, bool), ValueError> {
 		let has_braces = self.current()?.is_operator(Operator::OpenCurly);
 
 		if has_braces {
@@ -125,7 +124,7 @@ impl<'bump> Parser<'bump> {
 			{
 				return Err(AstError::UnexpectedToken {
 					expected: "`,` or `}`".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			} else {
@@ -140,8 +139,8 @@ impl<'bump> Parser<'bump> {
 		&mut self,
 		keyword: Keyword,
 		op: OperationKind,
-	) -> Result<(Token<'bump>, Vec<Ast<'bump>>, &'bump str), ValueError> {
-		let start = self.current()?.fragment.offset();
+	) -> Result<(Token<TokenKind>, Vec<Ast>, Fragment), ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(keyword)?;
 
 		let (nodes, has_braces) = self.parse_expressions(true, None)?;
@@ -149,19 +148,19 @@ impl<'bump> Parser<'bump> {
 		if !has_braces {
 			return Err(AstError::OperatorMissingBraces {
 				kind: op,
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
 
-		Ok((token, nodes, self.source_since(start)))
+		Ok((token, nodes, self.source_since(&start)))
 	}
 
 	pub(crate) fn parse_keyword_with_optional_braces_single(
 		&mut self,
 		keyword: Keyword,
-	) -> Result<(Token<'bump>, BumpBox<'bump, Ast<'bump>>, &'bump str), ValueError> {
-		let start = self.current()?.fragment.offset();
+	) -> Result<(Token<TokenKind>, Box<Ast>, Fragment), ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(keyword)?;
 
 		let has_braces = !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly);
@@ -179,20 +178,20 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::CloseCurly)?;
 		}
 
-		Ok((token, BumpBox::new_in(node, self.bump()), self.source_since(start)))
+		Ok((token, Box::new(node), self.source_since(&start)))
 	}
 
 	fn is_colon_alias(&self) -> bool {
-		if self.token_index + 1 >= self.tokens.len() {
+		if self.token_index + 1 >= self.tokens.as_slice().len() {
 			return false;
 		}
-		let is_valid_key = self.tokens[self.token_index].is_identifier()
-			|| matches!(self.tokens[self.token_index].kind, TokenKind::Keyword(_))
-			|| matches!(self.tokens[self.token_index].kind, TokenKind::Literal(Literal::Text));
-		is_valid_key && self.tokens[self.token_index + 1].is_operator(Operator::Colon)
+		let is_valid_key = self.tokens.as_slice()[self.token_index].is_identifier()
+			|| matches!(self.tokens.as_slice()[self.token_index].kind, TokenKind::Keyword(_))
+			|| matches!(self.tokens.as_slice()[self.token_index].kind, TokenKind::Literal(Literal::Text));
+		is_valid_key && self.tokens.as_slice()[self.token_index + 1].is_operator(Operator::Colon)
 	}
 
-	pub(crate) fn try_parse_colon_alias(&mut self) -> Option<Result<Ast<'bump>, ValueError>> {
+	pub(crate) fn try_parse_colon_alias(&mut self) -> Option<Result<Ast, ValueError>> {
 		if !self.is_colon_alias() {
 			return None;
 		}
@@ -200,8 +199,9 @@ impl<'bump> Parser<'bump> {
 		Some(self.parse_colon_alias_inner())
 	}
 
-	fn parse_colon_alias_inner(&mut self) -> Result<Ast<'bump>, ValueError> {
-		let key = if matches!(self.tokens[self.token_index].kind, TokenKind::Literal(Literal::Text)) {
+	fn parse_colon_alias_inner(&mut self) -> Result<Ast, ValueError> {
+		let key = if matches!(self.tokens.as_slice()[self.token_index].kind, TokenKind::Literal(Literal::Text))
+		{
 			Ast::Literal(self.parse_literal_text()?)
 		} else {
 			Ast::Identifier(self.parse_as_identifier()?)
@@ -214,11 +214,11 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(Ast::Infix(AstInfix {
-			token: *expression.token(),
-			left: BumpBox::new_in(expression, self.bump()),
-			operator: InfixOperator::As(colon_token),
-			right: BumpBox::new_in(key, self.bump()),
-			full_fragment: BumpFragment::None,
+			token: expression.token().clone(),
+			left: Box::new(expression),
+			operator: InfixOperator::As(self.tokens.fragment(&colon_token)),
+			right: Box::new(key),
+			full_fragment: Fragment::None,
 		}))
 	}
 }

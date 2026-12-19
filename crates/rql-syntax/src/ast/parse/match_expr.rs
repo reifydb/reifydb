@@ -6,18 +6,17 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 use super::{Parser, Precedence};
 use crate::{
 	ast::ast::expression::{AstMatch, AstMatchArm},
-	bump::BumpBox,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_match(&mut self) -> Result<AstMatch<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_match(&mut self) -> Result<AstMatch, ValueError> {
 		let token = self.consume_keyword(Keyword::Match)?;
 
 		let subject = if !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly) {
 			None
 		} else {
-			Some(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()))
+			Some(Box::new(self.parse_node(Precedence::None)?))
 		};
 
 		self.consume_operator(Operator::OpenCurly)?;
@@ -27,7 +26,7 @@ impl<'bump> Parser<'bump> {
 			self.skip_new_line()?;
 
 			if self.is_eof() {
-				let fragment = token.fragment.to_owned();
+				let fragment = self.tokens.fragment(&token);
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "expected '}' to close MATCH".to_string(),
@@ -54,13 +53,13 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstMatch {
-			token,
+			token: self.tokens.fragment(&token),
 			subject,
 			arms,
 		})
 	}
 
-	fn parse_match_arm(&mut self, has_subject: bool) -> Result<AstMatchArm<'bump>, ValueError> {
+	fn parse_match_arm(&mut self, has_subject: bool) -> Result<AstMatchArm, ValueError> {
 		self.skip_new_line()?;
 
 		if !self.is_eof() && self.current()?.is_keyword(Keyword::Else) {
@@ -76,7 +75,7 @@ impl<'bump> Parser<'bump> {
 
 		let guard = if !self.is_eof() && self.current()?.is_keyword(Keyword::If) {
 			self.advance()?;
-			Some(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()))
+			Some(Box::new(self.parse_node(Precedence::None)?))
 		} else {
 			None
 		};
@@ -87,13 +86,13 @@ impl<'bump> Parser<'bump> {
 
 		if has_subject {
 			Ok(AstMatchArm::Value {
-				pattern: BumpBox::new_in(expr, self.bump()),
+				pattern: Box::new(expr),
 				guard,
 				result,
 			})
 		} else {
 			Ok(AstMatchArm::Condition {
-				condition: BumpBox::new_in(expr, self.bump()),
+				condition: Box::new(expr),
 				guard,
 				result,
 			})

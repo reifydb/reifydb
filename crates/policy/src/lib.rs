@@ -15,14 +15,10 @@ mod walk;
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
-use reifydb_rql_syntax::{
-	ast::{ast::Ast, parse_str},
-	bump::{BumpBox, Sources},
-};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use tracing::instrument;
@@ -30,18 +26,16 @@ use tracing::instrument;
 use crate::walk::{Walk, inject_plans};
 
 #[instrument(name = "policy::inject", level = "trace", skip_all)]
-pub fn inject_from_policies<'a>(
-	plans: Vec<LogicalPlan<'a>>,
-	bump: &'a Bump,
-	sources: &'a Sources,
+pub fn inject_from_policies(
+	plans: Vec<LogicalPlan>,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-) -> Result<Vec<LogicalPlan<'a>>, ValueError> {
+) -> Result<Vec<LogicalPlan>, ValueError> {
 	let walk = match tx.identity().is_privileged() {
 		true => Walk::Privileged,
 		false => Walk::Caller,
 	};
-	inject_plans(plans, bump, sources, catalog, tx, walk)
+	inject_plans(plans, catalog, tx, walk)
 }
 
 pub(crate) fn scope_matches(policy: &Policy, target_ns: &str, target_obj: &str) -> bool {
@@ -63,22 +57,20 @@ pub fn reject_body_scan(
 	body_source: &str,
 ) -> Result<(), ValueError> {
 	let source: Arc<str> = Arc::from(body_source);
-	let bump = Bump::new();
-	let sources = Sources::new();
 	let walk = Walk::Body {
 		operation,
 	};
-	for mut stmt in parse_str(&bump, &source)? {
+	for mut stmt in parse(&source)? {
 		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
 		let plans = compile_logical(catalog, tx, stmt)?;
-		inject_plans(plans, &bump, &sources, catalog, tx, walk)?;
+		inject_plans(plans, catalog, tx, walk)?;
 	}
 	Ok(())
 }
 
-fn unwrap_require(node: Ast<'_>) -> Ast<'_> {
+fn unwrap_require(node: Ast) -> Ast {
 	match node {
-		Ast::Require(req) => BumpBox::into_inner(req.body),
+		Ast::Require(req) => *req.body,
 		other => other,
 	}
 }

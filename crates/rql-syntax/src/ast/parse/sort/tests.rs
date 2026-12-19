@@ -3,18 +3,15 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{ast::ast::Ast, token::tokenize};
 
 #[test]
 fn test_single_column() {
-	let bump = Bump::new();
 	let source = "SORT {name}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -30,11 +27,10 @@ fn test_single_column() {
 
 #[test]
 fn test_keyword() {
-	let bump = Bump::new();
 	let source = "SORT {value: ASC}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -50,11 +46,10 @@ fn test_keyword() {
 
 #[test]
 fn test_single_column_asc() {
-	let bump = Bump::new();
 	let source = "SORT {name: ASC}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -70,11 +65,10 @@ fn test_single_column_asc() {
 
 #[test]
 fn test_single_column_desc() {
-	let bump = Bump::new();
 	let source = "SORT {name: DESC}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -90,11 +84,10 @@ fn test_single_column_desc() {
 
 #[test]
 fn test_multiple_columns() {
-	let bump = Bump::new();
 	let source = "SORT {name, age}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -113,11 +106,10 @@ fn test_multiple_columns() {
 
 #[test]
 fn test_multiple_columns_asc_desc() {
-	let bump = Bump::new();
 	let source = "SORT {name: ASC, age: DESC}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -136,11 +128,10 @@ fn test_multiple_columns_asc_desc() {
 
 #[test]
 fn test_empty_braces() {
-	let bump = Bump::new();
 	let source = "SORT {}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -153,11 +144,10 @@ fn test_empty_braces() {
 
 #[test]
 fn test_without_braces_fails() {
-	let bump = Bump::new();
 	let source = "SORT name";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
 
 	assert!(result.is_err(), "Expected error for SORT without braces");
@@ -167,11 +157,10 @@ fn test_without_braces_fails() {
 
 #[test]
 fn test_space_syntax_rejected() {
-	let bump = Bump::new();
 	let source = "SORT {name DESC}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
 
 	assert!(result.is_err(), "Expected error for space-separated sort direction");
@@ -179,11 +168,10 @@ fn test_space_syntax_rejected() {
 
 #[test]
 fn test_colon_syntax_asc() {
-	let bump = Bump::new();
 	let source = "SORT {name: asc}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -199,11 +187,10 @@ fn test_colon_syntax_asc() {
 
 #[test]
 fn test_colon_syntax_desc() {
-	let bump = Bump::new();
 	let source = "SORT {name: desc}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -219,11 +206,10 @@ fn test_colon_syntax_desc() {
 
 #[test]
 fn test_colon_syntax_multiple_columns() {
-	let bump = Bump::new();
 	let source = "SORT {name: asc, age: desc}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -242,11 +228,10 @@ fn test_colon_syntax_multiple_columns() {
 
 #[test]
 fn test_colon_syntax_mixed() {
-	let bump = Bump::new();
 	let source = "SORT {name: asc, age}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();

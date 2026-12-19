@@ -12,12 +12,11 @@ use crate::{
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_def_function(&mut self) -> Result<AstDefFunction<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_def_function(&mut self) -> Result<AstDefFunction, ValueError> {
 		let token = self.consume_keyword(Keyword::Udf)?;
 		let name = self.parse_as_identifier()?;
 
@@ -35,7 +34,7 @@ impl<'bump> Parser<'bump> {
 		let body = self.parse_block()?;
 
 		Ok(AstDefFunction {
-			token,
+			token: self.tokens.fragment(&token),
 			name,
 			parameters,
 			return_type,
@@ -43,7 +42,7 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	fn parse_function_parameters(&mut self) -> Result<Vec<AstFunctionParameter<'bump>>, ValueError> {
+	fn parse_function_parameters(&mut self) -> Result<Vec<AstFunctionParameter>, ValueError> {
 		let mut parameters = Vec::new();
 
 		loop {
@@ -55,7 +54,7 @@ impl<'bump> Parser<'bump> {
 
 			let param_token = self.consume(TokenKind::Variable)?;
 			let variable = AstVariable {
-				token: param_token,
+				token: self.tokens.fragment(&param_token),
 			};
 
 			let type_annotation = if !self.is_eof() && self.current()?.is_operator(Operator::Colon) {
@@ -66,7 +65,7 @@ impl<'bump> Parser<'bump> {
 			};
 
 			parameters.push(AstFunctionParameter {
-				token: param_token,
+				token: self.tokens.fragment(&param_token),
 				variable,
 				type_annotation,
 			});
@@ -85,10 +84,10 @@ impl<'bump> Parser<'bump> {
 		Ok(parameters)
 	}
 
-	pub(crate) fn parse_type_annotation(&mut self) -> Result<AstType<'bump>, ValueError> {
+	pub(crate) fn parse_type_annotation(&mut self) -> Result<AstType, ValueError> {
 		let ty_token = self.consume_identifier()?;
 
-		if ty_token.fragment.text().eq_ignore_ascii_case("option") {
+		if self.tokens.text(&ty_token).eq_ignore_ascii_case("option") {
 			self.consume_operator(Operator::OpenParen)?;
 			let inner = self.parse_type_annotation()?;
 			self.consume_operator(Operator::CloseParen)?;
@@ -97,15 +96,15 @@ impl<'bump> Parser<'bump> {
 
 		if !self.is_eof() && self.current()?.is_operator(Operator::OpenParen) {
 			Ok(AstType::Parameterized {
-				name: ty_token.fragment,
+				name: self.tokens.fragment(&ty_token),
 				params: self.parse_type_parameters()?,
 			})
 		} else {
-			Ok(AstType::Named(ty_token.fragment))
+			Ok(AstType::Named(self.tokens.fragment(&ty_token)))
 		}
 	}
 
-	pub(crate) fn parse_return(&mut self) -> Result<AstReturn<'bump>, ValueError> {
+	pub(crate) fn parse_return(&mut self) -> Result<AstReturn, ValueError> {
 		let token = self.consume_keyword(Keyword::Return)?;
 
 		let value = if !self.is_eof() {
@@ -121,7 +120,7 @@ impl<'bump> Parser<'bump> {
 				self.consume_operator(Operator::CloseCurly)?;
 				Some(LetValue::Statement(statement))
 			} else {
-				let expr = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+				let expr = Box::new(self.parse_node(Precedence::None)?);
 				Some(LetValue::Expression(expr))
 			}
 		} else {
@@ -129,7 +128,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstReturn {
-			token,
+			token: self.tokens.fragment(&token),
 			value,
 		})
 	}

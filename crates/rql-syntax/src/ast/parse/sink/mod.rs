@@ -9,11 +9,15 @@ use crate::{
 		identifier::{MaybeQualifiedIdentifier, MaybeQualifiedSinkIdentifier},
 		parse::Parser,
 	},
-	token::{keyword::Keyword, operator::Operator, token::Token},
+	token::{
+		keyword::Keyword,
+		operator::Operator,
+		token::{Token, TokenKind},
+	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_sink(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_sink(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -32,7 +36,7 @@ impl<'bump> Parser<'bump> {
 		self.skip_new_line()?;
 
 		self.consume_keyword(Keyword::To)?;
-		let connector = self.consume_identifier()?.fragment;
+		let connector = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 
 		let config = self.parse_config_block()?;
 
@@ -41,7 +45,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Sink(AstCreateSink {
-			token,
+			token: self.tokens.fragment(&token),
 			name: sink_ident,
 			source,
 			connector,

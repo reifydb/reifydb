@@ -17,7 +17,6 @@ default = []
 reifydb-build = { workspace = true }
 
 [dependencies]
-bumpalo = { workspace = true }
 reifydb-core = {workspace = true}
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-plan = { workspace = true }

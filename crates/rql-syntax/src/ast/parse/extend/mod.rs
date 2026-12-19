@@ -9,12 +9,12 @@ use crate::{
 	token::keyword::Keyword,
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_extend(&mut self) -> Result<AstExtend<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_extend(&mut self) -> Result<AstExtend, ValueError> {
 		let (token, nodes, rql) =
 			self.parse_keyword_with_braced_expressions(Keyword::Extend, OperationKind::Extend)?;
 		Ok(AstExtend {
-			token,
+			token: self.tokens.fragment(&token),
 			nodes,
 			rql,
 		})

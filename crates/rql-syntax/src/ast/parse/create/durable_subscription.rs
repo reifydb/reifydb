@@ -23,11 +23,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_durable_subscription(
-		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_durable_subscription(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -42,11 +39,11 @@ impl<'bump> Parser<'bump> {
 		};
 
 		let Some(as_clause) = self.parse_view_as_clause()? else {
-			return Err(unexpected_option(&self.current()?, "'as'"));
+			return Err(unexpected_option(&self.tokens, &self.current()?, "'as'"));
 		};
 
 		Ok(AstCreate::DurableSubscription(AstCreateDurableSubscription {
-			token,
+			token: self.tokens.fragment(&token),
 			subscription,
 			columns,
 			queue,
@@ -54,7 +51,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	fn parse_durable_subscription_with_clause(&mut self) -> Result<AstQueueOptions<'bump>, ValueError> {
+	fn parse_durable_subscription_with_clause(&mut self) -> Result<AstQueueOptions, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut queue = None;
@@ -66,8 +63,12 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let key = self.current()?;
-			if key.fragment.text() != "queue" {
-				return Err(unexpected_queue_option(&key, DURABLE_SUBSCRIPTION_OPTION_KEYS));
+			if self.tokens.text(&key) != "queue" {
+				return Err(unexpected_queue_option(
+					&self.tokens,
+					&key,
+					DURABLE_SUBSCRIPTION_OPTION_KEYS,
+				));
 			}
 			self.advance()?;
 			self.consume_operator(Operator::Colon)?;

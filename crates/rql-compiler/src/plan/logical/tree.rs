@@ -24,10 +24,10 @@ use crate::{
 	},
 };
 
-type Input<'bump> = Box<QueryTree<'bump>>;
+type Input = Box<QueryTree>;
 
 #[derive(Debug)]
-pub enum QueryTree<'bump> {
+pub enum QueryTree {
 	SourceScan {
 		node: ObjectScanNode,
 	},
@@ -35,8 +35,8 @@ pub enum QueryTree<'bump> {
 		node: ReturningScanNode,
 	},
 	Returning {
-		post: Input<'bump>,
-		pre: Option<Input<'bump>>,
+		post: Input,
+		pre: Option<Input>,
 	},
 	RemoteScan {
 		node: RemoteScanNode,
@@ -55,71 +55,71 @@ pub enum QueryTree<'bump> {
 	},
 	Aggregate {
 		node: AggregateNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Filter {
 		node: FilterNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Gate {
 		node: GateNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Order {
 		node: OrderNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Distinct {
-		node: DistinctNode<'bump>,
-		input: Input<'bump>,
+		node: DistinctNode,
+		input: Input,
 	},
 	Changes {
 		node: ChangesNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Take {
 		node: TakeNode,
-		input: Input<'bump>,
+		input: Input,
 	},
 	Assert {
 		node: AssertNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	Map {
 		node: MapNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	Extend {
 		node: ExtendNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	Patch {
 		node: PatchNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	Apply {
 		node: ApplyNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	Window {
 		node: WindowNode,
-		input: Option<Input<'bump>>,
+		input: Option<Input>,
 	},
 	JoinInner {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Input<'bump>,
-		right: Input<'bump>,
+		input: Input,
+		right: Input,
 	},
 	JoinLeft {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Input<'bump>,
-		right: Input<'bump>,
+		input: Input,
+		right: Input,
 	},
 	JoinNatural {
 		join_type: JoinType,
@@ -127,59 +127,57 @@ pub enum QueryTree<'bump> {
 		alias: Option<Fragment>,
 		with: JoinWith,
 		rql: String,
-		input: Input<'bump>,
-		right: Input<'bump>,
+		input: Input,
+		right: Input,
 	},
 	Lookup {
 		join_type: JoinType,
 		on: Vec<Expression>,
 		alias: Fragment,
 		with: LookupWith,
-		input: Input<'bump>,
-		right: Input<'bump>,
+		input: Input,
+		right: Input,
 	},
 	AppendQuery {
 		fragment: Fragment,
-		input: Input<'bump>,
-		right: Input<'bump>,
+		input: Input,
+		right: Input,
 	},
 	DeleteTable {
-		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedTableIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
 	DeleteRingBuffer {
-		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedRingBufferIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
 	DeleteSeries {
-		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedSeriesIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
 	Update {
-		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedTableIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
 	UpdateRingBuffer {
-		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedRingBufferIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
 	UpdateSeries {
-		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Input<'bump>>,
-		input: Input<'bump>,
+		target: MaybeQualifiedSeriesIdentifier,
+		returning: Option<Input>,
+		input: Input,
 	},
-	Statement(LogicalPlan<'bump>),
+	Statement(LogicalPlan),
 }
 
-pub fn fold<'bump>(
-	plans: impl IntoIterator<Item = LogicalPlan<'bump>>,
-) -> Result<Option<QueryTree<'bump>>, ValueError> {
-	let mut roots: Vec<QueryTree<'bump>> = Vec::new();
+pub fn fold(plans: impl IntoIterator<Item = LogicalPlan>) -> Result<Option<QueryTree>, ValueError> {
+	let mut roots: Vec<QueryTree> = Vec::new();
 	for plan in plans {
 		if let LogicalPlan::Pipeline(pipeline) = plan {
 			roots.extend(fold(pipeline.steps)?);
@@ -198,7 +196,7 @@ pub fn fold<'bump>(
 	Ok(roots.pop())
 }
 
-fn build<'bump>(plan: LogicalPlan<'bump>, roots: &mut Vec<QueryTree<'bump>>) -> Result<QueryTree<'bump>, ValueError> {
+fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, ValueError> {
 	let mut optional = || roots.pop().map(|tree| Box::new(tree));
 	Ok(match plan {
 		LogicalPlan::SourceScan(node) => QueryTree::SourceScan {
@@ -359,10 +357,7 @@ fn build<'bump>(plan: LogicalPlan<'bump>, roots: &mut Vec<QueryTree<'bump>>) -> 
 	})
 }
 
-fn subtree<'bump>(
-	plans: impl IntoIterator<Item = LogicalPlan<'bump>>,
-	operator: &'static str,
-) -> Result<Input<'bump>, ValueError> {
+fn subtree(plans: impl IntoIterator<Item = LogicalPlan>, operator: &'static str) -> Result<Input, ValueError> {
 	let tree = fold(plans)?.ok_or_else(|| missing_input(operator))?;
 	Ok(Box::new(tree))
 }

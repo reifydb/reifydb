@@ -3,10 +3,7 @@
 
 use reifydb_core::error::diagnostic::query;
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
-use reifydb_rql_syntax::{
-	ast::ast::{Ast, query::AstFrom},
-	bump::BumpBox,
-};
+use reifydb_rql_syntax::ast::ast::{Ast, query::AstFrom};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	err, error,
@@ -23,11 +20,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_from<'bump>(
-		&self,
-		ast: AstFrom<'bump>,
-		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_from(&self, ast: AstFrom, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstFrom::Source {
 				source,
@@ -67,21 +60,16 @@ impl Compiler {
 						Ast::Inline(row) => {
 							let mut alias_fields = Vec::new();
 							for field in row.keyed_values {
-								if field.key.token.fragment.text().starts_with('#') {
+								if field.key.token.text().starts_with('#') {
 									return Err(error!(
 										query::system_column_read_only(
-											field.key
-												.token
-												.fragment
-												.to_owned()
+											field.key.token.to_owned()
 										)
 									));
 								}
-								let key_fragment = field.key.token.fragment.to_owned();
+								let key_fragment = field.key.token.to_owned();
 								let alias = IdentExpression(key_fragment.clone());
-								let expr = ExpressionCompiler::compile(
-									BumpBox::into_inner(field.value),
-								)?;
+								let expr = ExpressionCompiler::compile(*field.value)?;
 
 								let alias_expr = AliasExpression {
 									alias,
@@ -129,7 +117,7 @@ impl Compiler {
 				variable,
 				..
 			} => {
-				let variable_name = variable.token.fragment;
+				let variable_name = variable.token;
 				Ok(LogicalPlan::VariableSource(VariableSourceNode {
 					name: variable_name.to_owned(),
 				}))

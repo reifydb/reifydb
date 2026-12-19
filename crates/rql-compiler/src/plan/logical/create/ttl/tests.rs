@@ -3,17 +3,20 @@
 
 use std::sync::Arc;
 
-use reifydb_rql_syntax::{bump::Bump, token::tokenize};
+use reifydb_rql_syntax::{ast::ast::token::AstToken, token::tokenize};
 use reifydb_runtime::version_epoch::EpochSampling;
 
 use super::*;
 
 #[test]
 fn compile_ttl_accepts_compound_duration() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from("2d2h");
-	let tokens = tokenize(&bump, &shared_source).unwrap();
-	let duration = tokens.into_iter().next().unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let token = tokens.as_slice()[0];
+	let duration = AstToken {
+		kind: token.kind,
+		fragment: tokens.fragment(&token),
+	};
 	let ttl = Compiler::compile_ttl(AstTtl {
 		duration,
 		anchor: None,
@@ -23,10 +26,13 @@ fn compile_ttl_accepts_compound_duration() {
 }
 
 fn compile(literal: &str) -> Result<Ttl, ValueError> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(literal);
-	let tokens = tokenize(&bump, &shared_source).unwrap();
-	let duration = tokens.into_iter().next().unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let token = tokens.as_slice()[0];
+	let duration = AstToken {
+		kind: token.kind,
+		fragment: tokens.fragment(&token),
+	};
 	Compiler::compile_ttl(AstTtl {
 		duration,
 		anchor: None,

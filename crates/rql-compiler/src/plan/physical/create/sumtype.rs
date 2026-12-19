@@ -15,10 +15,10 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_sumtype<'bump>(
+	pub(crate) fn compile_create_sumtype(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateSumTypeNode<'_>,
+		create: logical::create::node::CreateSumTypeNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

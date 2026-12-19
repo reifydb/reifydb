@@ -15,13 +15,13 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_window(&mut self) -> Result<AstWindow<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_window(&mut self) -> Result<AstWindow, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Window)?;
 
 		let kind = if !self.is_eof() {
-			match self.current()?.fragment.text().to_lowercase().as_str() {
+			match self.tokens.text(&self.current()?).to_lowercase().as_str() {
 				"tumbling" => {
 					let _ = self.advance()?;
 					AstWindowKind::Tumbling
@@ -42,7 +42,7 @@ impl<'bump> Parser<'bump> {
 					return Err(AstError::UnexpectedToken {
 						expected: "window kind (tumbling, sliding, rolling, session)"
 							.to_string(),
-						fragment: self.current()?.fragment.to_owned(),
+						fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 					}
 					.into());
 				}
@@ -50,7 +50,7 @@ impl<'bump> Parser<'bump> {
 		} else {
 			return Err(AstError::UnexpectedToken {
 				expected: "window kind (tumbling, sliding, rolling, session)".to_string(),
-				fragment: self.current()?.fragment.to_owned(),
+				fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 			}
 			.into());
 		};
@@ -62,7 +62,7 @@ impl<'bump> Parser<'bump> {
 			if self.is_eof() {
 				return Err(AstError::UnexpectedToken {
 					expected: "}".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			}
@@ -80,7 +80,7 @@ impl<'bump> Parser<'bump> {
 			} else {
 				return Err(AstError::UnexpectedToken {
 					expected: ", or }".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			}
@@ -101,7 +101,7 @@ impl<'bump> Parser<'bump> {
 				if with.is_some() {
 					return Err(AstError::UnexpectedToken {
 						expected: "a single WITH block".to_string(),
-						fragment: current.fragment.to_owned(),
+						fragment: self.tokens.fragment(&current),
 					}
 					.into());
 				}
@@ -116,16 +116,16 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstWindow {
-			token,
+			token: self.tokens.fragment(&token),
 			kind,
 			with,
 			aggregations,
 			group_by,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	fn parse_by_clause(&mut self) -> Result<Vec<Ast<'bump>>, ValueError> {
+	fn parse_by_clause(&mut self) -> Result<Vec<Ast>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut group_by = Vec::new();
@@ -134,7 +134,7 @@ impl<'bump> Parser<'bump> {
 			if self.is_eof() {
 				return Err(AstError::UnexpectedToken {
 					expected: "}".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			}
@@ -152,7 +152,7 @@ impl<'bump> Parser<'bump> {
 			} else {
 				return Err(AstError::UnexpectedToken {
 					expected: ", or }".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
+					fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into());
 			}

@@ -8,10 +8,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode};
 
 impl Compiler {
-	pub(crate) fn compile_create_handler<'bump>(
-		&self,
-		ast: AstCreateHandler<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_handler(&self, ast: AstCreateHandler) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateProcedure(CreateProcedureNode {
 			procedure: MaybeQualifiedProcedureIdentifier {
 				namespace: ast.name.namespace,

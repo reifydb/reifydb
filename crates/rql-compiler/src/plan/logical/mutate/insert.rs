@@ -2,20 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
-use reifydb_rql_syntax::{
+use reifydb_rql_syntax::ast::{
 	ast::{
-		ast::{
-			Ast,
-			dml::{AstInsert, AstInsertWith},
-			query::AstFrom,
-		},
-		identifier::{
-			MaybeQualifiedDictionaryIdentifier, MaybeQualifiedQueueIdentifier,
-			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
-			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
-		},
+		Ast,
+		dml::{AstInsert, AstInsertWith},
+		query::AstFrom,
 	},
-	bump::BumpBox,
+	identifier::{
+		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
+		MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
+	},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -39,25 +35,25 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_insert<'bump>(
+	pub(crate) fn compile_insert(
 		&self,
-		ast: AstInsert<'bump>,
+		ast: AstInsert,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let unresolved_target = ast.target;
-		let source_ast = BumpBox::into_inner(ast.source);
+		let source_ast = *ast.source;
 		let returning = compile_returning_clause(ast.returning)?;
 		let returning = self.compile_returning_pipeline(returning, &unresolved_target, tx)?;
 		let source = self.compile_insert_source(source_ast, &unresolved_target, tx)?;
 		self.build_insert_node(unresolved_target, source, ast.with_options, returning, tx)
 	}
 
-	fn compile_insert_source<'bump>(
+	fn compile_insert_source(
 		&self,
-		source_ast: Ast<'bump>,
-		unresolved_target: &UnresolvedObjectIdentifier<'bump>,
+		source_ast: Ast,
+		unresolved_target: &UnresolvedObjectIdentifier,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		match source_ast {
 			Ast::From(AstFrom::Inline {
 				list,
@@ -66,7 +62,7 @@ impl Compiler {
 				let has_inlines = list.nodes.iter().any(|n| matches!(n, Ast::Inline(_)));
 				if has_inlines {
 					return Err(RqlError::InsertMixedRowTypes {
-						fragment: list.token.fragment.to_owned(),
+						fragment: list.token.to_owned(),
 					}
 					.into());
 				}
@@ -76,16 +72,16 @@ impl Compiler {
 		}
 	}
 
-	fn build_insert_node<'bump>(
+	fn build_insert_node(
 		&self,
-		unresolved_target: UnresolvedObjectIdentifier<'bump>,
-		source: LogicalPlan<'bump>,
-		with_options: Option<AstInsertWith<'bump>>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
+		unresolved_target: UnresolvedObjectIdentifier,
+		source: LogicalPlan,
+		with_options: Option<AstInsertWith>,
+		returning: Option<Vec<LogicalPlan>>,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let target_name = unresolved_target.name.text();
-		let name = unresolved_target.name;
+		let name = unresolved_target.name.clone();
 		let namespace = unresolved_target.namespace;
 		let ns_segments: Vec<&str> = namespace.iter().map(|n| n.text()).collect();
 
@@ -200,12 +196,12 @@ impl Compiler {
 		}))
 	}
 
-	fn compile_ordinal_tuples<'bump>(
+	fn compile_ordinal_tuples(
 		&self,
-		target: &UnresolvedObjectIdentifier<'bump>,
-		nodes: Vec<Ast<'bump>>,
+		target: &UnresolvedObjectIdentifier,
+		nodes: Vec<Ast>,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = target.namespace.iter().map(|n| n.text()).collect();
 		let target_name = target.name.text();
 
@@ -238,7 +234,7 @@ impl Compiler {
 					return Err(refusal);
 				}
 				return Err(RqlError::InsertOrdinalWrongLength {
-					fragment: tuple.token.fragment.to_owned(),
+					fragment: tuple.token.to_owned(),
 					expected: column_names.len(),
 					actual: tuple_len,
 					column_names: column_names.clone(),
@@ -249,7 +245,7 @@ impl Compiler {
 			let mut alias_fields = Vec::with_capacity(tuple_len);
 			for (i, value_ast) in tuple.nodes.into_iter().enumerate() {
 				let col_name = &column_names[i];
-				let value_token_fragment = &value_ast.token().fragment;
+				let value_token_fragment = &value_ast.token();
 				let fragment = Fragment::statement(
 					col_name.as_str(),
 					*value_token_fragment.line(),
@@ -274,18 +270,15 @@ impl Compiler {
 }
 
 fn compile_insert_with(
-	with_options: Option<AstInsertWith<'_>>,
+	with_options: Option<AstInsertWith>,
 ) -> Result<(Option<Expression>, Option<Expression>), ValueError> {
 	let Some(with_options) = with_options else {
 		return Ok((None, None));
 	};
 
-	let deduplication_key = with_options
-		.deduplication_key
-		.map(|ast| ExpressionCompiler::compile(BumpBox::into_inner(ast)))
-		.transpose()?;
-	let not_before =
-		with_options.not_before.map(|ast| ExpressionCompiler::compile(BumpBox::into_inner(ast))).transpose()?;
+	let deduplication_key =
+		with_options.deduplication_key.map(|ast| ExpressionCompiler::compile(*ast)).transpose()?;
+	let not_before = with_options.not_before.map(|ast| ExpressionCompiler::compile(*ast)).transpose()?;
 
 	Ok((deduplication_key, not_before))
 }

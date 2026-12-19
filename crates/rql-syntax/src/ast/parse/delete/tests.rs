@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, expression::InfixOperator, query::AstTakeValue},
@@ -15,13 +13,12 @@ use crate::{
 
 #[test]
 fn test_basic_delete_syntax() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users FILTER {id == 1}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -38,13 +35,12 @@ fn test_basic_delete_syntax() {
 
 #[test]
 fn test_delete_with_namespace() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE test::users FILTER {id == 1}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -59,13 +55,12 @@ fn test_delete_with_namespace() {
 
 #[test]
 fn test_delete_complex_filter() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users FILTER {age > 18 and active == false}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -85,13 +80,12 @@ fn test_delete_complex_filter() {
 
 #[test]
 fn test_delete_with_take() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users FILTER {id > 0} TAKE 5
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -108,13 +102,12 @@ fn test_delete_with_take() {
 
 #[test]
 fn test_delete_with_take_and_returning() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users FILTER {id > 0} TAKE 5 RETURNING { id }
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -132,13 +125,12 @@ fn test_delete_with_take_and_returning() {
 
 #[test]
 fn test_delete_without_take() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users FILTER {id > 0}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -152,26 +144,24 @@ fn test_delete_without_take() {
 
 #[test]
 fn test_delete_missing_filter_fails() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE users
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
 }
 
 #[test]
 fn test_delete_missing_target_fails() {
-	let bump = Bump::new();
 	let source = r#"
         DELETE FILTER id == 1
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
 	assert!(result.is_err());
 }

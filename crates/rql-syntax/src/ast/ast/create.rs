@@ -1,76 +1,74 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
 	ast::{
-		ast::{
-			Ast,
-			column::{AstCreateColumnProperty, AstCreateIndex, AstCreatePrimaryKey},
-			create_object::{
-				AstCreateDictionary, AstCreateNamespace, AstCreateProcedure, AstCreateQueue,
-				AstCreateRemoteNamespace, AstCreateRingBuffer, AstCreateSeries, AstCreateSumType,
-				AstCreateTable, AstCreateTest,
-			},
-			create_view::{
-				AstCreateDeferredView, AstCreateDeferredWindowedViewGroup,
-				AstCreateDurableSubscription, AstCreateTransactionalView,
-			},
-			handler::{AstCreateEvent, AstCreateHandler, AstCreateMigration},
-			identity::{
-				AstCreateAuthentication, AstCreateAuthenticationMethod, AstCreateIdentity,
-				AstCreateIdentityAttribute, AstCreatePolicy, AstCreateRole,
-			},
+		Ast,
+		column::{AstCreateColumnProperty, AstCreateIndex, AstCreatePrimaryKey},
+		create_object::{
+			AstCreateDictionary, AstCreateNamespace, AstCreateProcedure, AstCreateQueue,
+			AstCreateRemoteNamespace, AstCreateRingBuffer, AstCreateSeries, AstCreateSumType,
+			AstCreateTable, AstCreateTest,
 		},
-		identifier::{
-			MaybeQualifiedBindingIdentifier, MaybeQualifiedIdentifier, MaybeQualifiedProcedureIdentifier,
-			MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier, MaybeQualifiedTableIdentifier,
+		create_view::{
+			AstCreateDeferredView, AstCreateDeferredWindowedViewGroup, AstCreateDurableSubscription,
+			AstCreateTransactionalView,
+		},
+		handler::{AstCreateEvent, AstCreateHandler, AstCreateMigration},
+		identity::{
+			AstCreateAuthentication, AstCreateAuthenticationMethod, AstCreateIdentity,
+			AstCreateIdentityAttribute, AstCreatePolicy, AstCreateRole,
 		},
 	},
-	bump::BumpFragment,
-	token::token::Token,
+	identifier::{
+		MaybeQualifiedBindingIdentifier, MaybeQualifiedIdentifier, MaybeQualifiedProcedureIdentifier,
+		MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier, MaybeQualifiedTableIdentifier,
+	},
 };
 
 #[derive(Debug)]
-pub enum AstCreate<'bump> {
-	DeferredView(AstCreateDeferredView<'bump>),
-	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup<'bump>),
-	DurableSubscription(AstCreateDurableSubscription<'bump>),
-	TransactionalView(AstCreateTransactionalView<'bump>),
-	Namespace(AstCreateNamespace<'bump>),
-	RemoteNamespace(AstCreateRemoteNamespace<'bump>),
-	Series(AstCreateSeries<'bump>),
-	Table(AstCreateTable<'bump>),
-	RingBuffer(AstCreateRingBuffer<'bump>),
-	Queue(AstCreateQueue<'bump>),
-	Dictionary(AstCreateDictionary<'bump>),
-	Enum(AstCreateSumType<'bump>),
-	Index(AstCreateIndex<'bump>),
-	PrimaryKey(AstCreatePrimaryKey<'bump>),
-	ColumnProperty(AstCreateColumnProperty<'bump>),
-	Procedure(AstCreateProcedure<'bump>),
-	Event(AstCreateEvent<'bump>),
-	Handler(AstCreateHandler<'bump>),
-	Identity(AstCreateIdentity<'bump>),
-	IdentityAttribute(AstCreateIdentityAttribute<'bump>),
-	Role(AstCreateRole<'bump>),
-	Authentication(AstCreateAuthentication<'bump>),
-	AuthenticationMethod(AstCreateAuthenticationMethod<'bump>),
-	Policy(AstCreatePolicy<'bump>),
-	Migration(AstCreateMigration<'bump>),
-	Test(AstCreateTest<'bump>),
-	Source(AstCreateSource<'bump>),
-	Sink(AstCreateSink<'bump>),
-	Binding(AstCreateBinding<'bump>),
-	Relationship(AstCreateRelationship<'bump>),
+pub enum AstCreate {
+	DeferredView(AstCreateDeferredView),
+	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup),
+	DurableSubscription(AstCreateDurableSubscription),
+	TransactionalView(AstCreateTransactionalView),
+	Namespace(AstCreateNamespace),
+	RemoteNamespace(AstCreateRemoteNamespace),
+	Series(AstCreateSeries),
+	Table(AstCreateTable),
+	RingBuffer(AstCreateRingBuffer),
+	Queue(AstCreateQueue),
+	Dictionary(AstCreateDictionary),
+	Enum(AstCreateSumType),
+	Index(AstCreateIndex),
+	PrimaryKey(AstCreatePrimaryKey),
+	ColumnProperty(AstCreateColumnProperty),
+	Procedure(AstCreateProcedure),
+	Event(AstCreateEvent),
+	Handler(AstCreateHandler),
+	Identity(AstCreateIdentity),
+	IdentityAttribute(AstCreateIdentityAttribute),
+	Role(AstCreateRole),
+	Authentication(AstCreateAuthentication),
+	AuthenticationMethod(AstCreateAuthenticationMethod),
+	Policy(AstCreatePolicy),
+	Migration(AstCreateMigration),
+	Test(AstCreateTest),
+	Source(AstCreateSource),
+	Sink(AstCreateSink),
+	Binding(AstCreateBinding),
+	Relationship(AstCreateRelationship),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstBindingProtocol<'bump> {
+pub struct AstBindingProtocol {
 	pub kind: AstBindingProtocolKind,
-	pub method: Option<BumpFragment<'bump>>,
-	pub path: Option<BumpFragment<'bump>>,
-	pub rpc_name: Option<BumpFragment<'bump>>,
-	pub format: Option<BumpFragment<'bump>>,
+	pub method: Option<Fragment>,
+	pub path: Option<Fragment>,
+	pub rpc_name: Option<Fragment>,
+	pub format: Option<Fragment>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,11 +79,11 @@ pub enum AstBindingProtocolKind {
 }
 
 #[derive(Debug)]
-pub struct AstCreateBinding<'bump> {
-	pub token: Token<'bump>,
-	pub name: MaybeQualifiedBindingIdentifier<'bump>,
-	pub procedure: MaybeQualifiedProcedureIdentifier<'bump>,
-	pub protocol: AstBindingProtocol<'bump>,
+pub struct AstCreateBinding {
+	pub token: Fragment,
+	pub name: MaybeQualifiedBindingIdentifier,
+	pub procedure: MaybeQualifiedProcedureIdentifier,
+	pub protocol: AstBindingProtocol,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,44 +120,44 @@ impl AstRelationshipCardinality {
 }
 
 #[derive(Debug)]
-pub struct AstRelationshipJunction<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub source_column: BumpFragment<'bump>,
-	pub target_column: BumpFragment<'bump>,
+pub struct AstRelationshipJunction {
+	pub table: MaybeQualifiedTableIdentifier,
+	pub source_column: Fragment,
+	pub target_column: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstCreateRelationship<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub source: MaybeQualifiedTableIdentifier<'bump>,
-	pub source_column: BumpFragment<'bump>,
-	pub target: MaybeQualifiedTableIdentifier<'bump>,
-	pub target_column: BumpFragment<'bump>,
-	pub junction: Option<AstRelationshipJunction<'bump>>,
+pub struct AstCreateRelationship {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub source: MaybeQualifiedTableIdentifier,
+	pub source_column: Fragment,
+	pub target: MaybeQualifiedTableIdentifier,
+	pub target_column: Fragment,
+	pub junction: Option<AstRelationshipJunction>,
 	pub cardinality: AstRelationshipCardinality,
 }
 
 #[derive(Debug)]
-pub struct AstConfigPair<'bump> {
-	pub key: BumpFragment<'bump>,
-	pub value: Ast<'bump>,
+pub struct AstConfigPair {
+	pub key: Fragment,
+	pub value: Ast,
 }
 
 #[derive(Debug)]
-pub struct AstCreateSource<'bump> {
-	pub token: Token<'bump>,
-	pub name: MaybeQualifiedSourceIdentifier<'bump>,
-	pub connector: BumpFragment<'bump>,
-	pub config: Vec<AstConfigPair<'bump>>,
-	pub target: MaybeQualifiedIdentifier<'bump>,
+pub struct AstCreateSource {
+	pub token: Fragment,
+	pub name: MaybeQualifiedSourceIdentifier,
+	pub connector: Fragment,
+	pub config: Vec<AstConfigPair>,
+	pub target: MaybeQualifiedIdentifier,
 }
 
 #[derive(Debug)]
-pub struct AstCreateSink<'bump> {
-	pub token: Token<'bump>,
-	pub name: MaybeQualifiedSinkIdentifier<'bump>,
-	pub source: MaybeQualifiedIdentifier<'bump>,
-	pub connector: BumpFragment<'bump>,
-	pub config: Vec<AstConfigPair<'bump>>,
+pub struct AstCreateSink {
+	pub token: Fragment,
+	pub name: MaybeQualifiedSinkIdentifier,
+	pub source: MaybeQualifiedIdentifier,
+	pub connector: Fragment,
+	pub config: Vec<AstConfigPair>,
 }

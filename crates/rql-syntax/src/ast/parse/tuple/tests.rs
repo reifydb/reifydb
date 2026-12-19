@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{
@@ -19,11 +17,10 @@ use crate::{
 
 #[test]
 fn test_empty_tuple() {
-	let bump = Bump::new();
 	let source = "()";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -34,11 +31,10 @@ fn test_empty_tuple() {
 
 #[test]
 fn test_tuple_with_number() {
-	let bump = Bump::new();
 	let source = "(9924)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -55,11 +51,10 @@ fn test_tuple_with_number() {
 
 #[test]
 fn test_nested_tuple() {
-	let bump = Bump::new();
 	let source = "(1 * ( 2 + 3 ))";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -110,11 +105,10 @@ fn test_nested_tuple() {
 
 #[test]
 fn test_tuple_with_identifier() {
-	let bump = Bump::new();
 	let source = "(u)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -131,11 +125,10 @@ fn test_tuple_with_identifier() {
 
 #[test]
 fn test_tuple_with_identifier_and_type() {
-	let bump = Bump::new();
 	let source = "(u: Bool)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -162,11 +155,10 @@ fn test_tuple_with_identifier_and_type() {
 
 #[test]
 fn test_tuple_with_multiple_identifiers() {
-	let bump = Bump::new();
 	let source = "(u,v)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -186,11 +178,10 @@ fn test_tuple_with_multiple_identifiers() {
 
 #[test]
 fn test_tuple_with_identifiers_and_types() {
-	let bump = Bump::new();
 	let source = "(u: Bool, v: Text)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -240,11 +231,10 @@ fn test_tuple_with_identifiers_and_types() {
 
 #[test]
 fn test_tuple_with_identifiers_and_declaration() {
-	let bump = Bump::new();
 	let source = "(u = 1, v = 2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -298,11 +288,10 @@ fn test_tuple_with_identifiers_and_declaration() {
 
 #[test]
 fn test_tuple_named_args_unaffected_by_variable_assign() {
-	let bump = Bump::new();
 	let source = "(u = 1, v = 2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -318,14 +307,13 @@ fn test_tuple_named_args_unaffected_by_variable_assign() {
 
 #[test]
 fn test_multiline_tuple() {
-	let bump = Bump::new();
 	let source = r#"(
         u: Bool,
         v: Text
         )"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {
@@ -375,11 +363,10 @@ fn test_multiline_tuple() {
 
 #[test]
 fn test_regression() {
-	let bump = Bump::new();
 	let source = "(-1 -2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Tuple(node)) = result[0].nodes.first() else {

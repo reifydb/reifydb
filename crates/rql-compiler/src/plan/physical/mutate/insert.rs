@@ -34,10 +34,10 @@ use crate::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_insert_table<'bump>(
+	pub(crate) fn compile_insert_table(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert: logical::mutate::node::InsertTableNode<'bump>,
+		insert: logical::mutate::node::InsertTableNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert.source))?.expect("Insert source must produce a plan");
 
@@ -73,10 +73,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_ring_buffer<'bump>(
+	pub(crate) fn compile_insert_ring_buffer(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_rb: logical::mutate::node::InsertRingBufferNode<'bump>,
+		insert_rb: logical::mutate::node::InsertRingBufferNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_rb.source))?.expect("Insert source must produce a plan");
 
@@ -118,10 +118,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_queue<'bump>(
+	pub(crate) fn compile_insert_queue(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_queue: logical::mutate::node::InsertQueueNode<'bump>,
+		insert_queue: logical::mutate::node::InsertQueueNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_queue.source))?.expect("Insert source must produce a plan");
 
@@ -186,10 +186,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_dictionary<'bump>(
+	pub(crate) fn compile_insert_dictionary(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_dict: logical::mutate::node::InsertDictionaryNode<'bump>,
+		insert_dict: logical::mutate::node::InsertDictionaryNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_dict.source))?.expect("Insert source must produce a plan");
 
@@ -231,10 +231,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_insert_series<'bump>(
+	pub(crate) fn compile_insert_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_series: logical::mutate::node::InsertSeriesNode<'bump>,
+		insert_series: logical::mutate::node::InsertSeriesNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_series.source))?.expect("Insert source must produce a plan");
 

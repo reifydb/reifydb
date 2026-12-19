@@ -16,10 +16,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_returning_tree<'bump>(
+	pub(crate) fn compile_returning_tree(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		returning: Option<Box<QueryTree<'bump>>>,
+		returning: Option<Box<QueryTree>>,
 	) -> Result<Option<Box<PhysicalPlan>>, ValueError> {
 		let Some(tree) = returning else {
 			return Ok(None);
@@ -28,10 +28,10 @@ impl Compiler {
 		Ok(Some(Box::new(plan)))
 	}
 
-	pub(crate) fn compile_returning_plans<'bump>(
+	pub(crate) fn compile_returning_plans(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
+		returning: Option<Vec<LogicalPlan>>,
 	) -> Result<Option<Box<PhysicalPlan>>, ValueError> {
 		let Some(plans) = returning else {
 			return Ok(None);

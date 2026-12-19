@@ -24,11 +24,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_deferred_windowed_view_group<'bump>(
+	pub(crate) fn compile_deferred_windowed_view_group(
 		&self,
-		ast: AstCreateDeferredWindowedViewGroup<'bump>,
+		ast: AstCreateDeferredWindowedViewGroup,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		if ast.members.is_empty() {
 			return Err(RqlError::WindowedViewGroupNoMembers {
 				fragment: ast.group.name.to_owned(),
@@ -84,7 +84,7 @@ impl Compiler {
 	}
 }
 
-fn member_duration(entry: &AstOperatorWithEntry<'_>) -> Result<Duration, ValueError> {
+fn member_duration(entry: &AstOperatorWithEntry) -> Result<Duration, ValueError> {
 	match &entry.value {
 		Some(AstOperatorWithValue::Literal(token)) | Some(AstOperatorWithValue::Word(token)) => {
 			compile_duration(token, DurationBound::Positive, "a windowed view group member")
@@ -98,7 +98,7 @@ fn member_duration(entry: &AstOperatorWithEntry<'_>) -> Result<Duration, ValueEr
 	}
 }
 
-fn entry_fragment(entry: &AstOperatorWithEntry<'_>) -> Fragment {
+fn entry_fragment(entry: &AstOperatorWithEntry) -> Fragment {
 	match &entry.value {
 		Some(AstOperatorWithValue::Literal(token)) | Some(AstOperatorWithValue::Word(token)) => {
 			token.fragment.to_owned()
@@ -107,10 +107,7 @@ fn entry_fragment(entry: &AstOperatorWithEntry<'_>) -> Fragment {
 	}
 }
 
-fn inject_member<'bump>(
-	as_clause: &mut AstStatement<'bump>,
-	member: &AstWindowedViewGroupMember<'bump>,
-) -> Result<(), ValueError> {
+fn inject_member(as_clause: &mut AstStatement, member: &AstWindowedViewGroupMember) -> Result<(), ValueError> {
 	let windowed: Vec<usize> =
 		as_clause.nodes.iter().enumerate().filter(|(_, node)| is_windowed(node)).map(|(i, _)| i).collect();
 	let index = match windowed.as_slice() {
@@ -118,7 +115,7 @@ fn inject_member<'bump>(
 		[index] => *index,
 		[_, second, ..] => {
 			return Err(RqlError::WindowedViewGroupRequiresOneWindow {
-				fragment: as_clause.nodes[*second].token().fragment.to_owned(),
+				fragment: as_clause.nodes[*second].token().to_owned(),
 			}
 			.into());
 		}
@@ -179,7 +176,7 @@ fn inject_member<'bump>(
 	Ok(())
 }
 
-fn is_windowed(node: &Ast<'_>) -> bool {
+fn is_windowed(node: &Ast) -> bool {
 	match node {
 		Ast::Window(_) => true,
 		Ast::Apply(apply) => apply
@@ -190,7 +187,7 @@ fn is_windowed(node: &Ast<'_>) -> bool {
 	}
 }
 
-fn window_entry_is_tumbling_or_rolling(with: &AstOperatorWith<'_>) -> bool {
+fn window_entry_is_tumbling_or_rolling(with: &AstOperatorWith) -> bool {
 	with.entries.iter().any(|entry| {
 		key_text(entry) == Some("window")
 			&& matches!(&entry.value, Some(AstOperatorWithValue::Word(token)) if {
@@ -200,6 +197,6 @@ fn window_entry_is_tumbling_or_rolling(with: &AstOperatorWith<'_>) -> bool {
 	})
 }
 
-fn key_text<'a>(entry: &'a AstOperatorWithEntry<'_>) -> Option<&'a str> {
+fn key_text<'a>(entry: &'a AstOperatorWithEntry) -> Option<&'a str> {
 	entry.key.word()
 }

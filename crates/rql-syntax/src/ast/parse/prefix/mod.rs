@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -12,16 +12,12 @@ use crate::{
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::{BumpBox, BumpFragment},
 	diagnostic::AstError,
-	token::{
-		operator::Operator,
-		token::{Literal, Token, TokenKind},
-	},
+	token::{operator::Operator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_prefix(&mut self) -> Result<Ast<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_prefix(&mut self) -> Result<Ast, ValueError> {
 		let operator = self.parse_prefix_operator()?;
 
 		let precedence = match &operator {
@@ -34,38 +30,34 @@ impl<'bump> Parser<'bump> {
 		if matches!(operator, AstPrefixOperator::Negate(_))
 			&& let Ast::Literal(AstLiteral::Number(literal)) = &expr
 		{
-			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber(Token {
-				kind: TokenKind::Literal(Literal::Number),
-				fragment: BumpFragment::derived(
-					self.bump(),
-					&format!("-{}", literal.0.fragment.text()),
-					operator.token().fragment.line(),
-					operator.token().fragment.column(),
-				),
-			}))));
+			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber(Fragment::statement(
+				format!("-{}", literal.0.text()),
+				operator.token().line().0,
+				operator.token().column().0,
+			)))));
 		}
 
 		Ok(Ast::Prefix(AstPrefix {
 			operator,
-			node: BumpBox::new_in(expr, self.bump()),
+			node: Box::new(expr),
 		}))
 	}
 
-	fn parse_prefix_operator(&mut self) -> Result<AstPrefixOperator<'bump>, ValueError> {
+	fn parse_prefix_operator(&mut self) -> Result<AstPrefixOperator, ValueError> {
 		let token = self.advance()?;
 		match token.kind {
 			TokenKind::Operator(operator) => match operator {
-				Operator::Plus => Ok(AstPrefixOperator::Plus(token)),
-				Operator::Minus => Ok(AstPrefixOperator::Negate(token)),
-				Operator::Bang => Ok(AstPrefixOperator::Not(token)),
-				Operator::Not => Ok(AstPrefixOperator::Not(token)),
+				Operator::Plus => Ok(AstPrefixOperator::Plus(self.tokens.fragment(&token))),
+				Operator::Minus => Ok(AstPrefixOperator::Negate(self.tokens.fragment(&token))),
+				Operator::Bang => Ok(AstPrefixOperator::Not(self.tokens.fragment(&token))),
+				Operator::Not => Ok(AstPrefixOperator::Not(self.tokens.fragment(&token))),
 				_ => Err(AstError::UnsupportedToken {
-					fragment: token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&token),
 				}
 				.into()),
 			},
 			_ => Err(AstError::UnsupportedToken {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into()),
 		}

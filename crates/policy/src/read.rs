@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
@@ -12,8 +11,7 @@ use reifydb_core::interface::{
 use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_syntax::{
-	ast::parse_str,
-	bump::Sources,
+	ast::parse,
 	token::{token::TokenKind, tokenize},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -21,12 +19,10 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{error::PolicyError, scope_matches, walk::Walk};
 
-pub(crate) fn inject_read<'a>(
-	step: LogicalPlan<'a>,
+pub(crate) fn inject_read(
+	step: LogicalPlan,
 	source: &ResolvedObject,
-	result: &mut Vec<LogicalPlan<'a>>,
-	bump: &'a Bump,
-	sources: &'a Sources,
+	result: &mut Vec<LogicalPlan>,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -68,14 +64,14 @@ pub(crate) fn inject_read<'a>(
 			}
 			if let Walk::Creator {
 				object,
-			} = walk && body_reads_identity(bump, &op.body_source)?
+			} = walk && body_reads_identity(&op.body_source)?
 			{
 				return Err(PolicyError::CreatorIdentityNotImplemented {
 					object: object.to_string(),
 				}
 				.into());
 			}
-			compile_and_push_from_op(op, result, bump, sources, catalog, tx)?;
+			compile_and_push_from_op(op, result, catalog, tx)?;
 			found_policy = true;
 		}
 	}
@@ -109,15 +105,13 @@ fn is_from_op_with_body(op: &PolicyOperation) -> bool {
 	DataOp::parse(&op.operation) == Some(DataOp::From) && !op.body_source.is_empty()
 }
 
-fn compile_and_push_from_op<'a>(
+fn compile_and_push_from_op(
 	op: &PolicyOperation,
-	result: &mut Vec<LogicalPlan<'a>>,
-	bump: &'a Bump,
-	sources: &'a Sources,
+	result: &mut Vec<LogicalPlan>,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 ) -> Result<(), ValueError> {
-	let statements = parse_str(bump, sources.add(&op.body_source))?;
+	let statements = parse(&Arc::from(op.body_source.as_str()))?;
 	for stmt in statements {
 		let logical = compile_logical(catalog, tx, stmt)?;
 		for logical_step in logical {
@@ -127,14 +121,13 @@ fn compile_and_push_from_op<'a>(
 	Ok(())
 }
 
-fn body_reads_identity(bump: &Bump, body_source: &str) -> Result<bool, ValueError> {
-	let source: Arc<str> = Arc::from(body_source);
-	let tokens = tokenize(bump, &source)?;
-	Ok(tokens.iter().any(|token| token.kind == TokenKind::Variable && token.fragment.text() == "$identity"))
+fn body_reads_identity(body_source: &str) -> Result<bool, ValueError> {
+	let tokens = tokenize(Arc::from(body_source))?;
+	Ok(tokens.as_slice().iter().any(|token| token.kind == TokenKind::Variable && tokens.text(token) == "$identity"))
 }
 
 #[inline]
-fn deny_filter_default<'a>() -> LogicalPlan<'a> {
+fn deny_filter_default() -> LogicalPlan {
 	LogicalPlan::Filter(FilterNode {
 		condition: Expression::Constant(ConstantExpression::Bool {
 			fragment: Fragment::internal("false"),
@@ -143,7 +136,7 @@ fn deny_filter_default<'a>() -> LogicalPlan<'a> {
 	})
 }
 
-fn stamp_scan(step: LogicalPlan<'_>, policy: ScanPolicy) -> LogicalPlan<'_> {
+fn stamp_scan(step: LogicalPlan, policy: ScanPolicy) -> LogicalPlan {
 	match step {
 		LogicalPlan::SourceScan(mut scan) => {
 			scan.policy = policy;
@@ -157,7 +150,7 @@ fn stamp_scan(step: LogicalPlan<'_>, policy: ScanPolicy) -> LogicalPlan<'_> {
 	}
 }
 
-fn push_policy_step<'a>(result: &mut Vec<LogicalPlan<'a>>, step: LogicalPlan<'a>) {
+fn push_policy_step(result: &mut Vec<LogicalPlan>, step: LogicalPlan) {
 	match step {
 		LogicalPlan::Pipeline(p) => {
 			for s in p.steps {

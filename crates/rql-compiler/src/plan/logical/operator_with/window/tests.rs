@@ -3,21 +3,17 @@
 
 use std::sync::Arc;
 
-use reifydb_rql_syntax::{
-	ast::{ast::Ast, parse_str},
-	bump::Bump,
-};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 
 use super::*;
 
 fn parse_window_config(source: &str) -> Result<ParsedConfig, ValueError> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let statements = parse_str(&bump, &shared_source).unwrap();
+	let statements = parse(&shared_source).unwrap();
 	let Some(Ast::Window(window)) = statements[0].nodes.first() else {
 		panic!("not window")
 	};
-	Compiler::parse_config(window.with.as_ref(), window.token.fragment.to_owned())
+	Compiler::parse_config(window.with.as_ref(), window.token.clone())
 }
 
 #[test]

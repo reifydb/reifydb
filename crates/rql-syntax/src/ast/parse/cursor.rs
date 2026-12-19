@@ -14,22 +14,22 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn advance(&mut self) -> Result<Token<'bump>, ValueError> {
-		if self.token_index >= self.tokens.len() {
+impl Parser {
+	pub(crate) fn advance(&mut self) -> Result<Token<TokenKind>, ValueError> {
+		if self.token_index >= self.tokens.as_slice().len() {
 			return Err(AstError::UnexpectedEof.into());
 		}
-		let token = self.tokens[self.token_index];
+		let token = self.tokens.as_slice()[self.token_index];
 		self.token_index += 1;
 		Ok(token)
 	}
 
-	pub(crate) fn consume(&mut self, expected: TokenKind) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume(&mut self, expected: TokenKind) -> Result<Token<TokenKind>, ValueError> {
 		self.current_expect(expected)?;
 		self.advance()
 	}
 
-	pub(crate) fn consume_if(&mut self, expected: TokenKind) -> Result<Option<Token<'bump>>, ValueError> {
+	pub(crate) fn consume_if(&mut self, expected: TokenKind) -> Result<Option<Token<TokenKind>>, ValueError> {
 		if self.is_eof() || self.current()?.kind != expected {
 			return Ok(None);
 		}
@@ -46,22 +46,22 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	pub(crate) fn consume_literal(&mut self, expected: Literal) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_literal(&mut self, expected: Literal) -> Result<Token<TokenKind>, ValueError> {
 		self.current_expect_literal(expected)?;
 		self.advance()
 	}
 
-	pub(crate) fn consume_operator(&mut self, expected: Operator) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_operator(&mut self, expected: Operator) -> Result<Token<TokenKind>, ValueError> {
 		self.current_expect_operator(expected)?;
 		self.advance()
 	}
 
-	pub(crate) fn consume_keyword(&mut self, expected: Keyword) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_keyword(&mut self, expected: Keyword) -> Result<Token<TokenKind>, ValueError> {
 		self.current_expect_keyword(expected)?;
 		self.advance()
 	}
 
-	pub(crate) fn consume_identifier(&mut self) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_identifier(&mut self) -> Result<Token<TokenKind>, ValueError> {
 		let token = self.advance()?;
 		if matches!(token.kind, TokenKind::Identifier | TokenKind::Keyword(_)) {
 			Ok(Token {
@@ -70,24 +70,24 @@ impl<'bump> Parser<'bump> {
 			})
 		} else {
 			Err(AstError::ExpectedIdentifier {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into())
 		}
 	}
 
-	pub(crate) fn current(&self) -> Result<Token<'bump>, ValueError> {
-		if self.token_index >= self.tokens.len() {
+	pub(crate) fn current(&self) -> Result<Token<TokenKind>, ValueError> {
+		if self.token_index >= self.tokens.as_slice().len() {
 			return Err(AstError::UnexpectedEof.into());
 		}
-		Ok(self.tokens[self.token_index])
+		Ok(self.tokens.as_slice()[self.token_index])
 	}
 
 	pub(crate) fn is_next_keyword(&self, keyword: Keyword) -> bool {
-		if self.token_index + 1 >= self.tokens.len() {
+		if self.token_index + 1 >= self.tokens.as_slice().len() {
 			return false;
 		}
-		matches!(self.tokens[self.token_index + 1].kind, TokenKind::Keyword(k) if k == keyword)
+		matches!(self.tokens.as_slice()[self.token_index + 1].kind, TokenKind::Keyword(k) if k == keyword)
 	}
 
 	pub(crate) fn current_expect(&self, expected: TokenKind) -> Result<(), ValueError> {
@@ -96,13 +96,13 @@ impl<'bump> Parser<'bump> {
 			Ok(())
 		} else if let TokenKind::Identifier = expected {
 			Err(AstError::ExpectedIdentifier {
-				fragment: got.fragment.to_owned(),
+				fragment: self.tokens.fragment(&got),
 			}
 			.into())
 		} else {
 			Err(AstError::UnexpectedToken {
 				expected: format!("{:?}", expected),
-				fragment: got.fragment.to_owned(),
+				fragment: self.tokens.fragment(&got),
 			}
 			.into())
 		}
@@ -141,7 +141,7 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn is_eof(&self) -> bool {
-		self.token_index >= self.tokens.len()
+		self.token_index >= self.tokens.as_slice().len()
 	}
 
 	pub(crate) fn current_is_operator(&self, operator: Operator) -> bool {
@@ -152,8 +152,8 @@ impl<'bump> Parser<'bump> {
 		let mut pos = self.token_index;
 		let mut depth = 0;
 
-		while pos < self.tokens.len() {
-			let token = &self.tokens[pos];
+		while pos < self.tokens.as_slice().len() {
+			let token = &self.tokens.as_slice()[pos];
 			match token.kind {
 				TokenKind::Operator(Operator::Pipe) if depth == 0 => return true,
 				TokenKind::Separator(Separator::Semicolon) if depth == 0 => return false,

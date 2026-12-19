@@ -6,7 +6,7 @@ use crate::token::{
 	token::{Literal, Token, TokenKind},
 };
 
-pub fn scan_temporal<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_temporal(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	if cursor.peek() != Some('@') {
 		return None;
 	}
@@ -29,7 +29,7 @@ pub fn scan_temporal<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 
 	Some(Token {
 		kind: TokenKind::Literal(Literal::Temporal),
-		fragment: cursor.make_fragment(temporal_start, start_line, start_column + 1),
+		span: cursor.make_span(temporal_start, start_line, start_column + 1),
 	})
 }
 

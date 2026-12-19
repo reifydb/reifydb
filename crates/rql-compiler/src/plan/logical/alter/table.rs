@@ -23,8 +23,8 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub struct AlterTableNode<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct AlterTableNode {
+	pub table: MaybeQualifiedTableIdentifier,
 	pub action: AlterTableAction,
 }
 
@@ -47,11 +47,11 @@ pub enum AlterTableAction {
 }
 
 impl Compiler {
-	pub(crate) fn compile_alter_table<'bump>(
+	pub(crate) fn compile_alter_table(
 		&self,
-		ast: AstAlterTable<'bump>,
+		ast: AstAlterTable,
 		_tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let table = ast.table;
 
 		let action = match ast.action {

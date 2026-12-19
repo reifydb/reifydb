@@ -3,24 +3,20 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, control::LetValue},
 		parse::parse,
 	},
-	bump::BumpBox,
 	token::tokenize,
 };
 
 #[test]
 fn test_closure_simple() {
-	let bump = Bump::new();
 	let source = "let $double = ($x) { $x * 2 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -36,11 +32,10 @@ fn test_closure_simple() {
 
 #[test]
 fn test_closure_multi_param() {
-	let bump = Bump::new();
 	let source = "let $add = ($a, $b) { $a + $b }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -48,7 +43,7 @@ fn test_closure_multi_param() {
 	};
 
 	if let LetValue::Expression(expr) = let_node.value {
-		let inner = BumpBox::into_inner(expr);
+		let inner = *expr;
 		if let Ast::Closure(closure) = inner {
 			assert_eq!(closure.parameters.len(), 2);
 			assert_eq!(closure.parameters[0].variable.name(), "a");
@@ -63,11 +58,10 @@ fn test_closure_multi_param() {
 
 #[test]
 fn test_closure_empty_params() {
-	let bump = Bump::new();
 	let source = "let $greet = () { 42 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Ast::Let(let_node) = result.pop().unwrap().nodes.pop().unwrap() else {
@@ -75,7 +69,7 @@ fn test_closure_empty_params() {
 	};
 
 	if let LetValue::Expression(expr) = let_node.value {
-		let inner = BumpBox::into_inner(expr);
+		let inner = *expr;
 		if let Ast::Closure(closure) = inner {
 			assert_eq!(closure.parameters.len(), 0);
 		} else {

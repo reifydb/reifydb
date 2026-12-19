@@ -132,10 +132,10 @@ pub struct DefineClosureNode {
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_declare<'bump>(
+	pub(crate) fn compile_declare(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		declare_node: logical::control::DeclareNode<'bump>,
+		declare_node: logical::control::DeclareNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let value = match declare_node.value {
 			logical::LetValue::Expression(expr) => LetValue::Expression(expr),
@@ -155,10 +155,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_assign<'bump>(
+	pub(crate) fn compile_assign(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		assign_node: logical::control::AssignNode<'bump>,
+		assign_node: logical::control::AssignNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let value = match assign_node.value {
 			logical::AssignValue::Expression(expr) => AssignValue::Expression(expr),
@@ -177,11 +177,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append<'bump>(
+	pub(crate) fn compile_append(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: Fragment,
-		source: logical::AppendSourcePlan<'bump>,
+		source: logical::AppendSourcePlan,
 	) -> Result<PhysicalPlan, ValueError> {
 		let source = match source {
 			logical::AppendSourcePlan::Statement(logical_plans) => {
@@ -202,10 +202,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_conditional<'bump>(
+	pub(crate) fn compile_conditional(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		conditional_node: logical::control::ConditionalNode<'bump>,
+		conditional_node: logical::control::ConditionalNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let then_branch = self.compile_branch(rx, conditional_node.then_branch)?;
 
@@ -231,10 +231,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_loop<'bump>(
+	pub(crate) fn compile_loop(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		loop_node: logical::control::LoopNode<'bump>,
+		loop_node: logical::control::LoopNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut body = Vec::new();
 		for statement_plans in loop_node.body {
@@ -248,10 +248,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_while<'bump>(
+	pub(crate) fn compile_while(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		while_node: logical::control::WhileNode<'bump>,
+		while_node: logical::control::WhileNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut body = Vec::new();
 		for statement_plans in while_node.body {
@@ -266,10 +266,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_for<'bump>(
+	pub(crate) fn compile_for(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		for_node: logical::control::ForNode<'bump>,
+		for_node: logical::control::ForNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let iterable = self.compile(rx, for_node.iterable)?.expect("For iterable must produce a plan");
 		let mut body = Vec::new();
@@ -286,10 +286,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_define_function<'bump>(
+	pub(crate) fn compile_define_function(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		def_node: logical::function::DefineFunctionNode<'bump>,
+		def_node: logical::function::DefineFunctionNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut parameters = Vec::with_capacity(def_node.parameters.len());
 		for p in def_node.parameters {
@@ -315,10 +315,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_return<'bump>(
+	pub(crate) fn compile_return(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		ret_node: logical::function::ReturnNode<'bump>,
+		ret_node: logical::function::ReturnNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let value = match ret_node.value {
 			Some(logical::function::ReturnValue::Expression(expr)) => Some(ReturnValue::Expression(expr)),
@@ -341,7 +341,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_call_function<'bump>(
+	pub(crate) fn compile_call_function(
 		&mut self,
 		call_node: logical::function::CallFunctionNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -353,10 +353,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_define_closure<'bump>(
+	pub(crate) fn compile_define_closure(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		closure_node: logical::control::DefineClosureNode<'bump>,
+		closure_node: logical::control::DefineClosureNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut parameters = Vec::with_capacity(closure_node.parameters.len());
 		for p in closure_node.parameters {

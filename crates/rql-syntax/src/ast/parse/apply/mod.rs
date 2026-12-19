@@ -12,9 +12,9 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_apply(&mut self) -> Result<AstApply<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_apply(&mut self) -> Result<AstApply, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Apply)?;
 
 		let operator = self.parse_as_identifier()?;
@@ -22,7 +22,7 @@ impl<'bump> Parser<'bump> {
 		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
 			return Err(AstError::OperatorMissingBraces {
 				kind: OperationKind::Apply,
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -51,11 +51,11 @@ impl<'bump> Parser<'bump> {
 		let with = self.parse_operator_with()?;
 
 		Ok(AstApply {
-			token,
+			token: self.tokens.fragment(&token),
 			operator,
 			params,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 }

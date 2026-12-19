@@ -1,111 +1,109 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	ast::{
-		ast::{Ast, AstStatement, column::AstType, expression::AstVariable},
-		identifier::UnqualifiedIdentifier,
-	},
-	bump::BumpBox,
-	token::token::Token,
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
+	ast::{Ast, AstStatement, column::AstType, expression::AstVariable},
+	identifier::UnqualifiedIdentifier,
 };
 
 #[derive(Debug)]
-pub enum LetValue<'bump> {
-	Expression(BumpBox<'bump, Ast<'bump>>),
-	Statement(AstStatement<'bump>),
+pub enum LetValue {
+	Expression(Box<Ast>),
+	Statement(AstStatement),
 }
 
 #[derive(Debug)]
-pub struct AstLet<'bump> {
-	pub token: Token<'bump>,
-	pub name: UnqualifiedIdentifier<'bump>,
-	pub value: LetValue<'bump>,
+pub struct AstLet {
+	pub token: Fragment,
+	pub name: UnqualifiedIdentifier,
+	pub value: LetValue,
 }
 
 #[derive(Debug)]
-pub struct AstAssign<'bump> {
-	pub token: Token<'bump>,
-	pub variable: AstVariable<'bump>,
-	pub value: LetValue<'bump>,
+pub struct AstAssign {
+	pub token: Fragment,
+	pub variable: AstVariable,
+	pub value: LetValue,
 }
 
 #[derive(Debug)]
-pub struct AstBlock<'bump> {
-	pub token: Token<'bump>,
-	pub statements: Vec<AstStatement<'bump>>,
+pub struct AstBlock {
+	pub token: Fragment,
+	pub statements: Vec<AstStatement>,
 }
 
 #[derive(Debug)]
-pub struct AstLoop<'bump> {
-	pub token: Token<'bump>,
-	pub body: AstBlock<'bump>,
+pub struct AstLoop {
+	pub token: Fragment,
+	pub body: AstBlock,
 }
 
 #[derive(Debug)]
-pub struct AstWhile<'bump> {
-	pub token: Token<'bump>,
-	pub condition: BumpBox<'bump, Ast<'bump>>,
-	pub body: AstBlock<'bump>,
+pub struct AstWhile {
+	pub token: Fragment,
+	pub condition: Box<Ast>,
+	pub body: AstBlock,
 }
 
 #[derive(Debug)]
-pub struct AstFor<'bump> {
-	pub token: Token<'bump>,
-	pub variable: AstVariable<'bump>,
-	pub iterable: LetValue<'bump>,
-	pub body: AstBlock<'bump>,
+pub struct AstFor {
+	pub token: Fragment,
+	pub variable: AstVariable,
+	pub iterable: LetValue,
+	pub body: AstBlock,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstBreak<'bump> {
-	pub token: Token<'bump>,
+pub struct AstBreak {
+	pub token: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstContinue<'bump> {
-	pub token: Token<'bump>,
+pub struct AstContinue {
+	pub token: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstIf<'bump> {
-	pub token: Token<'bump>,
-	pub condition: BumpBox<'bump, Ast<'bump>>,
-	pub then_block: AstBlock<'bump>,
-	pub else_ifs: Vec<AstElseIf<'bump>>,
-	pub else_block: Option<AstBlock<'bump>>,
+pub struct AstIf {
+	pub token: Fragment,
+	pub condition: Box<Ast>,
+	pub then_block: AstBlock,
+	pub else_ifs: Vec<AstElseIf>,
+	pub else_block: Option<AstBlock>,
 }
 
 #[derive(Debug)]
-pub struct AstElseIf<'bump> {
-	pub token: Token<'bump>,
-	pub condition: BumpBox<'bump, Ast<'bump>>,
-	pub then_block: AstBlock<'bump>,
+pub struct AstElseIf {
+	pub token: Fragment,
+	pub condition: Box<Ast>,
+	pub then_block: AstBlock,
 }
 
 #[derive(Debug)]
-pub struct AstStatementExpression<'bump> {
-	pub expression: BumpBox<'bump, Ast<'bump>>,
+pub struct AstStatementExpression {
+	pub expression: Box<Ast>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstFunctionParameter<'bump> {
-	pub token: Token<'bump>,
-	pub variable: AstVariable<'bump>,
-	pub type_annotation: Option<AstType<'bump>>,
+pub struct AstFunctionParameter {
+	pub token: Fragment,
+	pub variable: AstVariable,
+	pub type_annotation: Option<AstType>,
 }
 
 #[derive(Debug)]
-pub struct AstDefFunction<'bump> {
-	pub token: Token<'bump>,
-	pub name: UnqualifiedIdentifier<'bump>,
-	pub parameters: Vec<AstFunctionParameter<'bump>>,
-	pub return_type: Option<AstType<'bump>>,
-	pub body: AstBlock<'bump>,
+pub struct AstDefFunction {
+	pub token: Fragment,
+	pub name: UnqualifiedIdentifier,
+	pub parameters: Vec<AstFunctionParameter>,
+	pub return_type: Option<AstType>,
+	pub body: AstBlock,
 }
 
 #[derive(Debug)]
-pub struct AstReturn<'bump> {
-	pub token: Token<'bump>,
-	pub value: Option<LetValue<'bump>>,
+pub struct AstReturn {
+	pub token: Fragment,
+	pub value: Option<LetValue>,
 }

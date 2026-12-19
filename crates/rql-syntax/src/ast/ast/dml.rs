@@ -1,66 +1,64 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	ast::{
-		ast::{Ast, AstStatement, create_view::AstSubQuery, expression::AstVariable, query::AstList},
-		identifier::UnresolvedObjectIdentifier,
-	},
-	bump::BumpBox,
-	token::token::Token,
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
+	ast::{Ast, AstStatement, create_view::AstSubQuery, expression::AstVariable, query::AstList},
+	identifier::UnresolvedObjectIdentifier,
 };
 
 #[derive(Debug)]
-pub struct AstDelete<'bump> {
-	pub token: Token<'bump>,
-	pub target: UnresolvedObjectIdentifier<'bump>,
-	pub filter: BumpBox<'bump, Ast<'bump>>,
-	pub take: Option<BumpBox<'bump, Ast<'bump>>>,
-	pub returning: Option<Vec<Ast<'bump>>>,
+pub struct AstDelete {
+	pub token: Fragment,
+	pub target: UnresolvedObjectIdentifier,
+	pub filter: Box<Ast>,
+	pub take: Option<Box<Ast>>,
+	pub returning: Option<Vec<Ast>>,
 }
 
 #[derive(Debug)]
-pub struct AstInsert<'bump> {
-	pub token: Token<'bump>,
-	pub target: UnresolvedObjectIdentifier<'bump>,
-	pub source: BumpBox<'bump, Ast<'bump>>,
-	pub with_options: Option<AstInsertWith<'bump>>,
-	pub returning: Option<Vec<Ast<'bump>>>,
+pub struct AstInsert {
+	pub token: Fragment,
+	pub target: UnresolvedObjectIdentifier,
+	pub source: Box<Ast>,
+	pub with_options: Option<AstInsertWith>,
+	pub returning: Option<Vec<Ast>>,
 }
 
 #[derive(Debug)]
-pub struct AstInsertWith<'bump> {
-	pub token: Token<'bump>,
-	pub deduplication_key: Option<BumpBox<'bump, Ast<'bump>>>,
-	pub not_before: Option<BumpBox<'bump, Ast<'bump>>>,
+pub struct AstInsertWith {
+	pub token: Fragment,
+	pub deduplication_key: Option<Box<Ast>>,
+	pub not_before: Option<Box<Ast>>,
 }
 
 #[derive(Debug)]
-pub struct AstUpdate<'bump> {
-	pub token: Token<'bump>,
-	pub target: UnresolvedObjectIdentifier<'bump>,
-	pub assignments: Vec<Ast<'bump>>,
-	pub filter: BumpBox<'bump, Ast<'bump>>,
-	pub take: Option<BumpBox<'bump, Ast<'bump>>>,
-	pub returning: Option<Vec<Ast<'bump>>>,
+pub struct AstUpdate {
+	pub token: Fragment,
+	pub target: UnresolvedObjectIdentifier,
+	pub assignments: Vec<Ast>,
+	pub filter: Box<Ast>,
+	pub take: Option<Box<Ast>>,
+	pub returning: Option<Vec<Ast>>,
 }
 
 #[derive(Debug)]
-pub enum AstAppend<'bump> {
+pub enum AstAppend {
 	IntoVariable {
-		token: Token<'bump>,
-		target: AstVariable<'bump>,
-		source: AstAppendSource<'bump>,
+		token: Fragment,
+		target: AstVariable,
+		source: AstAppendSource,
 	},
 
 	Query {
-		token: Token<'bump>,
-		with: AstSubQuery<'bump>,
+		token: Fragment,
+		with: AstSubQuery,
 	},
 }
 
-impl<'bump> AstAppend<'bump> {
-	pub fn token(&self) -> &Token<'bump> {
+impl AstAppend {
+	pub fn token(&self) -> &Fragment {
 		match self {
 			AstAppend::IntoVariable {
 				token,
@@ -75,8 +73,8 @@ impl<'bump> AstAppend<'bump> {
 }
 
 #[derive(Debug)]
-pub enum AstAppendSource<'bump> {
-	Statement(AstStatement<'bump>),
+pub enum AstAppendSource {
+	Statement(AstStatement),
 
-	Inline(AstList<'bump>),
+	Inline(AstList),
 }

@@ -16,7 +16,6 @@ use crate::{
 		identifier::{MaybeQualifiedDictionaryIdentifier, MaybeQualifiedTableIdentifier},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -25,8 +24,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	fn parse_primary_keyinition(&mut self) -> Result<AstPrimaryKey<'bump>, ValueError> {
+impl Parser {
+	fn parse_primary_keyinition(&mut self) -> Result<AstPrimaryKey, ValueError> {
 		let mut columns = Vec::new();
 
 		self.consume_operator(Operator::OpenCurly)?;
@@ -75,7 +74,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		if columns.is_empty() {
-			let fragment = self.current()?.fragment.to_owned();
+			let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "at least one column in primary key".to_string(),
@@ -94,7 +93,7 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	pub(crate) fn parse_create_primary_key(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_create_primary_key(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		self.consume_keyword(Keyword::On)?;
 
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
@@ -105,7 +104,7 @@ impl<'bump> Parser<'bump> {
 		let pk_def = self.parse_primary_keyinition()?;
 
 		Ok(AstCreate::PrimaryKey(AstCreatePrimaryKey {
-			token,
+			token: self.tokens.fragment(&token),
 			table,
 			columns: pk_def.columns,
 		}))
@@ -113,8 +112,8 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_create_column_property(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstCreate, ValueError> {
 		self.consume_keyword(Keyword::On)?;
 
 		let column = self.parse_column_identifier()?;
@@ -131,11 +130,11 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let kind_token = self.consume_identifier()?;
-			let kind = match kind_token.fragment.text() {
+			let kind = match self.tokens.text(&kind_token) {
 				"saturation" => AstColumnPropertyKind::Saturation,
 				"default" => AstColumnPropertyKind::Default,
 				_ => {
-					let fragment = kind_token.fragment.to_owned();
+					let fragment = self.tokens.fragment(&kind_token);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::InvalidPolicy,
 						message: format!("Invalid property token: {}", fragment.text()),
@@ -146,7 +145,7 @@ impl<'bump> Parser<'bump> {
 
 			self.consume_operator(Operator::Colon)?;
 
-			let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+			let value = Box::new(self.parse_node(Precedence::None)?);
 
 			properties.push(AstColumnPropertyEntry {
 				kind,
@@ -167,16 +166,16 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::ColumnProperty(AstCreateColumnProperty {
-			token,
+			token: self.tokens.fragment(&token),
 			column,
 			properties,
 		}))
 	}
 
-	pub(crate) fn parse_type(&mut self) -> Result<AstType<'bump>, ValueError> {
+	pub(crate) fn parse_type(&mut self) -> Result<AstType, ValueError> {
 		let ty_token = self.consume_identifier()?;
 
-		if ty_token.fragment.text().eq_ignore_ascii_case("option") {
+		if self.tokens.text(&ty_token).eq_ignore_ascii_case("option") {
 			self.consume_operator(Operator::OpenParen)?;
 			let inner = self.parse_type()?;
 			self.consume_operator(Operator::CloseParen)?;
@@ -187,22 +186,22 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::DoubleColon)?;
 			let name_token = self.consume_identifier()?;
 			return Ok(AstType::Qualified {
-				namespace: ty_token.fragment,
-				name: name_token.fragment,
+				namespace: self.tokens.fragment(&ty_token),
+				name: self.tokens.fragment(&name_token),
 			});
 		}
 
 		if !self.is_eof() && self.current()?.is_operator(Operator::OpenParen) {
 			Ok(AstType::Parameterized {
-				name: ty_token.fragment,
+				name: self.tokens.fragment(&ty_token),
 				params: self.parse_type_parameters()?,
 			})
 		} else {
-			Ok(AstType::Named(ty_token.fragment))
+			Ok(AstType::Named(self.tokens.fragment(&ty_token)))
 		}
 	}
 
-	pub(crate) fn parse_type_parameters(&mut self) -> Result<Vec<AstTypeParameter<'bump>>, ValueError> {
+	pub(crate) fn parse_type_parameters(&mut self) -> Result<Vec<AstTypeParameter>, ValueError> {
 		self.consume_operator(Operator::OpenParen)?;
 		let mut params = vec![self.parse_type_parameter()?];
 		while self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
@@ -212,7 +211,7 @@ impl<'bump> Parser<'bump> {
 		Ok(params)
 	}
 
-	fn parse_type_parameter(&mut self) -> Result<AstTypeParameter<'bump>, ValueError> {
+	fn parse_type_parameter(&mut self) -> Result<AstTypeParameter, ValueError> {
 		match self.current()?.kind {
 			TokenKind::Identifier | TokenKind::Keyword(_) => Ok(AstTypeParameter::Type(self.parse_type()?)),
 			TokenKind::Literal(kind) => Ok(AstTypeParameter::Literal(self.parse_literal(kind)?)),
@@ -220,7 +219,7 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	pub(crate) fn parse_columns(&mut self) -> Result<Vec<AstColumnToCreate<'bump>>, ValueError> {
+	pub(crate) fn parse_columns(&mut self) -> Result<Vec<AstColumnToCreate>, ValueError> {
 		let mut result = Vec::new();
 
 		self.consume_operator(Operator::OpenCurly)?;
@@ -245,14 +244,14 @@ impl<'bump> Parser<'bump> {
 		Ok(result)
 	}
 
-	pub(crate) fn parse_column(&mut self) -> Result<AstColumnToCreate<'bump>, ValueError> {
+	pub(crate) fn parse_column(&mut self) -> Result<AstColumnToCreate, ValueError> {
 		let name_identifier = self.parse_identifier_with_hyphens()?;
 		self.consume_operator(Operator::Colon)?;
 		let ty_token = self.consume_identifier()?;
 
 		let name = name_identifier.into_fragment();
 
-		let ty = if ty_token.fragment.text().eq_ignore_ascii_case("option") {
+		let ty = if self.tokens.text(&ty_token).eq_ignore_ascii_case("option") {
 			self.consume_operator(Operator::OpenParen)?;
 			let inner = self.parse_type()?;
 			self.consume_operator(Operator::CloseParen)?;
@@ -261,16 +260,16 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::DoubleColon)?;
 			let name_token = self.consume_identifier()?;
 			AstType::Qualified {
-				namespace: ty_token.fragment,
-				name: name_token.fragment,
+				namespace: self.tokens.fragment(&ty_token),
+				name: self.tokens.fragment(&name_token),
 			}
 		} else if !self.is_eof() && self.current()?.is_operator(Operator::OpenParen) {
 			AstType::Parameterized {
-				name: ty_token.fragment,
+				name: self.tokens.fragment(&ty_token),
 				params: self.parse_type_parameters()?,
 			}
 		} else {
-			AstType::Named(ty_token.fragment)
+			AstType::Named(self.tokens.fragment(&ty_token))
 		};
 
 		let properties = if !self.is_eof() && self.current()?.is_keyword(Keyword::With) {
@@ -286,7 +285,7 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	fn parse_column_properties(&mut self) -> Result<Vec<AstColumnProperty<'bump>>, ValueError> {
+	fn parse_column_properties(&mut self) -> Result<Vec<AstColumnProperty>, ValueError> {
 		self.consume_keyword(Keyword::With)?;
 		self.consume_operator(Operator::OpenCurly)?;
 
@@ -311,7 +310,7 @@ impl<'bump> Parser<'bump> {
 						}
 					}
 					_ => {
-						let fragment = current.fragment.to_owned();
+						let fragment = self.tokens.fragment(&current);
 						return Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::InvalidColumnProperty,
 							message: format!(
@@ -324,7 +323,7 @@ impl<'bump> Parser<'bump> {
 				}
 			};
 
-			let key = key_token.fragment.text();
+			let key = self.tokens.text(&key_token);
 
 			let property = match key {
 				"auto_increment" => AstColumnProperty::AutoIncrement,
@@ -343,16 +342,16 @@ impl<'bump> Parser<'bump> {
 				}
 				"saturation" => {
 					self.consume_operator(Operator::Colon)?;
-					let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+					let value = Box::new(self.parse_node(Precedence::None)?);
 					AstColumnProperty::Saturation(value)
 				}
 				"default" => {
 					self.consume_operator(Operator::Colon)?;
-					let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+					let value = Box::new(self.parse_node(Precedence::None)?);
 					AstColumnProperty::Default(value)
 				}
 				_ => {
-					let fragment = key_token.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key_token);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::InvalidColumnProperty,
 						message: format!("Invalid column property: {}", fragment.text()),

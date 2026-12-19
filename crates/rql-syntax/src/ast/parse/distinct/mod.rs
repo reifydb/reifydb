@@ -8,23 +8,23 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_distinct(&mut self) -> Result<AstDistinct<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_distinct(&mut self) -> Result<AstDistinct, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Distinct)?;
 
 		let (columns, _has_braces) = self.parse_identifiers()?;
 		let with = self.parse_operator_with()?;
 
 		Ok(AstDistinct {
-			token,
+			token: self.tokens.fragment(&token),
 			columns,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	fn parse_identifiers(&mut self) -> Result<(Vec<MaybeQualifiedColumnIdentifier<'bump>>, bool), ValueError> {
+	fn parse_identifiers(&mut self) -> Result<(Vec<MaybeQualifiedColumnIdentifier>, bool), ValueError> {
 		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
 			return Ok((vec![], false));
 		}

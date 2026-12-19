@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
 
 use crate::{
 	ast::{
@@ -9,7 +12,6 @@ use crate::{
 		identifier::MaybeQualifiedTableIdentifier,
 		parse::Parser,
 	},
-	bump::BumpFragment,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -18,13 +20,10 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_create_relationship(
-		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_create_relationship(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let name_token = self.consume_identifier()?;
-		let name = name_token.fragment;
+		let name = self.tokens.fragment(&name_token);
 
 		self.consume_keyword(Keyword::On)?;
 		let (source, source_column) = self.parse_relationship_table_with_column(1)?;
@@ -60,15 +59,15 @@ impl<'bump> Parser<'bump> {
 			let key_token = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key_token.fragment.text() {
+			match self.tokens.text(&key_token) {
 				"cardinality" => {
 					let value = self.consume_literal(Literal::Text)?;
-					let text = value.fragment.text();
+					let text = self.tokens.text(&value);
 					let parsed = AstRelationshipCardinality::parse(text);
 					match parsed {
 						Some(c) => cardinality = Some(c),
 						None => {
-							let fragment = value.fragment.to_owned();
+							let fragment = self.tokens.fragment(&value);
 							return Err(ValueError::from(TypeError::Ast {
 								kind: AstErrorKind::UnexpectedToken {
 									expected: "'1:1', 'N:1', '1:N', or 'N:M'"
@@ -84,7 +83,7 @@ impl<'bump> Parser<'bump> {
 					}
 				}
 				_other => {
-					let fragment = key_token.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key_token);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "'cardinality'".to_string(),
@@ -115,7 +114,7 @@ impl<'bump> Parser<'bump> {
 					expected: "WITH { cardinality: '<value>' }".to_string(),
 				},
 				message: "CREATE RELATIONSHIP requires 'cardinality' in WITH block".to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			})
 		})?;
 
@@ -139,7 +138,7 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstCreate::Relationship(AstCreateRelationship {
-			token,
+			token: self.tokens.fragment(&token),
 			name,
 			source,
 			source_column,
@@ -153,7 +152,7 @@ impl<'bump> Parser<'bump> {
 	fn parse_relationship_table_with_column(
 		&mut self,
 		_count: usize,
-	) -> Result<(MaybeQualifiedTableIdentifier<'bump>, BumpFragment<'bump>), ValueError> {
+	) -> Result<(MaybeQualifiedTableIdentifier, Fragment), ValueError> {
 		let (table, mut cols) = self.parse_relationship_table_with_columns(1)?;
 		Ok((table, cols.pop().unwrap()))
 	}
@@ -161,7 +160,7 @@ impl<'bump> Parser<'bump> {
 	fn parse_relationship_table_with_columns(
 		&mut self,
 		count: usize,
-	) -> Result<(MaybeQualifiedTableIdentifier<'bump>, Vec<BumpFragment<'bump>>), ValueError> {
+	) -> Result<(MaybeQualifiedTableIdentifier, Vec<Fragment>), ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let table_name = segments.pop().unwrap().into_fragment();
 		let table_namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -171,7 +170,7 @@ impl<'bump> Parser<'bump> {
 		let mut cols = Vec::with_capacity(count);
 		loop {
 			let col_token = self.consume_identifier()?;
-			cols.push(col_token.fragment);
+			cols.push(self.tokens.fragment(&col_token));
 			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}

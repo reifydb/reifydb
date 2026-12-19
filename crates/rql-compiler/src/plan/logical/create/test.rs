@@ -7,10 +7,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateTestNode};
 
 impl Compiler {
-	pub(crate) fn compile_create_test<'bump>(
-		&self,
-		ast: AstCreateTest<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_test(&self, ast: AstCreateTest) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateTest(CreateTestNode {
 			test: ast.name,
 			cases: ast.cases,

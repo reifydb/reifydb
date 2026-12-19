@@ -14,7 +14,7 @@ pub struct ReturningScanNode {
 }
 
 #[derive(Debug)]
-pub struct ReturningNode<'bump> {
-	pub post: Vec<LogicalPlan<'bump>>,
-	pub pre: Option<Vec<LogicalPlan<'bump>>>,
+pub struct ReturningNode {
+	pub post: Vec<LogicalPlan>,
+	pub pre: Option<Vec<LogicalPlan>>,
 }

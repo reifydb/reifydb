@@ -1,127 +1,123 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::identity::IdentityKind;
+use reifydb_value::{fragment::Fragment, value::identity::IdentityKind};
 
-use crate::{
-	ast::ast::{Ast, column::AstType},
-	bump::BumpFragment,
-	token::token::Token,
-};
+use crate::ast::ast::{Ast, column::AstType, token::AstToken};
 
 #[derive(Debug)]
-pub struct AstCreateIdentity<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstCreateIdentity {
+	pub token: Fragment,
+	pub name: Fragment,
 	pub kind: IdentityKind,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug)]
-pub struct AstAlterIdentity<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+pub struct AstAlterIdentity {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateIdentityAttribute<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub value_type: AstType<'bump>,
+pub struct AstCreateIdentityAttribute {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub value_type: AstType,
 }
 
 #[derive(Debug)]
-pub struct AstCreateRole<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstCreateRole {
+	pub token: Fragment,
+	pub name: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstGrant<'bump> {
-	pub token: Token<'bump>,
-	pub role: BumpFragment<'bump>,
-	pub user: BumpFragment<'bump>,
+pub struct AstGrant {
+	pub token: Fragment,
+	pub role: Fragment,
+	pub user: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstRevoke<'bump> {
-	pub token: Token<'bump>,
-	pub role: BumpFragment<'bump>,
-	pub user: BumpFragment<'bump>,
+pub struct AstRevoke {
+	pub token: Fragment,
+	pub role: Fragment,
+	pub user: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropIdentity<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstDropIdentity {
+	pub token: Fragment,
+	pub name: Fragment,
 	pub kind: IdentityKind,
 	pub if_exists: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropIdentityAttribute<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstDropIdentityAttribute {
+	pub token: Fragment,
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropRole<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstDropRole {
+	pub token: Fragment,
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct AstBodyEntry<'bump> {
-	pub key: BumpFragment<'bump>,
-	pub value: Ast<'bump>,
+pub struct AstBodyEntry {
+	pub key: Fragment,
+	pub value: Ast,
 }
 
 #[derive(Debug)]
-pub struct AstCreateAuthentication<'bump> {
-	pub token: Token<'bump>,
-	pub user: BumpFragment<'bump>,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+pub struct AstCreateAuthentication {
+	pub token: Fragment,
+	pub user: Fragment,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropAuthentication<'bump> {
-	pub token: Token<'bump>,
-	pub user: BumpFragment<'bump>,
+pub struct AstDropAuthentication {
+	pub token: Fragment,
+	pub user: Fragment,
 	pub if_exists: bool,
-	pub method: BumpFragment<'bump>,
+	pub method: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstAuthenticationMethodSetting<'bump> {
-	pub key: BumpFragment<'bump>,
-	pub value: BumpFragment<'bump>,
+pub struct AstAuthenticationMethodSetting {
+	pub key: Fragment,
+	pub value: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstCreateAuthenticationMethod<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub ttl: Token<'bump>,
-	pub promote_guest: Option<Token<'bump>>,
-	pub settings: Vec<AstAuthenticationMethodSetting<'bump>>,
+pub struct AstCreateAuthenticationMethod {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub ttl: AstToken,
+	pub promote_guest: Option<AstToken>,
+	pub settings: Vec<AstAuthenticationMethodSetting>,
 }
 
 #[derive(Debug)]
-pub struct AstAlterAuthenticationMethod<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub ttl: Option<Token<'bump>>,
-	pub promote_guest: Option<Token<'bump>>,
-	pub settings: Vec<AstAuthenticationMethodSetting<'bump>>,
+pub struct AstAlterAuthenticationMethod {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub ttl: Option<AstToken>,
+	pub promote_guest: Option<AstToken>,
+	pub settings: Vec<AstAuthenticationMethodSetting>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropAuthenticationMethod<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
+pub struct AstDropAuthenticationMethod {
+	pub token: Fragment,
+	pub name: Fragment,
 	pub if_exists: bool,
 }
 
@@ -163,28 +159,28 @@ impl AstPolicyTargetType {
 }
 
 #[derive(Debug)]
-pub enum AstPolicyScope<'bump> {
-	Specific(Vec<BumpFragment<'bump>>),
+pub enum AstPolicyScope {
+	Specific(Vec<Fragment>),
 
-	NamespaceWide(BumpFragment<'bump>),
+	NamespaceWide(Fragment),
 
 	Global,
 }
 
 #[derive(Debug)]
-pub struct AstPolicyOperationEntry<'bump> {
-	pub operation: BumpFragment<'bump>,
-	pub body: Vec<Ast<'bump>>,
+pub struct AstPolicyOperationEntry {
+	pub operation: Fragment,
+	pub body: Vec<Ast>,
 	pub body_source: String,
 }
 
 #[derive(Debug)]
-pub struct AstCreatePolicy<'bump> {
-	pub token: Token<'bump>,
-	pub name: Option<BumpFragment<'bump>>,
+pub struct AstCreatePolicy {
+	pub token: Fragment,
+	pub name: Option<Fragment>,
 	pub target_type: AstPolicyTargetType,
-	pub scope: AstPolicyScope<'bump>,
-	pub operations: Vec<AstPolicyOperationEntry<'bump>>,
+	pub scope: AstPolicyScope,
+	pub operations: Vec<AstPolicyOperationEntry>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -194,17 +190,17 @@ pub enum AstAlterPolicyAction {
 }
 
 #[derive(Debug)]
-pub struct AstAlterPolicy<'bump> {
-	pub token: Token<'bump>,
+pub struct AstAlterPolicy {
+	pub token: Fragment,
 	pub target_type: AstPolicyTargetType,
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub action: AstAlterPolicyAction,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropPolicy<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropPolicy {
+	pub token: Fragment,
 	pub target_type: AstPolicyTargetType,
-	pub name: BumpFragment<'bump>,
+	pub name: Fragment,
 	pub if_exists: bool,
 }

@@ -11,8 +11,8 @@ use crate::{
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_list(&mut self) -> Result<AstList<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_list(&mut self) -> Result<AstList, ValueError> {
 		let token = self.consume_operator(Operator::OpenBracket)?;
 
 		let mut nodes = Vec::with_capacity(4);
@@ -36,7 +36,7 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseBracket)?;
 		Ok(AstList {
-			token,
+			token: self.tokens.fragment(&token),
 			nodes,
 		})
 	}

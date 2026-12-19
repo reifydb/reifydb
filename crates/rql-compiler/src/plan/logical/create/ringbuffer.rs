@@ -25,11 +25,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_ringbuffer<'bump>(
+	pub(crate) fn compile_create_ringbuffer(
 		&self,
-		ast: AstCreateRingBuffer<'bump>,
+		ast: AstCreateRingBuffer,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut columns: Vec<RingBufferColumnToCreate> = vec![];
 
 		let ringbuffer_ns_segments: Vec<&str> = ast.ringbuffer.namespace.iter().map(|n| n.text()).collect();

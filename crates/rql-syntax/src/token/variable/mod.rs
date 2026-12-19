@@ -7,7 +7,7 @@ use super::{
 	token::{Token, TokenKind},
 };
 
-pub fn scan_variable<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_variable(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	if cursor.peek() != Some('$') {
 		return None;
 	}
@@ -25,7 +25,7 @@ pub fn scan_variable<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		cursor.consume_while(is_identifier_char);
 		return Some(Token {
 			kind: TokenKind::Variable,
-			fragment: cursor.make_fragment(start_pos, start_line, start_column),
+			span: cursor.make_span(start_pos, start_line, start_column),
 		});
 	}
 

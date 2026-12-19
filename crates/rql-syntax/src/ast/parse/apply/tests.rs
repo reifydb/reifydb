@@ -3,18 +3,15 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{ast::ast::Ast, token::tokenize};
 
 #[test]
 fn test_apply_counter_no_args() {
-	let bump = Bump::new();
 	let source = "APPLY counter {}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -22,17 +19,16 @@ fn test_apply_counter_no_args() {
 	let Some(Ast::Apply(apply)) = result.nodes.first() else {
 		panic!("not apply")
 	};
-	assert_eq!(apply.operator.token.value(), "counter");
+	assert_eq!(apply.operator.token.text(), "counter");
 	assert_eq!(apply.params.len(), 0);
 }
 
 #[test]
 fn test_apply_with_single_expression() {
-	let bump = Bump::new();
 	let source = "APPLY running_sum {value}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -47,11 +43,10 @@ fn test_apply_with_single_expression() {
 
 #[test]
 fn test_apply_with_block() {
-	let bump = Bump::new();
 	let source = "APPLY counter {row_number: row_number, id: id}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -59,17 +54,16 @@ fn test_apply_with_block() {
 	let Some(Ast::Apply(apply)) = result.nodes.first() else {
 		panic!("not apply")
 	};
-	assert_eq!(apply.operator.token.value(), "counter");
+	assert_eq!(apply.operator.token.text(), "counter");
 	assert_eq!(apply.params.len(), 2);
 }
 
 #[test]
 fn test_apply_without_braces_fails() {
-	let bump = Bump::new();
 	let source = "APPLY some_op value";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "APPLY_002");
 }

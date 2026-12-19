@@ -3,8 +3,6 @@
 
 use std::{ops::Deref, sync::Arc};
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{
@@ -19,26 +17,24 @@ use crate::{
 
 #[test]
 fn test_negative_number() {
-	let bump = Bump::new();
 	let source = "-2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Literal(AstLiteral::Number(AstLiteralNumber(token)))) = result[0].nodes.first() else {
 		panic!()
 	};
-	assert_eq!(token.fragment.text(), "-2");
+	assert_eq!(token.text(), "-2");
 }
 
 #[test]
 fn test_group_plus() {
-	let bump = Bump::new();
 	let source = "+(2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {
@@ -61,11 +57,10 @@ fn test_group_plus() {
 
 #[test]
 fn test_group_negate() {
-	let bump = Bump::new();
 	let source = "-(2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {
@@ -88,11 +83,10 @@ fn test_group_negate() {
 
 #[test]
 fn test_group_negate_negative_number() {
-	let bump = Bump::new();
 	let source = "-(-2)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {
@@ -110,16 +104,15 @@ fn test_group_negate_negative_number() {
 	let Ast::Literal(AstLiteral::Number(AstLiteralNumber(token))) = &tuple.nodes.first().unwrap() else {
 		panic!()
 	};
-	assert_eq!(token.fragment.text(), "-2");
+	assert_eq!(token.text(), "-2");
 }
 
 #[test]
 fn test_not_false() {
-	let bump = Bump::new();
 	let source = "!false";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {
@@ -139,11 +132,10 @@ fn test_not_false() {
 
 #[test]
 fn test_not_word_false() {
-	let bump = Bump::new();
 	let source = "not false";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {
@@ -163,11 +155,10 @@ fn test_not_word_false() {
 
 #[test]
 fn test_not_comparison_precedence() {
-	let bump = Bump::new();
 	let source = "not x == 5";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Prefix(AstPrefix {

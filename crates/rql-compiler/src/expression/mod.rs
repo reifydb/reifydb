@@ -8,7 +8,6 @@ pub mod join;
 pub mod json;
 pub mod variant;
 
-use bumpalo::Bump;
 use reifydb_rql_syntax::{
 	ast,
 	ast::{
@@ -16,17 +15,15 @@ use reifydb_rql_syntax::{
 			Ast,
 			query::{AstFrom, AstLiteral},
 		},
-		parse_str,
+		parse,
 	},
-	bump::BumpBox,
 };
 
 use crate::convert_data_type_with_constraints;
 
 pub fn parse_expression(rql: &str) -> Result<Vec<Expression>, ValueError> {
 	let source: Arc<str> = Arc::from(rql);
-	let bump = Bump::new();
-	let statements = parse_str(&bump, &source)?;
+	let statements = parse(&source)?;
 	if statements.is_empty() {
 		return Ok(vec![]);
 	}
@@ -65,7 +62,7 @@ use reifydb_value::{
 pub struct ExpressionCompiler {}
 
 impl ExpressionCompiler {
-	pub fn compile(ast: Ast<'_>) -> Result<Expression, ValueError> {
+	pub fn compile(ast: Ast) -> Result<Expression, ValueError> {
 		match ast {
 			Ast::Literal(literal) => match literal {
 				AstLiteral::Bool(_) => Ok(Expression::Constant(ConstantExpression::Bool {
@@ -97,7 +94,7 @@ impl ExpressionCompiler {
 							text: Arc::from("_context"),
 						},
 					},
-					name: identifier.token.fragment.to_owned(),
+					name: identifier.token.to_owned(),
 				};
 				Ok(Expression::Column(ColumnExpression(column)))
 			}
@@ -128,21 +125,21 @@ impl ExpressionCompiler {
 						start.column().0,
 					)),
 					args: arg_expressions,
-					fragment: call.token.fragment.to_owned(),
+					fragment: call.token.to_owned(),
 					full_fragment: call.full_fragment.to_owned(),
 				}))
 			}
 			Ast::Infix(ast) => Self::infix(ast),
 			Ast::Between(between) => {
-				let value = Self::compile(BumpBox::into_inner(between.value))?;
-				let lower = Self::compile(BumpBox::into_inner(between.lower))?;
-				let upper = Self::compile(BumpBox::into_inner(between.upper))?;
+				let value = Self::compile(*between.value)?;
+				let lower = Self::compile(*between.lower)?;
+				let upper = Self::compile(*between.upper)?;
 
 				Ok(Expression::Between(BetweenExpression {
 					value: Box::new(value),
 					lower: Box::new(lower),
 					upper: Box::new(upper),
-					fragment: between.token.fragment.to_owned(),
+					fragment: between.token.to_owned(),
 				}))
 			}
 			Ast::Tuple(tuple) => {
@@ -154,36 +151,33 @@ impl ExpressionCompiler {
 
 				Ok(Expression::Tuple(TupleExpression {
 					expressions,
-					fragment: tuple.token.fragment.to_owned(),
+					fragment: tuple.token.to_owned(),
 				}))
 			}
 			Ast::Prefix(prefix) => {
 				let (fragment, operator) = match prefix.operator {
-					ast::ast::expression::AstPrefixOperator::Plus(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Plus(token.fragment.to_owned()),
-					),
-					ast::ast::expression::AstPrefixOperator::Negate(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Minus(token.fragment.to_owned()),
-					),
-					ast::ast::expression::AstPrefixOperator::Not(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Not(token.fragment.to_owned()),
-					),
+					ast::ast::expression::AstPrefixOperator::Plus(token) => {
+						(token.to_owned(), PrefixOperator::Plus(token.to_owned()))
+					}
+					ast::ast::expression::AstPrefixOperator::Negate(token) => {
+						(token.to_owned(), PrefixOperator::Minus(token.to_owned()))
+					}
+					ast::ast::expression::AstPrefixOperator::Not(token) => {
+						(token.to_owned(), PrefixOperator::Not(token.to_owned()))
+					}
 				};
 
 				Ok(Expression::Prefix(PrefixExpression {
 					operator,
-					expression: Box::new(Self::compile(BumpBox::into_inner(prefix.node))?),
+					expression: Box::new(Self::compile(*prefix.node)?),
 					fragment,
 				}))
 			}
 			Ast::Cast(node) => {
 				let target = convert_data_type_with_constraints(&node.ty)?;
 				Ok(Expression::Cast(CastExpression {
-					fragment: node.paren.fragment.to_owned(),
-					expression: Box::new(Self::compile(BumpBox::into_inner(node.expression))?),
+					fragment: node.paren.to_owned(),
+					expression: Box::new(Self::compile(*node.expression)?),
 					to: TypeExpression {
 						fragment: node.ty.name_fragment().to_owned(),
 						ty: target.get_type(),
@@ -193,7 +187,7 @@ impl ExpressionCompiler {
 				}))
 			}
 			Ast::Variable(var) => Ok(Expression::Variable(VariableExpression {
-				fragment: var.token.fragment.to_owned(),
+				fragment: var.token.to_owned(),
 			})),
 			Ast::Rownum(_rownum) => {
 				let column = ColumnIdentifier {
@@ -212,7 +206,7 @@ impl ExpressionCompiler {
 				Ok(Expression::Column(ColumnExpression(column)))
 			}
 			Ast::SystemColumn(node) => {
-				let token = node.token.fragment.to_owned();
+				let token = node.token.to_owned();
 				let name = match token.text().strip_prefix('#') {
 					Some(stripped) => token.sub_fragment(1, stripped.len()),
 					None => token,
@@ -231,19 +225,18 @@ impl ExpressionCompiler {
 				Ok(Expression::Column(ColumnExpression(column)))
 			}
 			Ast::If(if_ast) => {
-				let condition = Box::new(Self::compile(BumpBox::into_inner(if_ast.condition))?);
+				let condition = Box::new(Self::compile(*if_ast.condition)?);
 
 				let then_expr = Box::new(Self::compile_block_as_expr(if_ast.then_block)?);
 
 				let mut else_ifs = Vec::new();
 				for else_if in if_ast.else_ifs {
-					let else_if_condition =
-						Box::new(Self::compile(BumpBox::into_inner(else_if.condition))?);
+					let else_if_condition = Box::new(Self::compile(*else_if.condition)?);
 					let else_if_then = Box::new(Self::compile_block_as_expr(else_if.then_block)?);
 					else_ifs.push(ElseIfExpression {
 						condition: else_if_condition,
 						then_expr: else_if_then,
-						fragment: else_if.token.fragment.to_owned(),
+						fragment: else_if.token.to_owned(),
 					});
 				}
 
@@ -258,7 +251,7 @@ impl ExpressionCompiler {
 					then_expr,
 					else_ifs,
 					else_expr,
-					fragment: if_ast.token.fragment.to_owned(),
+					fragment: if_ast.token.to_owned(),
 				}))
 			}
 			Ast::Map(map) => {
@@ -269,7 +262,7 @@ impl ExpressionCompiler {
 
 				Ok(Expression::Map(MapExpression {
 					expressions,
-					fragment: map.token.fragment.to_owned(),
+					fragment: map.token.to_owned(),
 				}))
 			}
 			Ast::Extend(extend) => {
@@ -280,7 +273,7 @@ impl ExpressionCompiler {
 
 				Ok(Expression::Extend(ExtendExpression {
 					expressions,
-					fragment: extend.token.fragment.to_owned(),
+					fragment: extend.token.to_owned(),
 				}))
 			}
 			Ast::List(list) => {
@@ -290,20 +283,20 @@ impl ExpressionCompiler {
 				}
 				Ok(Expression::List(ListExpression {
 					expressions,
-					fragment: list.token.fragment.to_owned(),
+					fragment: list.token.to_owned(),
 				}))
 			}
 			Ast::Inline(inline) => {
-				let fragment = inline.token.fragment.to_owned();
+				let fragment = inline.token.to_owned();
 				let mut fields: Vec<(Fragment, Expression)> =
 					Vec::with_capacity(inline.keyed_values.len());
 				for kv in inline.keyed_values {
-					let name = kv.key.token.fragment.to_owned();
+					let name = kv.key.token.to_owned();
 					if fields.iter().any(|(earlier, _)| earlier.text() == name.text()) {
 						let text = name.text().to_string();
 						return err!(duplicate_field(name, &text));
 					}
-					let expr = Self::compile(BumpBox::into_inner(kv.value))?;
+					let expr = Self::compile(*kv.value)?;
 					fields.push((name, expr));
 				}
 				Ok(Expression::Record(RecordExpression {
@@ -313,20 +306,20 @@ impl ExpressionCompiler {
 			}
 			Ast::Match(match_ast) => Self::compile_match(match_ast),
 			Ast::Identity(ident) => Ok(Expression::Variable(VariableExpression {
-				fragment: ident.token.fragment.to_owned(),
+				fragment: ident.token.to_owned(),
 			})),
 			Ast::From(AstFrom::Variable {
 				variable,
 				..
 			}) => Ok(Expression::Variable(VariableExpression {
-				fragment: variable.token.fragment.to_owned(),
+				fragment: variable.token.to_owned(),
 			})),
 			Ast::Nop => Err(AstError::UnexpectedEof.into()),
 			ast => {
 				let node_type = format!("{:?}", ast).split('(').next().unwrap_or("Unknown").to_string();
 				Err(AstError::UnsupportedAstNode {
 					node_type,
-					fragment: ast.token().fragment.to_owned(),
+					fragment: ast.token().to_owned(),
 				}
 				.into())
 			}

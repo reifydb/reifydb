@@ -27,8 +27,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_series(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_series(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -74,19 +74,19 @@ impl<'bump> Parser<'bump> {
 								message: format!(
 									"expected {}, found `{}`",
 									SERIES_WITH_KEYS,
-									current.fragment.text()
+									self.tokens.text(&current)
 								),
-								fragment: current.fragment.to_owned(),
+								fragment: self.tokens.fragment(&current),
 							}));
 						}
 					}
 				};
 				self.consume_operator(Operator::Colon)?;
 
-				match with_key.fragment.text() {
+				match self.tokens.text(&with_key) {
 					"key" => {
 						let key_token = self.consume_identifier()?;
-						key_field = Some(key_token.fragment);
+						key_field = Some(self.tokens.fragment(&key_token));
 					}
 					"tag" => {
 						let mut tag_segments =
@@ -99,13 +99,13 @@ impl<'bump> Parser<'bump> {
 					}
 					"precision" => {
 						let prec_token = self.consume_identifier()?;
-						precision = Some(match prec_token.fragment.text() {
+						precision = Some(match self.tokens.text(&prec_token) {
 							"second" => AstTimestampPrecision::Second,
 							"millisecond" => AstTimestampPrecision::Millisecond,
 							"microsecond" => AstTimestampPrecision::Microsecond,
 							"nanosecond" => AstTimestampPrecision::Nanosecond,
 							_ => {
-								let fragment = prec_token.fragment.to_owned();
+								let fragment = self.tokens.fragment(&prec_token);
 								return Err(ValueError::from(TypeError::Ast {
 									kind: AstErrorKind::UnexpectedToken {
 										expected: "'second', 'millisecond', 'microsecond', or 'nanosecond'"
@@ -132,13 +132,14 @@ impl<'bump> Parser<'bump> {
 					}
 					"eviction" => {
 						if eviction.is_some() {
-							return Err(duplicate_eviction(&with_key));
+							return Err(duplicate_eviction(&self.tokens, &with_key));
 						}
 						eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 					}
 					"column" => {
 						if column.is_some() {
 							return Err(unexpected_option(
+								&self.tokens,
 								&with_key,
 								"'column' given once",
 							));
@@ -146,7 +147,7 @@ impl<'bump> Parser<'bump> {
 						column = Some(self.parse_column_config()?);
 					}
 					_other => {
-						let fragment = with_key.fragment.to_owned();
+						let fragment = self.tokens.fragment(&with_key);
 						return Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::UnexpectedToken {
 								expected: SERIES_WITH_KEYS.to_string(),
@@ -175,7 +176,7 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::CloseCurly)?;
 		}
 
-		apply_ttl_eviction(&mut settings, eviction)?;
+		apply_ttl_eviction(&self.tokens, &mut settings, eviction)?;
 
 		let key_fragment = match key_field {
 			Some(k) => Some(k),
@@ -185,13 +186,13 @@ impl<'bump> Parser<'bump> {
 						expected: "WITH block containing 'key' field".to_string(),
 					},
 					message: "CREATE SERIES requires a WITH block with a 'key' field specifying the ordering column".to_string(),
-					fragment: token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&token),
 				}));
 			}
 		};
 
 		Ok(AstCreate::Series(AstCreateSeries {
-			token,
+			token: self.tokens.fragment(&token),
 			series,
 			columns,
 			tag,

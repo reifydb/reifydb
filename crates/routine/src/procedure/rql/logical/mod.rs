@@ -5,14 +5,13 @@ mod describe;
 
 use std::sync::{Arc, LazyLock};
 
-use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_rql_compiler::plan::logical::{
 	AppendNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, compile_logical,
 };
-use reifydb_rql_syntax::ast::parse_str;
+use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},
@@ -60,8 +59,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlLogical {
 		let query = extract_query(ctx.params, "rql::logical")?;
 
 		let source: Arc<str> = Arc::from(query.as_str());
-		let bump = Bump::new();
-		let statements = parse_str(&bump, &source)?;
+		let statements = parse(&source)?;
 
 		let mut walker = LogicalWalker::default();
 		for statement in statements {
@@ -134,13 +132,13 @@ impl LogicalWalker {
 		}
 	}
 
-	fn walk(&mut self, plan: &LogicalPlan<'_>, depth: i32, parent: Option<i32>) {
+	fn walk(&mut self, plan: &LogicalPlan, depth: i32, parent: Option<i32>) {
 		let (kind, detail) = describe(plan);
 		let me = self.emit(depth, parent, kind, detail);
 		self.recurse_children(plan, depth + 1, Some(me));
 	}
 
-	fn recurse_children(&mut self, plan: &LogicalPlan<'_>, depth: i32, parent: Option<i32>) {
+	fn recurse_children(&mut self, plan: &LogicalPlan, depth: i32, parent: Option<i32>) {
 		match plan {
 			LogicalPlan::Pipeline(pipeline) => {
 				for step in pipeline.steps.iter() {

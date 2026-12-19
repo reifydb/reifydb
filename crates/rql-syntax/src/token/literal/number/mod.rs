@@ -7,7 +7,7 @@ use crate::token::{
 	token::{Literal, Token, TokenKind},
 };
 
-pub fn scan_number<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_number(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -23,7 +23,7 @@ pub fn scan_number<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		{
 			return Some(Token {
 				kind: TokenKind::Literal(Literal::Number),
-				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 		return None;
@@ -40,7 +40,7 @@ pub fn scan_number<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		{
 			return Some(Token {
 				kind: TokenKind::Literal(Literal::Number),
-				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 		return None;
@@ -57,7 +57,7 @@ pub fn scan_number<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		{
 			return Some(Token {
 				kind: TokenKind::Literal(Literal::Number),
-				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 		return None;
@@ -116,7 +116,7 @@ pub fn scan_number<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 
 	Some(Token {
 		kind: TokenKind::Literal(Literal::Number),
-		fragment: cursor.make_fragment(start_pos, start_line, start_column),
+		span: cursor.make_span(start_pos, start_line, start_column),
 	})
 }
 

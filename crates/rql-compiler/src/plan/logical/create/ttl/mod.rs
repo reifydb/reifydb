@@ -11,13 +11,13 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_ttl<'bump>(ast: AstTtl<'bump>) -> Result<Ttl, ValueError> {
+	pub(crate) fn compile_ttl(ast: AstTtl) -> Result<Ttl, ValueError> {
 		let duration = compile_duration(&ast.duration, DurationBound::Positive, "a TTL")?;
 
 		if let Some(token) = &ast.anchor {
 			return Err(AstError::UnexpectedToken {
 				expected: "no 'on' clause: a TTL expires on the row's own last write".to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: token.to_owned(),
 			}
 			.into());
 		}

@@ -21,9 +21,9 @@ use crate::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_create_identity<'bump>(
+	pub(crate) fn compile_create_identity(
 		&mut self,
-		node: logical::security::CreateIdentityNode<'bump>,
+		node: logical::security::CreateIdentityNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
@@ -40,9 +40,9 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_identity<'bump>(
+	pub(crate) fn compile_alter_identity(
 		&mut self,
-		node: logical::security::AlterIdentityNode<'bump>,
+		node: logical::security::AlterIdentityNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut attributes = Vec::with_capacity(node.entries.len());
 		for entry in node.entries {
@@ -58,9 +58,9 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_identity_attribute<'bump>(
+	pub(crate) fn compile_create_identity_attribute(
 		&mut self,
-		node: logical::security::CreateIdentityAttributeNode<'bump>,
+		node: logical::security::CreateIdentityAttributeNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let constraint = convert_data_type_with_constraints(&node.value_type)?;
 		if constraint.is_optional() {
@@ -78,10 +78,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_grant<'bump>(
-		&mut self,
-		node: logical::security::GrantNode,
-	) -> Result<PhysicalPlan, ValueError> {
+	pub(crate) fn compile_grant(&mut self, node: logical::security::GrantNode) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::Grant(nodes::security::GrantNode {
 			role: node.role.to_owned(),
 			user: node.user.to_owned(),
@@ -89,7 +86,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_revoke<'bump>(
+	pub(crate) fn compile_revoke(
 		&mut self,
 		node: logical::security::RevokeNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -100,7 +97,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_identity<'bump>(
+	pub(crate) fn compile_drop_identity(
 		&mut self,
 		node: logical::security::DropIdentityNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -112,7 +109,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_identity_attribute<'bump>(
+	pub(crate) fn compile_drop_identity_attribute(
 		&mut self,
 		node: logical::security::DropIdentityAttributeNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -123,7 +120,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_role<'bump>(
+	pub(crate) fn compile_drop_role(
 		&mut self,
 		node: logical::security::DropRoleNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -134,9 +131,9 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_authentication<'bump>(
+	pub(crate) fn compile_create_authentication(
 		&mut self,
-		node: logical::security::CreateAuthenticationNode<'bump>,
+		node: logical::security::CreateAuthenticationNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut method_str = String::new();
 		let mut config = collections::HashMap::new();
@@ -157,7 +154,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_authentication<'bump>(
+	pub(crate) fn compile_drop_authentication(
 		&mut self,
 		node: logical::security::DropAuthenticationNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -169,10 +166,10 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_policy<'bump>(
+	pub(crate) fn compile_create_policy(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		node: logical::security::CreatePolicyNode<'bump>,
+		node: logical::security::CreatePolicyNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let name = node.name.map(|n| n.to_owned());
 		let target_type = node.target_type.as_str().to_string();
@@ -224,7 +221,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_policy<'bump>(
+	pub(crate) fn compile_alter_policy(
 		&mut self,
 		node: logical::security::AlterPolicyNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -237,7 +234,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_policy<'bump>(
+	pub(crate) fn compile_drop_policy(
 		&mut self,
 		node: logical::security::DropPolicyNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -249,7 +246,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_create_authentication_method<'bump>(
+	pub(crate) fn compile_create_authentication_method(
 		&mut self,
 		node: logical::security::CreateAuthenticationMethodNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -262,7 +259,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_alter_authentication_method<'bump>(
+	pub(crate) fn compile_alter_authentication_method(
 		&mut self,
 		node: logical::security::AlterAuthenticationMethodNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -275,7 +272,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_drop_authentication_method<'bump>(
+	pub(crate) fn compile_drop_authentication_method(
 		&mut self,
 		node: logical::security::DropAuthenticationMethodNode,
 	) -> Result<PhysicalPlan, ValueError> {

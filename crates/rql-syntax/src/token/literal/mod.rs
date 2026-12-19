@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::{cursor::Cursor, token::Token};
+use crate::token::token::TokenKind;
 
 pub mod bool;
 pub mod duration;
@@ -17,7 +18,7 @@ use number::scan_number;
 use temporal::scan_temporal;
 use text::scan_text;
 
-pub fn scan_literal<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_literal(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	if let Some(token) = scan_text(cursor) {
 		Some(token)
 	} else if let Some(token) = scan_duration(cursor) {

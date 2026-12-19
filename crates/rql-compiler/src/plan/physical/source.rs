@@ -34,7 +34,7 @@ fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), Val
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_source_scan<'bump>(
+	pub(crate) fn compile_source_scan(
 		&mut self,
 		scan: logical::ObjectScanNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -143,7 +143,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_remote_scan<'bump>(
+	pub(crate) fn compile_remote_scan(
 		&mut self,
 		scan: logical::RemoteScanNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -169,11 +169,11 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_returning<'bump>(
+	pub(crate) fn compile_returning(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		post: Box<QueryTree<'bump>>,
-		pre: Option<Box<QueryTree<'bump>>>,
+		post: Box<QueryTree>,
+		pre: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let post = self.compile_tree(rx, *post)?;
 		let pre = pre.map(|pre| self.compile_tree(rx, *pre)).transpose()?;
@@ -183,7 +183,7 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_variable_source<'bump>(
+	pub(crate) fn compile_variable_source(
 		&mut self,
 		source: logical::VariableSourceNode,
 	) -> Result<PhysicalPlan, ValueError> {
@@ -197,10 +197,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_scalar<'bump>(
-		&mut self,
-		scalar: logical::ScalarNode,
-	) -> Result<PhysicalPlan, ValueError> {
+	pub(crate) fn compile_scalar(&mut self, scalar: logical::ScalarNode) -> Result<PhysicalPlan, ValueError> {
 		Ok(PhysicalPlan::Scalar(match scalar {
 			logical::ScalarNode::Expression(expression) => nodes::ScalarNode::Expression(expression),
 			logical::ScalarNode::Variable(source) => nodes::ScalarNode::Variable(VariableNode {
@@ -212,12 +209,12 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append_query<'bump>(
+	pub(crate) fn compile_append_query(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		fragment: Fragment,
-		input: Box<QueryTree<'bump>>,
-		right: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
+		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;

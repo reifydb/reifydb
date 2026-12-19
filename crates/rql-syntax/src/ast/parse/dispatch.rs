@@ -9,20 +9,19 @@ use crate::{
 		identifier::MaybeQualifiedSumTypeIdentifier,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	diagnostic::AstError,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_dispatch(&mut self) -> Result<AstDispatch<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_dispatch(&mut self) -> Result<AstDispatch, ValueError> {
 		let token = self.consume_keyword(Keyword::Dispatch)?;
 
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		if segments.len() < 2 {
 			return Err(AstError::UnexpectedToken {
 				expected: "qualified event type (e.g. EventType::Variant)".to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -50,7 +49,7 @@ impl<'bump> Parser<'bump> {
 
 			let field_name = self.parse_identifier_with_hyphens()?.into_fragment();
 			self.consume_operator(Operator::Colon)?;
-			let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+			let value = Box::new(self.parse_node(Precedence::None)?);
 
 			fields.push((field_name, value));
 
@@ -64,7 +63,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstDispatch {
-			token,
+			token: self.tokens.fragment(&token),
 			on_event,
 			variant,
 			fields,

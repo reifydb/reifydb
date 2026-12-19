@@ -18,21 +18,18 @@ pub mod variable;
 use cursor::Cursor;
 use identifier::{is_identifier_char, is_identifier_start};
 use reifydb_value::{fragment::Fragment, value::system_columns::SystemColumn};
-use token::{Token, TokenKind};
+use token::{Token, TokenKind, Tokens};
 use variable::scan_variable;
 
-use crate::{
-	bump::{Bump, BumpVec},
-	token::{
-		identifier::{scan_digit_starting_identifier, scan_identifier, scan_quoted_identifier},
-		keyword::scan_keyword,
-		literal::scan_literal,
-		operator::scan_operator,
-		separator::scan_separator,
-	},
+use crate::token::{
+	identifier::{scan_digit_starting_identifier, scan_identifier, scan_quoted_identifier},
+	keyword::scan_keyword,
+	literal::scan_literal,
+	operator::scan_operator,
+	separator::scan_separator,
 };
 
-fn scan_system_column<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+fn scan_system_column(cursor: &mut Cursor<'_>, input: &str) -> Option<Token<TokenKind>> {
 	if cursor.peek() != Some('#') {
 		return None;
 	}
@@ -48,11 +45,10 @@ fn scan_system_column<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		&& is_identifier_start(ch)
 	{
 		cursor.consume_while(is_identifier_char);
-		let fragment = cursor.make_fragment(start_pos, start_line, start_column);
-		if SystemColumn::from_name(fragment.text()).is_some() {
+		if SystemColumn::from_name(&input[start_pos..cursor.pos()]).is_some() {
 			return Some(Token {
 				kind: TokenKind::SystemColumn,
-				fragment,
+				span: cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 	}
@@ -61,12 +57,12 @@ fn scan_system_column<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 	None
 }
 
-pub fn tokenize<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<BumpVec<'b, Token<'b>>, ValueError> {
-	let input: &'b str = source;
-	let mut cursor = Cursor::new(source);
+pub fn tokenize(source: Arc<str>) -> Result<Tokens<TokenKind>, ValueError> {
+	let input: &str = &source;
+	let mut cursor = Cursor::new(input);
 
 	let estimated_tokens = (input.len() / 6).clamp(8, 2048);
-	let mut tokens = BumpVec::with_capacity_in(estimated_tokens, bump);
+	let mut tokens = Vec::with_capacity(estimated_tokens);
 
 	while !cursor.is_eof() {
 		cursor.skip_whitespace();
@@ -79,7 +75,7 @@ pub fn tokenize<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<BumpVec<'b, 
 			Some(ch) => match ch {
 				'$' => scan_variable(&mut cursor),
 
-				'#' => scan_system_column(&mut cursor).or_else(|| scan_literal(&mut cursor)),
+				'#' => scan_system_column(&mut cursor, input).or_else(|| scan_literal(&mut cursor)),
 
 				'`' => scan_quoted_identifier(&mut cursor),
 
@@ -162,7 +158,7 @@ pub fn tokenize<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<BumpVec<'b, 
 		}
 	}
 
-	Ok(tokens)
+	Ok(Tokens::new(source, tokens))
 }
 
 #[cfg(test)]

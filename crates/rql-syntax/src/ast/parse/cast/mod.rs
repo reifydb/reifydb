@@ -8,21 +8,20 @@ use crate::{
 		ast::AstCast,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	diagnostic::AstError,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_cast(&mut self) -> Result<AstCast<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_cast(&mut self) -> Result<AstCast, ValueError> {
 		let token = self.consume_keyword(Keyword::Cast)?;
 		let paren = self.consume_operator(Operator::OpenParen)?;
 		self.skip_new_line()?;
-		let expression = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+		let expression = Box::new(self.parse_node(Precedence::None)?);
 		if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 			return Err(AstError::UnexpectedToken {
 				expected: "cast(value, type)".to_string(),
-				fragment: self.current()?.fragment.to_owned(),
+				fragment: self.current().map(|t| self.tokens.fragment(&t))?,
 			}
 			.into());
 		}
@@ -31,8 +30,8 @@ impl<'bump> Parser<'bump> {
 		self.skip_new_line()?;
 		self.consume_operator(Operator::CloseParen)?;
 		Ok(AstCast {
-			token,
-			paren,
+			token: self.tokens.fragment(&token),
+			paren: self.tokens.fragment(&paren),
 			expression,
 			ty,
 		})

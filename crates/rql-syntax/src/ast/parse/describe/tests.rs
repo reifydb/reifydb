@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{
@@ -19,11 +17,10 @@ use crate::{
 
 #[test]
 fn describe_query() {
-	let bump = Bump::new();
 	let source = "describe { map {cast(9924, int64)} }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Describe(describe)) = result.first().unwrap().nodes.first() else {

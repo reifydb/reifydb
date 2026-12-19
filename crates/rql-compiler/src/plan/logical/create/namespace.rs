@@ -10,20 +10,17 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_namespace<'bump>(
-		&self,
-		ast: AstCreateNamespace<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_namespace(&self, ast: AstCreateNamespace) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateNamespace(CreateNamespaceNode {
 			segments: ast.namespace.segments.into_iter().map(|f| f.to_owned()).collect(),
 			if_not_exists: ast.if_not_exists,
 		}))
 	}
 
-	pub(crate) fn compile_create_remote_namespace<'bump>(
+	pub(crate) fn compile_create_remote_namespace(
 		&self,
-		ast: AstCreateRemoteNamespace<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+		ast: AstCreateRemoteNamespace,
+	) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateRemoteNamespace(CreateRemoteNamespaceNode {
 			segments: ast.namespace.segments.into_iter().map(|f| f.to_owned()).collect(),
 			if_not_exists: ast.if_not_exists,

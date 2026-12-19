@@ -8,16 +8,15 @@ use crate::{
 		ast::control::{AstBlock, AstElseIf, AstIf},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{keyword::Keyword, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_if(&mut self) -> Result<AstIf<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_if(&mut self) -> Result<AstIf, ValueError> {
 		let token = self.current()?;
 
 		if !self.current()?.is_keyword(Keyword::If) {
-			let fragment = self.current()?.fragment.to_owned();
+			let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "expected 'if'".to_string(),
@@ -32,7 +31,7 @@ impl<'bump> Parser<'bump> {
 		}
 		self.advance()?;
 
-		let condition = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+		let condition = Box::new(self.parse_node(Precedence::None)?);
 
 		let then_block = self.parse_block()?;
 
@@ -41,7 +40,7 @@ impl<'bump> Parser<'bump> {
 		let else_block = self.parse_else_block()?;
 
 		Ok(AstIf {
-			token,
+			token: self.tokens.fragment(&token),
 			condition,
 			then_block,
 			else_ifs,
@@ -51,16 +50,20 @@ impl<'bump> Parser<'bump> {
 
 	fn skip_new_line_before_else(&mut self) {
 		let mut token_index = self.token_index;
-		while token_index < self.tokens.len() && self.tokens[token_index].is_separator(Separator::NewLine) {
+		while token_index < self.tokens.as_slice().len()
+			&& self.tokens.as_slice()[token_index].is_separator(Separator::NewLine)
+		{
 			token_index += 1;
 		}
 
-		if token_index < self.tokens.len() && self.tokens[token_index].is_keyword(Keyword::Else) {
+		if token_index < self.tokens.as_slice().len()
+			&& self.tokens.as_slice()[token_index].is_keyword(Keyword::Else)
+		{
 			self.token_index = token_index;
 		}
 	}
 
-	fn parse_else_if_chain(&mut self) -> Result<Vec<AstElseIf<'bump>>, ValueError> {
+	fn parse_else_if_chain(&mut self) -> Result<Vec<AstElseIf>, ValueError> {
 		let mut else_ifs = Vec::new();
 
 		while !self.is_eof() {
@@ -71,11 +74,11 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let next_pos = self.token_index + 1;
-			if next_pos >= self.tokens.len() {
+			if next_pos >= self.tokens.as_slice().len() {
 				break;
 			}
 
-			let next_token = &self.tokens[next_pos];
+			let next_token = &self.tokens.as_slice()[next_pos];
 			if !next_token.is_keyword(Keyword::If) {
 				break;
 			}
@@ -83,12 +86,12 @@ impl<'bump> Parser<'bump> {
 			let else_token = self.advance()?;
 			self.advance()?;
 
-			let condition = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+			let condition = Box::new(self.parse_node(Precedence::None)?);
 
 			let then_block = self.parse_block()?;
 
 			else_ifs.push(AstElseIf {
-				token: else_token,
+				token: self.tokens.fragment(&else_token),
 				condition,
 				then_block,
 			});
@@ -97,7 +100,7 @@ impl<'bump> Parser<'bump> {
 		Ok(else_ifs)
 	}
 
-	fn parse_else_block(&mut self) -> Result<Option<AstBlock<'bump>>, ValueError> {
+	fn parse_else_block(&mut self) -> Result<Option<AstBlock>, ValueError> {
 		self.skip_new_line_before_else();
 
 		if self.is_eof() || !self.current()?.is_keyword(Keyword::Else) {

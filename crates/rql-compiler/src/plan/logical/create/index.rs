@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::ast::column::{AstCreateIndex, AstIndexColumn},
-	bump::BumpBox,
-};
+use reifydb_rql_syntax::ast::ast::column::{AstCreateIndex, AstIndexColumn};
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -13,10 +10,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_index<'bump>(
-		&self,
-		ast: AstCreateIndex<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_index(&self, ast: AstCreateIndex) -> Result<LogicalPlan, ValueError> {
 		let columns = ast
 			.columns
 			.into_iter()
@@ -29,11 +23,11 @@ impl Compiler {
 		let filter = ast
 			.filters
 			.into_iter()
-			.map(|filter_ast| ExpressionCompiler::compile(BumpBox::into_inner(filter_ast)))
+			.map(|filter_ast| ExpressionCompiler::compile(*filter_ast))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 
 		let map = if let Some(map_ast) = ast.map {
-			Some(ExpressionCompiler::compile(BumpBox::into_inner(map_ast))?)
+			Some(ExpressionCompiler::compile(*map_ast)?)
 		} else {
 			None
 		};

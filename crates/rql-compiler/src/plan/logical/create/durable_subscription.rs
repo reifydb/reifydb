@@ -21,11 +21,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_durable_subscription<'bump>(
+	pub(crate) fn compile_durable_subscription(
 		&self,
-		ast: AstCreateDurableSubscription<'bump>,
+		ast: AstCreateDurableSubscription,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = ast.subscription.namespace.iter().map(|n| n.text()).collect();
 		let mut columns = self.compile_view_columns(ast.columns, &ns_segments, tx)?;
 

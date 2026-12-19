@@ -447,7 +447,7 @@ pub(crate) struct Compiler {
 pub fn compile_physical<'a>(
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
-	logical: impl IntoIterator<Item = LogicalPlan<'a>>,
+	logical: impl IntoIterator<Item = LogicalPlan>,
 ) -> Result<Option<PhysicalPlan>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),

@@ -8,11 +8,11 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, TakeNode};
 
 impl Compiler {
-	pub(crate) fn compile_take<'bump>(&self, ast: AstTake<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_take(&self, ast: AstTake) -> Result<LogicalPlan, ValueError> {
 		let take = match ast.take {
 			AstTakeValue::Literal(n) => TakeLimit::Literal(n),
 			AstTakeValue::Variable(tok) => {
-				let name = tok.fragment.text().trim_start_matches('$').to_string();
+				let name = tok.text().trim_start_matches('$').to_string();
 				TakeLimit::Variable(name)
 			}
 		};

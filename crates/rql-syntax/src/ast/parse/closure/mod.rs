@@ -14,8 +14,8 @@ use crate::{
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_closure(&mut self) -> Result<AstClosure<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_closure(&mut self) -> Result<AstClosure, ValueError> {
 		let token = self.consume_operator(Operator::OpenParen)?;
 
 		let parameters = self.parse_closure_parameters()?;
@@ -25,13 +25,13 @@ impl<'bump> Parser<'bump> {
 		let body = self.parse_block()?;
 
 		Ok(AstClosure {
-			token,
+			token: self.tokens.fragment(&token),
 			parameters,
 			body,
 		})
 	}
 
-	fn parse_closure_parameters(&mut self) -> Result<Vec<AstFunctionParameter<'bump>>, ValueError> {
+	fn parse_closure_parameters(&mut self) -> Result<Vec<AstFunctionParameter>, ValueError> {
 		let mut parameters = Vec::new();
 
 		loop {
@@ -43,7 +43,7 @@ impl<'bump> Parser<'bump> {
 
 			let param_token = self.consume(TokenKind::Variable)?;
 			let variable = AstVariable {
-				token: param_token,
+				token: self.tokens.fragment(&param_token),
 			};
 
 			let type_annotation = if !self.is_eof() && self.current()?.is_operator(Operator::Colon) {
@@ -54,7 +54,7 @@ impl<'bump> Parser<'bump> {
 			};
 
 			parameters.push(AstFunctionParameter {
-				token: param_token,
+				token: self.tokens.fragment(&param_token),
 				variable,
 				type_annotation,
 			});
@@ -74,20 +74,21 @@ impl<'bump> Parser<'bump> {
 	}
 
 	fn skip_type_annotation(&self, mut pos: usize) -> Option<usize> {
-		if pos >= self.tokens.len() {
+		if pos >= self.tokens.as_slice().len() {
 			return None;
 		}
 		pos += 1;
 
-		if pos >= self.tokens.len() || !self.tokens[pos].is_operator(Operator::OpenParen) {
+		if pos >= self.tokens.as_slice().len() || !self.tokens.as_slice()[pos].is_operator(Operator::OpenParen)
+		{
 			return Some(pos);
 		}
 
 		let mut depth = 0;
-		while pos < self.tokens.len() {
-			if self.tokens[pos].is_operator(Operator::OpenParen) {
+		while pos < self.tokens.as_slice().len() {
+			if self.tokens.as_slice()[pos].is_operator(Operator::OpenParen) {
 				depth += 1;
-			} else if self.tokens[pos].is_operator(Operator::CloseParen) {
+			} else if self.tokens.as_slice()[pos].is_operator(Operator::CloseParen) {
 				depth -= 1;
 				if depth == 0 {
 					return Some(pos + 1);
@@ -99,25 +100,29 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn is_closure_pattern(&self) -> bool {
-		if self.token_index >= self.tokens.len() {
+		if self.token_index >= self.tokens.as_slice().len() {
 			return false;
 		}
 
-		if !self.tokens[self.token_index].is_operator(Operator::OpenParen) {
+		if !self.tokens.as_slice()[self.token_index].is_operator(Operator::OpenParen) {
 			return false;
 		}
 
 		let mut pos = self.token_index + 1;
 
-		if pos < self.tokens.len() && self.tokens[pos].is_operator(Operator::CloseParen) {
+		if pos < self.tokens.as_slice().len() && self.tokens.as_slice()[pos].is_operator(Operator::CloseParen) {
 			pos += 1;
-			return pos < self.tokens.len() && self.tokens[pos].is_operator(Operator::OpenCurly);
+			return pos < self.tokens.as_slice().len()
+				&& self.tokens.as_slice()[pos].is_operator(Operator::OpenCurly);
 		}
 
-		if pos < self.tokens.len() && matches!(self.tokens[pos].kind, TokenKind::Variable) {
+		if pos < self.tokens.as_slice().len() && matches!(self.tokens.as_slice()[pos].kind, TokenKind::Variable)
+		{
 			pos += 1;
 
-			if pos < self.tokens.len() && self.tokens[pos].is_operator(Operator::Colon) {
+			if pos < self.tokens.as_slice().len()
+				&& self.tokens.as_slice()[pos].is_operator(Operator::Colon)
+			{
 				pos += 1;
 
 				match self.skip_type_annotation(pos) {
@@ -127,26 +132,26 @@ impl<'bump> Parser<'bump> {
 			}
 
 			loop {
-				if pos >= self.tokens.len() {
+				if pos >= self.tokens.as_slice().len() {
 					return false;
 				}
 
-				if self.tokens[pos].is_operator(Operator::CloseParen) {
+				if self.tokens.as_slice()[pos].is_operator(Operator::CloseParen) {
 					pos += 1;
-					return pos < self.tokens.len()
-						&& self.tokens[pos].is_operator(Operator::OpenCurly);
+					return pos < self.tokens.as_slice().len()
+						&& self.tokens.as_slice()[pos].is_operator(Operator::OpenCurly);
 				}
 
-				if self.tokens[pos].is_separator(Separator::Comma) {
+				if self.tokens.as_slice()[pos].is_separator(Separator::Comma) {
 					pos += 1;
 
-					if pos < self.tokens.len()
-						&& matches!(self.tokens[pos].kind, TokenKind::Variable)
+					if pos < self.tokens.as_slice().len()
+						&& matches!(self.tokens.as_slice()[pos].kind, TokenKind::Variable)
 					{
 						pos += 1;
 
-						if pos < self.tokens.len()
-							&& self.tokens[pos].is_operator(Operator::Colon)
+						if pos < self.tokens.as_slice().len()
+							&& self.tokens.as_slice()[pos].is_operator(Operator::Colon)
 						{
 							pos += 1;
 							match self.skip_type_annotation(pos) {

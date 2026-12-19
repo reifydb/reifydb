@@ -7,18 +7,14 @@ use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
-use reifydb_rql_syntax::{
-	ast::{ast::Ast, parse_str},
-	bump::Bump,
-};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::plan::logical::Compiler;
 
 fn apply_with(source: &str) -> Result<ApplyWith, ValueError> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let statements = parse_str(&bump, &shared_source)?;
+	let statements = parse(&shared_source)?;
 	let Some(Ast::Apply(apply)) = statements[0].nodes.first() else {
 		panic!("not apply")
 	};

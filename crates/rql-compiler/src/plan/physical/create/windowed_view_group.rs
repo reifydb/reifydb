@@ -27,10 +27,10 @@ pub struct WindowedViewGroupMember {
 }
 
 impl Compiler {
-	pub(crate) fn compile_create_deferred_windowed_view_group<'bump>(
+	pub(crate) fn compile_create_deferred_windowed_view_group(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDeferredWindowedViewGroupNode<'bump>,
+		create: logical::create::node::CreateDeferredWindowedViewGroupNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = self.resolve_view_namespace(rx, &create.group)?;
 		let own = format!("{}::{}", namespace.name(), create.group.name.text());
@@ -64,10 +64,10 @@ impl Compiler {
 		}))
 	}
 
-	fn resolve_view_namespace<'bump>(
+	fn resolve_view_namespace(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		identifier: &MaybeQualifiedDeferredViewIdentifier<'bump>,
+		identifier: &MaybeQualifiedDeferredViewIdentifier,
 	) -> Result<Namespace, ValueError> {
 		let ns_segments: Vec<&str> = identifier.namespace.iter().map(|n| n.text()).collect();
 		if let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? {

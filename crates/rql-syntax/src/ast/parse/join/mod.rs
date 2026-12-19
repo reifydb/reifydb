@@ -1,42 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use std::sync::Arc;
+
+use reifydb_value::{
+	error::ValueError,
+	fragment::{Fragment, StatementColumn, StatementLine},
+};
 
 use crate::{
 	ast::{
 		ast::query::{AstJoin, AstJoinExpressionPair, AstJoinType, AstUsingClause, JoinConnector},
 		parse::{Parser, Precedence},
 	},
-	bump::{BumpBox, BumpFragment},
 	diagnostic::AstError,
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_join(&mut self) -> Result<AstJoin, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Join)?;
 		let subquery = self.parse_sub_query()?;
 
 		self.consume_operator(Operator::As)?;
-		let alias = self.consume_identifier()?.fragment;
+		let alias = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 
 		let using_clause = self.parse_using_clause()?;
 		let with = self.parse_operator_with()?;
 
 		Ok(AstJoin::InnerJoin {
-			token,
+			token: self.tokens.fragment(&token),
 			subquery,
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	pub(crate) fn parse_natural_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+	pub(crate) fn parse_natural_join(&mut self) -> Result<AstJoin, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Natural)?;
 
 		let join_type = if self.current()?.is_keyword(Keyword::Left) {
@@ -54,66 +58,66 @@ impl<'bump> Parser<'bump> {
 		let subquery = self.parse_sub_query()?;
 
 		self.consume_operator(Operator::As)?;
-		let alias = self.consume_identifier()?.fragment;
+		let alias = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 		let with = self.parse_operator_with()?;
 
 		Ok(AstJoin::NaturalJoin {
-			token,
+			token: self.tokens.fragment(&token),
 			subquery,
 			join_type,
 			alias,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	pub(crate) fn parse_inner_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+	pub(crate) fn parse_inner_join(&mut self) -> Result<AstJoin, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Inner)?;
 		self.consume_keyword(Keyword::Join)?;
 
 		let subquery = self.parse_sub_query()?;
 
 		self.consume_operator(Operator::As)?;
-		let alias = self.consume_identifier()?.fragment;
+		let alias = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 
 		let using_clause = self.parse_using_clause()?;
 		let with = self.parse_operator_with()?;
 
 		Ok(AstJoin::InnerJoin {
-			token,
+			token: self.tokens.fragment(&token),
 			subquery,
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	pub(crate) fn parse_left_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+	pub(crate) fn parse_left_join(&mut self) -> Result<AstJoin, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Left)?;
 		self.consume_keyword(Keyword::Join)?;
 
 		let subquery = self.parse_sub_query()?;
 
 		self.consume_operator(Operator::As)?;
-		let alias = self.consume_identifier()?.fragment;
+		let alias = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 
 		let using_clause = self.parse_using_clause()?;
 		let with = self.parse_operator_with()?;
 
 		Ok(AstJoin::LeftJoin {
-			token,
+			token: self.tokens.fragment(&token),
 			subquery,
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 
-	pub(crate) fn parse_using_clause(&mut self) -> Result<AstUsingClause<'bump>, ValueError> {
+	pub(crate) fn parse_using_clause(&mut self) -> Result<AstUsingClause, ValueError> {
 		let using_token = self.consume_keyword(Keyword::Using)?;
 		let mut pairs = Vec::new();
 
@@ -130,15 +134,11 @@ impl<'bump> Parser<'bump> {
 			self.advance()?;
 			let second = self.parse_node(Precedence::None)?;
 			let close = self.consume_operator(Operator::CloseParen)?;
-			let start = open.fragment.offset();
-			let end = close.fragment.source_end();
-			let fragment = BumpFragment::Statement {
-				source: self.shared.expect("a parsed token carries the query source"),
-				text: &self.source[start..end],
-				offset: start,
-				source_end: end,
-				line: open.fragment.line(),
-				column: open.fragment.column(),
+			let fragment = Fragment::Statement {
+				source: Arc::clone(self.tokens.source()),
+				range: open.span.outer_start..close.span.outer_end,
+				line: StatementLine(open.span.line),
+				column: StatementColumn(open.span.column),
 			};
 
 			let connector = if !self.is_eof() {
@@ -157,8 +157,8 @@ impl<'bump> Parser<'bump> {
 
 			let has_more = connector.is_some();
 			pairs.push(AstJoinExpressionPair {
-				first: BumpBox::new_in(first, self.bump()),
-				second: BumpBox::new_in(second, self.bump()),
+				first: Box::new(first),
+				second: Box::new(second),
 				connector,
 				fragment,
 			});
@@ -169,7 +169,7 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstUsingClause {
-			token: using_token,
+			token: self.tokens.fragment(&using_token),
 			pairs,
 		})
 	}

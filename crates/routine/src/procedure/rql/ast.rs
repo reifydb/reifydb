@@ -3,27 +3,25 @@
 
 use std::sync::{Arc, LazyLock};
 
-use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql_syntax::{
+use reifydb_rql_syntax::ast::{
 	ast::{
-		ast::{
-			Ast,
-			alter::AstAlter,
-			create::AstCreate,
-			query::{AstFrom, AstJoin},
-		},
-		identifier::UnqualifiedIdentifier,
-		parse_str,
+		Ast,
+		alter::AstAlter,
+		create::AstCreate,
+		query::{AstFrom, AstJoin},
 	},
-	bump::BumpFragment,
-	token::token::{Token, TokenKind},
+	identifier::UnqualifiedIdentifier,
+	parse,
 };
-use reifydb_value::value::{
-	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::procedure::{named_columns, overlay_row, rql::extract_query};
@@ -65,8 +63,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlAst {
 		let query = extract_query(ctx.params, "rql::ast")?;
 
 		let source: Arc<str> = Arc::from(query.as_str());
-		let bump = Bump::new();
-		let statements = parse_str(&bump, &source)?;
+		let statements = parse(&source)?;
 
 		let mut walker = AstWalker::default();
 		for statement in &statements {
@@ -132,9 +129,9 @@ impl AstWalker {
 		}
 	}
 
-	fn walk(&mut self, ast: &Ast<'_>, depth: i32) {
+	fn walk(&mut self, ast: &Ast, depth: i32) {
 		let token = ast.token();
-		let fragment = &token.fragment;
+		let fragment = &token;
 		let kind = ast_kind(ast);
 		let description = ast_description(ast, kind);
 		let detail = format!(
@@ -146,8 +143,8 @@ impl AstWalker {
 		);
 		self.emit(depth, kind, detail);
 
-		let mut owned_children: Vec<Ast<'_>> = vec![];
-		let mut ref_children: Vec<&Ast<'_>> = vec![];
+		let mut owned_children: Vec<Ast> = vec![];
+		let mut ref_children: Vec<&Ast> = vec![];
 
 		match ast {
 			Ast::Tuple(t) => {
@@ -158,10 +155,7 @@ impl AstWalker {
 			Ast::Prefix(p) => ref_children.push(&p.node),
 			Ast::Cast(c) => {
 				ref_children.push(&c.expression);
-				let type_token = Token {
-					kind: TokenKind::Identifier,
-					fragment: *c.ty.name_fragment(),
-				};
+				let type_token = c.ty.name_fragment().clone();
 				owned_children.push(Ast::Identifier(UnqualifiedIdentifier::new(type_token)));
 			}
 			Ast::Filter(f) => ref_children.push(&f.node),
@@ -172,17 +166,11 @@ impl AstWalker {
 					index_name,
 					..
 				} => {
-					let source_token = Token {
-						kind: TokenKind::Identifier,
-						fragment: source.name,
-					};
+					let source_token = source.name.clone();
 					owned_children.push(Ast::Identifier(UnqualifiedIdentifier::new(source_token)));
 
 					if let Some(index) = index_name {
-						let index_token = Token {
-							kind: TokenKind::Identifier,
-							fragment: *index,
-						};
+						let index_token = index.clone();
 						owned_children
 							.push(Ast::Identifier(UnqualifiedIdentifier::new(index_token)));
 					}
@@ -204,22 +192,14 @@ impl AstWalker {
 					variable,
 					..
 				} => {
-					let variable_token = Token {
-						kind: TokenKind::Variable,
-						fragment: variable.token.fragment,
-					};
+					let variable_token = variable.token.clone();
 					owned_children
 						.push(Ast::Identifier(UnqualifiedIdentifier::new(variable_token)));
 				}
 				AstFrom::Environment {
 					..
 				} => {
-					let env_token = Token {
-						kind: TokenKind::Variable,
-						fragment: BumpFragment::Internal {
-							text: "env",
-						},
-					};
+					let env_token = Fragment::internal("env");
 					owned_children.push(Ast::Identifier(UnqualifiedIdentifier::new(env_token)));
 				}
 			},
@@ -281,7 +261,7 @@ impl AstWalker {
 			Ast::Sort(_o) => {}
 			Ast::Inline(r) => {
 				for field in &r.keyed_values {
-					owned_children.push(Ast::Identifier(field.key));
+					owned_children.push(Ast::Identifier(field.key.clone()));
 					ref_children.push(&field.value);
 				}
 			}
@@ -338,7 +318,7 @@ impl AstWalker {
 	}
 }
 
-fn ast_kind(ast: &Ast<'_>) -> &'static str {
+fn ast_kind(ast: &Ast) -> &'static str {
 	match ast {
 		Ast::Aggregate(_) => "Aggregate",
 		Ast::Between(_) => "Between",
@@ -409,7 +389,7 @@ fn ast_kind(ast: &Ast<'_>) -> &'static str {
 	}
 }
 
-fn ast_description(ast: &Ast<'_>, kind: &str) -> String {
+fn ast_description(ast: &Ast, kind: &str) -> String {
 	match ast {
 		Ast::Inline(r) => {
 			let field_names: Vec<&str> = r.keyed_values.iter().map(|f| f.key.text()).collect();

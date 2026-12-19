@@ -2,13 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
-use reifydb_rql_syntax::{
-	ast::ast::{
-		Ast,
-		dml::{AstAppend, AstAppendSource},
-		query::AstList,
-	},
-	bump::BumpBox,
+use reifydb_rql_syntax::ast::ast::{
+	Ast,
+	dml::{AstAppend, AstAppendSource},
+	query::AstList,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -26,18 +23,18 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_append<'bump>(
+	pub(crate) fn compile_append(
 		&self,
-		ast: AstAppend<'bump>,
+		ast: AstAppend,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstAppend::IntoVariable {
 				target,
 				source,
 				..
 			} => {
-				let target = target.token.fragment;
+				let target = target.token;
 
 				let source = match source {
 					AstAppendSource::Statement(statement) => {
@@ -59,7 +56,7 @@ impl Compiler {
 				token,
 				with,
 			} => {
-				let fragment = token.fragment.to_owned();
+				let fragment = token.to_owned();
 				let with = self.compile(with.statement, tx)?;
 				Ok(LogicalPlan::Append(AppendNode::Query {
 					fragment,
@@ -70,7 +67,7 @@ impl Compiler {
 	}
 }
 
-fn compile_inline_list(list: AstList<'_>) -> Result<InlineDataNode, ValueError> {
+fn compile_inline_list(list: AstList) -> Result<InlineDataNode, ValueError> {
 	let mut rows = Vec::new();
 
 	for row in list.nodes {
@@ -78,10 +75,10 @@ fn compile_inline_list(list: AstList<'_>) -> Result<InlineDataNode, ValueError> 
 			Ast::Inline(row) => {
 				let mut alias_fields = Vec::new();
 				for field in row.keyed_values {
-					let key_fragment = field.key.token.fragment.to_owned();
+					let key_fragment = field.key.token.to_owned();
 					reject_reserved_column_name(&key_fragment)?;
 					let alias = IdentExpression(key_fragment.clone());
-					let expr = ExpressionCompiler::compile(BumpBox::into_inner(field.value))?;
+					let expr = ExpressionCompiler::compile(*field.value)?;
 
 					let alias_expr = AliasExpression {
 						alias,

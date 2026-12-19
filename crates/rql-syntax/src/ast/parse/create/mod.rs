@@ -33,7 +33,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		token::{Token, TokenKind},
+		token::{Token, TokenKind, Tokens},
 	},
 };
 
@@ -51,144 +51,145 @@ const EVICTION_REASONS: &str = "'ttl'";
 const EVICTION_VALUES: &str = "'visible' or 'silent'";
 const SERIES_WITH_KEYS: &str = "'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'";
 
-fn unexpected_option(token: &Token<'_>, expected: &str) -> ValueError {
+fn unexpected_option(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>, expected: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: expected.to_string(),
 		},
-		message: format!("expected {}, found `{}`", expected, token.fragment.text()),
-		fragment: token.fragment.to_owned(),
+		message: format!("expected {}, found `{}`", expected, tokens.text(token)),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn unexpected_queue_option(token: &Token<'_>, expected: &str) -> ValueError {
+fn unexpected_queue_option(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>, expected: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: expected.to_string(),
 		},
-		message: format!("expected {}, found `{}`", expected, token.fragment.text()),
-		fragment: token.fragment.to_owned(),
+		message: format!("expected {}, found `{}`", expected, tokens.text(token)),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn unsupported_queue_view_option(token: &Token<'_>, reason: &str) -> ValueError {
+fn unsupported_queue_view_option(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>, reason: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: QUEUE_VIEW_OPTION_KEYS.to_string(),
 		},
-		message: format!("a queue view does not support `{}`: {}", token.fragment.text(), reason),
-		fragment: token.fragment.to_owned(),
+		message: format!("a queue view does not support `{}`: {}", tokens.text(token), reason),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn missing_queue_view_dispatch(token: &Token<'_>) -> ValueError {
+fn missing_queue_view_dispatch(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "'fifo'".to_string(),
 		},
 		message: "CREATE DEFERRED QUEUE VIEW requires a dispatch block, for example WITH { fifo: {} }"
 			.to_string(),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn transactional_queue_view(token: &Token<'_>) -> ValueError {
+fn transactional_queue_view(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "'create deferred queue view'".to_string(),
 		},
 		message: "a queue view is deferred only".to_string(),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn missing_queue_dispatch(token: &Token<'_>) -> ValueError {
+fn missing_queue_dispatch(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "'fifo'".to_string(),
 		},
 		message: "CREATE QUEUE requires a dispatch block, for example WITH { fifo: {} }".to_string(),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn duplicate_queue_dispatch(token: &Token<'_>) -> ValueError {
+fn duplicate_queue_dispatch(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "exactly one dispatch block".to_string(),
 		},
 		message: format!(
 			"a queue declares exactly one dispatch block, found a second `{}`",
-			token.fragment.text()
+			tokens.text(token)
 		),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn duplicate_eviction(token: &Token<'_>) -> ValueError {
+fn duplicate_eviction(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "a unique `eviction` key".to_string(),
 		},
-		message: format!("`eviction` must be unique, found a second `{}`", token.fragment.text()),
-		fragment: token.fragment.to_owned(),
+		message: format!("`eviction` must be unique, found a second `{}`", tokens.text(token)),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn duplicate_run_as(token: &Token<'_>) -> ValueError {
+fn duplicate_run_as(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "a unique `run_as` key".to_string(),
 		},
-		message: format!("`run_as` must be unique, found a second `{}`", token.fragment.text()),
-		fragment: token.fragment.to_owned(),
+		message: format!("`run_as` must be unique, found a second `{}`", tokens.text(token)),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn duplicate_eviction_reason(token: &Token<'_>) -> ValueError {
+fn duplicate_eviction_reason(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "a unique eviction reason".to_string(),
 		},
 		message: format!(
 			"eviction reason `{}` must be unique, found a second `{}`",
-			token.fragment.text(),
-			token.fragment.text()
+			tokens.text(token),
+			tokens.text(token)
 		),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-fn ttl_eviction_without_row_ttl(token: &Token<'_>) -> ValueError {
+fn ttl_eviction_without_row_ttl(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "a `row: { ttl: .. }` declaration".to_string(),
 		},
 		message: "eviction reason `ttl` requires `row: { ttl: .. }`".to_string(),
-		fragment: token.fragment.to_owned(),
+		fragment: tokens.fragment(token),
 	})
 }
 
-pub(crate) struct ParsedEviction<'bump> {
-	ttl: Option<(Token<'bump>, AstEvictionVisibility)>,
+pub(crate) struct ParsedEviction {
+	ttl: Option<(Token<TokenKind>, AstEvictionVisibility)>,
 }
 
-fn apply_ttl_eviction<'bump>(
-	settings: &mut Option<AstRowSettings<'bump>>,
-	eviction: Option<ParsedEviction<'bump>>,
+fn apply_ttl_eviction(
+	tokens: &Tokens<TokenKind>,
+	settings: &mut Option<AstRowSettings>,
+	eviction: Option<ParsedEviction>,
 ) -> Result<(), ValueError> {
 	let Some((token, ttl)) = eviction.and_then(|eviction| eviction.ttl) else {
 		return Ok(());
 	};
 	match settings {
 		Some(settings) if settings.ttl.is_some() => settings.ttl_eviction = ttl,
-		_ => return Err(ttl_eviction_without_row_ttl(&token)),
+		_ => return Err(ttl_eviction_without_row_ttl(tokens, &token)),
 	}
 	Ok(())
 }
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_create(&mut self) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_create(&mut self) -> Result<AstCreate, ValueError> {
 		let token = self.consume_keyword(Keyword::Create)?;
 
 		let or_replace = if (self.consume_if(TokenKind::Operator(Operator::Or))?).is_some() {
@@ -199,7 +200,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		if or_replace {
-			let fragment = self.current()?.fragment.to_owned();
+			let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "FLOW after CREATE OR REPLACE".to_string(),
@@ -276,7 +277,7 @@ impl<'bump> Parser<'bump> {
 				return self.parse_transactional_view_with_storage(token, ViewStorageKindHint::Series);
 			}
 			if let Some(queue) = self.consume_if(TokenKind::Keyword(Keyword::Queue))? {
-				return Err(transactional_queue_view(&queue));
+				return Err(transactional_queue_view(&self.tokens, &queue));
 			}
 			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_transactional_view(token);

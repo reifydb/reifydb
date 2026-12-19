@@ -94,11 +94,11 @@ pub(crate) struct Compiler {
 }
 
 #[instrument(name = "rql::compile::logical", level = "debug", skip(catalog, tx, ast))]
-pub fn compile_logical<'a>(
+pub fn compile_logical(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-	ast: AstStatement<'a>,
-) -> Result<Vec<LogicalPlan<'a>>, ValueError> {
+	ast: AstStatement,
+) -> Result<Vec<LogicalPlan>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
 		remote_target: Cell::new(None),
@@ -107,94 +107,94 @@ pub fn compile_logical<'a>(
 }
 
 #[derive(Debug)]
-pub enum LogicalPlan<'bump> {
-	CreateDeferredView(CreateDeferredViewNode<'bump>),
-	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode<'bump>),
-	CreateDurableSubscription(CreateDurableSubscriptionNode<'bump>),
-	CreateTransactionalView(CreateTransactionalViewNode<'bump>),
+pub enum LogicalPlan {
+	CreateDeferredView(CreateDeferredViewNode),
+	CreateDeferredWindowedViewGroup(CreateDeferredWindowedViewGroupNode),
+	CreateDurableSubscription(CreateDurableSubscriptionNode),
+	CreateTransactionalView(CreateTransactionalViewNode),
 	CreateNamespace(CreateNamespaceNode),
 	CreateRemoteNamespace(CreateRemoteNamespaceNode),
-	CreateSequence(CreateSequenceNode<'bump>),
-	CreateTable(CreateTableNode<'bump>),
-	CreateQueue(CreateQueueNode<'bump>),
-	CreateRingBuffer(CreateRingBufferNode<'bump>),
-	CreateDictionary(CreateDictionaryNode<'bump>),
-	CreateSumType(CreateSumTypeNode<'bump>),
-	CreateIndex(CreateIndexNode<'bump>),
-	CreatePrimaryKey(CreatePrimaryKeyNode<'bump>),
-	CreateColumnProperty(CreateColumnPropertyNode<'bump>),
-	CreateProcedure(CreateProcedureNode<'bump>),
-	CreateTest(CreateTestNode<'bump>),
-	RunTests(RunTestsNode<'bump>),
-	CreateSeries(CreateSeriesNode<'bump>),
-	CreateEvent(CreateEventNode<'bump>),
-	CreateSource(CreateSourceNode<'bump>),
-	CreateSink(CreateSinkNode<'bump>),
-	CreateBinding(CreateBindingNode<'bump>),
-	CreateRelationship(Box<CreateRelationshipNode<'bump>>),
+	CreateSequence(CreateSequenceNode),
+	CreateTable(CreateTableNode),
+	CreateQueue(CreateQueueNode),
+	CreateRingBuffer(CreateRingBufferNode),
+	CreateDictionary(CreateDictionaryNode),
+	CreateSumType(CreateSumTypeNode),
+	CreateIndex(CreateIndexNode),
+	CreatePrimaryKey(CreatePrimaryKeyNode),
+	CreateColumnProperty(CreateColumnPropertyNode),
+	CreateProcedure(CreateProcedureNode),
+	CreateTest(CreateTestNode),
+	RunTests(RunTestsNode),
+	CreateSeries(CreateSeriesNode),
+	CreateEvent(CreateEventNode),
+	CreateSource(CreateSourceNode),
+	CreateSink(CreateSinkNode),
+	CreateBinding(CreateBindingNode),
+	CreateRelationship(Box<CreateRelationshipNode>),
 
 	CreateMigration(CreateMigrationNode),
 	Migrate(MigrateNode),
 	RollbackMigration(RollbackMigrationNode),
-	Dispatch(DispatchNode<'bump>),
+	Dispatch(DispatchNode),
 
 	DropNamespace(DropNamespaceNode),
-	DropTable(DropTableNode<'bump>),
-	DropView(DropViewNode<'bump>),
-	DropQueue(DropQueueNode<'bump>),
-	DropRingBuffer(DropRingBufferNode<'bump>),
-	DropDictionary(DropDictionaryNode<'bump>),
-	DropSumType(DropSumTypeNode<'bump>),
-	DropSeries(DropSeriesNode<'bump>),
-	DropSource(DropSourceNode<'bump>),
-	DropSink(DropSinkNode<'bump>),
-	DropWindowedViewGroup(DropWindowedViewGroupNode<'bump>),
-	DropDurableSubscription(DropDurableSubscriptionNode<'bump>),
-	DropProcedure(DropProcedureNode<'bump>),
-	DropHandler(DropHandlerNode<'bump>),
-	DropTest(DropTestNode<'bump>),
-	DropBinding(DropBindingNode<'bump>),
-	DropRelationship(DropRelationshipNode<'bump>),
+	DropTable(DropTableNode),
+	DropView(DropViewNode),
+	DropQueue(DropQueueNode),
+	DropRingBuffer(DropRingBufferNode),
+	DropDictionary(DropDictionaryNode),
+	DropSumType(DropSumTypeNode),
+	DropSeries(DropSeriesNode),
+	DropSource(DropSourceNode),
+	DropSink(DropSinkNode),
+	DropWindowedViewGroup(DropWindowedViewGroupNode),
+	DropDurableSubscription(DropDurableSubscriptionNode),
+	DropProcedure(DropProcedureNode),
+	DropHandler(DropHandlerNode),
+	DropTest(DropTestNode),
+	DropBinding(DropBindingNode),
+	DropRelationship(DropRelationshipNode),
 
-	AlterSequence(AlterSequenceNode<'bump>),
-	AlterTable(AlterTableNode<'bump>),
+	AlterSequence(AlterSequenceNode),
+	AlterTable(AlterTableNode),
 	AlterRemoteNamespace(AlterRemoteNamespaceNode),
-	AlterIdentity(AlterIdentityNode<'bump>),
+	AlterIdentity(AlterIdentityNode),
 
-	DeleteTable(DeleteTableNode<'bump>),
-	DeleteRingBuffer(DeleteRingBufferNode<'bump>),
-	InsertTable(InsertTableNode<'bump>),
-	InsertRingBuffer(InsertRingBufferNode<'bump>),
-	InsertQueue(InsertQueueNode<'bump>),
-	InsertDictionary(InsertDictionaryNode<'bump>),
-	InsertSeries(InsertSeriesNode<'bump>),
-	DeleteSeries(DeleteSeriesNode<'bump>),
-	Update(UpdateTableNode<'bump>),
-	UpdateRingBuffer(UpdateRingBufferNode<'bump>),
-	UpdateSeries(UpdateSeriesNode<'bump>),
+	DeleteTable(DeleteTableNode),
+	DeleteRingBuffer(DeleteRingBufferNode),
+	InsertTable(InsertTableNode),
+	InsertRingBuffer(InsertRingBufferNode),
+	InsertQueue(InsertQueueNode),
+	InsertDictionary(InsertDictionaryNode),
+	InsertSeries(InsertSeriesNode),
+	DeleteSeries(DeleteSeriesNode),
+	Update(UpdateTableNode),
+	UpdateRingBuffer(UpdateRingBufferNode),
+	UpdateSeries(UpdateSeriesNode),
 
-	Declare(DeclareNode<'bump>),
-	Assign(AssignNode<'bump>),
-	Append(AppendNode<'bump>),
+	Declare(DeclareNode),
+	Assign(AssignNode),
+	Append(AppendNode),
 
-	Conditional(ConditionalNode<'bump>),
-	Loop(LoopNode<'bump>),
-	While(WhileNode<'bump>),
-	For(ForNode<'bump>),
+	Conditional(ConditionalNode),
+	Loop(LoopNode),
+	While(WhileNode),
+	For(ForNode),
 	Break,
 	Continue,
 
 	Aggregate(AggregateNode),
-	Distinct(DistinctNode<'bump>),
+	Distinct(DistinctNode),
 	Changes(ChangesNode),
 	Assert(AssertNode),
 	AssertBlock(AssertBlockNode),
 	Filter(FilterNode),
 	Gate(GateNode),
-	JoinInner(JoinInnerNode<'bump>),
-	JoinLeft(JoinLeftNode<'bump>),
-	JoinNatural(JoinNaturalNode<'bump>),
-	Lookup(LookupNode<'bump>),
+	JoinInner(JoinInnerNode),
+	JoinLeft(JoinLeftNode),
+	JoinNatural(JoinNaturalNode),
+	Lookup(LookupNode),
 	Take(TakeNode),
 	Order(OrderNode),
 	Map(MapNode),
@@ -204,7 +204,7 @@ pub enum LogicalPlan<'bump> {
 	InlineData(InlineDataNode),
 	SourceScan(ObjectScanNode),
 	ReturningScan(ReturningScanNode),
-	Returning(ReturningNode<'bump>),
+	Returning(ReturningNode),
 	RemoteScan(RemoteScanNode),
 	Window(WindowNode),
 	Generator(GeneratorNode),
@@ -212,25 +212,25 @@ pub enum LogicalPlan<'bump> {
 	Environment(EnvironmentNode),
 	Scalar(ScalarNode),
 
-	Pipeline(PipelineNode<'bump>),
+	Pipeline(PipelineNode),
 
-	DefineFunction(function::DefineFunctionNode<'bump>),
-	Return(function::ReturnNode<'bump>),
+	DefineFunction(function::DefineFunctionNode),
+	Return(function::ReturnNode),
 	CallFunction(function::CallFunctionNode),
 
-	DefineClosure(DefineClosureNode<'bump>),
+	DefineClosure(DefineClosureNode),
 
-	CreateIdentity(CreateIdentityNode<'bump>),
-	CreateIdentityAttribute(CreateIdentityAttributeNode<'bump>),
+	CreateIdentity(CreateIdentityNode),
+	CreateIdentityAttribute(CreateIdentityAttributeNode),
 	CreateRole(CreateRoleNode),
 	Grant(GrantNode),
 	Revoke(RevokeNode),
 	DropIdentity(DropIdentityNode),
 	DropIdentityAttribute(DropIdentityAttributeNode),
 	DropRole(DropRoleNode),
-	CreateAuthentication(CreateAuthenticationNode<'bump>),
+	CreateAuthentication(CreateAuthenticationNode),
 	DropAuthentication(DropAuthenticationNode),
-	CreatePolicy(CreatePolicyNode<'bump>),
+	CreatePolicy(CreatePolicyNode),
 	AlterPolicy(AlterPolicyNode),
 	DropPolicy(DropPolicyNode),
 	CreateAuthenticationMethod(CreateAuthenticationMethodNode),
@@ -239,40 +239,40 @@ pub enum LogicalPlan<'bump> {
 }
 
 #[derive(Debug)]
-pub struct PipelineNode<'bump> {
-	pub steps: Vec<LogicalPlan<'bump>>,
+pub struct PipelineNode {
+	pub steps: Vec<LogicalPlan>,
 }
 
 #[derive(Debug)]
-pub enum LetValue<'bump> {
+pub enum LetValue {
 	Expression(Expression),
-	Statement(Vec<LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan>),
 	EmptyFrame,
 }
 
 #[derive(Debug)]
-pub enum AssignValue<'bump> {
+pub enum AssignValue {
 	Expression(Expression),
-	Statement(Vec<LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan>),
 }
 
 #[derive(Debug)]
-pub struct ElseIfBranch<'bump> {
+pub struct ElseIfBranch {
 	pub condition: Expression,
-	pub then_branch: Vec<Vec<LogicalPlan<'bump>>>,
+	pub then_branch: Vec<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub struct AlterSequenceNode<'bump> {
-	pub sequence: MaybeQualifiedSequenceIdentifier<'bump>,
-	pub column: MaybeQualifiedColumnIdentifier<'bump>,
+pub struct AlterSequenceNode {
+	pub sequence: MaybeQualifiedSequenceIdentifier,
+	pub column: MaybeQualifiedColumnIdentifier,
 	pub value: Expression,
 }
 
 #[derive(Debug)]
-pub struct CreateIndexNode<'bump> {
+pub struct CreateIndexNode {
 	pub index_type: IndexType,
-	pub index: MaybeQualifiedIndexIdentifier<'bump>,
+	pub index: MaybeQualifiedIndexIdentifier,
 	pub columns: Vec<IndexColumn>,
 	pub filter: Vec<Expression>,
 	pub map: Option<Expression>,
@@ -293,8 +293,8 @@ pub struct ChangesNode {
 }
 
 #[derive(Debug)]
-pub struct DistinctNode<'bump> {
-	pub columns: Vec<MaybeQualifiedColumnIdentifier<'bump>>,
+pub struct DistinctNode {
+	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
 	pub with: DistinctWith,
 	pub rql: String,
 }
@@ -326,8 +326,8 @@ pub struct GateNode {
 }
 
 #[derive(Debug)]
-pub struct JoinInnerNode<'bump> {
-	pub subquery: Vec<LogicalPlan<'bump>>,
+pub struct JoinInnerNode {
+	pub subquery: Vec<LogicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
@@ -335,8 +335,8 @@ pub struct JoinInnerNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct JoinLeftNode<'bump> {
-	pub subquery: Vec<LogicalPlan<'bump>>,
+pub struct JoinLeftNode {
+	pub subquery: Vec<LogicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
@@ -344,8 +344,8 @@ pub struct JoinLeftNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct JoinNaturalNode<'bump> {
-	pub subquery: Vec<LogicalPlan<'bump>>,
+pub struct JoinNaturalNode {
+	pub subquery: Vec<LogicalPlan>,
 	pub join_type: JoinType,
 	pub fragment: Fragment,
 	pub alias: Option<Fragment>,
@@ -354,9 +354,9 @@ pub struct JoinNaturalNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct LookupNode<'bump> {
+pub struct LookupNode {
 	pub join_type: JoinType,
-	pub subquery: Vec<LogicalPlan<'bump>>,
+	pub subquery: Vec<LogicalPlan>,
 	pub on: Vec<Expression>,
 	pub alias: Fragment,
 	pub with: LookupWith,
@@ -448,38 +448,38 @@ pub enum ScalarNode {
 pub struct EnvironmentNode {}
 
 #[derive(Debug)]
-pub enum AppendNode<'bump> {
+pub enum AppendNode {
 	IntoVariable {
 		target: Fragment,
-		source: AppendSourcePlan<'bump>,
+		source: AppendSourcePlan,
 	},
 	Query {
 		fragment: Fragment,
-		with: Vec<LogicalPlan<'bump>>,
+		with: Vec<LogicalPlan>,
 	},
 }
 
 #[derive(Debug)]
-pub enum AppendSourcePlan<'bump> {
-	Statement(Vec<LogicalPlan<'bump>>),
+pub enum AppendSourcePlan {
+	Statement(Vec<LogicalPlan>),
 	Inline(InlineDataNode),
 }
 
 #[derive(Debug)]
-pub struct CreatePrimaryKeyNode<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct CreatePrimaryKeyNode {
+	pub table: MaybeQualifiedTableIdentifier,
 	pub columns: Vec<PrimaryKeyColumn>,
 }
 
 #[derive(Debug)]
-pub struct CreateColumnPropertyNode<'bump> {
-	pub column: MaybeQualifiedColumnIdentifier<'bump>,
+pub struct CreateColumnPropertyNode {
+	pub column: MaybeQualifiedColumnIdentifier,
 	pub properties: Vec<ColumnPropertyKind>,
 }
 
 #[derive(Debug)]
-pub struct DispatchNode<'bump> {
-	pub on_event: MaybeQualifiedSumTypeIdentifier<'bump>,
+pub struct DispatchNode {
+	pub on_event: MaybeQualifiedSumTypeIdentifier,
 	pub variant: Fragment,
 	pub fields: Vec<(Fragment, Expression)>,
 }

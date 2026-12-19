@@ -16,23 +16,23 @@ pub struct FunctionParameter {
 }
 
 #[derive(Debug)]
-pub struct DefineFunctionNode<'bump> {
+pub struct DefineFunctionNode {
 	pub name: Fragment,
 
 	pub parameters: Vec<FunctionParameter>,
 
 	pub return_type: Option<TypeConstraint>,
 
-	pub body: Vec<Vec<LogicalPlan<'bump>>>,
+	pub body: Vec<Vec<LogicalPlan>>,
 }
 
 #[derive(Debug)]
-pub enum ReturnValue<'bump> {
+pub enum ReturnValue {
 	Expression(Expression),
-	Statement(Vec<LogicalPlan<'bump>>),
+	Statement(Vec<LogicalPlan>),
 }
 
-impl<'bump> Display for ReturnValue<'bump> {
+impl Display for ReturnValue {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
 			ReturnValue::Expression(expr) => write!(f, "{}", expr),
@@ -42,8 +42,8 @@ impl<'bump> Display for ReturnValue<'bump> {
 }
 
 #[derive(Debug)]
-pub struct ReturnNode<'bump> {
-	pub value: Option<ReturnValue<'bump>>,
+pub struct ReturnNode {
+	pub value: Option<ReturnValue>,
 }
 
 #[derive(Debug)]

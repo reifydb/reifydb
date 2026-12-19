@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -32,8 +32,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_deferred_view(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_deferred_view(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -80,14 +80,14 @@ impl<'bump> Parser<'bump> {
 				nodes: query_nodes,
 				has_pipes,
 				is_output: false,
-				rql: "",
+				rql: Fragment::None,
 			})
 		} else {
 			None
 		};
 
 		Ok(AstCreate::DeferredView(AstCreateDeferredView {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			columns,
 			as_clause,
@@ -104,7 +104,7 @@ impl<'bump> Parser<'bump> {
 			return Ok(false);
 		}
 		let current = self.current()?;
-		if current.kind == TokenKind::Identifier && current.fragment.text().eq_ignore_ascii_case(word) {
+		if current.kind == TokenKind::Identifier && self.tokens.text(&current).eq_ignore_ascii_case(word) {
 			self.advance()?;
 			return Ok(true);
 		}
@@ -115,14 +115,14 @@ impl<'bump> Parser<'bump> {
 		if self.consume_word(word)? {
 			return Ok(());
 		}
-		Err(unexpected_option(&self.current()?, &format!("'{}'", word)))
+		Err(unexpected_option(&self.tokens, &self.current()?, &format!("'{}'", word)))
 	}
 
 	pub(crate) fn parse_deferred_view_with_storage(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		hint: ViewStorageKindHint,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -135,7 +135,7 @@ impl<'bump> Parser<'bump> {
 		let as_clause = self.parse_view_as_clause()?;
 
 		Ok(AstCreate::DeferredView(AstCreateDeferredView {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			columns,
 			as_clause,
@@ -145,10 +145,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_deferred_queue_view(
-		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_deferred_queue_view(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -164,13 +161,13 @@ impl<'bump> Parser<'bump> {
 		} = self.parse_queue_options()?;
 
 		let Some(dispatch) = dispatch else {
-			return Err(missing_queue_view_dispatch(&token));
+			return Err(missing_queue_view_dispatch(&self.tokens, &token));
 		};
 
 		let as_clause = self.parse_view_as_clause()?;
 
 		Ok(AstCreate::DeferredView(AstCreateDeferredView {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			columns,
 			as_clause,
@@ -186,7 +183,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_queue_options(&mut self) -> Result<AstQueueOptions<'bump>, ValueError> {
+	pub(crate) fn parse_queue_options(&mut self) -> Result<AstQueueOptions, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
@@ -203,11 +200,11 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_queue_option_key(QUEUE_VIEW_OPTION_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"partition" => partition_by = self.parse_partition_config()?,
 				"fifo" => {
 					if dispatch.is_some() {
-						return Err(duplicate_queue_dispatch(&key));
+						return Err(duplicate_queue_dispatch(&self.tokens, &key));
 					}
 					dispatch = Some(AstQueueDispatch::Fifo(self.parse_queue_fifo(key)?));
 				}
@@ -215,23 +212,26 @@ impl<'bump> Parser<'bump> {
 				"retry" => retry = Some(self.parse_queue_retry()?),
 				"deduplicate" => {
 					return Err(unsupported_queue_view_option(
+						&self.tokens,
 						&key,
 						"every upstream change must become a new item",
 					));
 				}
 				"time" => {
 					return Err(unsupported_queue_view_option(
+						&self.tokens,
 						&key,
 						"a queue view item takes its time from the source row",
 					));
 				}
 				"row" | "eviction" => {
 					return Err(unsupported_queue_view_option(
+						&self.tokens,
 						&key,
 						"queue items leave by ack and retention, not by row ttl or eviction",
 					));
 				}
-				_ => return Err(unexpected_queue_option(&key, QUEUE_VIEW_OPTION_KEYS)),
+				_ => return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_VIEW_OPTION_KEYS)),
 			}
 
 			self.skip_new_line()?;
@@ -248,7 +248,7 @@ impl<'bump> Parser<'bump> {
 		})
 	}
 
-	pub(crate) fn parse_transactional_view(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_transactional_view(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -294,14 +294,14 @@ impl<'bump> Parser<'bump> {
 				nodes: query_nodes,
 				has_pipes,
 				is_output: false,
-				rql: "",
+				rql: Fragment::None,
 			})
 		} else {
 			None
 		};
 
 		Ok(AstCreate::TransactionalView(AstCreateTransactionalView {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			columns,
 			as_clause,
@@ -314,9 +314,9 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_transactional_view_with_storage(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		hint: ViewStorageKindHint,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -329,7 +329,7 @@ impl<'bump> Parser<'bump> {
 		let as_clause = self.parse_view_as_clause()?;
 
 		Ok(AstCreate::TransactionalView(AstCreateTransactionalView {
-			token,
+			token: self.tokens.fragment(&token),
 			view,
 			columns,
 			as_clause,

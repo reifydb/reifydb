@@ -6,7 +6,7 @@ use super::{
 	token::{Token, TokenKind},
 };
 
-pub fn scan_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_identifier(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -19,11 +19,11 @@ pub fn scan_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 
 	Some(Token {
 		kind: TokenKind::Identifier,
-		fragment: cursor.make_fragment(start_pos, start_line, start_column),
+		span: cursor.make_span(start_pos, start_line, start_column),
 	})
 }
 
-pub fn scan_quoted_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_quoted_identifier(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	if cursor.peek()? != '`' {
 		return None;
 	}
@@ -40,7 +40,7 @@ pub fn scan_quoted_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> 
 			let ident_end = cursor.pos();
 			cursor.consume();
 
-			let fragment = cursor.make_utf8_fragment(
+			let span = cursor.make_quoted_span(
 				ident_start,
 				ident_end,
 				start_line,
@@ -50,7 +50,7 @@ pub fn scan_quoted_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> 
 
 			return Some(Token {
 				kind: TokenKind::Identifier,
-				fragment,
+				span,
 			});
 		}
 		cursor.consume();
@@ -59,7 +59,7 @@ pub fn scan_quoted_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> 
 	None
 }
 
-pub fn scan_digit_starting_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_digit_starting_identifier(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -94,7 +94,7 @@ pub fn scan_digit_starting_identifier<'b>(cursor: &mut Cursor<'b>) -> Option<Tok
 
 	Some(Token {
 		kind: TokenKind::Identifier,
-		fragment: cursor.make_fragment(start_pos, start_line, start_column),
+		span: cursor.make_span(start_pos, start_line, start_column),
 	})
 }
 

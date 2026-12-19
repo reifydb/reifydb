@@ -13,20 +13,20 @@ use reifydb_rql_syntax::{
 
 use crate::fingerprint::walk::{FingerprintBuffer, fingerprint_ast, fingerprint_ast_slice, tag};
 
-pub(crate) fn write_statement(buf: &mut FingerprintBuffer, stmt: &AstStatement<'_>) {
+pub(crate) fn write_statement(buf: &mut FingerprintBuffer, stmt: &AstStatement) {
 	buf.write_u8(stmt.has_pipes as u8);
 	buf.write_u8(stmt.is_output as u8);
 	fingerprint_ast_slice(buf, &stmt.nodes);
 }
 
-pub(crate) fn write_block(buf: &mut FingerprintBuffer, block: &AstBlock<'_>) {
+pub(crate) fn write_block(buf: &mut FingerprintBuffer, block: &AstBlock) {
 	buf.write_u16(block.statements.len() as u16);
 	for stmt in &block.statements {
 		write_statement(buf, stmt);
 	}
 }
 
-pub(crate) fn write_infix_op(buf: &mut FingerprintBuffer, op: &InfixOperator<'_>) {
+pub(crate) fn write_infix_op(buf: &mut FingerprintBuffer, op: &InfixOperator) {
 	buf.write_u8(match op {
 		InfixOperator::Add(_) => tag::OP_ADD,
 		InfixOperator::Subtract(_) => tag::OP_SUBTRACT,
@@ -54,25 +54,25 @@ pub(crate) fn write_infix_op(buf: &mut FingerprintBuffer, op: &InfixOperator<'_>
 	});
 }
 
-pub(crate) fn write_unresolved_id(buf: &mut FingerprintBuffer, id: &UnresolvedObjectIdentifier<'_>) {
+pub(crate) fn write_unresolved_id(buf: &mut FingerprintBuffer, id: &UnresolvedObjectIdentifier) {
 	for ns in &id.namespace {
 		buf.write_str(ns.text());
 	}
 	buf.write_str(id.name.text());
 }
 
-pub(crate) fn write_column_id(buf: &mut FingerprintBuffer, col: &MaybeQualifiedColumnIdentifier<'_>) {
+pub(crate) fn write_column_id(buf: &mut FingerprintBuffer, col: &MaybeQualifiedColumnIdentifier) {
 	buf.write_str(col.name.text());
 }
 
-pub(crate) fn write_function_id(buf: &mut FingerprintBuffer, func: &MaybeQualifiedFunctionIdentifier<'_>) {
+pub(crate) fn write_function_id(buf: &mut FingerprintBuffer, func: &MaybeQualifiedFunctionIdentifier) {
 	for ns in &func.namespaces {
 		buf.write_str(ns.text());
 	}
 	buf.write_str(func.name.text());
 }
 
-pub(crate) fn write_using_clause(buf: &mut FingerprintBuffer, clause: &AstUsingClause<'_>) {
+pub(crate) fn write_using_clause(buf: &mut FingerprintBuffer, clause: &AstUsingClause) {
 	buf.write_u16(clause.pairs.len() as u16);
 	for pair in &clause.pairs {
 		fingerprint_ast(buf, &pair.first);
@@ -81,14 +81,14 @@ pub(crate) fn write_using_clause(buf: &mut FingerprintBuffer, clause: &AstUsingC
 	}
 }
 
-pub(crate) fn write_let_value(buf: &mut FingerprintBuffer, value: &LetValue<'_>) {
+pub(crate) fn write_let_value(buf: &mut FingerprintBuffer, value: &LetValue) {
 	match value {
 		LetValue::Expression(expr) => fingerprint_ast(buf, expr),
 		LetValue::Statement(stmt) => write_statement(buf, stmt),
 	}
 }
 
-pub(crate) fn write_match_arm(buf: &mut FingerprintBuffer, arm: &AstMatchArm<'_>) {
+pub(crate) fn write_match_arm(buf: &mut FingerprintBuffer, arm: &AstMatchArm) {
 	match arm {
 		AstMatchArm::Value {
 			pattern,
@@ -123,7 +123,7 @@ pub(crate) fn write_match_arm(buf: &mut FingerprintBuffer, arm: &AstMatchArm<'_>
 	}
 }
 
-pub(crate) fn write_optional_returning(buf: &mut FingerprintBuffer, returning: &Option<Vec<Ast<'_>>>) {
+pub(crate) fn write_optional_returning(buf: &mut FingerprintBuffer, returning: &Option<Vec<Ast>>) {
 	match returning {
 		Some(nodes) => {
 			buf.write_u8(1);
@@ -133,7 +133,7 @@ pub(crate) fn write_optional_returning(buf: &mut FingerprintBuffer, returning: &
 	}
 }
 
-pub(crate) fn write_column_defs(buf: &mut FingerprintBuffer, columns: &[AstColumnToCreate<'_>]) {
+pub(crate) fn write_column_defs(buf: &mut FingerprintBuffer, columns: &[AstColumnToCreate]) {
 	buf.write_u16(columns.len() as u16);
 	for col in columns {
 		buf.write_str(col.name.text());
@@ -141,7 +141,7 @@ pub(crate) fn write_column_defs(buf: &mut FingerprintBuffer, columns: &[AstColum
 	}
 }
 
-pub(crate) fn write_ast_type(buf: &mut FingerprintBuffer, ty: &AstType<'_>) {
+pub(crate) fn write_ast_type(buf: &mut FingerprintBuffer, ty: &AstType) {
 	match ty {
 		AstType::Named(frag) => {
 			buf.write_u8(0x01);
@@ -169,7 +169,7 @@ pub(crate) fn write_ast_type(buf: &mut FingerprintBuffer, ty: &AstType<'_>) {
 	}
 }
 
-pub(crate) fn write_variants(buf: &mut FingerprintBuffer, variants: &[AstVariant<'_>]) {
+pub(crate) fn write_variants(buf: &mut FingerprintBuffer, variants: &[AstVariant]) {
 	buf.write_u16(variants.len() as u16);
 	for v in variants {
 		buf.write_str(v.name.text());
@@ -177,13 +177,13 @@ pub(crate) fn write_variants(buf: &mut FingerprintBuffer, variants: &[AstVariant
 	}
 }
 
-pub(crate) fn write_operator_with(buf: &mut FingerprintBuffer, with: &Option<AstOperatorWith<'_>>) {
+pub(crate) fn write_operator_with(buf: &mut FingerprintBuffer, with: &Option<AstOperatorWith>) {
 	if let Some(with) = with {
 		write_operator_with_entries(buf, &with.entries);
 	}
 }
 
-pub(crate) fn write_operator_with_entries(buf: &mut FingerprintBuffer, entries: &[AstOperatorWithEntry<'_>]) {
+pub(crate) fn write_operator_with_entries(buf: &mut FingerprintBuffer, entries: &[AstOperatorWithEntry]) {
 	for entry in entries {
 		buf.write_str(entry.key.fragment().text());
 		match &entry.value {

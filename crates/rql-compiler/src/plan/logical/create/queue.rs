@@ -10,7 +10,7 @@ use reifydb_core::interface::catalog::queue::{
 };
 use reifydb_rql_syntax::{
 	ast::ast::create_object::{AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueRetry},
-	token::{keyword::FOREVER, token::Token},
+	token::keyword::FOREVER,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
@@ -30,11 +30,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_queue<'bump>(
+	pub(crate) fn compile_create_queue(
 		&self,
-		ast: AstCreateQueue<'bump>,
+		ast: AstCreateQueue,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut columns: Vec<QueueColumnToCreate> = vec![];
 
 		let queue_ns_segments: Vec<&str> = ast.queue.namespace.iter().map(|n| n.text()).collect();
@@ -103,7 +103,7 @@ impl Compiler {
 }
 
 pub(crate) fn compile_dispatch(
-	ast: &AstQueueDispatch<'_>,
+	ast: &AstQueueDispatch,
 	columns: &[QueueColumnToCreate],
 	namespace: &[&str],
 ) -> Result<QueueDispatch, ValueError> {
@@ -122,17 +122,17 @@ pub(crate) fn compile_dispatch(
 }
 
 fn compile_column_reference(
-	token: &Token<'_>,
+	token: &Fragment,
 	columns: &[QueueColumnToCreate],
 	namespace: &[&str],
 ) -> Result<String, ValueError> {
-	let column = token.fragment.text();
+	let column = token.text();
 	if !columns.iter().any(|c| c.name.text() == column) {
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Column,
 			namespace: namespace.join("::"),
 			name: column.to_string(),
-			fragment: token.fragment.to_owned(),
+			fragment: token.clone(),
 		}
 		.into());
 	}
@@ -140,7 +140,7 @@ fn compile_column_reference(
 }
 
 fn compile_deduplicate(
-	ast: Option<&AstQueueDeduplicate<'_>>,
+	ast: Option<&AstQueueDeduplicate>,
 	columns: &[QueueColumnToCreate],
 	namespace: &[&str],
 ) -> Result<Option<QueueDeduplicate>, ValueError> {
@@ -154,13 +154,13 @@ fn compile_deduplicate(
 
 	let mut by = Vec::with_capacity(ast.by.len());
 	for token in &ast.by {
-		let column = token.fragment.text();
+		let column = token.text();
 		if !columns.iter().any(|c| c.name.text() == column) {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Column,
 				namespace: namespace.join("::"),
 				name: column.to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: token.to_owned(),
 			}
 			.into());
 		}
@@ -182,7 +182,7 @@ fn compile_deduplicate(
 	}))
 }
 
-pub(crate) fn compile_done(ast: Option<&AstQueueDone<'_>>) -> Result<QueueDone, ValueError> {
+pub(crate) fn compile_done(ast: Option<&AstQueueDone>) -> Result<QueueDone, ValueError> {
 	let Some(ast) = ast else {
 		return Ok(QueueDone::default());
 	};
@@ -197,13 +197,13 @@ pub(crate) fn compile_done(ast: Option<&AstQueueDone<'_>>) -> Result<QueueDone, 
 	})
 }
 
-pub(crate) fn compile_retry(ast: Option<&AstQueueRetry<'_>>) -> Result<QueueRetry, ValueError> {
+pub(crate) fn compile_retry(ast: Option<&AstQueueRetry>) -> Result<QueueRetry, ValueError> {
 	let Some(ast) = ast else {
 		return Ok(QueueRetry::default());
 	};
 
 	let attempts = match &ast.attempts {
-		Some(token) => match token.fragment.text().parse::<u32>().ok().filter(|value| *value >= 1) {
+		Some(token) => match token.text().parse::<u32>().ok().filter(|value| *value >= 1) {
 			Some(value) => value,
 			None => return Err(invalid_option(token, "'attempts' of at least 1")),
 		},

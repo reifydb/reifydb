@@ -7,10 +7,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateSinkNode};
 
 impl Compiler {
-	pub(crate) fn compile_create_sink<'bump>(
-		&self,
-		ast: AstCreateSink<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_sink(&self, ast: AstCreateSink) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateSink(CreateSinkNode {
 			name: ast.name,
 			source: ast.source,

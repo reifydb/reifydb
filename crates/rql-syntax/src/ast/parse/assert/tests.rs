@@ -3,26 +3,23 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{ast::Ast, parse::parse},
-	token::{keyword::Keyword, token::TokenKind, tokenize},
+	token::tokenize,
 };
 
 #[test]
 fn test_assert_simple() {
-	let bump = Bump::new();
 	let source = "ASSERT { 1 + 1 == 2 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Assert(assert_node)) = result[0].nodes.first() else {
 		panic!("not assert")
 	};
-	assert_eq!(assert_node.token.kind, TokenKind::Keyword(Keyword::Assert));
+	assert_eq!(assert_node.token.text(), "ASSERT");
 	assert!(assert_node.node.is_some());
 	assert!(assert_node.body.is_none());
 	assert!(!assert_node.expect_error);
@@ -31,11 +28,10 @@ fn test_assert_simple() {
 
 #[test]
 fn test_assert_with_message() {
-	let bump = Bump::new();
 	let source = r#"ASSERT { x > 0 } "must be positive""#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Assert(assert_node)) = result[0].nodes.first() else {
@@ -47,11 +43,10 @@ fn test_assert_with_message() {
 
 #[test]
 fn test_assert_in_pipeline() {
-	let bump = Bump::new();
 	let source = "FROM users | ASSERT { count(*) > 0 } | MAP { name }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let statement = &result[0];
@@ -63,11 +58,10 @@ fn test_assert_in_pipeline() {
 
 #[test]
 fn test_assert_multi_statement() {
-	let bump = Bump::new();
 	let source = "ASSERT { LET $x = 5; $x > 3 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Assert(assert_node)) = result[0].nodes.first() else {
@@ -83,11 +77,10 @@ fn test_assert_multi_statement() {
 
 #[test]
 fn test_assert_error() {
-	let bump = Bump::new();
 	let source = "ASSERT ERROR { INSERT test::nonexistent [{ id: 1 }] }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Assert(assert_node)) = result[0].nodes.first() else {
@@ -100,11 +93,10 @@ fn test_assert_error() {
 
 #[test]
 fn test_assert_error_with_message() {
-	let bump = Bump::new();
 	let source = r#"ASSERT ERROR { INSERT test::nonexistent [{ id: 1 }] } "should fail""#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Assert(assert_node)) = result[0].nodes.first() else {

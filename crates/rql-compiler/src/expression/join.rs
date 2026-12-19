@@ -13,12 +13,9 @@ use reifydb_rql_expression::{
 	constant::AccessObjectExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_rql_syntax::{
-	ast::ast::{
-		Ast,
-		expression::{AstInfix, AstPrefixOperator, InfixOperator},
-	},
-	bump::BumpBox,
+use reifydb_rql_syntax::ast::ast::{
+	Ast,
+	expression::{AstInfix, AstPrefixOperator, InfixOperator},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -35,7 +32,7 @@ impl JoinConditionCompiler {
 		}
 	}
 
-	pub fn compile(&self, ast: Ast<'_>) -> Result<Expression, ValueError> {
+	pub fn compile(&self, ast: Ast) -> Result<Expression, ValueError> {
 		match ast {
 			Ast::Infix(ast_infix) if matches!(ast_infix.operator, InfixOperator::AccessTable(_)) => {
 				self.compile_qualified_column(ast_infix)
@@ -54,26 +51,23 @@ impl JoinConditionCompiler {
 				} else {
 					Ok(Expression::Tuple(TupleExpression {
 						expressions,
-						fragment: tuple.token.fragment.to_owned(),
+						fragment: tuple.token.to_owned(),
 					}))
 				}
 			}
 
 			Ast::Prefix(prefix) => {
-				let inner = self.compile(BumpBox::into_inner(prefix.node))?;
+				let inner = self.compile(*prefix.node)?;
 				let (fragment, operator) = match prefix.operator {
-					AstPrefixOperator::Plus(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Plus(token.fragment.to_owned()),
-					),
-					AstPrefixOperator::Negate(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Minus(token.fragment.to_owned()),
-					),
-					AstPrefixOperator::Not(token) => (
-						token.fragment.to_owned(),
-						PrefixOperator::Not(token.fragment.to_owned()),
-					),
+					AstPrefixOperator::Plus(token) => {
+						(token.to_owned(), PrefixOperator::Plus(token.to_owned()))
+					}
+					AstPrefixOperator::Negate(token) => {
+						(token.to_owned(), PrefixOperator::Minus(token.to_owned()))
+					}
+					AstPrefixOperator::Not(token) => {
+						(token.to_owned(), PrefixOperator::Not(token.to_owned()))
+					}
 				};
 
 				Ok(Expression::Prefix(PrefixExpression {
@@ -87,161 +81,158 @@ impl JoinConditionCompiler {
 		}
 	}
 
-	fn compile_qualified_column(&self, ast: AstInfix<'_>) -> Result<Expression, ValueError> {
+	fn compile_qualified_column(&self, ast: AstInfix) -> Result<Expression, ValueError> {
 		assert!(matches!(ast.operator, InfixOperator::AccessTable(_)));
 
-		let Ast::Identifier(left) = BumpBox::into_inner(ast.left) else {
+		let Ast::Identifier(left) = *ast.left else {
 			unimplemented!("Expected identifier on left side of column qualification");
 		};
-		let Ast::Identifier(right) = BumpBox::into_inner(ast.right) else {
+		let Ast::Identifier(right) = *ast.right else {
 			unimplemented!("Expected identifier on right side of column qualification");
 		};
 
 		if let Some(ref alias) = self.alias
-			&& left.token.fragment.text() == alias.text()
+			&& left.token.text() == alias.text()
 		{
 			let column = ColumnIdentifier {
-				object: ColumnObject::Alias(left.token.fragment.to_owned()),
-				name: right.token.fragment.to_owned(),
+				object: ColumnObject::Alias(left.token.to_owned()),
+				name: right.token.to_owned(),
 			};
 			return Ok(Expression::AccessSource(AccessObjectExpression {
 				column,
 			}));
 		}
 
-		return_error!(unsupported_source_qualification(
-			left.token.fragment.to_owned(),
-			left.token.fragment.text()
-		))
+		return_error!(unsupported_source_qualification(left.token.to_owned(), left.token.text()))
 	}
 
-	fn compile_infix(&self, ast: AstInfix<'_>) -> Result<Expression, ValueError> {
+	fn compile_infix(&self, ast: AstInfix) -> Result<Expression, ValueError> {
 		match ast.operator {
 			InfixOperator::AccessTable(_) => self.compile_qualified_column(ast),
 			InfixOperator::Add(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Add(AddExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Divide(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Div(DivExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Multiply(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Mul(MulExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Rem(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Rem(RemExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Subtract(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Sub(SubExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Equal(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Equal(EqExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::NotEqual(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::NotEqual(NotEqExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::LessThan(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::LessThan(LessThanExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::LessThanEqual(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::LessThanEqual(LessThanEqExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::GreaterThan(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::GreaterThan(GreaterThanExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::GreaterThanEqual(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::GreaterThanEqual(GreaterThanEqExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::And(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::And(AndExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Or(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Or(OrExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			InfixOperator::Xor(token) => {
-				let left = self.compile(BumpBox::into_inner(ast.left))?;
-				let right = self.compile(BumpBox::into_inner(ast.right))?;
+				let left = self.compile(*ast.left)?;
+				let right = self.compile(*ast.right)?;
 				Ok(Expression::Xor(XorExpression {
 					left: Box::new(left),
 					right: Box::new(right),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 				}))
 			}
 			_ => ExpressionCompiler::compile(Ast::Infix(ast)),

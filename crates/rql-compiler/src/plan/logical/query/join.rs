@@ -7,17 +7,14 @@ use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression, OrExpression},
 };
-use reifydb_rql_syntax::{
+use reifydb_rql_syntax::ast::{
 	ast::{
-		ast::{
-			Ast,
-			create_view::AstSubQuery,
-			expression::{AstInfix, InfixOperator},
-			query::{AstFrom, AstJoin, AstUsingClause, JoinConnector},
-		},
-		identifier::UnresolvedObjectIdentifier,
+		Ast,
+		create_view::AstSubQuery,
+		expression::{AstInfix, InfixOperator},
+		query::{AstFrom, AstJoin, AstUsingClause, JoinConnector},
 	},
-	bump::{BumpBox, BumpFragment},
+	identifier::UnresolvedObjectIdentifier,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -31,20 +28,17 @@ use crate::{
 	},
 };
 
-pub(crate) fn build_join_expressions(
-	using: AstUsingClause<'_>,
-	alias: &BumpFragment<'_>,
-) -> Result<Vec<Expression>, ValueError> {
+pub(crate) fn build_join_expressions(using: AstUsingClause, alias: &Fragment) -> Result<Vec<Expression>, ValueError> {
 	let compiler = JoinConditionCompiler::new(Some(alias.to_owned()));
-	let fragment = using.token.fragment.to_owned();
+	let fragment = using.token.to_owned();
 
 	let use_or = using.pairs.iter().any(|p| matches!(p.connector, Some(JoinConnector::Or)));
 
 	let mut eq_exprs: Vec<Expression> = Vec::new();
 	for pair in using.pairs {
 		let pair_fragment = pair.fragment.to_owned();
-		let left_expr = compiler.compile(BumpBox::into_inner(pair.first))?;
-		let right_expr = compiler.compile(BumpBox::into_inner(pair.second))?;
+		let left_expr = compiler.compile(*pair.first)?;
+		let right_expr = compiler.compile(*pair.second)?;
 		eq_exprs.push(Expression::Equal(EqExpression {
 			left: Box::new(left_expr),
 			right: Box::new(right_expr),
@@ -82,11 +76,7 @@ pub(crate) fn build_join_expressions(
 }
 
 impl Compiler {
-	pub(crate) fn compile_join<'bump>(
-		&self,
-		ast: AstJoin<'bump>,
-		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_join(&self, ast: AstJoin, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstJoin::InnerJoin {
 				subquery,
@@ -143,7 +133,7 @@ impl Compiler {
 				Ok(LogicalPlan::JoinNatural(JoinNaturalNode {
 					subquery,
 					join_type: join_type.map(syntax::join_type).unwrap_or(JoinType::Inner),
-					fragment: token.fragment.to_owned(),
+					fragment: token.to_owned(),
 					alias: Some(alias.to_owned()),
 					with,
 					rql: rql.to_string(),
@@ -152,30 +142,30 @@ impl Compiler {
 		}
 	}
 
-	fn compile_join_subquery<'bump>(
+	fn compile_join_subquery(
 		&self,
-		subquery: AstSubQuery<'bump>,
-		alias: &BumpFragment<'_>,
+		subquery: AstSubQuery,
+		alias: &Fragment,
 		tx: &mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'bump>>, ValueError> {
+	) -> Result<Vec<LogicalPlan>, ValueError> {
 		self.compile_join_subquery_nodes(subquery, alias, tx)
 	}
 
-	fn compile_natural_join_subquery<'bump>(
+	fn compile_natural_join_subquery(
 		&self,
-		subquery: AstSubQuery<'bump>,
-		alias: &BumpFragment<'_>,
+		subquery: AstSubQuery,
+		alias: &Fragment,
 		tx: &mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'bump>>, ValueError> {
+	) -> Result<Vec<LogicalPlan>, ValueError> {
 		self.compile_join_subquery_nodes(subquery, alias, tx)
 	}
 
-	pub(crate) fn compile_join_subquery_nodes<'bump>(
+	pub(crate) fn compile_join_subquery_nodes(
 		&self,
-		subquery: AstSubQuery<'bump>,
-		alias: &BumpFragment<'_>,
+		subquery: AstSubQuery,
+		alias: &Fragment,
 		tx: &mut Transaction<'_>,
-	) -> Result<Vec<LogicalPlan<'bump>>, ValueError> {
+	) -> Result<Vec<LogicalPlan>, ValueError> {
 		let mut nodes = subquery.statement.nodes.into_iter();
 		let Some(first) = nodes.next() else {
 			return Err(RqlError::MissingInput {
@@ -192,12 +182,12 @@ impl Compiler {
 			}) => {
 				let mut unresolved =
 					UnresolvedObjectIdentifier::new(source.namespace.clone(), source.name);
-				unresolved = unresolved.with_alias(*alias);
+				unresolved = unresolved.with_alias(alias.clone());
 				resolve_join_plan(&self.catalog, tx, &unresolved)?
 			}
 			Ast::Identifier(identifier) => {
-				let mut unresolved = UnresolvedObjectIdentifier::new(vec![], identifier.token.fragment);
-				unresolved = unresolved.with_alias(*alias);
+				let mut unresolved = UnresolvedObjectIdentifier::new(vec![], identifier.token);
+				unresolved = unresolved.with_alias(alias.clone());
 				resolve_join_plan(&self.catalog, tx, &unresolved)?
 			}
 			Ast::Infix(AstInfix {
@@ -215,16 +205,16 @@ impl Compiler {
 				};
 
 				let mut unresolved = UnresolvedObjectIdentifier::new(
-					vec![namespace.token.fragment],
-					table.token.fragment,
+					vec![namespace.token.clone()],
+					table.token.clone(),
 				);
-				unresolved = unresolved.with_alias(*alias);
+				unresolved = unresolved.with_alias(alias.clone());
 				resolve_join_plan(&self.catalog, tx, &unresolved)?
 			}
 			other => self.compile_query_step(other, tx)?,
 		};
 
-		let remaining: Vec<LogicalPlan<'bump>> =
+		let remaining: Vec<LogicalPlan> =
 			nodes.map(|node| self.compile_query_step(node, tx)).collect::<Result<_, ValueError>>()?;
 
 		let mut result = Vec::with_capacity(1);
@@ -244,11 +234,11 @@ impl Compiler {
 	}
 }
 
-fn resolve_join_plan<'bump>(
+fn resolve_join_plan(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	unresolved: &UnresolvedObjectIdentifier,
-) -> Result<LogicalPlan<'bump>, ValueError> {
+) -> Result<LogicalPlan, ValueError> {
 	let resolved = resolver::resolve_unresolved_source(catalog, tx, unresolved)?;
 	match resolved {
 		ResolvedSource::Object(p) => Ok(LogicalPlan::SourceScan(ObjectScanNode {

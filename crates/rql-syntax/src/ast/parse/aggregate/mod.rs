@@ -9,16 +9,16 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_aggregate(&mut self) -> Result<AstAggregate<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_aggregate(&mut self) -> Result<AstAggregate, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Aggregate)?;
 
 		let projections = if !self.current()?.is_keyword(Keyword::By) {
 			if !self.current()?.is_operator(Operator::OpenCurly) {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::Aggregate,
-					fragment: token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&token),
 				}
 				.into());
 			}
@@ -33,7 +33,7 @@ impl<'bump> Parser<'bump> {
 			if !self.current()?.is_operator(Operator::OpenCurly) {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::AggregateBy,
-					fragment: by_token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&by_token),
 				}
 				.into());
 			}
@@ -46,11 +46,11 @@ impl<'bump> Parser<'bump> {
 		let with = self.parse_operator_with()?;
 
 		Ok(AstAggregate {
-			token,
+			token: self.tokens.fragment(&token),
 			by,
 			map: projections,
 			with,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 }

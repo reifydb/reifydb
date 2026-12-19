@@ -9,15 +9,15 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_sort(&mut self) -> Result<AstSort<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_sort(&mut self) -> Result<AstSort, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Sort)?;
 
 		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
 			return Err(AstError::OperatorMissingBraces {
 				kind: OperationKind::Sort,
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -29,10 +29,10 @@ impl<'bump> Parser<'bump> {
 		if !self.is_eof() && self.current()?.is_operator(Operator::CloseCurly) {
 			self.advance()?;
 			return Ok(AstSort {
-				token,
+				token: self.tokens.fragment(&token),
 				columns,
 				directions,
-				rql: self.source_since(start),
+				rql: self.source_since(&start),
 			});
 		}
 
@@ -50,7 +50,7 @@ impl<'bump> Parser<'bump> {
 					{
 						let token = self.current()?;
 						self.advance()?;
-						directions.push(Some(token.fragment));
+						directions.push(Some(self.tokens.fragment(&token)));
 					} else {
 						directions.push(None);
 					}
@@ -78,10 +78,10 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstSort {
-			token,
+			token: self.tokens.fragment(&token),
 			columns,
 			directions,
-			rql: self.source_since(start),
+			rql: self.source_since(&start),
 		})
 	}
 }

@@ -1,55 +1,52 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::collections::Vec as BumpVec;
-use reifydb_rql_syntax::bump::{BumpBox, BumpFragment};
-
-use crate::token::token::Token;
+use reifydb_value::fragment::Fragment;
 
 #[derive(Debug)]
-pub struct AstOperation<'bump> {
-	pub token: Token<'bump>,
-	pub name: Option<BumpFragment<'bump>>,
-	pub selections: BumpVec<'bump, AstSelection<'bump>>,
+pub struct AstOperation {
+	pub token: Fragment,
+	pub name: Option<Fragment>,
+	pub selections: Vec<AstSelection>,
 }
 
 #[derive(Debug)]
-pub enum AstSelection<'bump> {
-	Field(BumpBox<'bump, AstField<'bump>>),
+pub enum AstSelection {
+	Field(Box<AstField>),
 }
 
 #[derive(Debug)]
-pub struct AstField<'bump> {
-	pub token: Token<'bump>,
-	pub alias: Option<BumpFragment<'bump>>,
-	pub name: BumpFragment<'bump>,
-	pub arguments: Option<BumpVec<'bump, AstArgument<'bump>>>,
-	pub selections: Option<BumpVec<'bump, AstSelection<'bump>>>,
+pub struct AstField {
+	pub token: Fragment,
+	pub alias: Option<Fragment>,
+	pub name: Fragment,
+	pub arguments: Option<Vec<AstArgument>>,
+	pub selections: Option<Vec<AstSelection>>,
 }
 
 #[derive(Debug)]
-pub struct AstArgument<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub value: AstValue<'bump>,
+pub struct AstArgument {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub value: AstValue,
 }
 
 #[derive(Debug)]
-pub enum AstValue<'bump> {
-	Variable(Token<'bump>),
-	Int(Token<'bump>),
-	Float(Token<'bump>),
-	String(Token<'bump>),
-	Bool(Token<'bump>),
-	Enum(Token<'bump>),
-	List(BumpVec<'bump, AstValue<'bump>>),
-	Object(BumpVec<'bump, AstObjectField<'bump>>),
-	Null(Token<'bump>),
+pub enum AstValue {
+	Variable(Fragment),
+	Int(Fragment),
+	Float(Fragment),
+	String(Fragment),
+	Bool(Fragment),
+	Enum(Fragment),
+	List(Vec<AstValue>),
+	Object(Vec<AstObjectField>),
+	Null(Fragment),
 }
 
 #[derive(Debug)]
-pub struct AstObjectField<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub value: AstValue<'bump>,
+pub struct AstObjectField {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub value: AstValue,
 }

@@ -39,10 +39,10 @@ pub(crate) struct ColumnSettings {
 }
 
 impl Compiler {
-	pub(crate) fn column_settings<'bump>(
+	pub(crate) fn column_settings(
 		&self,
 		tx: &mut Transaction<'_>,
-		column: &AstColumnToCreate<'bump>,
+		column: &AstColumnToCreate,
 		constraint: TypeConstraint,
 		home: &[&str],
 		owner: ColumnOwner,
@@ -75,10 +75,10 @@ impl Compiler {
 		Ok(settings)
 	}
 
-	fn find_column_dictionary<'bump>(
+	fn find_column_dictionary(
 		&self,
 		tx: &mut Transaction<'_>,
-		identifier: &MaybeQualifiedDictionaryIdentifier<'bump>,
+		identifier: &MaybeQualifiedDictionaryIdentifier,
 		home: &[&str],
 	) -> Result<Dictionary, ValueError> {
 		let path: Vec<&str> = if identifier.namespace.is_empty() {
@@ -103,7 +103,7 @@ impl Compiler {
 	}
 }
 
-fn namespace_not_found(identifier: &MaybeQualifiedDictionaryIdentifier<'_>, path: &[&str]) -> ValueError {
+fn namespace_not_found(identifier: &MaybeQualifiedDictionaryIdentifier, path: &[&str]) -> ValueError {
 	let namespace = path.join("::");
 	let fragment = match identifier.namespace.first() {
 		Some(segment) => segment.to_owned().with_text(&namespace),

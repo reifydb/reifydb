@@ -7,10 +7,10 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{ChangesNode, Compiler, LogicalPlan};
 
 impl Compiler {
-	pub(crate) fn compile_changes<'bump>(&self, ast: AstChanges<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_changes(&self, ast: AstChanges) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::Changes(ChangesNode {
 			with: Self::compile_changes_with(&ast.token, ast.with.as_ref())?,
-			fragment: ast.token.fragment.to_owned(),
+			fragment: ast.token.to_owned(),
 		}))
 	}
 }

@@ -14,6 +14,7 @@ use crate::{
 				AstCreateQueue, AstPartitionColumn, AstPartitionForm, AstQueueDeduplicate,
 				AstQueueDispatch, AstQueueDone, AstQueueFifo, AstQueueRetry, AstTimeDeclaration,
 			},
+			token::AstToken,
 		},
 		identifier::MaybeQualifiedQueueIdentifier,
 		parse::{
@@ -29,12 +30,12 @@ use crate::{
 		keyword::Keyword,
 		operator::Operator,
 		separator::Separator,
-		token::{Literal, Token, TokenKind},
+		token::{Literal, Token, TokenKind, Tokens},
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_queue(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_queue(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -60,13 +61,13 @@ impl<'bump> Parser<'bump> {
 				let key = self.consume_queue_option_key(QUEUE_OPTION_KEYS)?;
 				self.consume_operator(Operator::Colon)?;
 
-				match key.fragment.text() {
+				match self.tokens.text(&key) {
 					"partition" => {
 						partition_by = self.parse_partition_config()?;
 					}
 					"fifo" => {
 						if dispatch.is_some() {
-							return Err(duplicate_queue_dispatch(&key));
+							return Err(duplicate_queue_dispatch(&self.tokens, &key));
 						}
 						dispatch = Some(AstQueueDispatch::Fifo(self.parse_queue_fifo(key)?));
 					}
@@ -82,7 +83,13 @@ impl<'bump> Parser<'bump> {
 					"time" => {
 						time_declaration = self.parse_time_declaration()?;
 					}
-					_other => return Err(unexpected_queue_option(&key, QUEUE_OPTION_KEYS)),
+					_other => {
+						return Err(unexpected_queue_option(
+							&self.tokens,
+							&key,
+							QUEUE_OPTION_KEYS,
+						));
+					}
 				}
 
 				self.skip_new_line()?;
@@ -102,11 +109,11 @@ impl<'bump> Parser<'bump> {
 		let queue = MaybeQualifiedQueueIdentifier::new(name).with_namespace(namespace);
 
 		let Some(dispatch) = dispatch else {
-			return Err(missing_queue_dispatch(&token));
+			return Err(missing_queue_dispatch(&self.tokens, &token));
 		};
 
 		Ok(AstCreate::Queue(AstCreateQueue {
-			token,
+			token: self.tokens.fragment(&token),
 			queue,
 			columns,
 			partition_by,
@@ -118,7 +125,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_queue_fifo(&mut self, token: Token<'bump>) -> Result<AstQueueFifo<'bump>, ValueError> {
+	pub(crate) fn parse_queue_fifo(&mut self, token: Token<TokenKind>) -> Result<AstQueueFifo, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut ordered_by = None;
@@ -133,11 +140,11 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_queue_option_key(QUEUE_FIFO_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"ordered_by" => {
 					ordered_by = Some(self.consume_identifier()?);
 				}
-				_other => return Err(unexpected_queue_option(&key, QUEUE_FIFO_KEYS)),
+				_other => return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_FIFO_KEYS)),
 			}
 
 			self.skip_new_line()?;
@@ -154,12 +161,12 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstQueueFifo {
-			token,
-			ordered_by,
+			token: self.tokens.fragment(&token),
+			ordered_by: ordered_by.map(|t| self.tokens.fragment(&t)),
 		})
 	}
 
-	fn parse_queue_deduplicate(&mut self, token: Token<'bump>) -> Result<AstQueueDeduplicate<'bump>, ValueError> {
+	fn parse_queue_deduplicate(&mut self, token: Token<TokenKind>) -> Result<AstQueueDeduplicate, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut by = Vec::new();
@@ -175,7 +182,7 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_queue_option_key(QUEUE_DEDUPLICATE_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"by" => {
 					self.consume_operator(Operator::OpenCurly)?;
 					loop {
@@ -194,7 +201,9 @@ impl<'bump> Parser<'bump> {
 				"ttl" => {
 					ttl = Some(self.consume_duration_or_forever()?);
 				}
-				_other => return Err(unexpected_queue_option(&key, QUEUE_DEDUPLICATE_KEYS)),
+				_other => {
+					return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_DEDUPLICATE_KEYS));
+				}
 			}
 
 			self.skip_new_line()?;
@@ -211,13 +220,16 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstQueueDeduplicate {
-			token,
-			by,
-			ttl,
+			token: self.tokens.fragment(&token),
+			by: by.iter().map(|t| self.tokens.fragment(t)).collect(),
+			ttl: ttl.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
 		})
 	}
 
-	pub(crate) fn parse_queue_done(&mut self) -> Result<AstQueueDone<'bump>, ValueError> {
+	pub(crate) fn parse_queue_done(&mut self) -> Result<AstQueueDone, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut done = None;
@@ -232,11 +244,11 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_queue_option_key(QUEUE_DONE_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"done" => {
 					done = Some(self.consume_duration("'done'")?);
 				}
-				_other => return Err(unexpected_queue_option(&key, QUEUE_DONE_KEYS)),
+				_other => return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_DONE_KEYS)),
 			}
 
 			self.skip_new_line()?;
@@ -253,11 +265,14 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstQueueDone {
-			ttl: done,
+			ttl: done.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
 		})
 	}
 
-	pub(crate) fn parse_queue_retry(&mut self) -> Result<AstQueueRetry<'bump>, ValueError> {
+	pub(crate) fn parse_queue_retry(&mut self) -> Result<AstQueueRetry, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut attempts = None;
@@ -273,14 +288,14 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_queue_option_key(QUEUE_RETRY_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"attempts" => {
 					attempts = Some(self.consume(TokenKind::Literal(Literal::Number))?);
 				}
 				"backoff" => {
 					backoff = Some(self.consume_duration("'backoff'")?);
 				}
-				_other => return Err(unexpected_queue_option(&key, QUEUE_RETRY_KEYS)),
+				_other => return Err(unexpected_queue_option(&self.tokens, &key, QUEUE_RETRY_KEYS)),
 			}
 
 			self.skip_new_line()?;
@@ -297,39 +312,42 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstQueueRetry {
-			attempts,
-			backoff,
+			attempts: attempts.map(|t| self.tokens.fragment(&t)),
+			backoff: backoff.map(|t| AstToken {
+				kind: t.kind,
+				fragment: self.tokens.fragment(&t),
+			}),
 		})
 	}
 
-	pub(crate) fn consume_queue_option_key(&mut self, expected: &str) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_queue_option_key(&mut self, expected: &str) -> Result<Token<TokenKind>, ValueError> {
 		let current = self.current()?;
 		match current.kind {
 			TokenKind::Identifier => self.consume_identifier(),
-			_ => Err(unexpected_queue_option(&current, expected)),
+			_ => Err(unexpected_queue_option(&self.tokens, &current, expected)),
 		}
 	}
 
-	pub(crate) fn parse_time_declaration(&mut self) -> Result<AstTimeDeclaration<'bump>, ValueError> {
+	pub(crate) fn parse_time_declaration(&mut self) -> Result<AstTimeDeclaration, ValueError> {
 		if let Some(token) = self.consume_if(TokenKind::Literal(Literal::None))? {
-			return Ok(AstTimeDeclaration::None(token));
+			return Ok(AstTimeDeclaration::None(self.tokens.fragment(&token)));
 		}
 
 		let keyword = self.consume_identifier()?;
 
-		match keyword.fragment.text().to_ascii_lowercase().as_str() {
-			"processing" => Ok(AstTimeDeclaration::Processing(keyword)),
+		match self.tokens.text(&keyword).to_ascii_lowercase().as_str() {
+			"processing" => Ok(AstTimeDeclaration::Processing(self.tokens.fragment(&keyword))),
 			"event" => {
 				self.consume_operator(Operator::OpenParen)?;
 				let column = self.consume_identifier()?;
 				self.consume_operator(Operator::CloseParen)?;
 				Ok(AstTimeDeclaration::Event {
-					keyword,
-					column,
+					keyword: self.tokens.fragment(&keyword),
+					column: self.tokens.fragment(&column),
 				})
 			}
 			_ => {
-				let fragment = keyword.fragment.to_owned();
+				let fragment = self.tokens.fragment(&keyword);
 				Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: TIME_VALUES.to_string(),
@@ -353,7 +371,7 @@ impl<'bump> Parser<'bump> {
 			let inner_key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match inner_key.fragment.text() {
+			match self.tokens.text(&inner_key) {
 				"by" => {
 					self.consume_operator(Operator::OpenCurly)?;
 					loop {
@@ -369,7 +387,7 @@ impl<'bump> Parser<'bump> {
 					self.consume_operator(Operator::CloseCurly)?;
 				}
 				_other => {
-					let fragment = inner_key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&inner_key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "'by'".to_string(),
@@ -403,25 +421,26 @@ impl<'bump> Parser<'bump> {
 		while self.consume_if(TokenKind::Operator(Operator::DoubleColon))?.is_some() {
 			path.push(self.consume_identifier()?);
 		}
-		let texts: Vec<&str> = path.iter().map(|token| token.fragment.text()).collect();
+		let texts: Vec<String> = path.iter().map(|token| self.tokens.text(token).to_string()).collect();
 		if self.consume_if(TokenKind::Operator(Operator::OpenParen))?.is_none() {
 			if let [name] = texts.as_slice() {
 				if self.current()?.is_operator(Operator::Colon) {
-					return Err(old_partition_marker(self.current()?, name));
+					return Err(old_partition_marker(&self.tokens, self.current()?, name));
 				}
 				return Ok(AstPartitionColumn {
 					name: name.to_string(),
 					form: AstPartitionForm::Bare,
 				});
 			}
-			return Err(unknown_partition_function(&path));
+			return Err(unknown_partition_function(&self.tokens, &path));
 		}
+		let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
 		let form = match texts.as_slice() {
 			["dictionary", "id"] => AstPartitionForm::Id,
 			["dictionary", "value"] => AstPartitionForm::Value,
-			_ => return Err(unknown_partition_function(&path)),
+			_ => return Err(unknown_partition_function(&self.tokens, &path)),
 		};
-		let name = self.consume_identifier()?.fragment.text().to_string();
+		let name = self.consume_identifier().map(|t| self.tokens.text(&t).to_string())?;
 		self.consume_operator(Operator::CloseParen)?;
 		Ok(AstPartitionColumn {
 			name,
@@ -430,8 +449,8 @@ impl<'bump> Parser<'bump> {
 	}
 }
 
-fn unknown_partition_function(path: &[Token<'_>]) -> ValueError {
-	let fragment = Fragment::merge_all(path.iter().map(|token| token.fragment.to_owned()));
+fn unknown_partition_function(tokens: &Tokens<TokenKind>, path: &[Token<TokenKind>]) -> ValueError {
+	let fragment = Fragment::merge_all(path.iter().map(|token| tokens.fragment(token)));
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: PARTITION_KEY_FORMS.to_string(),
@@ -441,7 +460,7 @@ fn unknown_partition_function(path: &[Token<'_>]) -> ValueError {
 	})
 }
 
-fn old_partition_marker(colon: Token<'_>, name: &str) -> ValueError {
+fn old_partition_marker(tokens: &Tokens<TokenKind>, colon: Token<TokenKind>, name: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
 			expected: "',' or '}'".to_string(),
@@ -450,6 +469,6 @@ fn old_partition_marker(colon: Token<'_>, name: &str) -> ValueError {
 			"unexpected `:` after partition column `{}`: key a dictionary column with dictionary::id({}) or dictionary::value({})",
 			name, name, name
 		),
-		fragment: colon.fragment.to_owned(),
+		fragment: tokens.fragment(&colon),
 	})
 }

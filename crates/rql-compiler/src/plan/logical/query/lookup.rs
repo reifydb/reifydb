@@ -11,11 +11,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_lookup<'bump>(
+	pub(crate) fn compile_lookup(
 		&self,
-		ast: AstLookup<'bump>,
+		ast: AstLookup,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let AstLookup {
 			join_type,
 			subquery,
@@ -25,7 +25,7 @@ impl Compiler {
 			..
 		} = ast;
 
-		let block = subquery.token.fragment.to_owned();
+		let block = subquery.token.to_owned();
 		if subquery.statement.nodes.is_empty() {
 			return Err(error!(lookup_block_not_bare_from(block)));
 		}
@@ -47,7 +47,7 @@ impl Compiler {
 		};
 
 		if using_clause.pairs.iter().any(|pair| matches!(pair.connector, Some(JoinConnector::Or))) {
-			return Err(error!(lookup_using_not_partition(using_clause.token.fragment.to_owned(), &right)));
+			return Err(error!(lookup_using_not_partition(using_clause.token.to_owned(), &right)));
 		}
 		let on = build_join_expressions(using_clause, &alias)?;
 		let with = Self::compile_lookup_with(with.as_ref())?;

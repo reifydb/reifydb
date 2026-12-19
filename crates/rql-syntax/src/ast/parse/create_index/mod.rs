@@ -12,7 +12,6 @@ use crate::{
 		identifier::MaybeQualifiedIndexIdentifier,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -21,7 +20,7 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn peek_is_index_creation(&mut self) -> Result<bool, ValueError> {
 		Ok(matches!(
 			self.current()?.kind,
@@ -29,10 +28,7 @@ impl<'bump> Parser<'bump> {
 		))
 	}
 
-	pub(crate) fn parse_create_index(
-		&mut self,
-		create_token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_create_index(&mut self, create_token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let index_type = self.parse_index_type()?;
 
 		let name_token = self.consume_identifier()?;
@@ -43,24 +39,24 @@ impl<'bump> Parser<'bump> {
 		let table_fragment = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 
-		let index = MaybeQualifiedIndexIdentifier::new(table_fragment, name_token.fragment)
+		let index = MaybeQualifiedIndexIdentifier::new(table_fragment, self.tokens.fragment(&name_token))
 			.with_namespace(namespace);
 
 		let columns = self.parse_index_columns()?;
 
 		let mut filters = Vec::new();
 		while self.consume_if(TokenKind::Keyword(Keyword::Filter))?.is_some() {
-			filters.push(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()));
+			filters.push(Box::new(self.parse_node(Precedence::None)?));
 		}
 
 		let map = if self.consume_if(TokenKind::Keyword(Keyword::Map))?.is_some() {
-			Some(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()))
+			Some(Box::new(self.parse_node(Precedence::None)?))
 		} else {
 			None
 		};
 
 		Ok(AstCreate::Index(AstCreateIndex {
-			token: create_token,
+			token: self.tokens.fragment(&create_token),
 			index_type,
 			index,
 			columns,
@@ -79,7 +75,7 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	fn parse_index_columns(&mut self) -> Result<Vec<AstIndexColumn<'bump>>, ValueError> {
+	fn parse_index_columns(&mut self) -> Result<Vec<AstIndexColumn>, ValueError> {
 		let mut columns = Vec::new();
 
 		self.consume_operator(Operator::OpenCurly)?;

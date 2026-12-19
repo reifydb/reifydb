@@ -12,13 +12,15 @@ use reifydb_rql_syntax::{
 		column::{AstType, AstTypeParameter},
 		query::AstLiteral,
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 };
-use reifydb_value::value::{
-	constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
-	digest::{Digest, DigestError, literal::parse_accuracy},
-	value_type::{ValueType, type_spec::TypeSpec},
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
+		digest::{Digest, DigestError, literal::parse_accuracy},
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 pub mod compiler;
@@ -29,7 +31,7 @@ pub mod fingerprint;
 pub mod optimize;
 pub mod plan;
 
-pub(crate) fn convert_data_type(ast: &BumpFragment<'_>) -> Result<ValueType, ValueError> {
+pub(crate) fn convert_data_type(ast: &Fragment) -> Result<ValueType, ValueError> {
 	Ok(match ast.text().to_ascii_lowercase().as_str() {
 		"bool" => ValueType::Bool,
 		"float32" => ValueType::Float32,
@@ -163,11 +165,11 @@ pub(crate) fn convert_procedure_param_type(ast: &AstType) -> Result<TypeConstrai
 	}
 }
 
-fn is_list(name: &BumpFragment<'_>) -> bool {
+fn is_list(name: &Fragment) -> bool {
 	name.text().eq_ignore_ascii_case("list")
 }
 
-fn convert_list_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>]) -> Result<ValueType, ValueError> {
+fn convert_list_type(name: &Fragment, params: &[AstTypeParameter]) -> Result<ValueType, ValueError> {
 	let item = match params {
 		[] => {
 			return Err(AstError::ListItemMissing {
@@ -211,11 +213,11 @@ fn convert_list_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>]) -
 	Ok(ValueType::list(item))
 }
 
-fn is_digest(name: &BumpFragment<'_>) -> bool {
+fn is_digest(name: &Fragment) -> bool {
 	name.text().eq_ignore_ascii_case("digest")
 }
 
-fn convert_digest_type(name: &BumpFragment<'_>, params: &[AstTypeParameter<'_>]) -> Result<ValueType, ValueError> {
+fn convert_digest_type(name: &Fragment, params: &[AstTypeParameter]) -> Result<ValueType, ValueError> {
 	let (input, accuracy) = match params {
 		[] => {
 			return Err(AstError::DigestAccuracyMissing {

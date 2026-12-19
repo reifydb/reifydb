@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_rql_compiler::fingerprint::{request::fingerprint_request, statement::fingerprint_statement};
-use reifydb_rql_syntax::ast::parse_str;
+use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},
@@ -45,12 +44,9 @@ impl<'a> Routine<FunctionContext<'a>> for RqlFingerprint {
 		match &args[0] {
 			Value::Utf8(query) => {
 				let source: Arc<str> = Arc::from(query.as_str());
-				let bump = Bump::new();
-				let stmts = parse_str(&bump, &source).map_err(|e| {
-					RoutineError::FunctionExecutionFailed {
-						function: ctx.fragment.clone(),
-						reason: format!("{e}"),
-					}
+				let stmts = parse(&source).map_err(|e| RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason: format!("{e}"),
 				})?;
 				let fps: Vec<_> = stmts.iter().map(|s| fingerprint_statement(s)).collect();
 				Ok(Value::Utf8(fingerprint_request(&fps).to_hex()))

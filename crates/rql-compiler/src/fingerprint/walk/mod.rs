@@ -57,7 +57,7 @@ impl FingerprintBuffer {
 
 mod tag;
 
-pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
+pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast) {
 	match ast {
 		Ast::Literal(lit) => match lit {
 			AstLiteral::Number(_) => buf.write_u8(tag::LIT_NUMBER),
@@ -80,7 +80,7 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 		Ast::Rownum(_) => buf.write_u8(tag::ROWNUM),
 		Ast::SystemColumn(node) => {
 			buf.write_u8(tag::SYSTEM_COLUMN);
-			buf.write_str(node.token.fragment.text());
+			buf.write_str(node.token.text());
 		}
 		Ast::Environment(_) => buf.write_u8(tag::ENVIRONMENT),
 		Ast::Nop => buf.write_u8(tag::NOP),
@@ -133,7 +133,7 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 				AstTakeValue::Literal(_) => buf.write_u8(tag::TAKE_LITERAL),
 				AstTakeValue::Variable(t) => {
 					buf.write_u8(tag::TAKE_VARIABLE);
-					buf.write_str(t.value());
+					buf.write_str(t.text());
 				}
 			}
 		}
@@ -143,7 +143,7 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 				AstTakeValue::Literal(_) => buf.write_u8(tag::SKIP_LITERAL),
 				AstTakeValue::Variable(t) => {
 					buf.write_u8(tag::SKIP_VARIABLE);
-					buf.write_str(t.value());
+					buf.write_str(t.text());
 				}
 			}
 		}
@@ -418,7 +418,7 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 	}
 }
 
-pub(crate) fn fingerprint_ast_slice(buf: &mut FingerprintBuffer, nodes: &[Ast<'_>]) {
+pub(crate) fn fingerprint_ast_slice(buf: &mut FingerprintBuffer, nodes: &[Ast]) {
 	buf.write_u16(nodes.len() as u16);
 	for node in nodes {
 		fingerprint_ast(buf, node);

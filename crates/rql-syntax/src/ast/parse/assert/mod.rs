@@ -8,7 +8,6 @@ use crate::{
 		ast::query::AstAssert,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -17,9 +16,9 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_assert(&mut self) -> Result<AstAssert<'bump>, ValueError> {
-		let start = self.current()?.fragment.offset();
+impl Parser {
+	pub(crate) fn parse_assert(&mut self) -> Result<AstAssert, ValueError> {
+		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Assert)?;
 
 		let expect_error = if !self.is_eof() && self.current()?.kind == TokenKind::Keyword(Keyword::Error) {
@@ -56,16 +55,16 @@ impl<'bump> Parser<'bump> {
 
 			let body_end_pos = self.token_index;
 			let rql = if body_start_pos < body_end_pos {
-				let start = self.tokens[body_start_pos].fragment.offset();
-				let end = self.tokens[body_end_pos - 1].fragment.source_end();
-				self.source[start..end].trim().to_string()
+				let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+				let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+				self.tokens.source()[start..end].trim().to_string()
 			} else {
 				String::new()
 			};
 
 			(None, Some(rql))
 		} else {
-			let node = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+			let node = Box::new(self.parse_node(Precedence::None)?);
 			(Some(node), None)
 		};
 
@@ -78,20 +77,20 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstAssert {
-			token,
+			token: self.tokens.fragment(&token),
 			node,
 			body: rql,
 			expect_error,
-			message,
-			rql: self.source_since(start),
+			message: message.map(|t| self.tokens.fragment(&t)),
+			rql: self.source_since(&start),
 		})
 	}
 
 	fn is_multi_statement_block(&self) -> bool {
 		let mut depth = 1u32;
 		let mut pos = self.token_index;
-		while pos < self.tokens.len() {
-			match self.tokens[pos].kind {
+		while pos < self.tokens.as_slice().len() {
+			match self.tokens.as_slice()[pos].kind {
 				TokenKind::Operator(Operator::OpenCurly) => depth += 1,
 				TokenKind::Operator(Operator::CloseCurly) => {
 					depth -= 1;

@@ -11,11 +11,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_column_property<'bump>(
+	pub(crate) fn compile_create_column_property(
 		&self,
-		ast: AstCreateColumnProperty<'bump>,
+		ast: AstCreateColumnProperty,
 		_tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let properties = ast
 			.properties
 			.iter()

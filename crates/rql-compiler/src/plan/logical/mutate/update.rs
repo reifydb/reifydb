@@ -1,23 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
+use reifydb_rql_syntax::ast::{
 	ast::{
-		ast::{
-			Ast,
-			dml::AstUpdate,
-			query::{AstFrom, AstPatch},
-		},
-		identifier::{
-			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
-			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
-		},
+		Ast,
+		dml::AstUpdate,
+		query::{AstFrom, AstPatch},
 	},
-	bump::{BumpBox, BumpFragment},
-	token::token::Token,
+	identifier::{
+		MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
+		UnresolvedObjectIdentifier,
+	},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	error::RqlError,
@@ -35,11 +31,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_update<'bump>(
+	pub(crate) fn compile_update(
 		&self,
-		ast: AstUpdate<'bump>,
+		ast: AstUpdate,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let AstUpdate {
 			token,
 			target,
@@ -50,7 +46,7 @@ impl Compiler {
 		} = ast;
 		let returning = compile_returning_clause(returning)?;
 		let returning = self.compile_returning_pipeline(returning, &target, tx)?;
-		let from_plan = self.compile_update_from(token, target.clone(), tx)?;
+		let from_plan = self.compile_update_from(token.clone(), target.clone(), tx)?;
 		let filter_plan = compile_update_filter(filter)?;
 		let patch_plan = self.compile_update_patch(token, assignments)?;
 		let take_plan = self.compile_optional_take(take)?;
@@ -59,12 +55,12 @@ impl Compiler {
 	}
 
 	#[inline]
-	fn compile_update_from<'bump>(
+	fn compile_update_from(
 		&self,
-		token: Token<'bump>,
-		target: UnresolvedObjectIdentifier<'bump>,
+		token: Fragment,
+		target: UnresolvedObjectIdentifier,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let from_ast = AstFrom::Source {
 			token,
 			source: target,
@@ -74,41 +70,34 @@ impl Compiler {
 	}
 
 	#[inline]
-	fn compile_update_patch<'bump>(
-		&self,
-		token: Token<'bump>,
-		assignments: Vec<Ast<'bump>>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	fn compile_update_patch(&self, token: Fragment, assignments: Vec<Ast>) -> Result<LogicalPlan, ValueError> {
 		let patch_ast = AstPatch {
 			token,
 			assignments,
-			rql: "",
+			rql: Fragment::None,
 		};
 		self.compile_patch(patch_ast)
 	}
 
 	#[inline]
-	pub(crate) fn compile_optional_take<'bump>(
-		&self,
-		take: Option<BumpBox<'bump, Ast<'bump>>>,
-	) -> Result<Option<LogicalPlan<'bump>>, ValueError> {
+	pub(crate) fn compile_optional_take(&self, take: Option<Box<Ast>>) -> Result<Option<LogicalPlan>, ValueError> {
 		let Some(take_box) = take else {
 			return Ok(None);
 		};
-		let take_ast = match BumpBox::into_inner(take_box) {
+		let take_ast = match *take_box {
 			Ast::Take(t) => t,
 			_ => unreachable!("take should always be Ast::Take"),
 		};
 		Ok(Some(self.compile_take(take_ast)?))
 	}
 
-	fn assemble_update_pipeline<'bump>(
+	fn assemble_update_pipeline(
 		&self,
-		from_plan: LogicalPlan<'bump>,
-		filter_plan: LogicalPlan<'bump>,
-		take_plan: Option<LogicalPlan<'bump>>,
-		patch_plan: LogicalPlan<'bump>,
-	) -> LogicalPlan<'bump> {
+		from_plan: LogicalPlan,
+		filter_plan: LogicalPlan,
+		take_plan: Option<LogicalPlan>,
+		patch_plan: LogicalPlan,
+	) -> LogicalPlan {
 		let capacity = if take_plan.is_some() {
 			4
 		} else {
@@ -126,15 +115,15 @@ impl Compiler {
 		})
 	}
 
-	fn wrap_update_target<'bump>(
+	fn wrap_update_target(
 		&self,
-		target: UnresolvedObjectIdentifier<'bump>,
-		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
+		target: UnresolvedObjectIdentifier,
+		pipeline: LogicalPlan,
+		returning: Option<Vec<LogicalPlan>>,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let target_name = target.name.text();
-		let name = target.name;
+		let name = target.name.clone();
 		let namespace = target.namespace;
 		let ns_segments: Vec<&str> = namespace.iter().map(|n| n.text()).collect();
 
@@ -181,13 +170,13 @@ impl Compiler {
 	}
 
 	#[inline]
-	fn update_table_node<'bump>(
+	fn update_table_node(
 		&self,
-		name: BumpFragment<'bump>,
-		namespace: Vec<BumpFragment<'bump>>,
-		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
-	) -> LogicalPlan<'bump> {
+		name: Fragment,
+		namespace: Vec<Fragment>,
+		pipeline: LogicalPlan,
+		returning: Option<Vec<LogicalPlan>>,
+	) -> LogicalPlan {
 		let mut target = MaybeQualifiedTableIdentifier::new(name);
 		if !namespace.is_empty() {
 			target = target.with_namespace(namespace);
@@ -201,13 +190,13 @@ impl Compiler {
 }
 
 #[inline]
-fn compile_update_filter<'bump>(filter: BumpBox<'bump, Ast<'bump>>) -> Result<LogicalPlan<'bump>, ValueError> {
-	let filter_ast = match BumpBox::into_inner(filter) {
+fn compile_update_filter(filter: Box<Ast>) -> Result<LogicalPlan, ValueError> {
+	let filter_ast = match *filter {
 		Ast::Filter(f) => f,
 		_ => unreachable!("filter should always be Ast::Filter"),
 	};
 	Ok(LogicalPlan::Filter(FilterNode {
-		condition: ExpressionCompiler::compile(BumpBox::into_inner(filter_ast.node))?,
+		condition: ExpressionCompiler::compile(*filter_ast.node)?,
 		rql: filter_ast.rql.to_string(),
 	}))
 }

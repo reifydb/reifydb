@@ -11,37 +11,36 @@ use crate::{
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{keyword::Keyword, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_loop(&mut self) -> Result<AstLoop<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_loop(&mut self) -> Result<AstLoop, ValueError> {
 		let token = self.consume_keyword(Keyword::Loop)?;
 		let body = self.parse_block()?;
 		Ok(AstLoop {
-			token,
+			token: self.tokens.fragment(&token),
 			body,
 		})
 	}
 
-	pub(crate) fn parse_while(&mut self) -> Result<AstWhile<'bump>, ValueError> {
+	pub(crate) fn parse_while(&mut self) -> Result<AstWhile, ValueError> {
 		let token = self.consume_keyword(Keyword::While)?;
-		let condition = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+		let condition = Box::new(self.parse_node(Precedence::None)?);
 		let body = self.parse_block()?;
 		Ok(AstWhile {
-			token,
+			token: self.tokens.fragment(&token),
 			condition,
 			body,
 		})
 	}
 
-	pub(crate) fn parse_for(&mut self) -> Result<AstFor<'bump>, ValueError> {
+	pub(crate) fn parse_for(&mut self) -> Result<AstFor, ValueError> {
 		let token = self.consume_keyword(Keyword::For)?;
 
 		let var_token = self.consume(TokenKind::Variable)?;
 		let variable = AstVariable {
-			token: var_token,
+			token: self.tokens.fragment(&var_token),
 		};
 
 		self.consume_keyword(Keyword::In)?;
@@ -51,24 +50,24 @@ impl<'bump> Parser<'bump> {
 		let body = self.parse_block()?;
 
 		Ok(AstFor {
-			token,
+			token: self.tokens.fragment(&token),
 			variable,
 			iterable,
 			body,
 		})
 	}
 
-	pub(crate) fn parse_break(&mut self) -> Result<AstBreak<'bump>, ValueError> {
+	pub(crate) fn parse_break(&mut self) -> Result<AstBreak, ValueError> {
 		let token = self.consume_keyword(Keyword::Break)?;
 		Ok(AstBreak {
-			token,
+			token: self.tokens.fragment(&token),
 		})
 	}
 
-	pub(crate) fn parse_continue(&mut self) -> Result<AstContinue<'bump>, ValueError> {
+	pub(crate) fn parse_continue(&mut self) -> Result<AstContinue, ValueError> {
 		let token = self.consume_keyword(Keyword::Continue)?;
 		Ok(AstContinue {
-			token,
+			token: self.tokens.fragment(&token),
 		})
 	}
 }

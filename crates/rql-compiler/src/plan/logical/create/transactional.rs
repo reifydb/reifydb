@@ -15,11 +15,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_transactional_view<'bump>(
+	pub(crate) fn compile_transactional_view(
 		&self,
-		ast: AstCreateTransactionalView<'bump>,
+		ast: AstCreateTransactionalView,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let view_ns_segments: Vec<&str> = ast.view.namespace.iter().map(|n| n.text()).collect();
 		let columns = self.compile_view_columns(ast.columns, &view_ns_segments, tx)?;
 

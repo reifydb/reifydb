@@ -7,7 +7,6 @@
 #![allow(clippy::tabs_in_doc_comments)]
 
 pub mod ast;
-pub mod bump;
 pub mod diagnostic;
 pub mod token;
 

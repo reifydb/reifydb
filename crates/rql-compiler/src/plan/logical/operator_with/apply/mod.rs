@@ -6,9 +6,11 @@ use reifydb_core::{
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_rql_syntax::{
-	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
+	ast::ast::{
+		query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
+		token::AstToken,
+	},
 	diagnostic::AstError,
-	token::token::Token,
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
@@ -34,9 +36,7 @@ enum Immutable {
 }
 
 impl Compiler {
-	pub(crate) fn compile_apply_with<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-	) -> Result<ApplyWith, ValueError> {
+	pub(crate) fn compile_apply_with(with: Option<&AstOperatorWith>) -> Result<ApplyWith, ValueError> {
 		let mut drop_span: Option<Declared<WithSpan>> = None;
 		let mut forget: Option<Declared<Duration>> = None;
 		let mut immutable: Option<Immutable> = None;
@@ -53,25 +53,22 @@ impl Compiler {
 							match token.fragment.text().to_lowercase().as_str() {
 								"tumbling" => (
 									AstWindowKind::Tumbling,
-									token.fragment.to_owned(),
+									token.fragment.clone(),
 								),
-								"sliding" => (
-									AstWindowKind::Sliding,
-									token.fragment.to_owned(),
-								),
-								"rolling" => (
-									AstWindowKind::Rolling,
-									token.fragment.to_owned(),
-								),
-								"session" => (
-									AstWindowKind::Session,
-									token.fragment.to_owned(),
-								),
+								"sliding" => {
+									(AstWindowKind::Sliding, token.fragment.clone())
+								}
+								"rolling" => {
+									(AstWindowKind::Rolling, token.fragment.clone())
+								}
+								"session" => {
+									(AstWindowKind::Session, token.fragment.clone())
+								}
 								_ => {
 									return Err(AstError::UnexpectedToken {
 										expected: "tumbling, sliding, rolling or session"
 											.to_string(),
-										fragment: token.fragment.to_owned(),
+										fragment: token.fragment.clone(),
 									}
 									.into());
 								}
@@ -285,7 +282,7 @@ fn window_reads(kind: AstWindowKind, key: &str) -> bool {
 	}
 }
 
-fn declared_span(token: &Token<'_>, key: &str) -> Result<Declared<WithSpan>, ValueError> {
+fn declared_span(token: &AstToken, key: &str) -> Result<Declared<WithSpan>, ValueError> {
 	if is_duration(token) {
 		let declared = declared_duration(token, key, DurationBound::AllowZero)?;
 		return Ok(Declared {
@@ -307,7 +304,7 @@ fn declared_span(token: &Token<'_>, key: &str) -> Result<Declared<WithSpan>, Val
 	.into())
 }
 
-fn declared_immutable(entry: &AstOperatorWithEntry<'_>) -> Result<Option<Immutable>, ValueError> {
+fn declared_immutable(entry: &AstOperatorWithEntry) -> Result<Option<Immutable>, ValueError> {
 	let token = literal(entry)?;
 	Ok(match literal_boolean(token) {
 		Some(true) => Some(Immutable::Zero(Declared {

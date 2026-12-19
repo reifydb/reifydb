@@ -5,7 +5,7 @@ use reifydb_rql_syntax::ast::ast::create_object::*;
 
 use crate::fingerprint::walk::{FingerprintBuffer, tag};
 
-pub(crate) fn fingerprint_run_tests(buf: &mut FingerprintBuffer, node: &AstRunTests<'_>) {
+pub(crate) fn fingerprint_run_tests(buf: &mut FingerprintBuffer, node: &AstRunTests) {
 	buf.write_u8(tag::RUN_TESTS);
 	match node {
 		AstRunTests::All {

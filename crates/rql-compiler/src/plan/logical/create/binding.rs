@@ -7,10 +7,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateBindingNode};
 
 impl Compiler {
-	pub(crate) fn compile_create_binding<'bump>(
-		&self,
-		ast: AstCreateBinding<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_binding(&self, ast: AstCreateBinding) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateBinding(CreateBindingNode {
 			name: ast.name,
 			procedure: ast.procedure,

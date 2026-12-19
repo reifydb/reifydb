@@ -1,50 +1,49 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
 	ast::{
-		ast::{
-			Ast,
-			column::{AstColumnToCreate, AstType},
-			create_view::AstTimestampPrecision,
-		},
-		identifier::{
-			MaybeQualifiedDictionaryIdentifier, MaybeQualifiedNamespaceIdentifier,
-			MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier,
-			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
-			MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier, MaybeQualifiedTestIdentifier,
-		},
+		Ast,
+		column::{AstColumnToCreate, AstType},
+		create_view::AstTimestampPrecision,
+		token::AstToken,
 	},
-	bump::BumpFragment,
-	token::token::Token,
+	identifier::{
+		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedNamespaceIdentifier,
+		MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
+		MaybeQualifiedSeriesIdentifier, MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier,
+		MaybeQualifiedTestIdentifier,
+	},
 };
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstCreateNamespace<'bump> {
-	pub token: Token<'bump>,
-	pub namespace: MaybeQualifiedNamespaceIdentifier<'bump>,
+pub struct AstCreateNamespace {
+	pub token: Fragment,
+	pub namespace: MaybeQualifiedNamespaceIdentifier,
 	pub if_not_exists: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstCreateRemoteNamespace<'bump> {
-	pub token: Token<'bump>,
-	pub namespace: MaybeQualifiedNamespaceIdentifier<'bump>,
+pub struct AstCreateRemoteNamespace {
+	pub token: Fragment,
+	pub namespace: MaybeQualifiedNamespaceIdentifier,
 	pub if_not_exists: bool,
-	pub grpc: BumpFragment<'bump>,
-	pub token_value: Option<BumpFragment<'bump>>,
+	pub grpc: Fragment,
+	pub token_value: Option<Fragment>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstTtl<'bump> {
-	pub duration: Token<'bump>,
-	pub anchor: Option<Token<'bump>>,
+pub struct AstTtl {
+	pub duration: AstToken,
+	pub anchor: Option<Fragment>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstPersistent<'bump> {
+pub struct AstPersistent {
 	pub value: bool,
-	pub token: Token<'bump>,
+	pub token: Fragment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -62,33 +61,33 @@ pub enum AstRunAs {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstRowSettings<'bump> {
-	pub ttl: Option<AstTtl<'bump>>,
-	pub persistent: Option<AstPersistent<'bump>>,
+pub struct AstRowSettings {
+	pub ttl: Option<AstTtl>,
+	pub persistent: Option<AstPersistent>,
 	pub ttl_eviction: AstEvictionVisibility,
 }
 
 #[derive(Debug, Default)]
-pub struct AstColumnSettings<'bump> {
-	pub encoding: Option<AstSeriesEncoding<'bump>>,
+pub struct AstColumnSettings {
+	pub encoding: Option<AstSeriesEncoding>,
 }
 
 #[derive(Debug)]
-pub struct AstSeriesEncoding<'bump> {
-	pub name: BumpFragment<'bump>,
-	pub params: Vec<(BumpFragment<'bump>, BumpFragment<'bump>)>,
+pub struct AstSeriesEncoding {
+	pub name: Fragment,
+	pub params: Vec<(Fragment, Fragment)>,
 }
 
 #[derive(Debug, Default)]
-pub enum AstTimeDeclaration<'bump> {
+pub enum AstTimeDeclaration {
 	#[default]
 	Undeclared,
-	None(Token<'bump>),
+	None(Fragment),
 	Event {
-		keyword: Token<'bump>,
-		column: Token<'bump>,
+		keyword: Fragment,
+		column: Fragment,
 	},
-	Processing(Token<'bump>),
+	Processing(Fragment),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,73 +104,73 @@ pub struct AstPartitionColumn {
 }
 
 #[derive(Debug, Default)]
-pub struct AstViewWithClause<'bump> {
-	pub settings: Option<AstRowSettings<'bump>>,
+pub struct AstViewWithClause {
+	pub settings: Option<AstRowSettings>,
 	pub partition_by: Vec<AstPartitionColumn>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateSeries<'bump> {
-	pub token: Token<'bump>,
-	pub series: MaybeQualifiedSeriesIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
-	pub tag: Option<MaybeQualifiedSumTypeIdentifier<'bump>>,
-	pub key: Option<BumpFragment<'bump>>,
+pub struct AstCreateSeries {
+	pub token: Fragment,
+	pub series: MaybeQualifiedSeriesIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
+	pub tag: Option<MaybeQualifiedSumTypeIdentifier>,
+	pub key: Option<Fragment>,
 	pub precision: Option<AstTimestampPrecision>,
 	pub partition_by: Vec<AstPartitionColumn>,
-	pub settings: Option<AstRowSettings<'bump>>,
-	pub time_declaration: AstTimeDeclaration<'bump>,
-	pub column: Option<AstColumnSettings<'bump>>,
+	pub settings: Option<AstRowSettings>,
+	pub time_declaration: AstTimeDeclaration,
+	pub column: Option<AstColumnSettings>,
 }
 
 #[derive(Debug)]
-pub struct AstCreateTable<'bump> {
-	pub token: Token<'bump>,
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct AstCreateTable {
+	pub token: Fragment,
+	pub table: MaybeQualifiedTableIdentifier,
 	pub if_not_exists: bool,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
+	pub columns: Vec<AstColumnToCreate>,
 	pub partition_by: Vec<AstPartitionColumn>,
-	pub settings: Option<AstRowSettings<'bump>>,
-	pub time_declaration: AstTimeDeclaration<'bump>,
+	pub settings: Option<AstRowSettings>,
+	pub time_declaration: AstTimeDeclaration,
 }
 
 #[derive(Debug)]
-pub struct AstCreateProcedure<'bump> {
-	pub token: Token<'bump>,
-	pub name: MaybeQualifiedProcedureIdentifier<'bump>,
-	pub params: Vec<AstProcedureParam<'bump>>,
-	pub body: Vec<Ast<'bump>>,
+pub struct AstCreateProcedure {
+	pub token: Fragment,
+	pub name: MaybeQualifiedProcedureIdentifier,
+	pub params: Vec<AstProcedureParam>,
+	pub body: Vec<Ast>,
 	pub body_source: String,
 	pub is_test: bool,
 	pub run_as: AstRunAs,
 }
 
 #[derive(Debug)]
-pub struct AstCreateTest<'bump> {
-	pub token: Token<'bump>,
-	pub name: MaybeQualifiedTestIdentifier<'bump>,
+pub struct AstCreateTest {
+	pub token: Fragment,
+	pub name: MaybeQualifiedTestIdentifier,
 	pub cases: Option<String>,
-	pub body: Vec<Ast<'bump>>,
+	pub body: Vec<Ast>,
 	pub body_source: String,
 }
 
 #[derive(Debug)]
-pub enum AstRunTests<'bump> {
+pub enum AstRunTests {
 	All {
-		token: Token<'bump>,
+		token: Fragment,
 	},
 	Namespace {
-		token: Token<'bump>,
-		namespace: MaybeQualifiedNamespaceIdentifier<'bump>,
+		token: Fragment,
+		namespace: MaybeQualifiedNamespaceIdentifier,
 	},
 	Single {
-		token: Token<'bump>,
-		test: MaybeQualifiedTestIdentifier<'bump>,
+		token: Fragment,
+		test: MaybeQualifiedTestIdentifier,
 	},
 }
 
-impl<'bump> AstRunTests<'bump> {
-	pub fn token(&self) -> &Token<'bump> {
+impl AstRunTests {
+	pub fn token(&self) -> &Fragment {
 		match self {
 			AstRunTests::All {
 				token,
@@ -189,83 +188,83 @@ impl<'bump> AstRunTests<'bump> {
 }
 
 #[derive(Debug)]
-pub struct AstProcedureParam<'bump> {
-	pub name: BumpFragment<'bump>,
-	pub param_type: AstType<'bump>,
+pub struct AstProcedureParam {
+	pub name: Fragment,
+	pub param_type: AstType,
 }
 
 #[derive(Debug)]
-pub struct AstCreateRingBuffer<'bump> {
-	pub token: Token<'bump>,
-	pub ringbuffer: MaybeQualifiedRingBufferIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
+pub struct AstCreateRingBuffer {
+	pub token: Fragment,
+	pub ringbuffer: MaybeQualifiedRingBufferIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
 	pub capacity: u64,
 	pub partition_by: Vec<AstPartitionColumn>,
-	pub settings: Option<AstRowSettings<'bump>>,
-	pub time_declaration: AstTimeDeclaration<'bump>,
+	pub settings: Option<AstRowSettings>,
+	pub time_declaration: AstTimeDeclaration,
 }
 
 #[derive(Debug)]
-pub struct AstCreateQueue<'bump> {
-	pub token: Token<'bump>,
-	pub queue: MaybeQualifiedQueueIdentifier<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
+pub struct AstCreateQueue {
+	pub token: Fragment,
+	pub queue: MaybeQualifiedQueueIdentifier,
+	pub columns: Vec<AstColumnToCreate>,
 	pub partition_by: Vec<AstPartitionColumn>,
-	pub dispatch: AstQueueDispatch<'bump>,
-	pub deduplicate: Option<AstQueueDeduplicate<'bump>>,
-	pub done: Option<AstQueueDone<'bump>>,
-	pub retry: Option<AstQueueRetry<'bump>>,
-	pub time_declaration: AstTimeDeclaration<'bump>,
+	pub dispatch: AstQueueDispatch,
+	pub deduplicate: Option<AstQueueDeduplicate>,
+	pub done: Option<AstQueueDone>,
+	pub retry: Option<AstQueueRetry>,
+	pub time_declaration: AstTimeDeclaration,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstQueueDispatch<'bump> {
-	Fifo(AstQueueFifo<'bump>),
+pub enum AstQueueDispatch {
+	Fifo(AstQueueFifo),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstQueueFifo<'bump> {
-	pub token: Token<'bump>,
-	pub ordered_by: Option<Token<'bump>>,
+pub struct AstQueueFifo {
+	pub token: Fragment,
+	pub ordered_by: Option<Fragment>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstQueueDeduplicate<'bump> {
-	pub token: Token<'bump>,
-	pub by: Vec<Token<'bump>>,
-	pub ttl: Option<Token<'bump>>,
+pub struct AstQueueDeduplicate {
+	pub token: Fragment,
+	pub by: Vec<Fragment>,
+	pub ttl: Option<AstToken>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstQueueDone<'bump> {
-	pub ttl: Option<Token<'bump>>,
+pub struct AstQueueDone {
+	pub ttl: Option<AstToken>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstQueueRetry<'bump> {
-	pub attempts: Option<Token<'bump>>,
-	pub backoff: Option<Token<'bump>>,
+pub struct AstQueueRetry {
+	pub attempts: Option<Fragment>,
+	pub backoff: Option<AstToken>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstCreateDictionary<'bump> {
-	pub token: Token<'bump>,
+pub struct AstCreateDictionary {
+	pub token: Fragment,
 	pub if_not_exists: bool,
-	pub dictionary: MaybeQualifiedDictionaryIdentifier<'bump>,
-	pub value_type: AstType<'bump>,
-	pub id_type: AstType<'bump>,
+	pub dictionary: MaybeQualifiedDictionaryIdentifier,
+	pub value_type: AstType,
+	pub id_type: AstType,
 }
 
 #[derive(Debug)]
-pub struct AstCreateSumType<'bump> {
-	pub token: Token<'bump>,
+pub struct AstCreateSumType {
+	pub token: Fragment,
 	pub if_not_exists: bool,
-	pub name: MaybeQualifiedSumTypeIdentifier<'bump>,
-	pub variants: Vec<AstVariant<'bump>>,
+	pub name: MaybeQualifiedSumTypeIdentifier,
+	pub variants: Vec<AstVariant>,
 }
 
 #[derive(Debug)]
-pub struct AstVariant<'bump> {
-	pub name: BumpFragment<'bump>,
-	pub columns: Vec<AstColumnToCreate<'bump>>,
+pub struct AstVariant {
+	pub name: Fragment,
+	pub columns: Vec<AstColumnToCreate>,
 }

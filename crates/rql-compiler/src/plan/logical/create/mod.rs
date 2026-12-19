@@ -66,11 +66,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create<'bump>(
+	pub(crate) fn compile_create(
 		&self,
-		ast: AstCreate<'bump>,
+		ast: AstCreate,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstCreate::DeferredView(node) => self.compile_deferred_view(node, tx),
 			AstCreate::DeferredWindowedViewGroup(node) => {
@@ -129,14 +129,14 @@ impl Compiler {
 	}
 }
 
-pub(crate) fn column_saturation_property(value: &Ast<'_>) -> Result<ColumnPropertyKind, ValueError> {
+pub(crate) fn column_saturation_property(value: &Ast) -> Result<ColumnPropertyKind, ValueError> {
 	if matches!(value, Ast::Literal(AstLiteral::None(_))) {
 		return Ok(ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None));
 	}
 	if value.is_identifier() && value.as_identifier().text() == "error" {
 		return Ok(ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error));
 	}
-	Err(invalid_column_property(value, format!("Unknown saturation strategy: {}", value.token().fragment.text())))
+	Err(invalid_column_property(value, format!("Unknown saturation strategy: {}", value.token().text())))
 }
 
 pub(crate) fn reject_dictionary_on_decimal(column: &str, ty: &ValueType, fragment: Fragment) -> Result<(), ValueError> {
@@ -151,15 +151,15 @@ pub(crate) fn reject_dictionary_on_decimal(column: &str, ty: &ValueType, fragmen
 	Ok(())
 }
 
-pub(crate) fn reject_column_default(value: &Ast<'_>) -> ValueError {
+pub(crate) fn reject_column_default(value: &Ast) -> ValueError {
 	invalid_column_property(value, "Column defaults are not supported".to_string())
 }
 
-fn invalid_column_property(value: &Ast<'_>, message: String) -> ValueError {
+fn invalid_column_property(value: &Ast, message: String) -> ValueError {
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::InvalidColumnProperty,
 		message,
-		fragment: value.token().fragment.to_owned(),
+		fragment: value.token().to_owned(),
 	})
 }
 

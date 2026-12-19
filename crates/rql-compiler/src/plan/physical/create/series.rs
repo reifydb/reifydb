@@ -19,10 +19,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_series<'bump>(
+	pub(crate) fn compile_create_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateSeriesNode<'_>,
+		create: logical::create::node::CreateSeriesNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.series.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

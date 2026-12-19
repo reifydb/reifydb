@@ -19,7 +19,7 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn view_or_table_not_found<'bump>(
+	pub(crate) fn view_or_table_not_found(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		namespace: &Namespace,
@@ -35,10 +35,10 @@ impl Compiler {
 		Ok(ValueError(Box::new(table_not_found(fragment, namespace.name(), name.text()))))
 	}
 
-	pub fn compile<'bump>(
+	pub fn compile(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		logical: impl IntoIterator<Item = LogicalPlan<'bump>>,
+		logical: impl IntoIterator<Item = LogicalPlan>,
 	) -> Result<Option<PhysicalPlan>, ValueError> {
 		match fold(logical)? {
 			Some(tree) => {
@@ -49,10 +49,10 @@ impl Compiler {
 		}
 	}
 
-	pub(crate) fn compile_branch<'bump>(
+	pub(crate) fn compile_branch(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		statements: Vec<Vec<LogicalPlan<'bump>>>,
+		statements: Vec<Vec<LogicalPlan>>,
 	) -> Result<Vec<PhysicalPlan>, ValueError> {
 		let mut branch = Vec::with_capacity(statements.len());
 		for statement in statements {
@@ -63,10 +63,10 @@ impl Compiler {
 		Ok(branch)
 	}
 
-	pub(crate) fn compile_tree<'bump>(
+	pub(crate) fn compile_tree(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		tree: QueryTree<'bump>,
+		tree: QueryTree,
 	) -> Result<PhysicalPlan, ValueError> {
 		match tree {
 			QueryTree::Aggregate {

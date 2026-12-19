@@ -11,9 +11,9 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_map<'bump>(&self, ast: AstMap<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_map(&self, ast: AstMap) -> Result<LogicalPlan, ValueError> {
 		if ast.nodes.is_empty() {
-			return_error!(empty_map(ast.token.fragment.to_owned()));
+			return_error!(empty_map(ast.token.to_owned()));
 		}
 		let map = ast
 			.nodes

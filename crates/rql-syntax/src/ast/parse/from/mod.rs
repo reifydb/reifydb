@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -13,13 +13,12 @@ use crate::{
 		identifier::UnresolvedObjectIdentifier,
 		parse::Parser,
 	},
-	bump::BumpFragment,
 	diagnostic::AstError,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_from(&mut self) -> Result<AstFrom<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_from(&mut self) -> Result<AstFrom, ValueError> {
 		let token = self.consume_keyword(Keyword::From)?;
 
 		let is_inline = if let Ok(current) = self.current() {
@@ -30,7 +29,7 @@ impl<'bump> Parser<'bump> {
 
 		if is_inline {
 			Ok(AstFrom::Inline {
-				token,
+				token: self.tokens.fragment(&token),
 				list: self.parse_static()?,
 			})
 		} else {
@@ -39,18 +38,18 @@ impl<'bump> Parser<'bump> {
 				TokenKind::Variable => {
 					let var_token = self.advance()?;
 
-					if var_token.fragment.text() == "$env" {
+					if self.tokens.text(&var_token) == "$env" {
 						return Ok(AstFrom::Environment {
-							token,
+							token: self.tokens.fragment(&token),
 						});
 					}
 
 					let variable = AstVariable {
-						token: var_token,
+						token: self.tokens.fragment(&var_token),
 					};
 
 					return Ok(AstFrom::Variable {
-						token,
+						token: self.tokens.fragment(&token),
 						variable,
 					});
 				}
@@ -58,7 +57,7 @@ impl<'bump> Parser<'bump> {
 				_ => {
 					return Err(AstError::UnexpectedToken {
 						expected: "expected identifier or variable".to_string(),
-						fragment: current.fragment.to_owned(),
+						fragment: self.tokens.fragment(&current),
 					}
 					.into());
 				}
@@ -92,12 +91,12 @@ impl<'bump> Parser<'bump> {
 					let first = segments[0].fragment();
 					let line = first.line();
 					let column = first.column();
-					BumpFragment::derived(self.bump(), &combined, line, column)
+					Fragment::statement(&combined, line.0, column.0)
 				};
 				let (nodes, _has_braces) = self.parse_expressions(true, None)?;
 
 				return Ok(AstFrom::Generator(AstGenerator {
-					token,
+					token: self.tokens.fragment(&token),
 					name: function_name,
 					nodes,
 				}));
@@ -111,7 +110,7 @@ impl<'bump> Parser<'bump> {
 
 				if !self.is_eof() && self.current()?.is_identifier() {
 					let alias_token = self.consume_identifier()?;
-					source = source.with_alias(alias_token.fragment);
+					source = source.with_alias(self.tokens.fragment(&alias_token));
 				}
 
 				source
@@ -122,7 +121,7 @@ impl<'bump> Parser<'bump> {
 					if current.is_keyword(Keyword::Using) {
 						self.consume_keyword(Keyword::Using)?;
 						let index_token = self.consume_identifier()?;
-						Some(index_token.fragment)
+						Some(self.tokens.fragment(&index_token))
 					} else {
 						None
 					}
@@ -134,14 +133,14 @@ impl<'bump> Parser<'bump> {
 			};
 
 			Ok(AstFrom::Source {
-				token,
+				token: self.tokens.fragment(&token),
 				source,
 				index_name,
 			})
 		}
 	}
 
-	pub(crate) fn parse_static(&mut self) -> Result<AstList<'bump>, ValueError> {
+	pub(crate) fn parse_static(&mut self) -> Result<AstList, ValueError> {
 		let token = self.consume_operator(Operator::OpenBracket)?;
 
 		let mut nodes = Vec::new();
@@ -166,7 +165,7 @@ impl<'bump> Parser<'bump> {
 			} else {
 				return Err(AstError::UnexpectedToken {
 					expected: "expected '{' or '(' in inline data".to_string(),
-					fragment: current.fragment.to_owned(),
+					fragment: self.tokens.fragment(&current),
 				}
 				.into());
 			}
@@ -176,7 +175,7 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseBracket)?;
 		Ok(AstList {
-			token,
+			token: self.tokens.fragment(&token),
 			nodes,
 		})
 	}

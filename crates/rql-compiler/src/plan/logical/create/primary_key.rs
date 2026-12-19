@@ -8,11 +8,11 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, CreatePrimaryKeyNode, LogicalPlan, create::node::PrimaryKeyColumn, syntax};
 
 impl Compiler {
-	pub(crate) fn compile_create_primary_key<'bump>(
+	pub(crate) fn compile_create_primary_key(
 		&self,
-		ast: AstCreatePrimaryKey<'bump>,
+		ast: AstCreatePrimaryKey,
 		_tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let columns = ast
 			.columns
 			.into_iter()

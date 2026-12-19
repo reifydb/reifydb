@@ -5,89 +5,86 @@ use std::ops::Index;
 
 use reifydb_value::fragment::Fragment;
 
-use crate::{
+use crate::ast::{
 	ast::{
-		ast::{
-			Ast,
-			create_view::AstSubQuery,
-			expression::{
-				AstLiteralBoolean, AstLiteralDuration, AstLiteralNone, AstLiteralNumber,
-				AstLiteralTemporal, AstLiteralText, AstVariable,
-			},
+		Ast,
+		create_view::AstSubQuery,
+		expression::{
+			AstLiteralBoolean, AstLiteralDuration, AstLiteralNone, AstLiteralNumber, AstLiteralTemporal,
+			AstLiteralText, AstVariable,
 		},
-		identifier::{MaybeQualifiedColumnIdentifier, UnresolvedObjectIdentifier},
+		token::AstToken,
 	},
-	bump::{BumpBox, BumpFragment},
-	token::token::Token,
+	identifier::{MaybeQualifiedColumnIdentifier, UnresolvedObjectIdentifier},
 };
 
 #[derive(Debug)]
-pub struct AstAssert<'bump> {
-	pub token: Token<'bump>,
+pub struct AstAssert {
+	pub token: Fragment,
 
-	pub node: Option<BumpBox<'bump, Ast<'bump>>>,
+	pub node: Option<Box<Ast>>,
 
 	pub body: Option<String>,
 
 	pub expect_error: bool,
-	pub message: Option<Token<'bump>>,
-	pub rql: &'bump str,
+	pub message: Option<Fragment>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug)]
-pub enum AstDescribe<'bump> {
+pub enum AstDescribe {
 	Query {
-		token: Token<'bump>,
-		node: BumpBox<'bump, Ast<'bump>>,
+		token: Fragment,
+		node: Box<Ast>,
 	},
 }
 
 #[derive(Debug)]
-pub struct AstFilter<'bump> {
-	pub token: Token<'bump>,
-	pub node: BumpBox<'bump, Ast<'bump>>,
-	pub rql: &'bump str,
+pub struct AstFilter {
+	pub token: Fragment,
+	pub node: Box<Ast>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstGate<'bump> {
-	pub token: Token<'bump>,
-	pub node: BumpBox<'bump, Ast<'bump>>,
-	pub rql: &'bump str,
+pub struct AstGate {
+	pub token: Fragment,
+	pub node: Box<Ast>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug)]
-pub enum AstFrom<'bump> {
+pub enum AstFrom {
 	Source {
-		token: Token<'bump>,
-		source: UnresolvedObjectIdentifier<'bump>,
-		index_name: Option<BumpFragment<'bump>>,
+		token: Fragment,
+		source: UnresolvedObjectIdentifier,
+		index_name: Option<Fragment>,
 	},
 	Variable {
-		token: Token<'bump>,
-		variable: AstVariable<'bump>,
+		token: Fragment,
+		variable: AstVariable,
 	},
 	Environment {
-		token: Token<'bump>,
+		token: Fragment,
 	},
 	Inline {
-		token: Token<'bump>,
-		list: AstList<'bump>,
+		token: Fragment,
+		list: AstList,
 	},
-	Generator(AstGenerator<'bump>),
+	Generator(AstGenerator),
 }
 
 #[derive(Debug)]
-pub struct AstAggregate<'bump> {
-	pub token: Token<'bump>,
-	pub by: Vec<Ast<'bump>>,
-	pub map: Vec<Ast<'bump>>,
-	pub with: Option<AstOperatorWith<'bump>>,
-	pub rql: &'bump str,
+pub struct AstAggregate {
+	pub token: Fragment,
+	pub by: Vec<Ast>,
+	pub map: Vec<Ast>,
+	pub with: Option<AstOperatorWith>,
+	pub rql: Fragment,
 }
 
-impl<'bump> AstFrom<'bump> {
-	pub fn token(&self) -> &Token<'bump> {
+impl AstFrom {
+	pub fn token(&self) -> &Fragment {
 		match self {
 			AstFrom::Source {
 				token,
@@ -110,30 +107,30 @@ impl<'bump> AstFrom<'bump> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstTakeValue<'bump> {
+pub enum AstTakeValue {
 	Literal(usize),
-	Variable(Token<'bump>),
+	Variable(Fragment),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstTake<'bump> {
-	pub token: Token<'bump>,
-	pub take: AstTakeValue<'bump>,
+pub struct AstTake {
+	pub token: Fragment,
+	pub take: AstTakeValue,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstSkip<'bump> {
-	pub token: Token<'bump>,
-	pub skip: AstTakeValue<'bump>,
+pub struct AstSkip {
+	pub token: Fragment,
+	pub skip: AstTakeValue,
 }
 
 #[derive(Debug)]
-pub struct AstList<'bump> {
-	pub token: Token<'bump>,
-	pub nodes: Vec<Ast<'bump>>,
+pub struct AstList {
+	pub token: Fragment,
+	pub nodes: Vec<Ast>,
 }
 
-impl<'bump> AstList<'bump> {
+impl AstList {
 	pub fn len(&self) -> usize {
 		self.nodes.len()
 	}
@@ -143,8 +140,8 @@ impl<'bump> AstList<'bump> {
 	}
 }
 
-impl<'bump> Index<usize> for AstList<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstList {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.nodes[index]
@@ -152,24 +149,24 @@ impl<'bump> Index<usize> for AstList<'bump> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstLiteral<'bump> {
-	Bool(AstLiteralBoolean<'bump>),
-	Number(AstLiteralNumber<'bump>),
-	Text(AstLiteralText<'bump>),
-	Temporal(AstLiteralTemporal<'bump>),
-	Duration(AstLiteralDuration<'bump>),
-	None(AstLiteralNone<'bump>),
+pub enum AstLiteral {
+	Bool(AstLiteralBoolean),
+	Number(AstLiteralNumber),
+	Text(AstLiteralText),
+	Temporal(AstLiteralTemporal),
+	Duration(AstLiteralDuration),
+	None(AstLiteralNone),
 }
 
-impl<'bump> AstLiteral<'bump> {
-	pub fn fragment(self) -> BumpFragment<'bump> {
+impl AstLiteral {
+	pub fn fragment(self) -> Fragment {
 		match self {
-			AstLiteral::Bool(literal) => literal.0.fragment,
-			AstLiteral::Number(literal) => literal.0.fragment,
-			AstLiteral::Text(literal) => literal.0.fragment,
-			AstLiteral::Temporal(literal) => literal.0.fragment,
-			AstLiteral::Duration(literal) => literal.0.fragment,
-			AstLiteral::None(literal) => literal.0.fragment,
+			AstLiteral::Bool(literal) => literal.0,
+			AstLiteral::Number(literal) => literal.0,
+			AstLiteral::Text(literal) => literal.0,
+			AstLiteral::Temporal(literal) => literal.0,
+			AstLiteral::Duration(literal) => literal.0,
+			AstLiteral::None(literal) => literal.0,
 		}
 	}
 }
@@ -182,44 +179,44 @@ pub enum JoinConnector {
 }
 
 #[derive(Debug)]
-pub struct AstJoinExpressionPair<'bump> {
-	pub first: BumpBox<'bump, Ast<'bump>>,
-	pub second: BumpBox<'bump, Ast<'bump>>,
+pub struct AstJoinExpressionPair {
+	pub first: Box<Ast>,
+	pub second: Box<Ast>,
 	pub connector: Option<JoinConnector>,
-	pub fragment: BumpFragment<'bump>,
+	pub fragment: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstUsingClause<'bump> {
-	pub token: Token<'bump>,
-	pub pairs: Vec<AstJoinExpressionPair<'bump>>,
+pub struct AstUsingClause {
+	pub token: Fragment,
+	pub pairs: Vec<AstJoinExpressionPair>,
 }
 
 #[derive(Debug)]
-pub enum AstJoin<'bump> {
+pub enum AstJoin {
 	InnerJoin {
-		token: Token<'bump>,
-		subquery: AstSubQuery<'bump>,
-		using_clause: AstUsingClause<'bump>,
-		alias: BumpFragment<'bump>,
-		with: Option<AstOperatorWith<'bump>>,
-		rql: &'bump str,
+		token: Fragment,
+		subquery: AstSubQuery,
+		using_clause: AstUsingClause,
+		alias: Fragment,
+		with: Option<AstOperatorWith>,
+		rql: Fragment,
 	},
 	LeftJoin {
-		token: Token<'bump>,
-		subquery: AstSubQuery<'bump>,
-		using_clause: AstUsingClause<'bump>,
-		alias: BumpFragment<'bump>,
-		with: Option<AstOperatorWith<'bump>>,
-		rql: &'bump str,
+		token: Fragment,
+		subquery: AstSubQuery,
+		using_clause: AstUsingClause,
+		alias: Fragment,
+		with: Option<AstOperatorWith>,
+		rql: Fragment,
 	},
 	NaturalJoin {
-		token: Token<'bump>,
-		subquery: AstSubQuery<'bump>,
+		token: Fragment,
+		subquery: AstSubQuery,
 		join_type: Option<AstJoinType>,
-		alias: BumpFragment<'bump>,
-		with: Option<AstOperatorWith<'bump>>,
-		rql: &'bump str,
+		alias: Fragment,
+		with: Option<AstOperatorWith>,
+		rql: Fragment,
 	},
 }
 
@@ -231,54 +228,54 @@ pub enum AstJoinType {
 }
 
 #[derive(Debug)]
-pub struct AstLookup<'bump> {
-	pub token: Token<'bump>,
+pub struct AstLookup {
+	pub token: Fragment,
 	pub join_type: AstJoinType,
-	pub subquery: AstSubQuery<'bump>,
-	pub using_clause: AstUsingClause<'bump>,
-	pub alias: BumpFragment<'bump>,
-	pub with: Option<AstOperatorWith<'bump>>,
-	pub rql: &'bump str,
+	pub subquery: AstSubQuery,
+	pub using_clause: AstUsingClause,
+	pub alias: Fragment,
+	pub with: Option<AstOperatorWith>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstChanges<'bump> {
-	pub token: Token<'bump>,
-	pub with: Option<AstOperatorWith<'bump>>,
+pub struct AstChanges {
+	pub token: Fragment,
+	pub with: Option<AstOperatorWith>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDistinct<'bump> {
-	pub token: Token<'bump>,
-	pub columns: Vec<MaybeQualifiedColumnIdentifier<'bump>>,
-	pub with: Option<AstOperatorWith<'bump>>,
-	pub rql: &'bump str,
+pub struct AstDistinct {
+	pub token: Fragment,
+	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
+	pub with: Option<AstOperatorWith>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstSort<'bump> {
-	pub token: Token<'bump>,
-	pub columns: Vec<MaybeQualifiedColumnIdentifier<'bump>>,
-	pub directions: Vec<Option<BumpFragment<'bump>>>,
-	pub rql: &'bump str,
+pub struct AstSort {
+	pub token: Fragment,
+	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
+	pub directions: Vec<Option<Fragment>>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstMap<'bump> {
-	pub token: Token<'bump>,
-	pub nodes: Vec<Ast<'bump>>,
-	pub rql: &'bump str,
+pub struct AstMap {
+	pub token: Fragment,
+	pub nodes: Vec<Ast>,
+	pub rql: Fragment,
 }
 
-impl<'bump> Index<usize> for AstMap<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstMap {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.nodes[index]
 	}
 }
 
-impl<'bump> AstMap<'bump> {
+impl AstMap {
 	pub fn len(&self) -> usize {
 		self.nodes.len()
 	}
@@ -289,21 +286,21 @@ impl<'bump> AstMap<'bump> {
 }
 
 #[derive(Debug)]
-pub struct AstGenerator<'bump> {
-	pub token: Token<'bump>,
-	pub name: BumpFragment<'bump>,
-	pub nodes: Vec<Ast<'bump>>,
+pub struct AstGenerator {
+	pub token: Fragment,
+	pub name: Fragment,
+	pub nodes: Vec<Ast>,
 }
 
-impl<'bump> Index<usize> for AstGenerator<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstGenerator {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.nodes[index]
 	}
 }
 
-impl<'bump> AstGenerator<'bump> {
+impl AstGenerator {
 	pub fn len(&self) -> usize {
 		self.nodes.len()
 	}
@@ -314,21 +311,21 @@ impl<'bump> AstGenerator<'bump> {
 }
 
 #[derive(Debug)]
-pub struct AstExtend<'bump> {
-	pub token: Token<'bump>,
-	pub nodes: Vec<Ast<'bump>>,
-	pub rql: &'bump str,
+pub struct AstExtend {
+	pub token: Fragment,
+	pub nodes: Vec<Ast>,
+	pub rql: Fragment,
 }
 
-impl<'bump> Index<usize> for AstExtend<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstExtend {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.nodes[index]
 	}
 }
 
-impl<'bump> AstExtend<'bump> {
+impl AstExtend {
 	pub fn len(&self) -> usize {
 		self.nodes.len()
 	}
@@ -339,13 +336,13 @@ impl<'bump> AstExtend<'bump> {
 }
 
 #[derive(Debug)]
-pub struct AstPatch<'bump> {
-	pub token: Token<'bump>,
-	pub assignments: Vec<Ast<'bump>>,
-	pub rql: &'bump str,
+pub struct AstPatch {
+	pub token: Fragment,
+	pub assignments: Vec<Ast>,
+	pub rql: Fragment,
 }
 
-impl<'bump> AstPatch<'bump> {
+impl AstPatch {
 	pub fn len(&self) -> usize {
 		self.assignments.len()
 	}
@@ -355,8 +352,8 @@ impl<'bump> AstPatch<'bump> {
 	}
 }
 
-impl<'bump> Index<usize> for AstPatch<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstPatch {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.assignments[index]
@@ -372,52 +369,52 @@ pub enum AstWindowKind {
 }
 
 #[derive(Debug)]
-pub struct AstWindow<'bump> {
-	pub token: Token<'bump>,
+pub struct AstWindow {
+	pub token: Fragment,
 	pub kind: AstWindowKind,
-	pub with: Option<AstOperatorWith<'bump>>,
-	pub aggregations: Vec<Ast<'bump>>,
-	pub group_by: Vec<Ast<'bump>>,
-	pub rql: &'bump str,
+	pub with: Option<AstOperatorWith>,
+	pub aggregations: Vec<Ast>,
+	pub group_by: Vec<Ast>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstOperatorWith<'bump> {
-	pub token: Token<'bump>,
-	pub entries: Vec<AstOperatorWithEntry<'bump>>,
+pub struct AstOperatorWith {
+	pub token: Fragment,
+	pub entries: Vec<AstOperatorWithEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstOperatorWithEntry<'bump> {
-	pub key: AstOperatorWithKey<'bump>,
-	pub value: Option<AstOperatorWithValue<'bump>>,
+pub struct AstOperatorWithEntry {
+	pub key: AstOperatorWithKey,
+	pub value: Option<AstOperatorWithValue>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstOperatorWithKey<'bump> {
-	Word(Token<'bump>),
-	Column(MaybeQualifiedColumnIdentifier<'bump>),
+pub enum AstOperatorWithKey {
+	Word(Fragment),
+	Column(MaybeQualifiedColumnIdentifier),
 }
 
-impl<'bump> AstOperatorWithKey<'bump> {
+impl AstOperatorWithKey {
 	pub fn word(&self) -> Option<&str> {
 		match self {
-			AstOperatorWithKey::Word(token) => Some(token.fragment.text()),
+			AstOperatorWithKey::Word(token) => Some(token.text()),
 			AstOperatorWithKey::Column(_) => None,
 		}
 	}
 
 	pub fn fragment(&self) -> Fragment {
 		match self {
-			AstOperatorWithKey::Word(token) => token.fragment.to_owned(),
+			AstOperatorWithKey::Word(token) => token.to_owned(),
 			AstOperatorWithKey::Column(column) => column.name.to_owned(),
 		}
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstOperatorWithValue<'bump> {
-	Literal(Token<'bump>),
-	Word(Token<'bump>),
-	Block(Vec<AstOperatorWithEntry<'bump>>),
+pub enum AstOperatorWithValue {
+	Literal(AstToken),
+	Word(AstToken),
+	Block(Vec<AstOperatorWithEntry>),
 }

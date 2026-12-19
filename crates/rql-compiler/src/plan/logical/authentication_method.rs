@@ -5,13 +5,16 @@ use std::collections::BTreeMap;
 
 use reifydb_rql_plan::nodes::security::AlterMethodTtl;
 use reifydb_rql_syntax::{
-	ast::ast::identity::{
-		AstAlterAuthenticationMethod, AstAuthenticationMethodSetting, AstCreateAuthenticationMethod,
-		AstDropAuthenticationMethod,
+	ast::ast::{
+		identity::{
+			AstAlterAuthenticationMethod, AstAuthenticationMethodSetting, AstCreateAuthenticationMethod,
+			AstDropAuthenticationMethod,
+		},
+		token::AstToken,
 	},
 	token::{
 		keyword::FOREVER,
-		token::{Literal, Token, TokenKind},
+		token::{Literal, TokenKind},
 	},
 };
 use reifydb_value::{error::ValueError, value::duration::Duration};
@@ -27,10 +30,10 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_authentication_method<'bump>(
+	pub(crate) fn compile_create_authentication_method(
 		&self,
-		ast: AstCreateAuthenticationMethod<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+		ast: AstCreateAuthenticationMethod,
+	) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateAuthenticationMethod(CreateAuthenticationMethodNode {
 			name: ast.name.to_owned(),
 			ttl: compile_method_ttl(&ast.ttl)?,
@@ -39,10 +42,10 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_alter_authentication_method<'bump>(
+	pub(crate) fn compile_alter_authentication_method(
 		&self,
-		ast: AstAlterAuthenticationMethod<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+		ast: AstAlterAuthenticationMethod,
+	) -> Result<LogicalPlan, ValueError> {
 		let ttl = match &ast.ttl {
 			Some(token) => AlterMethodTtl::Set(compile_method_ttl(token)?),
 			None => AlterMethodTtl::Keep,
@@ -56,10 +59,10 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn compile_drop_authentication_method<'bump>(
+	pub(crate) fn compile_drop_authentication_method(
 		&self,
-		ast: AstDropAuthenticationMethod<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+		ast: AstDropAuthenticationMethod,
+	) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::DropAuthenticationMethod(DropAuthenticationMethodNode {
 			name: ast.name.to_owned(),
 			if_exists: ast.if_exists,
@@ -67,17 +70,17 @@ impl Compiler {
 	}
 }
 
-fn compile_method_ttl(token: &Token<'_>) -> Result<Option<Duration>, ValueError> {
+fn compile_method_ttl(token: &AstToken) -> Result<Option<Duration>, ValueError> {
 	if token.fragment.text() == FOREVER {
 		return Ok(None);
 	}
 	compile_duration(token, DurationBound::Positive, "'ttl'").map(Some)
 }
 
-fn is_true(token: &Token<'_>) -> bool {
+fn is_true(token: &AstToken) -> bool {
 	token.kind == TokenKind::Literal(Literal::True)
 }
 
-fn compile_method_properties(settings: &[AstAuthenticationMethodSetting<'_>]) -> BTreeMap<String, String> {
+fn compile_method_properties(settings: &[AstAuthenticationMethodSetting]) -> BTreeMap<String, String> {
 	settings.iter().map(|s| (s.key.text().to_string(), s.value.text().to_string())).collect()
 }

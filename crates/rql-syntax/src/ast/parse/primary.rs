@@ -20,7 +20,6 @@ use crate::{
 		},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	diagnostic::AstError,
 	token::{
 		keyword::Keyword,
@@ -30,27 +29,27 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	fn try_parse_keyword_as_function_call(&mut self) -> Result<Ast<'bump>, ValueError> {
-		if self.token_index + 1 < self.tokens.len()
-			&& self.tokens[self.token_index + 1].is_operator(Operator::OpenParen)
+impl Parser {
+	fn try_parse_keyword_as_function_call(&mut self) -> Result<Ast, ValueError> {
+		if self.token_index + 1 < self.tokens.as_slice().len()
+			&& self.tokens.as_slice()[self.token_index + 1].is_operator(Operator::OpenParen)
 		{
 			let first_ident_token = self.consume_identifier()?;
 			let open_paren_token = self.advance()?;
 			let arguments = self.parse_tuple_call(open_paren_token)?;
-			let function = MaybeQualifiedFunctionIdentifier::new(first_ident_token.fragment);
+			let function = MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&first_ident_token));
 			Ok(Ast::CallFunction(AstCallFunction {
-				token: first_ident_token,
+				token: self.tokens.fragment(&first_ident_token),
 				function,
 				arguments,
-				full_fragment: self.span_since(&first_ident_token.fragment),
+				full_fragment: self.source_since(&first_ident_token),
 			}))
 		} else {
 			Ok(Ast::Identifier(self.parse_as_identifier()?))
 		}
 	}
 
-	pub(crate) fn parse_primary(&mut self) -> Result<Ast<'bump>, ValueError> {
+	pub(crate) fn parse_primary(&mut self) -> Result<Ast, ValueError> {
 		loop {
 			if self.is_eof() {
 				return Ok(Ast::Nop);
@@ -69,7 +68,9 @@ impl<'bump> Parser<'bump> {
 				Operator::Plus | Operator::Minus | Operator::Bang | Operator::Not => {
 					self.parse_prefix()
 				}
-				Operator::Asterisk => Ok(Ast::Wildcard(AstWildcard(self.advance()?))),
+				Operator::Asterisk => Ok(Ast::Wildcard(AstWildcard(
+					self.advance().map(|t| self.tokens.fragment(&t))?,
+				))),
 				Operator::OpenBracket => Ok(Ast::List(self.parse_list()?)),
 				Operator::OpenParen => {
 					if self.is_closure_pattern() {
@@ -80,7 +81,7 @@ impl<'bump> Parser<'bump> {
 				}
 				Operator::OpenCurly => Ok(Ast::Inline(self.parse_inline()?)),
 				_ => Err(AstError::UnsupportedToken {
-					fragment: self.advance()?.fragment.to_owned(),
+					fragment: self.advance().map(|t| self.tokens.fragment(&t))?,
 				}
 				.into()),
 			},
@@ -100,8 +101,8 @@ impl<'bump> Parser<'bump> {
 						self.consume_operator(Operator::CloseCurly)?;
 					}
 					Ok(Ast::Require(AstRequire {
-						token,
-						body: BumpBox::new_in(body, self.bump()),
+						token: self.tokens.fragment(&token),
+						body: Box::new(body),
 					}))
 				}
 				Keyword::From => Ok(Ast::From(self.parse_from()?)),
@@ -114,20 +115,20 @@ impl<'bump> Parser<'bump> {
 				Keyword::Cast => Ok(Ast::Cast(self.parse_cast()?)),
 				Keyword::Create => {
 					let create = self.parse_create()?;
-					Ok(Ast::Create(BumpBox::new_in(create, self.bump())))
+					Ok(Ast::Create(Box::new(create)))
 				}
 				Keyword::Alter => {
 					let alter = self.parse_alter()?;
-					Ok(Ast::Alter(BumpBox::new_in(alter, self.bump())))
+					Ok(Ast::Alter(Box::new(alter)))
 				}
 				Keyword::Drop => Ok(Ast::Drop(self.parse_drop()?)),
 				Keyword::Delete | Keyword::Insert | Keyword::Update => {
-					if self.token_index + 1 < self.tokens.len()
+					if self.token_index + 1 < self.tokens.as_slice().len()
 						&& (matches!(
-							self.tokens[self.token_index + 1].kind,
+							self.tokens.as_slice()[self.token_index + 1].kind,
 							TokenKind::Identifier | TokenKind::Keyword(_)
 						) || matches!(
-							self.tokens[self.token_index + 1].kind,
+							self.tokens.as_slice()[self.token_index + 1].kind,
 							TokenKind::Operator(Operator::OpenBracket)
 								| TokenKind::Operator(Operator::OpenCurly)
 								| TokenKind::Variable
@@ -144,27 +145,27 @@ impl<'bump> Parser<'bump> {
 				}
 				Keyword::Inner if self.is_next_keyword(Keyword::Lookup) => {
 					let lookup = self.parse_lookup(AstJoinType::Inner)?;
-					Ok(Ast::Lookup(BumpBox::new_in(lookup, self.bump())))
+					Ok(Ast::Lookup(Box::new(lookup)))
 				}
 				Keyword::Left if self.is_next_keyword(Keyword::Lookup) => {
 					let lookup = self.parse_lookup(AstJoinType::Left)?;
-					Ok(Ast::Lookup(BumpBox::new_in(lookup, self.bump())))
+					Ok(Ast::Lookup(Box::new(lookup)))
 				}
 				Keyword::Inner => {
 					let join = self.parse_inner_join()?;
-					Ok(Ast::Join(BumpBox::new_in(join, self.bump())))
+					Ok(Ast::Join(Box::new(join)))
 				}
 				Keyword::Join => {
 					let join = self.parse_join()?;
-					Ok(Ast::Join(BumpBox::new_in(join, self.bump())))
+					Ok(Ast::Join(Box::new(join)))
 				}
 				Keyword::Left => {
 					let join = self.parse_left_join()?;
-					Ok(Ast::Join(BumpBox::new_in(join, self.bump())))
+					Ok(Ast::Join(Box::new(join)))
 				}
 				Keyword::Natural => {
 					let join = self.parse_natural_join()?;
-					Ok(Ast::Join(BumpBox::new_in(join, self.bump())))
+					Ok(Ast::Join(Box::new(join)))
 				}
 				Keyword::Take => Ok(Ast::Take(self.parse_take()?)),
 				Keyword::Sort => Ok(Ast::Sort(self.parse_sort()?)),
@@ -189,7 +190,7 @@ impl<'bump> Parser<'bump> {
 							TokenKind::Separator(_)
 						) {
 							return Ok(Ast::RunTests(AstRunTests::All {
-								token,
+								token: self.tokens.fragment(&token),
 							}));
 						}
 
@@ -198,7 +199,7 @@ impl<'bump> Parser<'bump> {
 							segments.into_iter().map(|s| s.into_fragment()).collect(),
 						);
 						Ok(Ast::RunTests(AstRunTests::Namespace {
-							token,
+							token: self.tokens.fragment(&token),
 							namespace,
 						}))
 					} else if (self.consume_if(TokenKind::Keyword(Keyword::Test))?).is_some() {
@@ -209,11 +210,11 @@ impl<'bump> Parser<'bump> {
 						let test_ident = MaybeQualifiedTestIdentifier::new(name)
 							.with_namespace(namespace);
 						Ok(Ast::RunTests(AstRunTests::Single {
-							token,
+							token: self.tokens.fragment(&token),
 							test: test_ident,
 						}))
 					} else {
-						let fragment = self.current()?.fragment.to_owned();
+						let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 						Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::UnexpectedToken {
 								expected: "TESTS or TEST after RUN".to_string(),
@@ -235,9 +236,9 @@ impl<'bump> Parser<'bump> {
 				Keyword::Describe => Ok(Ast::Describe(self.parse_describe()?)),
 				Keyword::Window => Ok(Ast::Window(self.parse_window()?)),
 				Keyword::Udf => {
-					if self.token_index + 1 < self.tokens.len()
+					if self.token_index + 1 < self.tokens.as_slice().len()
 						&& matches!(
-							self.tokens[self.token_index + 1].kind,
+							self.tokens.as_slice()[self.token_index + 1].kind,
 							TokenKind::Identifier | TokenKind::Keyword(_)
 						) {
 						Ok(Ast::DefFunction(self.parse_def_function()?))
@@ -249,7 +250,7 @@ impl<'bump> Parser<'bump> {
 				Keyword::Rownum => {
 					let token = self.advance()?;
 					Ok(Ast::Rownum(AstRownum {
-						token,
+						token: self.tokens.fragment(&token),
 					}))
 				}
 				_ => self.try_parse_keyword_as_function_call(),
@@ -286,41 +287,41 @@ impl<'bump> Parser<'bump> {
 				_ if current.is_system_column() => {
 					let token = self.advance()?;
 					Ok(Ast::SystemColumn(AstSystemColumn {
-						token,
+						token: self.tokens.fragment(&token),
 					}))
 				}
 				_ => {
 					if let TokenKind::Variable = current.kind {
 						let var_token = self.advance()?;
-						if var_token.fragment.text() == "$env" {
+						if self.tokens.text(&var_token) == "$env" {
 							return Ok(Ast::Environment(AstEnvironment {
-								token: var_token,
+								token: self.tokens.fragment(&var_token),
 							}));
 						}
-						if var_token.fragment.text() == "$identity" {
+						if self.tokens.text(&var_token) == "$identity" {
 							return Ok(Ast::Identity(AstIdentity {
-								token: var_token,
+								token: self.tokens.fragment(&var_token),
 							}));
 						}
 
 						if self.has_pipe_ahead() {
 							let from_token = var_token;
 							let variable = AstVariable {
-								token: var_token,
+								token: self.tokens.fragment(&var_token),
 							};
 
 							Ok(Ast::From(AstFrom::Variable {
-								token: from_token,
+								token: self.tokens.fragment(&from_token),
 								variable,
 							}))
 						} else {
 							Ok(Ast::Variable(AstVariable {
-								token: var_token,
+								token: self.tokens.fragment(&var_token),
 							}))
 						}
 					} else {
 						Err(AstError::UnsupportedToken {
-							fragment: self.advance()?.fragment.to_owned(),
+							fragment: self.advance().map(|t| self.tokens.fragment(&t))?,
 						}
 						.into())
 					}

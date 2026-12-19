@@ -11,10 +11,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_queue<'bump>(
+	pub(crate) fn compile_create_queue(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateQueueNode<'_>,
+		create: logical::create::node::CreateQueueNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.queue.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

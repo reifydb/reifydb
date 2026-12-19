@@ -12,17 +12,15 @@ use crate::{
 		},
 		parse::Parser,
 	},
-	bump::Bump,
 	token::tokenize,
 };
 
 #[test]
 fn test_alter_sequence_with_shape() {
-	let bump = Bump::new();
 	let source = "ALTER SEQUENCE test::users::id SET VALUE 1000";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -56,11 +54,10 @@ fn test_alter_sequence_with_shape() {
 
 #[test]
 fn test_alter_sequence_without_shape() {
-	let bump = Bump::new();
 	let source = "ALTER SEQUENCE users::id SET VALUE 500";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 

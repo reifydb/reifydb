@@ -9,11 +9,9 @@ use reifydb_rql_syntax::{
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 		},
 	},
-	bump::{BumpBox, BumpFragment},
-	token::token::Token,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	error::RqlError,
@@ -31,11 +29,11 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_delete<'bump>(
+	pub(crate) fn compile_delete(
 		&self,
-		ast: AstDelete<'bump>,
+		ast: AstDelete,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let AstDelete {
 			token,
 			target,
@@ -53,12 +51,12 @@ impl Compiler {
 	}
 
 	#[inline]
-	fn compile_delete_from<'bump>(
+	fn compile_delete_from(
 		&self,
-		token: Token<'bump>,
-		target: UnresolvedObjectIdentifier<'bump>,
+		token: Fragment,
+		target: UnresolvedObjectIdentifier,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let from_ast = AstFrom::Source {
 			token,
 			source: target,
@@ -67,12 +65,12 @@ impl Compiler {
 		self.compile_from(from_ast, tx)
 	}
 
-	fn assemble_delete_pipeline<'bump>(
+	fn assemble_delete_pipeline(
 		&self,
-		from_plan: LogicalPlan<'bump>,
-		filter_plan: LogicalPlan<'bump>,
-		take_plan: Option<LogicalPlan<'bump>>,
-	) -> LogicalPlan<'bump> {
+		from_plan: LogicalPlan,
+		filter_plan: LogicalPlan,
+		take_plan: Option<LogicalPlan>,
+	) -> LogicalPlan {
 		let capacity = if take_plan.is_some() {
 			3
 		} else {
@@ -89,15 +87,15 @@ impl Compiler {
 		})
 	}
 
-	fn wrap_delete_target<'bump>(
+	fn wrap_delete_target(
 		&self,
-		target: UnresolvedObjectIdentifier<'bump>,
-		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
+		target: UnresolvedObjectIdentifier,
+		pipeline: LogicalPlan,
+		returning: Option<Vec<LogicalPlan>>,
 		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let target_name = target.name.text();
-		let name = target.name;
+		let name = target.name.clone();
 		let namespace = target.namespace;
 		let ns_segments: Vec<&str> = namespace.iter().map(|n| n.text()).collect();
 
@@ -144,13 +142,13 @@ impl Compiler {
 	}
 
 	#[inline]
-	fn delete_table_node<'bump>(
+	fn delete_table_node(
 		&self,
-		name: BumpFragment<'bump>,
-		namespace: Vec<BumpFragment<'bump>>,
-		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<LogicalPlan<'bump>>>,
-	) -> LogicalPlan<'bump> {
+		name: Fragment,
+		namespace: Vec<Fragment>,
+		pipeline: LogicalPlan,
+		returning: Option<Vec<LogicalPlan>>,
+	) -> LogicalPlan {
 		let mut target = MaybeQualifiedTableIdentifier::new(name);
 		if !namespace.is_empty() {
 			target = target.with_namespace(namespace);
@@ -164,13 +162,13 @@ impl Compiler {
 }
 
 #[inline]
-fn compile_delete_filter<'bump>(filter: BumpBox<'bump, Ast<'bump>>) -> Result<LogicalPlan<'bump>, ValueError> {
-	let filter_ast = match BumpBox::into_inner(filter) {
+fn compile_delete_filter(filter: Box<Ast>) -> Result<LogicalPlan, ValueError> {
+	let filter_ast = match *filter {
 		Ast::Filter(f) => f,
 		_ => unreachable!("filter should always be Ast::Filter"),
 	};
 	Ok(LogicalPlan::Filter(FilterNode {
-		condition: ExpressionCompiler::compile(BumpBox::into_inner(filter_ast.node))?,
+		condition: ExpressionCompiler::compile(*filter_ast.node)?,
 		rql: filter_ast.rql.to_string(),
 	}))
 }

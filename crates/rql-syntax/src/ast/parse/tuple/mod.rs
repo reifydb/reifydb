@@ -15,13 +15,13 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_tuple(&mut self) -> Result<AstTuple<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_tuple(&mut self) -> Result<AstTuple, ValueError> {
 		let token = self.consume_operator(Operator::OpenParen)?;
 		self.parse_tuple_call(token)
 	}
 
-	pub(crate) fn parse_tuple_call(&mut self, operator: Token<'bump>) -> Result<AstTuple<'bump>, ValueError> {
+	pub(crate) fn parse_tuple_call(&mut self, operator: Token<TokenKind>) -> Result<AstTuple, ValueError> {
 		let mut nodes = Vec::with_capacity(4);
 		loop {
 			self.skip_new_line()?;
@@ -37,7 +37,7 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseParen)?;
 		Ok(AstTuple {
-			token: operator,
+			token: self.tokens.fragment(&operator),
 			nodes,
 		})
 	}

@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::{
 	ast::ast::{Ast, expression::InfixOperator, query::AstLiteral},
@@ -13,11 +11,10 @@ use crate::{
 
 #[test]
 fn test_extend_constant_number() {
-	let bump = Bump::new();
 	let source = "EXTEND {1}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -37,11 +34,10 @@ fn test_extend_constant_number() {
 
 #[test]
 fn test_extend_colon_syntax() {
-	let bump = Bump::new();
 	let source = "EXTEND {total: price * quantity}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -68,11 +64,10 @@ fn test_extend_colon_syntax() {
 
 #[test]
 fn test_extend_multiple_columns() {
-	let bump = Bump::new();
 	let source = "EXTEND {total: price * quantity, tax: price * 0.1}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 
 	let result = result.pop().unwrap();
@@ -96,11 +91,10 @@ fn test_extend_multiple_columns() {
 
 #[test]
 fn test_extend_without_braces_fails() {
-	let bump = Bump::new();
 	let source = "EXTEND 1";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 
 	let result = parser.parse().unwrap_err();
 	assert_eq!(result.code, "EXTEND_003");

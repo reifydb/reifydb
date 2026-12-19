@@ -25,17 +25,17 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn parse_create_policy(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		target_type: AstPolicyTargetType,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let name = if !self.is_eof()
 			&& self.current()?.is_identifier()
 			&& !self.current()?.is_keyword(Keyword::On)
 		{
-			Some(self.advance()?.fragment)
+			Some(self.advance().map(|t| self.tokens.fragment(&t))?)
 		} else {
 			None
 		};
@@ -74,10 +74,10 @@ impl<'bump> Parser<'bump> {
 
 			let body_end_pos = self.token_index;
 			let body_source = if body_start_pos < body_end_pos {
-				let start = self.tokens[body_start_pos].fragment.offset();
-				let end = self.tokens[body_end_pos - 1].fragment.offset()
-					+ self.tokens[body_end_pos - 1].fragment.text().len();
-				self.source[start..end].trim().to_string()
+				let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+				let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_start as usize
+					+ self.tokens.text(&self.tokens.as_slice()[body_end_pos - 1]).len();
+				self.tokens.source()[start..end].trim().to_string()
 			} else {
 				String::new()
 			};
@@ -85,7 +85,7 @@ impl<'bump> Parser<'bump> {
 			self.consume_operator(Operator::CloseCurly)?;
 
 			operations.push(AstPolicyOperationEntry {
-				operation: op_token.fragment,
+				operation: self.tokens.fragment(&op_token),
 				body,
 				body_source,
 			});
@@ -97,7 +97,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Policy(AstCreatePolicy {
-			token,
+			token: self.tokens.fragment(&token),
 			name,
 			target_type,
 			scope,
@@ -105,7 +105,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	fn parse_policy_scope(&mut self) -> Result<AstPolicyScope<'bump>, ValueError> {
+	fn parse_policy_scope(&mut self) -> Result<AstPolicyScope, ValueError> {
 		let segments = self.parse_double_colon_separated_identifiers()?;
 		let fragments: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 
@@ -116,7 +116,7 @@ impl<'bump> Parser<'bump> {
 		}
 	}
 
-	fn parse_policy_body(&mut self) -> Result<Vec<Ast<'bump>>, ValueError> {
+	fn parse_policy_body(&mut self) -> Result<Vec<Ast>, ValueError> {
 		let mut nodes = Vec::new();
 
 		loop {
@@ -139,9 +139,9 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_alter_policy(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		target_type: AstPolicyTargetType,
-	) -> Result<AstAlter<'bump>, ValueError> {
+	) -> Result<AstAlter, ValueError> {
 		let name_token = self.consume_identifier()?;
 
 		let action = if (self.consume_if(TokenKind::Keyword(Keyword::Enable))?).is_some() {
@@ -152,25 +152,25 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstAlter::Policy(AstAlterPolicy {
-			token,
+			token: self.tokens.fragment(&token),
 			target_type,
-			name: name_token.fragment,
+			name: self.tokens.fragment(&name_token),
 			action,
 		}))
 	}
 
 	pub(crate) fn parse_drop_policy(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		target_type: AstPolicyTargetType,
-	) -> Result<AstDrop<'bump>, ValueError> {
+	) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name_token = self.consume_identifier()?;
 
 		Ok(AstDrop::Policy(AstDropPolicy {
-			token,
+			token: self.tokens.fragment(&token),
 			target_type,
-			name: name_token.fragment,
+			name: self.tokens.fragment(&name_token),
 			if_exists,
 		}))
 	}

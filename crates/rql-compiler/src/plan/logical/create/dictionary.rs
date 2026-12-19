@@ -7,10 +7,7 @@ use reifydb_value::error::ValueError;
 use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateDictionaryNode};
 
 impl Compiler {
-	pub(crate) fn compile_create_dictionary<'bump>(
-		&self,
-		ast: AstCreateDictionary<'bump>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_create_dictionary(&self, ast: AstCreateDictionary) -> Result<LogicalPlan, ValueError> {
 		Ok(LogicalPlan::CreateDictionary(CreateDictionaryNode {
 			dictionary: ast.dictionary,
 			if_not_exists: ast.if_not_exists,

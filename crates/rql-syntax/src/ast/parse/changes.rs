@@ -8,12 +8,12 @@ use crate::{
 	token::keyword::Keyword,
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_changes(&mut self) -> Result<AstChanges<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_changes(&mut self) -> Result<AstChanges, ValueError> {
 		let token = self.consume_keyword(Keyword::Changes)?;
 		let with = self.parse_operator_with()?;
 		Ok(AstChanges {
-			token,
+			token: self.tokens.fragment(&token),
 			with,
 		})
 	}

@@ -9,18 +9,17 @@ use crate::{
 		identifier::UnresolvedObjectIdentifier,
 		parse::{Parser, reject_duplicate_aliases},
 	},
-	bump::BumpBox,
 	diagnostic::{AstError, OperationKind},
 	token::{keyword::Keyword, operator::Operator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_update(&mut self) -> Result<AstUpdate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_update(&mut self) -> Result<AstUpdate, ValueError> {
 		let token = self.consume_keyword(Keyword::Update)?;
 
 		if self.is_eof() || !matches!(self.current()?.kind, TokenKind::Identifier | TokenKind::Keyword(_)) {
 			return Err(AstError::UpdateMissingAssignmentsBlock {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -36,7 +35,7 @@ impl<'bump> Parser<'bump> {
 
 		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
 			return Err(AstError::UpdateMissingAssignmentsBlock {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -44,14 +43,14 @@ impl<'bump> Parser<'bump> {
 		reject_duplicate_aliases(&assignments)?;
 		if assignments.is_empty() {
 			return Err(AstError::UpdateEmptyAssignmentsBlock {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
 
 		if self.is_eof() || !self.current()?.is_keyword(Keyword::Filter) {
 			return Err(AstError::UpdateMissingFilterClause {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -59,7 +58,7 @@ impl<'bump> Parser<'bump> {
 
 		let take = if !self.is_eof() && self.current()?.is_keyword(Keyword::Take) {
 			let take = self.parse_take()?;
-			Some(BumpBox::new_in(Ast::Take(take), self.bump()))
+			Some(Box::new(Ast::Take(take)))
 		} else {
 			None
 		};
@@ -70,7 +69,7 @@ impl<'bump> Parser<'bump> {
 			if !had_braces {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::Returning,
-					fragment: returning_token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&returning_token),
 				}
 				.into());
 			}
@@ -80,10 +79,10 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstUpdate {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
 			assignments,
-			filter: BumpBox::new_in(Ast::Filter(filter), self.bump()),
+			filter: Box::new(Ast::Filter(filter)),
 			take,
 			returning,
 		})

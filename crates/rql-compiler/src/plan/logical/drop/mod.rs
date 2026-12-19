@@ -17,7 +17,7 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_drop<'bump>(&self, ast: AstDrop<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_drop(&self, ast: AstDrop) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstDrop::Namespace(node) => Ok(LogicalPlan::DropNamespace(DropNamespaceNode {
 				segments: node.namespace.segments.into_iter().map(|f| f.to_owned()).collect(),

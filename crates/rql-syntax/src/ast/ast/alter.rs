@@ -1,69 +1,66 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
 	ast::{
-		ast::{
-			AstInline,
-			column::AstColumnToCreate,
-			identity::{AstAlterAuthenticationMethod, AstAlterIdentity, AstAlterPolicy},
-			query::AstLiteral,
-		},
-		identifier::{
-			MaybeQualifiedNamespaceIdentifier, MaybeQualifiedSequenceIdentifier,
-			MaybeQualifiedTableIdentifier,
-		},
+		AstInline,
+		column::AstColumnToCreate,
+		identity::{AstAlterAuthenticationMethod, AstAlterIdentity, AstAlterPolicy},
+		query::AstLiteral,
 	},
-	bump::BumpFragment,
-	token::token::Token,
+	identifier::{
+		MaybeQualifiedNamespaceIdentifier, MaybeQualifiedSequenceIdentifier, MaybeQualifiedTableIdentifier,
+	},
 };
 
 #[derive(Debug)]
-pub enum AstAlter<'bump> {
-	Sequence(AstAlterSequence<'bump>),
-	Policy(AstAlterPolicy<'bump>),
-	AuthenticationMethod(AstAlterAuthenticationMethod<'bump>),
-	Table(AstAlterTable<'bump>),
-	RemoteNamespace(AstAlterRemoteNamespace<'bump>),
-	Identity(AstAlterIdentity<'bump>),
+pub enum AstAlter {
+	Sequence(AstAlterSequence),
+	Policy(AstAlterPolicy),
+	AuthenticationMethod(AstAlterAuthenticationMethod),
+	Table(AstAlterTable),
+	RemoteNamespace(AstAlterRemoteNamespace),
+	Identity(AstAlterIdentity),
 }
 
 #[derive(Debug)]
-pub struct AstAlterTable<'bump> {
-	pub token: Token<'bump>,
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
-	pub action: AstAlterTableAction<'bump>,
+pub struct AstAlterTable {
+	pub token: Fragment,
+	pub table: MaybeQualifiedTableIdentifier,
+	pub action: AstAlterTableAction,
 }
 
 #[derive(Debug)]
-pub enum AstAlterTableAction<'bump> {
+pub enum AstAlterTableAction {
 	AddColumn {
-		column: AstColumnToCreate<'bump>,
+		column: AstColumnToCreate,
 	},
 	DropColumn {
-		column: BumpFragment<'bump>,
+		column: Fragment,
 	},
 	RenameColumn {
-		old_name: BumpFragment<'bump>,
-		new_name: BumpFragment<'bump>,
+		old_name: Fragment,
+		new_name: Fragment,
 	},
 	DropPartition {
-		spec: AstInline<'bump>,
+		spec: AstInline,
 		remove_registry: bool,
 	},
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstAlterSequence<'bump> {
-	pub token: Token<'bump>,
-	pub sequence: MaybeQualifiedSequenceIdentifier<'bump>,
-	pub column: BumpFragment<'bump>,
-	pub value: AstLiteral<'bump>,
+pub struct AstAlterSequence {
+	pub token: Fragment,
+	pub sequence: MaybeQualifiedSequenceIdentifier,
+	pub column: Fragment,
+	pub value: AstLiteral,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstAlterRemoteNamespace<'bump> {
-	pub token: Token<'bump>,
-	pub namespace: MaybeQualifiedNamespaceIdentifier<'bump>,
-	pub grpc: BumpFragment<'bump>,
+pub struct AstAlterRemoteNamespace {
+	pub token: Fragment,
+	pub namespace: MaybeQualifiedNamespaceIdentifier,
+	pub grpc: Fragment,
 }

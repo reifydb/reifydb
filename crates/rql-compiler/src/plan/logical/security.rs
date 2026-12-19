@@ -14,22 +14,22 @@ use reifydb_value::{
 };
 
 #[derive(Debug)]
-pub struct CreateIdentityNode<'bump> {
+pub struct CreateIdentityNode {
 	pub name: Fragment,
 	pub kind: IdentityKind,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug)]
-pub struct AlterIdentityNode<'bump> {
+pub struct AlterIdentityNode {
 	pub name: Fragment,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug)]
-pub struct CreateIdentityAttributeNode<'bump> {
+pub struct CreateIdentityAttributeNode {
 	pub name: Fragment,
-	pub value_type: AstType<'bump>,
+	pub value_type: AstType,
 }
 
 #[derive(Debug)]
@@ -69,9 +69,9 @@ pub struct DropRoleNode {
 }
 
 #[derive(Debug)]
-pub struct CreateAuthenticationNode<'bump> {
+pub struct CreateAuthenticationNode {
 	pub user: Fragment,
-	pub entries: Vec<AstBodyEntry<'bump>>,
+	pub entries: Vec<AstBodyEntry>,
 }
 
 #[derive(Debug)]
@@ -104,11 +104,11 @@ pub struct DropAuthenticationMethodNode {
 }
 
 #[derive(Debug)]
-pub struct CreatePolicyNode<'bump> {
+pub struct CreatePolicyNode {
 	pub name: Option<Fragment>,
 	pub target_type: AstPolicyTargetType,
-	pub scope: AstPolicyScope<'bump>,
-	pub operations: Vec<AstPolicyOperationEntry<'bump>>,
+	pub scope: AstPolicyScope,
+	pub operations: Vec<AstPolicyOperationEntry>,
 }
 
 #[derive(Debug)]

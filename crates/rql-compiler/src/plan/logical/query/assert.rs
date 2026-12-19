@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::ast::query::AstAssert,
-	bump::BumpBox,
-	token::token::{Literal, TokenKind},
-};
+use reifydb_rql_syntax::ast::ast::query::AstAssert;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -14,14 +10,8 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_assert<'bump>(&self, ast: AstAssert<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
-		let message = ast.message.and_then(|tok| {
-			if matches!(tok.kind, TokenKind::Literal(Literal::Text)) {
-				Some(tok.fragment.text().to_string())
-			} else {
-				None
-			}
-		});
+	pub(crate) fn compile_assert(&self, ast: AstAssert) -> Result<LogicalPlan, ValueError> {
+		let message = ast.message.map(|message| message.text().to_string());
 
 		if let Some(body) = ast.body {
 			return Ok(LogicalPlan::AssertBlock(AssertBlockNode {
@@ -32,7 +22,7 @@ impl Compiler {
 		}
 
 		Ok(LogicalPlan::Assert(AssertNode {
-			condition: ExpressionCompiler::compile(BumpBox::into_inner(ast.node.unwrap()))?,
+			condition: ExpressionCompiler::compile(*(ast.node.unwrap()))?,
 			message,
 			rql: ast.rql.to_string(),
 		}))

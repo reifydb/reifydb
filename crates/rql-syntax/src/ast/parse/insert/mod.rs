@@ -14,18 +14,17 @@ use crate::{
 		identifier::UnresolvedObjectIdentifier,
 		parse::Parser,
 	},
-	bump::BumpBox,
 	diagnostic::{AstError, OperationKind},
 	token::{keyword::Keyword, operator::Operator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_insert(&mut self) -> Result<AstInsert<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_insert(&mut self) -> Result<AstInsert, ValueError> {
 		let token = self.consume_keyword(Keyword::Insert)?;
 
 		if self.is_eof() || !matches!(self.current()?.kind, TokenKind::Identifier | TokenKind::Keyword(_)) {
 			return Err(AstError::InsertMissingTarget {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -41,7 +40,7 @@ impl<'bump> Parser<'bump> {
 
 		if self.is_eof() {
 			return Err(AstError::InsertMissingSource {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		}
@@ -50,22 +49,22 @@ impl<'bump> Parser<'bump> {
 		let source = if current.is_operator(Operator::OpenBracket) {
 			let list = self.parse_static()?;
 			Ast::From(AstFrom::Inline {
-				token: list.token,
+				token: list.token.clone(),
 				list,
 			})
 		} else if matches!(current.kind, TokenKind::Variable) {
 			let var_token = self.advance()?;
 
-			if var_token.fragment.text() == "$env" {
+			if self.tokens.text(&var_token) == "$env" {
 				Ast::From(AstFrom::Environment {
-					token: var_token,
+					token: self.tokens.fragment(&var_token),
 				})
 			} else {
 				let variable = AstVariable {
-					token: var_token,
+					token: self.tokens.fragment(&var_token),
 				};
 				Ast::From(AstFrom::Variable {
-					token: var_token,
+					token: self.tokens.fragment(&var_token),
 					variable,
 				})
 			}
@@ -73,7 +72,7 @@ impl<'bump> Parser<'bump> {
 			Ast::From(self.parse_from()?)
 		} else {
 			return Err(AstError::InsertMissingSource {
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			}
 			.into());
 		};
@@ -90,7 +89,7 @@ impl<'bump> Parser<'bump> {
 			if !had_braces {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::Returning,
-					fragment: returning_token.fragment.to_owned(),
+					fragment: self.tokens.fragment(&returning_token),
 				}
 				.into());
 			}
@@ -100,15 +99,15 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstInsert {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
-			source: BumpBox::new_in(source, self.bump()),
+			source: Box::new(source),
 			with_options,
 			returning,
 		})
 	}
 
-	fn parse_insert_with(&mut self) -> Result<AstInsertWith<'bump>, ValueError> {
+	fn parse_insert_with(&mut self) -> Result<AstInsertWith, ValueError> {
 		let token = self.consume_keyword(Keyword::With)?;
 		let inline = self.parse_inline()?;
 
@@ -122,7 +121,7 @@ impl<'bump> Parser<'bump> {
 				"not_before" => &mut not_before,
 				_ => {
 					return Err(AstError::InsertWithUnknownOption {
-						fragment: keyed.key.token.fragment.to_owned(),
+						fragment: keyed.key.token.clone(),
 						option: name,
 					}
 					.into());
@@ -130,7 +129,7 @@ impl<'bump> Parser<'bump> {
 			};
 			if slot.is_some() {
 				return Err(AstError::InsertWithDuplicateOption {
-					fragment: keyed.key.token.fragment.to_owned(),
+					fragment: keyed.key.token.clone(),
 					option: name,
 				}
 				.into());
@@ -139,7 +138,7 @@ impl<'bump> Parser<'bump> {
 		}
 
 		Ok(AstInsertWith {
-			token,
+			token: self.tokens.fragment(&token),
 			deduplication_key,
 			not_before,
 		})

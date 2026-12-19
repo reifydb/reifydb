@@ -20,8 +20,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_namespace(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_namespace(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
 			self.consume_keyword(Keyword::Exists)?;
@@ -42,13 +42,13 @@ impl<'bump> Parser<'bump> {
 			segments.into_iter().map(|s| s.into_fragment()).collect(),
 		);
 		Ok(AstCreate::Namespace(AstCreateNamespace {
-			token,
+			token: self.tokens.fragment(&token),
 			namespace,
 			if_not_exists,
 		}))
 	}
 
-	pub(crate) fn parse_remote_namespace(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_remote_namespace(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
 			self.consume_keyword(Keyword::Exists)?;
@@ -85,17 +85,17 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"grpc" => {
 					let value = self.consume_literal(Literal::Text)?;
-					grpc = Some(value.fragment);
+					grpc = Some(self.tokens.fragment(&value));
 				}
 				"token" => {
 					let value = self.consume_literal(Literal::Text)?;
-					remote_token = Some(value.fragment);
+					remote_token = Some(self.tokens.fragment(&value));
 				}
 				_other => {
-					let fragment = key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: "'grpc' or 'token'".to_string(),
@@ -129,12 +129,12 @@ impl<'bump> Parser<'bump> {
 					expected: "'grpc' key in WITH block".to_string(),
 				},
 				message: "CREATE REMOTE NAMESPACE requires 'grpc' in WITH block".to_string(),
-				fragment: token.fragment.to_owned(),
+				fragment: self.tokens.fragment(&token),
 			})
 		})?;
 
 		Ok(AstCreate::RemoteNamespace(AstCreateRemoteNamespace {
-			token,
+			token: self.tokens.fragment(&token),
 			namespace,
 			if_not_exists,
 			grpc,

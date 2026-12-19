@@ -8,7 +8,7 @@ use std::{
 
 use crate::plan::logical::{AssignValue, LetValue};
 
-impl<'bump> Display for LetValue<'bump> {
+impl Display for LetValue {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
 			LetValue::Expression(expr) => write!(f, "{}", expr),
@@ -18,7 +18,7 @@ impl<'bump> Display for LetValue<'bump> {
 	}
 }
 
-impl<'bump> Display for AssignValue<'bump> {
+impl Display for AssignValue {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
 			AssignValue::Expression(expr) => write!(f, "{}", expr),

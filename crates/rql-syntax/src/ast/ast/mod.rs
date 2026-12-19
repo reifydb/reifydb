@@ -17,47 +17,45 @@ pub mod token;
 
 use std::ops::Index;
 
-use crate::{
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
 	ast::{
-		ast::{
-			alter::AstAlter,
-			column::AstType,
-			control::{
-				AstAssign, AstBlock, AstBreak, AstContinue, AstDefFunction, AstFor, AstIf, AstLet,
-				AstLoop, AstReturn, AstStatementExpression, AstWhile,
-			},
-			create::AstCreate,
-			create_object::AstRunTests,
-			create_view::AstSubQuery,
-			dml::{AstAppend, AstDelete, AstInsert, AstUpdate},
-			drop::AstDrop,
-			expression::{
-				AstBetween, AstClosure, AstEnvironment, AstIdentity, AstInfix, AstMatch, AstPrefix,
-				AstRequire, AstRownum, AstSystemColumn, AstTuple, AstVariable, AstWildcard,
-			},
-			handler::{AstDispatch, AstMigrate, AstRollbackMigration},
-			identity::{AstGrant, AstRevoke},
-			query::{
-				AstAggregate, AstAssert, AstChanges, AstDescribe, AstDistinct, AstExtend, AstFilter,
-				AstFrom, AstGate, AstGenerator, AstJoin, AstList, AstLiteral, AstLookup, AstMap,
-				AstOperatorWith, AstPatch, AstSkip, AstSort, AstTake, AstWindow,
-			},
+		alter::AstAlter,
+		column::AstType,
+		control::{
+			AstAssign, AstBlock, AstBreak, AstContinue, AstDefFunction, AstFor, AstIf, AstLet, AstLoop,
+			AstReturn, AstStatementExpression, AstWhile,
 		},
-		identifier::{MaybeQualifiedFunctionIdentifier, UnqualifiedIdentifier},
+		create::AstCreate,
+		create_object::AstRunTests,
+		create_view::AstSubQuery,
+		dml::{AstAppend, AstDelete, AstInsert, AstUpdate},
+		drop::AstDrop,
+		expression::{
+			AstBetween, AstClosure, AstEnvironment, AstIdentity, AstInfix, AstMatch, AstPrefix, AstRequire,
+			AstRownum, AstSystemColumn, AstTuple, AstVariable, AstWildcard,
+		},
+		handler::{AstDispatch, AstMigrate, AstRollbackMigration},
+		identity::{AstGrant, AstRevoke},
+		query::{
+			AstAggregate, AstAssert, AstChanges, AstDescribe, AstDistinct, AstExtend, AstFilter, AstFrom,
+			AstGate, AstGenerator, AstJoin, AstList, AstLiteral, AstLookup, AstMap, AstOperatorWith,
+			AstPatch, AstSkip, AstSort, AstTake, AstWindow,
+		},
 	},
-	bump::{BumpBox, BumpFragment},
-	token::token::Token,
+	identifier::{MaybeQualifiedFunctionIdentifier, UnqualifiedIdentifier},
 };
 
 #[derive(Debug)]
-pub struct AstStatement<'bump> {
-	pub nodes: Vec<Ast<'bump>>,
+pub struct AstStatement {
+	pub nodes: Vec<Ast>,
 	pub has_pipes: bool,
 	pub is_output: bool,
-	pub rql: &'bump str,
+	pub rql: Fragment,
 }
 
-impl<'bump> AstStatement<'bump> {
+impl AstStatement {
 	pub fn is_empty(&self) -> bool {
 		self.nodes.is_empty()
 	}
@@ -71,16 +69,16 @@ impl<'bump> AstStatement<'bump> {
 	}
 }
 
-impl<'bump> Index<usize> for AstStatement<'bump> {
-	type Output = Ast<'bump>;
+impl Index<usize> for AstStatement {
+	type Output = Ast;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		self.nodes.index(index)
 	}
 }
 
-impl<'bump> IntoIterator for AstStatement<'bump> {
-	type Item = Ast<'bump>;
+impl IntoIterator for AstStatement {
+	type Item = Ast;
 	type IntoIter = std::vec::IntoIter<Self::Item>;
 
 	fn into_iter(self) -> Self::IntoIter {
@@ -89,78 +87,78 @@ impl<'bump> IntoIterator for AstStatement<'bump> {
 }
 
 #[derive(Debug, Default)]
-pub enum Ast<'bump> {
-	Aggregate(AstAggregate<'bump>),
-	Append(AstAppend<'bump>),
-	Assert(AstAssert<'bump>),
-	Apply(AstApply<'bump>),
-	Between(AstBetween<'bump>),
-	Block(AstBlock<'bump>),
-	Break(AstBreak<'bump>),
-	Call(AstCall<'bump>),
-	CallFunction(AstCallFunction<'bump>),
-	Cast(AstCast<'bump>),
-	Continue(AstContinue<'bump>),
-	Create(BumpBox<'bump, AstCreate<'bump>>),
-	Alter(BumpBox<'bump, AstAlter<'bump>>),
-	Drop(AstDrop<'bump>),
-	Describe(AstDescribe<'bump>),
-	Distinct(AstDistinct<'bump>),
-	Changes(AstChanges<'bump>),
-	Filter(AstFilter<'bump>),
-	Gate(AstGate<'bump>),
-	For(AstFor<'bump>),
-	From(AstFrom<'bump>),
-	Identifier(UnqualifiedIdentifier<'bump>),
-	If(AstIf<'bump>),
-	Infix(AstInfix<'bump>),
-	Inline(AstInline<'bump>),
-	Assign(AstAssign<'bump>),
-	Let(AstLet<'bump>),
-	Loop(AstLoop<'bump>),
-	Delete(AstDelete<'bump>),
-	Insert(AstInsert<'bump>),
-	Update(AstUpdate<'bump>),
-	Join(BumpBox<'bump, AstJoin<'bump>>),
-	Lookup(BumpBox<'bump, AstLookup<'bump>>),
-	Take(AstTake<'bump>),
-	Skip(AstSkip<'bump>),
-	List(AstList<'bump>),
-	Literal(AstLiteral<'bump>),
+pub enum Ast {
+	Aggregate(AstAggregate),
+	Append(AstAppend),
+	Assert(AstAssert),
+	Apply(AstApply),
+	Between(AstBetween),
+	Block(AstBlock),
+	Break(AstBreak),
+	Call(AstCall),
+	CallFunction(AstCallFunction),
+	Cast(AstCast),
+	Continue(AstContinue),
+	Create(Box<AstCreate>),
+	Alter(Box<AstAlter>),
+	Drop(AstDrop),
+	Describe(AstDescribe),
+	Distinct(AstDistinct),
+	Changes(AstChanges),
+	Filter(AstFilter),
+	Gate(AstGate),
+	For(AstFor),
+	From(AstFrom),
+	Identifier(UnqualifiedIdentifier),
+	If(AstIf),
+	Infix(AstInfix),
+	Inline(AstInline),
+	Assign(AstAssign),
+	Let(AstLet),
+	Loop(AstLoop),
+	Delete(AstDelete),
+	Insert(AstInsert),
+	Update(AstUpdate),
+	Join(Box<AstJoin>),
+	Lookup(Box<AstLookup>),
+	Take(AstTake),
+	Skip(AstSkip),
+	List(AstList),
+	Literal(AstLiteral),
 	#[default]
 	Nop,
-	Variable(AstVariable<'bump>),
-	Environment(AstEnvironment<'bump>),
-	Sort(AstSort<'bump>),
-	SubQuery(AstSubQuery<'bump>),
-	Prefix(AstPrefix<'bump>),
-	Map(AstMap<'bump>),
-	Generator(AstGenerator<'bump>),
-	Extend(AstExtend<'bump>),
-	Patch(AstPatch<'bump>),
-	Tuple(AstTuple<'bump>),
-	While(AstWhile<'bump>),
-	Wildcard(AstWildcard<'bump>),
-	Window(AstWindow<'bump>),
-	StatementExpression(AstStatementExpression<'bump>),
-	Rownum(AstRownum<'bump>),
-	SystemColumn(AstSystemColumn<'bump>),
-	DefFunction(AstDefFunction<'bump>),
-	Return(AstReturn<'bump>),
-	Match(AstMatch<'bump>),
-	Closure(AstClosure<'bump>),
-	Dispatch(AstDispatch<'bump>),
-	Grant(AstGrant<'bump>),
-	Revoke(AstRevoke<'bump>),
-	Identity(AstIdentity<'bump>),
-	Require(AstRequire<'bump>),
-	Migrate(AstMigrate<'bump>),
-	RollbackMigration(AstRollbackMigration<'bump>),
-	RunTests(AstRunTests<'bump>),
+	Variable(AstVariable),
+	Environment(AstEnvironment),
+	Sort(AstSort),
+	SubQuery(AstSubQuery),
+	Prefix(AstPrefix),
+	Map(AstMap),
+	Generator(AstGenerator),
+	Extend(AstExtend),
+	Patch(AstPatch),
+	Tuple(AstTuple),
+	While(AstWhile),
+	Wildcard(AstWildcard),
+	Window(AstWindow),
+	StatementExpression(AstStatementExpression),
+	Rownum(AstRownum),
+	SystemColumn(AstSystemColumn),
+	DefFunction(AstDefFunction),
+	Return(AstReturn),
+	Match(AstMatch),
+	Closure(AstClosure),
+	Dispatch(AstDispatch),
+	Grant(AstGrant),
+	Revoke(AstRevoke),
+	Identity(AstIdentity),
+	Require(AstRequire),
+	Migrate(AstMigrate),
+	RollbackMigration(AstRollbackMigration),
+	RunTests(AstRunTests),
 }
 
-impl<'bump> Ast<'bump> {
-	pub fn token(&self) -> &Token<'bump> {
+impl Ast {
+	pub fn token(&self) -> &Fragment {
 		match self {
 			Ast::Inline(node) => &node.token,
 			Ast::Append(node) => node.token(),
@@ -259,7 +257,7 @@ impl<'bump> Ast<'bump> {
 	pub fn value(&self) -> &str {
 		match self {
 			Ast::Identifier(ident) => ident.text(),
-			_ => self.token().value(),
+			_ => self.token().text(),
 		}
 	}
 }
@@ -279,7 +277,7 @@ macro_rules! ast_accessor {
 	};
 }
 
-impl<'bump> Ast<'bump> {
+impl Ast {
 	pub fn is_ddl(&self) -> bool {
 		matches!(
 			self,
@@ -291,54 +289,54 @@ impl<'bump> Ast<'bump> {
 		)
 	}
 
-	ast_accessor!(Identifier, UnqualifiedIdentifier<'bump>, is_identifier, as_identifier, "identifier");
+	ast_accessor!(Identifier, UnqualifiedIdentifier, is_identifier, as_identifier, "identifier");
 }
 
 #[derive(Debug)]
-pub struct AstCast<'bump> {
-	pub token: Token<'bump>,
-	pub paren: Token<'bump>,
-	pub expression: BumpBox<'bump, Ast<'bump>>,
-	pub ty: AstType<'bump>,
+pub struct AstCast {
+	pub token: Fragment,
+	pub paren: Fragment,
+	pub expression: Box<Ast>,
+	pub ty: AstType,
 }
 
 #[derive(Debug)]
-pub struct AstApply<'bump> {
-	pub token: Token<'bump>,
-	pub operator: UnqualifiedIdentifier<'bump>,
-	pub params: Vec<Ast<'bump>>,
-	pub with: Option<AstOperatorWith<'bump>>,
-	pub rql: &'bump str,
+pub struct AstApply {
+	pub token: Fragment,
+	pub operator: UnqualifiedIdentifier,
+	pub params: Vec<Ast>,
+	pub with: Option<AstOperatorWith>,
+	pub rql: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstCall<'bump> {
-	pub token: Token<'bump>,
-	pub function: MaybeQualifiedFunctionIdentifier<'bump>,
-	pub arguments: AstTuple<'bump>,
+pub struct AstCall {
+	pub token: Fragment,
+	pub function: MaybeQualifiedFunctionIdentifier,
+	pub arguments: AstTuple,
 }
 
 #[derive(Debug)]
-pub struct AstCallFunction<'bump> {
-	pub token: Token<'bump>,
-	pub function: MaybeQualifiedFunctionIdentifier<'bump>,
-	pub arguments: AstTuple<'bump>,
-	pub full_fragment: BumpFragment<'bump>,
+pub struct AstCallFunction {
+	pub token: Fragment,
+	pub function: MaybeQualifiedFunctionIdentifier,
+	pub arguments: AstTuple,
+	pub full_fragment: Fragment,
 }
 
 #[derive(Debug)]
-pub struct AstInlineKeyedValue<'bump> {
-	pub key: UnqualifiedIdentifier<'bump>,
-	pub value: BumpBox<'bump, Ast<'bump>>,
+pub struct AstInlineKeyedValue {
+	pub key: UnqualifiedIdentifier,
+	pub value: Box<Ast>,
 }
 
 #[derive(Debug)]
-pub struct AstInline<'bump> {
-	pub token: Token<'bump>,
-	pub keyed_values: Vec<AstInlineKeyedValue<'bump>>,
+pub struct AstInline {
+	pub token: Fragment,
+	pub keyed_values: Vec<AstInlineKeyedValue>,
 }
 
-impl<'bump> AstInline<'bump> {
+impl AstInline {
 	pub fn len(&self) -> usize {
 		self.keyed_values.len()
 	}
@@ -348,8 +346,8 @@ impl<'bump> AstInline<'bump> {
 	}
 }
 
-impl<'bump> Index<usize> for AstInline<'bump> {
-	type Output = AstInlineKeyedValue<'bump>;
+impl Index<usize> for AstInline {
+	type Output = AstInlineKeyedValue;
 
 	fn index(&self, index: usize) -> &Self::Output {
 		&self.keyed_values[index]

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
 
 use super::{Parser, Precedence};
 use crate::{
@@ -14,8 +17,8 @@ use crate::{
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_append(&mut self) -> Result<AstAppend<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_append(&mut self) -> Result<AstAppend, ValueError> {
 		let token = self.current()?;
 
 		self.advance()?;
@@ -23,7 +26,7 @@ impl<'bump> Parser<'bump> {
 		if !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly) {
 			let with = self.parse_sub_query()?;
 			if !self.is_eof() && self.current()?.is_keyword(Keyword::With) {
-				let fragment = self.current()?.fragment.to_owned();
+				let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "no with-clause; append keeps no state to configure"
@@ -34,14 +37,14 @@ impl<'bump> Parser<'bump> {
 				}));
 			}
 			return Ok(AstAppend::Query {
-				token,
+				token: self.tokens.fragment(&token),
 				with,
 			});
 		}
 
 		let variable_token = self.current()?;
 		if !matches!(variable_token.kind, TokenKind::Variable) {
-			let fragment = variable_token.fragment.to_owned();
+			let fragment = self.tokens.fragment(&variable_token);
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "expected variable name starting with '$'".to_string(),
@@ -56,7 +59,7 @@ impl<'bump> Parser<'bump> {
 		}
 		let var_token = self.advance()?;
 		let target = AstVariable {
-			token: var_token,
+			token: self.tokens.fragment(&var_token),
 		};
 
 		self.consume_keyword(Keyword::From)?;
@@ -71,10 +74,10 @@ impl<'bump> Parser<'bump> {
 		} else if !self.is_eof() && matches!(self.current()?.kind, TokenKind::Variable) {
 			let src_token = self.advance()?;
 			let variable = AstVariable {
-				token: src_token,
+				token: self.tokens.fragment(&src_token),
 			};
 			let first_node = Ast::From(AstFrom::Variable {
-				token: src_token,
+				token: self.tokens.fragment(&src_token),
 				variable,
 			});
 
@@ -100,7 +103,7 @@ impl<'bump> Parser<'bump> {
 				nodes,
 				has_pipes,
 				is_output: false,
-				rql: "",
+				rql: Fragment::None,
 			})
 		} else {
 			let statement = self.parse_statement_content()?;
@@ -108,7 +111,7 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstAppend::IntoVariable {
-			token,
+			token: self.tokens.fragment(&token),
 			target,
 			source,
 		})

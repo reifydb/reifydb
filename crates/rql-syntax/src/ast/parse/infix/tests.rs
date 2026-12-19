@@ -3,8 +3,6 @@
 
 use std::{ops::Deref, sync::Arc};
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{
@@ -19,11 +17,10 @@ use crate::{
 
 #[test]
 fn test_as_alias_is_refused_at_as() {
-	let bump = Bump::new();
 	let source = "1 as one";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let error = parse(&bump, tokens).unwrap_err();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let error = parse(tokens).unwrap_err();
 	assert_eq!(error.code, "AST_006");
 	assert_eq!(error.fragment.text(), "as");
 	assert_eq!((error.fragment.line().0, error.fragment.column().0), (1, 3));
@@ -31,11 +28,10 @@ fn test_as_alias_is_refused_at_as() {
 
 #[test]
 fn test_add() {
-	let bump = Bump::new();
 	let source = "1 + 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -63,11 +59,10 @@ fn test_add() {
 
 #[test]
 fn test_cast_infix() {
-	let bump = Bump::new();
 	let source = "cast(-1, int8) < cast(1, int128)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -87,11 +82,10 @@ fn test_cast_infix() {
 
 #[test]
 fn test_subtract() {
-	let bump = Bump::new();
 	let source = "1 - 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -119,11 +113,10 @@ fn test_subtract() {
 
 #[test]
 fn test_subtract_negative() {
-	let bump = Bump::new();
 	let source = "-1 -2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -151,11 +144,10 @@ fn test_subtract_negative() {
 
 #[test]
 fn test_multiply() {
-	let bump = Bump::new();
 	let source = "1 * 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -183,11 +175,10 @@ fn test_multiply() {
 
 #[test]
 fn test_divide() {
-	let bump = Bump::new();
 	let source = "1 / 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -215,11 +206,10 @@ fn test_divide() {
 
 #[test]
 fn test_remainder() {
-	let bump = Bump::new();
 	let source = "1 % 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -247,11 +237,10 @@ fn test_remainder() {
 
 #[test]
 fn test_greater_than() {
-	let bump = Bump::new();
 	let source = "1 > 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -279,11 +268,10 @@ fn test_greater_than() {
 
 #[test]
 fn test_greater_than_or_equal() {
-	let bump = Bump::new();
 	let source = "1 >= 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -311,11 +299,10 @@ fn test_greater_than_or_equal() {
 
 #[test]
 fn test_less_than() {
-	let bump = Bump::new();
 	let source = "1 < 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -343,11 +330,10 @@ fn test_less_than() {
 
 #[test]
 fn test_less_than_or_equal() {
-	let bump = Bump::new();
 	let source = "1 <= 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -375,11 +361,10 @@ fn test_less_than_or_equal() {
 
 #[test]
 fn test_equal() {
-	let bump = Bump::new();
 	let source = "1 == 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {
@@ -407,11 +392,10 @@ fn test_equal() {
 
 #[test]
 fn test_not_equal() {
-	let bump = Bump::new();
 	let source = "1 != 2";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(AstInfix {

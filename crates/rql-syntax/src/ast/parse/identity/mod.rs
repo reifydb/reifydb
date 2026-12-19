@@ -16,15 +16,18 @@ use crate::{
 		},
 		parse::Parser,
 	},
-	token::{operator::Operator, token::Token},
+	token::{
+		operator::Operator,
+		token::{Token, TokenKind},
+	},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn parse_create_identity(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		kind: IdentityKind,
-	) -> Result<AstCreate<'bump>, ValueError> {
+	) -> Result<AstCreate, ValueError> {
 		let name_token = self.consume_identifier()?;
 
 		let entries = if !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly) {
@@ -34,85 +37,82 @@ impl<'bump> Parser<'bump> {
 		};
 
 		Ok(AstCreate::Identity(AstCreateIdentity {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			kind,
 			entries,
 		}))
 	}
 
-	pub(crate) fn parse_alter_identity(&mut self, token: Token<'bump>) -> Result<AstAlter<'bump>, ValueError> {
+	pub(crate) fn parse_alter_identity(&mut self, token: Token<TokenKind>) -> Result<AstAlter, ValueError> {
 		let name_token = self.consume_identifier()?;
 		let entries = self.parse_body_entries()?;
 
 		Ok(AstAlter::Identity(AstAlterIdentity {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			entries,
 		}))
 	}
 
 	pub(crate) fn parse_create_identity_attribute(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstCreate<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstCreate, ValueError> {
 		let name_token = self.consume_identifier()?;
 		self.consume_operator(Operator::Colon)?;
 		let value_type = self.parse_type()?;
 
 		Ok(AstCreate::IdentityAttribute(AstCreateIdentityAttribute {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			value_type,
 		}))
 	}
 
-	pub(crate) fn parse_create_role(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_create_role(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let name_token = self.consume_identifier()?;
 
 		Ok(AstCreate::Role(AstCreateRole {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 		}))
 	}
 
 	pub(crate) fn parse_drop_identity(
 		&mut self,
-		token: Token<'bump>,
+		token: Token<TokenKind>,
 		kind: IdentityKind,
-	) -> Result<AstDrop<'bump>, ValueError> {
+	) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name_token = self.consume_identifier()?;
 
 		Ok(AstDrop::Identity(AstDropIdentity {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			kind,
 			if_exists,
 		}))
 	}
 
-	pub(crate) fn parse_drop_identity_attribute(
-		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstDrop<'bump>, ValueError> {
+	pub(crate) fn parse_drop_identity_attribute(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name_token = self.consume_identifier()?;
 
 		Ok(AstDrop::IdentityAttribute(AstDropIdentityAttribute {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			if_exists,
 		}))
 	}
 
-	pub(crate) fn parse_drop_role(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	pub(crate) fn parse_drop_role(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name_token = self.consume_identifier()?;
 
 		Ok(AstDrop::Role(AstDropRole {
-			token,
-			name: name_token.fragment,
+			token: self.tokens.fragment(&token),
+			name: self.tokens.fragment(&name_token),
 			if_exists,
 		}))
 	}

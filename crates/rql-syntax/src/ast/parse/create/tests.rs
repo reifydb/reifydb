@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::{Bump, boxed::Box};
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -29,11 +28,10 @@ const QUEUE_VIEW_AS: &str = "as { from ns::t }";
 
 #[test]
 fn test_create_namespace() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE REIFYDB";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -58,11 +56,10 @@ fn test_create_namespace() {
 
 #[test]
 fn test_create_namespace_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE my-namespace";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -87,11 +84,10 @@ fn test_create_namespace_with_hyphen() {
 
 #[test]
 fn test_create_namespace_if_not_exists() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE IF NOT EXISTS my_namespace";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -116,11 +112,10 @@ fn test_create_namespace_if_not_exists() {
 
 #[test]
 fn test_create_namespace_if_not_exists_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE IF NOT EXISTS my-test-namespace";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -145,11 +140,10 @@ fn test_create_namespace_if_not_exists_with_hyphen() {
 
 #[test]
 fn test_create_namespace_if_not_exists_with_backtick() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE IF NOT EXISTS `my-namespace`";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -174,11 +168,10 @@ fn test_create_namespace_if_not_exists_with_backtick() {
 
 #[test]
 fn test_create_namespace_name_if_not_exists() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE my_namespace IF NOT EXISTS";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -203,11 +196,10 @@ fn test_create_namespace_name_if_not_exists() {
 
 #[test]
 fn test_create_namespace_name_if_not_exists_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE my-test-namespace IF NOT EXISTS";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -232,11 +224,10 @@ fn test_create_namespace_name_if_not_exists_with_hyphen() {
 
 #[test]
 fn test_create_namespace_name_if_not_exists_with_backtick() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE `my-namespace` IF NOT EXISTS";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -261,11 +252,10 @@ fn test_create_namespace_name_if_not_exists_with_backtick() {
 
 #[test]
 fn test_create_table_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE TABLE my-shape::my-table { id: Int32 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -289,11 +279,10 @@ fn test_create_table_with_hyphen() {
 
 #[test]
 fn test_create_ringbuffer_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE RINGBUFFER my-ns::my-buffer { id: Int32 } WITH { capacity: 100 }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -319,11 +308,10 @@ fn test_create_ringbuffer_with_hyphen() {
 
 #[test]
 fn test_create_dictionary_with_hyphen() {
-	let bump = Bump::new();
 	let source = "CREATE DICTIONARY my-dict FOR Text AS Int32";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -346,11 +334,10 @@ fn test_create_dictionary_with_hyphen() {
 
 #[test]
 fn test_create_table_with_hyphenated_columns() {
-	let bump = Bump::new();
 	let source = "CREATE TABLE test::user-data { user-id: Int32, user-name: Text }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -377,11 +364,10 @@ fn test_create_table_with_hyphenated_columns() {
 
 #[test]
 fn test_create_namespace_with_backtick() {
-	let bump = Bump::new();
 	let source = "CREATE NAMESPACE `my-namespace`";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -404,13 +390,12 @@ fn test_create_namespace_with_backtick() {
 
 #[test]
 fn test_create_series() {
-	let bump = Bump::new();
 	let source = r#"
             create series test::metrics{ts: datetime, value: Int16} WITH { key: ts }
         "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -458,13 +443,12 @@ fn test_create_series() {
 
 #[test]
 fn test_create_table() {
-	let bump = Bump::new();
 	let source = r#"
         create table test::users{id: int16, name: utf8, is_premium: bool}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -526,13 +510,12 @@ fn test_create_table() {
 
 #[test]
 fn test_create_table_with_auto_increment() {
-	let bump = Bump::new();
 	let source = r#"
         create table test::users { id: int32 with { auto_increment }, name: utf8 }
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -583,13 +566,12 @@ fn test_create_table_with_auto_increment() {
 
 #[test]
 fn test_create_deferred_view() {
-	let bump = Bump::new();
 	let source = r#"
         create deferred view test::views{field: int16}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -625,13 +607,12 @@ fn test_create_deferred_view() {
 
 #[test]
 fn test_bare_create_view_defaults_to_deferred() {
-	let bump = Bump::new();
 	let source = r#"
         create view test::views{field: int16}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -654,13 +635,12 @@ fn test_bare_create_view_defaults_to_deferred() {
 
 #[test]
 fn test_create_transactional_view() {
-	let bump = Bump::new();
 	let source = r#"
         create transactional view test::myview{id: int32, name: utf8}
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -710,13 +690,12 @@ fn test_create_transactional_view() {
 
 #[test]
 fn test_create_ringbuffer() {
-	let bump = Bump::new();
 	let source = r#"
         create ringbuffer test::events { id: int32, data: utf8 } with { capacity: 10 }
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -766,7 +745,6 @@ fn test_create_ringbuffer() {
 
 #[test]
 fn test_create_transactional_view_with_query() {
-	let bump = Bump::new();
 	let source = r#"
         create transactional view test::myview{id: int32, name: utf8} as {
             from test::users
@@ -774,8 +752,8 @@ fn test_create_transactional_view_with_query() {
         }
     "#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -806,11 +784,10 @@ fn test_create_transactional_view_with_query() {
 
 #[test]
 fn test_create_dictionary_basic() {
-	let bump = Bump::new();
 	let source = "CREATE DICTIONARY token_mints FOR Utf8 AS Uint16";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -839,11 +816,10 @@ fn test_create_dictionary_basic() {
 
 #[test]
 fn test_create_dictionary_qualified() {
-	let bump = Bump::new();
 	let source = "CREATE DICTIONARY analytics::token_mints FOR Utf8 AS Uint32";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -872,11 +848,10 @@ fn test_create_dictionary_qualified() {
 
 #[test]
 fn test_create_dictionary_blob_value() {
-	let bump = Bump::new();
 	let source = "CREATE DICTIONARY hashes FOR Blob AS Uint64";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -904,11 +879,10 @@ fn test_create_dictionary_blob_value() {
 
 #[test]
 fn test_create_dictionary_if_not_exists() {
-	let bump = Bump::new();
 	let source = "CREATE DICTIONARY IF NOT EXISTS token_mints FOR Utf8 AS Uint32";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -938,11 +912,10 @@ fn test_create_dictionary_if_not_exists() {
 
 #[test]
 fn test_create_enum_basic() {
-	let bump = Bump::new();
 	let source = "CREATE ENUM Status { Active, Inactive, Pending }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -976,11 +949,10 @@ fn test_create_enum_basic() {
 
 #[test]
 fn test_create_enum_with_fields() {
-	let bump = Bump::new();
 	let source = "CREATE ENUM Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -1014,11 +986,10 @@ fn test_create_enum_with_fields() {
 
 #[test]
 fn test_create_enum_qualified_name() {
-	let bump = Bump::new();
 	let source = "CREATE ENUM analytics::Status { Active, Inactive }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -1044,11 +1015,10 @@ fn test_create_enum_qualified_name() {
 
 #[test]
 fn test_create_enum_if_not_exists() {
-	let bump = Bump::new();
 	let source = "CREATE ENUM IF NOT EXISTS Status { Active }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -1076,10 +1046,9 @@ fn test_create_enum_if_not_exists() {
 }
 
 fn parse_queue_ast(source: &str) -> String {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse().unwrap();
 	assert_eq!(result.len(), 1);
 
@@ -1106,11 +1075,11 @@ fn parse_queue_ast(source: &str) -> String {
 				queue.name.text(),
 				columns.iter().map(|c| c.name.text().to_string()).collect::<Vec<_>>(),
 				partition_by.iter().map(|column| column.name.as_str()).collect::<Vec<_>>(),
-				fifo.ordered_by.map(|t| t.fragment.text().to_string()),
-				done.as_ref().map(|r| r.ttl.map(|t| t.fragment.text().to_string())),
+				fifo.ordered_by.as_ref().map(|t| t.text().to_string()),
+				done.as_ref().map(|r| r.ttl.as_ref().map(|t| t.fragment.text().to_string())),
 				retry.as_ref().map(|r| (
-					r.attempts.map(|t| t.fragment.text().to_string()),
-					r.backoff.map(|t| t.fragment.text().to_string())
+					r.attempts.as_ref().map(|t| t.text().to_string()),
+					r.backoff.as_ref().map(|t| t.fragment.text().to_string())
 				)),
 			)
 		}
@@ -1119,10 +1088,9 @@ fn parse_queue_ast(source: &str) -> String {
 }
 
 fn parse_queue_must_fail(source: &str) -> String {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let err = parser.parse().expect_err("expected CREATE QUEUE to fail parsing");
 	format!("{:?}", err)
 }
@@ -1256,34 +1224,32 @@ fn test_create_queue_non_text_backoff_rejected() {
 	assert!(!msg.is_empty(), "expected a parse error message");
 }
 
-fn parse_series<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<AstCreateSeries<'b>, ValueError> {
-	let tokens = tokenize(bump, source)?.into_iter().collect();
-	let mut parser = Parser::new(bump, tokens);
+fn parse_series(source: &Arc<str>) -> Result<AstCreateSeries, ValueError> {
+	let tokens = tokenize(Arc::clone(source))?;
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse()?;
 	let statement = result.pop().unwrap();
 	let Some(Ast::Create(create)) = statement.nodes.into_iter().next() else {
 		panic!("expected CREATE SERIES");
 	};
-	match Box::into_inner(create) {
+	match *create {
 		AstCreate::Series(series) => Ok(series),
 		_ => panic!("expected CREATE SERIES"),
 	}
 }
 
 fn series_error(source: &str) -> String {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let err = parse_series(&bump, &shared_source).expect_err("the DDL must be rejected");
+	let err = parse_series(&shared_source).expect_err("the DDL must be rejected");
 	format!("{:?}", err.diagnostic())
 }
 
 #[test]
 fn test_create_series_with_encoding_keeps_name_and_param_order() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(
 		"create series ns::s { ts: int64, open: int64, high: int64, low: int64, close: int64 } with { key: ts, column: { encoding: { ohlcv: { open: o, high: h, low: l, close: c } } } }",
 	);
-	let series = parse_series(&bump, &shared_source).unwrap();
+	let series = parse_series(&shared_source).unwrap();
 	let encoding = series.column.unwrap().encoding.unwrap();
 	assert_eq!(encoding.name.text(), "ohlcv");
 	let params: Vec<(&str, &str)> = encoding.params.iter().map(|(k, v)| (k.text(), v.text())).collect();
@@ -1316,18 +1282,16 @@ fn test_create_series_encoding_rejects_non_identifier_value() {
 
 #[test]
 fn test_create_series_without_encoding_has_none() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from("create series ns::s { ts: int64, v: int64 } with { key: ts }");
-	let series = parse_series(&bump, &shared_source).unwrap();
+	let series = parse_series(&shared_source).unwrap();
 	assert!(series.column.is_none());
 }
 
 #[test]
 fn test_create_series_with_empty_column_block_has_no_encoding() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> =
 		Arc::from("create series ns::s { ts: int64, v: int64 } with { key: ts, column: {} }");
-	let series = parse_series(&bump, &shared_source).unwrap();
+	let series = parse_series(&shared_source).unwrap();
 	assert!(series.column.unwrap().encoding.is_none());
 }
 
@@ -1372,20 +1336,19 @@ fn test_create_series_non_identifier_with_key_names_all_seven_keys() {
 
 #[test]
 fn test_create_table_rejects_column_block() {
-	let bump = Bump::new();
 	let source = "create table ns::t { id: int32 } with { column: { encoding: { d: { column: id } } } }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	assert!(parser.parse().is_err());
 }
 
 use crate::ast::ast::create_object::AstTimeDeclaration;
 
-fn declared_in(bump: &Bump, source: &str) -> Result<String, ValueError> {
+fn declared_in(source: &str) -> Result<String, ValueError> {
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = parser.parse()?;
 	let statement = result.pop().unwrap();
 	let Some(Ast::Create(create)) = statement.nodes.first() else {
@@ -1405,18 +1368,16 @@ fn declared_in(bump: &Bump, source: &str) -> Result<String, ValueError> {
 		AstTimeDeclaration::Event {
 			column,
 			..
-		} => format!("event({})", column.fragment.text()),
+		} => format!("event({})", column.text()),
 	})
 }
 
 fn declared(source: &str) -> String {
-	let bump = Bump::new();
-	declared_in(&bump, source).expect("statement must parse")
+	declared_in(source).expect("statement must parse")
 }
 
 fn rejected(source: &str) {
-	let bump = Bump::new();
-	assert!(declared_in(&bump, source).is_err(), "must be rejected: {source}");
+	assert!(declared_in(source).is_err(), "must be rejected: {source}");
 }
 
 #[test]
@@ -1520,8 +1481,7 @@ fn a_storage_backed_view_rejects_a_time_declaration_too() {
 
 #[test]
 fn an_unknown_with_key_is_still_rejected_and_lists_the_time_key() {
-	let bump = Bump::new();
-	let err = declared_in(&bump, r#"create table ns::t { a: int32 } with { bogus: 1 }"#).unwrap_err();
+	let err = declared_in(r#"create table ns::t { a: int32 } with { bogus: 1 }"#).unwrap_err();
 	let message = format!("{:?}", err.diagnostic());
 
 	assert!(message.contains("time"), "the diagnostic must offer `time`: {message}");
@@ -1529,10 +1489,9 @@ fn an_unknown_with_key_is_still_rejected_and_lists_the_time_key() {
 }
 
 fn create_error(source: &str) -> String {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let err = parser.parse().expect_err("the DDL must be rejected");
 	format!("{:?}", err.diagnostic())
 }
@@ -1602,10 +1561,9 @@ fn eviction_rejects_capacity_on_both_ringbuffer_forms() {
 }
 
 fn parse_ok(source: &str) {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	if let Err(err) = parser.parse() {
 		panic!("the DDL must be accepted: {source}: {:?}", err.diagnostic());
 	}
@@ -1768,10 +1726,9 @@ use crate::ast::ast::{
 };
 
 fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<AstEvictionVisibility>])) {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = match parser.parse() {
 		Ok(result) => result,
 		Err(err) => panic!("the DDL must be accepted: {source}: {:?}", err.diagnostic()),
@@ -1908,14 +1865,11 @@ fn a_group_without_members_key_is_rejected() {
 	assert!(message.contains("'members'"), "{message}");
 }
 
-use crate::bump::BumpBox;
-
 fn parse_queue_view(with: &str) -> Result<(), ValueError> {
 	let source = format!("create deferred queue view ns::v {{ id: int32 }} with {{ {with} }} {QUEUE_VIEW_AS}");
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(&*source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	parser.parse().map(|_| ())
 }
 
@@ -1924,15 +1878,14 @@ fn a_queue_view_carries_every_plain_queue_option_to_the_plan() {
 	let source = format!(
 		"create deferred queue view ns::v {{ id: int32 }} with {{ partition: {{ by: {{ id }} }}, fifo: {{ ordered_by: id }}, retention: {{ done: 1h }}, retry: {{ attempts: 3, backoff: 1s }} }} {QUEUE_VIEW_AS}"
 	);
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(&*source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut statements = parser.parse().unwrap();
 	let Ast::Create(create) = statements[0].nodes.remove(0) else {
 		panic!("expected a create statement");
 	};
-	let AstCreate::DeferredView(view) = BumpBox::into_inner(create) else {
+	let AstCreate::DeferredView(view) = *create else {
 		panic!("expected a deferred view");
 	};
 	let AstViewStorageKind::Queue {
@@ -1947,7 +1900,7 @@ fn a_queue_view_carries_every_plain_queue_option_to_the_plan() {
 	assert!(options.done.is_some());
 	assert!(options.retry.is_some());
 	let AstQueueDispatch::Fifo(fifo) = options.dispatch;
-	assert_eq!(fifo.ordered_by.map(|t| t.fragment.text().to_string()), Some("id".to_string()));
+	assert_eq!(fifo.ordered_by.map(|t| t.text().to_string()), Some("id".to_string()));
 }
 
 #[test]
@@ -1977,27 +1930,25 @@ fn a_queue_view_needs_exactly_one_dispatch_block() {
 fn a_transactional_queue_view_is_refused_rather_than_panicking() {
 	let source =
 		format!("create transactional queue view ns::v {{ id: int32 }} with {{ fifo: {{}} }} {QUEUE_VIEW_AS}");
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(&*source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let message = parser.parse().map(|_| ()).expect_err("transactional must fail").to_string();
 	assert!(message.contains("deferred only"), "{message}");
 }
 
 use crate::ast::ast::create_view::AstCreateDurableSubscription;
 
-fn with_durable_subscription<R>(tail: &str, check: impl FnOnce(AstCreateDurableSubscription<'_>) -> R) -> R {
+fn with_durable_subscription<R>(tail: &str, check: impl FnOnce(AstCreateDurableSubscription) -> R) -> R {
 	let source = format!("create durable subscription ns::feed {{ id: int32, kind: utf8 }} {tail}");
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(&*source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut statements = parser.parse().unwrap();
 	let Ast::Create(create) = statements[0].nodes.remove(0) else {
 		panic!("expected a create statement");
 	};
-	let AstCreate::DurableSubscription(subscription) = BumpBox::into_inner(create) else {
+	let AstCreate::DurableSubscription(subscription) = *create else {
 		panic!("expected a durable subscription");
 	};
 	check(subscription)
@@ -2005,10 +1956,9 @@ fn with_durable_subscription<R>(tail: &str, check: impl FnOnce(AstCreateDurableS
 
 fn durable_subscription_error(tail: &str) -> String {
 	let source = format!("create durable subscription ns::feed {{ id: int32, kind: utf8 }} {tail}");
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(&*source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	parser.parse().map(|_| ()).expect_err(tail).to_string()
 }
 
@@ -2046,7 +1996,7 @@ fn a_durable_subscription_carries_every_queue_option() {
 		let Some(AstQueueDispatch::Fifo(fifo)) = subscription.queue.dispatch else {
 			panic!("the fifo block must reach the plan");
 		};
-		assert_eq!(fifo.ordered_by.map(|t| t.fragment.text().to_string()), Some("id".to_string()));
+		assert_eq!(fifo.ordered_by.map(|t| t.text().to_string()), Some("id".to_string()));
 	});
 }
 
@@ -2081,10 +2031,9 @@ fn a_durable_subscription_needs_its_query() {
 }
 
 fn partition_of(source: &str) -> Vec<AstPartitionColumn> {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let mut result = match parser.parse() {
 		Ok(result) => result,
 		Err(err) => panic!("the DDL must be accepted: {source}: {:?}", err.diagnostic()),

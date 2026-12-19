@@ -5,7 +5,7 @@ use reifydb_rql_syntax::ast::ast::drop::*;
 
 use crate::fingerprint::walk::{FingerprintBuffer, tag};
 
-pub(crate) fn fingerprint_drop(buf: &mut FingerprintBuffer, node: &AstDrop<'_>) {
+pub(crate) fn fingerprint_drop(buf: &mut FingerprintBuffer, node: &AstDrop) {
 	buf.write_u8(tag::DROP);
 	match node {
 		AstDrop::Table(n) => {

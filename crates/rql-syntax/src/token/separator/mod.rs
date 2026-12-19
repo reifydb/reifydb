@@ -29,7 +29,7 @@ separator! {
     NewLine => "\n"
 }
 
-pub fn scan_separator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_separator(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -44,7 +44,7 @@ pub fn scan_separator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 	cursor.consume();
 	Some(Token {
 		kind: TokenKind::Separator(sep),
-		fragment: cursor.make_fragment(start_pos, start_line, start_column),
+		span: cursor.make_span(start_pos, start_line, start_column),
 	})
 }
 

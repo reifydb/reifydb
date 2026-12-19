@@ -3,30 +3,26 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use super::*;
 use crate::token::tokenize;
 
 #[test]
 fn test_parse_operator_invalid() {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from("foobar rest");
-	let tokens = tokenize(&bump, &shared_source).unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Identifier);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	assert_eq!(tokens.as_slice()[0].kind, TokenKind::Identifier);
 }
 
 fn check_operator(op: Operator, symbol: &str) {
-	let bump = Bump::new();
 	let input_str = format!("{symbol} rest");
 	let shared_source: Arc<str> = Arc::from(&*input_str);
-	let tokens = tokenize(&bump, &shared_source).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 
-	assert!(tokens.len() >= 2);
-	assert_eq!(TokenKind::Operator(op), tokens[0].kind, "type mismatch for symbol: {}", symbol);
-	assert_eq!(tokens[0].fragment.text(), symbol);
-	assert_eq!(tokens[0].fragment.column().0, 1);
-	assert_eq!(tokens[0].fragment.line().0, 1);
+	assert!(tokens.as_slice().len() >= 2);
+	assert_eq!(TokenKind::Operator(op), tokens.as_slice()[0].kind, "type mismatch for symbol: {}", symbol);
+	assert_eq!(tokens.text(&tokens.as_slice()[0]), symbol);
+	assert_eq!(tokens.as_slice()[0].span.column, 1);
+	assert_eq!(tokens.as_slice()[0].span.line, 1);
 }
 
 macro_rules! generate_test {

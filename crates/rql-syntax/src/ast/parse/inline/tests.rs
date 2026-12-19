@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, query::AstLiteral},
@@ -15,11 +13,10 @@ use crate::{
 
 #[test]
 fn test_empty_inline() {
-	let bump = Bump::new();
 	let source = "{}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -30,11 +27,10 @@ fn test_empty_inline() {
 
 #[test]
 fn test_single_keyed_value() {
-	let bump = Bump::new();
 	let source = "{id: 1}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -52,11 +48,10 @@ fn test_single_keyed_value() {
 
 #[test]
 fn test_keyword() {
-	let bump = Bump::new();
 	let source = "{value: 1}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -74,11 +69,10 @@ fn test_keyword() {
 
 #[test]
 fn test_text() {
-	let bump = Bump::new();
 	let source = r#"{text: 'Ada'}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -96,11 +90,10 @@ fn test_text() {
 
 #[test]
 fn test_multiple_keyed_values() {
-	let bump = Bump::new();
 	let source = r#"{id: 1, name: 'Ada'}"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -125,11 +118,10 @@ fn test_multiple_keyed_values() {
 
 #[test]
 fn test_identifier_value() {
-	let bump = Bump::new();
 	let source = "{keyed_value: someVariable}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -147,15 +139,14 @@ fn test_identifier_value() {
 
 #[test]
 fn test_multiline_inline() {
-	let bump = Bump::new();
 	let source = r#"{
             id: 42,
             name: 'Database',
             active: true
         }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -184,11 +175,10 @@ fn test_multiline_inline() {
 
 #[test]
 fn test_trailing_comma() {
-	let bump = Bump::new();
 	let source = "{id: 1, name: 'Test'}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -205,11 +195,10 @@ fn test_trailing_comma() {
 
 #[test]
 fn test_comptokenize_values() {
-	let bump = Bump::new();
 	let source = "{result: (1 + 2), enabled: !false}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {
@@ -228,11 +217,10 @@ fn test_comptokenize_values() {
 
 #[test]
 fn test_nested_inline() {
-	let bump = Bump::new();
 	let source = "{user: {id: 1, name: 'John'}}";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Inline(inline)) = result[0].nodes.first() else {

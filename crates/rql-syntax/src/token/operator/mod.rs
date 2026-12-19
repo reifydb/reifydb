@@ -103,7 +103,7 @@ static WORD_OPERATORS: LazyLock<HashMap<&'static str, Operator>> = LazyLock::new
 	map
 });
 
-pub fn scan_operator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_operator(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -193,7 +193,7 @@ pub fn scan_operator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 	if let Some(op) = multi_char_op {
 		return Some(Token {
 			kind: TokenKind::Operator(op),
-			fragment: cursor.make_fragment(start_pos, start_line, start_column),
+			span: cursor.make_span(start_pos, start_line, start_column),
 		});
 	}
 
@@ -212,7 +212,7 @@ pub fn scan_operator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 				}
 				return Some(Token {
 					kind: TokenKind::Operator(op),
-					fragment: cursor.make_fragment(start_pos, start_line, start_column),
+					span: cursor.make_span(start_pos, start_line, start_column),
 				});
 			}
 		}
@@ -223,7 +223,7 @@ pub fn scan_operator<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		cursor.consume();
 		Some(Token {
 			kind: TokenKind::Operator(op),
-			fragment: cursor.make_fragment(start_pos, start_line, start_column),
+			span: cursor.make_span(start_pos, start_line, start_column),
 		})
 	} else {
 		None

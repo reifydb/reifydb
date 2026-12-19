@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::fragment::Fragment;
+
 use crate::{
 	ast::ast::{alter::AstAlter, create::AstCreate, drop::AstDrop},
-	token::token::Token,
+	token::token::TokenKind,
 };
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct AstToken {
+	pub kind: TokenKind,
+	pub fragment: Fragment,
+}
+
 macro_rules! impl_token_for_enum {
-	($enum_type:ident, $lt:lifetime, $( $variant:ident($inner:ty) ),+ $(,)?) => {
-		impl<$lt> $enum_type<$lt> {
-			pub fn token(&self) -> &Token<$lt> {
+	($enum_type:ident, $( $variant:ident($inner:ty) ),+ $(,)?) => {
+		impl $enum_type {
+			pub fn token(&self) -> &Fragment {
 				match self {
 					$( $enum_type::$variant(inner) => &inner.token, )+
 				}
@@ -18,70 +26,73 @@ macro_rules! impl_token_for_enum {
 	};
 }
 
-impl_token_for_enum!(AstCreate, 'bump,
-	DeferredView(AstCreateDeferredView<'bump>),
-	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup<'bump>),
-	DurableSubscription(AstCreateDurableSubscription<'bump>),
-	TransactionalView(AstCreateTransactionalView<'bump>),
-	Namespace(AstCreateNamespace<'bump>),
-	RemoteNamespace(AstCreateRemoteNamespace<'bump>),
-	Series(AstCreateSeries<'bump>),
-	Table(AstCreateTable<'bump>),
-	RingBuffer(AstCreateRingBuffer<'bump>),
-	Queue(AstCreateQueue<'bump>),
-	Dictionary(AstCreateDictionary<'bump>),
-	Enum(AstCreateSumType<'bump>),
-	Index(AstCreateIndex<'bump>),
-	PrimaryKey(AstCreatePrimaryKey<'bump>),
-	ColumnProperty(AstCreateColumnProperty<'bump>),
-	Procedure(AstCreateProcedure<'bump>),
-	Event(AstCreateEvent<'bump>),
-	Handler(AstCreateHandler<'bump>),
-	Identity(AstCreateIdentity<'bump>),
-	IdentityAttribute(AstCreateIdentityAttribute<'bump>),
-	Role(AstCreateRole<'bump>),
-	Authentication(AstCreateAuthentication<'bump>),
-	AuthenticationMethod(AstCreateAuthenticationMethod<'bump>),
-	Policy(AstCreatePolicy<'bump>),
-	Migration(AstCreateMigration<'bump>),
-	Test(AstCreateTest<'bump>),
-	Source(AstCreateSource<'bump>),
-	Sink(AstCreateSink<'bump>),
-	Binding(AstCreateBinding<'bump>),
-	Relationship(AstCreateRelationship<'bump>),
+impl_token_for_enum!(
+	AstCreate,
+	DeferredView(AstCreateDeferredView),
+	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup),
+	DurableSubscription(AstCreateDurableSubscription),
+	TransactionalView(AstCreateTransactionalView),
+	Namespace(AstCreateNamespace),
+	RemoteNamespace(AstCreateRemoteNamespace),
+	Series(AstCreateSeries),
+	Table(AstCreateTable),
+	RingBuffer(AstCreateRingBuffer),
+	Queue(AstCreateQueue),
+	Dictionary(AstCreateDictionary),
+	Enum(AstCreateSumType),
+	Index(AstCreateIndex),
+	PrimaryKey(AstCreatePrimaryKey),
+	ColumnProperty(AstCreateColumnProperty),
+	Procedure(AstCreateProcedure),
+	Event(AstCreateEvent),
+	Handler(AstCreateHandler),
+	Identity(AstCreateIdentity),
+	IdentityAttribute(AstCreateIdentityAttribute),
+	Role(AstCreateRole),
+	Authentication(AstCreateAuthentication),
+	AuthenticationMethod(AstCreateAuthenticationMethod),
+	Policy(AstCreatePolicy),
+	Migration(AstCreateMigration),
+	Test(AstCreateTest),
+	Source(AstCreateSource),
+	Sink(AstCreateSink),
+	Binding(AstCreateBinding),
+	Relationship(AstCreateRelationship),
 );
 
-impl_token_for_enum!(AstAlter, 'bump,
-	Sequence(AstAlterSequence<'bump>),
-	Policy(AstAlterPolicy<'bump>),
-	AuthenticationMethod(AstAlterAuthenticationMethod<'bump>),
-	Table(AstAlterTable<'bump>),
-	RemoteNamespace(AstAlterRemoteNamespace<'bump>),
-	Identity(AstAlterIdentity<'bump>),
+impl_token_for_enum!(
+	AstAlter,
+	Sequence(AstAlterSequence),
+	Policy(AstAlterPolicy),
+	AuthenticationMethod(AstAlterAuthenticationMethod),
+	Table(AstAlterTable),
+	RemoteNamespace(AstAlterRemoteNamespace),
+	Identity(AstAlterIdentity),
 );
 
-impl_token_for_enum!(AstDrop, 'bump,
-	Table(AstDropTable<'bump>),
-	View(AstDropView<'bump>),
-	WindowedViewGroup(AstDropWindowedViewGroup<'bump>),
-	DurableSubscription(AstDropDurableSubscription<'bump>),
-	RingBuffer(AstDropRingBuffer<'bump>),
-	Queue(AstDropQueue<'bump>),
-	Namespace(AstDropNamespace<'bump>),
-	Dictionary(AstDropDictionary<'bump>),
-	Enum(AstDropSumType<'bump>),
-	Series(AstDropSeries<'bump>),
-	Identity(AstDropIdentity<'bump>),
-	IdentityAttribute(AstDropIdentityAttribute<'bump>),
-	Role(AstDropRole<'bump>),
-	Authentication(AstDropAuthentication<'bump>),
-	AuthenticationMethod(AstDropAuthenticationMethod<'bump>),
-	Policy(AstDropPolicy<'bump>),
-	Source(AstDropSource<'bump>),
-	Sink(AstDropSink<'bump>),
-	Procedure(AstDropProcedure<'bump>),
-	Handler(AstDropHandler<'bump>),
-	Test(AstDropTest<'bump>),
-	Binding(AstDropBinding<'bump>),
-	Relationship(AstDropRelationship<'bump>),
+impl_token_for_enum!(
+	AstDrop,
+	Table(AstDropTable),
+	View(AstDropView),
+	WindowedViewGroup(AstDropWindowedViewGroup),
+	DurableSubscription(AstDropDurableSubscription),
+	RingBuffer(AstDropRingBuffer),
+	Queue(AstDropQueue),
+	Namespace(AstDropNamespace),
+	Dictionary(AstDropDictionary),
+	Enum(AstDropSumType),
+	Series(AstDropSeries),
+	Identity(AstDropIdentity),
+	IdentityAttribute(AstDropIdentityAttribute),
+	Role(AstDropRole),
+	Authentication(AstDropAuthentication),
+	AuthenticationMethod(AstDropAuthenticationMethod),
+	Policy(AstDropPolicy),
+	Source(AstDropSource),
+	Sink(AstDropSink),
+	Procedure(AstDropProcedure),
+	Handler(AstDropHandler),
+	Test(AstDropTest),
+	Binding(AstDropBinding),
+	Relationship(AstDropRelationship),
 );

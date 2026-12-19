@@ -8,9 +8,12 @@ use reifydb_value::{
 
 use crate::{
 	ast::{
-		ast::create_object::{
-			AstColumnSettings, AstEvictionVisibility, AstPersistent, AstRowSettings, AstSeriesEncoding,
-			AstTtl,
+		ast::{
+			create_object::{
+				AstColumnSettings, AstEvictionVisibility, AstPersistent, AstRowSettings,
+				AstSeriesEncoding, AstTtl,
+			},
+			token::AstToken,
 		},
 		parse::{
 			Parser,
@@ -20,7 +23,6 @@ use crate::{
 			},
 		},
 	},
-	bump::BumpFragment,
 	token::{
 		keyword::FOREVER,
 		operator::Operator,
@@ -29,8 +31,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_column_config(&mut self) -> Result<AstColumnSettings<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_column_config(&mut self) -> Result<AstColumnSettings, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 		let mut settings = AstColumnSettings::default();
 		loop {
@@ -42,14 +44,18 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"encoding" => {
 					if settings.encoding.is_some() {
-						return Err(unexpected_option(&key, "'encoding' given once"));
+						return Err(unexpected_option(
+							&self.tokens,
+							&key,
+							"'encoding' given once",
+						));
 					}
 					settings.encoding = Some(self.parse_encoding_config()?);
 				}
-				_other => return Err(unexpected_option(&key, "'encoding'")),
+				_other => return Err(unexpected_option(&self.tokens, &key, "'encoding'")),
 			}
 
 			self.skip_new_line()?;
@@ -65,16 +71,16 @@ impl<'bump> Parser<'bump> {
 		Ok(settings)
 	}
 
-	fn parse_encoding_config(&mut self) -> Result<AstSeriesEncoding<'bump>, ValueError> {
+	fn parse_encoding_config(&mut self) -> Result<AstSeriesEncoding, ValueError> {
 		let open = self.consume_operator(Operator::OpenCurly)?;
 		self.skip_new_line()?;
 		if self.current()?.is_operator(Operator::CloseCurly) {
-			return Err(unexpected_option(&open, "exactly one encoding name"));
+			return Err(unexpected_option(&self.tokens, &open, "exactly one encoding name"));
 		}
 		let name = self.consume_identifier()?;
 		self.consume_operator(Operator::Colon)?;
 		self.consume_operator(Operator::OpenCurly)?;
-		let mut params: Vec<(BumpFragment<'bump>, BumpFragment<'bump>)> = Vec::new();
+		let mut params: Vec<(Fragment, Fragment)> = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -82,12 +88,12 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let key = self.consume_identifier()?;
-			if params.iter().any(|(existing, _)| existing.text() == key.fragment.text()) {
-				return Err(unexpected_option(&key, "unique encoding parameter names"));
+			if params.iter().any(|(existing, _)| existing.text() == self.tokens.text(&key)) {
+				return Err(unexpected_option(&self.tokens, &key, "unique encoding parameter names"));
 			}
 			self.consume_operator(Operator::Colon)?;
 			let value = self.consume_identifier()?;
-			params.push((key.fragment, value.fragment));
+			params.push((self.tokens.fragment(&key), self.tokens.fragment(&value)));
 
 			self.skip_new_line()?;
 
@@ -102,19 +108,19 @@ impl<'bump> Parser<'bump> {
 		self.skip_new_line()?;
 		let current = self.current()?;
 		if !current.is_operator(Operator::CloseCurly) {
-			return Err(unexpected_option(&current, "exactly one encoding name"));
+			return Err(unexpected_option(&self.tokens, &current, "exactly one encoding name"));
 		}
 		self.consume_operator(Operator::CloseCurly)?;
 		Ok(AstSeriesEncoding {
-			name: name.fragment,
+			name: self.tokens.fragment(&name),
 			params,
 		})
 	}
 
-	pub(crate) fn parse_eviction_config(&mut self, reasons: &str) -> Result<ParsedEviction<'bump>, ValueError> {
+	pub(crate) fn parse_eviction_config(&mut self, reasons: &str) -> Result<ParsedEviction, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut ttl: Option<(Token<'bump>, AstEvictionVisibility)> = None;
+		let mut ttl: Option<(Token<TokenKind>, AstEvictionVisibility)> = None;
 
 		loop {
 			self.skip_new_line()?;
@@ -125,15 +131,15 @@ impl<'bump> Parser<'bump> {
 			let reason = self.consume_queue_option_key(reasons)?;
 			self.consume_operator(Operator::Colon)?;
 
-			match reason.fragment.text() {
+			match self.tokens.text(&reason) {
 				"ttl" => {
 					if ttl.is_some() {
-						return Err(duplicate_eviction_reason(&reason));
+						return Err(duplicate_eviction_reason(&self.tokens, &reason));
 					}
 					let value = self.parse_eviction_visibility()?;
 					ttl = Some((reason, value));
 				}
-				_ => return Err(unexpected_option(&reason, reasons)),
+				_ => return Err(unexpected_option(&self.tokens, &reason, reasons)),
 			}
 
 			self.skip_new_line()?;
@@ -155,19 +161,19 @@ impl<'bump> Parser<'bump> {
 
 	fn parse_eviction_visibility(&mut self) -> Result<AstEvictionVisibility, ValueError> {
 		let value = self.consume_queue_option_key(EVICTION_VALUES)?;
-		match value.fragment.text() {
+		match self.tokens.text(&value) {
 			"visible" => Ok(AstEvictionVisibility::Visible),
 			"silent" => Ok(AstEvictionVisibility::Silent),
-			_ => Err(unexpected_option(&value, EVICTION_VALUES)),
+			_ => Err(unexpected_option(&self.tokens, &value, EVICTION_VALUES)),
 		}
 	}
 
-	pub(crate) fn parse_row_config(&mut self) -> Result<AstRowSettings<'bump>, ValueError> {
+	pub(crate) fn parse_row_config(&mut self) -> Result<AstRowSettings, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
-		let mut duration: Option<Token<'bump>> = None;
-		let mut anchor: Option<Token<'bump>> = None;
-		let mut persistent: Option<AstPersistent<'bump>> = None;
+		let mut duration: Option<Token<TokenKind>> = None;
+		let mut anchor: Option<Token<TokenKind>> = None;
+		let mut persistent: Option<AstPersistent> = None;
 
 		loop {
 			self.skip_new_line()?;
@@ -178,7 +184,7 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"ttl" => {
 					duration = Some(self.consume_duration(ROW_CONFIG_KEYS)?);
 				}
@@ -189,11 +195,11 @@ impl<'bump> Parser<'bump> {
 					let token = self.consume_boolean("persistent")?;
 					persistent = Some(AstPersistent {
 						value: token.kind == TokenKind::Literal(Literal::True),
-						token,
+						token: self.tokens.fragment(&token),
 					});
 				}
 				_other => {
-					let fragment = key.fragment.to_owned();
+					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
 							expected: ROW_CONFIG_KEYS.to_string(),
@@ -224,7 +230,7 @@ impl<'bump> Parser<'bump> {
 			let fragment = self
 				.current()
 				.ok()
-				.map(|t| t.fragment.to_owned())
+				.map(|t| self.tokens.fragment(&t))
 				.unwrap_or_else(|| Fragment::internal("end of input"));
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
@@ -238,7 +244,7 @@ impl<'bump> Parser<'bump> {
 		if duration.is_none()
 			&& let Some(orphan) = anchor
 		{
-			let fragment = orphan.fragment.to_owned();
+			let fragment = self.tokens.fragment(&orphan);
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "a 'ttl' alongside it".to_string(),
@@ -251,7 +257,7 @@ impl<'bump> Parser<'bump> {
 		if let Some(p) = &persistent
 			&& !p.value && duration.is_none()
 		{
-			let fragment = p.token.fragment.to_owned();
+			let fragment = p.token.clone();
 			return Err(ValueError::from(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {
 					expected: "a 'ttl' alongside 'persistent: false'".to_string(),
@@ -264,20 +270,23 @@ impl<'bump> Parser<'bump> {
 
 		Ok(AstRowSettings {
 			ttl: duration.map(|duration| AstTtl {
-				duration,
-				anchor,
+				duration: AstToken {
+					kind: duration.kind,
+					fragment: self.tokens.fragment(&duration),
+				},
+				anchor: anchor.map(|t| self.tokens.fragment(&t)),
 			}),
 			persistent,
 			ttl_eviction: AstEvictionVisibility::Silent,
 		})
 	}
 
-	pub(crate) fn consume_duration(&mut self, context: &str) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_duration(&mut self, context: &str) -> Result<Token<TokenKind>, ValueError> {
 		let current = self.current()?;
 		if current.kind == TokenKind::Literal(Literal::Duration) {
 			return self.advance();
 		}
-		let fragment = current.fragment.to_owned();
+		let fragment = self.tokens.fragment(&current);
 		Err(ValueError::from(TypeError::Ast {
 			kind: AstErrorKind::UnexpectedToken {
 				expected: "duration literal".to_string(),
@@ -291,20 +300,20 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn consume_duration_or_forever(&mut self) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_duration_or_forever(&mut self) -> Result<Token<TokenKind>, ValueError> {
 		let current = self.current()?;
-		if current.kind == TokenKind::Identifier && current.fragment.text() == FOREVER {
+		if current.kind == TokenKind::Identifier && self.tokens.text(&current) == FOREVER {
 			return self.advance();
 		}
 		self.consume_duration("'ttl', or the keyword `forever`,")
 	}
 
-	pub(crate) fn consume_boolean(&mut self, key: &str) -> Result<Token<'bump>, ValueError> {
+	pub(crate) fn consume_boolean(&mut self, key: &str) -> Result<Token<TokenKind>, ValueError> {
 		let current = self.current()?;
 		match current.kind {
 			TokenKind::Literal(Literal::True) | TokenKind::Literal(Literal::False) => self.advance(),
 			_ => {
-				let fragment = current.fragment.to_owned();
+				let fragment = self.tokens.fragment(&current);
 				Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "'true' or 'false'".to_string(),

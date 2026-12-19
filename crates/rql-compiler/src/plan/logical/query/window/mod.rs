@@ -21,9 +21,9 @@ pub struct WindowNode {
 }
 
 impl Compiler {
-	pub(crate) fn compile_window<'bump>(&self, ast: AstWindow<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_window(&self, ast: AstWindow) -> Result<LogicalPlan, ValueError> {
 		let rql = ast.rql.to_string();
-		let fragment = ast.token.fragment.to_owned();
+		let fragment = ast.token.to_owned();
 
 		let group_by = Self::compile_expressions(ast.group_by)?;
 		let aggregations = Self::compile_expressions(ast.aggregations)?;
@@ -40,7 +40,7 @@ impl Compiler {
 		}))
 	}
 
-	fn compile_expressions<'bump>(asts: Vec<Ast<'bump>>) -> Result<Vec<Expression>, ValueError> {
+	fn compile_expressions(asts: Vec<Ast>) -> Result<Vec<Expression>, ValueError> {
 		let mut expressions = Vec::new();
 		for ast in asts {
 			expressions.push(ExpressionCompiler::compile(ast)?);

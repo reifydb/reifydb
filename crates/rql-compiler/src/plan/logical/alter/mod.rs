@@ -15,11 +15,7 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_alter<'bump>(
-		&self,
-		ast: AstAlter<'bump>,
-		tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_alter(&self, ast: AstAlter, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstAlter::Sequence(node) => self.compile_alter_sequence(node),
 			AstAlter::Policy(node) => Ok(LogicalPlan::AlterPolicy(AlterPolicyNode {

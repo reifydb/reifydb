@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{
 		ast::{Ast, query::AstWindowKind},
@@ -15,11 +13,10 @@ use crate::{
 
 #[test]
 fn test_parse_tumbling_time_window() {
-	let bump = Bump::new();
 	let source = r#"window tumbling { count(*) } with { duration: 5m }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -35,11 +32,10 @@ fn test_parse_tumbling_time_window() {
 
 #[test]
 fn test_parse_sliding_window() {
-	let bump = Bump::new();
 	let source = r#"window sliding { count(*), avg(value) } with { duration: 5m, slide: 1m }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -54,11 +50,10 @@ fn test_parse_sliding_window() {
 
 #[test]
 fn test_parse_tumbling_grouped_window() {
-	let bump = Bump::new();
 	let source = r#"window tumbling { count(*) } with { duration: 1h } by { user_id }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -74,11 +69,10 @@ fn test_parse_tumbling_grouped_window() {
 
 #[test]
 fn test_parse_window_by_then_with() {
-	let bump = Bump::new();
 	let source = r#"window tumbling { count(*) } by { user_id, region } with { duration: 1h }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -94,11 +88,10 @@ fn test_parse_window_by_then_with() {
 
 #[test]
 fn test_parse_sliding_multiple_aggregations_and_grouping() {
-	let bump = Bump::new();
 	let source = r#"window sliding { count(*), sum(amount), avg(price) } with { duration: 30m, slide: 5m } by { customer_id, product_category }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -114,11 +107,10 @@ fn test_parse_sliding_multiple_aggregations_and_grouping() {
 
 #[test]
 fn test_parse_rolling_time_window() {
-	let bump = Bump::new();
 	let source = r#"window rolling { sum(amount) } with { duration: 5m }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -134,11 +126,10 @@ fn test_parse_rolling_time_window() {
 
 #[test]
 fn test_parse_session_window() {
-	let bump = Bump::new();
 	let source = r#"window session { count(*) } with { gap: 10m } by { user_id }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let result = parser.parse().unwrap();
 
 	assert_eq!(result.len(), 1);
@@ -155,11 +146,10 @@ fn test_parse_session_window() {
 
 #[test]
 fn test_parse_bare_window_is_error() {
-	let bump = Bump::new();
 	let source = r#"window { count(*) } with { duration: 5m }"#;
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let mut parser = Parser::new(&bump, tokens);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
 	let err = parser.parse().unwrap_err();
 	let msg = err.to_string();
 

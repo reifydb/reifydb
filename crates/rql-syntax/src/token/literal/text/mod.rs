@@ -6,7 +6,7 @@ use crate::token::{
 	token::{Literal, Token, TokenKind},
 };
 
-pub fn scan_text<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_text(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	let quote = cursor.peek()?;
 	if quote != '\'' && quote != '"' {
 		return None;
@@ -27,7 +27,7 @@ pub fn scan_text<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 
 			return Some(Token {
 				kind: TokenKind::Literal(Literal::Text),
-				fragment: cursor.make_utf8_fragment(
+				span: cursor.make_quoted_span(
 					text_start,
 					text_end,
 					start_line,

@@ -11,11 +11,11 @@ use crate::plan::logical::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_relationship<'bump>(
+	pub(crate) fn compile_create_relationship(
 		&self,
-		ast: AstCreateRelationship<'bump>,
+		ast: AstCreateRelationship,
 		_tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let node = CreateRelationshipNode {
 			name: ast.name.to_owned(),
 			source: ast.source,

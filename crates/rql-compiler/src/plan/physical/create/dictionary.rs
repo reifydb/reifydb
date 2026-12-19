@@ -19,10 +19,10 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_dictionary<'bump>(
+	pub(crate) fn compile_create_dictionary(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDictionaryNode<'_>,
+		create: logical::create::node::CreateDictionaryNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.dictionary.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -69,8 +69,8 @@ impl Compiler {
 
 	fn dictionary_type(
 		&mut self,
-		create: &logical::create::node::CreateDictionaryNode<'_>,
-		ast_type: &AstType<'_>,
+		create: &logical::create::node::CreateDictionaryNode,
+		ast_type: &AstType,
 	) -> Result<TypeConstraint, ValueError> {
 		let constraint = convert_data_type_with_constraints(ast_type)?;
 		let ty = constraint.get_type();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	ast::{
@@ -13,17 +13,11 @@ use crate::{
 		identifier::MaybeQualifiedFunctionIdentifier,
 		parse::{Parser, Precedence},
 	},
-	bump::BumpFragment,
-	token::{
-		keyword::Keyword,
-		operator::Operator,
-		separator::Separator,
-		token::{Literal, Token, TokenKind},
-	},
+	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_call(&mut self) -> Result<AstCall<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_call(&mut self) -> Result<AstCall, ValueError> {
 		let token = self.consume_keyword(Keyword::Call)?;
 
 		let first_ident = self.consume_identifier()?;
@@ -31,27 +25,28 @@ impl<'bump> Parser<'bump> {
 
 		let mut current = first_ident;
 		while self.current()?.is_operator(Operator::DoubleColon) {
-			namespace_fragments.push(current.fragment);
+			namespace_fragments.push(self.tokens.fragment(&current));
 			self.advance()?;
 			current = self.consume_identifier()?;
 		}
 
 		let function = if namespace_fragments.is_empty() {
-			MaybeQualifiedFunctionIdentifier::new(current.fragment)
+			MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&current))
 		} else {
-			MaybeQualifiedFunctionIdentifier::new(current.fragment).with_namespaces(namespace_fragments)
+			MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&current))
+				.with_namespaces(namespace_fragments)
 		};
 
 		let arguments = self.parse_call_arguments()?;
 
 		Ok(AstCall {
-			token,
+			token: self.tokens.fragment(&token),
 			function,
 			arguments,
 		})
 	}
 
-	fn parse_call_arguments(&mut self) -> Result<AstTuple<'bump>, ValueError> {
+	fn parse_call_arguments(&mut self) -> Result<AstTuple, ValueError> {
 		let token = self.consume_operator(Operator::OpenParen)?;
 
 		let mut nodes = Vec::with_capacity(4);
@@ -69,12 +64,12 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseParen)?;
 		Ok(AstTuple {
-			token,
+			token: self.tokens.fragment(&token),
 			nodes,
 		})
 	}
 
-	fn parse_call_argument(&mut self) -> Result<Ast<'bump>, ValueError> {
+	fn parse_call_argument(&mut self) -> Result<Ast, ValueError> {
 		if self.current()?.is_operator(Operator::OpenBracket) {
 			let token = self.consume_operator(Operator::OpenBracket)?;
 
@@ -93,7 +88,7 @@ impl<'bump> Parser<'bump> {
 
 			self.consume_operator(Operator::CloseBracket)?;
 			return Ok(Ast::List(AstList {
-				token,
+				token: self.tokens.fragment(&token),
 				nodes,
 			}));
 		}
@@ -105,10 +100,10 @@ impl<'bump> Parser<'bump> {
 		self.parse_node(Precedence::None)
 	}
 
-	fn parse_qualified_name_argument(&mut self) -> Result<Ast<'bump>, ValueError> {
-		let start = self.current()?.fragment;
-		let line = start.line();
-		let column = start.column();
+	fn parse_qualified_name_argument(&mut self) -> Result<Ast, ValueError> {
+		let start = self.current()?;
+		let line = start.span.line;
+		let column = start.span.column;
 
 		let segments = self.parse_double_colon_separated_identifiers()?;
 		let mut joined = String::new();
@@ -119,15 +114,10 @@ impl<'bump> Parser<'bump> {
 			joined.push_str(segment.text());
 		}
 
-		let fragment = BumpFragment::derived(self.bump(), &joined, line, column);
-
-		Ok(Ast::Literal(AstLiteral::Text(AstLiteralText(Token {
-			kind: TokenKind::Literal(Literal::Text),
-			fragment,
-		}))))
+		Ok(Ast::Literal(AstLiteral::Text(AstLiteralText(Fragment::statement(&joined, line, column)))))
 	}
 
-	pub(crate) fn parse_function_call(&mut self) -> Result<AstCallFunction<'bump>, ValueError> {
+	pub(crate) fn parse_function_call(&mut self) -> Result<AstCallFunction, ValueError> {
 		let first_ident_token = self.consume_identifier()?;
 		let start_token = first_ident_token;
 
@@ -136,13 +126,13 @@ impl<'bump> Parser<'bump> {
 
 			let arguments = self.parse_tuple_call(open_paren_token)?;
 
-			let function = MaybeQualifiedFunctionIdentifier::new(first_ident_token.fragment);
+			let function = MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&first_ident_token));
 
 			return Ok(AstCallFunction {
-				token: start_token,
+				token: self.tokens.fragment(&start_token),
 				function,
 				arguments,
-				full_fragment: self.span_since(&start_token.fragment),
+				full_fragment: self.source_since(&start_token),
 			});
 		}
 
@@ -150,7 +140,7 @@ impl<'bump> Parser<'bump> {
 		let mut namespace_fragments = Vec::new();
 
 		while self.current()?.is_operator(Operator::DoubleColon) {
-			namespace_fragments.push(current_ident_token.fragment);
+			namespace_fragments.push(self.tokens.fragment(&current_ident_token));
 
 			self.advance()?;
 			let next_ident_token = self.consume_identifier()?;
@@ -160,14 +150,15 @@ impl<'bump> Parser<'bump> {
 
 				let arguments = self.parse_tuple_call(open_paren_token)?;
 
-				let function = MaybeQualifiedFunctionIdentifier::new(next_ident_token.fragment)
-					.with_namespaces(namespace_fragments);
+				let function =
+					MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&next_ident_token))
+						.with_namespaces(namespace_fragments);
 
 				return Ok(AstCallFunction {
-					token: start_token,
+					token: self.tokens.fragment(&start_token),
 					function,
 					arguments,
-					full_fragment: self.span_since(&start_token.fragment),
+					full_fragment: self.source_since(&start_token),
 				});
 			} else {
 				current_ident_token = next_ident_token;
@@ -178,19 +169,19 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn is_function_call_pattern(&self) -> bool {
-		let tokens_len = self.tokens.len();
+		let tokens_len = self.tokens.as_slice().len();
 		if self.token_index >= tokens_len {
 			return false;
 		}
 
 		// SAFETY: `self.token_index < tokens_len` was checked immediately above.
-		if !unsafe { self.tokens.get_unchecked(self.token_index) }.is_identifier() {
+		if !unsafe { self.tokens.as_slice().get_unchecked(self.token_index) }.is_identifier() {
 			return false;
 		}
 
 		if self.token_index + 1 < tokens_len
 			// SAFETY: the short-circuiting left operand established `self.token_index + 1 < tokens_len`.
-			&& unsafe { self.tokens.get_unchecked(self.token_index + 1) }.is_operator(Operator::OpenParen)
+			&& unsafe { self.tokens.as_slice().get_unchecked(self.token_index + 1) }.is_operator(Operator::OpenParen)
 		{
 			return true;
 		}
@@ -198,14 +189,14 @@ impl<'bump> Parser<'bump> {
 		let mut pos = self.token_index + 1;
 		while pos + 2 < tokens_len {
 			// SAFETY: the loop condition `pos + 2 < tokens_len` implies `pos < tokens_len`.
-			if !unsafe { self.tokens.get_unchecked(pos) }.is_operator(Operator::DoubleColon) {
+			if !unsafe { self.tokens.as_slice().get_unchecked(pos) }.is_operator(Operator::DoubleColon) {
 				return false;
 			}
 			pos += 1;
 
 			// SAFETY: the loop head established `pos + 2 < tokens_len`; after one increment
 			// `pos + 1 < tokens_len`, so `pos` is in bounds.
-			let token = unsafe { self.tokens.get_unchecked(pos) };
+			let token = unsafe { self.tokens.as_slice().get_unchecked(pos) };
 			if !token.is_identifier() && !token.is_keyword_as_ident() {
 				return false;
 			}
@@ -213,7 +204,7 @@ impl<'bump> Parser<'bump> {
 
 			// SAFETY: the loop head established `pos + 2 < tokens_len`; after two increments
 			// `pos < tokens_len` still holds.
-			if unsafe { self.tokens.get_unchecked(pos) }.is_operator(Operator::OpenParen) {
+			if unsafe { self.tokens.as_slice().get_unchecked(pos) }.is_operator(Operator::OpenParen) {
 				return true;
 			}
 		}

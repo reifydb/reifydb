@@ -14,7 +14,6 @@ doctest = false
 default = []
 
 [dependencies]
-bumpalo = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-compiler = { workspace = true }

@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
@@ -14,9 +13,8 @@ pub mod ast;
 pub mod identifier;
 pub(crate) mod parse;
 
-#[instrument(name = "rql::parse", level = "trace", skip(bump, source))]
-pub fn parse_str<'b>(bump: &'b Bump, source: &'b Arc<str>) -> Result<Vec<AstStatement<'b>>, ValueError> {
-	let tokens = tokenize(bump, source)?;
-	let statements = parse::parse(bump, tokens.into_iter().collect())?;
-	Ok(statements)
+#[instrument(name = "rql::parse", level = "trace", skip(source))]
+pub fn parse(source: &Arc<str>) -> Result<Vec<AstStatement>, ValueError> {
+	let tokens = tokenize(Arc::clone(source))?;
+	parse::parse(tokens)
 }

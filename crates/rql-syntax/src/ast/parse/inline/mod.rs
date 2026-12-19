@@ -11,12 +11,11 @@ use crate::{
 		ast::{AstInline, AstInlineKeyedValue},
 		parse::{Parser, Precedence},
 	},
-	bump::BumpBox,
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_inline(&mut self) -> Result<AstInline<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_inline(&mut self) -> Result<AstInline, ValueError> {
 		let token = self.consume_operator(Operator::OpenCurly)?;
 
 		let mut keyed_values = Vec::with_capacity(4);
@@ -29,7 +28,7 @@ impl<'bump> Parser<'bump> {
 
 			let key = self.parse_identifier_with_hyphens()?;
 			self.consume_operator(Operator::Colon)?;
-			let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
+			let value = Box::new(self.parse_node(Precedence::None)?);
 
 			keyed_values.push(AstInlineKeyedValue {
 				key,
@@ -42,19 +41,16 @@ impl<'bump> Parser<'bump> {
 
 		self.consume_operator(Operator::CloseCurly)?;
 		Ok(AstInline {
-			token,
+			token: self.tokens.fragment(&token),
 			keyed_values,
 		})
 	}
 
-	pub(crate) fn parse_inline_with_unique_keys(&mut self) -> Result<AstInline<'bump>, ValueError> {
+	pub(crate) fn parse_inline_with_unique_keys(&mut self) -> Result<AstInline, ValueError> {
 		let inline = self.parse_inline()?;
 		for (idx, keyed) in inline.keyed_values.iter().enumerate() {
 			if inline.keyed_values[..idx].iter().any(|earlier| earlier.key.text() == keyed.key.text()) {
-				return_error!(duplicate_field(
-					keyed.key.token.fragment.to_owned(),
-					keyed.key.token.fragment.text()
-				));
+				return_error!(duplicate_field(keyed.key.token.clone(), keyed.key.token.text()));
 			}
 		}
 		Ok(inline)

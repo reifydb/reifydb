@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::{
 	column::Column,
@@ -14,6 +13,7 @@ use reifydb_core::interface::catalog::{
 };
 use reifydb_rql_syntax::ast::ast::{Ast, AstStatement};
 use reifydb_transaction::transaction::Transaction;
+use reifydb_value::fragment::Fragment;
 use thiserror::Error;
 
 use crate::ast::ast::*;
@@ -42,15 +42,13 @@ pub enum CompilerError {
 	JunctionTableNotFound(TableId),
 }
 
-pub struct Compiler<'bump> {
-	bump: &'bump Bump,
+pub struct Compiler {
 	catalog: Catalog,
 }
 
-impl<'bump> Compiler<'bump> {
-	pub fn new(bump: &'bump Bump, catalog: Catalog) -> Self {
+impl Compiler {
+	pub fn new(catalog: Catalog) -> Self {
 		Self {
-			bump,
 			catalog,
 		}
 	}
@@ -58,8 +56,8 @@ impl<'bump> Compiler<'bump> {
 	pub fn compile(
 		&self,
 		tx: &mut Transaction<'_>,
-		operation: &AstOperation<'bump>,
-	) -> Result<AstStatement<'bump>, CompilerError> {
+		operation: &AstOperation,
+	) -> Result<AstStatement, CompilerError> {
 		let root_field = match operation.selections.first() {
 			Some(AstSelection::Field(field)) => field,
 			_ => return Err(CompilerError::TopLevelSelectionNotField),
@@ -76,23 +74,23 @@ impl<'bump> Compiler<'bump> {
 		let mut counter: usize = 0;
 		let level = self.build_level(tx, namespace_id, root_field, &root_table, None, &mut counter)?;
 
-		let mut nodes: Vec<Ast<'bump>> = Vec::new();
+		let mut nodes: Vec<Ast> = Vec::new();
 
 		self.emit_level_lets(&level, &mut nodes)?;
 
-		let rows_let = self.let_empty_list("rows", root_field.token);
+		let rows_let = self.let_empty_list("rows", &root_field.token);
 		nodes.push(Ast::Let(rows_let));
 
-		let for_node = self.emit_for(&level, root_field.token)?;
+		let for_node = self.emit_for(&level, &root_field.token)?;
 		nodes.push(Ast::For(for_node));
 
-		nodes.push(Ast::Variable(self.make_variable("rows", root_field.token)));
+		nodes.push(Ast::Variable(self.make_variable("rows", &root_field.token)));
 
 		Ok(AstStatement {
 			nodes,
 			has_pipes: false,
 			is_output: false,
-			rql: "",
+			rql: Fragment::None,
 		})
 	}
 
@@ -100,16 +98,16 @@ impl<'bump> Compiler<'bump> {
 		&self,
 		tx: &mut Transaction<'_>,
 		namespace_id: NamespaceId,
-		field: &'a AstField<'bump>,
+		field: &'a AstField,
 		table: &Table,
 		relation: Option<ResolvedRelation>,
 		counter: &mut usize,
-	) -> Result<LevelNode<'a, 'bump>, CompilerError> {
+	) -> Result<LevelNode<'a>, CompilerError> {
 		let index = *counter;
 		*counter += 1;
 
-		let mut leaves: Vec<&'a AstField<'bump>> = Vec::new();
-		let mut children: Vec<LevelNode<'a, 'bump>> = Vec::new();
+		let mut leaves: Vec<&'a AstField> = Vec::new();
+		let mut children: Vec<LevelNode<'a>> = Vec::new();
 
 		if let Some(selections) = &field.selections {
 			for selection in selections {
@@ -213,13 +211,13 @@ impl<'bump> Compiler<'bump> {
 	}
 }
 
-pub(crate) struct LevelNode<'a, 'bump> {
+pub(crate) struct LevelNode<'a> {
 	index: usize,
-	field: &'a AstField<'bump>,
+	field: &'a AstField,
 	table_name: String,
 	relation: Option<ResolvedRelation>,
-	leaves: Vec<&'a AstField<'bump>>,
-	children: Vec<LevelNode<'a, 'bump>>,
+	leaves: Vec<&'a AstField>,
+	children: Vec<LevelNode<'a>>,
 }
 
 struct ResolvedRelation {

@@ -24,9 +24,7 @@ use crate::{
 	},
 };
 
-pub(crate) fn compile_returning_clause<'bump>(
-	returning: Option<Vec<Ast<'bump>>>,
-) -> Result<Option<Vec<Expression>>, ValueError> {
+pub(crate) fn compile_returning_clause(returning: Option<Vec<Ast>>) -> Result<Option<Vec<Expression>>, ValueError> {
 	let Some(returning_asts) = returning else {
 		return Ok(None);
 	};
@@ -39,12 +37,12 @@ pub(crate) fn compile_returning_clause<'bump>(
 }
 
 impl Compiler {
-	pub(crate) fn compile_returning_pipeline<'bump>(
+	pub(crate) fn compile_returning_pipeline(
 		&self,
 		returning: Option<Vec<Expression>>,
-		target: &UnresolvedObjectIdentifier<'bump>,
+		target: &UnresolvedObjectIdentifier,
 		tx: &mut Transaction<'_>,
-	) -> Result<Option<Vec<LogicalPlan<'bump>>>, ValueError> {
+	) -> Result<Option<Vec<LogicalPlan>>, ValueError> {
 		let Some(expressions) = returning else {
 			return Ok(None);
 		};
@@ -73,7 +71,7 @@ impl Compiler {
 		Ok(Some(steps))
 	}
 
-	fn returning_half<'bump>(&self, source: &ResolvedObject, half: ImageHalf) -> Vec<LogicalPlan<'bump>> {
+	fn returning_half(&self, source: &ResolvedObject, half: ImageHalf) -> Vec<LogicalPlan> {
 		let mut steps = Vec::with_capacity(1);
 		steps.push(LogicalPlan::ReturningScan(ReturningScanNode {
 			source: source.clone(),

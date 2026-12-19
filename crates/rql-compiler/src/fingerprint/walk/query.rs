@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::ast::{dml::*, query::*},
-	bump::BumpBox,
-};
+use reifydb_rql_syntax::ast::ast::{dml::*, query::*};
 
 use crate::fingerprint::walk::{
 	FingerprintBuffer, fingerprint_ast_slice, tag,
 	write::{write_operator_with, write_statement, write_unresolved_id, write_using_clause},
 };
 
-pub(crate) fn fingerprint_from(buf: &mut FingerprintBuffer, node: &AstFrom<'_>) {
+pub(crate) fn fingerprint_from(buf: &mut FingerprintBuffer, node: &AstFrom) {
 	match node {
 		AstFrom::Source {
 			source,
@@ -47,7 +44,7 @@ pub(crate) fn fingerprint_from(buf: &mut FingerprintBuffer, node: &AstFrom<'_>) 
 	}
 }
 
-pub(crate) fn fingerprint_append(buf: &mut FingerprintBuffer, node: &AstAppend<'_>) {
+pub(crate) fn fingerprint_append(buf: &mut FingerprintBuffer, node: &AstAppend) {
 	match node {
 		AstAppend::IntoVariable {
 			target,
@@ -71,7 +68,7 @@ pub(crate) fn fingerprint_append(buf: &mut FingerprintBuffer, node: &AstAppend<'
 	}
 }
 
-pub(crate) fn fingerprint_join(buf: &mut FingerprintBuffer, node: &BumpBox<'_, AstJoin<'_>>) {
+pub(crate) fn fingerprint_join(buf: &mut FingerprintBuffer, node: &Box<AstJoin>) {
 	match &**node {
 		AstJoin::InnerJoin {
 			subquery,

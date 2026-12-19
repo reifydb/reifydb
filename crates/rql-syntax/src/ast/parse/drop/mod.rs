@@ -3,6 +3,7 @@
 
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
 	value::identity::IdentityKind,
 };
 
@@ -27,7 +28,6 @@ use crate::{
 		},
 		parse::Parser,
 	},
-	bump::BumpFragment,
 	token::{
 		keyword::Keyword,
 		token::{Token, TokenKind},
@@ -36,8 +36,8 @@ use crate::{
 
 mod durable_subscription;
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_drop(&mut self) -> Result<AstDrop<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_drop(&mut self) -> Result<AstDrop, ValueError> {
 		let token = self.consume_keyword(Keyword::Drop)?;
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Table))?).is_some() {
@@ -154,7 +154,7 @@ impl<'bump> Parser<'bump> {
 			return self.parse_drop_relationship(token);
 		}
 
-		let fragment = self.current()?.fragment.to_owned();
+		let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
 		Err(ValueError::from(TypeError::Ast {
 			kind: AstErrorKind::UnexpectedToken {
 				expected: "AUTHENTICATION, TABLE, VIEW, RINGBUFFER, NAMESPACE, DICTIONARY, ENUM, SUBSCRIPTION, SERIES, SOURCE, SINK, HANDLER, TEST, or BINDING"
@@ -189,20 +189,20 @@ impl<'bump> Parser<'bump> {
 
 	fn parse_drop_qualified<I>(
 		&mut self,
-		token: Token<'bump>,
-		make_identifier: impl FnOnce(BumpFragment<'bump>, Vec<BumpFragment<'bump>>) -> I,
-		wrap: impl FnOnce(Token<'bump>, bool, I, bool) -> AstDrop<'bump>,
-	) -> Result<AstDrop<'bump>, ValueError> {
+		token: Token<TokenKind>,
+		make_identifier: impl FnOnce(Fragment, Vec<Fragment>) -> I,
+		wrap: impl FnOnce(Fragment, bool, I, bool) -> AstDrop,
+	) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 		let identifier = make_identifier(name, namespace);
 		let cascade = self.parse_cascade()?;
-		Ok(wrap(token, if_exists, identifier, cascade))
+		Ok(wrap(self.tokens.fragment(&token), if_exists, identifier, cascade))
 	}
 
-	fn parse_drop_table(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_table(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -223,7 +223,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_view(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_view(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -244,19 +244,19 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_windowed_view_group(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_windowed_view_group(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 		Ok(AstDrop::WindowedViewGroup(AstDropWindowedViewGroup {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			group: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
 		}))
 	}
 
-	fn parse_drop_ringbuffer(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_ringbuffer(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -277,7 +277,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_queue(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_queue(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -298,7 +298,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_namespace(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_namespace(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let segments: Vec<_> = self
 			.parse_double_colon_separated_identifiers()?
@@ -308,14 +308,14 @@ impl<'bump> Parser<'bump> {
 		let namespace = MaybeQualifiedNamespaceIdentifier::new(segments);
 		let cascade = self.parse_cascade()?;
 		Ok(AstDrop::Namespace(AstDropNamespace {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			namespace,
 			cascade,
 		}))
 	}
 
-	fn parse_drop_dictionary(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_dictionary(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -336,7 +336,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_enum(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_enum(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -357,7 +357,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_series(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_series(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -378,7 +378,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_source(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_source(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -399,7 +399,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_procedure(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_procedure(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
@@ -410,13 +410,13 @@ impl<'bump> Parser<'bump> {
 			MaybeQualifiedProcedureIdentifier::new(name).with_namespace(namespace)
 		};
 		Ok(AstDrop::Procedure(AstDropProcedure {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			procedure,
 		}))
 	}
 
-	fn parse_drop_sink(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_sink(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		self.parse_drop_qualified(
 			token,
 			|name, ns| {
@@ -437,7 +437,7 @@ impl<'bump> Parser<'bump> {
 		)
 	}
 
-	fn parse_drop_handler(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_handler(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
@@ -448,13 +448,13 @@ impl<'bump> Parser<'bump> {
 			MaybeQualifiedHandlerIdentifier::new(name).with_namespace(namespace)
 		};
 		Ok(AstDrop::Handler(AstDropHandler {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			handler,
 		}))
 	}
 
-	fn parse_drop_test(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_test(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
@@ -465,16 +465,16 @@ impl<'bump> Parser<'bump> {
 			MaybeQualifiedTestIdentifier::new(name).with_namespace(namespace)
 		};
 		Ok(AstDrop::Test(AstDropTest {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			test,
 		}))
 	}
 
-	fn parse_drop_relationship(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+	fn parse_drop_relationship(&mut self, token: Token<TokenKind>) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let name_token = self.consume_identifier()?;
-		let name = name_token.fragment;
+		let name = self.tokens.fragment(&name_token);
 
 		self.consume_keyword(Keyword::On)?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
@@ -483,7 +483,7 @@ impl<'bump> Parser<'bump> {
 		let source = MaybeQualifiedTableIdentifier::new(table_name).with_namespace(table_namespace);
 
 		Ok(AstDrop::Relationship(AstDropRelationship {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			name,
 			source,

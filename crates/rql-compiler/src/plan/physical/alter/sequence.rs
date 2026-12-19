@@ -21,10 +21,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_alter_sequence<'bump>(
+	pub(crate) fn compile_alter_sequence(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		alter: logical::AlterSequenceNode<'_>,
+		alter: logical::AlterSequenceNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = alter.sequence.namespace.iter().map(|n| n.text()).collect();
 

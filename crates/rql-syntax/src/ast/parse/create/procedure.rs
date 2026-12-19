@@ -23,8 +23,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_procedure(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_procedure(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -68,9 +68,9 @@ impl<'bump> Parser<'bump> {
 
 		let body_end_pos = self.token_index;
 		let body_source = if body_start_pos < body_end_pos {
-			let start = self.tokens[body_start_pos].fragment.offset();
-			let end = self.tokens[body_end_pos - 1].fragment.source_end();
-			self.source[start..end].trim().to_string()
+			let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+			self.tokens.source()[start..end].trim().to_string()
 		} else {
 			String::new()
 		};
@@ -78,7 +78,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Procedure(AstCreateProcedure {
-			token,
+			token: self.tokens.fragment(&token),
 			name: proc_ident,
 			params,
 			body,
@@ -88,7 +88,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_test_procedure(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_test_procedure(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -132,9 +132,9 @@ impl<'bump> Parser<'bump> {
 
 		let body_end_pos = self.token_index;
 		let body_source = if body_start_pos < body_end_pos {
-			let start = self.tokens[body_start_pos].fragment.offset();
-			let end = self.tokens[body_end_pos - 1].fragment.source_end();
-			self.source[start..end].trim().to_string()
+			let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+			self.tokens.source()[start..end].trim().to_string()
 		} else {
 			String::new()
 		};
@@ -142,7 +142,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Procedure(AstCreateProcedure {
-			token,
+			token: self.tokens.fragment(&token),
 			name: proc_ident,
 			params,
 			body,
@@ -152,7 +152,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_test(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+	pub(crate) fn parse_test(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -163,7 +163,7 @@ impl<'bump> Parser<'bump> {
 			let params_start_pos = self.token_index;
 			let mut depth = 0u32;
 			loop {
-				let tok = &self.tokens[self.token_index];
+				let tok = &self.tokens.as_slice()[self.token_index];
 				match tok.kind {
 					TokenKind::Operator(Operator::OpenBracket) => depth += 1,
 					TokenKind::Operator(Operator::CloseBracket) => {
@@ -179,10 +179,10 @@ impl<'bump> Parser<'bump> {
 			}
 			let params_end_pos = self.token_index;
 
-			let start = self.tokens[params_start_pos].fragment.offset();
-			let end = self.tokens[params_end_pos - 1].fragment.offset()
-				+ self.tokens[params_end_pos - 1].fragment.text().len();
-			Some(self.source[start..end].to_string())
+			let start = self.tokens.as_slice()[params_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[params_end_pos - 1].span.outer_start as usize
+				+ self.tokens.text(&self.tokens.as_slice()[params_end_pos - 1]).len();
+			Some(self.tokens.source()[start..end].to_string())
 		} else {
 			None
 		};
@@ -214,9 +214,9 @@ impl<'bump> Parser<'bump> {
 
 		let body_end_pos = self.token_index;
 		let body_source = if body_start_pos < body_end_pos {
-			let start = self.tokens[body_start_pos].fragment.offset();
-			let end = self.tokens[body_end_pos - 1].fragment.source_end();
-			self.source[start..end].trim().to_string()
+			let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
+			let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
+			self.tokens.source()[start..end].trim().to_string()
 		} else {
 			String::new()
 		};
@@ -224,7 +224,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Test(AstCreateTest {
-			token,
+			token: self.tokens.fragment(&token),
 			name: test_ident,
 			cases,
 			body,
@@ -250,23 +250,33 @@ impl<'bump> Parser<'bump> {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
-			match key.fragment.text() {
+			match self.tokens.text(&key) {
 				"run_as" => {
 					if run_as.is_some() {
-						return Err(duplicate_run_as(&key));
+						return Err(duplicate_run_as(&self.tokens, &key));
 					}
 					let value = self.current()?;
 					if value.kind != TokenKind::Identifier {
-						return Err(unexpected_option(&value, "`system` or `caller`"));
+						return Err(unexpected_option(
+							&self.tokens,
+							&value,
+							"`system` or `caller`",
+						));
 					}
 					let value = self.consume_identifier()?;
-					run_as = Some(match value.fragment.text() {
+					run_as = Some(match self.tokens.text(&value) {
 						"system" => AstRunAs::System,
 						"caller" => AstRunAs::Caller,
-						_ => return Err(unexpected_option(&value, "`system` or `caller`")),
+						_ => {
+							return Err(unexpected_option(
+								&self.tokens,
+								&value,
+								"`system` or `caller`",
+							));
+						}
 					});
 				}
-				_ => return Err(unexpected_option(&key, "`run_as`")),
+				_ => return Err(unexpected_option(&self.tokens, &key, "`run_as`")),
 			}
 
 			self.skip_new_line()?;
@@ -285,7 +295,7 @@ impl<'bump> Parser<'bump> {
 		Ok(run_as.unwrap_or_default())
 	}
 
-	fn parse_procedure_params(&mut self) -> Result<Vec<AstProcedureParam<'bump>>, ValueError> {
+	fn parse_procedure_params(&mut self) -> Result<Vec<AstProcedureParam>, ValueError> {
 		let mut params = Vec::new();
 		self.consume_operator(Operator::OpenCurly)?;
 

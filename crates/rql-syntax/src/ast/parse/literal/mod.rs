@@ -17,24 +17,26 @@ use crate::{
 	token::token::Literal,
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_literal(&mut self, kind: Literal) -> Result<AstLiteral<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_literal(&mut self, kind: Literal) -> Result<AstLiteral, ValueError> {
 		let token = self.consume_literal(kind)?;
 		Ok(match kind {
-			Literal::Number => AstLiteral::Number(AstLiteralNumber(token)),
-			Literal::Text => AstLiteral::Text(AstLiteralText(token)),
-			Literal::True | Literal::False => AstLiteral::Bool(AstLiteralBoolean(token)),
-			Literal::None => AstLiteral::None(AstLiteralNone(token)),
-			Literal::Temporal => AstLiteral::Temporal(AstLiteralTemporal(token)),
-			Literal::Duration => AstLiteral::Duration(AstLiteralDuration(token)),
+			Literal::Number => AstLiteral::Number(AstLiteralNumber(self.tokens.fragment(&token))),
+			Literal::Text => AstLiteral::Text(AstLiteralText(self.tokens.fragment(&token))),
+			Literal::True | Literal::False => {
+				AstLiteral::Bool(AstLiteralBoolean(self.tokens.fragment(&token)))
+			}
+			Literal::None => AstLiteral::None(AstLiteralNone(self.tokens.fragment(&token))),
+			Literal::Temporal => AstLiteral::Temporal(AstLiteralTemporal(self.tokens.fragment(&token))),
+			Literal::Duration => AstLiteral::Duration(AstLiteralDuration(self.tokens.fragment(&token))),
 		})
 	}
 
-	pub(crate) fn parse_literal_number(&mut self) -> Result<AstLiteral<'bump>, ValueError> {
+	pub(crate) fn parse_literal_number(&mut self) -> Result<AstLiteral, ValueError> {
 		self.parse_literal(Literal::Number)
 	}
 
-	pub(crate) fn parse_literal_text(&mut self) -> Result<AstLiteral<'bump>, ValueError> {
+	pub(crate) fn parse_literal_text(&mut self) -> Result<AstLiteral, ValueError> {
 		self.parse_literal(Literal::Text)
 	}
 }

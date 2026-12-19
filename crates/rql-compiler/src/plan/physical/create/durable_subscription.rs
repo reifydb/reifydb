@@ -31,10 +31,10 @@ pub struct CreateDurableSubscriptionNode {
 }
 
 impl Compiler {
-	pub(crate) fn compile_create_durable_subscription<'bump>(
+	pub(crate) fn compile_create_durable_subscription(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDurableSubscriptionNode<'bump>,
+		create: logical::create::node::CreateDurableSubscriptionNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

@@ -11,10 +11,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_table<'bump>(
+	pub(crate) fn compile_create_table(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateTableNode<'_>,
+		create: logical::create::node::CreateTableNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

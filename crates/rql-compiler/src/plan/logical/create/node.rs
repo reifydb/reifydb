@@ -38,11 +38,11 @@ use reifydb_value::{fragment::Fragment, value::duration::Duration};
 use crate::plan::logical::LogicalPlan;
 
 #[derive(Debug)]
-pub struct CreateDeferredViewNode<'bump> {
-	pub view: MaybeQualifiedDeferredViewIdentifier<'bump>,
+pub struct CreateDeferredViewNode {
+	pub view: MaybeQualifiedDeferredViewIdentifier,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: Vec<LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
@@ -50,10 +50,10 @@ pub struct CreateDeferredViewNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDurableSubscriptionNode<'bump> {
-	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
+pub struct CreateDurableSubscriptionNode {
+	pub subscription: MaybeQualifiedDeferredViewIdentifier,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: Vec<LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub done: QueueDone,
@@ -61,29 +61,29 @@ pub struct CreateDurableSubscriptionNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDeferredWindowedViewGroupNode<'bump> {
-	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
+pub struct CreateDeferredWindowedViewGroupNode {
+	pub group: MaybeQualifiedDeferredViewIdentifier,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub storage_kind: CompiledViewStorageKind,
-	pub members: Vec<WindowedViewGroupMember<'bump>>,
+	pub members: Vec<WindowedViewGroupMember>,
 }
 
 #[derive(Debug)]
-pub struct WindowedViewGroupMember<'bump> {
-	pub view: MaybeQualifiedDeferredViewIdentifier<'bump>,
+pub struct WindowedViewGroupMember {
+	pub view: MaybeQualifiedDeferredViewIdentifier,
 	pub duration: Duration,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
-	pub as_clause: Vec<LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan>,
 }
 
 #[derive(Debug)]
-pub struct CreateTransactionalViewNode<'bump> {
-	pub view: MaybeQualifiedTransactionalViewIdentifier<'bump>,
+pub struct CreateTransactionalViewNode {
+	pub view: MaybeQualifiedTransactionalViewIdentifier,
 	pub if_not_exists: bool,
 	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: Vec<LogicalPlan<'bump>>,
+	pub as_clause: Vec<LogicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
@@ -104,14 +104,14 @@ pub struct CreateRemoteNamespaceNode {
 }
 
 #[derive(Debug)]
-pub struct CreateSequenceNode<'bump> {
-	pub sequence: MaybeQualifiedSequenceIdentifier<'bump>,
+pub struct CreateSequenceNode {
+	pub sequence: MaybeQualifiedSequenceIdentifier,
 	pub if_not_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct CreateTableNode<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct CreateTableNode {
+	pub table: MaybeQualifiedTableIdentifier,
 	pub if_not_exists: bool,
 	pub columns: Vec<TableColumnToCreate>,
 	pub partition_by: Vec<PartitionColumn>,
@@ -122,8 +122,8 @@ pub struct CreateTableNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateQueueNode<'bump> {
-	pub queue: MaybeQualifiedQueueIdentifier<'bump>,
+pub struct CreateQueueNode {
+	pub queue: MaybeQualifiedQueueIdentifier,
 	pub if_not_exists: bool,
 	pub columns: Vec<QueueColumnToCreate>,
 	pub partition_by: Vec<PartitionColumn>,
@@ -135,8 +135,8 @@ pub struct CreateQueueNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateRingBufferNode<'bump> {
-	pub ringbuffer: MaybeQualifiedRingBufferIdentifier<'bump>,
+pub struct CreateRingBufferNode {
+	pub ringbuffer: MaybeQualifiedRingBufferIdentifier,
 	pub if_not_exists: bool,
 	pub columns: Vec<RingBufferColumnToCreate>,
 	pub capacity: u64,
@@ -148,27 +148,27 @@ pub struct CreateRingBufferNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateDictionaryNode<'bump> {
-	pub dictionary: MaybeQualifiedDictionaryIdentifier<'bump>,
+pub struct CreateDictionaryNode {
+	pub dictionary: MaybeQualifiedDictionaryIdentifier,
 	pub if_not_exists: bool,
-	pub value_type: AstType<'bump>,
-	pub id_type: AstType<'bump>,
+	pub value_type: AstType,
+	pub id_type: AstType,
 }
 
 #[derive(Debug)]
-pub struct CreateSumTypeNode<'bump> {
-	pub name: MaybeQualifiedSumTypeIdentifier<'bump>,
+pub struct CreateSumTypeNode {
+	pub name: MaybeQualifiedSumTypeIdentifier,
 	pub if_not_exists: bool,
-	pub variants: Vec<AstVariant<'bump>>,
+	pub variants: Vec<AstVariant>,
 }
 
 #[derive(Debug)]
-pub struct CreateProcedureNode<'bump> {
-	pub procedure: MaybeQualifiedProcedureIdentifier<'bump>,
-	pub params: Vec<AstProcedureParam<'bump>>,
+pub struct CreateProcedureNode {
+	pub procedure: MaybeQualifiedProcedureIdentifier,
+	pub params: Vec<AstProcedureParam>,
 	pub body_source: String,
 
-	pub on_event: Option<MaybeQualifiedSumTypeIdentifier<'bump>>,
+	pub on_event: Option<MaybeQualifiedSumTypeIdentifier>,
 
 	pub on_variant: Option<Fragment>,
 
@@ -177,69 +177,69 @@ pub struct CreateProcedureNode<'bump> {
 }
 
 #[derive(Debug)]
-pub struct CreateTestNode<'bump> {
-	pub test: MaybeQualifiedTestIdentifier<'bump>,
+pub struct CreateTestNode {
+	pub test: MaybeQualifiedTestIdentifier,
 	pub cases: Option<String>,
 	pub body_source: String,
 }
 
 #[derive(Debug)]
-pub struct CreateSeriesNode<'bump> {
-	pub series: MaybeQualifiedSeriesIdentifier<'bump>,
+pub struct CreateSeriesNode {
+	pub series: MaybeQualifiedSeriesIdentifier,
 	pub columns: Vec<SeriesColumnToCreate>,
-	pub tag: Option<MaybeQualifiedSumTypeIdentifier<'bump>>,
+	pub tag: Option<MaybeQualifiedSumTypeIdentifier>,
 	pub key: SeriesKey,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
 	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
-	pub encoding: Option<AstSeriesEncoding<'bump>>,
+	pub encoding: Option<AstSeriesEncoding>,
 }
 
 #[derive(Debug)]
-pub struct CreateEventNode<'bump> {
-	pub name: MaybeQualifiedSumTypeIdentifier<'bump>,
-	pub variants: Vec<AstVariant<'bump>>,
+pub struct CreateEventNode {
+	pub name: MaybeQualifiedSumTypeIdentifier,
+	pub variants: Vec<AstVariant>,
 }
 
 #[derive(Debug)]
-pub struct CreateSourceNode<'bump> {
-	pub name: MaybeQualifiedSourceIdentifier<'bump>,
+pub struct CreateSourceNode {
+	pub name: MaybeQualifiedSourceIdentifier,
 	pub connector: Fragment,
-	pub config: Vec<AstConfigPair<'bump>>,
-	pub target: MaybeQualifiedIdentifier<'bump>,
+	pub config: Vec<AstConfigPair>,
+	pub target: MaybeQualifiedIdentifier,
 }
 
 #[derive(Debug)]
-pub struct CreateSinkNode<'bump> {
-	pub name: MaybeQualifiedSinkIdentifier<'bump>,
-	pub source: MaybeQualifiedIdentifier<'bump>,
+pub struct CreateSinkNode {
+	pub name: MaybeQualifiedSinkIdentifier,
+	pub source: MaybeQualifiedIdentifier,
 	pub connector: Fragment,
-	pub config: Vec<AstConfigPair<'bump>>,
+	pub config: Vec<AstConfigPair>,
 }
 
 #[derive(Debug)]
-pub struct CreateBindingNode<'bump> {
-	pub name: MaybeQualifiedBindingIdentifier<'bump>,
-	pub procedure: MaybeQualifiedProcedureIdentifier<'bump>,
-	pub protocol: AstBindingProtocol<'bump>,
+pub struct CreateBindingNode {
+	pub name: MaybeQualifiedBindingIdentifier,
+	pub procedure: MaybeQualifiedProcedureIdentifier,
+	pub protocol: AstBindingProtocol,
 }
 
 #[derive(Debug)]
-pub struct CreateRelationshipNode<'bump> {
+pub struct CreateRelationshipNode {
 	pub name: Fragment,
-	pub source: MaybeQualifiedTableIdentifier<'bump>,
+	pub source: MaybeQualifiedTableIdentifier,
 	pub source_column: Fragment,
-	pub target: MaybeQualifiedTableIdentifier<'bump>,
+	pub target: MaybeQualifiedTableIdentifier,
 	pub target_column: Fragment,
-	pub junction: Option<RelationshipJunctionNode<'bump>>,
+	pub junction: Option<RelationshipJunctionNode>,
 	pub cardinality: AstRelationshipCardinality,
 }
 
 #[derive(Debug)]
-pub struct RelationshipJunctionNode<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct RelationshipJunctionNode {
+	pub table: MaybeQualifiedTableIdentifier,
 	pub source_column: Fragment,
 	pub target_column: Fragment,
 }
@@ -274,8 +274,8 @@ pub struct RollbackMigrationNode {
 }
 
 #[derive(Debug)]
-pub enum RunTestsNode<'bump> {
+pub enum RunTestsNode {
 	All,
-	Namespace(MaybeQualifiedNamespaceIdentifier<'bump>),
-	Single(MaybeQualifiedTestIdentifier<'bump>),
+	Namespace(MaybeQualifiedNamespaceIdentifier),
+	Single(MaybeQualifiedTestIdentifier),
 }

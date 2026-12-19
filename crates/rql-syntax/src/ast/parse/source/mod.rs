@@ -17,8 +17,8 @@ use crate::{
 	},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_source(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_source(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
@@ -29,7 +29,7 @@ impl<'bump> Parser<'bump> {
 		self.skip_new_line()?;
 
 		self.consume_keyword(Keyword::From)?;
-		let connector = self.consume_identifier()?.fragment;
+		let connector = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 
 		let config = self.parse_config_block()?;
 
@@ -46,7 +46,7 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstCreate::Source(AstCreateSource {
-			token,
+			token: self.tokens.fragment(&token),
 			name: object_ident,
 			connector,
 			config,
@@ -54,7 +54,7 @@ impl<'bump> Parser<'bump> {
 		}))
 	}
 
-	pub(crate) fn parse_config_block(&mut self) -> Result<Vec<AstConfigPair<'bump>>, ValueError> {
+	pub(crate) fn parse_config_block(&mut self) -> Result<Vec<AstConfigPair>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut pairs = Vec::new();
@@ -66,7 +66,7 @@ impl<'bump> Parser<'bump> {
 				break;
 			}
 
-			let key = self.consume_identifier()?.fragment;
+			let key = self.consume_identifier().map(|t| self.tokens.fragment(&t))?;
 			self.consume_operator(Operator::Colon)?;
 
 			let value = self.parse_node(Precedence::None)?;

@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-
 use crate::{
 	ast::{ast::Ast, parse::parse},
 	token::tokenize,
@@ -12,11 +10,10 @@ use crate::{
 
 #[test]
 fn test_namespaced_call() {
-	let bump = Bump::new();
 	let source = "CALL ns::greet()";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 	let Some(Ast::Call(call)) = result[0].nodes.first() else {
 		panic!("expected Call")
@@ -28,11 +25,10 @@ fn test_namespaced_call() {
 
 #[test]
 fn test_simple_call() {
-	let bump = Bump::new();
 	let source = "CALL greet()";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 	let Some(Ast::Call(call)) = result[0].nodes.first() else {
 		panic!("expected Call")
@@ -43,11 +39,10 @@ fn test_simple_call() {
 
 #[test]
 fn test_simple_function_call() {
-	let bump = Bump::new();
 	let source = "func()";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::CallFunction(call)) = result[0].nodes.first() else {
@@ -60,11 +55,10 @@ fn test_simple_function_call() {
 
 #[test]
 fn test_function_call_with_args() {
-	let bump = Bump::new();
 	let source = "func('arg')";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::CallFunction(call)) = result[0].nodes.first() else {
@@ -77,11 +71,10 @@ fn test_function_call_with_args() {
 
 #[test]
 fn test_namespaced_function_call() {
-	let bump = Bump::new();
 	let source = "blob::hex('deadbeef')";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::CallFunction(call)) = result[0].nodes.first() else {
@@ -95,11 +88,10 @@ fn test_namespaced_function_call() {
 
 #[test]
 fn test_deeply_nested_function_call() {
-	let bump = Bump::new();
 	let source = "ext::crypto::hash::sha256('data')";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::CallFunction(call)) = result[0].nodes.first() else {
@@ -115,11 +107,10 @@ fn test_deeply_nested_function_call() {
 
 #[test]
 fn test_identifier_without_parens_not_function_call() {
-	let bump = Bump::new();
 	let source = "identifier";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	assert!(result[0].nodes.first().unwrap().as_identifier().text() == "identifier");
@@ -127,11 +118,10 @@ fn test_identifier_without_parens_not_function_call() {
 
 #[test]
 fn test_namespaced_function_call_with_keyword_name() {
-	let bump = Bump::new();
 	let source = "clock::set(1000)";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::CallFunction(call)) = result[0].nodes.first() else {
@@ -144,11 +134,10 @@ fn test_namespaced_function_call_with_keyword_name() {
 
 #[test]
 fn test_namespace_access_without_parens_not_function_call() {
-	let bump = Bump::new();
 	let source = "namespace::identifier";
 	let shared_source: Arc<str> = Arc::from(source);
-	let tokens = tokenize(&bump, &shared_source).unwrap().into_iter().collect();
-	let result = parse(&bump, tokens).unwrap();
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
 	let Some(Ast::Infix(infix)) = result[0].nodes.first() else {

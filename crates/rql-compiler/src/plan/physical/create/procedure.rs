@@ -18,10 +18,10 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_procedure<'bump>(
+	pub(crate) fn compile_create_procedure(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateProcedureNode<'_>,
+		create: logical::create::node::CreateProcedureNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		if create.on_event.is_some() {
 			return self.compile_create_handler(rx, create);

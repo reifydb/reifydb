@@ -1,179 +1,176 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	ast::{
-		ast::identity::{
-			AstDropAuthentication, AstDropAuthenticationMethod, AstDropIdentity, AstDropIdentityAttribute,
-			AstDropPolicy, AstDropRole,
-		},
-		identifier::{
-			MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
-			MaybeQualifiedDictionaryIdentifier, MaybeQualifiedHandlerIdentifier,
-			MaybeQualifiedNamespaceIdentifier, MaybeQualifiedProcedureIdentifier,
-			MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
-			MaybeQualifiedSeriesIdentifier, MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier,
-			MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier, MaybeQualifiedTestIdentifier,
-			MaybeQualifiedViewIdentifier,
-		},
+use reifydb_value::fragment::Fragment;
+
+use crate::ast::{
+	ast::identity::{
+		AstDropAuthentication, AstDropAuthenticationMethod, AstDropIdentity, AstDropIdentityAttribute,
+		AstDropPolicy, AstDropRole,
 	},
-	bump::BumpFragment,
-	token::token::Token,
+	identifier::{
+		MaybeQualifiedBindingIdentifier, MaybeQualifiedDeferredViewIdentifier,
+		MaybeQualifiedDictionaryIdentifier, MaybeQualifiedHandlerIdentifier, MaybeQualifiedNamespaceIdentifier,
+		MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier, MaybeQualifiedRingBufferIdentifier,
+		MaybeQualifiedSeriesIdentifier, MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier,
+		MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier, MaybeQualifiedTestIdentifier,
+		MaybeQualifiedViewIdentifier,
+	},
 };
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AstDrop<'bump> {
-	Table(AstDropTable<'bump>),
-	View(AstDropView<'bump>),
-	WindowedViewGroup(AstDropWindowedViewGroup<'bump>),
-	DurableSubscription(AstDropDurableSubscription<'bump>),
-	RingBuffer(AstDropRingBuffer<'bump>),
-	Queue(AstDropQueue<'bump>),
-	Namespace(AstDropNamespace<'bump>),
-	Dictionary(AstDropDictionary<'bump>),
-	Enum(AstDropSumType<'bump>),
-	Series(AstDropSeries<'bump>),
-	Identity(AstDropIdentity<'bump>),
-	IdentityAttribute(AstDropIdentityAttribute<'bump>),
-	Role(AstDropRole<'bump>),
-	Authentication(AstDropAuthentication<'bump>),
-	AuthenticationMethod(AstDropAuthenticationMethod<'bump>),
-	Policy(AstDropPolicy<'bump>),
-	Source(AstDropSource<'bump>),
-	Sink(AstDropSink<'bump>),
-	Procedure(AstDropProcedure<'bump>),
-	Handler(AstDropHandler<'bump>),
-	Test(AstDropTest<'bump>),
-	Binding(AstDropBinding<'bump>),
-	Relationship(AstDropRelationship<'bump>),
+pub enum AstDrop {
+	Table(AstDropTable),
+	View(AstDropView),
+	WindowedViewGroup(AstDropWindowedViewGroup),
+	DurableSubscription(AstDropDurableSubscription),
+	RingBuffer(AstDropRingBuffer),
+	Queue(AstDropQueue),
+	Namespace(AstDropNamespace),
+	Dictionary(AstDropDictionary),
+	Enum(AstDropSumType),
+	Series(AstDropSeries),
+	Identity(AstDropIdentity),
+	IdentityAttribute(AstDropIdentityAttribute),
+	Role(AstDropRole),
+	Authentication(AstDropAuthentication),
+	AuthenticationMethod(AstDropAuthenticationMethod),
+	Policy(AstDropPolicy),
+	Source(AstDropSource),
+	Sink(AstDropSink),
+	Procedure(AstDropProcedure),
+	Handler(AstDropHandler),
+	Test(AstDropTest),
+	Binding(AstDropBinding),
+	Relationship(AstDropRelationship),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropTable<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropTable {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+	pub table: MaybeQualifiedTableIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropWindowedViewGroup<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropWindowedViewGroup {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
+	pub group: MaybeQualifiedDeferredViewIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropDurableSubscription<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropDurableSubscription {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
+	pub subscription: MaybeQualifiedDeferredViewIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropView<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropView {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub view: MaybeQualifiedViewIdentifier<'bump>,
+	pub view: MaybeQualifiedViewIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropRingBuffer<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropRingBuffer {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub ringbuffer: MaybeQualifiedRingBufferIdentifier<'bump>,
+	pub ringbuffer: MaybeQualifiedRingBufferIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropQueue<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropQueue {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub queue: MaybeQualifiedQueueIdentifier<'bump>,
+	pub queue: MaybeQualifiedQueueIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropSeries<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropSeries {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub series: MaybeQualifiedSeriesIdentifier<'bump>,
+	pub series: MaybeQualifiedSeriesIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropNamespace<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropNamespace {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub namespace: MaybeQualifiedNamespaceIdentifier<'bump>,
+	pub namespace: MaybeQualifiedNamespaceIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropDictionary<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropDictionary {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub dictionary: MaybeQualifiedDictionaryIdentifier<'bump>,
+	pub dictionary: MaybeQualifiedDictionaryIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropSumType<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropSumType {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub sumtype: MaybeQualifiedSumTypeIdentifier<'bump>,
+	pub sumtype: MaybeQualifiedSumTypeIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropSource<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropSource {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub source: MaybeQualifiedSourceIdentifier<'bump>,
+	pub source: MaybeQualifiedSourceIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropSink<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropSink {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub sink: MaybeQualifiedSinkIdentifier<'bump>,
+	pub sink: MaybeQualifiedSinkIdentifier,
 	pub cascade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropProcedure<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropProcedure {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub procedure: MaybeQualifiedProcedureIdentifier<'bump>,
+	pub procedure: MaybeQualifiedProcedureIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropHandler<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropHandler {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub handler: MaybeQualifiedHandlerIdentifier<'bump>,
+	pub handler: MaybeQualifiedHandlerIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropTest<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropTest {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub test: MaybeQualifiedTestIdentifier<'bump>,
+	pub test: MaybeQualifiedTestIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropBinding<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropBinding {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub binding: MaybeQualifiedBindingIdentifier<'bump>,
+	pub binding: MaybeQualifiedBindingIdentifier,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstDropRelationship<'bump> {
-	pub token: Token<'bump>,
+pub struct AstDropRelationship {
+	pub token: Fragment,
 	pub if_exists: bool,
-	pub name: BumpFragment<'bump>,
-	pub source: MaybeQualifiedTableIdentifier<'bump>,
+	pub name: Fragment,
+	pub source: MaybeQualifiedTableIdentifier,
 }

@@ -9,9 +9,12 @@ pub mod window;
 
 use reifydb_core::operator_with::{AggregateWith, DistinctWith, Emit};
 use reifydb_rql_syntax::{
-	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
+	ast::ast::{
+		query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
+		token::AstToken,
+	},
 	diagnostic::AstError,
-	token::token::{Literal, Token, TokenKind},
+	token::token::{Literal, TokenKind},
 };
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
@@ -38,33 +41,29 @@ impl<T: Copy> Declared<T> {
 }
 
 impl Compiler {
-	pub(crate) fn compile_aggregate_with<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-	) -> Result<AggregateWith, ValueError> {
+	pub(crate) fn compile_aggregate_with(with: Option<&AstOperatorWith>) -> Result<AggregateWith, ValueError> {
 		reject_every_key(with, "no WITH keys: aggregate takes none")?;
 		Ok(AggregateWith {})
 	}
 
-	pub(crate) fn compile_distinct_with<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-	) -> Result<DistinctWith, ValueError> {
+	pub(crate) fn compile_distinct_with(with: Option<&AstOperatorWith>) -> Result<DistinctWith, ValueError> {
 		reject_every_key(with, "no WITH keys: distinct takes none")?;
 		Ok(DistinctWith {})
 	}
 }
 
-fn reject_every_key(with: Option<&AstOperatorWith<'_>>, expected: &str) -> Result<(), ValueError> {
+fn reject_every_key(with: Option<&AstOperatorWith>, expected: &str) -> Result<(), ValueError> {
 	match with.and_then(|with| with.entries.first()) {
 		Some(entry) => Err(unknown_key(entry, expected)),
 		None => Ok(()),
 	}
 }
 
-pub(crate) fn entries<'a, 'bump>(with: Option<&'a AstOperatorWith<'bump>>) -> &'a [AstOperatorWithEntry<'bump>] {
+pub(crate) fn entries<'a>(with: Option<&'a AstOperatorWith>) -> &'a [AstOperatorWithEntry] {
 	with.map(|with| with.entries.as_slice()).unwrap_or(&[])
 }
 
-pub(crate) fn unknown_key(entry: &AstOperatorWithEntry<'_>, expected: &str) -> ValueError {
+pub(crate) fn unknown_key(entry: &AstOperatorWithEntry, expected: &str) -> ValueError {
 	AstError::UnexpectedToken {
 		expected: expected.to_string(),
 		fragment: entry.key.fragment(),
@@ -72,12 +71,12 @@ pub(crate) fn unknown_key(entry: &AstOperatorWithEntry<'_>, expected: &str) -> V
 	.into()
 }
 
-pub(crate) fn literal<'a, 'bump>(entry: &'a AstOperatorWithEntry<'bump>) -> Result<&'a Token<'bump>, ValueError> {
+pub(crate) fn literal<'a>(entry: &'a AstOperatorWithEntry) -> Result<&'a AstToken, ValueError> {
 	match &entry.value {
 		Some(AstOperatorWithValue::Literal(token)) => Ok(token),
 		Some(AstOperatorWithValue::Word(token)) => Err(AstError::UnexpectedToken {
 			expected: "a literal value".to_string(),
-			fragment: token.fragment.to_owned(),
+			fragment: token.fragment.clone(),
 		}
 		.into()),
 		Some(AstOperatorWithValue::Block(_)) | None => Err(AstError::UnexpectedToken {
@@ -88,15 +87,15 @@ pub(crate) fn literal<'a, 'bump>(entry: &'a AstOperatorWithEntry<'bump>) -> Resu
 	}
 }
 
-pub(crate) fn is_duration(token: &Token<'_>) -> bool {
+pub(crate) fn is_duration(token: &AstToken) -> bool {
 	token.kind == TokenKind::Literal(Literal::Duration)
 }
 
-pub(crate) fn is_number(token: &Token<'_>) -> bool {
+pub(crate) fn is_number(token: &AstToken) -> bool {
 	token.kind == TokenKind::Literal(Literal::Number)
 }
 
-pub(crate) fn bool(entry: &AstOperatorWithEntry<'_>) -> Result<bool, ValueError> {
+pub(crate) fn bool(entry: &AstOperatorWithEntry) -> Result<bool, ValueError> {
 	let token = literal(entry)?;
 	literal_boolean(token).ok_or_else(|| {
 		AstError::UnexpectedToken {
@@ -107,10 +106,7 @@ pub(crate) fn bool(entry: &AstOperatorWithEntry<'_>) -> Result<bool, ValueError>
 	})
 }
 
-pub(crate) fn exact_or_default(
-	exact: Option<(bool, &AstOperatorWithEntry<'_>)>,
-	emit: Emit,
-) -> Result<bool, ValueError> {
+pub(crate) fn exact_or_default(exact: Option<(bool, &AstOperatorWithEntry)>, emit: Emit) -> Result<bool, ValueError> {
 	match exact {
 		None => Ok(emit == Emit::Off),
 		Some((false, _)) => Ok(false),
@@ -127,7 +123,7 @@ pub(crate) fn exact_or_default(
 	}
 }
 
-pub(crate) fn literal_boolean(token: &Token<'_>) -> Option<bool> {
+pub(crate) fn literal_boolean(token: &AstToken) -> Option<bool> {
 	match token.kind {
 		TokenKind::Literal(Literal::True) => Some(true),
 		TokenKind::Literal(Literal::False) => Some(false),
@@ -136,7 +132,7 @@ pub(crate) fn literal_boolean(token: &Token<'_>) -> Option<bool> {
 }
 
 pub(crate) fn declared_duration(
-	token: &Token<'_>,
+	token: &AstToken,
 	key: &str,
 	bound: DurationBound,
 ) -> Result<Declared<Duration>, ValueError> {
@@ -146,7 +142,7 @@ pub(crate) fn declared_duration(
 	})
 }
 
-pub(crate) fn declared_slots(token: &Token<'_>) -> Result<Declared<u64>, ValueError> {
+pub(crate) fn declared_slots(token: &AstToken) -> Result<Declared<u64>, ValueError> {
 	let count = if is_number(token) {
 		parse_primitive_uint::<u64>(token.fragment.to_owned()).ok()
 	} else {

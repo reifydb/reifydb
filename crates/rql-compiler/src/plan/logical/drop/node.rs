@@ -18,107 +18,107 @@ pub struct DropNamespaceNode {
 }
 
 #[derive(Debug)]
-pub struct DropTableNode<'bump> {
-	pub table: MaybeQualifiedTableIdentifier<'bump>,
+pub struct DropTableNode {
+	pub table: MaybeQualifiedTableIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropProcedureNode<'bump> {
-	pub procedure: MaybeQualifiedProcedureIdentifier<'bump>,
+pub struct DropProcedureNode {
+	pub procedure: MaybeQualifiedProcedureIdentifier,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropHandlerNode<'bump> {
-	pub handler: MaybeQualifiedHandlerIdentifier<'bump>,
+pub struct DropHandlerNode {
+	pub handler: MaybeQualifiedHandlerIdentifier,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropTestNode<'bump> {
-	pub test: MaybeQualifiedTestIdentifier<'bump>,
+pub struct DropTestNode {
+	pub test: MaybeQualifiedTestIdentifier,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropViewNode<'bump> {
-	pub view: MaybeQualifiedViewIdentifier<'bump>,
-	pub if_exists: bool,
-	pub cascade: bool,
-}
-
-#[derive(Debug)]
-pub struct DropQueueNode<'bump> {
-	pub queue: MaybeQualifiedQueueIdentifier<'bump>,
+pub struct DropViewNode {
+	pub view: MaybeQualifiedViewIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropRingBufferNode<'bump> {
-	pub ringbuffer: MaybeQualifiedRingBufferIdentifier<'bump>,
+pub struct DropQueueNode {
+	pub queue: MaybeQualifiedQueueIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropDictionaryNode<'bump> {
-	pub dictionary: MaybeQualifiedDictionaryIdentifier<'bump>,
+pub struct DropRingBufferNode {
+	pub ringbuffer: MaybeQualifiedRingBufferIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropSumTypeNode<'bump> {
-	pub sumtype: MaybeQualifiedSumTypeIdentifier<'bump>,
+pub struct DropDictionaryNode {
+	pub dictionary: MaybeQualifiedDictionaryIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropSeriesNode<'bump> {
-	pub series: MaybeQualifiedSeriesIdentifier<'bump>,
+pub struct DropSumTypeNode {
+	pub sumtype: MaybeQualifiedSumTypeIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropSourceNode<'bump> {
-	pub source: MaybeQualifiedSourceIdentifier<'bump>,
+pub struct DropSeriesNode {
+	pub series: MaybeQualifiedSeriesIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropDurableSubscriptionNode<'bump> {
-	pub subscription: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub if_exists: bool,
-}
-
-#[derive(Debug)]
-pub struct DropWindowedViewGroupNode<'bump> {
-	pub group: MaybeQualifiedDeferredViewIdentifier<'bump>,
-	pub if_exists: bool,
-}
-
-#[derive(Debug)]
-pub struct DropSinkNode<'bump> {
-	pub sink: MaybeQualifiedSinkIdentifier<'bump>,
+pub struct DropSourceNode {
+	pub source: MaybeQualifiedSourceIdentifier,
 	pub if_exists: bool,
 	pub cascade: bool,
 }
 
 #[derive(Debug)]
-pub struct DropBindingNode<'bump> {
-	pub binding: MaybeQualifiedBindingIdentifier<'bump>,
+pub struct DropDurableSubscriptionNode {
+	pub subscription: MaybeQualifiedDeferredViewIdentifier,
 	pub if_exists: bool,
 }
 
 #[derive(Debug)]
-pub struct DropRelationshipNode<'bump> {
+pub struct DropWindowedViewGroupNode {
+	pub group: MaybeQualifiedDeferredViewIdentifier,
+	pub if_exists: bool,
+}
+
+#[derive(Debug)]
+pub struct DropSinkNode {
+	pub sink: MaybeQualifiedSinkIdentifier,
+	pub if_exists: bool,
+	pub cascade: bool,
+}
+
+#[derive(Debug)]
+pub struct DropBindingNode {
+	pub binding: MaybeQualifiedBindingIdentifier,
+	pub if_exists: bool,
+}
+
+#[derive(Debug)]
+pub struct DropRelationshipNode {
 	pub name: Fragment,
-	pub source: MaybeQualifiedTableIdentifier<'bump>,
+	pub source: MaybeQualifiedTableIdentifier,
 	pub if_exists: bool,
 }

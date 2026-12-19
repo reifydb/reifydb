@@ -35,11 +35,11 @@ use crate::plan::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_order<'bump>(
+	pub(crate) fn compile_order(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		order: logical::OrderNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -54,11 +54,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_changes<'bump>(
+	pub(crate) fn compile_changes(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		changes: logical::ChangesNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 		return Ok(PhysicalPlan::Changes(ChangesNode {
@@ -69,11 +69,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_distinct<'bump>(
+	pub(crate) fn compile_distinct(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		distinct: logical::DistinctNode<'bump>,
-		input: Box<QueryTree<'bump>>,
+		distinct: logical::DistinctNode,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -128,11 +128,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_map<'bump>(
+	pub(crate) fn compile_map(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		map: logical::MapNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
@@ -157,11 +157,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_extend<'bump>(
+	pub(crate) fn compile_extend(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		extend: logical::ExtendNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
@@ -185,11 +185,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_patch<'bump>(
+	pub(crate) fn compile_patch(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		patch: logical::PatchNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
@@ -214,11 +214,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_apply<'bump>(
+	pub(crate) fn compile_apply(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		apply: logical::ApplyNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
@@ -244,11 +244,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_take<'bump>(
+	pub(crate) fn compile_take(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		take: logical::TakeNode,
-		input: Box<QueryTree<'bump>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
@@ -263,11 +263,11 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_window<'bump>(
+	pub(crate) fn compile_window(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		window: logical::query::window::WindowNode,
-		input: Option<Box<QueryTree<'bump>>>,
+		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));

@@ -3,7 +3,6 @@
 
 use std::sync::{Arc, LazyLock};
 
-use bumpalo::Bump;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
@@ -52,18 +51,18 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlTokenize {
 		let query = extract_query(ctx.params, "rql::tokenize")?;
 
 		let source: Arc<str> = Arc::from(query.as_str());
-		let bump = Bump::new();
-		let tokens = tokenize(&bump, &source)?;
+		let tokens = tokenize(source)?;
 
 		let rows = tokens
+			.as_slice()
 			.iter()
 			.enumerate()
 			.map(|(i, token)| {
-				let (kind, value) = describe_token(&token.kind, token.value());
+				let (kind, value) = describe_token(&token.kind, tokens.text(token));
 				overlay_row([
 					Value::Int32(i as i32),
-					Value::Int32(token.fragment.line().0 as i32),
-					Value::Int32(token.fragment.column().0 as i32),
+					Value::Int32(token.span.line as i32),
+					Value::Int32(token.span.column as i32),
 					Value::Utf8(kind),
 					Value::Utf8(value),
 				])

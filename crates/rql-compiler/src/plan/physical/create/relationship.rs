@@ -20,10 +20,10 @@ use crate::plan::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_create_relationship<'bump>(
+	pub(crate) fn compile_create_relationship(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateRelationshipNode<'_>,
+		create: logical::create::node::CreateRelationshipNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = resolve_relationship_namespace(self, rx, &create.source)?;
 		let (source_table, source_column) =
@@ -75,10 +75,10 @@ impl Compiler {
 	}
 }
 
-fn resolve_relationship_namespace<'bump>(
+fn resolve_relationship_namespace(
 	compiler: &Compiler,
 	rx: &mut Transaction<'_>,
-	source: &MaybeQualifiedTableIdentifier<'_>,
+	source: &MaybeQualifiedTableIdentifier,
 ) -> Result<NamespaceId, ValueError> {
 	let segments: Vec<&str> = source.namespace.iter().map(|n| n.text()).collect();
 	if segments.is_empty() {
@@ -105,11 +105,11 @@ fn resolve_relationship_namespace<'bump>(
 	Ok(ns.id())
 }
 
-fn resolve_table_column<'bump>(
+fn resolve_table_column(
 	compiler: &Compiler,
 	rx: &mut Transaction<'_>,
 	namespace_default: NamespaceId,
-	table: &MaybeQualifiedTableIdentifier<'_>,
+	table: &MaybeQualifiedTableIdentifier,
 	column: &Fragment,
 ) -> Result<(TableId, ColumnId), ValueError> {
 	let namespace = if table.namespace.is_empty() {

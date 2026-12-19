@@ -44,9 +44,9 @@ pub(crate) struct ParsedConfig {
 }
 
 impl Compiler {
-	pub(crate) fn compile_window_with<'bump>(
+	pub(crate) fn compile_window_with(
 		kind: AstWindowKind,
-		with: Option<&AstOperatorWith<'bump>>,
+		with: Option<&AstOperatorWith>,
 		window: Fragment,
 	) -> Result<WindowWith, ValueError> {
 		let parsed = Self::parse_config(with, window)?;
@@ -59,10 +59,7 @@ impl Compiler {
 		})
 	}
 
-	fn parse_config<'bump>(
-		with: Option<&AstOperatorWith<'bump>>,
-		window: Fragment,
-	) -> Result<ParsedConfig, ValueError> {
+	fn parse_config(with: Option<&AstOperatorWith>, window: Fragment) -> Result<ParsedConfig, ValueError> {
 		let mut parsed = ParsedConfig {
 			window,
 			..Default::default()
@@ -83,8 +80,8 @@ impl Compiler {
 		Ok(parsed)
 	}
 
-	pub(crate) fn parse_on<'bump>(
-		entry: &AstOperatorWithEntry<'bump>,
+	pub(crate) fn parse_on(
+		entry: &AstOperatorWithEntry,
 		actions: &[(&str, OnEmpty)],
 	) -> Result<Declared<OnEmpty>, ValueError> {
 		let names: Vec<&str> = actions.iter().map(|(name, _)| *name).collect();
@@ -109,7 +106,7 @@ impl Compiler {
 						None => {
 							return Err(AstError::UnexpectedToken {
 								expected: expected_action,
-								fragment: token.fragment.to_owned(),
+								fragment: token.fragment.clone(),
 							}
 							.into());
 						}
@@ -144,8 +141,8 @@ impl Compiler {
 		})
 	}
 
-	pub(crate) fn parse_config_item<'bump>(
-		entry: &AstOperatorWithEntry<'bump>,
+	pub(crate) fn parse_config_item(
+		entry: &AstOperatorWithEntry,
 		config: &mut ParsedConfig,
 	) -> Result<(), ValueError> {
 		let Some(key) = entry.key.word() else {

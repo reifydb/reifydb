@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{ast::ast::handler::AstDispatch, bump::BumpBox};
+use reifydb_rql_syntax::ast::ast::handler::AstDispatch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -11,14 +11,14 @@ use crate::{
 };
 
 impl Compiler {
-	pub(crate) fn compile_dispatch<'bump>(
+	pub(crate) fn compile_dispatch(
 		&self,
-		ast: AstDispatch<'bump>,
+		ast: AstDispatch,
 		_tx: &mut Transaction<'_>,
-	) -> Result<LogicalPlan<'bump>, ValueError> {
+	) -> Result<LogicalPlan, ValueError> {
 		let mut fields = Vec::with_capacity(ast.fields.len());
 		for (name, expr_box) in ast.fields {
-			let expr = ExpressionCompiler::compile(BumpBox::into_inner(expr_box))?;
+			let expr = ExpressionCompiler::compile(*expr_box)?;
 			fields.push((name.to_owned(), expr));
 		}
 

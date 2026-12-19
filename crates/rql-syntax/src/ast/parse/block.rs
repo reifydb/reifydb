@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
 
 use crate::{
 	ast::{
@@ -11,8 +14,8 @@ use crate::{
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
-	pub(crate) fn parse_block(&mut self) -> Result<AstBlock<'bump>, ValueError> {
+impl Parser {
+	pub(crate) fn parse_block(&mut self) -> Result<AstBlock, ValueError> {
 		let token = self.consume_operator(Operator::OpenCurly)?;
 
 		let mut statements = Vec::new();
@@ -20,7 +23,7 @@ impl<'bump> Parser<'bump> {
 			self.skip_new_line()?;
 
 			if self.is_eof() {
-				let fragment = token.fragment.to_owned();
+				let fragment = self.tokens.fragment(&token);
 				return Err(ValueError::from(TypeError::Ast {
 					kind: AstErrorKind::UnexpectedToken {
 						expected: "expected '}' to close block".to_string(),
@@ -47,12 +50,12 @@ impl<'bump> Parser<'bump> {
 		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstBlock {
-			token,
+			token: self.tokens.fragment(&token),
 			statements,
 		})
 	}
 
-	pub(crate) fn parse_block_statement(&mut self) -> Result<AstStatement<'bump>, ValueError> {
+	pub(crate) fn parse_block_statement(&mut self) -> Result<AstStatement, ValueError> {
 		let mut nodes = Vec::with_capacity(4);
 		let mut has_pipes = false;
 
@@ -103,7 +106,7 @@ impl<'bump> Parser<'bump> {
 			nodes,
 			has_pipes,
 			is_output: false,
-			rql: "",
+			rql: Fragment::None,
 		})
 	}
 }

@@ -3,17 +3,15 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-use reifydb_rql_syntax::ast::{ast::Ast, parse_str};
+use reifydb_rql_syntax::ast::{ast::Ast, parse};
 
 use crate::plan::logical::Compiler;
 
 #[test]
 fn an_aggregate_with_a_with_clause_after_its_by_clause_is_rejected() {
-	let bump = Bump::new();
 	let source = "AGGREGATE { count(value) } BY { slot } WITH { drop: 1m }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let mut result = parse_str(&bump, &shared_source).unwrap();
+	let mut result = parse(&shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Aggregate(aggregate)) = result.nodes.first() else {
@@ -27,10 +25,9 @@ fn an_aggregate_with_a_with_clause_after_its_by_clause_is_rejected() {
 
 #[test]
 fn test_distinct_with_drop_duration_only_is_rejected() {
-	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { drop: 1h }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let mut result = parse_str(&bump, &shared_source).unwrap();
+	let mut result = parse(&shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {
@@ -44,10 +41,9 @@ fn test_distinct_with_drop_duration_only_is_rejected() {
 
 #[test]
 fn test_distinct_with_drop_full_config_is_rejected() {
-	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { drop: 5m, on: updated }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let mut result = parse_str(&bump, &shared_source).unwrap();
+	let mut result = parse(&shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {
@@ -61,10 +57,9 @@ fn test_distinct_with_drop_full_config_is_rejected() {
 
 #[test]
 fn test_distinct_with_unknown_key_errors() {
-	let bump = Bump::new();
 	let source = "DISTINCT { x } WITH { unknown: 'foo' }";
 	let shared_source: Arc<str> = Arc::from(source);
-	let mut result = parse_str(&bump, &shared_source).unwrap();
+	let mut result = parse(&shared_source).unwrap();
 
 	let result = result.pop().unwrap();
 	let Some(Ast::Distinct(distinct)) = result.nodes.first() else {

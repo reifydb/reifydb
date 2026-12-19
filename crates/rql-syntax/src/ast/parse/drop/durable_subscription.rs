@@ -9,20 +9,20 @@ use crate::{
 		identifier::MaybeQualifiedDeferredViewIdentifier,
 		parse::Parser,
 	},
-	token::token::Token,
+	token::token::{Token, TokenKind},
 };
 
-impl<'bump> Parser<'bump> {
+impl Parser {
 	pub(crate) fn parse_drop_durable_subscription(
 		&mut self,
-		token: Token<'bump>,
-	) -> Result<AstDrop<'bump>, ValueError> {
+		token: Token<TokenKind>,
+	) -> Result<AstDrop, ValueError> {
 		let if_exists = self.parse_if_exists()?;
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let name = segments.pop().unwrap().into_fragment();
 		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
 		Ok(AstDrop::DurableSubscription(AstDropDurableSubscription {
-			token,
+			token: self.tokens.fragment(&token),
 			if_exists,
 			subscription: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
 		}))

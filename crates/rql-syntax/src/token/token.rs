@@ -1,24 +1,65 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::{keyword::Keyword, operator::Operator, separator::Separator};
-use crate::bump::BumpFragment;
+use std::sync::Arc;
 
-#[derive(Debug, Clone, Copy)]
-pub struct Token<'bump> {
-	pub kind: TokenKind,
-	pub fragment: BumpFragment<'bump>,
+use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
+
+use super::{keyword::Keyword, operator::Operator, separator::Separator};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Span {
+	pub start: u32,
+	pub end: u32,
+	pub outer_start: u32,
+	pub outer_end: u32,
+	pub line: u32,
+	pub column: u32,
 }
 
-impl PartialEq for Token<'_> {
-	fn eq(&self, other: &Self) -> bool {
-		self.kind == other.kind && self.value() == other.value()
+#[derive(Debug, Clone, Copy)]
+pub struct Token<K> {
+	pub kind: K,
+	pub span: Span,
+}
+
+#[derive(Debug, Clone)]
+pub struct Tokens<K> {
+	source: Arc<str>,
+	tokens: Vec<Token<K>>,
+}
+
+impl<K> Tokens<K> {
+	pub fn new(source: Arc<str>, tokens: Vec<Token<K>>) -> Self {
+		Self {
+			source,
+			tokens,
+		}
+	}
+
+	pub fn source(&self) -> &Arc<str> {
+		&self.source
+	}
+
+	pub fn as_slice(&self) -> &[Token<K>] {
+		&self.tokens
+	}
+
+	pub fn text(&self, token: &Token<K>) -> &str {
+		&self.source[token.span.start as usize..token.span.end as usize]
+	}
+
+	pub fn fragment(&self, token: &Token<K>) -> Fragment {
+		Fragment::Statement {
+			source: Arc::clone(&self.source),
+			range: token.span.start..token.span.end,
+			line: StatementLine(token.span.line),
+			column: StatementColumn(token.span.column),
+		}
 	}
 }
 
-impl Eq for Token<'_> {}
-
-impl<'bump> Token<'bump> {
+impl Token<TokenKind> {
 	pub fn is_eof(&self) -> bool {
 		self.kind == TokenKind::EOF
 	}
@@ -45,9 +86,6 @@ impl<'bump> Token<'bump> {
 	}
 	pub fn is_system_column(&self) -> bool {
 		self.kind == TokenKind::SystemColumn
-	}
-	pub fn value(&self) -> &str {
-		self.fragment.text()
 	}
 }
 

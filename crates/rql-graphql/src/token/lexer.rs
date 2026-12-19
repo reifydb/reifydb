@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use bumpalo::{Bump, collections::Vec as BumpVec};
+use reifydb_rql_syntax::token::{
+	cursor::Cursor,
+	token::{Token, Tokens},
+};
 use thiserror::Error;
 
-use crate::token::{
-	cursor::Cursor,
-	token::{Token, TokenKind},
-};
+use crate::token::token::TokenKind;
 
 #[derive(Error, Debug)]
 pub enum LexerError {
@@ -21,24 +21,31 @@ pub enum LexerError {
 	InvalidNumber(u32, u32),
 }
 
-pub struct Lexer<'bump> {
-	cursor: Cursor<'bump>,
-	bump: &'bump Bump,
+pub struct Lexer<'a> {
+	source: &'a Arc<str>,
+	cursor: Cursor<'a>,
 }
 
-impl<'bump> Lexer<'bump> {
-	pub fn new(bump: &'bump Bump, source: &'bump Arc<str>) -> Self {
+impl<'a> Lexer<'a> {
+	pub fn new(source: &'a Arc<str>) -> Self {
 		Self {
+			source,
 			cursor: Cursor::new(source),
-			bump,
 		}
 	}
 
-	pub fn tokenize(mut self) -> Result<BumpVec<'bump, Token<'bump>>, LexerError> {
-		let mut tokens = BumpVec::new_in(self.bump);
+	pub fn tokenize(mut self) -> Result<Tokens<TokenKind>, LexerError> {
+		let mut tokens = Vec::new();
 
 		while !self.cursor.is_eof() {
-			self.cursor.skip_whitespace();
+			loop {
+				self.cursor.skip_whitespace();
+				if self.cursor.peek() == Some(',') {
+					self.cursor.consume();
+				} else {
+					break;
+				}
+			}
 			if self.cursor.is_eof() {
 				break;
 			}
@@ -111,11 +118,11 @@ impl<'bump> Lexer<'bump> {
 
 			tokens.push(Token {
 				kind,
-				fragment: self.cursor.make_fragment(start_pos, start_line, start_column),
+				span: self.cursor.make_span(start_pos, start_line, start_column),
 			});
 		}
 
-		Ok(tokens)
+		Ok(Tokens::new(Arc::clone(self.source), tokens))
 	}
 
 	fn scan_name(&mut self) -> Result<TokenKind, LexerError> {

@@ -3,15 +3,13 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
-use reifydb_rql_syntax::ast::parse_str;
+use reifydb_rql_syntax::ast::parse;
 
 use super::{compile_policy_condition, reads_row};
 
 fn condition_reads_row(body: &str) -> bool {
-	let bump = Bump::new();
 	let source: Arc<str> = Arc::from(body);
-	let statements = parse_str(&bump, &source).expect("policy body parses");
+	let statements = parse(&source).expect("policy body parses");
 	let node = statements.into_iter().flat_map(|stmt| stmt.nodes).next().expect("one condition node");
 	let expr = compile_policy_condition(node).expect("condition compiles").expect("node is a condition");
 	reads_row(&expr)

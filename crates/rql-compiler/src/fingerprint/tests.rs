@@ -3,24 +3,21 @@
 
 use std::sync::Arc;
 
-use bumpalo::Bump;
 use reifydb_core::fingerprint::{RequestFingerprint, StatementFingerprint};
-use reifydb_rql_syntax::ast::parse_str;
+use reifydb_rql_syntax::ast::parse;
 
 use super::{request::fingerprint_request, statement::fingerprint_statement};
 
 fn fp(query: &str) -> StatementFingerprint {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(query);
-	let stmts = parse_str(&bump, &shared_source).unwrap();
+	let stmts = parse(&shared_source).unwrap();
 	assert_eq!(stmts.len(), 1, "expected single statement for: {query}");
 	fingerprint_statement(&stmts[0])
 }
 
 fn fp_request(query: &str) -> (Vec<StatementFingerprint>, RequestFingerprint) {
-	let bump = Bump::new();
 	let shared_source: Arc<str> = Arc::from(query);
-	let stmts = parse_str(&bump, &shared_source).unwrap();
+	let stmts = parse(&shared_source).unwrap();
 	let fps: Vec<_> = stmts.iter().map(|s| fingerprint_statement(s)).collect();
 	let req = fingerprint_request(&fps);
 	(fps, req)

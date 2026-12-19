@@ -9,7 +9,7 @@ use crate::token::{
 
 const UNITS: [&str; 9] = ["mo", "ms", "us", "ns", "y", "d", "h", "m", "s"];
 
-pub fn scan_duration<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+pub fn scan_duration(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	if !cursor.peek().is_some_and(|c| c.is_ascii_digit()) {
 		return None;
 	}
@@ -39,6 +39,6 @@ pub fn scan_duration<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 
 	Some(Token {
 		kind: TokenKind::Literal(Literal::Duration),
-		fragment: cursor.make_fragment(start_pos, start_line, start_column),
+		span: cursor.make_span(start_pos, start_line, start_column),
 	})
 }

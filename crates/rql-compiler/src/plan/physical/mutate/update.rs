@@ -25,12 +25,12 @@ use crate::plan::{
 
 impl Compiler {
 	#[inline(never)]
-	pub(crate) fn compile_update<'bump>(
+	pub(crate) fn compile_update(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Box<QueryTree<'bump>>>,
-		input: Box<QueryTree<'bump>>,
+		target: MaybeQualifiedTableIdentifier,
+		returning: Option<Box<QueryTree>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 		let input = Box::new(input);
@@ -73,12 +73,12 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_update_ring_buffer<'bump>(
+	pub(crate) fn compile_update_ring_buffer(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Box<QueryTree<'bump>>>,
-		input: Box<QueryTree<'bump>>,
+		target: MaybeQualifiedRingBufferIdentifier,
+		returning: Option<Box<QueryTree>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 		let input = Box::new(input);
@@ -122,12 +122,12 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_update_series<'bump>(
+	pub(crate) fn compile_update_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Box<QueryTree<'bump>>>,
-		input: Box<QueryTree<'bump>>,
+		target: MaybeQualifiedSeriesIdentifier,
+		returning: Option<Box<QueryTree>>,
+		input: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 		let input = Box::new(input);
