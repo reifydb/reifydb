@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
-		keyspace::KEYSPACES,
+		keyspace::{KEYSPACES, operator_queue::OPERATOR_QUEUES},
 		state::{KeyspaceId, mask::KeyspaceMask},
 	},
 };
 use reifydb_runtime::sync::rwlock::RwLock;
 use rusqlite::Connection;
 
-use crate::persistent::sqlite::sql::TABLE_NAMES_SQL;
+use crate::persistent::sqlite::{operator_queue::table, sql::TABLE_NAMES_SQL};
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct TableMask(KeyspaceMask);
@@ -48,8 +48,12 @@ impl TableRegistry {
 			.expect("operator state tables could not be listed")
 			.collect::<Result<_, _>>()
 			.expect("operator state table name could not be read");
+		let operator_queue_tables: HashSet<String> = OPERATOR_QUEUES.iter().map(table).collect();
 		let mut masks: BTreeMap<OperatorId, TableMask> = BTreeMap::new();
 		for name in names {
+			if operator_queue_tables.contains(&name) {
+				continue;
+			}
 			let Some(rest) = name.strip_prefix("operator_") else {
 				continue;
 			};

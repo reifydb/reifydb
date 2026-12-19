@@ -11,6 +11,7 @@ use reifydb_core::{
 			keyspace::{
 				due::{RollingAgeOut, RollingAgeOutKey},
 				join::{JoinLeft, JoinLeftKey},
+				operator_queue::OPERATOR_QUEUES,
 			},
 			state::{group::GroupId, mask::KeyspaceMask},
 			traits::Keyspace,
@@ -21,9 +22,12 @@ use reifydb_core::{
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_sqlite::SqliteConfig;
 use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
+use rusqlite::params;
 
 use crate::persistent::sqlite::{
 	SqlitePersistent,
+	operator_queue::table,
+	registry::TableRegistry,
 	tests::{encode, get, keys_after, open, remove_one, scan, set_one, with_conn},
 };
 
@@ -141,4 +145,36 @@ fn a_failed_sqlite_close_fails_the_operator_store_shutdown() {
 	let store = open();
 	with_conn(&store, |conn| forget(conn.prepare("SELECT 1").unwrap()));
 	assert!(store.shutdown().is_err(), "a busy connection must fail the shutdown");
+}
+
+#[test]
+fn a_fresh_store_opens_and_its_registry_lists_only_state_tables() {
+	// The schema creates the operator queue tables before the registry loads, so reading one as a state table
+	// panics every open.
+	let store = open();
+	set_one::<JoinLeft>(&store, OWNER, &key(), b"left");
+	with_conn(&store, |conn| {
+		let registry = TableRegistry::load(conn);
+		assert_eq!(registry.snapshot().keys().copied().collect::<Vec<_>>(), vec![OWNER]);
+		assert_eq!(registry.mask(OWNER).held(), vec![JoinLeft::ID]);
+	});
+}
+
+#[test]
+fn operator_queue_tables_holding_rows_never_register_a_state_table() {
+	// A queue row under an operator id must not make that operator look like it holds state tables.
+	let store = open();
+	with_conn(&store, |conn| {
+		for spec in OPERATOR_QUEUES.iter() {
+			conn.execute(
+				&format!(
+					r#"INSERT INTO "{}" ("operator", "key", "row") VALUES (?1, ?2, ?3)"#,
+					table(spec)
+				),
+				params![7i64, vec![1u8], vec![2u8]],
+			)
+			.unwrap();
+		}
+		assert!(TableRegistry::load(conn).is_empty(), "queue rows must not register a state table");
+	});
 }
