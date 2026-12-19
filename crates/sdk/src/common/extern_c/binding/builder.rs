@@ -8,7 +8,7 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 use crate::{
 	common::extern_c::wire::callbacks::builder::{BuilderCallbacks, EmitDiffKind, RowArenaHandle},
 	error::SdkError,
-	flow::operator::context::check_emit_count,
+	flow::operator::context::check::check_emit_count,
 };
 
 pub struct EmittedRows<'r> {

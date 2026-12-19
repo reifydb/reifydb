@@ -37,7 +37,7 @@ use crate::{
 		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
 			CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestUpdateEmit, StateTarget, Target,
-			WindowClass, check_row_number_keys,
+			WindowClass, check::check_row_number_keys,
 		},
 		state::{decode_payload, encode_payload},
 	},

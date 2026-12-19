@@ -46,6 +46,8 @@ use crate::{
 
 const SEAL_BUDGET: usize = 256;
 
+const OP: OperatorId = OperatorId(7);
+
 fn test_config() -> WindowEngineConfig {
 	WindowEngineConfig::builder().build()
 }
@@ -639,8 +641,6 @@ fn windows_opened_below_the_settled_earliest_lower_it_and_seal_on_time() {
 	assert_eq!(sorted_ids(sealed), ids_of(&earlier));
 	assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(900));
 }
-
-const OP: OperatorId = OperatorId(7);
 
 fn window_id(group: u32) -> GroupId {
 	GroupId::window(Hash128(u128::from(group)), 0)

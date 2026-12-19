@@ -31,7 +31,7 @@ use crate::{
 				passed_column, value::SinkValue,
 			},
 		},
-		context::check_emit_count,
+		context::check::check_emit_count,
 		view::{ColumnCursor, ColumnsView, CursorValue},
 	},
 };

@@ -44,7 +44,7 @@ use crate::{
 		column::row::Row,
 		context::{
 			GuestBound, GuestEmit, GuestEmitContext, GuestState, GuestUpdateEmit, Target,
-			check_class_batch, class_framed, class_keyspace,
+			check::{check_class_batch, class_framed, class_keyspace},
 		},
 		extern_c::{
 			binding::{

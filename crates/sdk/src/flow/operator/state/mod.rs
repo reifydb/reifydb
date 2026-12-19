@@ -17,7 +17,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	error::SdkError,
 	flow::operator::{
-		context::{GuestBound, guest_sweep_mask},
+		context::{GuestBound, check::guest_sweep_mask},
 		extern_c::binding::{context::ExternCContext, state as extern_c},
 	},
 };

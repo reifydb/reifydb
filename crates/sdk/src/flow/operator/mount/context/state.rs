@@ -13,8 +13,8 @@ use crate::{
 	error::SdkError,
 	flow::operator::{
 		context::{
-			ClassBatch, ClassState, CustomClass, GuestBound, GuestState, check_class_batch, class_framed,
-			class_keyspace, guest_sweep_mask,
+			ClassBatch, ClassState, CustomClass, GuestBound, GuestState,
+			check::{check_class_batch, class_framed, class_keyspace, guest_sweep_mask},
 		},
 		mount::context::{InProcessClassState, InProcessState, decode, encode, to_sdk_err},
 	},

@@ -10,7 +10,7 @@ use crate::{
 	common::extern_c::wire::status::EXTERN_C_OK,
 	error::SdkError,
 	flow::operator::{
-		context::check_row_number_keys,
+		context::check::check_row_number_keys,
 		extern_c::{
 			binding::{
 				context::ExternCContext,
