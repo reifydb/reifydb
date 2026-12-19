@@ -13,9 +13,9 @@ pub mod token;
 
 use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
 
-pub struct RqlFrontendVersion;
+pub struct RqlSyntaxVersion;
 
-impl HasVersion for RqlFrontendVersion {
+impl HasVersion for RqlSyntaxVersion {
 	fn version(&self) -> SystemVersion {
 		SystemVersion {
 			name: env!("CARGO_PKG_NAME")
