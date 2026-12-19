@@ -5,7 +5,6 @@ mod assert;
 mod mutate;
 mod view;
 
-use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -263,64 +262,15 @@ impl InstructionCompiler {
 			}
 			PhysicalPlan::Delete(node) => self.compile_delete(node)?,
 			PhysicalPlan::DeleteRingBuffer(node) => self.compile_delete_ring_buffer(node)?,
-			PhysicalPlan::InsertTable(node) => {
-				self.emit(Instruction::InsertTable(nodes::mutate::InsertTableNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
-			PhysicalPlan::InsertRingBuffer(node) => {
-				self.emit(Instruction::InsertRingBuffer(nodes::mutate::InsertRingBufferNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
+			PhysicalPlan::InsertTable(node) => self.compile_insert_table(node)?,
+			PhysicalPlan::InsertRingBuffer(node) => self.compile_insert_ring_buffer(node)?,
 			PhysicalPlan::InsertQueue(node) => self.compile_insert_queue(node)?,
-			PhysicalPlan::InsertDictionary(node) => {
-				self.emit(Instruction::InsertDictionary(nodes::mutate::InsertDictionaryNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
-			PhysicalPlan::InsertSeries(node) => {
-				self.emit(Instruction::InsertSeries(nodes::mutate::InsertSeriesNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
+			PhysicalPlan::InsertDictionary(node) => self.compile_insert_dictionary(node)?,
+			PhysicalPlan::InsertSeries(node) => self.compile_insert_series(node)?,
 			PhysicalPlan::DeleteSeries(node) => self.compile_delete_series(node)?,
-			PhysicalPlan::Update(node) => {
-				self.emit(Instruction::Update(nodes::mutate::UpdateTableNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
-			PhysicalPlan::UpdateRingBuffer(node) => {
-				self.emit(Instruction::UpdateRingBuffer(nodes::mutate::UpdateRingBufferNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
-			PhysicalPlan::UpdateSeries(node) => {
-				self.emit(Instruction::UpdateSeries(nodes::mutate::UpdateSeriesNode {
-					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit_output();
-			}
+			PhysicalPlan::Update(node) => self.compile_update_table(node)?,
+			PhysicalPlan::UpdateRingBuffer(node) => self.compile_update_ring_buffer(node)?,
+			PhysicalPlan::UpdateSeries(node) => self.compile_update_series(node)?,
 			PhysicalPlan::Break => {
 				self.compile_break()?;
 			}
@@ -418,6 +368,9 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::JoinInner(node))?));
 				self.emit_output();
 			}
+			PhysicalPlan::Returning(node) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Returning(node))?));
+			}
 			PhysicalPlan::JoinLeft(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::JoinLeft(node))?));
 				self.emit_output();
@@ -472,6 +425,10 @@ impl InstructionCompiler {
 			}
 			PhysicalPlan::Variable(node) => {
 				self.emit(Instruction::Query(QueryPlan::Variable(node)));
+				self.emit_output();
+			}
+			PhysicalPlan::ReturningScan(node) => {
+				self.emit(Instruction::Query(QueryPlan::ReturningScan(node)));
 				self.emit_output();
 			}
 			PhysicalPlan::Environment(node) => {

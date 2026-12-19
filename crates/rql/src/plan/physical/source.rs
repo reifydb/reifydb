@@ -4,6 +4,7 @@
 use reifydb_core::{
 	expression::reference::VariableExpression,
 	interface::resolved::{object::ResolvedObject, view::ResolvedView},
+	internal_err,
 };
 use reifydb_rql_frontend::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
@@ -12,15 +13,25 @@ use reifydb_value::error::ValueError;
 use crate::{
 	nodes,
 	nodes::{
-		DictionaryScanNode, IndexScanNode, QueueScanNode, RingBufferScanNode, SeriesScanNode, TableScanNode,
-		TableVirtualScanNode, VariableNode, ViewScanNode,
+		DictionaryScanNode, IndexScanNode, QueueScanNode, ReturningScanNode, RingBufferScanNode,
+		SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode, ViewScanNode,
 	},
 	plan::{
 		logical,
-		logical::tree::QueryTree,
-		physical::{AppendPhysicalNode, Compiler, PhysicalPlan},
+		logical::{ScanPolicy, tree::QueryTree},
+		physical::{AppendPhysicalNode, Compiler, PhysicalPlan, ReturningNode},
 	},
 };
+
+fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), ValueError> {
+	match policy {
+		ScanPolicy::Applied | ScanPolicy::Privileged => Ok(()),
+		ScanPolicy::Pending => internal_err!(
+			"scan of {} reached physical compile without a policy walk",
+			source.fully_qualified_name().unwrap_or_else(|| source.name().to_string())
+		),
+	}
+}
 
 impl<'bump> Compiler<'bump> {
 	#[inline(never)]
@@ -28,6 +39,7 @@ impl<'bump> Compiler<'bump> {
 		&mut self,
 		scan: logical::ObjectScanNode,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		require_policy(scan.policy, &scan.source)?;
 		match &scan.source {
 			ResolvedObject::Table(resolved_table) => {
 				if let Some(index) = &scan.index {
@@ -147,6 +159,31 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
+	pub(crate) fn compile_returning_scan(
+		&mut self,
+		image: logical::returning::ReturningScanNode,
+	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		require_policy(image.policy, &image.source)?;
+		Ok(PhysicalPlan::ReturningScan(ReturningScanNode {
+			source: image.source,
+			half: image.half,
+		}))
+	}
+
+	pub(crate) fn compile_returning(
+		&mut self,
+		rx: &mut Transaction<'_>,
+		post: BumpBox<'bump, QueryTree<'bump>>,
+		pre: Option<BumpBox<'bump, QueryTree<'bump>>>,
+	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		let post = self.compile_tree(rx, BumpBox::into_inner(post))?;
+		let pre = pre.map(|pre| self.compile_tree(rx, BumpBox::into_inner(pre))).transpose()?;
+		Ok(PhysicalPlan::Returning(ReturningNode {
+			post: self.bump_box(post),
+			pre: pre.map(|pre| self.bump_box(pre)),
+		}))
+	}
+
 	pub(crate) fn compile_variable_source(
 		&mut self,
 		source: logical::VariableSourceNode<'bump>,

@@ -207,6 +207,7 @@ impl QueueInput<'_> {
 			fragments: self.fragments,
 			context: self.context,
 			variant_tags,
+			keeps_stored: false,
 		}
 	}
 

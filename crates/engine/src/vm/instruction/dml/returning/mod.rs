@@ -15,15 +15,16 @@ use reifydb_codec::row::{
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
-	expression::Expression,
-	interface::catalog::{column::Column, dictionary::Dictionary, table::Table},
+	interface::catalog::{
+		column::Column,
+		config::{ConfigKey, GetConfig},
+		dictionary::Dictionary,
+		table::Table,
+	},
 	internal_err, internal_error,
 };
-use reifydb_evaluate::{
-	expression::context::EvalContext,
-	stack::{SymbolTable, Variable},
-	tree::row::{RowExpr, overlay_row},
-};
+use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql::query::QueryPlan;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -38,9 +39,19 @@ use smallvec::{SmallVec, smallvec};
 
 use self::{
 	entries::decode_fields,
-	layout::{ImageField, build_image_columns, header_slot, read_image_fields, system_columns},
+	layout::{build_image_columns, header_slot, read_image_fields, system_columns},
 };
-use crate::{transaction::operation::table::load_stored_shape, vm::services::Services};
+use crate::{
+	transaction::operation::table::load_stored_shape,
+	vm::{
+		services::Services,
+		volcano::{
+			compile::compile,
+			query::{Drain, QueryContext, QueryNode, query_budget},
+			returning::{ImageRowsHalf, ReturningRows},
+		},
+	},
+};
 
 pub(crate) struct Image {
 	pub(crate) row_number: RowNumber,
@@ -101,6 +112,7 @@ pub(crate) fn same_shape_images(
 
 pub(crate) struct ImageRows {
 	pub(crate) layout: RowLayout,
+	pub(crate) pre: Option<RowLayout>,
 	pub(crate) rows: Vec<Row>,
 }
 
@@ -108,6 +120,9 @@ impl ImageRows {
 	pub(crate) fn with_absent(self, absent: &[bool]) -> Result<Self, ValueError> {
 		if !absent.contains(&true) {
 			return Ok(self);
+		}
+		if self.pre.is_some() {
+			return internal_err!("absent rows over images that carry a pre half");
 		}
 		if absent.len() != self.rows.len() {
 			return internal_err!("{} absent flags for {} image rows", absent.len(), self.rows.len());
@@ -149,6 +164,7 @@ impl ImageRows {
 			.collect();
 		Ok(Self {
 			layout: RowLayout::new(columns),
+			pre: None,
 			rows,
 		})
 	}
@@ -189,6 +205,7 @@ impl ImageRows {
 		}
 		Ok(Self {
 			layout: RowLayout::new(columns),
+			pre: self.pre,
 			rows,
 		})
 	}
@@ -250,19 +267,16 @@ pub(crate) fn image_rows(
 	let fields = read_image_fields(catalog, txn, shape, columns)?;
 	let system = system_columns(&posts)?;
 	let dictionary_fields = decode_fields(txn, &fields, &posts, &pre)?;
-	let image_columns = build_image_columns(&system, &fields, &pre)?;
+	let (image_columns, pre_columns) = build_image_columns(&system, &fields, &pre)?;
 	check_pre_count(&posts, &pre)?;
-	let has_absent_pre = matches!(pre, PreImage::Absent);
 	let assembly = RowAssembly {
 		system: &system,
-		fields: &fields,
 		dictionary_fields: &dictionary_fields,
-		has_absent_pre,
 	};
 	let rows = build_rows(&assembly, posts, pre)?;
-	let layout = RowLayout::new(image_columns);
 	let images = ImageRows {
-		layout,
+		layout: RowLayout::new(image_columns),
+		pre: pre_columns.map(RowLayout::new),
 		rows,
 	};
 	Ok(images)
@@ -288,9 +302,7 @@ fn build_rows(assembly: &RowAssembly<'_>, posts: Vec<Image>, pre: PreImage) -> R
 
 struct RowAssembly<'a> {
 	system: &'a [SystemColumn],
-	fields: &'a [ImageField],
 	dictionary_fields: &'a [DictionaryField<'a>],
-	has_absent_pre: bool,
 }
 
 type Overlay = SmallVec<[Value; OVERLAY_INLINE_CAP]>;
@@ -300,9 +312,8 @@ impl RowAssembly<'_> {
 		let mut overlay = Overlay::new();
 		self.push_system(&post, &mut overlay);
 		self.push_entries(&post, &mut overlay)?;
-		match &pre {
-			Some(pre) => self.push_entries(pre, &mut overlay)?,
-			None => self.push_absent(&mut overlay),
+		if let Some(pre) = &pre {
+			self.push_entries(pre, &mut overlay)?;
 		}
 		let bases = build_bases(post, pre);
 		let row = Row::new(bases, overlay);
@@ -320,12 +331,6 @@ impl RowAssembly<'_> {
 			overlay.push(field.value_of(image)?);
 		}
 		Ok(())
-	}
-
-	fn push_absent(&self, overlay: &mut Overlay) {
-		if self.has_absent_pre {
-			overlay.extend(self.fields.iter().map(ImageField::none));
-		}
 	}
 }
 
@@ -357,107 +362,53 @@ fn entry_value(
 	})
 }
 
-pub(crate) fn evaluate_returning(
+pub(crate) fn run_returning(
 	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
-	returning_exprs: &[Expression],
+	plan: &QueryPlan,
 	images: ImageRows,
 	identity: IdentityId,
 	statement: &StatementContext,
 ) -> Result<Variable, ValueError> {
-	let row_number = find_row_number(&images.layout);
-	if let Some(columns) = column_passthrough(returning_exprs, &images.layout) {
-		return pass_rows_through(columns, row_number, images.rows);
-	}
-	let context = EvalContext {
-		params: &Params::None,
-		symbols,
-		routines: &services.routines,
-		runtime_context: &services.runtime_context,
-		statement,
+	let rows = Arc::new(images.rows);
+	let post_layout = Arc::new(images.layout);
+	let pre = match images.pre {
+		Some(layout) => ImageRowsHalf {
+			layout: Arc::new(layout),
+			rows: rows.clone(),
+		},
+		None => ImageRowsHalf {
+			layout: post_layout.clone(),
+			rows: Arc::new(Vec::new()),
+		},
+	};
+	let returning = ReturningRows {
+		post: ImageRowsHalf {
+			layout: post_layout,
+			rows,
+		},
+		pre,
+	};
+	let mut context = QueryContext {
+		services: services.clone(),
+		source: None,
+		batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
+		params: Params::None,
+		symbols: symbols.clone(),
 		identity,
-		target: None,
-		take: None,
+		memory: query_budget(services),
+		statement: *statement,
+		io: None,
+		returning: Some(Arc::new(returning)),
 	};
-	let bound = bind_expressions(returning_exprs, &images.layout, &context)?;
-	let output = BoundReturning {
-		bound: &bound,
-		row_number: &row_number,
-		statement,
-	};
-	evaluate_rows(&output, &images.rows)
-}
-
-fn find_row_number(layout: &RowLayout) -> Option<LayoutColumn> {
-	layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name()).cloned()
-}
-
-fn pass_rows_through(
-	mut columns: Vec<LayoutColumn>,
-	row_number: Option<LayoutColumn>,
-	rows: Vec<Row>,
-) -> Result<Variable, ValueError> {
-	columns.extend(row_number);
-	Ok(Variable::rows(Arc::new(RowLayout::new(columns)), Arc::new(rows)))
-}
-
-fn bind_expressions(
-	expressions: &[Expression],
-	layout: &RowLayout,
-	context: &EvalContext<'_>,
-) -> Result<Vec<RowExpr>, ValueError> {
-	expressions.iter().map(|expression| RowExpr::bind(expression, layout, context)).collect()
-}
-
-struct BoundReturning<'a> {
-	bound: &'a [RowExpr],
-	row_number: &'a Option<LayoutColumn>,
-	statement: &'a StatementContext,
-}
-
-impl BoundReturning<'_> {
-	fn fields(&self) -> Result<Vec<(String, FieldType)>, ValueError> {
-		let mut fields = Vec::with_capacity(self.bound.len() + 1);
-		for expression in self.bound {
-			fields.push((expression.name().to_string(), expression.field_type()?));
-		}
-		if let Some(column) = self.row_number {
-			fields.push((column.name.clone(), column.field_type.clone()));
-		}
-		Ok(fields)
+	let mut node = compile(plan.clone(), txn, Arc::new(context.clone()))?;
+	let mut drain = Drain::default();
+	if drain.fill(&mut node, txn, &mut context)?.is_some() {
+		return internal_err!("a RETURNING pipeline waited on rows that are already written");
 	}
-
-	fn evaluate(&self, row: &Row) -> Result<Row, ValueError> {
-		let mut values = Vec::with_capacity(self.bound.len() + 1);
-		for expression in self.bound {
-			values.push(expression.eval(row, self.statement)?);
-		}
-		if let Some(column) = self.row_number {
-			values.push(row.value(column.slot));
-		}
-		Ok(overlay_row(values))
-	}
-}
-
-fn evaluate_rows(output: &BoundReturning<'_>, rows: &[Row]) -> Result<Variable, ValueError> {
-	let fields = output.fields()?;
-	let mut evaluated = Vec::with_capacity(rows.len());
-	for row in rows {
-		evaluated.push(output.evaluate(row)?);
-	}
-	Ok(Variable::rows(Arc::new(RowLayout::overlay(fields)?), Arc::new(evaluated)))
-}
-
-fn column_passthrough(exprs: &[Expression], layout: &RowLayout) -> Option<Vec<LayoutColumn>> {
-	let mut columns = Vec::with_capacity(exprs.len() + 1);
-	for expr in exprs {
-		let Expression::Column(column) = expr else {
-			return None;
-		};
-		let name = column.0.name.text();
-		columns.push(layout.user_columns().find(|input| input.name == name)?.clone());
-	}
-	Some(columns)
+	let layout = Arc::new(node.layout().clone());
+	Ok(Variable::rows(layout, Arc::new(drain.take())))
 }
 
 #[cfg(test)]

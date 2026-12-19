@@ -17,7 +17,7 @@ use reifydb_rql_frontend::{
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 		},
 	},
-	bump::BumpBox,
+	bump::{BumpBox, BumpVec},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -49,6 +49,7 @@ impl<'bump> Compiler<'bump> {
 		let unresolved_target = ast.target;
 		let source_ast = BumpBox::into_inner(ast.source);
 		let returning = compile_returning_clause(ast.returning)?;
+		let returning = self.compile_returning_pipeline(returning, &unresolved_target, tx)?;
 		let source = self.compile_insert_source(source_ast, &unresolved_target, tx)?;
 		self.build_insert_node(unresolved_target, source, ast.with_options, returning, tx)
 	}
@@ -82,7 +83,7 @@ impl<'bump> Compiler<'bump> {
 		unresolved_target: UnresolvedObjectIdentifier<'bump>,
 		source: LogicalPlan<'bump>,
 		with_options: Option<AstInsertWith<'bump>>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let target_name = unresolved_target.name.text();

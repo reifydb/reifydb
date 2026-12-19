@@ -103,7 +103,7 @@ impl Executor {
 
 	#[instrument(name = "executor::compile", level = "debug", skip(self, tx), fields(rql = %rql))]
 	fn compile_query(&self, tx: &mut Transaction<'_>, rql: &str) -> Result<CompilationResult, ValueError> {
-		self.compiler.compile_with_policy(tx, rql, inject_from_policies)
+		self.compiler.compile(tx, rql, inject_from_policies)
 	}
 
 	#[instrument(name = "executor::rql", level = "debug", skip(self, tx, params), fields(rql = %rql))]

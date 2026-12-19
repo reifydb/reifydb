@@ -23,7 +23,7 @@ use reifydb_value::{
 };
 
 use self::io::IoSlot;
-use crate::vm::{analyze::NodeStats, services::Services};
+use crate::vm::{analyze::NodeStats, services::Services, volcano::returning::ReturningRows};
 
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
 	let limit = services.catalog.get_config_uint64(ConfigKey::QueryBytes);
@@ -134,6 +134,7 @@ pub struct QueryContext {
 	pub memory: Arc<MemoryBudget>,
 	pub statement: StatementContext,
 	pub io: Option<IoSlot>,
+	pub returning: Option<Arc<ReturningRows>>,
 }
 
 impl QueryNode for Box<dyn QueryNode> {

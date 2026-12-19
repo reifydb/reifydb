@@ -3,7 +3,6 @@
 
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, ringbuffer_not_found, series_not_found},
-	expression::Expression,
 	interface::resolved::{
 		ResolvedNamespace,
 		buffer::{ResolvedRingBuffer, ResolvedSeries},
@@ -33,11 +32,12 @@ impl<'bump> Compiler<'bump> {
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
 		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let input = self.bump_box(input);
+		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let table_id = target;
 		let ns_segments: Vec<&str> = table_id.namespace.iter().map(|n| n.text()).collect();
@@ -79,11 +79,12 @@ impl<'bump> Compiler<'bump> {
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
 		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let input = self.bump_box(input);
+		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let ringbuffer_id = target;
 		let ns_segments: Vec<&str> = ringbuffer_id.namespace.iter().map(|n| n.text()).collect();
@@ -131,11 +132,12 @@ impl<'bump> Compiler<'bump> {
 		&mut self,
 		rx: &mut Transaction<'_>,
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpBox<'bump, QueryTree<'bump>>>,
 		input: BumpBox<'bump, QueryTree<'bump>>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let input = self.compile_tree(rx, BumpBox::into_inner(input))?;
 		let input = self.bump_box(input);
+		let returning = self.compile_returning_tree(rx, returning)?;
 
 		let series_id = target;
 		let ns_segments: Vec<&str> = series_id.namespace.iter().map(|n| n.text()).collect();

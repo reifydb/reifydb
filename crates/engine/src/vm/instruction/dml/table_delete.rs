@@ -6,7 +6,6 @@ use std::sync::Arc;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -22,7 +21,7 @@ use reifydb_core::{
 	key::any::TaggedKey,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::DeleteTableNode;
+use reifydb_rql::{nodes::mutate::DeleteTableNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -35,7 +34,7 @@ use super::{
 	context::{TableTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
 	primary_key::{self, PrimaryKeyIndex},
-	returning::{PreImage, evaluate_returning, image_rows, table_images},
+	returning::{PreImage, image_rows, run_returning, table_images},
 };
 use crate::{
 	error::EngineError,
@@ -56,7 +55,7 @@ pub(crate) struct TableDeleteWrite {
 	target: ResolvedTable,
 	namespace: Namespace,
 	table: Table,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -86,6 +85,7 @@ pub(crate) fn prepare_delete_table(
 		memory: query_budget(services),
 		statement: txn.context().statement,
 		io,
+		returning: None,
 	};
 	let input_node = compile(*input, txn, Arc::new(context.clone()))?;
 	let input = DmlInput::new(input_node, context);
@@ -125,7 +125,7 @@ impl TableDeleteWrite {
 		let removed = delete.run(txn, layout, rows)?;
 		let deleted_count = removed.len();
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return delete_table_result(&target_data, deleted_count);
 		};
 		let shape = services.catalog.get_or_create_table_shape(txn, &self.table)?;
@@ -133,7 +133,7 @@ impl TableDeleteWrite {
 		let images = image_rows(&services.catalog, txn, &shape, &self.table.columns, posts, PreImage::Same)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 

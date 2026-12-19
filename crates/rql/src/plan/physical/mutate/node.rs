@@ -16,28 +16,28 @@ use crate::plan::physical::PhysicalPlan;
 pub struct DeleteTableNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct DeleteRingBufferNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct InsertTableNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct InsertRingBufferNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
@@ -46,47 +46,47 @@ pub struct InsertQueueNode<'bump> {
 	pub target: ResolvedQueue,
 	pub deduplication_key: Option<Expression>,
 	pub not_before: Option<Expression>,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct InsertDictionaryNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedDictionary,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct InsertSeriesNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct DeleteSeriesNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateTableNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateRingBufferNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]
 pub struct UpdateSeriesNode<'bump> {
 	pub input: BumpBox<'bump, PhysicalPlan<'bump>>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }

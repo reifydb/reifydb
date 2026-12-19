@@ -218,6 +218,15 @@ impl<'bump> Compiler<'bump> {
 				node: scan,
 			} => self.compile_source_scan(scan),
 
+			QueryTree::ReturningScan {
+				node: image,
+			} => self.compile_returning_scan(image),
+
+			QueryTree::Returning {
+				post,
+				pre,
+			} => self.compile_returning(rx, post, pre),
+
 			QueryTree::RemoteScan {
 				node: scan,
 			} => self.compile_remote_scan(scan),

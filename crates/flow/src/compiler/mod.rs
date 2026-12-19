@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::iter::once;
+
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	error::diagnostic::{
@@ -325,6 +327,9 @@ impl FlowCompiler {
 			QueryPlan::Variable(_) => {
 				panic!("Variable references are not supported in flow graphs");
 			}
+			QueryPlan::ReturningScan(_) | QueryPlan::Returning(_) => {
+				panic!("Returning plans are not supported in flow graphs");
+			}
 			QueryPlan::Environment(_) => {
 				panic!("Environment operations are not supported in flow graphs");
 			}
@@ -436,6 +441,7 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		QueryPlan::JoinNatural(n) => vec![&n.left, &n.right],
 		QueryPlan::Lookup(n) => vec![&n.left, &n.right],
 		QueryPlan::Append(n) => vec![&n.left, &n.right],
+		QueryPlan::Returning(n) => once(&*n.post).chain(n.pre.as_deref()).collect(),
 		QueryPlan::RemoteScan(_)
 		| QueryPlan::TableScan(_)
 		| QueryPlan::TableVirtualScan(_)
@@ -451,6 +457,7 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		| QueryPlan::InlineData(_)
 		| QueryPlan::Generator(_)
 		| QueryPlan::Variable(_)
+		| QueryPlan::ReturningScan(_)
 		| QueryPlan::Environment(_)
 		| QueryPlan::RunTests(_)
 		| QueryPlan::CallFunction(_)

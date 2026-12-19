@@ -6,6 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::policy::SessionOp;
 use reifydb_evaluate::stack::SymbolTable;
+use reifydb_policy::inject_from_policies;
 use reifydb_rql::{compiler::CompilationResult, instruction::Instruction};
 use reifydb_test_harness::engine::{TestEngine, create_test_admin_transaction};
 use reifydb_testing_flow::rows::typed_columns;
@@ -33,7 +34,7 @@ fn column(frames: &[Frame], name: &str) -> Value {
 
 fn run_script(services: &Arc<Services>, tx: &mut Transaction<'_>, vm: &mut Vm, rql: &str) -> Result<(), ValueError> {
 	let mut result = Vec::new();
-	match services.compiler.compile(tx, rql)? {
+	match services.compiler.compile(tx, rql, inject_from_policies)? {
 		CompilationResult::Ready(units) => {
 			for unit in units.iter() {
 				vm.ip = 0;
@@ -41,7 +42,7 @@ fn run_script(services: &Arc<Services>, tx: &mut Transaction<'_>, vm: &mut Vm, r
 			}
 		}
 		CompilationResult::Incremental(mut state) => {
-			while let Some(unit) = services.compiler.compile_next(tx, &mut state)? {
+			while let Some(unit) = services.compiler.compile_next(tx, &mut state, &inject_from_policies)? {
 				vm.ip = 0;
 				vm.run(services, tx, &unit.instructions, &mut result)?.expect_done();
 			}
@@ -58,7 +59,7 @@ fn run_paused(
 	mut on_pause: impl FnMut(&mut Vm, &mut Transaction<'_>),
 ) -> Result<Vec<Frame>, ValueError> {
 	let mut result = Vec::new();
-	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql)? else {
+	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql, inject_from_policies)? else {
 		panic!("script must compile at once");
 	};
 	for unit in units.iter() {

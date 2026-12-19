@@ -72,7 +72,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::InsertTable(InsertTableNode {
 			input: self.bump_box(input),
 			target,
-			returning: insert.returning,
+			returning: self.compile_returning_plans(rx, insert.returning)?,
 		}));
 	}
 
@@ -123,7 +123,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::InsertRingBuffer(InsertRingBufferNode {
 			input: self.bump_box(input),
 			target,
-			returning: insert_rb.returning,
+			returning: self.compile_returning_plans(rx, insert_rb.returning)?,
 		}));
 	}
 
@@ -197,7 +197,7 @@ impl<'bump> Compiler<'bump> {
 			target,
 			deduplication_key: insert_queue.deduplication_key,
 			not_before: insert_queue.not_before,
-			returning: insert_queue.returning,
+			returning: self.compile_returning_plans(rx, insert_queue.returning)?,
 		}));
 	}
 
@@ -248,7 +248,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::InsertDictionary(InsertDictionaryNode {
 			input: self.bump_box(input),
 			target,
-			returning: insert_dict.returning,
+			returning: self.compile_returning_plans(rx, insert_dict.returning)?,
 		}));
 	}
 
@@ -298,7 +298,7 @@ impl<'bump> Compiler<'bump> {
 		return Ok(PhysicalPlan::InsertSeries(InsertSeriesNode {
 			input: self.bump_box(input),
 			target,
-			returning: insert_series.returning,
+			returning: self.compile_returning_plans(rx, insert_series.returning)?,
 		}));
 	}
 }

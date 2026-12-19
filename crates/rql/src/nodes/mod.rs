@@ -82,6 +82,24 @@ pub struct VariableNode {
 	pub variable_expr: VariableExpression,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageHalf {
+	Post,
+	Pre,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReturningScanNode {
+	pub source: ResolvedObject,
+	pub half: ImageHalf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReturningNode {
+	pub post: Box<QueryPlan>,
+	pub pre: Option<Box<QueryPlan>>,
+}
+
 #[derive(Debug, Clone)]
 pub enum ScalarNode {
 	Expression(AliasExpression),

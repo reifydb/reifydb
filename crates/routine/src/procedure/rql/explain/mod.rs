@@ -7,6 +7,7 @@ mod series_scan;
 use std::sync::LazyLock;
 
 use bumpalo::Bump;
+use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
@@ -76,6 +77,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 		let mut walker = PhysicalWalker::default();
 		for statement in statements {
 			let logical = compile_logical(&bump, ctx.catalog, ctx.tx, statement)?;
+			let logical = inject_from_policies(logical, &bump, ctx.catalog, ctx.tx)?;
 			if let Some(mut plan) = compile_physical(&bump, ctx.catalog, ctx.tx, logical)? {
 				optimize_physical(&mut plan);
 				check_system_columns(&mut plan)?;

@@ -14,6 +14,7 @@ use reifydb_core::{
 	internal_error,
 };
 use reifydb_evaluate::stack::Variable;
+use reifydb_policy::inject_from_policies;
 use reifydb_rql::{
 	compiler::{CompilationResult, Compiled, IncrementalCompilation},
 	instruction::Instruction,
@@ -95,7 +96,7 @@ impl MigrationUnits {
 			}
 			MigrationUnits::Incremental(state) => Ok(services
 				.compiler
-				.compile_next(&mut Transaction::Admin(&mut *txn), state)?
+				.compile_next(&mut Transaction::Admin(&mut *txn), state, &inject_from_policies)?
 				.map(|unit| unit.instructions)),
 		}
 	}
@@ -157,7 +158,11 @@ impl Vm {
 				break;
 			};
 			let source = migration.body(next)?;
-			let compiled = services.compiler.compile(&mut Transaction::Admin(&mut *txn), source)?;
+			let compiled = services.compiler.compile(
+				&mut Transaction::Admin(&mut *txn),
+				source,
+				inject_from_policies,
+			)?;
 			migration.next += 1;
 			migration.running = Some(match compiled {
 				CompilationResult::Ready(units) => MigrationUnits::Ready {

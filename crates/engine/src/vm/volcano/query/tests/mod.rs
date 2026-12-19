@@ -135,6 +135,7 @@ fn test_box_next_with_negative_zero_panics() {
 		memory: query_budget(&services),
 		statement: txn.context().statement,
 		io: None,
+		returning: None,
 	};
 	let mut node: Box<dyn QueryNode> = Box::new(NegativeZeroNode::new());
 	let _ = <Box<dyn QueryNode> as QueryNode>::next(&mut node, &mut Transaction::Admin(&mut txn), &mut ctx);

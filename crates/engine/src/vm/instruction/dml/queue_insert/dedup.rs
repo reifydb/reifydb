@@ -12,7 +12,6 @@ use reifydb_codec::{
 	},
 };
 use reifydb_core::{
-	expression::Expression,
 	interface::catalog::queue::{Queue, decode_queue_deduplication, encode_queue_deduplication},
 	internal_error,
 	key::{any::TaggedKey, queue::QueueDeduplicationKey, row::RowKey},
@@ -21,7 +20,7 @@ use reifydb_core::{
 	value::key::extend_stored_key,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::QUEUE_CREATED_COLUMN;
+use reifydb_rql::{nodes::QUEUE_CREATED_COLUMN, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -37,7 +36,7 @@ use reifydb_value::{
 };
 
 use crate::vm::{
-	instruction::dml::returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	instruction::dml::returning::{PreImage, image_rows, run_returning, same_shape_images},
 	services::Services,
 };
 
@@ -163,7 +162,7 @@ pub(crate) fn project_returning(
 	symbols: &mut SymbolTable,
 	queue: &Queue,
 	shape: &RowShape,
-	returning_exprs: &[Expression],
+	returning_plan: &QueryPlan,
 	returned: &[ReturnedRow],
 	caller: IdentityId,
 ) -> Result<Variable, ValueError> {
@@ -182,7 +181,7 @@ pub(crate) fn project_returning(
 			returned.iter().map(|row| Value::Bool(row.created)),
 		)?;
 	let statement = txn.context().statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+	run_returning(services, txn, symbols, returning_plan, images, caller, &statement)
 }
 
 pub(crate) fn declared_key_indices(queue: &Queue) -> Result<Option<Vec<usize>>, ValueError> {

@@ -9,7 +9,6 @@ use std::sync::Arc;
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -72,7 +71,7 @@ pub(crate) struct QueueInsertWrite {
 	fragments: InputFragments,
 	has_deduplication: bool,
 	has_not_before: bool,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -166,7 +165,7 @@ impl QueueInsertWrite {
 		txn.set(writes.records)?;
 		txn.insert_queue(&self.queue, &writes.rows)?;
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return insert_queue_result(&target_data, fresh, duplicates);
 		};
 		project_returning(
@@ -175,7 +174,7 @@ impl QueueInsertWrite {
 			symbols,
 			&self.queue,
 			&self.shape,
-			returning_exprs,
+			returning_plan,
 			&writes.returned,
 			self.caller,
 		)
@@ -323,6 +322,7 @@ fn build_insert_queue_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	})
 }
 

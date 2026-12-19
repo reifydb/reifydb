@@ -102,9 +102,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 
 	fn compile_body(&mut self, body: &str, name: &Fragment) -> Result<Arc<Vec<Compiled>>, ValueError> {
 		let compiler = &self.context.services.compiler;
-		let CompilationResult::Ready(compiled) =
-			compiler.compile_with_policy(self.rx, body, inject_from_policies)?
-		else {
+		let CompilationResult::Ready(compiled) = compiler.compile(self.rx, body, inject_from_policies)? else {
 			return Err(internal_error!("procedure {} needs incremental compilation", name.text()));
 		};
 		Ok(compiled)

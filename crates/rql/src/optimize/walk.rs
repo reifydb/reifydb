@@ -50,6 +50,12 @@ pub fn walk_expressions_mut(
 			walk_expressions_mut(&mut n.left, internal, projection);
 			walk_expressions_mut(&mut n.right, internal, projection);
 		}
+		PhysicalPlan::Returning(n) => {
+			walk_expressions_mut(&mut n.post, internal, projection);
+			if let Some(pre) = &mut n.pre {
+				walk_expressions_mut(pre, internal, projection);
+			}
+		}
 		PhysicalPlan::JoinLeft(n) => {
 			for e in &mut n.on {
 				internal(e);
@@ -239,6 +245,7 @@ pub fn walk_expressions_mut(
 		| PhysicalPlan::InlineData(_)
 		| PhysicalPlan::RemoteScan(_)
 		| PhysicalPlan::Variable(_)
+		| PhysicalPlan::ReturningScan(_)
 		| PhysicalPlan::Scalar(ScalarNode::Variable(_))
 		| PhysicalPlan::Environment(_)
 		| PhysicalPlan::Break

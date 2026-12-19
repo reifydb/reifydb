@@ -49,7 +49,7 @@ impl Executor {
 	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
 		let mut transaction = test_transaction(test);
-		let compiled = self.compiler.compile_with_policy(&mut transaction, cmd.rql, inject_from_policies);
+		let compiled = self.compiler.compile(&mut transaction, cmd.rql, inject_from_policies);
 		let params = Arc::new(cmd.params);
 		let cursor = match compiled {
 			Err(error) => return self.handle_test_compile_error(test, error, cmd.rql, &params),

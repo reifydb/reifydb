@@ -32,6 +32,10 @@ impl ColumnPipeline<'_> {
 		let mut values = Vec::with_capacity(self.columns.len());
 		let mut filled = Vec::new();
 		for (index, (column, slot)) in self.columns.iter().zip(slots).enumerate() {
+			if self.keeps_stored && slot.is_none() {
+				values.push(Value::none());
+				continue;
+			}
 			let input = input_value(row, *slot);
 			if self.fills(column) && input.as_ref().is_none_or(|value| matches!(value, Value::None { .. }))
 			{

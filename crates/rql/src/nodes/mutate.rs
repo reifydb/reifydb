@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	expression::Expression,
-	interface::resolved::{
-		buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
-		table::ResolvedTable,
-	},
+use reifydb_core::interface::resolved::{
+	buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
+	table::ResolvedTable,
 };
 
 use crate::query::QueryPlan;
@@ -15,21 +12,21 @@ use crate::query::QueryPlan;
 pub struct DeleteTableNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct InsertTableNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct InsertRingBufferNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
@@ -38,54 +35,54 @@ pub struct InsertQueueNode {
 	pub target: ResolvedQueue,
 	pub has_deduplication: bool,
 	pub has_not_before: bool,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct InsertDictionaryNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedDictionary,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct UpdateTableNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedTable,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct DeleteRingBufferNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct UpdateRingBufferNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedRingBuffer,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct UpdateSeriesNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct InsertSeriesNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }
 
 #[derive(Debug, Clone)]
 pub struct DeleteSeriesNode {
 	pub input: Box<QueryPlan>,
 	pub target: ResolvedSeries,
-	pub returning: Option<Vec<Expression>>,
+	pub returning: Option<Box<QueryPlan>>,
 }

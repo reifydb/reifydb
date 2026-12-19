@@ -15,7 +15,7 @@ fn owned_rows(kind: &str, create: &str) -> (TestEngine, IdentityId, IdentityId) 
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(create);
-	t.admin(&format!("CREATE {kind} POLICY own ON test::t {{ from: {{ filter {{ owner == $identity.id }} }}, \
+	t.admin(&format!("CREATE {kind} POLICY own ON test::t {{ from: {{ filter {{ true }} }}, \
 		 update: {{ filter {{ owner == $identity.id }} }}, delete: {{ filter {{ owner == $identity.id }} }} }}"));
 	let alice = user(&t, "alice");
 	let bob = user(&t, "bob");

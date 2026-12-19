@@ -56,6 +56,7 @@ use crate::{
 			InsertRingBufferNode, InsertSeriesNode, InsertTableNode, UpdateRingBufferNode,
 			UpdateSeriesNode, UpdateTableNode,
 		},
+		returning::{ReturningNode, ReturningScanNode},
 		security::{
 			AlterAuthenticationMethodNode, AlterIdentityNode, AlterPolicyNode,
 			CreateAuthenticationMethodNode, CreateAuthenticationNode, CreateIdentityAttributeNode,
@@ -82,6 +83,7 @@ pub mod partition_predicate;
 pub mod query;
 pub mod reserved;
 pub mod resolver;
+pub mod returning;
 pub mod row_predicate;
 pub mod scripting;
 pub(crate) mod security;
@@ -208,6 +210,8 @@ pub enum LogicalPlan<'bump> {
 	Apply(ApplyNode<'bump>),
 	InlineData(InlineDataNode),
 	SourceScan(ObjectScanNode),
+	ReturningScan(ReturningScanNode),
+	Returning(ReturningNode<'bump>),
 	RemoteScan(RemoteScanNode),
 	Window(WindowNode),
 	Generator(GeneratorNode<'bump>),
@@ -407,11 +411,19 @@ pub struct InlineDataNode {
 	pub rows: Vec<Vec<AliasExpression>>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanPolicy {
+	Pending,
+	Applied,
+	Privileged,
+}
+
 #[derive(Debug)]
 pub struct ObjectScanNode {
 	pub source: ResolvedObject,
 	pub columns: Option<Vec<ResolvedColumn>>,
 	pub index: Option<ResolvedIndex>,
+	pub policy: ScanPolicy,
 }
 
 #[derive(Debug)]

@@ -146,6 +146,7 @@ fn drain(node: &mut Box<dyn QueryNode>, counters: &Counters) -> u64 {
 		memory: query_budget(&services),
 		statement: rx.context().statement,
 		io: None,
+		returning: None,
 	};
 	let mut rows = 0;
 	loop {

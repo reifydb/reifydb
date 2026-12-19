@@ -71,6 +71,7 @@ impl<'s> Analyzer<'s> {
 			memory: query_budget(self.services),
 			statement: tx.context().statement,
 			io: None,
+			returning: None,
 		});
 		let mut node = compile_analyzed(plan, tx, context.clone(), recorder)?;
 		recorder.finish()?;
@@ -99,7 +100,7 @@ impl Analyzer<'_> {
 		params: Params,
 		counters: Counters,
 	) -> Result<ProcedureOutput, RoutineError> {
-		let compiled = self.services.compiler.compile_with_policy(tx, rql, inject_from_policies)?;
+		let compiled = self.services.compiler.compile(tx, rql, inject_from_policies)?;
 		let plan = plan_of(compiled)?;
 		tx.attach_counters(counters.clone());
 		let analyzed = self.run(tx, plan, params, &Recorder::new(counters));

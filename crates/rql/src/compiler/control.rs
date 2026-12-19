@@ -323,6 +323,9 @@ impl InstructionCompiler {
 			PhysicalPlan::Variable(node) => {
 				self.emit(Instruction::Query(QueryPlan::Variable(node)));
 			}
+			PhysicalPlan::ReturningScan(node) => {
+				self.emit(Instruction::Query(QueryPlan::ReturningScan(node)));
+			}
 			PhysicalPlan::Environment(node) => {
 				self.emit(Instruction::Query(QueryPlan::Environment(node)));
 			}
@@ -357,6 +360,9 @@ impl InstructionCompiler {
 			}
 			PhysicalPlan::JoinInner(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::JoinInner(node))?));
+			}
+			PhysicalPlan::Returning(node) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Returning(node))?));
 			}
 			PhysicalPlan::JoinLeft(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::JoinLeft(node))?));

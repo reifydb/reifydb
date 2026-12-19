@@ -105,6 +105,7 @@ fn collect(node: Box<dyn QueryNode>) -> Result<(RowLayout, Vec<Row>), ValueError
 		memory: query_budget(&services),
 		statement: txn.context().statement,
 		io: None,
+		returning: None,
 	};
 	let mut input = QueryInput::new(node, ctx);
 	assert!(input.fill(&mut Transaction::Admin(&mut txn))?.is_none(), "the input never pauses");

@@ -177,11 +177,8 @@ impl DispatchFrame {
 			},
 		)?;
 
-		let compiled = services.compiler.compile_with_policy(
-			tx,
-			procedure.body().unwrap_or_default(),
-			inject_from_policies,
-		)?;
+		let compiled =
+			services.compiler.compile(tx, procedure.body().unwrap_or_default(), inject_from_policies)?;
 
 		match compiled {
 			CompilationResult::Ready(compiled_list) => Ok(compiled_list),

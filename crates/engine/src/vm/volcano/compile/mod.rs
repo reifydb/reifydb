@@ -171,6 +171,8 @@ fn compile_plan<'a>(
 		RqlQueryPlan::Generator(node) => produce::compile_generator(node, context, rx, mode),
 		RqlQueryPlan::CallFunction(node) => produce::compile_call(node, context, rx, mode),
 		RqlQueryPlan::Variable(node) => produce::compile_variable(node, context),
+		RqlQueryPlan::ReturningScan(node) => produce::compile_returning_scan(node, context),
+		RqlQueryPlan::Returning(node) => produce::compile_returning(node, rx, context, mode),
 		RqlQueryPlan::Environment(_) => produce::compile_environment(),
 		RqlQueryPlan::RunTests(node) => produce::compile_run_tests(node, context, rx, mode),
 		RqlQueryPlan::SharedInput => unimplemented!("shared input only exists in flow compilation"),

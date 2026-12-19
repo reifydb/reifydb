@@ -5,10 +5,7 @@ pub mod compile_capacity;
 
 use compile_capacity::CompileCapacity;
 
-use crate::compiler::{
-	instruction::{compile_instructions, needs_incremental_compile},
-	materialize::materialize_query_plan_with,
-};
+use crate::compiler::{instruction::compile_instructions, materialize::materialize_query_plan_with};
 pub(crate) mod control;
 pub(crate) mod expression;
 pub(crate) mod instruction;
@@ -46,7 +43,7 @@ use crate::{
 	optimize::optimize_physical,
 	plan::{
 		logical::{LogicalPlan, compile::find_remote_target},
-		plan, plan_with_policy,
+		plan,
 		system_columns::{check_flow_system_columns, named_system_columns},
 	},
 	query::QueryPlan,
@@ -155,92 +152,7 @@ impl Compiler {
 		);
 	}
 
-	pub fn compile(&self, tx: &mut Transaction<'_>, query: &str) -> Result<CompilationResult, ValueError> {
-		let fingerprint = CompilationFingerprint::from(xxh3_128(query.as_bytes()));
-		if let Some(cached) = self.cached(&*tx, &fingerprint) {
-			return Ok(CompilationResult::Ready(cached));
-		}
-
-		let bump = Bump::new();
-		let statements = parse_str(&bump, query)?;
-		let has_ddl = statements.iter().any(|s| s.contains_ddl());
-		if needs_incremental_compile(&statements, has_ddl) {
-			return Ok(CompilationResult::Incremental(IncrementalCompilation {
-				query: query.to_string(),
-				total_statements: statements.len(),
-				current: 0,
-			}));
-		}
-
-		let plans = self.batch_compile_statements(&bump, tx, statements)?;
-		let arc_plans = Arc::new(plans);
-		if !has_ddl && query.len() <= CompileCapacity::CACHED_QUERY_BYTES_MAX {
-			self.remember(&*tx, fingerprint, &arc_plans);
-		}
-		Ok(CompilationResult::Ready(arc_plans))
-	}
-
-	#[inline]
-	fn batch_compile_statements<'b>(
-		&self,
-		bump: &'b Bump,
-		tx: &mut Transaction<'_>,
-		statements: Vec<AstStatement<'b>>,
-	) -> Result<Vec<Compiled>, ValueError> {
-		let mut plans = Vec::new();
-		for statement in statements {
-			let is_output = statement.is_output;
-			let fingerprint = fingerprint_statement(&statement);
-			let normalized_rql = normalize_statement(&statement);
-			if let Some(mut physical) = plan(bump, &self.0.catalog, tx, statement)? {
-				optimize_physical(&mut physical);
-				let named_system_columns = named_system_columns(&mut physical)?;
-				plans.push(Compiled {
-					instructions: compile_instructions(physical, &self.0.routines)?,
-					is_output,
-					fingerprint,
-					normalized_rql,
-					named_system_columns,
-				});
-			}
-		}
-		Ok(plans)
-	}
-
-	pub fn compile_next(
-		&self,
-		tx: &mut Transaction<'_>,
-		state: &mut IncrementalCompilation,
-	) -> Result<Option<Compiled>, ValueError> {
-		if state.current >= state.total_statements {
-			return Ok(None);
-		}
-
-		let bump = Bump::new();
-		let statements = parse_str(&bump, &state.query)?;
-		let idx = state.current;
-		state.current += 1;
-
-		let statement = statements.into_iter().nth(idx).unwrap();
-		let is_output = statement.is_output;
-		let fingerprint = fingerprint_statement(&statement);
-		let normalized_rql = normalize_statement(&statement);
-		if let Some(mut physical) = plan(&bump, &self.0.catalog, tx, statement)? {
-			optimize_physical(&mut physical);
-			let named_system_columns = named_system_columns(&mut physical)?;
-			Ok(Some(Compiled {
-				instructions: compile_instructions(physical, &self.0.routines)?,
-				is_output,
-				fingerprint,
-				normalized_rql,
-				named_system_columns,
-			}))
-		} else {
-			self.compile_next(tx, state)
-		}
-	}
-
-	pub fn compile_with_policy<F>(
+	pub fn compile<F>(
 		&self,
 		tx: &mut Transaction<'_>,
 		query: &str,
@@ -280,7 +192,7 @@ impl Compiler {
 			let is_output = statement.is_output;
 			let fingerprint = fingerprint_statement(&statement);
 			let normalized_rql = normalize_statement(&statement);
-			if let Some(mut physical) = plan_with_policy(&bump, &self.0.catalog, tx, statement, &policy)? {
+			if let Some(mut physical) = plan(&bump, &self.0.catalog, tx, statement, &policy)? {
 				optimize_physical(&mut physical);
 				let named_system_columns = named_system_columns(&mut physical)?;
 				plans.push(Compiled {
@@ -300,7 +212,7 @@ impl Compiler {
 		Ok(CompilationResult::Ready(plans))
 	}
 
-	pub fn compile_query_plan_with_policy<'b, F>(
+	pub fn compile_query_plan<'b, F>(
 		&self,
 		bump: &'b Bump,
 		tx: &mut Transaction<'_>,
@@ -315,7 +227,7 @@ impl Compiler {
 			&mut Transaction<'_>,
 		) -> Result<BumpVec<'a, LogicalPlan<'a>>, ValueError>,
 	{
-		let Some(mut physical) = plan_with_policy(bump, &self.0.catalog, tx, statement, &policy)? else {
+		let Some(mut physical) = plan(bump, &self.0.catalog, tx, statement, &policy)? else {
 			return Ok(None);
 		};
 		optimize_physical(&mut physical);
@@ -325,7 +237,7 @@ impl Compiler {
 		Ok(Some((plan, named_system_columns)))
 	}
 
-	pub fn compile_next_with_policy<F>(
+	pub fn compile_next<F>(
 		&self,
 		tx: &mut Transaction<'_>,
 		state: &mut IncrementalCompilation,
@@ -352,7 +264,7 @@ impl Compiler {
 		let is_output = statement.is_output;
 		let fingerprint = fingerprint_statement(&statement);
 		let normalized_rql = normalize_statement(&statement);
-		if let Some(mut physical) = plan_with_policy(&bump, &self.0.catalog, tx, statement, policy)? {
+		if let Some(mut physical) = plan(&bump, &self.0.catalog, tx, statement, policy)? {
 			optimize_physical(&mut physical);
 			let named_system_columns = named_system_columns(&mut physical)?;
 			Ok(Some(Compiled {
@@ -363,7 +275,7 @@ impl Compiler {
 				named_system_columns,
 			}))
 		} else {
-			self.compile_next_with_policy(tx, state, policy)
+			self.compile_next(tx, state, policy)
 		}
 	}
 

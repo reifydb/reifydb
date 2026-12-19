@@ -16,7 +16,6 @@ use reifydb_core::{
 		engine,
 		query::column_not_found,
 	},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -46,12 +45,13 @@ use reifydb_value::{
 use super::{
 	coerce::InputFragments,
 	columns::{
-		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, keep_stored_values, row_partitions,
+		sumtype_variant_tags,
 	},
 	context::RingBufferTarget,
 	event_time::reject_event_time_assignment,
 	input::{DmlInput, RowAddress, unknown_column},
-	returning::{Image, PreImage, evaluate_returning, image_rows, same_shape_images},
+	returning::{Image, PreImage, image_rows, run_returning, same_shape_images},
 };
 use crate::{
 	policy::PolicyEvaluator,
@@ -72,7 +72,7 @@ pub(crate) struct RingBufferUpdateWrite {
 	shape: RowShape,
 	context: QueryContext,
 	fragments: InputFragments,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -143,7 +143,7 @@ impl RingBufferUpdateWrite {
 		let updated = update.run(txn)?;
 		let updated_count = updated.row_numbers.len();
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return update_ringbuffer_result(&target_data, updated_count);
 		};
 		let (posts, pres) = updated.into_images(&self.shape);
@@ -151,7 +151,7 @@ impl RingBufferUpdateWrite {
 		let images = image_rows(&services.catalog, txn, &self.shape, &self.ringbuffer.columns, posts, pre)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 
@@ -185,12 +185,20 @@ impl UpdateInput<'_> {
 		if self.rows.is_empty() {
 			return Ok(untouched);
 		}
-		let compiled = self.enforce_input_policies(transaction)?;
+		let compiled = self.compile_policies(transaction)?;
 		self.refuse_unknown_columns()?;
 		let stored = self.read_stored_rows(transaction)?;
 		self.enforce_stored_policies(transaction, &compiled, &stored)?;
-		let cast = self.cast_rows(transaction)?;
+		let mut cast = self.cast_rows(transaction)?;
+		let slots = input_slots(self.layout, &self.target.ringbuffer.columns);
+		keep_stored_values(
+			&mut cast,
+			&slots,
+			&self.target.ringbuffer.columns,
+			stored.bytes.iter().map(|bytes| Some((bytes, self.shape))),
+		)?;
 		let rows = self.encode_rows(transaction, &cast, &stored)?;
+		self.enforce_new_policies(transaction, &compiled, &stored, &rows)?;
 		let partitions = stored.list_partitions();
 		let posts = transaction.update_ringbuffer(
 			self.target.ringbuffer,
@@ -207,25 +215,45 @@ impl UpdateInput<'_> {
 		Ok(updated)
 	}
 
-	fn enforce_input_policies(
+	fn compile_policies(
 		&self,
 		transaction: &mut Transaction<'_>,
 	) -> Result<Option<CompiledWritePolicies>, ValueError> {
 		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
-		let compiled = evaluator.compile_write_policies(
+		evaluator.compile_write_policies(
 			transaction,
 			self.target.namespace.name(),
 			&self.target.ringbuffer.name,
 			DataOp::Update,
 			PolicyTargetType::RingBuffer,
+		)
+	}
+
+	fn enforce_new_policies(
+		&self,
+		transaction: &mut Transaction<'_>,
+		compiled: &Option<CompiledWritePolicies>,
+		stored: &StoredRows,
+		rows: &[EncodedBytes],
+	) -> Result<(), ValueError> {
+		let Some(compiled) = compiled else {
+			return Ok(());
+		};
+		let news = same_shape_images(self.shape, stored.row_numbers.iter().copied().zip(rows.iter().cloned()));
+		let images = image_rows(
+			&self.services.catalog,
+			transaction,
+			self.shape,
+			&self.target.ringbuffer.columns,
+			news,
+			PreImage::Omitted,
 		)?;
-		if let Some(compiled) = &compiled {
-			let policies = evaluator.bind_rows(compiled, self.layout, transaction.identity(), false);
-			for row in self.rows {
-				policies.enforce(row)?;
-			}
+		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
+		let policies = evaluator.bind_rows(compiled, &images.layout, transaction.identity(), false);
+		for row in &images.rows {
+			policies.enforce(row)?;
 		}
-		Ok(compiled)
+		Ok(())
 	}
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
@@ -306,6 +334,7 @@ impl UpdateInput<'_> {
 			fragments: self.fragments,
 			context: self.context,
 			variant_tags: &variant_tags,
+			keeps_stored: true,
 		};
 		let slots = input_slots(self.layout, columns);
 		let mut cast = CastRows::default();
@@ -413,6 +442,7 @@ fn build_update_ringbuffer_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	}
 }
 

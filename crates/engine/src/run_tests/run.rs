@@ -14,6 +14,7 @@ use reifydb_core::{
 	testing::{CapturedEvent, CapturedInvocation},
 };
 use reifydb_evaluate::stack::Variable;
+use reifydb_policy::inject_from_policies;
 use reifydb_rql::{
 	compiler::CompilationResult,
 	nodes::{RunTestsNode, RunTestsScope},
@@ -203,7 +204,7 @@ fn run_single(
 	named_vars: Option<&HashMap<String, Value>>,
 ) -> (String, String) {
 	let txn = &mut Transaction::Test(Box::new(isolated.reborrow()));
-	match services.compiler.compile(txn, body) {
+	match services.compiler.compile(txn, body, inject_from_policies) {
 		Ok(compiled) => match compiled {
 			CompilationResult::Ready(compiled_list) => {
 				let saved_ip = vm.ip;
@@ -266,7 +267,7 @@ fn resolve_params(
 	source: &str,
 ) -> Result<Frame, ValueError> {
 	let query = format!("FROM {}", source);
-	let compiled = services.compiler.compile(txn, &query)?;
+	let compiled = services.compiler.compile(txn, &query, inject_from_policies)?;
 	match compiled {
 		CompilationResult::Ready(compiled_list) => {
 			let saved_ip = vm.ip;

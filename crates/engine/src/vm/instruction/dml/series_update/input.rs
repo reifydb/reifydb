@@ -36,6 +36,7 @@ use reifydb_transaction::{
 use reifydb_value::{
 	error::ValueError,
 	return_error,
+	util::cowvec::CowVec,
 	value::{partition::Partition, row_number::RowNumber},
 };
 use smallvec::smallvec;
@@ -49,7 +50,8 @@ use crate::{
 		instruction::dml::{
 			coerce::InputFragments,
 			columns::{
-				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, sumtype_variant_tags,
+				CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, keep_stored_values,
+				sumtype_variant_tags,
 			},
 			context::SeriesTarget,
 			input::{RowAddress, unknown_column},
@@ -117,7 +119,7 @@ impl UpdateInput<'_> {
 		let series = self.target.series;
 		let object = ObjectId::series(series.id);
 		let wants_diff = transaction.wants_flow_diff(object);
-		let compiled = self.enforce_input_policies(transaction)?;
+		let compiled = self.compile_policies(transaction)?;
 		self.refuse_unknown_columns()?;
 		self.refuse_missing_partition()?;
 		let mut rows = self.read_rows(transaction)?;
@@ -133,25 +135,50 @@ impl UpdateInput<'_> {
 		Ok(updated)
 	}
 
-	fn enforce_input_policies(
+	fn compile_policies(
 		&self,
 		transaction: &mut Transaction<'_>,
 	) -> Result<Option<CompiledWritePolicies>, ValueError> {
 		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
-		let compiled = evaluator.compile_write_policies(
+		evaluator.compile_write_policies(
 			transaction,
 			self.target.namespace.name(),
 			&self.target.series.name,
 			DataOp::Update,
 			PolicyTargetType::Series,
+		)
+	}
+
+	fn enforce_new_policies(
+		&self,
+		transaction: &mut Transaction<'_>,
+		compiled: &Option<CompiledWritePolicies>,
+		rows: &AddressedRows,
+		builders: &[EncodedSeriesRowBuilder],
+	) -> Result<(), ValueError> {
+		let Some(compiled) = compiled else {
+			return Ok(());
+		};
+		let news = same_shape_images(
+			self.shape,
+			rows.row_numbers.iter().copied().zip(builders
+				.iter()
+				.map(|builder| EncodedBytes(CowVec::new(builder.as_slice().to_vec())))),
+		);
+		let images = image_rows(
+			&self.services.catalog,
+			transaction,
+			self.shape,
+			&self.target.series.columns,
+			news,
+			PreImage::Omitted,
 		)?;
-		if let Some(compiled) = &compiled {
-			let policies = evaluator.bind_rows(compiled, self.layout, transaction.identity(), false);
-			for row in self.rows {
-				policies.enforce(row)?;
-			}
+		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
+		let policies = evaluator.bind_rows(compiled, &images.layout, transaction.identity(), false);
+		for row in &images.rows {
+			policies.enforce(row)?;
 		}
-		Ok(compiled)
+		Ok(())
 	}
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
@@ -192,6 +219,7 @@ impl UpdateInput<'_> {
 			fragments: self.fragments,
 			context: self.context,
 			variant_tags: &variant_tags,
+			keeps_stored: true,
 		};
 		let slots = input_slots(self.layout, &series.columns);
 		let mut rows = AddressedRows::default();
@@ -213,8 +241,16 @@ impl UpdateInput<'_> {
 		compiled: &Option<CompiledWritePolicies>,
 		rows: &mut AddressedRows,
 	) -> Result<StampedRows, ValueError> {
-		let builders = self.build_rows(rows)?;
 		rows.read_old(transaction)?;
+		let slots = input_slots(self.layout, &self.target.series.columns);
+		keep_stored_values(
+			&mut rows.cast,
+			&slots,
+			&self.target.series.columns,
+			rows.old.iter().map(|old| old.as_ref().map(|bytes| (bytes, self.shape))),
+		)?;
+		let builders = self.build_rows(rows)?;
+		self.enforce_new_policies(transaction, compiled, rows, &builders)?;
 		self.enforce_stored_policies(transaction, compiled, rows)?;
 		let old = take(&mut rows.old);
 		self.stamp_rows(&rows.keys, builders, old)

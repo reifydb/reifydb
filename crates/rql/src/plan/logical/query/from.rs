@@ -20,7 +20,7 @@ use crate::{
 	expression::ExpressionCompiler,
 	plan::logical::{
 		Compiler, EnvironmentNode, GeneratorNode, InlineDataNode, LogicalPlan, ObjectScanNode, RemoteScanNode,
-		VariableSourceNode, resolver, resolver::ResolvedSource,
+		ScanPolicy, VariableSourceNode, resolver, resolver::ResolvedSource,
 	},
 };
 
@@ -53,6 +53,7 @@ impl<'bump> Compiler<'bump> {
 							source: resolved,
 							columns: None,
 							index: None,
+							policy: ScanPolicy::Pending,
 						}))
 					}
 				}

@@ -368,7 +368,7 @@ fn compile_body(
 	procedure: &Procedure,
 ) -> Result<Arc<Vec<Compiled>>, ValueError> {
 	let source = procedure.body().unwrap_or_default();
-	match services.compiler.compile_with_policy(tx, source, inject_from_policies)? {
+	match services.compiler.compile(tx, source, inject_from_policies)? {
 		CompilationResult::Ready(compiled_list) => Ok(compiled_list),
 		CompilationResult::Incremental(_) => {
 			Err(internal_error!("Procedure body should not require incremental compilation"))

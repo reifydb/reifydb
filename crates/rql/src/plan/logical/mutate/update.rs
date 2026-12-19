@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::Expression;
 use reifydb_rql_frontend::{
 	ast::{
 		ast::{
@@ -50,6 +49,7 @@ impl<'bump> Compiler<'bump> {
 			returning,
 		} = ast;
 		let returning = compile_returning_clause(returning)?;
+		let returning = self.compile_returning_pipeline(returning, &target, tx)?;
 		let from_plan = self.compile_update_from(token, target.clone(), tx)?;
 		let filter_plan = compile_update_filter(filter)?;
 		let patch_plan = self.compile_update_patch(token, assignments)?;
@@ -130,7 +130,7 @@ impl<'bump> Compiler<'bump> {
 		&self,
 		target: UnresolvedObjectIdentifier<'bump>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let target_name = target.name.text();
@@ -186,7 +186,7 @@ impl<'bump> Compiler<'bump> {
 		name: BumpFragment<'bump>,
 		namespace: Vec<BumpFragment<'bump>>,
 		pipeline: LogicalPlan<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<BumpVec<'bump, LogicalPlan<'bump>>>,
 	) -> LogicalPlan<'bump> {
 		let mut target = MaybeQualifiedTableIdentifier::new(name);
 		if !namespace.is_empty() {

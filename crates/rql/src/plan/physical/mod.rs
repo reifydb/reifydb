@@ -132,6 +132,8 @@ pub enum PhysicalPlan<'bump> {
 	Append(AppendPhysicalNode<'bump>),
 
 	Variable(VariableNode),
+	ReturningScan(nodes::ReturningScanNode),
+	Returning(ReturningNode<'bump>),
 	Environment(EnvironmentNode),
 	Scalar(nodes::ScalarNode),
 
@@ -357,6 +359,12 @@ pub struct JoinInnerNode<'bump> {
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
+}
+
+#[derive(Debug)]
+pub struct ReturningNode<'bump> {
+	pub post: BumpBox<'bump, PhysicalPlan<'bump>>,
+	pub pre: Option<BumpBox<'bump, PhysicalPlan<'bump>>>,
 }
 
 #[derive(Debug)]

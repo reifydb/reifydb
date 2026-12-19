@@ -7,7 +7,7 @@ use std::{collections::HashMap, slice::Iter};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	bytes::RowBuilder,
+	bytes::{EncodedBytes, RowBuilder},
 	layout::RowLayout,
 	shape::RowShape,
 	view::{Row, RowSlot},
@@ -45,6 +45,7 @@ pub(crate) struct ColumnPipeline<'a> {
 	pub(crate) fragments: &'a InputFragments,
 	pub(crate) context: &'a QueryContext,
 	pub(crate) variant_tags: &'a HashMap<SumTypeId, Vec<u8>>,
+	pub(crate) keeps_stored: bool,
 }
 
 pub(crate) fn sumtype_variant_tags(
@@ -115,6 +116,35 @@ impl CastRows {
 		shape.set_values(builder, &self.rows[row])?;
 		Ok(())
 	}
+}
+
+pub(crate) fn keep_stored_values<'s>(
+	cast: &mut CastRows,
+	slots: &[Option<RowSlot>],
+	columns: &[Column],
+	stored: impl IntoIterator<Item = Option<(&'s EncodedBytes, &'s RowShape)>>,
+) -> Result<(), ValueError> {
+	let missing: Vec<usize> = slots.iter().enumerate().filter(|(_, slot)| slot.is_none()).map(|(i, _)| i).collect();
+	if missing.is_empty() {
+		return Ok(());
+	}
+	let mut stored = stored.into_iter();
+	for row in cast.rows.iter_mut() {
+		let Some((bytes, shape)) = stored.next().ok_or_else(|| {
+			internal_error!("an updated row has no stored row to keep hidden columns from")
+		})?
+		else {
+			continue;
+		};
+		for &index in &missing {
+			let name = &columns[index].name;
+			row[index] = match shape.fields().iter().position(|field| &field.name == name) {
+				Some(field) => shape.get_value(bytes, field),
+				None => Value::none(),
+			};
+		}
+	}
+	Ok(())
 }
 
 pub(crate) fn input_slots(layout: &RowLayout, columns: &[Column]) -> Vec<Option<RowSlot>> {

@@ -1,35 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{BTreeSet, HashMap},
-	sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{
-		bytes::EncodedBytes,
-		layout::RowLayout,
-		pod::EncodedPodRow,
-		shape::RowShape,
-		table::{EncodedTableRow, EncodedTableRowBuilder},
-		view::Row,
-	},
+use reifydb_codec::row::{
+	bytes::EncodedBytes,
+	layout::RowLayout,
+	shape::RowShape,
+	table::{EncodedTableRow, EncodedTableRowBuilder},
+	view::Row,
 };
 use reifydb_core::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, table_not_found},
 		engine,
-		index::primary_key_violation,
 		query::column_not_found,
 	},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
-			id::index::IndexId,
-			key::PrimaryKey,
 			namespace::Namespace,
 			object::ObjectId,
 			policy::{DataOp, PolicyTargetType},
@@ -37,7 +26,7 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	key::{any::TaggedKey, catalog::index::IndexEntryKey},
+	key::any::TaggedKey,
 	partition::PartitionError,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
@@ -49,18 +38,21 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
+	util::cowvec::CowVec,
 	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 
 use super::{
 	columns::{
-		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, keep_stored_values, row_partitions,
+		sumtype_variant_tags,
 	},
 	context::{TableTarget, WriteExecCtx},
 	event_time::reject_event_time_assignment,
 	input::{DmlInput, RowAddress, unknown_column},
+	key_rotation::KeyRotation,
 	primary_key::{self, PrimaryKeyEncoder},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, table_images},
+	returning::{PreImage, image_rows, run_returning, same_shape_images, table_images},
 };
 use crate::{
 	error::EngineError,
@@ -87,7 +79,7 @@ pub(crate) struct TableUpdateWrite {
 	shape: RowShape,
 	context: QueryContext,
 	fragments: InputFragments,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -164,7 +156,7 @@ impl TableUpdateWrite {
 			has_returning,
 		)?;
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return update_table_result(&target_data, updated_count);
 		};
 		let posts = same_shape_images(&self.shape, returned_rows);
@@ -173,7 +165,7 @@ impl TableUpdateWrite {
 		let images = image_rows(&services.catalog, txn, &self.shape, &self.table.columns, posts, pre)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 
@@ -218,6 +210,7 @@ fn build_update_table_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	}
 }
 
@@ -255,12 +248,6 @@ fn run_table_update(
 		DataOp::Update,
 		PolicyTargetType::Table,
 	)?;
-	if let Some(compiled) = &compiled {
-		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
-		for row in input {
-			policies.enforce(row)?;
-		}
-	}
 	if let Some(unknown) = unknown_column(layout, |name| target.table.columns.iter().any(|c| c.name == name)) {
 		return_error!(column_not_found(fragments.column(unknown)));
 	}
@@ -290,14 +277,16 @@ fn run_table_update(
 		.collect();
 	let old_rows: Vec<EncodedBytes> =
 		txn.get(&row_keys)?.into_iter().map(|row| row.expect("bytes must exist for update").bytes).collect();
+	let olds = table_images(
+		&exec.services.catalog,
+		txn,
+		target.table,
+		shape,
+		row_numbers.iter().copied().zip(old_rows.iter().cloned()),
+	)?;
+	let stored: Vec<(EncodedBytes, RowShape)> =
+		olds.iter().map(|image| (image.bytes.clone(), image.shape.clone())).collect();
 	if let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) {
-		let olds = table_images(
-			&exec.services.catalog,
-			txn,
-			target.table,
-			shape,
-			row_numbers.iter().copied().zip(old_rows.iter().cloned()),
-		)?;
 		let images =
 			image_rows(&exec.services.catalog, txn, shape, &target.table.columns, olds, PreImage::Omitted)?;
 		let policies = evaluator.bind_rows(compiled, &images.layout, txn.identity(), true);
@@ -314,6 +303,7 @@ fn run_table_update(
 		fragments,
 		context,
 		variant_tags: &variant_tags,
+		keeps_stored: true,
 	};
 	let slots = input_slots(layout, &target.table.columns);
 	let mut cast = CastRows::default();
@@ -321,6 +311,12 @@ fn run_table_update(
 		pipeline.cast_row(row, &slots, &mut cast)?;
 	}
 	intern_dictionary_columns(&exec.services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
+	keep_stored_values(
+		&mut cast,
+		&slots,
+		&target.table.columns,
+		stored.iter().map(|(bytes, shape)| Some((bytes, shape))),
+	)?;
 	let now = exec.services.runtime_context.clock.now();
 	let times = RowTime::new(&target.table.name, &target.table.time, shape);
 	let new_partitions = row_partitions(
@@ -386,6 +382,25 @@ fn run_table_update(
 		}
 	}
 
+	if let Some(compiled) = &compiled {
+		let news = table_images(
+			&exec.services.catalog,
+			txn,
+			target.table,
+			shape,
+			row_numbers
+				.iter()
+				.copied()
+				.zip(prepared_rows.iter().map(|row| EncodedBytes(CowVec::new(row.to_vec())))),
+		)?;
+		let images =
+			image_rows(&exec.services.catalog, txn, shape, &target.table.columns, news, PreImage::Omitted)?;
+		let policies = evaluator.bind_rows(compiled, &images.layout, txn.identity(), false);
+		for row in &images.rows {
+			policies.enforce(row)?;
+		}
+	}
+
 	rotation.write(txn)?;
 	let key_columns = encoder.as_ref().map(PrimaryKeyEncoder::key_columns).unwrap_or_default();
 	let stored = txn.update_table(
@@ -410,68 +425,6 @@ fn run_table_update(
 		returned_rows = stored;
 	}
 	Ok((updated_count, returned_rows, pre_rows))
-}
-
-#[derive(Default)]
-struct KeyRotation {
-	removed: BTreeSet<EncodedKey>,
-	added: BTreeSet<EncodedKey>,
-	removes: Vec<(TaggedKey, Option<EncodedBytes>)>,
-	sets: Vec<(TaggedKey, EncodedBytes)>,
-}
-
-impl KeyRotation {
-	#[allow(clippy::too_many_arguments)]
-	fn rotate(
-		&mut self,
-		txn: &mut Transaction<'_>,
-		target: &TableTarget<'_>,
-		shape: &RowShape,
-		pre_shape: &RowShape,
-		pk_def: &PrimaryKey,
-		encoder: &PrimaryKeyEncoder,
-		pre_row: &[u8],
-		new_row: &[u8],
-		row_number: RowNumber,
-	) -> Result<(), ValueError> {
-		let index = IndexId::primary(pk_def.id);
-		let pre_key: TaggedKey =
-			IndexEntryKey::new(target.table.id, index, encoder.encode(pre_shape, pre_row)).into();
-		let post_key: TaggedKey =
-			IndexEntryKey::new(target.table.id, index, encoder.encode(shape, new_row)).into();
-		let pre_encoded = pre_key.encode();
-		let post_encoded = post_key.encode();
-		if pre_encoded != post_encoded {
-			self.added.remove(&pre_encoded);
-			self.removed.insert(pre_encoded);
-			self.removes.push((pre_key, None));
-
-			let taken = if self.added.contains(&post_encoded) {
-				true
-			} else if self.removed.contains(&post_encoded) {
-				false
-			} else {
-				txn.contains(&[post_key.clone()])?[0]
-			};
-			if taken {
-				let key_columns = pk_def.columns.iter().map(|c| c.name.clone()).collect();
-				return_error!(primary_key_violation(
-					target.fragment.clone(),
-					target.table.name.clone(),
-					key_columns
-				));
-			}
-		}
-		self.removed.remove(&post_encoded);
-		self.added.insert(post_encoded);
-		self.sets.push((post_key, EncodedPodRow::new(&u64::from(row_number).to_be_bytes()).into_bytes()));
-		Ok(())
-	}
-
-	fn write(self, txn: &mut Transaction<'_>) -> Result<(), ValueError> {
-		txn.remove(self.removes)?;
-		txn.set(self.sets)
-	}
 }
 
 #[inline]

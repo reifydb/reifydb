@@ -24,6 +24,7 @@ use crate::{
 		AggregateNode, AppendNode, ApplyNode, AssertNode, ChangesNode, DistinctNode, EnvironmentNode,
 		ExtendNode, FilterNode, GateNode, GeneratorNode, InlineDataNode, LogicalPlan, MapNode, ObjectScanNode,
 		OrderNode, PatchNode, RemoteScanNode, TakeNode, VariableSourceNode, query::window::WindowNode,
+		returning::ReturningScanNode,
 	},
 };
 
@@ -33,6 +34,13 @@ type Input<'bump> = BumpBox<'bump, QueryTree<'bump>>;
 pub enum QueryTree<'bump> {
 	SourceScan {
 		node: ObjectScanNode,
+	},
+	ReturningScan {
+		node: ReturningScanNode,
+	},
+	Returning {
+		post: Input<'bump>,
+		pre: Option<Input<'bump>>,
 	},
 	RemoteScan {
 		node: RemoteScanNode,
@@ -141,32 +149,32 @@ pub enum QueryTree<'bump> {
 	},
 	DeleteTable {
 		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	DeleteRingBuffer {
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	DeleteSeries {
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	Update {
 		target: MaybeQualifiedTableIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	UpdateRingBuffer {
 		target: MaybeQualifiedRingBufferIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	UpdateSeries {
 		target: MaybeQualifiedSeriesIdentifier<'bump>,
-		returning: Option<Vec<Expression>>,
+		returning: Option<Input<'bump>>,
 		input: Input<'bump>,
 	},
 	Statement(LogicalPlan<'bump>),
@@ -204,6 +212,13 @@ fn build<'bump>(
 	Ok(match plan {
 		LogicalPlan::SourceScan(node) => QueryTree::SourceScan {
 			node,
+		},
+		LogicalPlan::ReturningScan(node) => QueryTree::ReturningScan {
+			node,
+		},
+		LogicalPlan::Returning(node) => QueryTree::Returning {
+			post: subtree(bump, node.post, "returning")?,
+			pre: node.pre.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::RemoteScan(node) => QueryTree::RemoteScan {
 			node,
@@ -322,32 +337,32 @@ fn build<'bump>(
 		LogicalPlan::DeleteTable(node) => QueryTree::DeleteTable {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::DeleteRingBuffer(node) => QueryTree::DeleteRingBuffer {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::DeleteSeries(node) => QueryTree::DeleteSeries {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "delete")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::Update(node) => QueryTree::Update {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::UpdateRingBuffer(node) => QueryTree::UpdateRingBuffer {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		LogicalPlan::UpdateSeries(node) => QueryTree::UpdateSeries {
 			input: subtree(bump, once(BumpBox::into_inner(node.input)), "update")?,
 			target: node.target,
-			returning: node.returning,
+			returning: node.returning.map(|plans| subtree(bump, plans, "returning")).transpose()?,
 		},
 		plan => QueryTree::Statement(plan),
 	})

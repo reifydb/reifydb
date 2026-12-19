@@ -15,7 +15,6 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -47,7 +46,7 @@ use tracing::instrument;
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	returning::{PreImage, image_rows, run_returning, same_shape_images},
 	series_delete::metadata::{delete_series_result, write_deleted_metadata},
 	series_update::keys::series_tag_slot,
 };
@@ -69,7 +68,7 @@ pub(crate) struct SeriesDeleteWrite {
 	namespace: Namespace,
 	series: Series,
 	wants_diff: bool,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -143,7 +142,7 @@ impl SeriesDeleteWrite {
 		let count = deleted.count();
 		write_deleted_metadata(services, txn, series, deleted.by_partition)?;
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return delete_series_result(&target_data, count);
 		};
 		let shape = services.catalog.get_or_create_series_shape(txn, series)?;
@@ -151,7 +150,7 @@ impl SeriesDeleteWrite {
 		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)
 	}
 }
 
@@ -209,6 +208,7 @@ fn build_series_delete_query_context(
 		memory: query_budget(exec.services),
 		statement,
 		io,
+		returning: None,
 	}
 }
 

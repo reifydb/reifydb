@@ -399,3 +399,204 @@ fn test_table_insert_returning_decodes_dictionary_column() {
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
 }
+
+fn pre_prefixed(kind: &str, columns: &str, seed: &str) -> TestEngine {
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	let create = match kind {
+		"table" => format!("CREATE TABLE test::t {{ {columns} }}"),
+		"ringbuffer" => format!("CREATE RINGBUFFER test::t {{ {columns} }} WITH {{ capacity: 10 }}"),
+		"series" => format!("CREATE SERIES test::t {{ {columns} }} WITH {{ key: k }}"),
+		other => panic!("no fixture for {other}"),
+	};
+	t.admin(&create);
+	t.command(&format!("INSERT test::t [{seed}]"));
+	t
+}
+
+fn returned(t: &TestEngine, rql: &str, columns: &[&str]) -> Vec<Option<String>> {
+	let frames = t.command(rql);
+	let row = frames[0].rows().next().unwrap_or_else(|| panic!("`{rql}` returned no row"));
+	columns.iter().map(|column| row.get::<String>(column).unwrap()).collect()
+}
+
+fn one_pre_column(kind: &str) -> TestEngine {
+	pre_prefixed(kind, "k: int64, status: utf8, pre_status: utf8", "{ k: 1, status: 'old', pre_status: 'a' }")
+}
+
+fn two_pre_columns(kind: &str) -> TestEngine {
+	pre_prefixed(
+		kind,
+		"k: int64, status: utf8, pre_status: utf8, pre_pre_status: utf8",
+		"{ k: 1, status: 'old', pre_status: 'a', pre_pre_status: 'aa' }",
+	)
+}
+
+fn some(values: &[&str]) -> Vec<Option<String>> {
+	values.iter().map(|value| Some(value.to_string())).collect()
+}
+
+fn check_update_pre_column(kind: &str) {
+	// a real pre_status column must win over the old status, and its own old value must move one level down.
+	let t = one_pre_column(kind);
+	let rql = "UPDATE test::t { status: 'new', pre_status: 'b' } FILTER { k == 1 } RETURNING { pre_status, pre_pre_status }";
+	assert_eq!(returned(&t, rql, &["pre_status", "pre_pre_status"]), some(&["b", "a"]), "{kind}");
+}
+
+fn check_update_pre_pre_column(kind: &str) {
+	// the shadowing rule must hold at every nesting level, not just the first.
+	let t = two_pre_columns(kind);
+	let rql = "UPDATE test::t { status: 'new', pre_status: 'b', pre_pre_status: 'bb' } FILTER { k == 1 } \
+		RETURNING { pre_status, pre_pre_status, pre_pre_pre_status }";
+	assert_eq!(
+		returned(&t, rql, &["pre_status", "pre_pre_status", "pre_pre_pre_status"]),
+		some(&["b", "bb", "aa"]),
+		"{kind}"
+	);
+}
+
+fn check_delete_pre_column(kind: &str) {
+	// a delete's old image is the stored row, so a real pre_status and its old value must agree.
+	let t = one_pre_column(kind);
+	let rql = "DELETE test::t FILTER { k == 1 } RETURNING { pre_status, pre_pre_status }";
+	assert_eq!(returned(&t, rql, &["pre_status", "pre_pre_status"]), some(&["a", "a"]), "{kind}");
+}
+
+fn check_delete_pre_pre_column(kind: &str) {
+	// nesting must survive a delete as well, otherwise pre_pre_pre_status points at the wrong column.
+	let t = two_pre_columns(kind);
+	let rql = "DELETE test::t FILTER { k == 1 } RETURNING { pre_pre_status, pre_pre_pre_status }";
+	assert_eq!(returned(&t, rql, &["pre_pre_status", "pre_pre_pre_status"]), some(&["aa", "aa"]), "{kind}");
+}
+
+fn check_insert_pre_column(kind: &str) {
+	// an insert has no old row, so the old value is none while the real pre_status keeps what was written.
+	let t = one_pre_column(kind);
+	let rql = "INSERT test::t [{ k: 2, status: 's', pre_status: 'p' }] RETURNING { pre_status, pre_pre_status }";
+	assert_eq!(returned(&t, rql, &["pre_status", "pre_pre_status"]), vec![Some("p".to_string()), None], "{kind}");
+}
+
+fn check_insert_pre_pre_column(kind: &str) {
+	// the real pre_pre_status must win on insert too, and only the next level down is the empty old value.
+	let t = two_pre_columns(kind);
+	let rql = "INSERT test::t [{ k: 2, status: 's', pre_status: 'p', pre_pre_status: 'pp' }] \
+		RETURNING { pre_pre_status, pre_pre_pre_status }";
+	assert_eq!(
+		returned(&t, rql, &["pre_pre_status", "pre_pre_pre_status"]),
+		vec![Some("pp".to_string()), None],
+		"{kind}"
+	);
+}
+
+fn check_no_invented_pre_name(kind: &str) {
+	// a clash must drop the shadowed old value, never rename it into a column nobody declared.
+	let t = one_pre_column(kind);
+	let rql = "UPDATE test::t { status: 'new' } FILTER { k == 1 } RETURNING { pre_status_2 }";
+	let err = t.command_err(rql);
+	assert!(err.contains("pre_status_2"), "{kind}: the error must name the unknown column: {err}");
+}
+
+#[test]
+fn test_table_update_pre_column() {
+	check_update_pre_column("table");
+}
+
+#[test]
+fn test_table_update_pre_pre_column() {
+	check_update_pre_pre_column("table");
+}
+
+#[test]
+fn test_table_delete_pre_column() {
+	check_delete_pre_column("table");
+}
+
+#[test]
+fn test_table_delete_pre_pre_column() {
+	check_delete_pre_pre_column("table");
+}
+
+#[test]
+fn test_table_insert_pre_column() {
+	check_insert_pre_column("table");
+}
+
+#[test]
+fn test_table_insert_pre_pre_column() {
+	check_insert_pre_pre_column("table");
+}
+
+#[test]
+fn test_table_no_invented_pre_name() {
+	check_no_invented_pre_name("table");
+}
+
+#[test]
+fn test_ringbuffer_update_pre_column() {
+	check_update_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_update_pre_pre_column() {
+	check_update_pre_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_delete_pre_column() {
+	check_delete_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_delete_pre_pre_column() {
+	check_delete_pre_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_insert_pre_column() {
+	check_insert_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_insert_pre_pre_column() {
+	check_insert_pre_pre_column("ringbuffer");
+}
+
+#[test]
+fn test_ringbuffer_no_invented_pre_name() {
+	check_no_invented_pre_name("ringbuffer");
+}
+
+#[test]
+fn test_series_update_pre_column() {
+	check_update_pre_column("series");
+}
+
+#[test]
+fn test_series_update_pre_pre_column() {
+	check_update_pre_pre_column("series");
+}
+
+#[test]
+fn test_series_delete_pre_column() {
+	check_delete_pre_column("series");
+}
+
+#[test]
+fn test_series_delete_pre_pre_column() {
+	check_delete_pre_pre_column("series");
+}
+
+#[test]
+fn test_series_insert_pre_column() {
+	check_insert_pre_column("series");
+}
+
+#[test]
+fn test_series_insert_pre_pre_column() {
+	check_insert_pre_pre_column("series");
+}
+
+#[test]
+fn test_series_no_invented_pre_name() {
+	check_no_invented_pre_name("series");
+}

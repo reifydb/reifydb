@@ -12,7 +12,6 @@ use reifydb_core::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
 		engine,
 	},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -26,7 +25,7 @@ use reifydb_core::{
 	ring::Ring,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::DeleteRingBufferNode;
+use reifydb_rql::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -41,7 +40,7 @@ use reifydb_value::{
 use super::{
 	context::{RingBufferTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	returning::{PreImage, image_rows, run_returning, same_shape_images},
 };
 use crate::{
 	policy::PolicyEvaluator,
@@ -60,7 +59,7 @@ pub(crate) struct RingBufferDeleteWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,
 	shape: RowShape,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -93,6 +92,7 @@ pub(crate) fn prepare_delete_ringbuffer(
 		memory: query_budget(services),
 		statement: txn.context().statement,
 		io,
+		returning: None,
 	};
 	let input_node = compile(*input, txn, Arc::new(context.clone()))?;
 	let input = DmlInput::new(input_node, context);
@@ -129,7 +129,7 @@ impl RingBufferDeleteWrite {
 		let (deleted_count, returned_rows) =
 			delete_ringbuffer_rows(services, txn, &target_data, rows_filter, has_returning)?;
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return delete_ringbuffer_result(&target_data, deleted_count);
 		};
 		let posts = same_shape_images(&self.shape, returned_rows);
@@ -143,7 +143,7 @@ impl RingBufferDeleteWrite {
 		)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 

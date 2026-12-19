@@ -277,6 +277,8 @@ pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 		LogicalPlan::Scalar(ScalarNode::Variable(VariableSourceNode {
 			name,
 		})) => ("VariableSource", name.text().to_string()),
+		LogicalPlan::ReturningScan(node) => ("ReturningScan", format!("{:?}", node.half)),
+		LogicalPlan::Returning(node) => ("Returning", format!("pre={}", node.pre.is_some())),
 		LogicalPlan::Environment(_) => ("Environment", String::new()),
 		LogicalPlan::Changes(node) => ("Changes", format!("{:?}", node.with)),
 		LogicalPlan::Distinct(DistinctNode {

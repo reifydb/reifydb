@@ -5,6 +5,8 @@ pub(crate) mod flow;
 pub(crate) mod group_plan;
 pub(crate) mod requirements;
 
+use std::iter::once;
+
 use reifydb_catalog::{catalog::view::ViewColumnToCreate, store::view::create::ViewStorage};
 use reifydb_core::{
 	expression::Expression,
@@ -142,6 +144,9 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		QueryPlan::JoinNatural(node) => (Vec::new(), vec![&mut node.left, &mut node.right]),
 		QueryPlan::Lookup(node) => (node.on.iter_mut().collect(), vec![&mut node.left, &mut node.right]),
 		QueryPlan::Append(node) => (Vec::new(), vec![&mut node.left, &mut node.right]),
+		QueryPlan::Returning(node) => {
+			(Vec::new(), once(&mut *node.post).chain(node.pre.as_deref_mut()).collect())
+		}
 		QueryPlan::Distinct(node) => (Vec::new(), vec![&mut node.input]),
 		QueryPlan::Sort(node) => (Vec::new(), vec![&mut node.input]),
 		QueryPlan::Take(node) => (Vec::new(), vec![&mut node.input]),
@@ -163,6 +168,7 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		| QueryPlan::RowListLookup(_)
 		| QueryPlan::RowRangeScan(_)
 		| QueryPlan::Variable(_)
+		| QueryPlan::ReturningScan(_)
 		| QueryPlan::Environment(_)
 		| QueryPlan::RunTests(_)
 		| QueryPlan::SharedInput

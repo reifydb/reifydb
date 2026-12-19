@@ -10,6 +10,7 @@ pub mod dictionary_insert;
 pub mod dispatch;
 pub(crate) mod event_time;
 pub(crate) mod input;
+pub(crate) mod key_rotation;
 pub mod primary_key;
 pub mod queue_insert;
 pub(crate) mod returning;

@@ -216,6 +216,13 @@ impl<'bump> Rules<'bump> {
 				input: self.opt(input),
 				right: self.opt(right),
 			},
+			QueryTree::Returning {
+				post,
+				pre,
+			} => QueryTree::Returning {
+				post: self.opt(post),
+				pre: self.opt_some(pre),
+			},
 			QueryTree::JoinLeft {
 				on,
 				alias,
@@ -278,7 +285,7 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::DeleteTable {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			QueryTree::DeleteRingBuffer {
@@ -287,7 +294,7 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::DeleteRingBuffer {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			QueryTree::DeleteSeries {
@@ -296,7 +303,7 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::DeleteSeries {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			QueryTree::Update {
@@ -305,7 +312,7 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::Update {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			QueryTree::UpdateRingBuffer {
@@ -314,7 +321,7 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::UpdateRingBuffer {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			QueryTree::UpdateSeries {
@@ -323,10 +330,13 @@ impl<'bump> Rules<'bump> {
 				input,
 			} => QueryTree::UpdateSeries {
 				target,
-				returning,
+				returning: self.opt_some(returning),
 				input: self.opt(input),
 			},
 			leaf @ (QueryTree::SourceScan {
+				..
+			}
+			| QueryTree::ReturningScan {
 				..
 			}
 			| QueryTree::RemoteScan {

@@ -209,8 +209,7 @@ impl UnitCursor {
 			Source::Incremental(state) => {
 				let start = services.runtime_context.clock.instant();
 				let policy = constrain_policy(inject_from_policies);
-				let Some(compiled) = services.compiler.compile_next_with_policy(tx, state, &policy)?
-				else {
+				let Some(compiled) = services.compiler.compile_next(tx, state, &policy)? else {
 					return Ok(None);
 				};
 				(Unit::Owned(compiled), Duration::from_std(start.elapsed()))

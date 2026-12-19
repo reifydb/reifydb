@@ -19,7 +19,6 @@ use reifydb_core::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
 		query::column_not_found,
 	},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -33,7 +32,7 @@ use reifydb_core::{
 	ring::Ring,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::InsertRingBufferNode;
+use reifydb_rql::{nodes::mutate::InsertRingBufferNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -52,7 +51,7 @@ use super::{
 	},
 	context::RingBufferTarget,
 	input::{DmlInput, unknown_column},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+	returning::{PreImage, image_rows, run_returning, same_shape_images},
 };
 use crate::{
 	partition::resolve_partitions,
@@ -75,7 +74,7 @@ pub(crate) struct RingBufferInsertWrite {
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
 	ring: Ring,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -268,6 +267,7 @@ impl InsertInput<'_> {
 			fragments: self.fragments,
 			context: self.context,
 			variant_tags: &variant_tags,
+			keeps_stored: false,
 		};
 		let slots = input_slots(self.layout, columns);
 		let mut cast = CastRows::default();
@@ -386,7 +386,7 @@ fn finalize_ringbuffer_insert(
 	target_data: &RingBufferTarget<'_>,
 	shape: &RowShape,
 	symbols: &SymbolTable,
-	returning: &Option<Vec<Expression>>,
+	returning: &Option<Box<QueryPlan>>,
 	ring: &Ring,
 	returned_rows: Vec<(RowNumber, EncodedBytes)>,
 	inserted_count: u64,
@@ -406,14 +406,14 @@ fn finalize_ringbuffer_insert(
 		);
 	}
 
-	let Some(returning_exprs) = returning else {
+	let Some(returning_plan) = returning else {
 		return insert_ringbuffer_result(target_data, inserted_count);
 	};
 	let posts = same_shape_images(shape, returned_rows);
 	let images = image_rows(&services.catalog, txn, shape, &ringbuffer.columns, posts, PreImage::Absent)?;
 	let transaction_context = txn.context();
 	let statement = transaction_context.statement;
-	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
+	run_returning(services, txn, symbols, returning_plan, images, caller, &statement)
 }
 
 #[inline]
@@ -459,6 +459,7 @@ fn build_insert_ringbuffer_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	})
 }
 

@@ -30,7 +30,7 @@ use crate::{
 	expression::join::JoinConditionCompiler,
 	plan::logical::{
 		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
-		RemoteScanNode, resolver, resolver::ResolvedSource,
+		RemoteScanNode, ScanPolicy, resolver, resolver::ResolvedSource,
 	},
 };
 
@@ -258,6 +258,7 @@ fn resolve_join_plan<'bump>(
 			source: p,
 			columns: None,
 			index: None,
+			policy: ScanPolicy::Pending,
 		})),
 		ResolvedSource::Remote {
 			address,

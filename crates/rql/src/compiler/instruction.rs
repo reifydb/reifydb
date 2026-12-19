@@ -8,10 +8,7 @@ use reifydb_core::{
 	interface::catalog::series::{SeriesKey, TimestampPrecision},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_frontend::ast::ast::{
-	AstStatement,
-	create_view::{AstTimestampPrecision, AstViewStorageKind},
-};
+use reifydb_rql_frontend::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
@@ -81,11 +78,6 @@ pub(crate) fn compile_instructions(
 	compiler.compile_plan(plan)?;
 	compiler.emit(Instruction::Halt);
 	Ok(compiler.instructions.into())
-}
-
-#[inline]
-pub(crate) fn needs_incremental_compile(statements: &[AstStatement<'_>], has_ddl: bool) -> bool {
-	statements.len() > 1 && has_ddl
 }
 
 pub(crate) fn scan_free_variables(body: &[Instruction], params: &[nodes::FunctionParameter]) -> Vec<Fragment> {

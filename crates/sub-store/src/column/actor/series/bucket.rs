@@ -183,6 +183,7 @@ impl SeriesMaterializationActor {
 			memory,
 			statement: admin.context().statement,
 			io: None,
+			returning: None,
 		});
 
 		let scan_partition = if series.partition_by.is_empty() {

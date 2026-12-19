@@ -5,7 +5,11 @@ use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	compiler::{InstructionCompiler, instruction::hidden_queue_column, materialize::materialize_query_plan},
+	compiler::{
+		InstructionCompiler,
+		instruction::hidden_queue_column,
+		materialize::{materialize_query_plan, materialize_returning},
+	},
 	instruction::Instruction,
 	nodes,
 	plan::physical,
@@ -20,7 +24,7 @@ impl InstructionCompiler {
 		self.emit(Instruction::Delete(nodes::mutate::DeleteTableNode {
 			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
-			returning: node.returning,
+			returning: materialize_returning(node.returning)?,
 		}));
 		self.emit_output();
 		Ok(())
@@ -33,7 +37,7 @@ impl InstructionCompiler {
 		self.emit(Instruction::DeleteRingBuffer(nodes::mutate::DeleteRingBufferNode {
 			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
-			returning: node.returning,
+			returning: materialize_returning(node.returning)?,
 		}));
 		self.emit_output();
 		Ok(())
@@ -66,7 +70,7 @@ impl InstructionCompiler {
 			target: node.target,
 			has_deduplication,
 			has_not_before,
-			returning: node.returning,
+			returning: materialize_returning(node.returning)?,
 		}));
 		self.emit_output();
 		Ok(())
@@ -79,7 +83,98 @@ impl InstructionCompiler {
 		self.emit(Instruction::DeleteSeries(nodes::mutate::DeleteSeriesNode {
 			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
 			target: node.target,
-			returning: node.returning,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_insert_table(
+		&mut self,
+		node: physical::mutate::node::InsertTableNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::InsertTable(nodes::mutate::InsertTableNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_insert_ring_buffer(
+		&mut self,
+		node: physical::mutate::node::InsertRingBufferNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::InsertRingBuffer(nodes::mutate::InsertRingBufferNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_insert_dictionary(
+		&mut self,
+		node: physical::mutate::node::InsertDictionaryNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::InsertDictionary(nodes::mutate::InsertDictionaryNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_insert_series(
+		&mut self,
+		node: physical::mutate::node::InsertSeriesNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::InsertSeries(nodes::mutate::InsertSeriesNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_update_table(
+		&mut self,
+		node: physical::mutate::node::UpdateTableNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::Update(nodes::mutate::UpdateTableNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_update_ring_buffer(
+		&mut self,
+		node: physical::mutate::node::UpdateRingBufferNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::UpdateRingBuffer(nodes::mutate::UpdateRingBufferNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
+		}));
+		self.emit_output();
+		Ok(())
+	}
+
+	pub(crate) fn compile_update_series(
+		&mut self,
+		node: physical::mutate::node::UpdateSeriesNode<'_>,
+	) -> Result<(), ValueError> {
+		self.emit(Instruction::UpdateSeries(nodes::mutate::UpdateSeriesNode {
+			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
+			target: node.target,
+			returning: materialize_returning(node.returning)?,
 		}));
 		self.emit_output();
 		Ok(())

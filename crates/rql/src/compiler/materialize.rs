@@ -81,6 +81,14 @@ pub(crate) fn materialize_query_plan_with(
 		PhysicalPlan::RemoteScan(node) => QueryPlan::RemoteScan(node),
 		PhysicalPlan::Generator(node) => QueryPlan::Generator(node),
 		PhysicalPlan::Variable(node) => QueryPlan::Variable(node),
+		PhysicalPlan::ReturningScan(node) => QueryPlan::ReturningScan(node),
+		PhysicalPlan::Returning(node) => QueryPlan::Returning(nodes::ReturningNode {
+			post: Box::new(materialize_query_plan(BumpBox::into_inner(node.post))?),
+			pre: node
+				.pre
+				.map(|pre| materialize_query_plan(BumpBox::into_inner(pre)).map(Box::new))
+				.transpose()?,
+		}),
 		PhysicalPlan::Environment(node) => QueryPlan::Environment(node),
 		PhysicalPlan::Scalar(node) => node.into_query_plan(),
 
@@ -293,4 +301,13 @@ fn physical_plan_kind_name(plan: &PhysicalPlan<'_>) -> &'static str {
 		PhysicalPlan::DropAuthenticationMethod(_) => "DROP AUTHENTICATION METHOD",
 		_ => "non-query statement",
 	}
+}
+
+pub(crate) fn materialize_returning(
+	returning: Option<BumpBox<'_, PhysicalPlan<'_>>>,
+) -> Result<Option<Box<QueryPlan>>, ValueError> {
+	let Some(plan) = returning else {
+		return Ok(None);
+	};
+	Ok(Some(Box::new(materialize_query_plan(BumpBox::into_inner(plan))?)))
 }

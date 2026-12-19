@@ -49,6 +49,7 @@ pub mod map;
 pub(crate) mod partition_parameter;
 pub mod patch;
 pub mod query;
+pub mod returning;
 pub mod row_lookup;
 pub(crate) mod rows;
 pub mod run_tests;

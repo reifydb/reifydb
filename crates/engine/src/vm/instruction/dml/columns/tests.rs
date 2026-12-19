@@ -435,6 +435,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 		memory: query_budget(&services),
 		statement: txn.context().statement,
 		io: None,
+		returning: None,
 	};
 	Fixture {
 		services,
@@ -517,6 +518,7 @@ fn pipeline_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 		fragments: &fragments,
 		context: &fixture.context,
 		variant_tags: &HashMap::new(),
+		keeps_stored: false,
 	};
 	let mut txn = Transaction::Admin(&mut fixture.txn);
 	let (layout, input_rows) = input;

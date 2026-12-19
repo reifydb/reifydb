@@ -5,17 +5,19 @@ use std::sync::Arc;
 
 use reifydb_rql::nodes::{
 	CallFunctionNode as RqlCallFunctionNode, GeneratorNode as RqlGeneratorNode,
-	InlineDataNode as RqlInlineDataNode, RunTestsNode as RqlRunTestsNode, VariableNode as RqlVariableNode,
+	InlineDataNode as RqlInlineDataNode, ReturningNode as RqlReturningNode,
+	ReturningScanNode as RqlReturningScanNode, RunTestsNode as RqlRunTestsNode, VariableNode as RqlVariableNode,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use super::Mode;
+use super::{Mode, compile_in};
 use crate::vm::volcano::{
 	environment::EnvironmentNode,
 	generator::GeneratorNode,
 	inline::InlineDataNode,
 	query::{QueryContext, QueryNode},
+	returning::{ReturningNode, ReturningScanNode},
 	run_tests::RunTestsQueryNode,
 	variable::VariableNode,
 };
@@ -57,6 +59,27 @@ pub(crate) fn compile_variable(
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
 	Ok(Box::new(VariableNode::new(node.variable_expr, &context)?))
+}
+
+pub(crate) fn compile_returning_scan(
+	node: RqlReturningScanNode,
+	context: Arc<QueryContext>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	Ok(Box::new(ReturningScanNode::new(node.half, &context)?))
+}
+
+pub(crate) fn compile_returning(
+	node: RqlReturningNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	let post = compile_in(*node.post, rx, context.clone(), mode)?;
+	let Some(pre) = node.pre else {
+		return Ok(post);
+	};
+	let pre = compile_in(*pre, rx, context, mode)?;
+	Ok(Box::new(ReturningNode::new(post, pre)?))
 }
 
 pub(crate) fn compile_environment() -> Result<Box<dyn QueryNode>, ValueError> {

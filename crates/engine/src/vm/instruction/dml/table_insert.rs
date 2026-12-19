@@ -15,7 +15,6 @@ use reifydb_core::{
 		catalog::{namespace_not_found, table_not_found},
 		query::column_not_found,
 	},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -28,7 +27,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql::nodes::mutate::InsertTableNode;
+use reifydb_rql::{nodes::mutate::InsertTableNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -47,7 +46,7 @@ use super::{
 	context::TableTarget,
 	input::{DmlInput, unknown_column},
 	primary_key::{self, PrimaryKeyEncoder, Violation, checked_primary_keys, primary_key_index},
-	returning::{Image, PreImage, evaluate_returning, image_rows},
+	returning::{Image, PreImage, image_rows, run_returning},
 };
 use crate::{
 	partition::resolve_partitions,
@@ -73,7 +72,7 @@ pub(crate) struct TableInsertWrite {
 	shape: RowShape,
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -151,7 +150,7 @@ impl TableInsertWrite {
 			return insert_table_result(&target_data, 0);
 		}
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return insert_table_result(&target_data, total_rows);
 		};
 		let posts = build_inserted_images(&row_numbers, encoded.rows, &self.shape);
@@ -159,7 +158,7 @@ impl TableInsertWrite {
 			image_rows(&services.catalog, txn, &self.shape, &self.table.columns, posts, PreImage::Absent)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 
@@ -281,6 +280,7 @@ fn build_insert_table_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	})
 }
 
@@ -316,6 +316,7 @@ impl InsertInput<'_> {
 			fragments: self.fragments,
 			context: self.context,
 			variant_tags,
+			keeps_stored: false,
 		}
 	}
 

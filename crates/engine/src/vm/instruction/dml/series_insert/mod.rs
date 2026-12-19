@@ -11,7 +11,6 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
-	expression::Expression,
 	interface::{
 		catalog::{namespace::Namespace, object::ObjectId, series::Series, sumtype::SumType},
 		resolved::buffer::ResolvedSeries,
@@ -37,7 +36,7 @@ use crate::{
 			columns::{ColumnPipeline, sumtype_variant_tags},
 			context::SeriesTarget,
 			input::DmlInput,
-			returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
+			returning::{PreImage, image_rows, run_returning, same_shape_images},
 			series_insert::{
 				input::SeriesInput, keys::build_insert_series_query_context,
 				metadata::insert_series_result,
@@ -57,7 +56,7 @@ pub(crate) struct SeriesInsertWrite {
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
 	tag: Option<SumType>,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -145,14 +144,14 @@ impl SeriesInsertWrite {
 		insert.write_metadata(txn, prepared.metadata, prepared.inserted_keys)?;
 
 		let namespace_name = self.namespace.name();
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return insert_series_result(namespace_name, &series.name, inserted_count);
 		};
 		let posts = same_shape_images(&shape, returned_rows);
 		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Absent)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)
 	}
 }
 
@@ -185,6 +184,7 @@ fn build_series_pipeline<'a>(
 		fragments,
 		context,
 		variant_tags,
+		keeps_stored: false,
 	}
 }
 
@@ -193,7 +193,7 @@ fn count_inserted(written: &[EncodedBytes]) -> u64 {
 }
 
 fn collect_returned_rows(
-	returning: &Option<Vec<Expression>>,
+	returning: &Option<Box<QueryPlan>>,
 	row_numbers: &[RowNumber],
 	written: &[EncodedBytes],
 ) -> Vec<(RowNumber, EncodedBytes)> {

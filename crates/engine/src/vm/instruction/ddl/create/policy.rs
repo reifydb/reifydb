@@ -4,8 +4,9 @@
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_evaluate::stack::Variable;
+use reifydb_policy::reject_body_scan;
 use reifydb_rql::nodes::security::CreatePolicyNode;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};
@@ -19,6 +20,15 @@ pub(crate) fn create_policy(
 		PolicyTargetType::parse(&plan.target_type).ok_or_else(|| CatalogError::UnknownPolicyTargetType {
 			text: plan.target_type.clone(),
 		})?;
+
+	for op in &plan.operations {
+		reject_body_scan(
+			&services.catalog,
+			&mut Transaction::Admin(&mut *txn),
+			&op.operation,
+			&op.body_source,
+		)?;
+	}
 
 	let operations = plan
 		.operations

@@ -9,7 +9,6 @@ use std::sync::Arc;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -39,7 +38,7 @@ use crate::vm::{
 			context::SeriesTarget,
 			event_time::reject_event_time_assignment,
 			input::DmlInput,
-			returning::{PreImage, evaluate_returning, image_rows},
+			returning::{PreImage, image_rows, run_returning},
 			series_update::{input::UpdateInput, keys::reject_series_row_key_assignment},
 		},
 		result::result_rows,
@@ -56,7 +55,7 @@ pub(crate) struct SeriesUpdateWrite {
 	series: Series,
 	context: QueryContext,
 	fragments: InputFragments,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -127,7 +126,7 @@ impl SeriesUpdateWrite {
 		let updated = update.run(txn)?;
 		let updated_count = updated.count();
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return update_series_result(&target_data, updated_count);
 		};
 		let (posts, pres) = updated.into_images(&shape);
@@ -135,7 +134,7 @@ impl SeriesUpdateWrite {
 		let images = image_rows(&services.catalog, txn, &shape, &self.series.columns, posts, pre)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &returning_statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)
 	}
 }
 
@@ -189,6 +188,7 @@ fn build_update_series_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	}
 }
 

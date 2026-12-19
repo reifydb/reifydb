@@ -206,6 +206,7 @@ fn scan(engine: &StandardEngine, oldest_first: bool) -> (Vec<Vec<Value>>, u64) {
 		identity: tx.identity(),
 		statement: tx.context().statement,
 		io: None,
+		returning: None,
 	});
 	let mut ctx = (*context).clone();
 	let rows = SeriesScanNode::new(series, None, None, None, None, context).unwrap();

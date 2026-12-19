@@ -11,12 +11,13 @@ pub(crate) mod source;
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
 	expression::{Expression, name::display_label},
+	interface::resolved::object::ResolvedObject,
 };
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
 use crate::{
-	nodes::ScalarNode,
+	nodes::{ReturningScanNode, ScalarNode},
 	plan::physical::{
 		AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
 		scripting::{AssignValue, LetValue, ReturnValue},
@@ -193,6 +194,10 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 		PhysicalPlan::SeriesScan(node) => Ok(resolve(Source::Series(&node.source), &scope)),
 		PhysicalPlan::QueueScan(node) => Ok(resolve(Source::Queue(&node.source), &scope)),
 		PhysicalPlan::DictionaryScan(_) => Ok(resolve(Source::Dictionary, &scope)),
+		PhysicalPlan::ReturningScan(node) => Ok(returning_source(node, &scope)),
+		PhysicalPlan::Returning(node) => {
+			Ok(visit(&mut node.post, scope.clone())?.merge(optional(&mut node.pre, scope)?))
+		}
 		PhysicalPlan::InlineData(node) => Ok(resolve(Source::InlineData(node), &scope)),
 		PhysicalPlan::RowPointLookup(node) => Ok(lookup(&node.source, &scope)),
 		PhysicalPlan::RowListLookup(node) => Ok(lookup(&node.source, &scope)),
@@ -265,48 +270,48 @@ fn visit(plan: &mut PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError>
 		}) => statements(plans, &scope),
 		PhysicalPlan::InsertTable(node) => {
 			let found = visit(&mut node.input, scope.fresh())?;
-			returning(found, Source::Table(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::InsertRingBuffer(node) => {
 			let found = visit(&mut node.input, scope.fresh())?;
-			returning(found, Source::RingBuffer(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::InsertSeries(node) => {
 			let found = visit(&mut node.input, scope.fresh())?;
-			returning(found, Source::Series(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::InsertQueue(node) => {
 			let own = references(node.deduplication_key.iter().chain(node.not_before.iter()));
 			let found = visit(&mut node.input, scope.fresh().with(own))?;
-			returning(found, Source::Queue(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::InsertDictionary(node) => {
 			let found = visit(&mut node.input, scope.fresh())?;
-			returning(found, Source::Dictionary, &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::Update(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::Table(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::UpdateRingBuffer(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::RingBuffer(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::UpdateSeries(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::Series(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::Delete(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::Table(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::DeleteRingBuffer(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::RingBuffer(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::DeleteSeries(node) => {
 			let found = visit(&mut node.input, scope.fresh().keeping(DML_ADDRESS))?;
-			returning(found, Source::Series(&node.target), &node.returning, &scope)
+			returning(found, &mut node.returning, &scope)
 		}
 		PhysicalPlan::Declare(node) => match &mut node.value {
 			LetValue::Statement(plan) => nested(plan, &scope),
@@ -389,12 +394,19 @@ fn join(
 
 fn returning(
 	found: Found,
-	target: Source<'_>,
-	expressions: &Option<Vec<Expression>>,
+	returning: &mut Option<BumpBox<'_, PhysicalPlan<'_>>>,
 	scope: &Scope,
 ) -> Result<Found, ValueError> {
-	match expressions {
-		Some(expressions) => Ok(found.merge(resolve(target, &scope.fresh().with(references(expressions))))),
-		None => Ok(found),
+	Ok(found.merge(optional(returning, scope.fresh())?))
+}
+
+fn returning_source(node: &ReturningScanNode, scope: &Scope) -> Found {
+	match &node.source {
+		ResolvedObject::Table(table) => resolve(Source::Table(table), scope),
+		ResolvedObject::RingBuffer(ringbuffer) => resolve(Source::RingBuffer(ringbuffer), scope),
+		ResolvedObject::Series(series) => resolve(Source::Series(series), scope),
+		ResolvedObject::Queue(queue) => resolve(Source::Queue(queue), scope),
+		ResolvedObject::Dictionary(_) => resolve(Source::Dictionary, scope),
+		_ => Found::named(scope.columns()),
 	}
 }

@@ -11,9 +11,10 @@ use crate::nodes::{
 	AggregateNode, AppendQueryNode, ApplyNode, AssertNode, CallFunctionNode, ChangesNode, DictionaryScanNode,
 	DistinctNode, EnvironmentNode, ExtendNode, FilterNode, GateNode, GeneratorNode, IndexScanNode, InlineDataNode,
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode,
-	QueueScanNode, RemoteScanNode, RingBufferScanNode, RowListLookupNode, RowParameterLookupNode,
-	RowPointLookupNode, RowRangeScanNode, RunTestsNode, SeriesParameterScanNode, SeriesScanNode, SortNode,
-	TableScanNode, TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode,
+	QueueScanNode, RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowListLookupNode,
+	RowParameterLookupNode, RowPointLookupNode, RowRangeScanNode, RunTestsNode, SeriesParameterScanNode,
+	SeriesScanNode, SortNode, TableScanNode, TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode,
+	WindowNode,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +63,8 @@ pub enum QueryPlan {
 	Window(WindowNode),
 
 	Variable(VariableNode),
+	ReturningScan(ReturningScanNode),
+	Returning(ReturningNode),
 	Environment(EnvironmentNode),
 
 	RunTests(RunTestsNode),
@@ -112,6 +115,8 @@ impl QueryPlan {
 			QueryPlan::Generator(_) => "generator",
 			QueryPlan::Window(_) => "window",
 			QueryPlan::Variable(_) => "variable",
+			QueryPlan::ReturningScan(_) => "returning_scan",
+			QueryPlan::Returning(_) => "returning",
 			QueryPlan::Environment(_) => "environment",
 			QueryPlan::RunTests(_) => "run_tests",
 			QueryPlan::CallFunction(_) => "call_function",

@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
+	value::{system_columns::SystemColumn, value_type::field::FieldType},
 };
 
 use super::{Image, PreImage};
@@ -32,20 +32,6 @@ impl ImageField {
 
 	pub(crate) fn field_type(&self) -> &FieldType {
 		&self.field_type
-	}
-
-	pub(crate) fn none(&self) -> Value {
-		Value::none_of(self.field_type.value_type.clone())
-	}
-
-	fn optional_type(&self) -> FieldType {
-		match self.field_type.optional {
-			true => self.field_type.clone(),
-			false => FieldType {
-				optional: true,
-				..FieldType::from(self.field_type.value_type.clone())
-			},
-		}
 	}
 
 	fn slot(&self, base: u8, index: usize, overlays: &mut OverlaySlots) -> Result<RowSlot, ValueError> {
@@ -139,18 +125,23 @@ pub(crate) fn build_image_columns(
 	system: &[SystemColumn],
 	fields: &[ImageField],
 	pre: &PreImage,
-) -> Result<Vec<LayoutColumn>, ValueError> {
+) -> Result<(Vec<LayoutColumn>, Option<Vec<LayoutColumn>>), ValueError> {
 	let mut overlays = OverlaySlots::default();
 	let system_columns = build_system_columns(system, &mut overlays)?;
 	let mut columns = build_post_columns(fields, &mut overlays)?;
-	match pre {
-		PreImage::Omitted => (),
-		PreImage::Same => push_same_columns(&mut columns),
-		PreImage::Stored(_) => push_stored_columns(&mut columns, fields, &mut overlays)?,
-		PreImage::Absent => push_absent_columns(&mut columns, fields, &mut overlays)?,
+	let mut pre_columns = match pre {
+		PreImage::Omitted | PreImage::Absent => None,
+		PreImage::Same => Some(columns.clone()),
+		PreImage::Stored(_) => Some(build_stored_columns(fields, &mut overlays)?),
+	};
+	if let Some(pre_columns) = &mut pre_columns {
+		pre_columns.extend(system_columns
+			.iter()
+			.filter(|column| SystemColumn::from_name(&column.name) == Some(SystemColumn::RowNumbers))
+			.cloned());
 	}
 	columns.extend(system_columns);
-	Ok(columns)
+	Ok((columns, pre_columns))
 }
 
 fn build_system_columns(system: &[SystemColumn], overlays: &mut OverlaySlots) -> Result<Vec<LayoutColumn>, ValueError> {
@@ -177,46 +168,16 @@ fn build_post_columns(fields: &[ImageField], overlays: &mut OverlaySlots) -> Res
 	Ok(columns)
 }
 
-fn push_same_columns(columns: &mut Vec<LayoutColumn>) {
-	let same: Vec<LayoutColumn> = columns
-		.iter()
-		.map(|post| LayoutColumn {
-			name: format!("pre_{}", post.name),
-			field_type: post.field_type.clone(),
-			slot: post.slot,
-		})
-		.collect();
-	columns.extend(same);
-}
-
-fn push_stored_columns(
-	columns: &mut Vec<LayoutColumn>,
-	fields: &[ImageField],
-	overlays: &mut OverlaySlots,
-) -> Result<(), ValueError> {
+fn build_stored_columns(fields: &[ImageField], overlays: &mut OverlaySlots) -> Result<Vec<LayoutColumn>, ValueError> {
+	let mut columns = Vec::with_capacity(fields.len());
 	for (index, field) in fields.iter().enumerate() {
 		columns.push(LayoutColumn {
-			name: format!("pre_{}", field.name),
+			name: field.name.clone(),
 			field_type: field.field_type.clone(),
 			slot: field.slot(1, index, overlays)?,
 		});
 	}
-	Ok(())
-}
-
-fn push_absent_columns(
-	columns: &mut Vec<LayoutColumn>,
-	fields: &[ImageField],
-	overlays: &mut OverlaySlots,
-) -> Result<(), ValueError> {
-	for field in fields {
-		columns.push(LayoutColumn {
-			name: format!("pre_{}", field.name),
-			field_type: field.optional_type(),
-			slot: overlays.take()?,
-		});
-	}
-	Ok(())
+	Ok(columns)
 }
 
 pub(crate) fn header_slot(column: SystemColumn) -> Option<RowSlot> {

@@ -38,6 +38,16 @@ pub enum PolicyError {
 		procedure: String,
 		fragment: Fragment,
 	},
+	#[error("the {operation} body of a policy may not read a stored object")]
+	BodyReadsObject {
+		operation: String,
+	},
+	#[error(
+		"a {object} over a policy that reads $identity is not implemented for a creator other than root or system"
+	)]
+	CreatorIdentityNotImplemented {
+		object: String,
+	},
 }
 
 impl IntoDiagnostic for PolicyError {
@@ -144,6 +154,37 @@ impl IntoDiagnostic for PolicyError {
 					"Create it as root or system (for example in a migration), or use run_as: caller"
 						.to_string(),
 				),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+			PolicyError::BodyReadsObject {
+				operation,
+			} => Diagnostic {
+				code: "POLICY_005".to_string(),
+				rql: None,
+				message: format!("the {} body of a policy may not read a stored object", operation),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Write the body as filters on the row and on $identity only".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+			PolicyError::CreatorIdentityNotImplemented {
+				object,
+			} => Diagnostic {
+				code: "POLICY_006".to_string(),
+				rql: None,
+				message: format!(
+					"a {} over a policy that reads $identity is not implemented for a creator other than root or system",
+					object
+				),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Create it as root or system".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

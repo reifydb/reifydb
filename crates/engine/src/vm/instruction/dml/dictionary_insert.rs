@@ -9,7 +9,6 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	error::diagnostic::catalog::{dictionary_not_found, namespace_not_found},
-	expression::Expression,
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
@@ -25,7 +24,7 @@ use reifydb_evaluate::{
 	stack::{SymbolTable, Variable},
 	tree::row::overlay_row,
 };
-use reifydb_rql::nodes::mutate::InsertDictionaryNode;
+use reifydb_rql::{nodes::mutate::InsertDictionaryNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -43,7 +42,7 @@ use reifydb_value::{
 
 use super::{
 	input::DmlInput,
-	returning::{ImageRows, evaluate_returning},
+	returning::{ImageRows, run_returning},
 };
 use crate::{
 	policy::PolicyEvaluator,
@@ -62,7 +61,7 @@ pub(crate) struct DictionaryInsertWrite {
 	target: ResolvedDictionary,
 	namespace: Namespace,
 	dictionary: Dictionary,
-	returning: Option<Vec<Expression>>,
+	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
 
@@ -114,13 +113,13 @@ impl DictionaryInsertWrite {
 		let interned = values.clone();
 		let ids = txn.intern_values(&self.dictionary, interned)?;
 
-		let Some(returning_exprs) = &self.returning else {
+		let Some(returning_plan) = &self.returning else {
 			return insert_dictionary_result(&self.namespace, &self.dictionary, &ids, values);
 		};
 		let images = build_dictionary_images(&self.dictionary, &ids, &values)?;
 		let transaction_context = txn.context();
 		let statement = transaction_context.statement;
-		evaluate_returning(services, symbols, returning_exprs, images, self.caller, &statement)
+		run_returning(services, txn, symbols, returning_plan, images, self.caller, &statement)
 	}
 }
 
@@ -160,6 +159,7 @@ fn build_insert_dictionary_query_context(
 		memory: query_budget(services),
 		statement,
 		io,
+		returning: None,
 	})
 }
 
@@ -241,6 +241,7 @@ fn build_dictionary_images(
 			("id".to_string(), FieldType::from(dictionary.id_type.clone())),
 			("value".to_string(), FieldType::from(dictionary.value_type.clone())),
 		])?,
+		pre: None,
 		rows: ids
 			.iter()
 			.zip(values)

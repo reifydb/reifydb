@@ -103,6 +103,7 @@ fn compile_query_plan(
 		memory: query_budget(services),
 		statement: txn.context().statement,
 		io,
+		returning: None,
 	});
 
 	let query_node = compile(plan, txn, context.clone())?;
