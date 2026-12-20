@@ -38,8 +38,7 @@ use reifydb_runtime::{
 	context::transaction::TransactionContext,
 };
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, identity::IdentityId, partition::Partition,

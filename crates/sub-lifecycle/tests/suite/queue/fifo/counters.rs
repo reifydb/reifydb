@@ -34,8 +34,7 @@ use reifydb_sub_lifecycle::{
 	plane::LifecyclePlane,
 	queue::{expire::QueueExpireTask, lease_timeout::QueueLeaseTimeoutTask},
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_transaction::{queue::scheduling::remove_item_states, transaction::Transaction};
 use reifydb_value::value::{Value, row_number::RowNumber, value_type::ValueType};
 

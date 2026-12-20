@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{
-	Frame, SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
-};
+use reifydb::{Frame, SqliteConfig};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
@@ -25,7 +22,7 @@ use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
-use reifydb_test_harness::{assert::rows, engine::TestEngine};
+use reifydb_testing::{assert::rows, db::TestDb, engine::TestEngine, prelude::*, tempdir::temp_dir};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
@@ -66,11 +63,11 @@ const PERCENTILE_CALLS: [(&str, &str); 4] = [
 type Cases<'a> = Vec<(Vec<(&'a str, &'a str)>, Value, &'a str, &'a str)>;
 
 fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+fn sqlite(path: &Path) -> TestDb {
+	TestDb::builder().running_clock().with_flow(|f| f).sqlite(SqliteConfig::new(path))
 }
 
 fn map_of(calls: &[(&str, &str)]) -> String {
@@ -581,7 +578,7 @@ fn keyed(frames: &[Frame], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, 
 }
 
 fn assert_percentile_views_match_batch(db: &TestDb, step: &str) {
-	assert!(db.await_all_flows(TIMEOUT), "{step}: the flows must process every change");
+	db.await_all_flows_advancing(TIMEOUT);
 	let names = names_of(&PERCENTILE_CALLS);
 	let map = map_of(&PERCENTILE_CALLS);
 	let pairs: [(&str, &[&str], String, &[&str]); 3] = [
@@ -689,7 +686,13 @@ fn fixed_rows(from: usize, to: usize) -> Vec<String> {
 fn poisoned_before_flows_catch_up(db: &TestDb) -> Option<String> {
 	let deadline = Clock::Real.instant() + TIMEOUT;
 	loop {
-		if db.await_all_flows(Duration::from_milliseconds(100).unwrap()) {
+		let progress = db.progress();
+		let target = progress.tx().current().expect("the current commit version");
+		if progress
+			.reader()
+			.wait_for_flow_caught_up(target, Duration::from_milliseconds(100).unwrap())
+			.unwrap_or_else(|e| panic!("waiting for flows failed: {e}"))
+		{
 			return None;
 		}
 		let status =
@@ -726,54 +729,64 @@ fn assert_fixed_view_matches_batch(db: &TestDb, step: &str) -> Vec<(Vec<String>,
 #[test]
 fn a_fixed_call_set_keeps_its_slot_layout_and_answers_across_a_restart() {
 	// Slot state is stored by index, so a layout rebuilt differently on reopen reads old state as other slots.
-	let path = TempDbPath::new("percentile_view_fixed_restart");
-	let before = {
-		let mut db = sqlite(&path);
-		declare_fixed_view(&db);
-		db.command(&format!("INSERT app::t [{}]", fixed_rows(0, ROWS / 2).join(", ")));
-		assert!(db.await_all_flows(TIMEOUT), "precondition: the flows catch up before the restart");
-		let before = assert_fixed_view_matches_batch(&db, "before the restart");
-		db.stop();
-		before
-	};
+	temp_dir(|dir| {
+		let path = dir.join("percentile_view_fixed_restart.reifydb");
+		let before = {
+			let mut db = sqlite(&path);
+			declare_fixed_view(&db);
+			db.command(&format!("INSERT app::t [{}]", fixed_rows(0, ROWS / 2).join(", ")));
+			db.await_all_flows_advancing(TIMEOUT);
+			let before = assert_fixed_view_matches_batch(&db, "before the restart");
+			db.stop();
+			before
+		};
 
-	let mut db = sqlite(&path);
-	let reopened = db.await_value(before.clone(), TIMEOUT, || fixed_answers(&db, "FROM app::fixed"));
-	assert_eq!(reopened, before, "the reopened view must read back the answers stored before the restart");
-	db.command(&format!("INSERT app::t [{}]", fixed_rows(ROWS / 2, ROWS).join(", ")));
-	db.command("DELETE app::t FILTER { id >= 100 and id < 400 }");
-	db.command("UPDATE app::t { latency: 99.5, queue: none } FILTER { id >= 400 and id < 450 }");
-	assert!(db.await_all_flows(TIMEOUT), "the flows must process the changes after the restart");
-	assert_fixed_view_matches_batch(&db, "retracting rows stored before the restart");
-	db.stop();
+		let mut db = sqlite(&path);
+		let reopened = db.await_value(before.clone(), TIMEOUT, || fixed_answers(&db, "FROM app::fixed"));
+		assert_eq!(reopened, before, "the reopened view must read back the answers stored before the restart");
+		db.command(&format!("INSERT app::t [{}]", fixed_rows(ROWS / 2, ROWS).join(", ")));
+		db.command("DELETE app::t FILTER { id >= 100 and id < 400 }");
+		db.command("UPDATE app::t { latency: 99.5, queue: none } FILTER { id >= 400 and id < 450 }");
+		db.await_all_flows_advancing(TIMEOUT);
+		assert_fixed_view_matches_batch(&db, "retracting rows stored before the restart");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_reopened_fixed_call_set_given_only_inserts_equals_batch_as_soon_as_its_flows_catch_up() {
 	// Inserts merge into slots stored by index, so a layout reordered on reopen must show as wrong answers.
-	let path = TempDbPath::new("percentile_view_fixed_reopen_inserts");
-	{
-		let mut db = sqlite(&path);
-		declare_fixed_view(&db);
-		db.command(&format!("INSERT app::t [{}]", fixed_rows(0, ROWS / 2).join(", ")));
-		assert!(db.await_all_flows(TIMEOUT), "precondition: the flows catch up before the restart");
-		assert_fixed_view_matches_batch(&db, "before the restart");
-		db.stop();
-	}
+	temp_dir(|dir| {
+		let path = dir.join("percentile_view_fixed_reopen_inserts.reifydb");
+		{
+			let mut db = sqlite(&path);
+			declare_fixed_view(&db);
+			db.command(&format!("INSERT app::t [{}]", fixed_rows(0, ROWS / 2).join(", ")));
+			db.await_all_flows_advancing(TIMEOUT);
+			assert_fixed_view_matches_batch(&db, "before the restart");
+			db.stop();
+		}
 
-	let mut db = sqlite(&path);
-	db.command(&format!("INSERT app::t [{}]", fixed_rows(ROWS / 2, ROWS).join(", ")));
-	if let Some(poisoned) = poisoned_before_flows_catch_up(&db) {
-		panic!("inserts after the restart: the fixed view flow failed instead of answering: {poisoned}");
-	}
-	let batch = format!("FROM app::src | aggregate {{ {} }} by {{ g }}", map_of(&FIXED_CALLS));
-	assert_eq!(db.row_count("FROM app::src"), ROWS, "the source view must hold one row per source row");
-	assert_eq!(
-		fixed_answers(&db, "FROM app::fixed"),
-		fixed_answers(&db, &batch),
-		"inserts after the restart: the fixed view must equal the batch query over the same rows"
-	);
-	db.stop();
+		let mut db = sqlite(&path);
+		db.command(&format!("INSERT app::t [{}]", fixed_rows(ROWS / 2, ROWS).join(", ")));
+		if let Some(poisoned) = poisoned_before_flows_catch_up(&db) {
+			panic!(
+				"inserts after the restart: the fixed view flow failed instead of answering: {poisoned}"
+			);
+		}
+		let batch = format!("FROM app::src | aggregate {{ {} }} by {{ g }}", map_of(&FIXED_CALLS));
+		assert_eq!(db.row_count("FROM app::src"), ROWS, "the source view must hold one row per source row");
+		assert_eq!(
+			fixed_answers(&db, "FROM app::fixed"),
+			fixed_answers(&db, &batch),
+			"inserts after the restart: the fixed view must equal the batch query over the same rows"
+		);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
@@ -801,7 +814,7 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	let names = ["__aggregate0", "__aggregate1", "p50"];
 	let batch = format!("FROM app::s | aggregate {{ {map} }} by {{ g }}");
 	let assert_matches_batch = |step: &str| {
-		assert!(db.await_all_flows(TIMEOUT), "{step}: the flow must process every change");
+		db.await_all_flows_advancing(TIMEOUT);
 		let expected = keyed(&db.query(&batch), &["g"], &names);
 		let got = db
 			.await_value(expected.clone(), TIMEOUT, || keyed(&db.query("FROM app::clash"), &["g"], &names));

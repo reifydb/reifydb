@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::common::CommitVersion;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, identity::IdentityId, row_number::RowNumber,
@@ -50,7 +50,7 @@ fn series_block_records_sealed_at_commit_version() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().with_storage_config(fast_config).memory();
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -106,7 +106,7 @@ fn series_block_system_columns_match_row_metadata() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().with_storage_config(fast_config).memory();
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

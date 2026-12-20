@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -14,7 +11,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(15);
 const ACCUMULATORS: State = State::Everywhere(KeyspaceId::ACCUMULATOR);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn window_operator(db: &TestDb) -> u64 {
@@ -50,13 +47,13 @@ fn tumbling_window(db: &TestDb) {
 fn fill_first_window(db: &TestDb) {
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, v: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::w", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w", 2, TIMEOUT);
 	await_state_keys(db, ACCUMULATORS, 2, TIMEOUT);
 }
 
 fn advance_past_the_forget_pass(db: &TestDb) {
 	db.admin("call storage::advance(app::t, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 #[test]
@@ -131,7 +128,7 @@ fn a_window_that_is_still_open_keeps_its_accumulator_through_a_forget_pass() {
 	fill_first_window(&db);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 9, v: 1, ts: "2026-01-01T00:01:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let survivors = await_state_keys(&db, ACCUMULATORS, 1, TIMEOUT);
 	assert_eq!(

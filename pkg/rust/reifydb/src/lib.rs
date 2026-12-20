@@ -28,8 +28,8 @@ pub use api::{
 	*,
 };
 pub use builder::{
-	DatabaseBuilder, EmbeddedBuilder, Engine, InterceptBuilder, Memory, ServerBuilder, Sqlite,
-	WithInterceptorBuilder, WithSubsystem,
+	DatabaseBuilder, Embedded, EmbeddedBuilder, EmbeddedRuntimeConfig, Engine, InterceptBuilder, Memory, Server,
+	ServerBuilder, ServerRuntimeConfig, Sqlite, WithInterceptorBuilder, WithSubsystem,
 };
 pub use context::{RuntimeProvider, SyncContext, SystemContext};
 pub use database::Database;
@@ -129,6 +129,12 @@ pub mod sub {
 	pub use reifydb_flow as flow;
 	pub use reifydb_sub_api as api;
 }
+#[cfg(feature = "testing")]
+pub use builder::{DatabaseOptions, build_database};
+#[cfg(feature = "sub_flow")]
+pub use durable_consume::{DurableAcknowledge, DurableConsumeOptions, DurableConsumer, DurableMark, DurableRecord};
+#[cfg(feature = "sub_flow")]
+pub use ephemeral_subscribe::EphemeralSubscription;
 #[cfg(feature = "sub_console")]
 pub use reifydb_sub_console as sub_console;
 pub use reifydb_sub_core as sub_core;
@@ -168,25 +174,6 @@ pub use reifydb_sub_task as sub_task;
 #[cfg(feature = "sub_tracing")]
 pub use reifydb_sub_tracing as sub_tracing;
 pub use reifydb_subscription as subscription;
-pub use reifydb_wal as wal;
-pub use reifydb_wal::{error::WalError, sync::WalMode};
-#[cfg(feature = "testing")]
-pub mod testing {
-	//! Test-only surface behind the `testing` feature. [`sdk`] here is `reifydb-testing-sdk`, a
-	//! crate kept separate from the production `reifydb::sdk` so the harness is not a dependency
-	//! of every production build.
-
-	pub mod db;
-
-	pub use reifydb_testing::*;
-	pub use reifydb_testing_chaos as chaos;
-	pub use reifydb_testing_flow as flow;
-	pub use reifydb_testing_sdk as sdk;
-}
-#[cfg(feature = "sub_flow")]
-pub use durable_consume::{DurableAcknowledge, DurableConsumeOptions, DurableConsumer, DurableMark, DurableRecord};
-#[cfg(feature = "sub_flow")]
-pub use ephemeral_subscribe::EphemeralSubscription;
 pub use reifydb_transaction as transaction;
 pub use reifydb_transaction::{
 	error::TransactionError, multi::transaction::MultiTransaction, single::SingleTransaction,
@@ -205,6 +192,8 @@ pub use reifydb_value::{
 		value_type::ValueType,
 	},
 };
+pub use reifydb_wal as wal;
+pub use reifydb_wal::{error::WalError, sync::WalMode};
 #[cfg(feature = "sub_flow")]
 pub use settle::CaughtUp;
 #[cfg(all(feature = "sub_flow", reifydb_dst))]

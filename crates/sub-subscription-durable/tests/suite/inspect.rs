@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_testing::prelude::*;
 use reifydb_value::value::{Value, identity::IdentityId};
 
 use crate::support::{FEED, FakeDelivery, Harness, LONG_LEASE, harness, options};

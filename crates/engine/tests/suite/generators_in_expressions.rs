@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::params::Params;
 
 fn error_code(t: &TestEngine, rql: &str) -> Option<String> {

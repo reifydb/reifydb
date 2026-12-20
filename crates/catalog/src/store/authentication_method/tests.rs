@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::key::identity::AuthenticationMethodKey;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 
 use crate::{CatalogStore, store::authentication_method::shape::authentication_method};

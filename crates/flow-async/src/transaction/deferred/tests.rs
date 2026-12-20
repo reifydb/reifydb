@@ -7,8 +7,10 @@ use reifydb_core::{
 	key::row::{RowKey, RowKeyRange},
 };
 use reifydb_flow::txn::{Emit, FlowBatch, Range};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+};
 use reifydb_value::{
 	util::cowvec::CowVec,
 	value::{

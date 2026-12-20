@@ -18,7 +18,7 @@ use reifydb_core::{
 	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_macro::operator_state;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

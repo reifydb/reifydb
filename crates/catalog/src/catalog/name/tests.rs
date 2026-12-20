@@ -19,7 +19,7 @@ use reifydb_core::{
 		view::View,
 	},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,

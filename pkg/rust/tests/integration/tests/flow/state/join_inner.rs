@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -26,7 +23,7 @@ const RIGHT_ONLY: &str = "with { forget: { right: 1s } }";
 const LEFT_SHORT_RIGHT_LONG: &str = "with { forget: { left: 1s, right: 30s } }";
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn inner_join(db: &TestDb, with_clause: &str) {
@@ -44,7 +41,7 @@ fn fill_one_pair(db: &TestDb) {
 	// Each side must hold exactly the one row it was given, so the key count is what a live pair is measured by.
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(db, RIGHT_ROWS, 1, TIMEOUT);
 }
@@ -52,7 +49,7 @@ fn fill_one_pair(db: &TestDb) {
 fn advance_to(db: &TestDb, at: &str) {
 	db.admin(&format!("call storage::advance(app::lhs, cast('{at}', datetime))"));
 	db.admin(&format!("call storage::advance(app::rhs, cast('{at}', datetime))"));
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn advance_past_the_seal(db: &TestDb) {
@@ -194,7 +191,7 @@ fn a_longer_right_forget_forgets_on_its_own_schedule_rather_than_the_lefts() {
 	inner_join(&db, LEFT_SHORT_RIGHT_LONG);
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:00.000Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(&db, RIGHT_ROWS, 1, TIMEOUT);
 	let operator = join_operator(&db);
@@ -228,7 +225,7 @@ fn a_right_side_match_never_extends_the_left_rows_anchor() {
 	inner_join(&db, BOTH_SIDES);
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:10.000Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(&db, RIGHT_ROWS, 1, TIMEOUT);
 
@@ -254,7 +251,7 @@ fn a_mutation_after_the_seal_leaves_the_published_row_where_the_seal_found_it() 
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command(r#"UPDATE app::lhs { lv: 99 } FILTER { id == 1 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 99 }"), 0, "a sealed row must not accept a later value");
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 5 }"), 1, "and must still hold the value it was sealed on");
@@ -271,7 +268,7 @@ fn a_delete_after_the_seal_cannot_withdraw_the_published_row() {
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command("DELETE app::rhs FILTER { id == 2 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::rhs FILTER { id == 2 }"), 0, "precondition: the source row is gone");
 	assert_eq!(
@@ -293,7 +290,7 @@ fn a_pair_inserted_after_the_seal_arms_its_own_state_and_publishes_its_own_row()
 
 	db.command(r#"INSERT app::lhs [{ id: 9, k: 4, lv: 11, ts: "2026-01-01T00:02:00Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 10, k: 4, rv: 13, ts: "2026-01-01T00:02:00Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 13 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 13 }", 1, TIMEOUT);
 
 	assert_eq!(await_state_keys(&db, ANCHORED_KEYS, 2, TIMEOUT), 2, "the new pair arms an anchor per side");
 	assert_eq!(await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT), 1, "holding the fresh left row");
@@ -311,7 +308,7 @@ fn an_inner_join_without_a_seal_keeps_every_row_addressable_forever() {
 
 	advance_past_the_seal(&db);
 	db.command(r#"UPDATE app::lhs { lv: 50 } FILTER { id == 1 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(state_keys(&db, ANCHORED_KEYS), 0, "an unsealed join arms nothing; surface now: {:?}", surface(&db));
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 50 }"), 1, "and its rows stay updatable indefinitely");

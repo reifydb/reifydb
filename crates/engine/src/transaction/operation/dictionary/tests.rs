@@ -10,7 +10,7 @@ use reifydb_core::{
 	key::catalog::dictionary::DictionaryEntryKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{
 	util::hash::xxh3_128,

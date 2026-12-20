@@ -7,7 +7,7 @@ use reifydb_codec::{
 	error::DecodeError,
 	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 };
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::flow::rows::row_values;
 use reifydb_value::value::{
 	Value, date::Date, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType,
 };

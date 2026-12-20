@@ -7,9 +7,9 @@ use std::sync::{
 };
 
 use rand::rngs::StdRng;
-use reifydb_testing_scenario::{
+use reifydb_testing::scenario::{
+	Scenario, Statement,
 	query::{NamedQuery, OperationKind},
-	scenario::{Scenario, Statement},
 };
 
 use crate::client::Operation;

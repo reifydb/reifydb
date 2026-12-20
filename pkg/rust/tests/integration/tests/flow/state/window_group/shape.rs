@@ -10,6 +10,7 @@ use reifydb::{
 	},
 	value::value::duration::Duration,
 };
+use reifydb_testing::prelude::*;
 
 use crate::flow::state::window_group::{
 	Kind, MEMBERS, SIZES, create_group, create_input, group_dag, memory, sink_view_below, view_id, window_nodes,

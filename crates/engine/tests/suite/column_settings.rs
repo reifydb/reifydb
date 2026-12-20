@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params};
 
 const TABLE: &str = "CREATE TABLE s::x { id: int32, c: COLUMN }";

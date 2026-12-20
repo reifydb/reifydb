@@ -7,13 +7,12 @@
 
 use std::thread;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::syms FOR utf8 AS uint32");
 	db.admin("CREATE TABLE app::src { id: int32, sym: utf8 }");

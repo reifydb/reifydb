@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WithSubsystem, testing::db::TestDb};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb::Value;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db(partitioned: bool) -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
@@ -58,16 +58,16 @@ fn a_right_replace_on_the_same_key_withdraws_the_old_price_from_every_left_row()
 	let db = make_db(true);
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'a', n: 2 }, { k: 'a', n: 3 }, { k: 'b', n: 4 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 10 }, { k: 'b', p: 100 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(130), 4, 4));
 
 	db.command("INSERT app::price [{ k: 'a', p: 20 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(160), 4, 4), "every a row must move from 10 to 20 and b must stay at 100");
 
 	db.command("INSERT app::price [{ k: 'a', p: 30 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 40 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(
 		totals(&db),
 		(Some(220), 4, 4),
@@ -82,9 +82,9 @@ fn a_right_replace_inside_one_command_ends_on_the_newest_price() {
 	let db = make_db(true);
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'a', n: 2 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 10 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	db.command("INSERT app::price [{ k: 'a', p: 20 }, { k: 'a', p: 30 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 
 	let kept = db.query("FROM app::current");
 	let frame = kept.first().expect("the ring view must return a frame");
@@ -102,15 +102,15 @@ fn a_right_replace_that_moves_to_another_key_unprices_the_old_key_and_prices_the
 	let db = make_db(false);
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'a', n: 2 }, { k: 'b', n: 3 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 10 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(20), 3, 2));
 
 	db.command("INSERT app::price [{ k: 'b', p: 7 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(7), 3, 1), "the a rows must lose their price and the b row must gain one");
 
 	db.command("INSERT app::price [{ k: 'a', p: 5 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(10), 3, 2), "moving back must price both a rows again and unprice b");
 }
 
@@ -119,17 +119,17 @@ fn a_right_replace_with_no_left_rows_then_a_left_insert_joins_the_newest_price()
 	// The replace must still move the slot when no left row exists, otherwise a later left row joins a stale price.
 	let db = make_db(true);
 	db.command("INSERT app::price [{ k: 'a', p: 10 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	db.command("INSERT app::price [{ k: 'a', p: 20 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(20), 1, 1));
 }
 
 fn make_picked_db() -> TestDb {
 	// The right side must be a plain table, so one UPDATE changes several rows of one key in one change.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::quote { id: int32, k: utf8, p: int64 }");
@@ -146,11 +146,11 @@ fn a_right_replace_where_another_row_of_the_key_takes_the_pick_frees_the_old_win
 	let db = make_picked_db();
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'a', n: 2 }]");
 	db.command("INSERT app::quote [{ id: 1, k: 'a', p: 10 }, { id: 2, k: 'a', p: 5 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(20), 2, 2), "the highest quote 10 must win for both bar rows");
 
 	db.command("UPDATE app::quote { id, k, p: if id == 1 { 1 } else { 20 } } FILTER { k == 'a' }");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(
 		totals(&db),
 		(Some(40), 2, 2),
@@ -158,14 +158,14 @@ fn a_right_replace_where_another_row_of_the_key_takes_the_pick_frees_the_old_win
 	);
 
 	db.command("UPDATE app::quote { p: 30 } FILTER { id == 2 }");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(60), 2, 2), "a later replace must start from exactly one held winner");
 }
 
 #[test]
 fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_winner() {
 	// An evicted winner must be freed and never stay a candidate when its ring slot moves to another key.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
@@ -178,22 +178,22 @@ fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_wi
 		 AGGREGATE { total: math::sum(c_p), rows: math::count(n), priced: math::count(c_p) } BY {} }");
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'b', n: 2 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 10 }, { k: 'b', p: 1 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(11), 2, 2));
 
 	db.command("INSERT app::price [{ k: 'b', p: 2 }, { k: 'a', p: 8 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(10), 2, 2), "both old prices were evicted, so a must join 8 and b must join 2");
 
 	db.command("INSERT app::bar [{ k: 'a', n: 3 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(totals(&db), (Some(18), 3, 3), "a new bar row must read exactly the one fresh winner of its key");
 }
 
 #[test]
 fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	// Replacing several keys in one change must keep every dictionary column decodable, otherwise the view poisons.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::keys FOR utf8 AS uint32");
 	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int32 }");
@@ -205,9 +205,9 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 		 MAP { k: k, rk: c_k, p: c_p } }");
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'b', n: 2 }]");
 	db.command("INSERT app::price [{ k: 'a', p: 10 }, { k: 'b', p: 20 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 	db.command("INSERT app::price [{ k: 'a', p: 11 }, { k: 'b', p: 21 }]");
-	db.await_all_flows(SETTLE);
+	db.await_all_flows_advancing(SETTLE);
 
 	let frames = db.query("FROM app::joined");
 	let frame = frames.first().expect("the joined view must return a frame");

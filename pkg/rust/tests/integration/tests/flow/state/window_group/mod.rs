@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::path::Path;
+
 use reifydb::{
-	EmbeddedBuilder, Engine, IdentityId, Value, WithSubsystem,
+	IdentityId, Value,
 	core::{
 		flow::{
 			dag::FlowDag,
@@ -10,11 +12,10 @@ use reifydb::{
 		},
 		interface::catalog::{flow::OperatorId, id::object::ViewId},
 	},
-	testing::db::{TempDbPath, TestDb},
 	transaction::transaction::Transaction,
 	value::value::duration::Duration,
 };
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::window_group::operators::{GroupCarry, GroupPlain};
 
@@ -69,16 +70,18 @@ impl Kind {
 	}
 }
 
-fn configured<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
-	builder.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
-}
-
 pub fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(configured)
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
+		.memory()
 }
 
-pub fn sqlite_at(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite_at(path, configured)
+pub fn sqlite_at(path: &Path) -> TestDb {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
+		.sqlite_at(path)
 }
 
 pub fn create_input(db: &TestDb) {

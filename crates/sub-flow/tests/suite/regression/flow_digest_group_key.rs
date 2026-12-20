@@ -20,7 +20,7 @@ use reifydb_flow_async::operator::{
 	window::operator::{WindowConfig, WindowOperator},
 };
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

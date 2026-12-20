@@ -6,8 +6,10 @@
 use std::collections::BTreeMap;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb_testing_chaos::fuzz::{run_reported, split};
-use reifydb_testing_macro::chaos_test;
+use reifydb_testing::{
+	chaos::fuzz::{run_reported, split},
+	chaos_test,
+};
 
 #[allow(dead_code)]
 #[path = "suite/simulation/simulator/mod.rs"]

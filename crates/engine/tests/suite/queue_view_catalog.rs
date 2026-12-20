@@ -25,7 +25,7 @@ use reifydb_engine::{
 	transaction::operation::queue::{QueueInsertRow, QueueOperations},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	queue::scheduling::{QueueAdmission, admit_ready_items, counters::queue_partition_counters},
 	transaction::Transaction,

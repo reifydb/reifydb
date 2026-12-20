@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	row::{RowSettings, Ttl},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::duration::Duration;
 

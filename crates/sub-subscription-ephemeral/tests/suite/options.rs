@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_core::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
 };
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	db

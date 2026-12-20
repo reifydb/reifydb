@@ -22,7 +22,7 @@ use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_lifecycle::{
 	actor::LifecycleMessage, factory::LifecycleSubsystemFactory, subsystem::LifecycleSubsystem,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::duration::Duration;
 
 /// Classes that must register on EVERY boot, under every store configuration. If one of these ever becomes

@@ -39,8 +39,10 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, row_values as values_of, rows_of as row_values};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, row_values as values_of, rows_of as row_values},
+};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,

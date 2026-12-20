@@ -9,7 +9,7 @@ use reifydb_core::{
 	key::operator::{keyspace::timer::TimerWheelKey, state::KeyspaceId},
 	state::{timer::TimerKind, typed::SuffixBytes},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::at_millis, value::datetime::DateTime};
 
 use crate::{

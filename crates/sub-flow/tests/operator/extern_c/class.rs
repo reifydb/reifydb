@@ -21,11 +21,13 @@ use reifydb_sdk::{
 	},
 };
 use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
-use reifydb_test_harness::{
+use reifydb_testing::{
 	engine::TestEngine,
-	operator::{change::trigger, transaction::FlowTxn},
+	sdk::{
+		builders::row_layout,
+		operator::{change::trigger, transaction::FlowTxn},
+	},
 };
-use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::config::ExtensionParams;
 
 thread_local! {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_scenario::registry::by_name;
+use reifydb_testing::scenario::registry::by_name;
 
 use super::{load_connections::LoadConnections, requests::Requests, seed_rows::SeedRows, *};
 

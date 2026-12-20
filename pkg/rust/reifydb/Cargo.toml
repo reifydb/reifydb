@@ -67,12 +67,6 @@ reifydb-sub-server-http = { workspace = true, optional = true }
 reifydb-sub-server-otel = { workspace = true, optional = true }
 reifydb-sub-server-ws = { workspace = true, optional = true }
 reifydb-sub-console = { workspace = true, optional = true }
-reifydb-testing = { workspace = true, optional = true }
-reifydb-testing-chaos = { workspace = true, optional = true, features = ["operator"] }
-reifydb-testing-flow = { workspace = true, optional = true }
-reifydb-testing-sdk = { workspace = true, optional = true }
-reifydb-test-harness = { workspace = true, optional = true }
-reifydb-testkit = { workspace = true, optional = true }
 
 rayon = { workspace = true }
 tokio = { workspace = true }
@@ -85,7 +79,7 @@ libc = { workspace = true }
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { path = ".", features = ["testing"] }
-reifydb-testing = { workspace = true }
+reifydb-testing = { workspace = true, features = ["db"] }
 test_each_file = { workspace = true }
 futures-util = { workspace = true }
 serde_json = { workspace = true }
@@ -111,7 +105,6 @@ wasm = ["reifydb-extension/wasm"]
 # Subsystem features
 column = ["dep:reifydb-store-column", "dep:vortex-array", "reifydb-engine/column", "reifydb-sub-lifecycle/column", "reifydb-sub-store/column"]
 sub_flow = ["dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-sub-flow", "dep:reifydb-sub-subscription-durable", "dep:reifydb-sub-subscription-ephemeral"]
-flow_testing = ["testing"]
 sub_tracing = ["dep:reifydb-sub-tracing"]
 sub_metric_profiler = ["dep:tracing-subscriber"]
 sub_server = ["dep:reifydb-sub-server", "reifydb-sub-metrics/server"]
@@ -121,7 +114,7 @@ sub_server_otel = ["dep:reifydb-sub-server-otel", "dep:opentelemetry", "dep:trac
 sub_server_ws = ["dep:reifydb-sub-server-ws", "sub_server"]
 sub_console = ["dep:reifydb-sub-console", "sub_server_ws"]
 server = ["sub_server_grpc", "sub_server_http", "sub_server_otel", "sub_server_ws", "sub_tracing"]
-testing = ["reifydb-core/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction/testing", "sub_flow", "dep:reifydb-testing", "dep:reifydb-testing-chaos", "dep:reifydb-testing-flow", "dep:reifydb-testing-sdk", "dep:reifydb-test-harness", "dep:reifydb-testkit"]
+testing = ["reifydb-core/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction/testing", "sub_flow"]
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

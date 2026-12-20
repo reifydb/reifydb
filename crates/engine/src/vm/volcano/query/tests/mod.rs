@@ -17,7 +17,7 @@ use reifydb_core::{util::budget::MemoryBudget, value::rows::typed_rows};
 #[cfg(reifydb_assertions)]
 use reifydb_rql_evaluate::stack::SymbolTable;
 #[cfg(reifydb_assertions)]
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 #[cfg(reifydb_assertions)]
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

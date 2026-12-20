@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -22,7 +19,7 @@ const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn snapshot_latest_inner_join(db: &TestDb, tail: &str) {
@@ -70,13 +67,13 @@ fn insert_right_b_later(db: &TestDb) {
 fn advance_past_both_right_seals(db: &TestDb) {
 	db.admin("call storage::advance(app::lhs, cast('2026-01-01T00:00:10Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:00:10Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn advance_past_the_seal(db: &TestDb) {
 	db.admin("call storage::advance(app::lhs, cast('2026-01-01T00:01:00Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn join_operator(db: &TestDb) -> u64 {
@@ -103,9 +100,9 @@ fn the_left_side_is_never_stored() {
 	let db = setup();
 	snapshot_latest_inner_join(&db, "");
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 
 	assert_eq!(
 		await_state_keys(&db, PUBLISHED, 1, TIMEOUT),
@@ -128,9 +125,9 @@ fn a_left_row_joins_only_the_newest_right_row_and_keeps_it_through_the_seal() {
 	snapshot_latest_inner_join_with_right_forget(&db, "");
 	insert_right_a(&db);
 	insert_right_b_later(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 1, TIMEOUT);
 
 	assert!(
 		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
@@ -172,12 +169,12 @@ fn a_left_row_that_found_no_slot_is_never_revisited() {
 	let db = setup();
 	snapshot_latest_inner_join(&db, "");
 	insert_left(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_eq!(db.row_count("FROM app::j"), 0, "precondition: an unmatched left row publishes nothing");
 
 	insert_right_a(&db);
 	insert_right_b(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j"), 0, "and filling the slot later must not go back and match it");
 	assert_eq!(
@@ -194,13 +191,13 @@ fn withdrawing_a_left_row_retracts_the_slot_version_it_published_against() {
 	let db = setup();
 	snapshot_latest_inner_join(&db, PUBLISHED_VERSION_ONLY);
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	assert_eq!(await_state_keys(&db, PUBLISHED, 1, TIMEOUT), 1, "precondition: the live pair must be recorded");
 
 	insert_right_b(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_eq!(
 		db.row_count("FROM app::j FILTER { rv == 7 }"),
 		1,
@@ -208,7 +205,7 @@ fn withdrawing_a_left_row_retracts_the_slot_version_it_published_against() {
 	);
 
 	db.command("DELETE app::lhs FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j"), 0, "the withdrawal must match the overwritten version it published");
 	assert_eq!(
@@ -226,9 +223,9 @@ fn a_sealed_left_row_takes_its_ledger_entry_and_spares_the_unsealed_slot() {
 	let db = setup();
 	snapshot_latest_inner_join(&db, "");
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	let operator = join_operator(&db);
 	assert_eq!(await_state_keys(&db, PUBLISHED, 1, TIMEOUT), 1, "precondition: the live pair must be recorded");
 

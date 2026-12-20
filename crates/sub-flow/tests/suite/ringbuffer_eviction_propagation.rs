@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c))
+	TestDb::builder().running_clock().with_flow(|c| c).memory()
 }
 
 fn agg_group(db: &TestDb, region: &str) -> Option<(i64, i32)> {

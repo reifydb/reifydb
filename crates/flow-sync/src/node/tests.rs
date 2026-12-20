@@ -24,7 +24,7 @@ use reifydb_flow::{
 	txn::Intern,
 };
 use reifydb_routine_abi::value_call::border_layout;
-use reifydb_testing_flow::rows::{row_values, sparse_rows_of};
+use reifydb_testing::flow::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

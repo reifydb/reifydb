@@ -19,7 +19,7 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	sync::mutex::Mutex,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},

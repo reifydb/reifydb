@@ -44,9 +44,7 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
-reifydb-testing = { workspace = true }
-reifydb-testing-chaos = { workspace = true }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }
 reifydb-testing-macro = { workspace = true }
 test_each_file = { workspace = true }
 rand = { workspace = true }

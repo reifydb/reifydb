@@ -18,7 +18,7 @@ use reifydb_codec::{
 	value::{decode_value, encode_value},
 	writer::Writer,
 };
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::flow::rows::typed_columns;
 use reifydb_value::value::{
 	Value,
 	digest::Digest,

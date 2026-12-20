@@ -31,8 +31,10 @@ use reifydb_runtime::context::{
 	spawner::Spawner,
 	transaction::TransactionContext,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, row_values, rows_of},
+};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,

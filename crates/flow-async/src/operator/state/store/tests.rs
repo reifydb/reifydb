@@ -12,7 +12,7 @@ use reifydb_core::{
 	},
 	state::timer::StateStore,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::error::ValueError;
 

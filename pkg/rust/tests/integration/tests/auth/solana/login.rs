@@ -3,17 +3,14 @@
 
 use std::collections::HashMap;
 
-use reifydb::{auth::service::AuthResponse, testing::db::TestDb};
-use reifydb_test_harness::{
-	auth::{AuthResponseAssert, auth_service},
-	fixture::identity::identity,
-};
+use reifydb::auth::service::AuthResponse;
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, fixture::identity::identity, prelude::*};
 
 use crate::auth::solana::{begin_challenge, complete_challenge, keypair};
 
 #[test]
 fn test_login_resolves_identity_by_public_key_attribute() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (signing_key, pubkey) = keypair(7);
 
@@ -22,7 +19,7 @@ fn test_login_resolves_identity_by_public_key_attribute() {
 	// harness writes exactly as the auth service would.
 	let alice = identity("alice").solana_key(&pubkey).create(&db);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let (challenge_id, message) =
 		begin_challenge(&service, HashMap::from([("identifier".to_string(), pubkey.clone())]));
 
@@ -33,11 +30,11 @@ fn test_login_resolves_identity_by_public_key_attribute() {
 
 #[test]
 fn test_unknown_public_key_without_provisioning_credentials_fails() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (_, pubkey) = keypair(11);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 
 	// Without a public_key credential there is nothing to auto-provision from, and no
 	// identity carries this attribute value: the login must fail closed instead of

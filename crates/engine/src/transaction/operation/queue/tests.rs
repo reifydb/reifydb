@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, row::RowKey},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::interceptor::{WithInterceptors, transaction::post_commit};
 use reifydb_value::util::cowvec::CowVec;
 

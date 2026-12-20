@@ -5,7 +5,7 @@
 
 use rand::{RngExt, rngs::StdRng};
 use reifydb_core::interface::change::Change;
-use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
+use reifydb_testing::chaos::operator::workload::{Lanes, Workload};
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use crate::framework::generator;

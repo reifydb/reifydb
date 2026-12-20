@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin("CREATE DEFERRED VIEW app::agg { g: int32, n: int64, top: int32 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");
@@ -50,7 +49,7 @@ fn a_later_row_moves_the_grouped_row_to_its_own_newer_time() {
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 	insert(&db, 2, 1, 9, "2026-01-01T00:03:20Z");
-	db.await_row_count("FROM app::w | filter { s == @2026-01-01T00:03:00Z and n == 1 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { s == @2026-01-01T00:03:00Z and n == 1 }", 1, TIMEOUT);
 
 	let buckets = buckets(&db);
 	assert!(

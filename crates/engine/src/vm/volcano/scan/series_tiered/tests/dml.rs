@@ -3,7 +3,7 @@
 
 use std::thread;
 
-use reifydb_test_harness::engine::TestAdminTransaction;
+use reifydb_testing::engine::TestAdminTransaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_core::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::identity::IdentityId;
 
 fn listed(db: &TestDb, id: EphemeralSubscriptionId) -> usize {
@@ -16,7 +17,7 @@ fn listed(db: &TestDb, id: EphemeralSubscriptionId) -> usize {
 #[test]
 fn a_failed_worker_registration_leaves_no_ephemeral_subscription_behind() {
 	// A failed subscribe returns no id, so any store entry it leaves can never be unregistered by anyone.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::keep { id: int32 }");
 	db.admin("CREATE TABLE app::gone { id: int32 }");

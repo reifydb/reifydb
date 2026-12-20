@@ -3,7 +3,7 @@
 
 use std::thread;
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
@@ -11,7 +11,11 @@ use reifydb_core::interface::catalog::{
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
-use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_testing::{
+	db::TestDb,
+	flow::rows::{row_values, typed_columns},
+	prelude::*,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -43,7 +47,7 @@ fn table(db: &TestDb) {
 #[test]
 fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 	// Clients key subscription rows by #rownum, so the live feed must carry it although the query never names it.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	table(&db);
 	let options = EphemeralSubscribeOptions {
 		hydration: HydrationConfig {
@@ -85,7 +89,7 @@ fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 #[test]
 fn hydration_carries_rownum_it_never_names() {
 	// Hydration answers through a plain query, which must still carry the row numbers the feed keys on.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	table(&db);
 	db.command("INSERT app::t [{id: 10, qty: 1}, {id: 20, qty: 2}]");
 

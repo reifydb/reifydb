@@ -3,16 +3,14 @@
 
 use std::collections::HashMap;
 
-use reifydb::{
-	IdentityId, MockClock, catalog::find_token_by_value, testing::db::TestDb, transaction::transaction::Transaction,
-};
-use reifydb_test_harness::auth::AuthResponseAssert;
+use reifydb::{IdentityId, MockClock, catalog::find_token_by_value, transaction::transaction::Transaction};
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::value::{datetime::DateTime, identity::IdentityKind};
 
 const HOUR_NANOS: i64 = 3_600_000_000_000;
 
 fn guest_db(mock: &MockClock) -> TestDb {
-	let db = TestDb::builder().mock_clock(mock.clone()).memory(|builder| builder);
+	let db = TestDb::builder().mock_clock(mock.clone()).memory();
 	db.admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: 1h }");
 	db
 }
@@ -54,7 +52,7 @@ fn every_guest_login_is_a_new_identity() {
 
 #[test]
 fn an_undeclared_guest_method_is_not_enabled() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.auth_service().authenticate("guest", HashMap::new()).unwrap().expect_method_not_enabled("guest");
 }
 
@@ -85,7 +83,7 @@ fn a_guest_credential_cannot_be_created() {
 
 #[test]
 fn the_guest_method_cannot_promote_guests() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	let err = db.try_admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: 1h, promote_guest: true }").unwrap_err();
 	assert_eq!(err.diagnostic().code, "CA_121");
 }

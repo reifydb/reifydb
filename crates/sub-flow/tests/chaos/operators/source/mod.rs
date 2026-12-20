@@ -40,14 +40,16 @@ use reifydb_core::{
 };
 use reifydb_flow::operator::source::SourceOperator;
 use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_chaos::{
-	corpus::Corpus,
-	fuzz::{run_reported, split},
-	operator::{
-		drive as driver,
-		scenario::{BatchSize, Scenario},
+use reifydb_testing::{
+	chaos::{
+		corpus::Corpus,
+		fuzz::{run_reported, split},
+		operator::{
+			drive as driver,
+			scenario::{BatchSize, Scenario},
+		},
 	},
+	engine::TestEngine,
 };
 use reifydb_value::{
 	error::ValueError,

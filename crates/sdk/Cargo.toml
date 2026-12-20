@@ -48,8 +48,7 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
-reifydb-testing-chaos = { workspace = true, features = ["operator"] }
-reifydb-testing-sdk = { workspace = true }
+reifydb-testing = { workspace = true, features = ["operator", "sdk"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

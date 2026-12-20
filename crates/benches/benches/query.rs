@@ -20,10 +20,10 @@ use reifydb_benches::{
 };
 use reifydb_client::WireFormat;
 use reifydb_runtime::context::clock::Clock;
-use reifydb_testing_scenario::{
+use reifydb_testing::scenario::{
+	Scenario,
 	query::{NamedQuery, OperationKind},
 	registry,
-	scenario::Scenario,
 };
 use reifydb_value::value::duration::Duration;
 use rustls::crypto::ring::default_provider;

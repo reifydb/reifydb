@@ -12,7 +12,7 @@ use reifydb_codec::frame::Frame;
 use reifydb_core::commit::position::FlowCaughtUpPosition;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
-	Runtime, RuntimeConfig,
+	Runtime,
 	context::clock::{Clock, MockClock},
 	shutdown::Shutdown,
 };
@@ -23,6 +23,8 @@ use wasm_bindgen::prelude::*;
 use web_sys::console;
 
 mod build;
+
+use build::WasmRuntimeConfig;
 mod error;
 mod session;
 mod utils;
@@ -129,12 +131,12 @@ pub struct WasmDB {
 impl WasmDB {
 	#[wasm_bindgen(constructor)]
 	pub fn new() -> Result<WasmDB, JsValue> {
-		Self::build(RuntimeConfig::default())
+		Self::build(WasmRuntimeConfig::default())
 	}
 
 	pub fn testing(options: &JsValue) -> Result<WasmDB, JsValue> {
 		Self::build(
-			RuntimeConfig::default()
+			WasmRuntimeConfig::default()
 				.seeded(testing_seed(options)?)
 				.clock(Clock::Mock(MockClock::from_millis(0))),
 		)

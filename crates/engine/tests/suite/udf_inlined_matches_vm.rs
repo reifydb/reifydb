@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::value_type::field::FieldType;
 
 const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";

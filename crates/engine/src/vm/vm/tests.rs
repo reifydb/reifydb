@@ -9,8 +9,10 @@ use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::instruction::Instruction;
-use reifydb_test_harness::engine::{TestEngine, create_test_admin_transaction};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{
+	engine::{TestEngine, create_test_admin_transaction},
+	flow::rows::typed_columns,
+};
 use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,

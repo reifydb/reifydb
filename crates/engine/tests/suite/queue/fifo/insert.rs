@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::queue::Queue;
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	change::RowChange,
 	interceptor::{interceptors::Interceptors, transaction::post_commit},

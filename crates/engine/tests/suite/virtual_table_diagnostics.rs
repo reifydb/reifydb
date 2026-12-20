@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 #[test]
 fn an_unknown_system_virtual_table_reports_an_error_naming_it() {

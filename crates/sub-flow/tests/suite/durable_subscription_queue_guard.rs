@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::{
 	frame::Frame,
 	row::view::{RowOverlayIndex, RowSlot},
@@ -14,6 +13,7 @@ use reifydb_routine::procedure::queue::{
 	ack::settle_items, claim::claim_items, extend::extend_leases, token::ClaimToken,
 };
 use reifydb_routine_abi::output::ProcedureOutput;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
@@ -29,13 +29,17 @@ const REFUSED: &str = "queue access refused: queue `system::subscription::queue:
 
 fn setup() -> TestDb {
 	// Two source rows, so the durable queue holds two items before any test body runs.
-	let db = TestDb::builder().running_clock().lifecycle_auto().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().lifecycle_auto().with_flow(|f| f).memory();
 	db.admin("create namespace test");
 	db.admin("create table test::src { id: int32, kind: utf8 } with { time: processing }");
 	db.admin("create queue test::jobs { id: int32 } with { fifo: {} }");
 	db.command("insert test::src [{ id: 1, kind: 'a' }, { id: 2, kind: 'b' }]");
 	db.admin("create durable subscription test::feed { id: int32, kind: utf8 } as { from test::src }");
-	assert_eq!(db.await_row_count(&format!("from {DURABLE_QUEUE}"), 2, TIMEOUT), 2, "the flow must fill the queue");
+	assert_eq!(
+		db.await_row_count_advancing(&format!("from {DURABLE_QUEUE}"), 2, TIMEOUT),
+		2,
+		"the flow must fill the queue"
+	);
 	db
 }
 

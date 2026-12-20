@@ -12,7 +12,6 @@ use reifydb::{
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
-	testing::db::TestDb,
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::{
@@ -22,7 +21,7 @@ use reifydb_core::interface::catalog::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -123,10 +122,11 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		info: RoutineInfo::new("latch::pass"),
 		latch: latch.clone(),
 	});
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_routines(move |routines| routines.register_function(function))
-			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(1))
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_routines(move |routines| routines.register_function(function))
+		.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(1))
+		.memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
 

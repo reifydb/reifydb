@@ -6,8 +6,10 @@ use std::sync::Arc;
 use reifydb_codec::frame::Frame;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_test_harness::engine::{TestEngine, create_test_admin_transaction};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{
+	engine::{TestEngine, create_test_admin_transaction},
+	flow::rows::typed_columns,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,

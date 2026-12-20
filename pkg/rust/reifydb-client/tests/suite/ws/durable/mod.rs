@@ -4,7 +4,7 @@
 use std::{future::Future, sync::Arc};
 
 use reifydb::{
-	ConfigKey, Database, RuntimeConfig, WithSubsystem, server,
+	ConfigKey, Database, ServerRuntimeConfig, WithSubsystem, server,
 	sub_server_ws::acceptor::{Access, WsStreamAcceptor},
 };
 use reifydb_client::{
@@ -40,7 +40,7 @@ fn create_durable_server() -> Database {
 	// Leases never run out on the shared helper's stopped clock, so this server must keep the real one.
 	let _ = default_provider().install_default();
 	server::memory()
-		.with_runtime_config(RuntimeConfig::default())
+		.with_runtime_config(ServerRuntimeConfig::default())
 		.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(LEASE_TIMEOUT_INTERVAL))
 		.with_flow(|flow| flow)
 		.with_ws(|ws| ws.admin_bind_addr("::1:0"))

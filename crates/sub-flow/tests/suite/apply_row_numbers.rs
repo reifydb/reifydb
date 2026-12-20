@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -18,6 +17,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},
@@ -107,9 +107,7 @@ impl UnmanagedOperator for RownumProbe {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<RownumProbe>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<RownumProbe>()).memory()
 }
 
 #[test]
@@ -123,7 +121,7 @@ fn a_guest_apply_is_handed_the_row_numbers_of_its_input() {
 	);
 
 	db.command("INSERT app::t [{ id: 10 }, { id: 20 }]");
-	db.await_row_count("FROM app::v", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
 
 	let frames = db.query_as_root("FROM app::v | sort { id:ASC }", ()).expect("query view");
 	let seen: Vec<(i32, i64)> = frames

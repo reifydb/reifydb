@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use vortex_alp::initialize as alp_initialize;
-use vortex_array::array_session;
-use vortex_array::session::ArraySessionExt;
+use vortex_array::{array_session, session::ArraySessionExt};
 use vortex_datetime_parts::initialize as datetime_parts_initialize;
 use vortex_decimal_byte_parts::initialize as decimal_byte_parts_initialize;
 use vortex_fastlanes::initialize as fastlanes_initialize;

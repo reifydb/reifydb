@@ -4,4 +4,4 @@
 pub mod fuzz;
 pub mod workload;
 
-pub use reifydb_testing_flow::{generator, harness};
+pub use reifydb_testing::flow::{generator, harness};

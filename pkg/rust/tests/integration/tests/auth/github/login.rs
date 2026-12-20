@@ -6,24 +6,20 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb::{
 	IdentityId,
 	auth::service::{AuthResponse, AuthService},
-	testing::db::TestDb,
 	value::value::Value,
 };
-use reifydb_test_harness::{
-	auth::{AuthResponseAssert, auth_service},
-	lookup::{find_identity_by_attribute, identity_attribute},
-};
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 
 use super::{StubGithubApi, octocat};
 
 const CLIENT_SECRET: &str = "test-client-secret";
 
 fn github_db() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)))
+	TestDb::builder().running_clock().with_auth(|a| a.github_client_secret(CLIENT_SECRET)).memory()
 }
 
 fn configured_service(db: &TestDb, api: StubGithubApi) -> AuthService {
-	auth_service(db).configure(|c| c.github_client_secret(CLIENT_SECRET)).github_api(Arc::new(api)).build()
+	db.auth_service_factory().configure(|c| c.github_client_secret(CLIENT_SECRET)).github_api(Arc::new(api)).build()
 }
 
 fn begin_login(service: &AuthService) -> (String, HashMap<String, String>) {
@@ -54,7 +50,7 @@ fn full_login(service: &AuthService) -> AuthResponse {
 }
 
 fn find_github_identity_id(db: &TestDb, user_id: &str) -> Option<IdentityId> {
-	find_identity_by_attribute(db, "github_user_id", &Value::Utf8(user_id.to_string())).map(|ident| ident.id)
+	db.find_identity_by_attribute("github_user_id", &Value::Utf8(user_id.to_string())).map(|ident| ident.id)
 }
 
 #[test]
@@ -180,7 +176,7 @@ fn test_replayed_challenge_fails() {
 #[test]
 fn test_unconfigured_github_fails() {
 	// Without a host secret the method must be refused at declaration, never stored to fail at login.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	let err = db
 		.try_admin("CREATE AUTHENTICATION METHOD github WITH { ttl: forever, client_id: 'test-client-id', redirect_uri: 'http://localhost:8080/auth/github/callback' }")
 		.unwrap_err();
@@ -225,8 +221,8 @@ fn test_github_login_attribute_recorded_when_declared() {
 	// The declared attribute is the embedder's opt-in to display the github login in
 	// their UI; after sign-in it must hold the fetched login name, alongside the
 	// auto-managed github_user_id lookup attribute.
-	assert_eq!(identity_attribute(&db, identity, "github_login"), Some(Value::Utf8("octocat".to_string())));
-	assert_eq!(identity_attribute(&db, identity, "github_user_id"), Some(Value::Utf8("583231".to_string())));
+	assert_eq!(db.identity_attribute(identity, "github_login"), Some(Value::Utf8("octocat".to_string())));
+	assert_eq!(db.identity_attribute(identity, "github_user_id"), Some(Value::Utf8("583231".to_string())));
 }
 
 #[test]
@@ -246,8 +242,8 @@ fn test_login_succeeds_without_declared_attribute() {
 	// auto-managed, because identity resolution depends on it.
 	let (identity, _) = full_login(&service).expect_authenticated();
 
-	assert_eq!(identity_attribute(&db, identity, "github_login"), None);
-	assert_eq!(identity_attribute(&db, identity, "github_user_id"), Some(Value::Utf8("583231".to_string())));
+	assert_eq!(db.identity_attribute(identity, "github_login"), None);
+	assert_eq!(db.identity_attribute(identity, "github_user_id"), Some(Value::Utf8("583231".to_string())));
 }
 
 #[test]

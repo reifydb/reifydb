@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 fn engine_with_sources(time: &str) -> TestEngine {
 	// Both sides declare the same domain so only the `with { time: ... }` clause varies across the cases.

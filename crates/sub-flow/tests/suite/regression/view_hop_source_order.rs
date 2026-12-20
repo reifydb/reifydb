@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{SqliteConfig, Value, WalMode, WithSubsystem, testing::db::TestDb};
+use reifydb::{SqliteConfig, Value, WalMode};
 use reifydb_core::{
 	common::{ChangeVersion, SourceVersion},
 	interface::catalog::{
@@ -10,7 +10,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_engine::lift::entry_changed_objects;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 use crate::layers::layer_sources;
@@ -19,7 +19,7 @@ const SETTLE: Duration = Duration::from_seconds_const(10);
 const LIVE_ROUNDS: usize = 50;
 
 fn memory_db() -> TestDb {
-	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let mut db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.hold_commits();
 	db
 }
@@ -27,20 +27,17 @@ fn memory_db() -> TestDb {
 fn sqlite_db(config: &SqliteConfig) -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())).with_flow(|f| f))
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.with_flow(|f| f)
+		.sqlite(config.clone())
 }
 
 fn sqlite_db_without_flow(config: &SqliteConfig) -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.sqlite(config.clone(), |builder| builder.with_wal(|wal| wal.mode(WalMode::default())))
+	TestDb::builder().running_clock().with_wal(|wal| wal.mode(WalMode::default())).sqlite(config.clone())
 }
 
 fn settle(db: &TestDb) {
-	assert!(
-		db.await_all_flows(SETTLE),
-		"flows never caught up; a stalled gate is a liveness defect, not an ordering one"
-	);
+	db.await_all_flows_advancing(SETTLE);
 }
 
 fn create_tables(db: &TestDb) {

@@ -5,24 +5,26 @@
 //! cadence. Driven end to end because the append path crosses the sampler, the bulk series insert and the
 //! bootstrap-declared series schema; a column drift anywhere leaves the series silently unwritten.
 
-use reifydb::{ConfigKey, Value, embedded as db_embedded, testing::db::TestDb};
+use reifydb::{ConfigKey, Value, embedded as db_embedded};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 #[test]
 fn snapshots_append_readings_when_the_interval_is_set() {
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-			.with_config(ConfigKey::MetricsSnapshotInterval, Value::duration_milliseconds(40))
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+		.with_config(ConfigKey::MetricsSnapshotInterval, Value::duration_milliseconds(40))
+		.memory();
 
-	let rows = db.await_row_count("from system::metric::runtime::mvcc::snapshots", 1, TIMEOUT);
+	let rows = db.await_row_count_advancing("from system::metric::runtime::mvcc::snapshots", 1, TIMEOUT);
 	assert!(rows >= 1, "the mvcc ::current reading never reached its ::snapshots series");
 
 	// Lifecycle rows carry a none-valued optional column (binding), so this pins the
 	// append path's none handling against the wide series schema.
-	let lifecycle = db.await_row_count("from system::metric::lifecycle::snapshots", 1, TIMEOUT);
+	let lifecycle = db.await_row_count_advancing("from system::metric::lifecycle::snapshots", 1, TIMEOUT);
 	assert!(lifecycle >= 1, "the lifecycle ::current reading never reached its ::snapshots series");
 }
 
@@ -31,11 +33,12 @@ fn snapshots_stay_empty_when_the_interval_is_none() {
 	// none means no snapshotting at all; the ordering trick makes this deterministic: once
 	// ::current has published, the sampler has ticked, so an unwritten series is a decision,
 	// not a race.
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+		.memory();
 
-	db.await_row_count("from system::metric::runtime::mvcc::current", 1, TIMEOUT);
+	db.await_row_count_advancing("from system::metric::runtime::mvcc::current", 1, TIMEOUT);
 	assert_eq!(
 		db.row_count("from system::metric::runtime::mvcc::snapshots"),
 		0,

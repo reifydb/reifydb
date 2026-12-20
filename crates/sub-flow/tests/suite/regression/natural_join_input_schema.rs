@@ -3,16 +3,15 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
 	db.admin("CREATE TABLE app::u { c: int32, e: int32 }");
@@ -50,7 +49,7 @@ fn assert_view_fills_in(view: &str) -> Result<(), String> {
 	let db = make_db();
 	db.admin(view);
 	insert_matching_rows(&db);
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		1 => Ok(()),
 		rows => Err(format!("the shared column a must join the two rows like a batch query, got {rows} rows")),
 	}
@@ -112,7 +111,7 @@ fn a_deferred_view_with_a_natural_join_on_a_rolling_window_output_fills_in() -> 
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command("INSERT app::p [{ a: 2, b: 99, v: 1.5 }]");
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		1 => Ok(()),
 		rows => Err(format!("the shared column a must join the table row and the window row, got {rows} rows")),
 	}
@@ -128,7 +127,7 @@ fn a_deferred_view_with_a_natural_join_on_a_tumbling_window_output_fills_in() ->
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command(r#"INSERT app::q [{ a: 2, b: 99, v: 7, ts: "2026-01-01T00:01:10Z" }]"#);
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		1 => Ok(()),
 		rows => Err(format!("the shared column a must join the table row and the window row, got {rows} rows")),
 	}
@@ -144,7 +143,7 @@ fn a_deferred_view_with_a_natural_join_on_a_sliding_window_output_fills_in() -> 
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command(r#"INSERT app::q [{ a: 2, b: 99, v: 1.5, ts: "2026-01-01T00:01:10Z" }]"#);
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		0 => Err("the shared column a must join the table row and a sliding window row, got 0 rows".to_string()),
 		_ => Ok(()),
 	}
@@ -160,7 +159,7 @@ fn a_deferred_view_with_a_natural_join_on_a_series_source_fills_in() -> Result<(
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command("INSERT app::s [{ ts: 1, a: 2, e: 200 }]");
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		1 => Ok(()),
 		rows => Err(format!("the shared column a must join the table and series rows, got {rows} rows")),
 	}
@@ -215,7 +214,7 @@ fn a_deferred_view_with_a_left_join_on_an_extended_side_writes_none_for_an_unmat
 	);
 	db.command("INSERT app::t [{ a: 5, b: 50 }]");
 
-	let rows = db.await_row_count("FROM app::v", 1, SETTLE);
+	let rows = db.await_row_count_advancing("FROM app::v", 1, SETTLE);
 	if rows != 1 {
 		return Err(format!("the unmatched left row must reach the view, got {rows} rows"));
 	}

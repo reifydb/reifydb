@@ -80,6 +80,34 @@ pub struct Sqlite {
 
 pub struct Memory(pub(crate) MemoryOnlyConfig);
 
+impl Memory {
+	pub fn new() -> Self {
+		Self(MemoryOnlyConfig::default())
+	}
+}
+
+impl Sqlite {
+	pub fn new(config: SqliteConfig) -> Self {
+		Self {
+			config,
+			operator: BufferedDiskConfig::default(),
+			#[cfg(feature = "testing")]
+			operator_hooks: None,
+		}
+	}
+
+	pub fn with_operator_store_config(mut self, config: BufferedDiskConfig) -> Self {
+		self.operator = config;
+		self
+	}
+
+	#[cfg(feature = "testing")]
+	pub fn with_operator_hooks(mut self, hooks: OperatorHooks) -> Self {
+		self.operator_hooks = Some(hooks);
+		self
+	}
+}
+
 pub trait Engine: sealed::Sealed {}
 
 impl Engine for Sqlite {}

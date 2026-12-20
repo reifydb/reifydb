@@ -44,10 +44,9 @@ libc = { workspace = true }
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_metric_profiler", "testing"] }
-reifydb-test-harness = { workspace = true }
+reifydb-testing = { workspace = true, features = ["engine", "flow", "db", "profiler"] }
 reifydb-store-single = { workspace = true, features = ["sqlite"] }
 reifydb-store-multi = { workspace = true, features = ["sqlite"] }
-reifydb-testing-flow = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

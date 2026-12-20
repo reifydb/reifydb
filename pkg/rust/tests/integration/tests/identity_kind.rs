@@ -11,10 +11,9 @@
 
 use std::collections::HashMap;
 
-use reifydb::testing::db::TestDb;
 use reifydb_codec::frame::Frame;
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_test_harness::auth::AuthResponseAssert;
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, identity::IdentityId},
@@ -43,13 +42,13 @@ fn kind_of(db: &TestDb, name: &str) -> String {
 
 #[test]
 fn root_is_bootstrapped_with_the_root_kind() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	assert_eq!(kind_of(&db, "root"), "root");
 }
 
 #[test]
 fn create_user_and_create_service_persist_distinct_kinds() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create user alice");
 	db.admin("create service probe_a");
 
@@ -61,7 +60,7 @@ fn create_user_and_create_service_persist_distinct_kinds() {
 fn a_service_authenticates_by_token_and_is_refused_a_password() {
 	// The end-to-end shape uptime's probes rely on: a service principal with a
 	// fixed token, which the engine will not let hold a password credential.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create service probe_a");
 	db.admin("create authentication method token with { ttl: forever }");
 	db.admin("create authentication for probe_a { method: token; token: 'probe-secret' }");
@@ -82,7 +81,7 @@ fn a_hyphenated_service_name_round_trips() {
 	// uptime names its probes `probe-a` / `probe-b`. A hyphen is a minus token in
 	// RQL, so the name only parses when backtick-quoted; this is exactly the form
 	// uptime's provisioning emits.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create service `probe-a`");
 	db.admin("create authentication method token with { ttl: forever }");
 	db.admin("create authentication for `probe-a` { method: token; token: 'probe-a-dev-token' }");
@@ -106,7 +105,7 @@ fn root_cannot_be_dropped() {
 	// Before identity kinds there was no guard of any sort on drop_identity, so
 	// `DROP USER root` succeeded and removed the bootstrap identity. Root only
 	// exists in a bootstrapped database, which is why this lives here.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	let err = admin_err(&db, "drop user root");
 	assert!(err.contains("CA_095"), "expected CA_095, got: {err}");
 	assert_eq!(kind_of(&db, "root"), "root", "root must survive the rejected drop");
@@ -116,7 +115,7 @@ fn root_cannot_be_dropped() {
 fn root_cannot_be_altered() {
 	// Attributes are only ever read through $identity, which is not populated
 	// for privileged identities, so setting one on root is a silent no-op.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create user attribute org_id: utf8");
 
 	let alter_err = admin_err(&db, "alter user root { org_id: 'acme' }");
@@ -129,7 +128,7 @@ fn root_can_still_be_given_credentials() {
 	// attaching a token to root first. An earlier version of the builtin guard
 	// covered CREATE AUTHENTICATION too and broke every grpc/http/ws auth test.
 	// The builtin guard must never extend to credentials.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create authentication method token with { ttl: forever }");
 	let frames = db.admin("create authentication for root { method: token; token: 'roottok' }");
 

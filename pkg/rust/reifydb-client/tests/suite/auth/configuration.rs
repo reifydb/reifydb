@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use bs58::encode as bs58_encode;
 use ed25519_dalek::{Signer, SigningKey};
 use reifydb::{
-	Database, RuntimeConfig,
+	Database, ServerRuntimeConfig,
 	runtime::context::clock::{Clock, MockClock},
 	server,
 };
@@ -23,7 +23,7 @@ use crate::{
 fn server_with_mock_clock(clock: &MockClock) -> Database {
 	// Without a mock clock the test would have to sleep out the whole session ttl.
 	let _ = rustls::crypto::ring::default_provider().install_default();
-	let mut config = RuntimeConfig::default().seeded(0);
+	let mut config = ServerRuntimeConfig::default().seeded(0);
 	config.clock = Clock::Mock(clock.clone());
 	server::memory()
 		.with_runtime_config(config)

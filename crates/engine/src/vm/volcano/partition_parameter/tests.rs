@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
+use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_value::{fragment::Fragment, util::hash::xxh3_128};
 
 use super::*;

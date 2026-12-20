@@ -17,7 +17,7 @@ use reifydb_sdk::flow::operator::{
 	extern_c::binding::exports::{create_descriptor, create_operator_instance},
 };
 use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
-use reifydb_testing_sdk::{in_process::transaction::TestFlowTransaction, output::single_change};
+use reifydb_testing::sdk::{in_process::transaction::TestFlowTransaction, output::single_change};
 use reifydb_value::error::ValueError;
 
 const OPERATOR: OperatorId = OperatorId(1);

@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{

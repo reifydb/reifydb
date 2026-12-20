@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::path::Path;
+
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{
-	Frame, SqliteConfig, Value, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
+use reifydb::{Frame, SqliteConfig, Value};
+use reifydb_testing::{
+	assert::{column_values, rows},
+	db::TestDb,
+	prelude::*,
+	tempdir::temp_dir,
 };
-use reifydb_test_harness::assert::{column_values, rows};
 use reifydb_value::value::{duration::Duration, value_type::ValueType};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(60);
@@ -74,11 +78,11 @@ impl Latency {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+fn sqlite(path: &Path) -> TestDb {
+	TestDb::builder().running_clock().with_flow(|f| f).sqlite(SqliteConfig::new(path))
 }
 
 fn declare(db: &TestDb, latency: Latency) {
@@ -175,7 +179,7 @@ fn summary(rows: &[(Vec<String>, Option<Canonical>)]) -> Summary<'_> {
 }
 
 fn assert_views_match_batch(db: &TestDb, step: &str) {
-	assert!(db.await_all_flows(TIMEOUT), "{step}: the flows must process every change");
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_stored_views_match_batch(db, step);
 }
 
@@ -314,24 +318,28 @@ fn cycle(latency: Latency) {
 }
 
 fn restart(latency: Latency) {
-	let path = TempDbPath::new("digest_view_restart");
-	let rows = corpus(latency);
-	let (before, after) = rows.split_at(ROWS / 2);
-	{
-		let mut db = sqlite(&path);
-		declare(&db, latency);
-		insert(&db, before);
-		assert_views_match_batch(&db, "before the restart");
-		db.stop();
-	}
+	temp_dir(|dir| {
+		let path = dir.join("digest_view_restart.reifydb");
+		let rows = corpus(latency);
+		let (before, after) = rows.split_at(ROWS / 2);
+		{
+			let mut db = sqlite(&path);
+			declare(&db, latency);
+			insert(&db, before);
+			assert_views_match_batch(&db, "before the restart");
+			db.stop();
+		}
 
-	let mut db = sqlite(&path);
-	assert_stored_views_match_batch(&db, "right after the restart");
-	insert(&db, after);
-	db.command("DELETE app::t FILTER { id >= 200 and id < 900 }");
-	db.command("UPDATE app::t { g: 2 } FILTER { g == 1 and id >= 1000 and id < 2200 }");
-	assert_views_match_batch(&db, "changes after the restart");
-	db.stop();
+		let mut db = sqlite(&path);
+		assert_stored_views_match_batch(&db, "right after the restart");
+		insert(&db, after);
+		db.command("DELETE app::t FILTER { id >= 200 and id < 900 }");
+		db.command("UPDATE app::t { g: 2 } FILTER { g == 1 and id >= 1000 and id < 2200 }");
+		assert_views_match_batch(&db, "changes after the restart");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
@@ -373,23 +381,26 @@ fn a_duration_digest_view_keeps_its_slot_state_across_a_restart() {
 #[test]
 fn a_reopened_database_whose_flows_are_caught_up_reports_them_caught_up() {
 	// A quiet reopened database must report its flows caught up, otherwise every settle wait times out.
-	let path = TempDbPath::new("digest_view_reopen_caught_up");
-	{
-		let mut db = sqlite(&path);
-		db.admin("CREATE NAMESPACE app");
-		db.admin("CREATE TABLE app::t { id: int32, g: int32, weight: float64 }");
-		db.admin(
-			"CREATE DEFERRED VIEW app::sums { g: int32, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
-		);
-		db.command("INSERT app::t [{ id: 1, g: 1, weight: 1.0 }]");
-		assert!(db.await_all_flows(TIMEOUT), "precondition: the flow catches up before the restart");
-		db.stop();
-	}
+	temp_dir(|dir| {
+		let path = dir.join("digest_view_reopen_caught_up.reifydb");
+		{
+			let mut db = sqlite(&path);
+			db.admin("CREATE NAMESPACE app");
+			db.admin("CREATE TABLE app::t { id: int32, g: int32, weight: float64 }");
+			db.admin(
+				"CREATE DEFERRED VIEW app::sums { g: int32, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
+			);
+			db.command("INSERT app::t [{ id: 1, g: 1, weight: 1.0 }]");
+			db.await_all_flows_advancing(TIMEOUT);
+			db.stop();
+		}
 
-	let mut db = sqlite(&path);
-	let caught_up = db.await_all_flows(Duration::from_seconds_const(10));
-	let views = rows(&db.query("FROM app::sums"));
-	db.stop();
-	assert_eq!(views.len(), 1, "precondition: the stored view row survives the restart");
-	assert!(caught_up, "a reopened database with no new commits must report its flows caught up");
+		let mut db = sqlite(&path);
+		db.await_all_flows_advancing(Duration::from_seconds_const(10));
+		let views = rows(&db.query("FROM app::sums"));
+		db.stop();
+		assert_eq!(views.len(), 1, "precondition: the stored view row survives the restart");
+		Ok(())
+	})
+	.unwrap();
 }

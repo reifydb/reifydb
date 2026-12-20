@@ -25,7 +25,7 @@ use reifydb_core::{
 use reifydb_flow::operator::source::SourceOperator;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_store_operator::{api::StateRead, store::OperatorStore, types::OperatorWrite};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	util::hash::Hash128,

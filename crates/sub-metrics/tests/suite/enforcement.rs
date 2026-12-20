@@ -10,7 +10,7 @@ use reifydb_catalog::{
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
 #[derive(Clone)]

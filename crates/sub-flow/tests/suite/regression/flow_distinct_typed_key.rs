@@ -22,8 +22,11 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;
-use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, row_values, rows_of},
+	sdk::operator::transaction::FlowTxn,
+};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

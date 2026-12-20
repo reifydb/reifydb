@@ -50,7 +50,7 @@ reifydb-workspace-hack = { workspace = true }
 [dev-dependencies]
 reifydb-routine = { workspace = true }
 reifydb-rql-expression = { workspace = true }
-reifydb-testing-sdk = { workspace = true }
+reifydb-testing = { workspace = true, features = ["operator", "sdk", "engine", "flow", "db"] }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb-store-multi = { workspace = true, features = ["testing"] }
@@ -62,9 +62,6 @@ reifydb-routine-abi = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-sub-lifecycle = { workspace = true }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
-reifydb-test-harness = { workspace = true, features = ["operator"] }
-reifydb-testing-chaos = { workspace = true, features = ["operator"] }
-reifydb-testing-flow = { workspace = true }
 reifydb-testing-macro = { workspace = true }
 rand = { workspace = true }
 tracing-subscriber = { workspace = true }

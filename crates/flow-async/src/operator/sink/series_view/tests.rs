@@ -28,8 +28,10 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

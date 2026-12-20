@@ -7,12 +7,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::{
 	catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
 	change::StagedBatch,
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, identity::IdentityId},
@@ -33,7 +34,7 @@ fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 }
 
 fn setup() -> (TestDb, IdentityId, IdentityId) {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace app");
 	db.admin("create table app::docs { owner_id: identityid, content: utf8 }");
 	db.admin("create user alice");

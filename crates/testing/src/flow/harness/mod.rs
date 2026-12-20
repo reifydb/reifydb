@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	mem, slice,
+	sync::{
+		Arc,
+		atomic::{AtomicU64, Ordering},
+	},
+};
+
+use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_core::interface::catalog::flow::OperatorId;
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_core::interface::flow::OperatorCapability;
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_core::operator_with::ApplyWith;
+use reifydb_core::{
+	actors::pending::{Pending, PendingWrite},
+	commit::tracker::WriteTracker,
+	common::{ChangeVersion, CommitVersion},
+	delta::RemoveVisibility,
+	interface::change::Change,
+	state::timer::TimerKind,
+};
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_flow_async::operator::apply::ApplyOperator;
+use reifydb_flow_async::{
+	operator::{HostOperator, host::TxnHostContext, latest_row_time, sink::DurableSink},
+	timer::{Timer, timer_runs, wheel::TimerWheel},
+	transaction::{
+		DeferredParams, FlowTransaction,
+		deferred::DeferredTransaction,
+		substrate::{FlowSubstrate, operator_section},
+	},
+};
+use reifydb_runtime::context::{
+	RuntimeContext,
+	clock::{Clock, MockClock},
+	transaction::TransactionContext,
+};
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_sdk::flow::operator::MountedOperator;
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_sdk::flow::operator::OperatorMetadata;
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+use reifydb_sdk::flow::operator::mount::mount;
+use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
+use reifydb_transaction::{
+	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
+	interceptor::interceptors::Interceptors,
+};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, identity::IdentityId},
+};
+use reifydb_wal::lsn::Lsn;
+
+use crate::{
+	chaos::operator::{forget_pass::StateFootprint, subject::Subject},
+	engine::TestEngine,
+	sdk::{laid::assert_change_declared_optional, output::single_change},
+};
+
+mod clock;
+mod inspect;
+
+const ROUNDS_MAX: u32 = 4_096;
+static LSN: AtomicU64 = AtomicU64::new(0);
+
+pub struct Harness<O> {
+	engine: TestEngine,
+	operator: O,
+	clock: MockClock,
+	version: u64,
+	pending: Pending,
+	substrate: FlowSubstrate,
+	catalog: Catalog,
+	flow_watermark: Option<DateTime>,
+	input_layout: Option<RowLayout>,
+}
+
+impl<O> Harness<O> {
+	pub fn new(build: impl FnOnce(RuntimeContext) -> O) -> Self {
+		Self::with_engine(|_, runtime| build(runtime))
+	}
+
+	pub fn with_engine(build: impl FnOnce(&TestEngine, RuntimeContext) -> O) -> Self {
+		let engine = TestEngine::new();
+		let clock = engine.mock_clock();
+		let runtime = RuntimeContext::builder(engine.inner().runtime_context().spawner.clone())
+			.clock(Clock::Mock(clock.clone()))
+			.rng(engine.inner().rng().clone())
+			.version_epoch(engine.inner().version_epoch().clone())
+			.build();
+		let operator = build(&engine, runtime);
+		let substrate = FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		);
+		Self {
+			engine,
+			operator,
+			clock,
+			version: 1,
+			pending: Pending::new(),
+			substrate,
+			catalog: Catalog::testing(),
+			flow_watermark: None,
+			input_layout: None,
+		}
+	}
+
+	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
+		self.input_layout = Some(layout);
+		self
+	}
+
+	pub fn set_flow_watermark(&mut self, at: DateTime) {
+		self.flow_watermark = Some(at);
+	}
+
+	pub fn operator(&self) -> &O {
+		&self.operator
+	}
+
+	fn begin(&mut self, at: DateTime) -> DeferredTransaction {
+		let query = self
+			.engine
+			.multi()
+			.begin_query(self.engine.multi().generate_transaction_id())
+			.expect("begin_query");
+		let state_query = self
+			.engine
+			.multi()
+			.begin_query(self.engine.multi().generate_transaction_id())
+			.expect("begin_query");
+		let mut txn = DeferredTransaction::new(DeferredParams {
+			ctx: Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
+			version: CommitVersion(self.version),
+			pending: mem::take(&mut self.pending),
+			query: Some(query),
+			state_query: Some(state_query),
+			catalog: self.catalog.clone(),
+			interceptors: Interceptors::new(),
+			clock: Clock::Mock(self.clock.clone()),
+			substrate: self.substrate.clone(),
+			lookup: None,
+		});
+		txn.set_batch_time(Some(at));
+		if let Some(flow_watermark) = self.flow_watermark {
+			txn.set_flow_watermark(flow_watermark);
+		}
+		txn
+	}
+
+	fn end(&mut self, mut txn: DeferredTransaction) {
+		let pending = txn.take_pending();
+		let store =
+			self.substrate.operators.as_ref().expect("the flow harness is built with an operator store");
+		persist(store, &pending);
+		let mut rest = Pending::new();
+		for (key, write) in pending.rows_ordered() {
+			match write {
+				PendingWrite::Set(row) => rest.insert(vec![key.clone()], vec![row.clone()]),
+				PendingWrite::Remove {
+					announce: RemoveVisibility::Announced,
+				} => rest.remove(vec![key.clone()]),
+				PendingWrite::Remove {
+					announce: RemoveVisibility::Unobserved,
+				} => rest.remove_unobserved(key.clone()),
+				PendingWrite::Remove {
+					announce: RemoveVisibility::Silent,
+				} => rest.remove_silent(key.clone()),
+			}
+		}
+		self.pending = rest;
+		self.version += 1;
+	}
+}
+
+pub struct SinkStep {
+	pub writes: Vec<(EncodedKey, PendingWrite)>,
+	pub emitted: bool,
+}
+
+impl<O: DurableSink> Harness<O> {
+	pub fn apply_sink(&mut self, change: Change) -> Result<SinkStep, ValueError> {
+		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
+		let before = self.pending.clone();
+		let mut txn = self.begin(at);
+		self.operator.apply(&mut txn, change)?;
+		let writes = txn
+			.pending
+			.rows_ordered()
+			.filter(|(key, write)| !before.write_at(key).is_some_and(|earlier| same_write(earlier, write)))
+			.map(|(key, write)| (key.clone(), write.clone()))
+			.collect();
+		let emitted = txn.emitted;
+		self.end(txn);
+		Ok(SinkStep {
+			writes,
+			emitted,
+		})
+	}
+}
+
+fn same_write(a: &PendingWrite, b: &PendingWrite) -> bool {
+	match (a, b) {
+		(PendingWrite::Set(a), PendingWrite::Set(b)) => a == b,
+		(
+			PendingWrite::Remove {
+				announce: a,
+			},
+			PendingWrite::Remove {
+				announce: b,
+			},
+		) => a == b,
+		_ => false,
+	}
+}
+
+#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+impl Harness<ApplyOperator> {
+	pub fn guest<C: MountedOperator + OperatorMetadata + 'static>(
+		logic: C,
+		operator: OperatorId,
+		capabilities: &'static [OperatorCapability],
+	) -> Self {
+		Self::guest_with(logic, operator, capabilities, &ApplyWith::default())
+	}
+
+	pub fn guest_with<C: MountedOperator + OperatorMetadata + 'static>(
+		logic: C,
+		operator: OperatorId,
+		capabilities: &'static [OperatorCapability],
+		with: &ApplyWith,
+	) -> Self {
+		Self::new(|_| {
+			let mounted = mount(logic, operator, capabilities);
+			let layout = mounted
+				.output_layout()
+				.expect("mounted operator output layout")
+				.map(|layout| layout.user_layout())
+				.transpose()
+				.expect("mounted operator user layout");
+			ApplyOperator::new(layout, operator, mounted, with)
+				.and_then(ApplyOperator::with_bound_layouts)
+				.expect("apply operator build")
+		})
+	}
+
+	pub fn with_guest_input(mut self, layout: RowLayout) -> Self {
+		self.operator = self
+			.operator
+			.with_input_layout(Some(layout.clone()))
+			.with_bound_layouts()
+			.expect("apply operator binds its layouts");
+		self.input_layout = Some(layout);
+		self
+	}
+}
+
+impl<O: HostOperator> Harness<O> {
+	pub fn with_dictionaries(mut self) -> Self {
+		self.catalog = self.engine.inner().catalog().clone();
+		let single = self.engine.begin_admin(IdentityId::system()).expect("begin admin").single.clone();
+		let registry = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(
+			Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
+			single,
+		)));
+		self.substrate = FlowSubstrate::with_dictionary(
+			registry,
+			self.engine.inner().operator_state(),
+			WriteTracker::detached(),
+		);
+		self
+	}
+
+	pub fn dictionary_registry(&self) -> DictionaryAllocatorRegistry {
+		let single = self.engine.begin_admin(IdentityId::system()).expect("begin admin").single.clone();
+		DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(
+			Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
+			single,
+		)))
+	}
+
+	pub fn engine(&self) -> &TestEngine {
+		&self.engine
+	}
+
+	pub fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
+		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
+		self.assert_input_declared_optional(&change);
+		let operator = self.operator.id();
+		let version = change.version;
+		let mut txn = self.begin(at);
+		let out = {
+			let mut host = TxnHostContext::new(&mut txn, operator);
+			single_change(self.operator.apply(&mut host, change)?, operator, version)?
+		};
+		self.end(txn);
+		self.assert_output_declared_optional(&out)?;
+		Ok(out)
+	}
+
+	pub fn apply_all(&mut self, changes: Vec<Change>) -> Result<Vec<Change>, ValueError> {
+		let Some(first) = changes.first() else {
+			return Ok(Vec::new());
+		};
+		let operator = self.operator.id();
+		let mut txn = self.begin(batch_time_of(self.input_layout.as_ref(), first)?);
+		let mut outs = Vec::with_capacity(changes.len());
+		for change in changes {
+			txn.set_batch_time(Some(batch_time_of(self.input_layout.as_ref(), &change)?));
+			self.assert_input_declared_optional(&change);
+			let version = change.version;
+			let mut host = TxnHostContext::new(&mut txn, operator);
+			let out = single_change(self.operator.apply(&mut host, change)?, operator, version)?;
+			self.assert_output_declared_optional(&out)?;
+			outs.push(out);
+		}
+		self.end(txn);
+		Ok(outs)
+	}
+
+	fn assert_input_declared_optional(&self, change: &Change) {
+		if let Some(layout) = self.input_layout.as_ref() {
+			assert_change_declared_optional(layout, change);
+		}
+	}
+
+	fn assert_output_declared_optional(&self, change: &Change) -> Result<(), ValueError> {
+		if let Some(layout) = self.operator.output_layout()? {
+			assert_change_declared_optional(&layout, change);
+		}
+		Ok(())
+	}
+
+	pub fn on_timer(&mut self, timer: Timer) -> Result<Option<Change>, ValueError> {
+		let operator = self.operator.id();
+		let mut txn = self.begin(timer.due);
+		let out = {
+			let mut host = TxnHostContext::new(&mut txn, operator);
+			self.operator.on_timer(&mut host, timer)?
+		};
+		let out = out
+			.map(|output| single_change(output, operator, ChangeVersion::from(txn.version())))
+			.transpose()?;
+		self.end(txn);
+		Ok(out)
+	}
+
+	pub fn settle_timers(&mut self, flow_watermark_ms: i64) -> Result<Vec<Change>, ValueError> {
+		let flow_watermark = DateTime::from_epoch_millis(flow_watermark_ms)
+			.expect("a settle flow watermark is representable");
+		let operator = self.operator.id();
+		let mut emitted = Vec::new();
+		let mut rounds = 0u32;
+		loop {
+			let mut txn = self.begin(flow_watermark);
+			let due = TimerWheel::pop_due(operator, &mut txn, flow_watermark, usize::MAX)?;
+			if due.is_empty() {
+				self.end(txn);
+				return Ok(emitted);
+			}
+			rounds += 1;
+			assert!(
+				rounds <= ROUNDS_MAX,
+				"timer settling did not reach quiescence within {ROUNDS_MAX} rounds; the operator \
+				 keeps arming timers that are already due"
+			);
+			for run in timer_runs(due) {
+				if self.operator.batches_timers() && run[0].kind == TimerKind::Seal {
+					txn.set_batch_time(run.iter().map(|timer| timer.due).max());
+					let mut host = TxnHostContext::new(&mut txn, operator);
+					let outputs = self.operator.on_timers(&mut host, run)?;
+					let version = ChangeVersion::from(txn.version());
+					for output in outputs.into_iter().flatten() {
+						emitted.push(single_change(output, operator, version)?);
+					}
+					continue;
+				}
+				for timer in run {
+					txn.set_batch_time(Some(timer.due));
+					let mut host = TxnHostContext::new(&mut txn, operator);
+					let output = self.operator.on_timer(&mut host, timer)?;
+					if let Some(output) = output {
+						emitted.push(single_change(
+							output,
+							operator,
+							ChangeVersion::from(txn.version()),
+						)?);
+					}
+				}
+			}
+			self.end(txn);
+		}
+	}
+}
+
+fn batch_time_of(layout: Option<&RowLayout>, change: &Change) -> Result<DateTime, ValueError> {
+	Ok(latest_row_time(slice::from_ref(change), &|_| layout)?.unwrap_or(change.changed_at))
+}
+
+impl<O: HostOperator> Subject for Harness<O> {
+	fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
+		Harness::apply(self, change)
+	}
+
+	fn footprint(&mut self) -> Result<Option<StateFootprint>, ValueError> {
+		Harness::footprint(self).map(Some)
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.operator.output_layout()
+	}
+
+	fn tick(&mut self, at_ms: u64) -> Result<Option<Change>, ValueError> {
+		Harness::on_timer(
+			self,
+			Timer {
+				due: DateTime::from_epoch_millis(
+					i64::try_from(at_ms).expect("chaos tick time fits in i64 milliseconds"),
+				)
+				.unwrap(),
+				kind: TimerKind::Seal,
+				key: EncodedKey::new(Vec::new()),
+			},
+		)
+	}
+}
+
+fn next_lsn() -> Lsn {
+	Lsn::new(LSN.fetch_add(1, Ordering::Relaxed) + 1)
+}
+
+pub(crate) fn persist(store: &OperatorStore, pending: &Pending) {
+	let (slice, existed) =
+		operator_section(store, pending, &[], &[]).expect("the flow harness classifies its operator state");
+	store.apply_batch_with_checkpoints(
+		&classify_slice(&slice, &existed),
+		&[],
+		&[],
+		&slice.forgets,
+		Some(next_lsn()),
+	)
+	.expect("the flow harness applies its operator state");
+}
+
+#[cfg(test)]
+mod tests;

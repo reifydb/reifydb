@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Proc-macro backing reifydb-testing's chaos_test! (internal testing utility)"
+description = "Proc-macros behind reifydb-testing's chaos_test! and #[test] (internal testing utility)"
 
 [lib]
 proc-macro = true

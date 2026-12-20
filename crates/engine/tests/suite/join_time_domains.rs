@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_value::value::{Value, datetime::DateTime};
 
 const EVENT_AT: &str = "@2020-01-01T00:00:00Z";

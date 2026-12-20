@@ -33,10 +33,12 @@ use reifydb_sdk::{
 	},
 	row,
 };
-use reifydb_testing_chaos::operator::subject::Subject;
-use reifydb_testing_sdk::{
-	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
-	in_process::harness::{InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
+use reifydb_testing::{
+	chaos::operator::subject::Subject,
+	sdk::{
+		builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
+		in_process::harness::{InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
+	},
 };
 use reifydb_value::{
 	config::ExtensionParams,

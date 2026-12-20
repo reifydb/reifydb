@@ -5,10 +5,10 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, identity::IdentityId, system_columns::SystemColumn,
@@ -26,7 +26,7 @@ fn db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(config));
+	let db = TestDb::builder().running_clock().with_storage_config(config).memory();
 	db.admin("CREATE NAMESPACE test");
 	db
 }

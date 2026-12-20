@@ -12,11 +12,13 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_testing_chaos::operator::{
-	view::OutputKey,
-	workload::{Lanes, Op, Workload},
+use reifydb_testing::{
+	chaos::operator::{
+		view::OutputKey,
+		workload::{Lanes, Op, Workload},
+	},
+	flow::rows::{layout_of, rows_of},
 };
-use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

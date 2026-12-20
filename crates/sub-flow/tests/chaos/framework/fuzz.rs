@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 //! Window-flavoured parameter draws. The shared seed-splitting, option-picking and reporting
-//! primitives live in `reifydb_testing_chaos::fuzz`.
+//! primitives live in `reifydb_testing::chaos::fuzz`.
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_testing_chaos::fuzz::pick;
+use reifydb_testing::chaos::fuzz::pick;
 
 /// Drop as a ratio of the window size, not an absolute: only the ratio changes behaviour, and above
 /// 1 a coordinate can be new enough to admit while already too old to contribute. No absolute range

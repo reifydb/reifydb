@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use reifydb::{SqliteConfig, Value, WithSubsystem, multi_storage::MultiStore, testing::db::TestDb};
+use reifydb::{SqliteConfig, Value, multi_storage::MultiStore};
 use reifydb_core::{common::CommitVersion, lifecycle::task::LifecycleTask};
 use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
 	plane::{LifecyclePlane, resolver::EngineFloors},
 };
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 use crate::gate::{GatedPassThrough, gate, set_gate};
@@ -19,13 +19,11 @@ const HELD: Duration = Duration::from_seconds_const(1);
 const T0: &str = "2026-01-01T00:00:00Z";
 
 fn memory_db() -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()).memory()
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(SETTLE), "flows never caught up");
+	db.await_all_flows_advancing(SETTLE);
 }
 
 fn create_level(db: &TestDb) {
@@ -280,7 +278,7 @@ fn a_lagging_producer_holds_the_lookup_then_the_price_its_commit_made_comes_out(
 	);
 	insert_level(&db, 1, "a", T0);
 	assert_eq!(
-		db.await_row_count("FROM app::cost", 1, HELD),
+		db.await_row_count_advancing("FROM app::cost", 1, HELD),
 		0,
 		"the lookup ran before its producer completed the source it needs"
 	);
@@ -424,7 +422,8 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 	let (config, _guard) = SqliteConfig::in_memory();
 	let db = TestDb::builder()
 		.running_clock()
-		.sqlite(config, |builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
+		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.sqlite(config);
 	create_level(&db);
 	create_price_view(&db, "MAP { k, v }");
 	create_total(&db);

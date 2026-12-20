@@ -20,7 +20,7 @@ use reifydb_core::{
 use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::at_millis, value::duration::Duration};
 
 use super::*;

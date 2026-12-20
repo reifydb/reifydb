@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_scenario::{profile::StopCondition, scenario::Scenario};
+use reifydb_testing::scenario::{Scenario, profile::StopCondition};
 
 use crate::{
 	config::{Config, Protocol, Resolved},

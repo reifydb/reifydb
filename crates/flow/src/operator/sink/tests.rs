@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
 use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,

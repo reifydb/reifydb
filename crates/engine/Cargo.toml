@@ -54,8 +54,7 @@ vortex-session = { workspace = true, optional = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
 reifydb-routine = { workspace = true }
-reifydb-test-harness = { workspace = true, features = ["column"] }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["engine", "column", "flow"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 reifydb-client = { workspace = true, features = ["grpc"] }

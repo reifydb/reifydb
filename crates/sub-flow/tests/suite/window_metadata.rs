@@ -4,9 +4,12 @@
 // window::start, window::end, window::duration and window::last name the bucket a windowed row
 // aggregated. These tests pin what each one answers and which window kinds may ask.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::assert::{column_values, timed_rows};
+use reifydb_testing::{
+	assert::{column_values, timed_rows},
+	db::TestDb,
+	prelude::*,
+};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId},
@@ -15,7 +18,7 @@ use reifydb_value::{
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -146,7 +149,7 @@ fn window_last_reports_the_newest_event_in_the_bucket_not_the_boundary() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:50Z");
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
-	let rows = db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	let rows = db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	assert_eq!(rows, 1, "both trades must land in the same bucket");
 
 	let frames = db.query("FROM app::w");
@@ -246,7 +249,7 @@ fn a_session_window_starts_at_its_first_event_and_ends_one_gap_past_its_last() {
 
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
 	let frames = query_internal(&db, "FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
@@ -270,7 +273,7 @@ fn a_late_event_that_extends_a_session_backwards_moves_its_start() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:20Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:10Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
 	let frames = query_internal(&db, "FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
@@ -293,7 +296,7 @@ fn two_sessions_of_one_group_each_report_their_own_span() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 7, "2026-01-01T00:03:00Z");
 	insert(&db, 3, 1, 7, "2026-01-01T00:03:05Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
@@ -323,9 +326,9 @@ fn a_session_touched_only_by_a_removal_shrinks_its_published_span_to_the_rows_le
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
-	db.await_row_count("FROM app::w | filter { n == 1 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 1 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
@@ -345,11 +348,11 @@ fn an_update_moving_time_back_inside_a_sliding_window_takes_back_the_old_time() 
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 4, "2026-01-01T00:01:15Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { x == 4 }", 2, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 2, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string(); 2]);
@@ -376,10 +379,10 @@ fn an_aggregate_moving_time_inside_a_sliding_window_takes_back_the_old_time() {
 
 	db.command(r#"INSERT app::raw [{ id: 1, g: 1, k: 1, v: 5, ts: "2026-01-01T00:01:10Z" }]"#);
 	db.command(r#"INSERT app::raw [{ id: 3, g: 1, k: 2, v: 4, ts: "2026-01-01T00:01:15Z" }]"#);
-	db.await_row_count("FROM app::w | filter { x == 4 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 2, TIMEOUT);
 	db.command(r#"INSERT app::raw [{ id: 2, g: 1, k: 2, v: 9, ts: "2026-01-01T00:01:20Z" }]"#);
-	db.await_row_count("FROM app::w | filter { x == 9 }", 2, TIMEOUT);
-	db.await_all_flows(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 9 }", 2, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "n")), vec!["2".to_string(); 2]);
@@ -400,10 +403,10 @@ fn an_update_moving_time_out_of_a_sliding_window_leaves_it_and_joins_the_new_one
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 9, "2026-01-01T00:02:40Z");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
 	let windows = |db: &TestDb| {
@@ -437,11 +440,11 @@ fn an_update_moving_time_back_inside_a_session_takes_back_the_old_time() {
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 4, "2026-01-01T00:01:15Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string()]);
@@ -468,10 +471,10 @@ fn an_aggregate_moving_time_inside_a_session_takes_back_the_old_time() {
 
 	db.command(r#"INSERT app::raw [{ id: 1, g: 1, k: 1, v: 5, ts: "2026-01-01T00:01:10Z" }]"#);
 	db.command(r#"INSERT app::raw [{ id: 3, g: 1, k: 2, v: 4, ts: "2026-01-01T00:01:15Z" }]"#);
-	db.await_row_count("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
 	db.command(r#"INSERT app::raw [{ id: 2, g: 1, k: 2, v: 9, ts: "2026-01-01T00:01:20Z" }]"#);
-	db.await_row_count("FROM app::w | filter { x == 9 }", 1, TIMEOUT);
-	db.await_all_flows(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 9 }", 1, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	assert_eq!(text(&column_values(&frames[0], "n")), vec!["2".to_string(); 1]);
@@ -492,10 +495,10 @@ fn an_update_moving_time_out_of_a_session_leaves_it_and_opens_a_new_one() {
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 9, "2026-01-01T00:03:00Z");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
 	let sessions = |db: &TestDb| {
@@ -533,11 +536,11 @@ fn an_update_moving_time_forward_past_the_gap_from_the_remaining_row_splits_off_
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 4, "2026-01-01T00:01:45Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "e"))
@@ -572,8 +575,8 @@ fn an_update_moving_a_row_alone_in_its_session_moves_that_session_to_the_new_tim
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 1 }");
 	insert(&db, 1, 1, 8, "2026-01-01T00:01:15Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { x == 8 }", 1, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { x == 8 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "s"))
@@ -605,7 +608,7 @@ fn an_update_changing_the_group_moves_a_row_to_the_new_groups_sliding_windows() 
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 2 }");
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
@@ -648,7 +651,7 @@ fn an_update_changing_the_group_moves_a_row_into_the_new_groups_session() {
 	insert(&db, 3, 2, 7, "2026-01-01T00:01:25Z");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 2 }");
-	db.await_row_count("FROM app::w | filter { g == 2 and n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 2 and n == 2 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
@@ -682,7 +685,7 @@ fn an_update_changing_the_group_opens_a_session_in_the_new_group_at_the_row_time
 	insert(&db, 2, 2, 7, "2026-01-01T00:01:40Z");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 1 }");
-	db.await_row_count("FROM app::w | filter { g == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 2 }", 2, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
@@ -714,14 +717,14 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_sliding_windows() {
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 2 }");
-	db.await_row_count("FROM app::w | filter { g == 2 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 2 }", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 1 } FILTER { id == 2 }");
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 9, "2026-01-01T00:02:40Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { g == 1 }", 4, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 1 }", 4, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
@@ -750,14 +753,14 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_session() {
 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 1, 9, "2026-01-01T00:01:20Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 2 }");
-	db.await_row_count("FROM app::w | filter { g == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 2 }", 1, TIMEOUT);
 	db.command("UPDATE app::t { g: 1 } FILTER { id == 2 }");
 	db.command("DELETE app::t FILTER { id == 2 }");
 	insert(&db, 2, 1, 9, "2026-01-01T00:03:00Z");
-	db.await_all_flows(TIMEOUT);
-	db.await_row_count("FROM app::w | filter { g == 1 }", 2, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { g == 1 }", 2, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 2 }");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
@@ -781,17 +784,17 @@ fn a_row_moved_to_another_group_and_back_then_deleted_leaves_no_stale_session() 
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	insert(&db, 2, 2, 7, "2026-01-01T00:01:40Z");
 	insert(&db, 3, 1, 9, "2026-01-01T00:01:15Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 1 }");
-	db.await_row_count("FROM app::w | filter { n == 1 }", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 1 }", 2, TIMEOUT);
 	db.command("UPDATE app::t { g: 1 } FILTER { id == 1 }");
 	db.command("DELETE app::t FILTER { id == 1 }");
 	insert(&db, 1, 1, 5, "2026-01-01T00:03:00Z");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.await_exact_row_count("FROM app::w", 3, TIMEOUT);
 	db.command("DELETE app::t FILTER { id == 1 }");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
@@ -823,7 +826,7 @@ fn late_rows_within_the_gap_of_a_closed_session_are_refused_and_leave_both_spans
 	insert(&db, 3, 1, 7, "2026-01-01T00:01:42Z");
 	insert(&db, 4, 1, 7, "2026-01-01T00:01:40Z");
 	insert(&db, 5, 1, 7, "2026-01-01T00:01:55Z");
-	db.await_row_count("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
 	let frames = db.query("FROM app::w");
 	let mut spans: Vec<(String, String)> =

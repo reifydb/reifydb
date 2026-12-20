@@ -9,7 +9,7 @@ use reifydb_core::{
 		change::{Diff, Diffs},
 	},
 };
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

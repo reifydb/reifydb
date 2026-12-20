@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
-use reifydb_testing_chaos::fd::assert_returns_every_fd;
+use reifydb_testing::{chaos::fd::assert_returns_every_fd, db::TestDb};
 
 #[test]
 fn an_in_memory_database_returns_every_fd_it_opened() {
@@ -12,7 +11,7 @@ fn an_in_memory_database_returns_every_fd_it_opened() {
 	// This file is its own test binary on purpose: the probe counts the whole process, so it is
 	// only attributable when nothing else in the process is opening descriptors.
 	assert_returns_every_fd("TestDb::memory", 64, || {
-		drop(TestDb::builder().running_clock().memory(|builder| builder));
+		drop(TestDb::builder().running_clock().memory());
 	});
 }
 
@@ -22,6 +21,6 @@ fn a_sqlite_backed_database_returns_every_fd_it_opened() {
 	// -wal and -shm sidecars, per connection in the read pool. This is the exact shape the old
 	// per-iteration probe named in its own failure message, the SQLITE_CANTOPEN mode.
 	assert_returns_every_fd("TestDb::sqlite_memory", 32, || {
-		drop(TestDb::builder().running_clock().sqlite_memory(|builder| builder));
+		drop(TestDb::builder().running_clock().sqlite_memory());
 	});
 }

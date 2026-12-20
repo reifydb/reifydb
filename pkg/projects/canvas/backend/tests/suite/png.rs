@@ -5,7 +5,7 @@ use std::{collections::HashMap, io::Read};
 
 use flate2::read::ZlibDecoder;
 use reifydb::{
-	Clock, Database, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem, server,
+	Clock, Database, IdentityId, MockClock, ServerRuntimeConfig, Value, WithSubsystem, server,
 	value::{
 		params::Params,
 		value::{
@@ -17,10 +17,7 @@ use reifydb::{
 use reifydb_canvas::{TILE, TILE_BYTES, encode_tile, migration_path, routines, tile_key};
 
 fn build() -> Database {
-	let config = RuntimeConfig {
-		clock: Clock::Mock(MockClock::from_millis(1_700_000_000_000)),
-		..Default::default()
-	};
+	let config = ServerRuntimeConfig::default().clock(Clock::Mock(MockClock::from_millis(1_700_000_000_000)));
 	server::memory()
 		.with_runtime_config(config)
 		.with_flow(|f| f)

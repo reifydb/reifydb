@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 #[test]
 fn distinct_keeps_rows_that_share_the_first_key_column_and_differ_in_the_second() {

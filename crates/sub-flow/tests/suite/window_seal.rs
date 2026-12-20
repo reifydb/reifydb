@@ -5,8 +5,11 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
-use reifydb_test_harness::assert::{assert_same_timed_rows, timed_rows};
+use reifydb_testing::{
+	assert::{assert_same_timed_rows, timed_rows},
+	db::TestDb,
+	prelude::*,
+};
 use reifydb_value::value::duration::Duration;
 
 use crate::state_keys::keyspace_keys;
@@ -21,7 +24,7 @@ const ORDERING_CORPUS: [(i32, i32, i32, &str); 4] = [
 ];
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 /// Two tables feeding one tumbling window through APPEND, so the flow watermark is a real
@@ -47,11 +50,11 @@ fn a_window_cannot_seal_ahead_of_the_slowest_source_feeding_it() {
 	two_source_window(&db);
 
 	db.command(r#"INSERT app::fast [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { total == 5 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { total == 5 }", 1, TIMEOUT);
 
 	// app::fast runs past bucket 0's seal instant, but min(10s, 0) is still 0, so nothing may seal.
 	db.command(r#"INSERT app::fast [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { total == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { total == 7 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT app::fast [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
 	let admitted = db.await_exact_row_count("FROM app::w FILTER { total == 105 }", 1, TIMEOUT);
@@ -65,10 +68,10 @@ fn a_window_cannot_seal_ahead_of_the_slowest_source_feeding_it() {
 
 	// The slow source finally reports, lifting the min past bucket 0's seal instant.
 	db.command(r#"INSERT app::slow [{ id: 4, g: 1, v: 9, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { total == 16 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { total == 16 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT app::fast [{ id: 5, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let sealed = db.await_exact_row_count("FROM app::w FILTER { total == 105 }", 1, TIMEOUT);
 	assert_eq!(
@@ -89,12 +92,12 @@ fn a_source_that_never_reports_holds_every_window_open() {
 	two_source_window(&db);
 
 	db.command(r#"INSERT app::fast [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { total == 5 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { total == 5 }", 1, TIMEOUT);
 
 	for (id, at) in [(2, "00:01:00"), (3, "00:05:00"), (4, "01:00:00")] {
 		db.command(&format!(r#"INSERT app::fast [{{ id: {id}, g: 1, v: 1, ts: "2026-01-01T{at}Z" }}]"#));
 	}
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let live = db.await_exact_row_count("FROM app::w FILTER { total == 5 }", 1, TIMEOUT);
 	assert_eq!(
@@ -146,8 +149,8 @@ fn two_arrival_orders_of_the_same_corpus_produce_the_same_open_windows() {
 	for row in ORDERING_CORPUS.into_iter().rev() {
 		insert_row(&reverse, row);
 	}
-	forward.await_all_flows(TIMEOUT);
-	reverse.await_all_flows(TIMEOUT);
+	forward.await_all_flows_advancing(TIMEOUT);
+	reverse.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		forward.await_exact_row_count("FROM app::w", 3, TIMEOUT),
@@ -178,7 +181,7 @@ fn a_transaction_is_one_arrival_so_no_row_in_it_is_late_against_its_own_siblings
 			{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }
 		]"#,
 	);
-	batched.await_all_flows(TIMEOUT);
+	batched.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		batched.await_exact_row_count("FROM app::w FILTER { total == 5 }", 1, TIMEOUT),
@@ -189,9 +192,9 @@ fn a_transaction_is_one_arrival_so_no_row_in_it_is_late_against_its_own_siblings
 	);
 
 	insert_row(&split, (1, 1, 7, "2026-01-01T00:00:10Z"));
-	split.await_all_flows(TIMEOUT);
+	split.await_all_flows_advancing(TIMEOUT);
 	insert_row(&split, (2, 1, 5, "2026-01-01T00:00:00.500Z"));
-	split.await_all_flows(TIMEOUT);
+	split.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		split.await_exact_row_count("FROM app::w FILTER { total == 5 }", 0, TIMEOUT),
@@ -215,8 +218,8 @@ fn whether_a_sealed_bucket_was_published_at_all_depends_on_arrival_order() {
 	for row in ORDERING_CORPUS.into_iter().rev() {
 		insert_row(&reverse, row);
 	}
-	forward.await_all_flows(TIMEOUT);
-	reverse.await_all_flows(TIMEOUT);
+	forward.await_all_flows_advancing(TIMEOUT);
+	reverse.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		forward.await_exact_row_count("FROM app::w FILTER { total == 7 }", 1, TIMEOUT),
@@ -271,7 +274,7 @@ fn a_window_stays_open_while_the_wall_clock_runs_past_it() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
 	assert_eq!(
-		db.await_row_count("FROM app::e FILTER { total == 5 }", 1, TIMEOUT),
+		db.await_row_count_advancing("FROM app::e FILTER { total == 5 }", 1, TIMEOUT),
 		1,
 		"the window must publish before the wall clock is advanced, or the assertion below is \
 		 vacuous against a window that never existed"
@@ -282,7 +285,7 @@ fn a_window_stays_open_while_the_wall_clock_runs_past_it() {
 	sleep(Duration::from_milliseconds_const(2_500).to_std());
 
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM app::e FILTER { total == 12 }", 1, TIMEOUT),
@@ -317,7 +320,7 @@ fn a_session_that_keeps_extending_seals_only_after_its_final_gap() {
 
 	for (id, at) in [(1, "00:00:00"), (2, "00:00:01"), (3, "00:00:02"), (4, "00:00:03")] {
 		db.command(&format!(r#"INSERT app::t [{{ id: {id}, g: 1, v: 10, ts: "2026-01-01T{at}Z" }}]"#));
-		db.await_all_flows(TIMEOUT);
+		db.await_all_flows_advancing(TIMEOUT);
 	}
 
 	let whole = db.await_exact_row_count("FROM app::s FILTER { total == 40 }", 1, TIMEOUT);
@@ -346,14 +349,14 @@ fn a_row_at_the_epoch_is_refused_once_its_window_has_sealed() {
 		}"#);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10, ts: "1970-01-01T00:00:20Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { total == 10 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { total == 10 }", 1, TIMEOUT);
 
 	// Carries the flow watermark past the 20s window's 24.001s seal instant, so it actually advances.
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 20, ts: "1970-01-01T00:00:30Z" }]"#);
 	db.await_exact_row_count("FROM app::w FILTER { total == 10 }", 0, TIMEOUT);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 99, ts: "1970-01-01T00:00:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let epoch_window = db.await_exact_row_count("FROM app::w FILTER { total == 99 }", 0, TIMEOUT);
 	assert_eq!(
@@ -376,7 +379,7 @@ fn sealed_window_source(db: &TestDb) {
 		}"#);
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10, ts: "1970-01-01T00:00:20Z" }]"#);
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, v: 20, ts: "1970-01-01T00:00:30Z" }]"#);
-	db.await_row_count("FROM app::w FILTER { g == 2 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w FILTER { g == 2 }", 1, TIMEOUT);
 }
 
 #[test]
@@ -386,7 +389,7 @@ fn a_delete_of_a_row_in_a_sealed_window_keeps_its_published_total() {
 	sealed_window_source(&db);
 
 	db.command("DELETE app::t FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM app::w FILTER { g == 1 and total == 10 }", 1, TIMEOUT),
@@ -406,7 +409,7 @@ fn an_update_moving_a_row_out_of_a_sealed_window_is_refused() {
 		.try_command(r#"UPDATE app::t { ts: "1970-01-01T00:00:30Z" } FILTER { id == 1 }"#)
 		.expect_err("a time move out of a sealed window must be refused");
 	assert_eq!(err.0.code, "UPDATE_006", "{err:?}");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM app::w FILTER { g == 1 }", 1, TIMEOUT),
@@ -437,7 +440,7 @@ fn an_update_moving_a_row_into_a_sealed_window_is_refused() {
 		.try_command(r#"UPDATE app::t { ts: "1970-01-01T00:00:20Z" } FILTER { id == 2 }"#)
 		.expect_err("a time move into a sealed window must be refused");
 	assert_eq!(err.0.code, "UPDATE_006", "{err:?}");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM app::w FILTER { g == 2 }", 1, TIMEOUT),
@@ -474,12 +477,12 @@ fn an_update_from_a_sealed_window_into_an_open_one_applies_only_its_open_side() 
 					by { g }
 		}"#);
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "1970-01-01T00:00:20Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, v: 7, ts: "1970-01-01T00:00:30Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 9, ts: "1970-01-01T00:00:31Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let expected = [
 		(
@@ -533,9 +536,9 @@ fn a_tumbling_window_emptied_by_retraction_frees_its_accumulator_once_it_seals()
 	);
 
 	db.command("DELETE app::t FILTER { id == 1 }");
-	assert!(db.await_all_flows(TIMEOUT), "the delete must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
@@ -579,9 +582,9 @@ fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 	);
 
 	db.command("DELETE app::t FILTER { id == 1 }");
-	assert!(db.await_all_flows(TIMEOUT), "the delete must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
@@ -611,7 +614,7 @@ fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 	);
 
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),
@@ -642,7 +645,7 @@ fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 	assert!(keyspace_keys(&db, "SESSION") > 0, "precondition: the open session must report its tracker");
 
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "SESSION")),
@@ -673,7 +676,7 @@ fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 	assert!(keyspace_keys(&db, "ROW_INDEX") > 0, "precondition: the open session must index its row");
 
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ROW_INDEX")),

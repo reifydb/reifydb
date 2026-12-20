@@ -26,7 +26,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},

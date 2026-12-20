@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::{CommitVersion, TimeSource},
 	interface::catalog::series::{SeriesEncoding, SeriesKey},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::fragment::Fragment;
 
 use super::*;

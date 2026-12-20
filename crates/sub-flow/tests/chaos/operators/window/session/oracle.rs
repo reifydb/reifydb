@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_testing_chaos::operator::{expectation::KeyedMultiset, model::Model, view::RowKey};
+use reifydb_testing::chaos::operator::{expectation::KeyedMultiset, model::Model, view::RowKey};
 use reifydb_value::value::{Value, row_number::RowNumber};
 
 use crate::{framework::workload::WindowRow, operators::window::grid::Fold};

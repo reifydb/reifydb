@@ -14,8 +14,7 @@ use reifydb_routine_abi::{
 	Routine, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 	value_call::assert_declared_columns,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::normalized_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	fragment::Fragment,

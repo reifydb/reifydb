@@ -17,7 +17,7 @@ use reifydb_codec::{
 	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
 	writer::Writer,
 };
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::flow::rows::typed_columns;
 use reifydb_value::value::{
 	Value,
 	constraint::{TypeConstraint, precision::Precision, scale::Scale},

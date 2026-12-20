@@ -5,8 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
 use reifydb_engine::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 const TARGETS: [&str; 3] = ["s::t", "s::r", "s::x"];

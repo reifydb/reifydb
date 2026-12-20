@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb_testing::{db::TestDb, prelude::*};
 
 fn plain() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace test");
 	db.admin("create table test::t { id: int32, status: utf8 }");
 	db
 }
 
 fn colliding() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace test");
 	db.admin("create table test::t { id: int32, status: utf8, pre_status: utf8 }");
 	db

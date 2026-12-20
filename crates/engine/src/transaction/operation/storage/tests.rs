@@ -6,7 +6,7 @@ use reifydb_core::{
 	interface::catalog::id::object::TableId,
 	key::row::{RowKey, RowKeyRange},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 

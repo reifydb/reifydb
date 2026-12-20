@@ -10,8 +10,10 @@ use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperato
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_testing_flow::{generator, harness::Harness};
-use reifydb_testing_sdk::builders::row_layout;
+use reifydb_testing::{
+	flow::{generator, harness::Harness},
+	sdk::builders::row_layout,
+};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{diff_type::DiffType, duration::Duration, row_number::RowNumber},
@@ -52,7 +54,7 @@ fn input() -> RowLayout {
 	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }
 
-fn valued(number: u64, group: i32, value: i64, ms: u64) -> reifydb_testing_chaos::operator::event::Row {
+fn valued(number: u64, group: i32, value: i64, ms: u64) -> reifydb_testing::chaos::operator::event::Row {
 	generator::row(RowNumber(number), group, value, at_millis(ms as i64))
 }
 

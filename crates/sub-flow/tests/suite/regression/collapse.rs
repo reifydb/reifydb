@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WithSubsystem, testing::db::TestDb};
+use reifydb::Value;
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_engine::lift::entry_changed_objects;
-use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_testing::{
+	db::TestDb,
+	flow::rows::{row_values, typed_columns},
+	prelude::*,
+};
 use reifydb_value::value::duration::Duration;
 
 use crate::{
@@ -34,13 +38,14 @@ const BACKLOG: &[&str] = &[
 fn memory_db() -> TestDb {
 	let mut db = TestDb::builder()
 		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
+		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.memory();
 	db.hold_commits();
 	db
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(SETTLE), "flows never caught up");
+	db.await_all_flows_advancing(SETTLE);
 }
 
 fn create_base(db: &TestDb, gate_name: &str) {

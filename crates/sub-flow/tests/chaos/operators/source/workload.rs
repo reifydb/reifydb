@@ -19,7 +19,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
+use reifydb_testing::chaos::operator::workload::{Lanes, Workload};
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::value::{
 	Value, datetime::DateTime, dictionary::DictionaryEntryId, row_number::RowNumber, system_columns::SystemColumn,

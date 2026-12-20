@@ -2,8 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{normalized_columns, row_values};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{normalized_columns, row_values},
+};
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 fn engine() -> TestEngine {

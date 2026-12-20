@@ -8,9 +8,34 @@
 
 extern crate self as reifydb_testing;
 
+pub mod assert;
+#[cfg(feature = "engine")]
+pub mod auth;
+#[cfg(feature = "column")]
+pub mod block_encoding;
+pub mod chaos;
+pub mod clock;
+#[cfg(feature = "db")]
+pub mod db;
+#[cfg(feature = "engine")]
+pub mod engine;
+#[cfg(feature = "engine")]
+pub mod fixture;
+#[cfg(feature = "flow")]
+pub mod flow;
+pub mod frame;
 pub mod goldenfile;
 pub mod keyspace;
 pub mod network;
+pub mod prelude;
+pub mod run;
+#[cfg(feature = "scenario")]
+pub mod scenario;
+#[cfg(feature = "sdk")]
+pub mod sdk;
+pub mod seed;
 pub mod tempdir;
 pub mod testscript;
 pub mod util;
+
+pub use reifydb_testing_macro::{chaos_test, test};

@@ -3,8 +3,7 @@
 
 use std::{collections::HashMap, str::FromStr};
 
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
 	value::{Value, decimal::Decimal, duration::Duration, identity::IdentityId, time::Time},

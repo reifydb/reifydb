@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	Value, WithSubsystem,
+	Value,
 	core::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		key::operator::state::KeyspaceId,
@@ -19,13 +19,12 @@ use reifydb::{
 		},
 		row,
 	},
-	testing::db::TestDb,
 	window::{
 		accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings,
 		span::WindowSpan,
 	},
 };
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},
@@ -150,9 +149,7 @@ impl OperatorMetadata for GuestTumbling {
 
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_windowed_operator::<GuestTumbling>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_windowed_operator::<GuestTumbling>()).memory()
 }
 
 fn guest_operator(db: &TestDb) -> u64 {
@@ -177,13 +174,13 @@ fn guest_window(db: &TestDb) {
 fn fill_first_window(db: &TestDb) {
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, v: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::w", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w", 2, TIMEOUT);
 	await_state_keys(db, ACCUMULATORS, 2, TIMEOUT);
 }
 
 fn advance_past_the_forget_pass(db: &TestDb) {
 	db.admin("call storage::advance(app::t, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 #[test]
@@ -206,7 +203,7 @@ fn a_guest_window_that_is_still_open_keeps_its_accumulator_through_a_forget_pass
 	fill_first_window(&db);
 
 	db.admin("call storage::advance(app::t, cast('2026-01-01T00:00:00.900Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		state_keys(&db, ACCUMULATORS),

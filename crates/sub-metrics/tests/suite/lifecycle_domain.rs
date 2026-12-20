@@ -7,17 +7,19 @@
 //! has never run - both read as "no complaints". Driven end to end because an unregistered vtable, an unresolved
 //! IoC handle and a sampler that never spawns all leave the surface empty.
 
-use reifydb::{ConfigKey, Value, testing::db::TestDb};
+use reifydb::{ConfigKey, Value};
 use reifydb_core::lifecycle::class::LifecycleClass;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 fn db_with_refresh() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		// The default cadence is 10s. A short one keeps the assertions well inside TIMEOUT.
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	// The default cadence is 10s. A short one keeps the assertions well inside TIMEOUT.
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+		.memory()
 }
 
 #[test]
@@ -27,7 +29,7 @@ fn lifecycle_current_reports_every_lifecycle_class_before_any_of_them_has_run() 
 	let db = db_with_refresh();
 	let want = LifecycleClass::all().len();
 
-	let rows = db.await_row_count("from system::metric::lifecycle::current", want, TIMEOUT);
+	let rows = db.await_row_count_advancing("from system::metric::lifecycle::current", want, TIMEOUT);
 
 	assert_eq!(
 		rows, want,
@@ -42,7 +44,7 @@ fn lifecycle_current_names_each_class_so_a_row_can_be_attributed() {
 	// operator filters on, so each row must name a distinct, real class.
 	let db = db_with_refresh();
 	let want = LifecycleClass::all().len();
-	db.await_row_count("from system::metric::lifecycle::current", want, TIMEOUT);
+	db.await_row_count_advancing("from system::metric::lifecycle::current", want, TIMEOUT);
 
 	for class in LifecycleClass::all() {
 		let rql = format!("from system::metric::lifecycle::current filter {{ class == '{}' }}", class.name());
@@ -55,11 +57,12 @@ fn lifecycle_current_populates_without_per_domain_opt_in() {
 	// Sampling is always on: the old none-is-off contract let a domain go silently unsampled,
 	// which is the failure the sampler redesign removed. Only the cadence is configured here,
 	// to keep the poll inside TIMEOUT; there is no per-domain switch left to miss.
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+		.memory();
 
 	let want = LifecycleClass::all().len();
-	let rows = db.await_row_count("from system::metric::lifecycle::current", want, TIMEOUT);
+	let rows = db.await_row_count_advancing("from system::metric::lifecycle::current", want, TIMEOUT);
 	assert_eq!(rows, want, "the sampler must publish the lifecycle ledger without any per-domain opt-in");
 }

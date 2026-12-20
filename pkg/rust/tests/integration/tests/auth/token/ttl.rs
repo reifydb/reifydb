@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{MockClock, testing::db::TestDb};
-use reifydb_test_harness::auth::{AuthResponseAssert, password_credentials};
+use reifydb::MockClock;
+use reifydb_testing::{
+	auth::{AuthResponseAssert, password_credentials},
+	db::TestDb,
+	prelude::*,
+};
 
 fn create_db_with_mock_clock(mock: &MockClock, ttl: &str) -> TestDb {
-	let db = TestDb::builder().mock_clock(mock.clone()).memory(|builder| builder);
+	let db = TestDb::builder().mock_clock(mock.clone()).memory();
 	db.admin(&format!("CREATE AUTHENTICATION METHOD password WITH {{ ttl: {ttl} }}"));
 	db
 }

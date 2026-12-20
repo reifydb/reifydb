@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -22,7 +19,7 @@ const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn snapshot_inner_join(db: &TestDb, tail: &str) {
@@ -53,7 +50,7 @@ fn insert_right_b(db: &TestDb) {
 fn advance_past_the_seal(db: &TestDb) {
 	db.admin("call storage::advance(app::lhs, cast('2026-01-01T00:01:00Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn join_operator(db: &TestDb) -> u64 {
@@ -73,9 +70,9 @@ fn a_left_row_publishes_against_every_right_row_that_was_already_there() {
 	snapshot_inner_join(&db, "");
 	insert_right_a(&db);
 	insert_right_b(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 2, TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 7 }"), 1, "the older right row must be joined");
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 8 }"), 1, "and so must the newer one");
@@ -99,12 +96,12 @@ fn a_left_row_that_found_no_match_is_never_revisited() {
 	let db = setup();
 	snapshot_inner_join(&db, "");
 	insert_left(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_eq!(db.row_count("FROM app::j"), 0, "precondition: an unmatched left row publishes nothing");
 
 	insert_right_a(&db);
 	insert_right_b(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j"), 0, "and a right row arriving later must not go back and match it");
 	assert_eq!(
@@ -121,12 +118,12 @@ fn changing_a_right_row_after_publication_leaves_the_published_row_alone() {
 	let db = setup();
 	snapshot_inner_join(&db, "");
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 
 	db.command(r#"UPDATE app::rhs { rv: 70 } FILTER { id == 2 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::rhs FILTER { rv == 70 }"), 1, "precondition: the source row did change");
 	assert_eq!(
@@ -145,15 +142,15 @@ fn withdrawing_a_left_row_retracts_what_it_published_not_what_the_right_side_hol
 	let db = setup();
 	snapshot_inner_join(&db, PUBLISHED_VERSION_ONLY);
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	assert_eq!(await_state_keys(&db, PUBLISHED, 1, TIMEOUT), 1, "precondition: the live pair must be recorded");
 
 	db.command(r#"UPDATE app::rhs { rv: 70 } FILTER { id == 2 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.command("DELETE app::lhs FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::j"),
@@ -175,9 +172,9 @@ fn a_sealed_left_row_takes_its_ledger_entry_and_spares_the_unsealed_right_side()
 	let db = setup();
 	snapshot_inner_join(&db, "");
 	insert_right_a(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	let operator = join_operator(&db);
 	assert_eq!(await_state_keys(&db, PUBLISHED, 1, TIMEOUT), 1, "precondition: the live pair must be recorded");
 

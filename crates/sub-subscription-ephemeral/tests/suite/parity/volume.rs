@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_core::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_testing::db::TestDb;
 use reifydb_value::value::identity::IdentityId;
 
 use crate::parity::common::{

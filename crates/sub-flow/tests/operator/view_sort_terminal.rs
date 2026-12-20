@@ -4,10 +4,10 @@
 // A sort whose output is consumed by a downstream operator cannot be maintained incrementally, so
 // it is refused at CREATE VIEW time; a terminal sort, with nothing consuming it, is allowed.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c));
+	let db = TestDb::builder().running_clock().with_flow(|c| c).memory();
 	db.admin("CREATE NAMESPACE v");
 	db.admin("CREATE TABLE v::base { id: int32, qty: int32 }");
 	db

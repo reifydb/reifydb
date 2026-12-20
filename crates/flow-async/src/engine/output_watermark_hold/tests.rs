@@ -32,7 +32,7 @@ use reifydb_runtime::context::{
 	spawner::Spawner,
 	transaction::TransactionContext,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::{
 	factory::time::at_millis,

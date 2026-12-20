@@ -6,9 +6,9 @@ mod bootstrap_config;
 mod caught_up;
 #[cfg(feature = "sub_console")]
 mod console;
+#[cfg(reifydb_dst)]
+mod progress;
 mod test_runner;
-#[cfg(feature = "flow_testing")]
-mod testing_surface;
 mod typed_builder;
 #[cfg(feature = "sub_server_ws")]
 mod ws_keepalive;

@@ -5,7 +5,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::value::identity::IdentityKind;
 
 use crate::CatalogStore;

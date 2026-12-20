@@ -18,7 +18,7 @@ use reifydb_core::{
 	key::queue::{QueueDueKey, QueueItemStateKey, QueuePartitionKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{datetime::DateTime, partition::Partition};
 

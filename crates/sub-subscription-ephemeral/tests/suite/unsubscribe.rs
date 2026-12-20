@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Params, WithSubsystem, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -15,6 +15,7 @@ use reifydb_core::{
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_store_operator::api::StateRead;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
 fn ephemeral_subscription_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscriptionId {
@@ -46,13 +47,13 @@ fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	// A view's operators and a subscription's both number from 1, so an unsubscribe that drops state by operator id
 	// alone resets the view's limit.
 	let timeout = Duration::from_seconds_const(10);
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	db.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t TAKE 2 MAP { id } }");
 
 	db.command("INSERT app::t [{id: 1}, {id: 2}]");
-	assert!(db.await_all_flows(timeout), "the view must catch up before the subscription exists");
+	db.await_all_flows_advancing(timeout);
 	assert_eq!(db.row_count("FROM app::v"), 2, "precondition: the view is at its limit");
 
 	let resident = held(&db);
@@ -84,7 +85,7 @@ fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	);
 
 	db.command("INSERT app::t [{id: 3}]");
-	assert!(db.await_all_flows(timeout), "the view must observe the post-unsubscribe insert");
+	db.await_all_flows_advancing(timeout);
 
 	assert_eq!(
 		db.row_count("FROM app::v"),

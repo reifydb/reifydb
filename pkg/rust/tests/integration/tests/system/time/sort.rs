@@ -5,9 +5,10 @@
 //! rows must move it in lockstep, and nothing in the type system enforces that. It breaks two ways:
 //! a length that no longer matches the row count (loud), and a right length with shuffled entries.
 
-use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
+use reifydb::value::value::datetime::DateTime;
 use reifydb_codec::frame::Frame;
 use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -15,7 +16,7 @@ use reifydb_value::{
 };
 
 fn seeded_db() -> TestDb {
-	let db = TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder);
+	let db = TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory();
 	db.admin("CREATE NAMESPACE st");
 	db.admin("CREATE TABLE st::t { id: int32, at: datetime } with { time: event(at) }");
 	// Inserted in neither id nor at order, so every ordering below is a real permutation. Rows that

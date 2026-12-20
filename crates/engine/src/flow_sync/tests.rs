@@ -7,8 +7,10 @@ use reifydb_core::interface::{
 };
 use reifydb_flow::txn::Emit;
 use reifydb_flow_sync::txn::{Changes, Lookup};
-use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::create_test_admin_transaction,
+	flow::rows::{layout_of, rows_of},
+};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	params::Params,

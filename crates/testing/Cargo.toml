@@ -2,6 +2,7 @@
 name = "reifydb-testing"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -10,23 +11,120 @@ description = "Testing utilities and helpers for ReifyDB"
 [lib]
 doctest = false
 
-[features]
-default = []
-
 [build-dependencies]
 reifydb-build = { workspace = true }
+
+[features]
+default = []
+chaos = []
+scenario = []
+operator = ["dep:reifydb-routine-abi"]
+sdk = [
+    "operator",
+    "engine",
+    "dep:reifydb-catalog",
+    "dep:reifydb-flow",
+    "dep:reifydb-flow-async",
+    "reifydb-flow-async/runtime",
+    "dep:reifydb-macro",
+    "dep:reifydb-sdk",
+    "reifydb-sdk/mount",
+    "dep:reifydb-store-operator",
+    "dep:reifydb-transaction",
+    "reifydb-core/testing",
+]
+engine = [
+    "dep:reifydb-auth",
+    "dep:reifydb-catalog",
+    "dep:reifydb-engine",
+    "dep:reifydb-extension",
+    "dep:reifydb-routine",
+    "dep:reifydb-routine-abi",
+    "dep:reifydb-sqlite",
+    "dep:reifydb-store-multi",
+    "dep:reifydb-store-operator",
+    "dep:reifydb-store-single",
+    "dep:reifydb-transaction",
+    "dep:reifydb-wal",
+]
+column = [
+    "db",
+    "dep:reifydb-extension",
+    "dep:reifydb-store-column",
+    "reifydb-store-column/testing",
+    "reifydb-runtime/testing",
+    "dep:vortex-array",
+    "reifydb/column",
+]
+flow = ["sdk", "engine", "dep:smallvec"]
+db = ["engine", "dep:reifydb", "reifydb/testing"]
+profiler = ["db", "reifydb/sub_metric_profiler"]
 
 [dependencies]
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-value = {workspace = true}
+reifydb-testing-macro = { workspace = true }
+reifydb-value = { workspace = true }
+rand = { workspace = true }
+tokio = { workspace = true }
 uuid = { workspace = true }
-tokio = {workspace = true}
+
+reifydb = { workspace = true, optional = true }
+reifydb-auth = { workspace = true, optional = true }
+reifydb-catalog = { workspace = true, optional = true }
+reifydb-engine = { workspace = true, optional = true }
+reifydb-extension = { workspace = true, optional = true }
+reifydb-flow = { workspace = true, optional = true }
+reifydb-flow-async = { workspace = true, optional = true }
+reifydb-macro = { workspace = true, optional = true }
+reifydb-routine = { workspace = true, optional = true }
+reifydb-routine-abi = { workspace = true, optional = true }
+reifydb-sdk = { workspace = true, optional = true }
+reifydb-sqlite = { workspace = true, optional = true }
+reifydb-store-column = { workspace = true, optional = true }
+reifydb-store-multi = { workspace = true, optional = true }
+reifydb-store-operator = { workspace = true, optional = true }
+reifydb-store-single = { workspace = true, optional = true }
+reifydb-transaction = { workspace = true, optional = true }
+reifydb-wal = { workspace = true, optional = true }
+smallvec = { workspace = true, optional = true }
+vortex-array = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-testing = { path = ".", features = ["scenario", "operator", "sdk", "engine", "column", "flow", "db"] }
+reifydb = { workspace = true, features = ["testing", "wasm"] }
 reifydb-core = { workspace = true, features = ["testing"] }
 test_each_file = { workspace = true }
+
+[[test]]
+name = "suite"
+path = "tests/suite/main.rs"
+
+[[test]]
+name = "chaos_seed"
+path = "tests/chaos_seed.rs"
+
+[[test]]
+name = "sdk_chaos"
+path = "tests/sdk_chaos/main.rs"
+required-features = ["chaos"]
+
+[[test]]
+name = "sdk_operator"
+path = "tests/sdk_operator/main.rs"
+
+[[test]]
+name = "sdk_suite"
+path = "tests/sdk_suite/main.rs"
+
+[[test]]
+name = "harness"
+path = "tests/harness/main.rs"
+
+[[test]]
+name = "scenario"
+path = "tests/scenario/main.rs"
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

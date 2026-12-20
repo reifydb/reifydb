@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, testing::db::TestDb};
-use reifydb_test_harness::assert::column_values;
+use reifydb::Value;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 fn sized(sizes: &[u64]) -> TestDb {
 	let db = TestDb::memory();

@@ -4,7 +4,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_core::execution::ExecutionResult;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params};
 
 const WINDOW: &str = "FROM test::t | window rolling { total: math::sum(v) } with { duration: 1h, pane: 1m } by { g }";

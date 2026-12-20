@@ -9,10 +9,10 @@ use reifydb::{
 			state::KeyspaceId,
 		},
 	},
-	testing::db::TestDb,
 	value::value::duration::Duration,
 };
 use reifydb_store_operator::api::StateRead;
+use reifydb_testing::{db::TestDb, prelude::*};
 
 mod append;
 mod join_inner;

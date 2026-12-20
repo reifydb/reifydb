@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -19,7 +18,7 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 }
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE s");
 	db.admin("CREATE ENUM s::status { Active, Inactive }");
 	db.admin("CREATE TABLE s::t { a: int32 }");
@@ -44,7 +43,7 @@ fn a_deferred_view_filtering_an_enum_column_by_variant_equality_serves_that_vari
 	}
 	db.command("INSERT s::e [{ id: 1, status: 'active' }, { id: 2, status: 'inactive' }]");
 
-	assert_eq!(db.await_row_count("FROM s::v", 1, TIMEOUT), 1, "the Active row must reach the view");
+	assert_eq!(db.await_row_count_advancing("FROM s::v", 1, TIMEOUT), 1, "the Active row must reach the view");
 }
 
 #[test]
@@ -58,7 +57,11 @@ fn a_deferred_view_filtering_by_variant_equality_is_created_and_serves_only_that
 		"INSERT s::e [{ id: 1, status: 'active' }, { id: 2, status: 'inactive' }, { id: 3, status: 'active' }]",
 	);
 
-	assert_eq!(db.await_row_count("FROM s::v", 2, TIMEOUT), 2, "exactly the two Active rows must reach the view");
+	assert_eq!(
+		db.await_row_count_advancing("FROM s::v", 2, TIMEOUT),
+		2,
+		"exactly the two Active rows must reach the view"
+	);
 	assert_eq!(
 		column_values(&db.query("FROM s::v | sort { id: ASC }"), "id"),
 		vec![Value::Int32(1), Value::Int32(3)],
@@ -75,7 +78,7 @@ fn a_deferred_view_testing_a_name_in_a_map_serves_the_result_for_each_row() {
 	);
 	db.command("INSERT s::e [{ id: 1, status: 'active' }, { id: 2, status: 'inactive' }]");
 
-	assert_eq!(db.await_row_count("FROM s::v", 2, TIMEOUT), 2, "both rows must reach the view");
+	assert_eq!(db.await_row_count_advancing("FROM s::v", 2, TIMEOUT), 2, "both rows must reach the view");
 	assert_eq!(
 		column_values(&db.query("FROM s::v | sort { id: ASC }"), "active"),
 		vec![Value::Bool(true), Value::Bool(false)],

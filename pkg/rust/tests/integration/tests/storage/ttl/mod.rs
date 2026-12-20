@@ -5,7 +5,8 @@ mod ring_buffer;
 mod series;
 mod table;
 
-use reifydb::{ConfigKey, SqliteConfig, Value, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::{ConfigKey, SqliteConfig, Value, value::value::duration::Duration};
+use reifydb_testing::{db::TestDb, prelude::*};
 
 pub const TTL_SECS: u64 = 1;
 
@@ -35,7 +36,7 @@ pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item =
 	.filter(|(key, _)| !overrides.iter().any(|(over, _)| over == key))
 	.collect();
 	configs.extend(overrides);
-	TestDb::builder().lifecycle_auto().sqlite(SqliteConfig::new(path), |builder| builder.with_configs(configs))
+	TestDb::builder().lifecycle_auto().with_configs(configs).sqlite(SqliteConfig::new(path))
 }
 
 pub fn one_row_per_tick() -> [(ConfigKey, Value); 2] {

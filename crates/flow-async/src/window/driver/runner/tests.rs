@@ -47,7 +47,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_store_operator::api::Flush;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::ValueError,
 	factory::time::{at_millis, millis},

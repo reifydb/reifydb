@@ -37,5 +37,5 @@ reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
 reifydb-runtime = { workspace = true }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }
 serde_bytes = { workspace = true }

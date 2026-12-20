@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{core::common::CommitVersion, testing::db::TestDb, value::value::value_type::ValueType};
+use reifydb::{core::common::CommitVersion, value::value::value_type::ValueType};
+use reifydb_testing::{db::TestDb, prelude::*};
 
 #[test]
 fn create_dictionary_propagates_to_materialized_cache() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 
 	db.admin("create namespace demo");
 	db.admin("create dictionary demo::d for utf8 as uint32");

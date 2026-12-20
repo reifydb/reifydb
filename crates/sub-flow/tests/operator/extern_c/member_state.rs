@@ -32,8 +32,9 @@ use reifydb_sdk::{
 	},
 };
 use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
-use reifydb_test_harness::operator::change::trigger;
-use reifydb_testing_sdk::{builders::row_layout, in_process::transaction::TestFlowTransaction};
+use reifydb_testing::sdk::{
+	builders::row_layout, in_process::transaction::TestFlowTransaction, operator::change::trigger,
+};
 use reifydb_value::{config::ExtensionParams, error::ValueError, value::datetime::DateTime};
 
 const NODE: OperatorId = OperatorId(7);

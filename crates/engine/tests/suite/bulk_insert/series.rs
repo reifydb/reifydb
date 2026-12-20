@@ -10,7 +10,7 @@ use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	interceptor::{interceptors::Interceptors, series_row::series_row_pre_insert},
 	transaction::Transaction,

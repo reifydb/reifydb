@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -18,7 +15,7 @@ const LEFT_ROWS: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 const RIGHT_ROWS: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn sealing_left_join(db: &TestDb) {
@@ -48,7 +45,7 @@ fn fill_one_pair(db: &TestDb) {
 	// Each side must hold exactly the one row it was given, so the key count is what a live pair is measured by.
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(db, RIGHT_ROWS, 1, TIMEOUT);
 	await_state_keys(db, ANCHORED_KEYS, 2, TIMEOUT);
@@ -57,7 +54,7 @@ fn fill_one_pair(db: &TestDb) {
 fn advance_to(db: &TestDb, at: &str) {
 	db.admin(&format!("call storage::advance(app::lhs, cast('{at}', datetime))"));
 	db.admin(&format!("call storage::advance(app::rhs, cast('{at}', datetime))"));
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn advance_past_the_seal(db: &TestDb) {
@@ -80,7 +77,7 @@ fn aggregate_fed_left_join(db: &TestDb) {
 fn fill_one_aggregate_pair(db: &TestDb) {
 	db.command(r#"INSERT app::lraw [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(db, RIGHT_ROWS, 1, TIMEOUT);
 	await_state_keys(db, ANCHORED_KEYS, 2, TIMEOUT);
@@ -89,7 +86,7 @@ fn fill_one_aggregate_pair(db: &TestDb) {
 fn advance_aggregate_past_the_seal(db: &TestDb) {
 	db.admin("call storage::advance(app::lraw, cast('2026-01-01T00:01:00Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn join_operator(db: &TestDb) -> u64 {
@@ -240,7 +237,7 @@ fn a_mutation_after_the_seal_leaves_the_published_row_where_the_seal_found_it() 
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command(r#"INSERT app::lraw [{ id: 3, k: 1, lv: 99, ts: "2026-01-01T00:03:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 99 }"), 1, "the post of a sealed row lands as a fresh row");
 	assert_eq!(
@@ -261,7 +258,7 @@ fn a_delete_after_the_seal_cannot_withdraw_the_published_row() {
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command("DELETE app::lhs FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::lhs FILTER { id == 1 }"), 0, "precondition: the source row is gone");
 	assert_eq!(
@@ -284,7 +281,7 @@ fn a_delete_after_the_seal_frees_no_further_state() {
 	await_state_keys(&db, per_key, 0, TIMEOUT);
 
 	db.command("DELETE app::lhs FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		state_keys(&db, per_key),
@@ -305,7 +302,7 @@ fn a_row_inserted_after_the_seal_arms_its_own_state_and_publishes_its_own_row() 
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command(r#"INSERT app::lhs [{ id: 9, k: 4, lv: 11, ts: "2026-01-01T00:02:00Z" }]"#);
-	db.await_row_count("FROM app::j", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 2, TIMEOUT);
 
 	assert_eq!(await_state_keys(&db, ANCHORED_KEYS, 1, TIMEOUT), 1, "the new row arms a seal of its own");
 	assert_eq!(db.row_count("FROM app::j FILTER { lv == 11 }"), 1, "and publishes its own row");
@@ -320,7 +317,7 @@ fn removing_a_source_row_before_its_seal_takes_its_state_and_its_published_row()
 	fill_one_pair(&db);
 
 	db.command("DELETE app::lhs FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		await_state_keys(&db, LEFT_ROWS, 0, TIMEOUT),
@@ -344,7 +341,7 @@ fn a_right_side_match_never_extends_the_left_rows_anchor() {
 	sealing_left_join(&db);
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:10.000Z" }]"#);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(&db, RIGHT_ROWS, 1, TIMEOUT);
 
@@ -371,7 +368,7 @@ fn an_unmatched_left_row_publishes_none_on_the_right_and_seals_like_any_other() 
 	let db = setup();
 	sealing_left_join(&db);
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
-	db.await_row_count("FROM app::j", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 1, TIMEOUT);
 	await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT);
 	await_state_keys(&db, ANCHORED_KEYS, 1, TIMEOUT);
 	let operator = join_operator(&db);
@@ -403,13 +400,13 @@ fn a_right_row_arriving_after_the_left_seal_cannot_fill_in_the_published_none() 
 	let db = setup();
 	sealing_left_join(&db);
 	db.command(r#"INSERT app::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
-	db.await_row_count("FROM app::j", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 1, TIMEOUT);
 	await_state_keys(&db, ANCHORED_KEYS, 1, TIMEOUT);
 	advance_past_the_seal(&db);
 	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
 
 	db.command(r#"INSERT app::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:02:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert!(
 		matches!(view_rv(&db, "lv == 5").as_slice(), [Value::None { .. }]),
@@ -426,13 +423,13 @@ fn a_left_join_without_a_seal_keeps_every_row_addressable_forever() {
 	unsealed_left_join(&db);
 	db.command(r#"INSERT keep::lhs [{ id: 1, k: 1, lv: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT keep::rhs [{ id: 2, k: 1, rv: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM keep::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM keep::j FILTER { rv == 7 }", 1, TIMEOUT);
 
 	db.admin("call storage::advance(keep::lhs, cast('2026-01-01T00:01:00Z', datetime))");
 	db.admin("call storage::advance(keep::rhs, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.command(r#"UPDATE keep::lhs { lv: 50 } FILTER { id == 1 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		await_state_keys(&db, LEFT_ROWS, 1, TIMEOUT),

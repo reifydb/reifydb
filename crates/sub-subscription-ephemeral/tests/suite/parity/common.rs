@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row as EncodedRow};
 use reifydb_core::interface::{
 	catalog::{
@@ -21,7 +21,11 @@ use reifydb_core::interface::{
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
-use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_testing::{
+	db::TestDb,
+	flow::rows::{row_values, typed_columns},
+	prelude::*,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -51,7 +55,7 @@ pub fn extract_sub_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscripti
 }
 
 pub fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, qty: int32, ts_ms: int64 }");
 	db.admin("CREATE TABLE app::other { id: int32, qty: int32, ts_ms: int64 }");

@@ -60,7 +60,6 @@ uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 reifydb-routine-abi = { workspace = true }
-reifydb-testing-flow = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 bs58 = { workspace = true }
 ed25519-dalek = { workspace = true }
@@ -68,7 +67,7 @@ reqwest = { workspace = true }
 reifydb = { workspace = true, features = ["sub_server_http", "sub_server_ws", "sub_server_grpc", "sub_flow"] }
 reifydb-client = { path = ".", features = ["grpc", "http", "ws", "dst"] }
 reifydb-sub-server = { workspace = true }
-reifydb-testing = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }
 rustls = { workspace = true }
 test_each_file = { version = "=0.3.7" }
 tokio = { workspace = true }

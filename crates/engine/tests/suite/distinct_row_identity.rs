@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 fn row_count(frames: &[Frame]) -> usize {
 	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());

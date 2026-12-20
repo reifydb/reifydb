@@ -6,7 +6,7 @@ use std::slice::from_ref;
 use reifydb_codec::frame::{
 	Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions,
 };
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::flow::rows::row_values;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::frame::common::{ColumnData, data, frame_of};

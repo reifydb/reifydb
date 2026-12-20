@@ -14,17 +14,19 @@ use reifydb_core::{
 	interface::change::{Change, Diff},
 };
 use reifydb_flow_async::operator::HostOperator;
-use reifydb_testing_chaos::{
-	fuzz::run_reported,
-	operator::{
-		event::Row,
-		session::Session,
-		view::{MaterializedView, RowKey},
-		workload::Workload,
+use reifydb_testing::{
+	chaos::{
+		fuzz::run_reported,
+		operator::{
+			event::Row,
+			session::Session,
+			view::{MaterializedView, RowKey},
+			workload::Workload,
+		},
 	},
+	chaos_test,
+	flow::rows::row_values,
 };
-use reifydb_testing_flow::rows::row_values;
-use reifydb_testing_macro::chaos_test;
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn,
 };

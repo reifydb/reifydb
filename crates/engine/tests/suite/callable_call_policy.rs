@@ -3,7 +3,7 @@
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::{event::EventBus, execution::ExecutionResult};
-use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
+use reifydb_testing::{engine::TestEngine, fixture::identity::identity};
 use reifydb_value::{error::Diagnostic, params::Params, value::identity::IdentityId};
 
 const NO_POLICY: &str = "POLICY_002";

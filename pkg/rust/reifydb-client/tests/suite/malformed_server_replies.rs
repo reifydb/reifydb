@@ -13,7 +13,7 @@ use reifydb_client::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, HttpClient, WireFormat, ws::WsClient,
 };
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::Diagnostic,
 	fragment::{Fragment, sources::WithSources},

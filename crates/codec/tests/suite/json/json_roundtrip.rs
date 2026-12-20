@@ -8,7 +8,7 @@ use reifydb_codec::{
 	json::{from::frames_from_json, to::frames_to_json},
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_testing_flow::rows::normalized_columns;
+use reifydb_testing::flow::rows::normalized_columns;
 use reifydb_value::value::{
 	Value,
 	blob::Blob,

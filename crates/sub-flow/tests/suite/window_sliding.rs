@@ -5,9 +5,12 @@
 // slide sequence. These tests pin the three places that distinction is observable: which windows
 // a row lands in, what a window stamps #time with, and when a window seals.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::assert::{column_values, timed_rows};
+use reifydb_testing::{
+	assert::{column_values, timed_rows},
+	db::TestDb,
+	prelude::*,
+};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId},
@@ -18,7 +21,7 @@ use crate::state_keys::keyspace_keys;
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -52,7 +55,7 @@ fn a_row_lands_in_every_window_that_covers_it() {
 	sliding_window(&db, "60s", "15s", "120s");
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 7, ts: "2026-01-01T00:01:10Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let rows = db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 	assert_eq!(
@@ -119,7 +122,7 @@ fn a_sliding_window_seals_size_plus_drop_after_its_start() {
 	db.await_exact_row_count("FROM app::w", 8, TIMEOUT);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let frames = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
 	let mut totals = column_values(&frames[0], "total");
@@ -165,7 +168,7 @@ fn a_time_sliding_row_leaves_no_row_index_once_its_windows_seal() {
 	);
 
 	db.admin("call storage::advance(app::t, cast('2026-01-01T12:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ACCUMULATOR")),

@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
@@ -29,8 +28,7 @@ use reifydb_sdk::{
 	row,
 };
 use reifydb_sub_api::subsystem::HealthStatus;
-use reifydb_test_harness::assert::column_values;
-use reifydb_testing_sdk::last_value::LastValue;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, sdk::last_value::LastValue};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
@@ -116,13 +114,14 @@ impl UnmanagedOperator for UnmanagedProbe {
 
 fn memory() -> TestDb {
 	// Every class the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| {
 			f.register_nostate_operator::<NostateProbe>()
 				.register_managed_operator::<ManagedProbe>()
 				.register_unmanaged_operator::<UnmanagedProbe>()
 		})
-	})
+		.memory()
 }
 
 fn event_time_source(db: &TestDb) {
@@ -471,8 +470,9 @@ window_probe!(TopKProbe, "top_k_probe", ByDateTime, AllKinds, BTreeMap<u32, Rank
 
 fn windowed_memory() -> TestDb {
 	// Every window shape the create check branches on must be registered, or a skipped branch would read as a pass.
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| {
 			f.register_nostate_operator::<NostateProbe>()
 				.register_managed_operator::<ManagedProbe>()
 				.register_unmanaged_operator::<UnmanagedProbe>()
@@ -481,7 +481,7 @@ fn windowed_memory() -> TestDb {
 				.register_windowed_operator::<RollingProbe>()
 				.register_top_k_operator::<TopKProbe>()
 		})
-	})
+		.memory()
 }
 
 fn view(name: &str, apply: &str) -> String {
@@ -835,13 +835,14 @@ impl CarryEmit for CarryProbe {
 }
 
 fn forget_memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| {
 			f.register_windowed_operator::<TimeWindowProbe>()
 				.register_windowed_operator::<RefusingWindowProbe>()
 				.register_carry_operator::<CarryProbe>()
 		})
-	})
+		.memory()
 }
 
 #[test]
@@ -947,13 +948,14 @@ impl CarryEmit for SlotCarryProbe {
 }
 
 fn closing_memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| {
 			f.register_carry_operator::<CarryProbe>()
 				.register_carry_operator::<SlotCarryProbe>()
 				.register_windowed_operator::<SlotWindowProbe>()
 		})
-	})
+		.memory()
 }
 
 #[test]

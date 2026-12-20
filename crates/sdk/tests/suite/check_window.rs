@@ -22,7 +22,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
-use reifydb_testing_sdk::last_value::LastValue;
+use reifydb_testing::sdk::last_value::LastValue;
 use reifydb_value::{config::ExtensionParams, value::duration::Duration};
 
 const REFUSED_SECONDS: i64 = 90;

@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	core::{
-		common::CommitVersion,
-		interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod},
-	},
-	testing::db::TestDb,
+use reifydb::core::{
+	common::CommitVersion,
+	interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod},
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 
 #[test]
 fn create_binding_propagates_to_materialized_cache() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 
 	db.admin("create namespace demo");
 	db.admin("create procedure demo::greet as { \"hi\" }");

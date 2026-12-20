@@ -3,7 +3,7 @@
 
 use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{identity::IdentityId, uuid::Uuid7};
 use tokio::{
 	runtime::{Builder, Runtime},

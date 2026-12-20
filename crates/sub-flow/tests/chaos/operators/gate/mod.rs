@@ -11,15 +11,17 @@ use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::gate::GateOperator;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_testing_chaos::{
-	corpus::Corpus,
-	fuzz::{run_reported, split},
-	operator::{
-		drive as driver,
-		scenario::{BatchSize, Scenario},
+use reifydb_testing::{
+	chaos::{
+		corpus::Corpus,
+		fuzz::{run_reported, split},
+		operator::{
+			drive as driver,
+			scenario::{BatchSize, Scenario},
+		},
 	},
+	sdk::builders::row_layout,
 };
-use reifydb_testing_sdk::builders::row_layout;
 
 use crate::{
 	framework::{generator, harness::Harness},

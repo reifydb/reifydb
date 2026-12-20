@@ -3,8 +3,7 @@
 
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::catalog::config::ConfigKey;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

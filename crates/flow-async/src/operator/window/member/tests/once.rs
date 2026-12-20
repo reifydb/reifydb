@@ -11,7 +11,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	registry::Routines,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use super::{SIZES, apply, call, insert, member_window_of, members_of, single_window_of, tumbling, txn_at, update};

@@ -13,9 +13,8 @@ reifydb-build = { workspace = true }
 [dev-dependencies]
 reifydb = { workspace = true, features = ["sub_flow", "sub_server_grpc", "sub_server_http", "sub_server_ws", "testing"] }
 reifydb-client = { path = "../../reifydb-client", features = ["grpc", "http", "ws"] }
-reifydb-testing = { path = "../../../../crates/testing" }
+reifydb-testing = { path = "../../../../crates/testing", features = ["db"] }
 reifydb-value = { workspace = true }
-reifydb-test-harness = { workspace = true }
 rustls = { workspace = true }
 test_each_file = { version = "=0.3.7" }
 tokio = { workspace = true }

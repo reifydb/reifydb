@@ -34,8 +34,10 @@ use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{
+	engine::{TestAdminTransaction, create_test_admin_transaction},
+	flow::rows::row_values,
+};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,

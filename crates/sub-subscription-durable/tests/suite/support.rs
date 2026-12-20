@@ -6,14 +6,14 @@ use std::sync::{
 	atomic::{AtomicBool, Ordering},
 };
 
-use reifydb::{ConfigKey, WithSubsystem, testing::db::TestDb};
+use reifydb::ConfigKey;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_sub_subscription_durable::consumer::{
 	DurableSubscriptionConsumers,
 	request::{Acknowledgement, ConsumeOptions, ConsumeRequest, Consuming},
 };
 use reifydb_subscription::delivery::{DurableConsumerId, DurableDelivery, DurableSubscriptionDelivery};
-use reifydb_test_harness::fixture::identity::identity;
+use reifydb_testing::{db::TestDb, fixture::identity::identity, prelude::*};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
@@ -175,10 +175,12 @@ pub fn harness() -> Harness {
 pub fn harness_with(lease_timeout_interval: Duration, backoff: &str) -> Harness {
 	// The lease timeout interval is read once at boot, so it has to be set before the database is built;
 	// items only reach the queue of a subscription through its flow, so the flow subsystem is required.
-	let db = TestDb::builder().running_clock().lifecycle_auto().memory(|builder| {
-		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(lease_timeout_interval))
-			.with_flow(|flow| flow)
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.lifecycle_auto()
+		.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::Duration(lease_timeout_interval))
+		.with_flow(|flow| flow)
+		.memory();
 	db.admin("create namespace app");
 	db.admin("create table app::t { id: int32 } with { time: processing }");
 	db.admin(&feed_ddl("feed", backoff));
@@ -217,7 +219,7 @@ impl Harness {
 		// The flow is asynchronous; without the wait a test would race the items it just wrote.
 		let rows: Vec<String> = ids.iter().map(|id| format!("{{ id: {id} }}")).collect();
 		self.db.command(&format!("insert app::t [{}]", rows.join(", ")));
-		assert!(self.db.await_all_flows(TIMEOUT), "the subscription flow must catch up");
+		self.db.await_all_flows_advancing(TIMEOUT);
 	}
 
 	pub fn try_consume(

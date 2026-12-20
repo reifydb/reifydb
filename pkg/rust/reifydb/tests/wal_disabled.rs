@@ -8,11 +8,8 @@ use std::{
 };
 
 use reifydb::{
-	Database, Params, SqliteConfig, WalMode, embedded,
-	runtime::{
-		RuntimeConfig,
-		fatal::{FatalConfig, disarm},
-	},
+	Database, EmbeddedRuntimeConfig, Params, SqliteConfig, WalMode, embedded,
+	runtime::fatal::{FatalConfig, disarm},
 };
 use reifydb_codec::frame::Frame;
 use reifydb_testing::tempdir::temp_dir;
@@ -33,8 +30,8 @@ fn boot(path: &Path, enabled: bool) -> Database {
 		.expect("sqlite database must build")
 }
 
-fn disarmed() -> RuntimeConfig {
-	RuntimeConfig::default().fatal(FatalConfig::disarmed())
+fn disarmed() -> EmbeddedRuntimeConfig {
+	EmbeddedRuntimeConfig::default().fatal(FatalConfig::disarmed())
 }
 
 fn seed(db: &Database) {

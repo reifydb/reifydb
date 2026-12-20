@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::store::CommitStore;
-use reifydb_test_harness::engine::create_test_transactions;
+use reifydb_testing::engine::create_test_transactions;
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,

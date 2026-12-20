@@ -14,16 +14,18 @@ use reifydb_flow_async::operator::{
 	join::operator::{JoinOperator, JoinSideConfig},
 };
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_chaos::{
-	corpus::Corpus,
-	fuzz::{pick, run_reported, split},
-	operator::{
-		drive::{self as driver, DriveOutcome},
-		model::Model,
-		scenario::{BatchSize, Scenario},
-		workload::Workload,
+use reifydb_testing::{
+	chaos::{
+		corpus::Corpus,
+		fuzz::{pick, run_reported, split},
+		operator::{
+			drive::{self as driver, DriveOutcome},
+			model::Model,
+			scenario::{BatchSize, Scenario},
+			workload::Workload,
+		},
 	},
+	engine::TestEngine,
 };
 use reifydb_value::value::{duration::Duration, row_number::RowNumber};
 

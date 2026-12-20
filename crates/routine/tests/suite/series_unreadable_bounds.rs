@@ -4,8 +4,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::normalized_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_value::{params::Params, value::Value};
 
 fn outcome(t: &TestEngine, rql: &str) -> String {

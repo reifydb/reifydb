@@ -9,8 +9,10 @@ use vortex_array::{
 	ArrayRef, ExecutionCtx, IntoArray, VortexSessionExecute, aggregate_fn::fns::is_constant::is_constant,
 	arrays::ConstantArray,
 };
-use vortex_btrblocks::schemes::{float::PcoScheme as FloatPcoScheme, integer::PcoScheme as IntegerPcoScheme};
-use vortex_btrblocks::{BtrBlocksCompressor, BtrBlocksCompressorBuilder};
+use vortex_btrblocks::{
+	BtrBlocksCompressor, BtrBlocksCompressorBuilder,
+	schemes::{float::PcoScheme as FloatPcoScheme, integer::PcoScheme as IntegerPcoScheme},
+};
 use vortex_session::VortexSession;
 
 use crate::{
@@ -41,7 +43,9 @@ impl Compressor {
 		let builder = BtrBlocksCompressorBuilder::default();
 		let builder = match profile {
 			CompressionProfile::Default => builder,
-			CompressionProfile::Compact => builder.with_new_scheme(&IntegerPcoScheme).with_new_scheme(&FloatPcoScheme),
+			CompressionProfile::Compact => {
+				builder.with_new_scheme(&IntegerPcoScheme).with_new_scheme(&FloatPcoScheme)
+			}
 		};
 		Self {
 			session,

@@ -12,7 +12,7 @@ use reifydb_runtime::{
 	context::clock::{Clock, Instant},
 	sync::mutex::Mutex,
 };
-use reifydb_testing_scenario::{query::OperationKind, registry::by_name, scenario::Scenario};
+use reifydb_testing::scenario::{Scenario, query::OperationKind, registry::by_name};
 use reifydb_value::value::{Value, duration::Duration as ValueDuration};
 use tracing::{Id, Subscriber, subscriber::set_default};
 use tracing_subscriber::{

@@ -9,7 +9,7 @@ use reifydb_core::{
 		queue::{Queue, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts},
 	},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},

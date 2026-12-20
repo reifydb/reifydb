@@ -22,7 +22,7 @@ use reifydb_sdk::{
 		},
 	},
 };
-use reifydb_testing_sdk::{
+use reifydb_testing::sdk::{
 	builders::{TestOperatorRowBuilder, row_batch},
 	laid::LaidRows,
 };

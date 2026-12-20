@@ -3,8 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{params::Params, value::Value};
 
 const ROWS: &str = "[{ id: 1, pool: 'a' }, { id: 2, pool: 'b' }, { id: 3, pool: 'a' }, { id: 4, pool: 'c' }]";

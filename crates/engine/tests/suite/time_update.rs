@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_value::{
 	params::Params,
 	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn},

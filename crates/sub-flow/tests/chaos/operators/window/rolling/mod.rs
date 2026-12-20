@@ -4,7 +4,7 @@
 pub mod oracle;
 
 use reifydb_core::common::{OnEmpty, WindowKind, WindowSize};
-use reifydb_testing_chaos::{
+use reifydb_testing::chaos::{
 	corpus::Corpus,
 	fuzz::{pick, run_reported, split},
 	operator::{drive as driver, scenario::Scenario, workload::Workload},

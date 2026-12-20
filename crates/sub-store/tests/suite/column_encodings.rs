@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use reifydb::testing::db::TestDb;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -81,7 +81,9 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		let store = ColumnStore::host(column_dir.path().to_path_buf()).expect("open column dir");
 		let mut db = TestDb::builder()
 			.running_clock()
-			.memory(|builder| builder.with_storage_config(storage_config).with_column_store(store));
+			.with_storage_config(storage_config)
+			.with_column_store(store)
+			.memory();
 
 		db.admin("CREATE NAMESPACE test");
 		db.admin(

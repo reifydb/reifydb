@@ -23,7 +23,7 @@ use reifydb_core::{
 };
 use reifydb_flow::operator::sink::RowWrite;
 use reifydb_store_operator::api::Flush;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{util::cowvec::CowVec, value::identity::IdentityId};
 
 use super::*;

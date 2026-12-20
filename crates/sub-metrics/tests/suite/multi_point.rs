@@ -7,13 +7,13 @@
 //! queryable by their RQL paths and empty rather than error. The column layout is pinned against the
 //! DomainSpec so the tier's own read vocabulary cannot silently collapse into the shared tier's.
 
-use reifydb::testing::db::TestDb;
 use reifydb_core::metrics::sample::MetricKind;
 use reifydb_sub_metrics::framework::spec::{MetricsDomain, Surface};
+use reifydb_testing::{db::TestDb, prelude::*};
 
 #[test]
 fn multi_point_current_and_total_are_queryable_after_bootstrap() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 
 	for table in ["current", "total"] {
 		assert_eq!(

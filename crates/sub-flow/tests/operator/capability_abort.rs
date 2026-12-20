@@ -15,7 +15,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_flow_async::operator::guard::enforce_apply_capabilities;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::datetime::DateTime;
 
 const CHILD_ENV: &str = "REIFYDB_CAPABILITY_ABORT_CHILD";

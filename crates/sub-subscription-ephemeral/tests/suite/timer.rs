@@ -36,7 +36,7 @@ use reifydb_flow_async::{
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

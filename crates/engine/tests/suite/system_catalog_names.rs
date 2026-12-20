@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{params::Params, value::Value};
 
 const RENAMES: [(&str, &str); 15] = [

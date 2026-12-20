@@ -9,7 +9,7 @@ use reifydb_core::{
 	},
 	state::timer::StateStore,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;
 
 use super::*;

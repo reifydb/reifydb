@@ -83,8 +83,10 @@ use reifydb_rql_expression::{
 	reference::{CallExpression, ColumnExpression, IdentExpression},
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+};
 use reifydb_value::value::{datetime::DateTime, value_type::field::FieldType};
 
 use super::*;

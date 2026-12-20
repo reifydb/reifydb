@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{Frame, WithSubsystem, testing::db::TestDb};
+use reifydb::Frame;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
@@ -18,10 +18,14 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_test_harness::assert::rows;
-use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};
-use reifydb_testing_sdk::builders::row_layout;
+use reifydb_testing::{
+	assert::rows,
+	chaos::operator::event::Row,
+	db::TestDb,
+	flow::{generator, harness::Harness, rows::row_values},
+	prelude::*,
+	sdk::builders::row_layout,
+};
 use reifydb_value::value::{
 	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber, value_type::ValueType,
 };
@@ -307,7 +311,7 @@ struct Model {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn literal(latency: Option<f64>) -> String {
@@ -435,7 +439,7 @@ fn frame_source(model: &Model, kind: FrameKind) -> String {
 }
 
 fn assert_views_match_the_frame(db: &TestDb, model: &Model, kind: FrameKind, step: &str) {
-	assert!(db.await_all_flows(TIMEOUT), "{step}: the flows must process every change");
+	db.await_all_flows_advancing(TIMEOUT);
 	let source = frame_source(model, kind);
 	for view in VIEWS.iter().filter(|view| view.kind == kind) {
 		let names = view.names();

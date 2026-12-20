@@ -15,7 +15,7 @@ use reifydb_codec::{
 	value::encode_value,
 	writer::Writer,
 };
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::flow::rows::row_values;
 use reifydb_value::value::{
 	Value, blob::Blob, constraint::TypeConstraint, date::Date, ordered_f64::OrderedF64, value_type::ValueType,
 };

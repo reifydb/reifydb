@@ -3,7 +3,6 @@
 
 use std::{borrow::Cow, str::FromStr, sync::Arc};
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
@@ -12,7 +11,7 @@ use reifydb_core::{
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_test_harness::{assert::column_values, engine::TestEngine};
+use reifydb_testing::{assert::column_values, db::TestDb, engine::TestEngine, prelude::*};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -149,7 +148,7 @@ fn a_computed_flow_slot_arg_takes_the_lowered_path() {
 #[test]
 fn a_flow_output_keeps_its_type_and_value() {
 	// Every node an output allows answers alike on both paths, so this pins what the view stores, not the path.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: Option(int32) }");
 	db.admin(
@@ -157,7 +156,7 @@ fn a_flow_output_keeps_its_type_and_value() {
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 5 }, { g: 1, a: none }, { g: 1, a: 20 }]");
-	assert!(db.await_all_flows(Duration::from_seconds_const(5)), "the flow must process the insert");
+	db.await_all_flows_advancing(Duration::from_seconds_const(5));
 
 	let frames = db.query("FROM app::v");
 	let values: Vec<String> = column_values(&frames[0], "v").iter().map(|v| v.to_string()).collect();

@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::flow::FlowId,
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::identity::IdentityId;
 
 use super::*;

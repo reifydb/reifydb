@@ -9,8 +9,7 @@
 //! attribute sharing a name with a built-in field would be silently shadowed by
 //! it rather than raising an error.
 
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
 	value::{Value, identity::IdentityId},

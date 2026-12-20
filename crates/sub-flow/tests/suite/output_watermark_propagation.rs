@@ -3,16 +3,16 @@
 
 // A view that carries no rows must still lift its readers' watermark through the output watermark it publishes.
 
-use reifydb::{
-	SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
-};
+use std::path::Path;
+
+use reifydb::SqliteConfig;
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 /// One commit plus a barrier on the flow consumer watermark. An output watermark crosses exactly one hop per
@@ -21,11 +21,7 @@ fn setup() -> TestDb {
 /// consumer can seal against anything.
 fn settle_round(db: &TestDb, table: &str, id: i32, g: i32) {
 	db.command(&format!(r#"INSERT {table} [{{ id: {id}, g: {g}, v: 1, ts: "2026-01-01T00:00:10Z" }}]"#));
-	assert!(
-		db.await_all_flows(TIMEOUT),
-		"every flow must reach the committed version, or this is not a barrier and the chain may still \
-		 be a hop behind"
-	);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 /// A busy table and a table nobody writes to, each behind its own view, appended into one tumbling
@@ -71,10 +67,10 @@ fn a_complete_silent_table_lifts_the_window_reading_it_directly() {
 	window_over_two_tables(&db);
 
 	db.command(r#"INSERT dir::busy [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM dir::w FILTER { total == 5 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM dir::w FILTER { total == 5 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT dir::busy [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM dir::w FILTER { total == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM dir::w FILTER { total == 7 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT dir::busy [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
 	assert_eq!(
@@ -86,7 +82,7 @@ fn a_complete_silent_table_lifts_the_window_reading_it_directly() {
 
 	db.admin("call storage::advance(dir::quiet, cast('2026-01-01T00:00:10Z', datetime))");
 	db.command(r#"INSERT dir::busy [{ id: 4, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM dir::w FILTER { total == 105 }", 1, TIMEOUT),
@@ -105,11 +101,11 @@ fn a_silent_view_source_lifts_its_reader_across_the_hop() {
 	window_behind_two_view_hops(&db);
 
 	db.command(r#"INSERT sil::busy [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM sil::w FILTER { total == 5 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM sil::w FILTER { total == 5 }", 1, TIMEOUT);
 
 	// sil::busy runs past bucket 0's seal instant, but sil::mid_quiet has never reported, so the min stays 0.
 	db.command(r#"INSERT sil::busy [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM sil::w FILTER { total == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM sil::w FILTER { total == 7 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT sil::busy [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
 	assert_eq!(
@@ -126,7 +122,7 @@ fn a_silent_view_source_lifts_its_reader_across_the_hop() {
 	// One view hop between the silent table and the window, so one round before the late row.
 	settle_round(&db, "sil::busy", 5, 2);
 	db.command(r#"INSERT sil::busy [{ id: 4, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM sil::w FILTER { total == 105 }", 1, TIMEOUT),
@@ -166,10 +162,10 @@ fn a_output_watermark_converges_down_a_two_hop_chain() {
 	window_behind_a_two_view_chain(&db);
 
 	db.command(r#"INSERT deep::busy [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM deep::w FILTER { total == 5 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM deep::w FILTER { total == 5 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT deep::busy [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM deep::w FILTER { total == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM deep::w FILTER { total == 7 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT deep::busy [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
 	assert_eq!(
@@ -184,7 +180,7 @@ fn a_output_watermark_converges_down_a_two_hop_chain() {
 	settle_round(&db, "deep::busy", 5, 2);
 	settle_round(&db, "deep::busy", 6, 3);
 	db.command(r#"INSERT deep::busy [{ id: 4, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_exact_row_count("FROM deep::w FILTER { total == 105 }", 1, TIMEOUT),
@@ -195,19 +191,19 @@ fn a_output_watermark_converges_down_a_two_hop_chain() {
 	);
 }
 
-fn open(path: &TempDbPath, flow: bool) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		if flow {
-			builder.with_flow(|f| f)
-		} else {
-			builder
-		}
-	})
+fn open(path: &Path, flow: bool) -> TestDb {
+	let builder = TestDb::builder().running_clock();
+	let builder = if flow {
+		builder.with_flow(|f| f)
+	} else {
+		builder
+	};
+	builder.sqlite(SqliteConfig::new(path))
 }
 
 /// The two-view chain created while no flow runs, so the next life bootstraps deep::q1 and deep::q2 as one
 /// fused unit instead of two flows a commit apart.
-fn fused_two_view_chain(path: &TempDbPath) -> TestDb {
+fn fused_two_view_chain(path: &Path) -> TestDb {
 	let mut db = open(path, false);
 	window_behind_a_two_view_chain(&db);
 	let head = db.engine().current_version().expect("the current version after the last create");
@@ -220,36 +216,40 @@ fn fused_two_view_chain(path: &TempDbPath) -> TestDb {
 #[test]
 fn a_output_watermark_converges_down_a_fused_two_hop_chain() {
 	// A fused tail must publish the output watermark its own step resolved, or the window behind it never seals.
-	let path = TempDbPath::new("output_watermark_fused_two_hop");
-	let mut db = fused_two_view_chain(&path);
+	temp_dir(|dir| {
+		let path = dir.join("output_watermark_fused_two_hop.reifydb");
+		let mut db = fused_two_view_chain(&path);
 
-	db.command(r#"INSERT deep::busy [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-	db.await_row_count("FROM deep::w FILTER { total == 5 }", 1, TIMEOUT);
+		db.command(r#"INSERT deep::busy [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
+		db.await_row_count_advancing("FROM deep::w FILTER { total == 5 }", 1, TIMEOUT);
 
-	db.command(r#"INSERT deep::busy [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-	db.await_row_count("FROM deep::w FILTER { total == 7 }", 1, TIMEOUT);
+		db.command(r#"INSERT deep::busy [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
+		db.await_row_count_advancing("FROM deep::w FILTER { total == 7 }", 1, TIMEOUT);
 
-	db.command(r#"INSERT deep::busy [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	assert_eq!(
-		db.await_exact_row_count("FROM deep::w FILTER { total == 105 }", 1, TIMEOUT),
-		1,
-		"bucket 0 refused a row while deep::q2 had never reported; view now: {:?}",
-		db.query("FROM deep::w")
-	);
+		db.command(r#"INSERT deep::busy [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00.500Z" }]"#);
+		assert_eq!(
+			db.await_exact_row_count("FROM deep::w FILTER { total == 105 }", 1, TIMEOUT),
+			1,
+			"bucket 0 refused a row while deep::q2 had never reported; view now: {:?}",
+			db.query("FROM deep::w")
+		);
 
-	db.admin("call storage::advance(deep::quiet, cast('2026-01-01T00:00:10Z', datetime))");
-	// Two view hops between the silent table and the window, so two rounds before the late row.
-	settle_round(&db, "deep::busy", 5, 2);
-	settle_round(&db, "deep::busy", 6, 3);
-	db.command(r#"INSERT deep::busy [{ id: 4, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+		db.admin("call storage::advance(deep::quiet, cast('2026-01-01T00:00:10Z', datetime))");
+		// Two view hops between the silent table and the window, so two rounds before the late row.
+		settle_round(&db, "deep::busy", 5, 2);
+		settle_round(&db, "deep::busy", 6, 3);
+		db.command(r#"INSERT deep::busy [{ id: 4, g: 1, v: 1000, ts: "2026-01-01T00:00:00.500Z" }]"#);
+		db.await_all_flows_advancing(TIMEOUT);
 
-	assert_eq!(
-		db.await_exact_row_count("FROM deep::w FILTER { total == 105 }", 1, TIMEOUT),
-		1,
-		"deep::quiet is complete through 10s, so the output watermark must converge down both hops and seal \
+		assert_eq!(
+			db.await_exact_row_count("FROM deep::w FILTER { total == 105 }", 1, TIMEOUT),
+			1,
+			"deep::quiet is complete through 10s, so the output watermark must converge down both hops and seal \
 		 bucket 0 against the 1000; view now: {:?}",
-		db.query("FROM deep::w")
-	);
-	db.stop();
+			db.query("FROM deep::w")
+		);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

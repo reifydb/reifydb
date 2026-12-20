@@ -6,7 +6,7 @@ use reifydb_core::{
 	interface::catalog::id::{connector::SinkId, object::NamespaceId},
 	key::namespace::NamespaceSinkKey,
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::fragment::Fragment;
 

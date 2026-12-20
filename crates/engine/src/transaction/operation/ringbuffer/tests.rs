@@ -10,7 +10,7 @@ use reifydb_core::{
 	interface::catalog::id::{buffer::RingBufferId, object::NamespaceId},
 	row::row_shape_from_columns,
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::interceptor::{
 	WithInterceptors,
 	ringbuffer_row::{

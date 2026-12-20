@@ -22,7 +22,7 @@ use reifydb_store_column::{
 	native::{ColumnWriter, NativeColumn, with_nullable},
 	session::new_session,
 };
-use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
+use reifydb_testing::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{
 	error::ValueError,
 	value::{

@@ -20,7 +20,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,

@@ -4,7 +4,7 @@
 use std::slice::from_ref;
 
 use reifydb_flow_async::transaction::{FlowTransaction, state::StateExtension};
-use reifydb_test_harness::operator::transaction::{FlowTxn, OPERATOR_ID, engine, key, make_row};
+use reifydb_testing::sdk::operator::transaction::{FlowTxn, OPERATOR_ID, engine, key, make_row};
 
 fn assert_update_replaces_the_row_wholesale<T: FlowTransaction>(txn: &mut T) {
 	// A repeat state_set must replace the stored row wholesale, or a merging write would leave the earlier body

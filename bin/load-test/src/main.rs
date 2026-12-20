@@ -28,7 +28,7 @@ use num_cpus::get as get_num_cpus;
 use output::{clear_progress, print_header, print_progress, print_scenarios, print_summary};
 use rand::random;
 use reifydb::allocator;
-use reifydb_testing_scenario::{profile::StopCondition, registry};
+use reifydb_testing::scenario::{profile::StopCondition, registry};
 use reifydb_value::value::duration::Duration;
 use reqwest::Client as ReqwestClient;
 use rustls::crypto::ring::default_provider;

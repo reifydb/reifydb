@@ -10,9 +10,8 @@
 // and every bucket was discarded. A declaration check could not see that; only reading the value
 // back at the end of the chain can.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -23,7 +22,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const BLOCK_TIME: &str = "2020-01-01T00:00:00Z";
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -53,7 +52,7 @@ fn an_event_time_source_propagates_its_stamp_through_a_chain_of_views() {
 	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int32, at: datetime } AS { FROM cv::upstream }");
 
 	db.command(&format!(r#"INSERT cv::src [{{ id: 1, at: "{BLOCK_TIME}" }}]"#));
-	db.await_row_count("FROM cv::downstream", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM cv::downstream", 1, TIMEOUT);
 
 	let source = only_time(&db, "FROM cv::src");
 	assert_eq!(only_time(&db, "FROM cv::upstream"), source, "one view deep must carry the source's own stamp");
@@ -76,7 +75,7 @@ fn a_processing_time_source_propagates_its_arrival_stamp_unchanged() {
 	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int32, at: datetime } AS { FROM cv::upstream }");
 
 	db.command(&format!(r#"INSERT cv::src [{{ id: 1, at: "{BLOCK_TIME}" }}]"#));
-	db.await_row_count("FROM cv::downstream", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM cv::downstream", 1, TIMEOUT);
 
 	let arrival = only_time(&db, "FROM cv::src");
 	assert_ne!(

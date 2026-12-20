@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
-use reifydb_test_harness::assert::column_values;
+use reifydb::value::value::datetime::DateTime;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 fn new_db() -> TestDb {
-	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder)
+	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory()
 }
 
 fn single(db: &TestDb, rql: &str, column: &str) -> Value {
@@ -24,7 +24,8 @@ fn methods_lists_each_declared_method_with_its_settings() {
 	let db = TestDb::builder()
 		.mock_time(DateTime::from_millis(0))
 		.seeded(0)
-		.memory(|builder| builder.with_auth(|a| a.github_client_secret("test-secret")));
+		.with_auth(|a| a.github_client_secret("test-secret"))
+		.memory();
 	db.admin(
 		"CREATE AUTHENTICATION METHOD github WITH { ttl: 30d, promote_guest: true, client_id: 'abc', redirect_uri: 'x' }",
 	);

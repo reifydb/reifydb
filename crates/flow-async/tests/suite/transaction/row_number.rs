@@ -22,7 +22,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{util::hash::Hash128, value::identity::IdentityId};
 

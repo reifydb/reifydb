@@ -7,7 +7,7 @@ mod ws;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_client::{Frame, Params, Value, ValueType};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::flow::rows::typed_columns;
 use reifydb_value::value::value_type::type_spec::TypeSpec;
 
 pub fn option(inner: ValueType) -> TypeSpec {

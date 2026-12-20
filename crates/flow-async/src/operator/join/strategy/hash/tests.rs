@@ -4,7 +4,7 @@
 use reifydb_codec::row::{envelope::Envelope, layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

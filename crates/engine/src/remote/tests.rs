@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_runtime::{Runtime, RuntimeConfig, pool::PoolConfig};
+use reifydb_runtime::{Runtime, pool::PoolConfig};
+use reifydb_testing::run::TestRuntimeConfig;
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
 use super::*;
@@ -62,7 +63,7 @@ fn test_cache_key_distinguishes_tokens() {
 
 #[test]
 fn test_connect_failure_does_not_pollute_cache() {
-	let runtime = Runtime::from_config(RuntimeConfig::default(), PoolConfig::default());
+	let runtime = Runtime::from_config(TestRuntimeConfig::default(), PoolConfig::default());
 	let registry = RemoteRegistry::new(runtime.tokio());
 
 	let err = registry.forward_query("http://127.0.0.1:1", "FROM x", Params::None, None).unwrap_err();
@@ -72,7 +73,7 @@ fn test_connect_failure_does_not_pollute_cache() {
 
 #[test]
 fn test_evict_missing_key_is_noop() {
-	let runtime = Runtime::from_config(RuntimeConfig::default(), PoolConfig::default());
+	let runtime = Runtime::from_config(TestRuntimeConfig::default(), PoolConfig::default());
 	let registry = RemoteRegistry::new(runtime.tokio());
 	registry.evict("http://127.0.0.1:1", None);
 	registry.evict("http://127.0.0.1:1", Some("tok"));

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Clock, Database, Frame, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem,
+	Clock, Database, Frame, IdentityId, MockClock, ServerRuntimeConfig, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
 	value::{params::Params, value::blob::Blob},
@@ -13,10 +13,7 @@ use reifydb_canvas::{TILE_BYTES, decode_tile, encode_tile, migration_path, routi
 
 fn build() -> (Database, MockClock) {
 	let mock = MockClock::from_millis(1_700_000_000_000);
-	let config = RuntimeConfig {
-		clock: Clock::Mock(mock.clone()),
-		..Default::default()
-	};
+	let config = ServerRuntimeConfig::default().clock(Clock::Mock(mock.clone()));
 	let db = server::memory()
 		.with_runtime_config(config)
 		.with_flow(|f| f)

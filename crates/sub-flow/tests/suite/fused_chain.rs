@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	SqliteConfig, WalMode, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
-};
+use std::path::Path;
+
+use reifydb::{SqliteConfig, WalMode};
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
 	common::CommitVersion,
@@ -31,6 +30,7 @@ use reifydb_sdk::{
 	row,
 };
 use reifydb_store_operator::api::Checkpoints;
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},
@@ -44,19 +44,18 @@ const CHAIN: [&str; 3] = [
 	"CREATE DEFERRED VIEW fu::c { g: int32, n: int64, total: int32 } AS { FROM fu::b | filter { total < 1000 } }",
 ];
 
-fn open(path: &TempDbPath, flow: bool) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		let builder = builder.with_wal(|wal| wal.mode(WalMode::default()));
-		if flow {
-			builder.with_flow(|f| f)
-		} else {
-			builder
-		}
-	})
+fn open(path: &Path, flow: bool) -> TestDb {
+	let builder = TestDb::builder().running_clock().with_wal(|wal| wal.mode(WalMode::default()));
+	let builder = if flow {
+		builder.with_flow(|f| f)
+	} else {
+		builder
+	};
+	builder.sqlite(SqliteConfig::new(path))
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(TIMEOUT), "the deferred flows did not catch up");
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn stop_without_flow(db: &mut TestDb) {
@@ -124,10 +123,9 @@ fn await_groups(db: &TestDb, view: &str, want: &[(i32, i64, i32)], step: &str) {
 	assert_eq!(got, want, "{view} is wrong {step}");
 }
 
-fn fresh_chain(tag: &str) -> TempDbPath {
+fn fresh_chain(path: &Path) {
 	// Creating the chain with no flow running makes the next life bootstrap every member from a backfill.
-	let path = TempDbPath::new(tag);
-	let mut db = open(&path, false);
+	let mut db = open(path, false);
 	db.admin("CREATE NAMESPACE fu");
 	db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
 	db.command("INSERT fu::src [{ id: 1, g: 1, v: 5 }, { id: 2, g: 1, v: 20 }, { id: 3, g: 2, v: 30 }]");
@@ -135,7 +133,6 @@ fn fresh_chain(tag: &str) -> TempDbPath {
 		db.admin(create);
 	}
 	stop_without_flow(&mut db);
-	path
 }
 
 fn follows_the_source(db: &TestDb, step: &str) {
@@ -154,23 +151,28 @@ fn follows_the_source(db: &TestDb, step: &str) {
 #[test]
 fn a_fresh_database_backfills_a_unit_as_one() {
 	// Unfused, every member backfills in its own commit; a unit must write the whole chain in one.
-	let path = fresh_chain("fused_chain_backfill");
-	let mut db = open(&path, true);
-	settle(&db);
-	await_groups(&db, "fu::c", &[(1, 1, 20), (2, 1, 30)], "after the bootstrap backfill");
-	let head = checkpoint(&db, "a");
-	assert!(head.is_some(), "the head must hold a checkpoint after its backfill");
-	for member in ["b", "c"] {
-		assert_eq!(checkpoint(&db, member), head, "member {member} must share the head's checkpoint");
-	}
-	let backfills: Vec<Vec<CommitVersion>> =
-		["a", "b", "c"].iter().map(|view| commits(&db, view_object(&db, view))).collect();
-	assert_eq!(backfills[0].len(), 1, "the head must write its backfill in one commit: {backfills:?}");
-	assert!(
-		backfills.iter().all(|commits| commits == &backfills[0]),
-		"every member must backfill in the head's commit: {backfills:?}"
-	);
-	db.stop();
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_backfill.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		await_groups(&db, "fu::c", &[(1, 1, 20), (2, 1, 30)], "after the bootstrap backfill");
+		let head = checkpoint(&db, "a");
+		assert!(head.is_some(), "the head must hold a checkpoint after its backfill");
+		for member in ["b", "c"] {
+			assert_eq!(checkpoint(&db, member), head, "member {member} must share the head's checkpoint");
+		}
+		let backfills: Vec<Vec<CommitVersion>> =
+			["a", "b", "c"].iter().map(|view| commits(&db, view_object(&db, view))).collect();
+		assert_eq!(backfills[0].len(), 1, "the head must write its backfill in one commit: {backfills:?}");
+		assert!(
+			backfills.iter().all(|commits| commits == &backfills[0]),
+			"every member must backfill in the head's commit: {backfills:?}"
+		);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 fn units(db: &TestDb) -> Vec<(u64, u64)> {
@@ -202,27 +204,31 @@ fn await_units(db: &TestDb, member: u64, head: u64) -> Vec<(u64, u64)> {
 #[test]
 fn the_flow_units_table_lists_every_member_under_its_head_and_no_unfused_flow() {
 	// A table that misses a member or lists a lone flow reports fusion that did not run.
-	let path = TempDbPath::new("fused_chain_units_table");
-	{
-		let mut db = open(&path, false);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
-		for create in CHAIN {
-			db.admin(create);
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_units_table.reifydb");
+		{
+			let mut db = open(&path, false);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
+			for create in CHAIN {
+				db.admin(create);
+			}
+			db.admin(
+				"CREATE DEFERRED VIEW fu::side { id: int32, g: int32, v: int32 } AS { FROM fu::src | filter { v > 100 } }",
+			);
+			stop_without_flow(&mut db);
 		}
-		db.admin(
-			"CREATE DEFERRED VIEW fu::side { id: int32, g: int32, v: int32 } AS { FROM fu::src | filter { v > 100 } }",
-		);
-		stop_without_flow(&mut db);
-	}
-	let mut db = open(&path, true);
-	settle(&db);
-	let head = catalog_id(&db, "flows", "a");
-	let mut want: Vec<(u64, u64)> =
-		["a", "b", "c"].iter().map(|flow| (catalog_id(&db, "flows", flow), head)).collect();
-	want.sort_unstable();
-	assert_eq!(units(&db), want, "the unit table must list a, b and c under a, and never side");
-	db.stop();
+		let mut db = open(&path, true);
+		settle(&db);
+		let head = catalog_id(&db, "flows", "a");
+		let mut want: Vec<(u64, u64)> =
+			["a", "b", "c"].iter().map(|flow| (catalog_id(&db, "flows", flow), head)).collect();
+		want.sort_unstable();
+		assert_eq!(units(&db), want, "the unit table must list a, b and c under a, and never side");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 struct SymIdRow {
@@ -312,11 +318,12 @@ impl UnmanagedOperator for SymIds {
 	}
 }
 
-fn open_with_sym_ids(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		builder.with_wal(|wal| wal.mode(WalMode::default()))
-			.with_flow(|f| f.register_unmanaged_operator::<SymIds>())
-	})
+fn open_with_sym_ids(path: &Path) -> TestDb {
+	TestDb::builder()
+		.running_clock()
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.with_flow(|f| f.register_unmanaged_operator::<SymIds>())
+		.sqlite(SqliteConfig::new(path))
 }
 
 fn sym_ids(db: &TestDb) -> Vec<(i32, i64)> {
@@ -333,68 +340,85 @@ fn sym_ids(db: &TestDb) -> Vec<(i32, i64)> {
 #[test]
 fn a_fused_child_reads_a_dictionary_column_its_parent_got_as_text_as_entry_ids() {
 	// A fused child fed the parent's text where an unfused child gets entry ids fails every id read of that column.
-	let path = TempDbPath::new("fused_chain_dictionary_ids");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_dictionary_ids.reifydb");
+		{
+			let mut db = open_with_sym_ids(&path);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
+			db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 }");
+			db.admin(
+				"CREATE DEFERRED VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } AS { FROM fu::src }",
+			);
+			db.admin(
+				"CREATE DEFERRED VIEW fu::b { id: int32, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }",
+			);
+			db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
+			settle(&db);
+			db.stop();
+		}
 		let mut db = open_with_sym_ids(&path);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
-		db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 }");
-		db.admin(
-			"CREATE DEFERRED VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } AS { FROM fu::src }",
+		let head = catalog_id(&db, "flows", "a");
+		let b = catalog_id(&db, "flows", "b");
+		let units = await_units(&db, b, head);
+		assert!(
+			units.contains(&(b, head)),
+			"b must run fused under a for this test to mean anything: {units:?}"
 		);
-		db.admin("CREATE DEFERRED VIEW fu::b { id: int32, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }");
-		db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
 		settle(&db);
+		db.command("INSERT fu::src [{ id: 3, sym: 'red' }]");
+		settle(&db);
+		let rows = sym_ids(&db);
+		assert_eq!(
+			rows.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+			vec![1, 2, 3],
+			"every row reaches b: {rows:?}"
+		);
+		assert_eq!(rows[0].1, rows[2].1, "both red rows must carry one entry id: {rows:?}");
+		assert_ne!(rows[0].1, rows[1].1, "red and green must carry different entry ids: {rows:?}");
 		db.stop();
-	}
-	let mut db = open_with_sym_ids(&path);
-	let head = catalog_id(&db, "flows", "a");
-	let b = catalog_id(&db, "flows", "b");
-	let units = await_units(&db, b, head);
-	assert!(units.contains(&(b, head)), "b must run fused under a for this test to mean anything: {units:?}");
-	settle(&db);
-	db.command("INSERT fu::src [{ id: 3, sym: 'red' }]");
-	settle(&db);
-	let rows = sym_ids(&db);
-	assert_eq!(rows.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![1, 2, 3], "every row reaches b: {rows:?}");
-	assert_eq!(rows[0].1, rows[2].1, "both red rows must carry one entry id: {rows:?}");
-	assert_ne!(rows[0].1, rows[1].1, "red and green must carry different entry ids: {rows:?}");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_fused_child_of_a_series_view_reads_its_dictionary_column_as_entry_ids() {
 	// A series sink emits its own coerced batch, so a child fed it without the id lookup fails every id read.
-	let path = TempDbPath::new("fused_chain_series_dictionary_ids");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_series_dictionary_ids.reifydb");
+		{
+			let mut db = open_with_sym_ids(&path);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
+			db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 }");
+			db.admin(
+				"CREATE DEFERRED SERIES VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } WITH { key: id } AS { FROM fu::src }",
+			);
+			db.admin("CREATE DEFERRED VIEW fu::b { id: int32, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }");
+			db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
+			settle(&db);
+			db.stop();
+		}
 		let mut db = open_with_sym_ids(&path);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
-		db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 }");
-		db.admin(
-			"CREATE DEFERRED SERIES VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } WITH { key: id } AS { FROM fu::src }",
+		let head = catalog_id(&db, "flows", "a");
+		let b = catalog_id(&db, "flows", "b");
+		let units = await_units(&db, b, head);
+		assert!(
+			units.contains(&(b, head)),
+			"b must run fused under the series view a for this test to mean anything: {units:?}"
 		);
-		db.admin("CREATE DEFERRED VIEW fu::b { id: int32, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }");
-		db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
 		settle(&db);
+		db.command("INSERT fu::src [{ id: 3, sym: 'red' }]");
+		settle(&db);
+		let rows = sym_ids(&db);
+		assert_eq!(rows.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![1, 2, 3], "every row reaches b: {rows:?}");
+		assert_eq!(rows[0].1, rows[2].1, "both red rows must carry one entry id: {rows:?}");
+		assert_ne!(rows[0].1, rows[1].1, "red and green must carry different entry ids: {rows:?}");
 		db.stop();
-	}
-	let mut db = open_with_sym_ids(&path);
-	let head = catalog_id(&db, "flows", "a");
-	let b = catalog_id(&db, "flows", "b");
-	let units = await_units(&db, b, head);
-	assert!(
-		units.contains(&(b, head)),
-		"b must run fused under the series view a for this test to mean anything: {units:?}"
-	);
-	settle(&db);
-	db.command("INSERT fu::src [{ id: 3, sym: 'red' }]");
-	settle(&db);
-	let rows = sym_ids(&db);
-	assert_eq!(rows.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![1, 2, 3], "every row reaches b: {rows:?}");
-	assert_eq!(rows[0].1, rows[2].1, "both red rows must carry one entry id: {rows:?}");
-	assert_ne!(rows[0].1, rows[1].1, "red and green must carry different entry ids: {rows:?}");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 fn ids(db: &TestDb, flows: &[&str]) -> Vec<u64> {
@@ -411,311 +435,374 @@ fn under(db: &TestDb, head: &str, flows: &[&str]) -> Vec<(u64, u64)> {
 #[test]
 fn dropping_a_fused_member_leaves_its_siblings_running() {
 	// A unit that keeps running a dropped member writes into a view that no longer exists and stalls its siblings.
-	let path = fresh_chain("fused_chain_drop_member");
-	let mut db = open(&path, true);
-	settle(&db);
-	assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
-	let (a, b) = (ids(&db, &["a"])[0], ids(&db, &["b"])[0]);
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_drop_member.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
+		let (a, b) = (ids(&db, &["a"])[0], ids(&db, &["b"])[0]);
 
-	db.admin("DROP VIEW fu::c");
-	let mut want = vec![(a, a), (b, a)];
-	want.sort_unstable();
-	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
-	assert_eq!(got, want, "the re-formed unit must list a and b under a, and no longer c");
+		db.admin("DROP VIEW fu::c");
+		let mut want = vec![(a, a), (b, a)];
+		want.sort_unstable();
+		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
+		assert_eq!(got, want, "the re-formed unit must list a and b under a, and no longer c");
 
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	await_groups(&db, "fu::b", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the drop");
-	db.stop();
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		await_groups(&db, "fu::b", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the drop");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn dropping_every_member_of_a_unit_leaves_its_head_running_alone() {
 	// A head left with no members must run as a plain flow, or the unit table keeps reporting fusion that is gone.
-	let path = fresh_chain("fused_chain_drop_all_members");
-	let mut db = open(&path, true);
-	settle(&db);
-	assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_drop_all_members.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
 
-	db.admin("DROP VIEW fu::c");
-	let a = ids(&db, &["a"])[0];
-	let b = ids(&db, &["b"])[0];
-	db.await_value(vec![(a, a), (b, a)], TIMEOUT, || units(&db));
-	db.admin("DROP VIEW fu::b");
-	let got = db.await_value(Vec::new(), TIMEOUT, || units(&db));
-	assert_eq!(got, Vec::new(), "a lone head is no unit, so the table must list nothing");
+		db.admin("DROP VIEW fu::c");
+		let a = ids(&db, &["a"])[0];
+		let b = ids(&db, &["b"])[0];
+		db.await_value(vec![(a, a), (b, a)], TIMEOUT, || units(&db));
+		db.admin("DROP VIEW fu::b");
+		let got = db.await_value(Vec::new(), TIMEOUT, || units(&db));
+		assert_eq!(got, Vec::new(), "a lone head is no unit, so the table must list nothing");
 
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	db.await_row_count("FROM fu::a", 3, TIMEOUT);
-	db.stop();
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		db.await_row_count_advancing("FROM fu::a", 3, TIMEOUT);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_view_created_at_runtime_joins_its_parents_unit() {
 	// A view created at runtime that never joins keeps a commit per hop until the next restart.
-	let path = fresh_chain("fused_chain_runtime_join");
-	let mut db = open(&path, true);
-	settle(&db);
-	db.admin(
-		"CREATE DEFERRED VIEW fu::d { g: int32, n: int64, total: int32 } AS { FROM fu::c | filter { n > 0 } }",
-	);
-	settle(&db);
-	await_groups(&db, "fu::d", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
-	let want = under(&db, "a", &["a", "b", "c", "d"]);
-	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
-	assert_eq!(got, want, "d must join a's unit without a restart");
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_runtime_join.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		db.admin(
+			"CREATE DEFERRED VIEW fu::d { g: int32, n: int64, total: int32 } AS { FROM fu::c | filter { n > 0 } }",
+		);
+		settle(&db);
+		await_groups(&db, "fu::d", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
+		let want = under(&db, "a", &["a", "b", "c", "d"]);
+		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
+		assert_eq!(got, want, "d must join a's unit without a restart");
 
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	await_groups(&db, "fu::d", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the join");
-	let head = commits(&db, view_object(&db, "a"));
-	let joined = commits(&db, view_object(&db, "d"));
-	assert_eq!(
-		head.last(),
-		joined.last(),
-		"the joined member must land in the head's commit: a {head:?}, d {joined:?}"
-	);
-	db.stop();
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		await_groups(&db, "fu::d", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the join");
+		let head = commits(&db, view_object(&db, "a"));
+		let joined = commits(&db, view_object(&db, "d"));
+		assert_eq!(
+			head.last(),
+			joined.last(),
+			"the joined member must land in the head's commit: a {head:?}, d {joined:?}"
+		);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_the_next_restart() {
 	// A middle member read by a new flow must still publish its view, or the new reader sees nothing.
-	let path = fresh_chain("fused_chain_middle_reader");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_middle_reader.reifydb");
+		fresh_chain(&path);
+		{
+			let mut db = open(&path, true);
+			settle(&db);
+			assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
+			db.admin(
+				"CREATE DEFERRED VIEW fu::side { g: int32, n: int64, total: int32 } AS { FROM fu::b | filter { n > 0 } }",
+			);
+			settle(&db);
+			await_groups(&db, "fu::side", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
+			db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+			settle(&db);
+			await_groups(
+				&db,
+				"fu::side",
+				&[(1, 1, 20), (2, 2, 70)],
+				"after a write through the running unit",
+			);
+			await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after a write through the running unit");
+			db.stop();
+		}
 		let mut db = open(&path, true);
+		let want = under(&db, "a", &["a", "b"]);
+		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
+		assert_eq!(got, want, "b now has two readers, so only a and b may fuse at the next start");
 		settle(&db);
-		assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
-		db.admin(
-			"CREATE DEFERRED VIEW fu::side { g: int32, n: int64, total: int32 } AS { FROM fu::b | filter { n > 0 } }",
-		);
+		db.command("INSERT fu::src [{ id: 5, g: 1, v: 30 }]");
 		settle(&db);
-		await_groups(&db, "fu::side", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
-		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-		settle(&db);
-		await_groups(&db, "fu::side", &[(1, 1, 20), (2, 2, 70)], "after a write through the running unit");
-		await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after a write through the running unit");
+		await_groups(&db, "fu::side", &[(1, 2, 50), (2, 2, 70)], "after the restart and a write");
+		await_groups(&db, "fu::c", &[(1, 2, 50), (2, 2, 70)], "after the restart and a write");
 		db.stop();
-	}
-	let mut db = open(&path, true);
-	let want = under(&db, "a", &["a", "b"]);
-	let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
-	assert_eq!(got, want, "b now has two readers, so only a and b may fuse at the next start");
-	settle(&db);
-	db.command("INSERT fu::src [{ id: 5, g: 1, v: 30 }]");
-	settle(&db);
-	await_groups(&db, "fu::side", &[(1, 2, 50), (2, 2, 70)], "after the restart and a write");
-	await_groups(&db, "fu::c", &[(1, 2, 50), (2, 2, 70)], "after the restart and a write");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_quiet_fused_member_follows_its_head_past_writes_the_unit_does_not_read() {
 	// A member left behind holds the lowest saved position, so the commit queue must keep every later commit.
-	let path = fresh_chain("fused_chain_quiet_member");
-	let mut db = open(&path, true);
-	settle(&db);
-	db.admin("CREATE TABLE fu::other { id: int32 }");
-	for id in 0..20 {
-		db.command(&format!("INSERT fu::other [{{ id: {id} }}]"));
-	}
-	let written = db.engine().current_version().expect("the current version after the unrelated writes");
-	db.poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
-		.expect("the quiet head never saved a position past the unrelated writes");
-	for member in ["b", "c"] {
-		let at = checkpoint(&db, member);
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_quiet_member.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		db.admin("CREATE TABLE fu::other { id: int32 }");
+		for id in 0..20 {
+			db.command(&format!("INSERT fu::other [{{ id: {id} }}]"));
+		}
+		let written = db.engine().current_version().expect("the current version after the unrelated writes");
+		db.poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
+			.expect("the quiet head never saved a position past the unrelated writes");
+		for member in ["b", "c"] {
+			let at = checkpoint(&db, member);
+			assert!(
+				at >= Some(written),
+				"member {member} is saved at {at:?}, behind the unrelated writes through {written:?} its head has passed"
+			);
+		}
+		let lowest = db.engine().operator_state().lowest_checkpoint().expect("the lowest checkpoint lookup");
 		assert!(
-			at >= Some(written),
-			"member {member} is saved at {at:?}, behind the unrelated writes through {written:?} its head has passed"
+			lowest >= Some(written),
+			"the lowest saved position {lowest:?} must pass {written:?}, otherwise the commit queue frees nothing"
 		);
-	}
-	let lowest = db.engine().operator_state().lowest_checkpoint().expect("the lowest checkpoint lookup");
-	assert!(
-		lowest >= Some(written),
-		"the lowest saved position {lowest:?} must pass {written:?}, otherwise the commit queue frees nothing"
-	);
-	db.stop();
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_deferred_chain_follows_the_source_when_fused() {
 	// A fused child that is also routed its parent's change stream counts every source row twice.
-	let path = fresh_chain("fused_chain_follows");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_follows.reifydb");
+		fresh_chain(&path);
+		{
+			let mut db = open(&path, true);
+			settle(&db);
+			follows_the_source(&db, "in the first fused life");
+			db.stop();
+		}
 		let mut db = open(&path, true);
 		settle(&db);
-		follows_the_source(&db, "in the first fused life");
+		await_groups(&db, "fu::c", &[(1, 2, 70)], "after a restart that resumes the unit");
+		db.command("INSERT fu::src [{ id: 5, g: 3, v: 11 }]");
+		settle(&db);
+		await_groups(&db, "fu::c", &[(1, 2, 70), (3, 1, 11)], "after a restart and a new write");
 		db.stop();
-	}
-	let mut db = open(&path, true);
-	settle(&db);
-	await_groups(&db, "fu::c", &[(1, 2, 70)], "after a restart that resumes the unit");
-	db.command("INSERT fu::src [{ id: 5, g: 3, v: 11 }]");
-	settle(&db);
-	await_groups(&db, "fu::c", &[(1, 2, 70), (3, 1, 11)], "after a restart and a new write");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_chain_of_three_deferred_views_commits_once_per_source_version() {
 	// Unfused, every hop commits at its own version; fused, one source write lands in exactly one commit.
-	let path = fresh_chain("fused_chain_one_commit");
-	let mut db = open(&path, true);
-	settle(&db);
-	let views = ["a", "b", "c"].map(|view| view_object(&db, view));
-	let before = views.map(|view| commits(&db, view).len());
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after the write");
-	let fresh: Vec<Vec<CommitVersion>> =
-		views.iter().zip(before).map(|(view, before)| commits(&db, *view)[before..].to_vec()).collect();
-	assert_eq!(fresh[0].len(), 1, "the head must commit the write once: {fresh:?}");
-	assert!(
-		fresh.iter().all(|commits| commits == &fresh[0]),
-		"every member must land in the head's commit: {fresh:?}"
-	);
-	assert!(
-		commits(&db, table_object(&db, "src")).iter().all(|source| !fresh[0].contains(source)),
-		"the unit commit must be its own commit, not the source write"
-	);
-	db.stop();
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_one_commit.reifydb");
+		fresh_chain(&path);
+		let mut db = open(&path, true);
+		settle(&db);
+		let views = ["a", "b", "c"].map(|view| view_object(&db, view));
+		let before = views.map(|view| commits(&db, view).len());
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after the write");
+		let fresh: Vec<Vec<CommitVersion>> =
+			views.iter().zip(before).map(|(view, before)| commits(&db, *view)[before..].to_vec()).collect();
+		assert_eq!(fresh[0].len(), 1, "the head must commit the write once: {fresh:?}");
+		assert!(
+			fresh.iter().all(|commits| commits == &fresh[0]),
+			"every member must land in the head's commit: {fresh:?}"
+		);
+		assert!(
+			commits(&db, table_object(&db, "src")).iter().all(|source| !fresh[0].contains(source)),
+			"the unit commit must be its own commit, not the source write"
+		);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn dictionary_columns_reach_a_fused_child_as_they_reach_an_unfused_child() {
 	// An unfused child sees the parent's dictionary ids decoded to text; a fused child fed ids would filter and
 	// show ids.
-	let path = TempDbPath::new("fused_chain_dictionary");
-	{
-		let mut db = open(&path, false);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
-		db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 with { dictionary: fu::syms } }");
-		db.admin(
-			"CREATE DEFERRED VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } AS { FROM fu::src }",
-		);
-		db.admin(
-			"CREATE DEFERRED VIEW fu::b { id: int32, sym: utf8 } AS { FROM fu::a | filter { sym != 'green' } }",
-		);
-		db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
-		stop_without_flow(&mut db);
-	}
-	let mut db = open(&path, true);
-	let syms = || -> Vec<(i32, String)> {
-		let mut syms: Vec<(i32, String)> = db
-			.query("FROM fu::b")
-			.iter()
-			.flat_map(|frame| frame.rows())
-			.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<String>("sym").unwrap().unwrap()))
-			.collect();
-		syms.sort();
-		syms
-	};
-	settle(&db);
-	for (rql, want) in [
-		("INSERT fu::src [{ id: 3, sym: 'blue' }]", vec![(1, "red"), (3, "blue")]),
-		("UPDATE fu::src { sym: 'green' } FILTER { id == 1 }", vec![(3, "blue")]),
-		("UPDATE fu::src { sym: 'red' } FILTER { id == 2 }", vec![(2, "red"), (3, "blue")]),
-		("DELETE fu::src FILTER { id == 3 }", vec![(2, "red")]),
-	] {
-		db.command(rql);
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_dictionary.reifydb");
+		{
+			let mut db = open(&path, false);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE DICTIONARY fu::syms FOR utf8 AS uint32");
+			db.admin("CREATE TABLE fu::src { id: int32, sym: utf8 with { dictionary: fu::syms } }");
+			db.admin(
+				"CREATE DEFERRED VIEW fu::a { id: int32, sym: utf8 with { dictionary: fu::syms } } AS { FROM fu::src }",
+			);
+			db.admin(
+				"CREATE DEFERRED VIEW fu::b { id: int32, sym: utf8 } AS { FROM fu::a | filter { sym != 'green' } }",
+			);
+			db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
+			stop_without_flow(&mut db);
+		}
+		let mut db = open(&path, true);
+		let syms = || -> Vec<(i32, String)> {
+			let mut syms: Vec<(i32, String)> = db
+				.query("FROM fu::b")
+				.iter()
+				.flat_map(|frame| frame.rows())
+				.map(|row| {
+					(
+						row.get::<i32>("id").unwrap().unwrap(),
+						row.get::<String>("sym").unwrap().unwrap(),
+					)
+				})
+				.collect();
+			syms.sort();
+			syms
+		};
 		settle(&db);
-		let want: Vec<(i32, String)> = want.into_iter().map(|(id, sym)| (id, sym.to_string())).collect();
-		assert_eq!(db.await_value(want.clone(), TIMEOUT, syms), want, "fu::b after: {rql}");
-	}
-	let (a, b) = (view_object(&db, "a"), view_object(&db, "b"));
-	assert_eq!(commits(&db, a), commits(&db, b), "precondition: fu::b must run fused with fu::a");
-	db.stop();
+		for (rql, want) in [
+			("INSERT fu::src [{ id: 3, sym: 'blue' }]", vec![(1, "red"), (3, "blue")]),
+			("UPDATE fu::src { sym: 'green' } FILTER { id == 1 }", vec![(3, "blue")]),
+			("UPDATE fu::src { sym: 'red' } FILTER { id == 2 }", vec![(2, "red"), (3, "blue")]),
+			("DELETE fu::src FILTER { id == 3 }", vec![(2, "red")]),
+		] {
+			db.command(rql);
+			settle(&db);
+			let want: Vec<(i32, String)> =
+				want.into_iter().map(|(id, sym)| (id, sym.to_string())).collect();
+			assert_eq!(db.await_value(want.clone(), TIMEOUT, syms), want, "fu::b after: {rql}");
+		}
+		let (a, b) = (view_object(&db, "a"), view_object(&db, "b"));
+		assert_eq!(commits(&db, a), commits(&db, b), "precondition: fu::b must run fused with fu::a");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_chain_built_unfused_fuses_on_the_next_restart() {
 	// A member caught up with its parent must join the unit, or a database built before fusion never fuses.
-	let path = TempDbPath::new("fused_chain_upgrade");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_upgrade.reifydb");
+		{
+			let mut db = open(&path, true);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
+			for create in CHAIN {
+				db.admin(create);
+			}
+			db.command(
+				"INSERT fu::src [{ id: 1, g: 1, v: 5 }, { id: 2, g: 1, v: 20 }, { id: 3, g: 2, v: 30 }]",
+			);
+			settle(&db);
+			await_groups(&db, "fu::c", &[(1, 1, 20), (2, 1, 30)], "in the unfused first life");
+			db.stop();
+		}
+		{
+			// A reader's checkpoint counts source versions, so a member above the head's has applied all
+			// the parent wrote.
+			let mut db = open(&path, false);
+			let head = checkpoint(&db, "a").expect("precondition: the head must hold a checkpoint");
+			// A member can already sit past head + 1, and a checkpoint set below it fails as a backward
+			// move.
+			let raised = CommitVersion(head.0 + 1);
+			for member in ["b", "c"] {
+				let flow = FlowId(catalog_id(&db, "flows", member));
+				let at = checkpoint(&db, member).map_or(raised, |at| at.max(raised));
+				db.engine()
+					.operator_state()
+					.checkpoint_set(flow, checkpoint_at(at.0))
+					.expect("raise the checkpoint");
+			}
+			stop_without_flow(&mut db);
+		}
 		let mut db = open(&path, true);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
-		for create in CHAIN {
-			db.admin(create);
-		}
-		db.command("INSERT fu::src [{ id: 1, g: 1, v: 5 }, { id: 2, g: 1, v: 20 }, { id: 3, g: 2, v: 30 }]");
 		settle(&db);
-		await_groups(&db, "fu::c", &[(1, 1, 20), (2, 1, 30)], "in the unfused first life");
+		let views = ["a", "b", "c"].map(|view| view_object(&db, view));
+		let before = views.map(|view| commits(&db, view).len());
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after the restart and a write");
+		let fresh: Vec<Vec<CommitVersion>> =
+			views.iter().zip(before).map(|(view, before)| commits(&db, *view)[before..].to_vec()).collect();
+		assert_eq!(fresh[0].len(), 1, "the head must commit the write once: {fresh:?}");
+		assert!(
+			fresh.iter().all(|commits| commits == &fresh[0]),
+			"every member must land in the head's commit: {fresh:?}"
+		);
 		db.stop();
-	}
-	{
-		// A reader's checkpoint counts source versions, so a member above the head's has applied all the parent
-		// wrote.
-		let mut db = open(&path, false);
-		let head = checkpoint(&db, "a").expect("precondition: the head must hold a checkpoint");
-		// A member can already sit past head + 1, and a checkpoint set below it fails as a backward move.
-		let raised = CommitVersion(head.0 + 1);
-		for member in ["b", "c"] {
-			let flow = FlowId(catalog_id(&db, "flows", member));
-			let at = checkpoint(&db, member).map_or(raised, |at| at.max(raised));
-			db.engine()
-				.operator_state()
-				.checkpoint_set(flow, checkpoint_at(at.0))
-				.expect("raise the checkpoint");
-		}
-		stop_without_flow(&mut db);
-	}
-	let mut db = open(&path, true);
-	settle(&db);
-	let views = ["a", "b", "c"].map(|view| view_object(&db, view));
-	let before = views.map(|view| commits(&db, view).len());
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	await_groups(&db, "fu::c", &[(1, 1, 20), (2, 2, 70)], "after the restart and a write");
-	let fresh: Vec<Vec<CommitVersion>> =
-		views.iter().zip(before).map(|(view, before)| commits(&db, *view)[before..].to_vec()).collect();
-	assert_eq!(fresh[0].len(), 1, "the head must commit the write once: {fresh:?}");
-	assert!(
-		fresh.iter().all(|commits| commits == &fresh[0]),
-		"every member must land in the head's commit: {fresh:?}"
-	);
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_member_behind_its_head_restarts_unfused_and_catches_up() {
 	// A member fused while behind its head is fed only what the head emits from then on and never gets the gap.
-	let path = TempDbPath::new("fused_chain_member_behind");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("fused_chain_member_behind.reifydb");
+		{
+			let mut db = open(&path, true);
+			db.admin("CREATE NAMESPACE fu");
+			db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
+			db.admin(CHAIN[0]);
+			db.command(
+				"INSERT fu::src [{ id: 1, g: 1, v: 5 }, { id: 2, g: 1, v: 20 }, { id: 3, g: 2, v: 30 }]",
+			);
+			settle(&db);
+			assert!(checkpoint(&db, "a").is_some(), "precondition: the head must hold a checkpoint");
+			db.stop();
+		}
+		{
+			let mut db = open(&path, false);
+			db.admin(CHAIN[1]);
+			assert_eq!(
+				checkpoint(&db, "b"),
+				None,
+				"precondition: b created with no flow running holds no checkpoint"
+			);
+			stop_without_flow(&mut db);
+		}
 		let mut db = open(&path, true);
-		db.admin("CREATE NAMESPACE fu");
-		db.admin("CREATE TABLE fu::src { id: int32, g: int32, v: int32 }");
-		db.admin(CHAIN[0]);
-		db.command("INSERT fu::src [{ id: 1, g: 1, v: 5 }, { id: 2, g: 1, v: 20 }, { id: 3, g: 2, v: 30 }]");
-		settle(&db);
-		assert!(checkpoint(&db, "a").is_some(), "precondition: the head must hold a checkpoint");
-		db.stop();
-	}
-	{
-		let mut db = open(&path, false);
-		db.admin(CHAIN[1]);
-		assert_eq!(
-			checkpoint(&db, "b"),
-			None,
-			"precondition: b created with no flow running holds no checkpoint"
+		let b = catalog_id(&db, "flows", "b");
+		assert!(
+			!units(&db).iter().any(|(flow, _)| *flow == b),
+			"b starts behind a, so it must not be fused at bootstrap: {:?}",
+			units(&db)
 		);
-		stop_without_flow(&mut db);
-	}
-	let mut db = open(&path, true);
-	let b = catalog_id(&db, "flows", "b");
-	assert!(
-		!units(&db).iter().any(|(flow, _)| *flow == b),
-		"b starts behind a, so it must not be fused at bootstrap: {:?}",
-		units(&db)
-	);
-	settle(&db);
-	await_groups(&db, "fu::b", &[(1, 1, 20), (2, 1, 30)], "after b caught up on its own");
-	db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
-	settle(&db);
-	await_groups(&db, "fu::b", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the catch-up");
-	db.stop();
+		settle(&db);
+		await_groups(&db, "fu::b", &[(1, 1, 20), (2, 1, 30)], "after b caught up on its own");
+		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
+		settle(&db);
+		await_groups(&db, "fu::b", &[(1, 1, 20), (2, 2, 70)], "after a write that follows the catch-up");
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 fn checkpoint_at(version: u64) -> reifydb_core::interface::operator::FlowCheckpoint {

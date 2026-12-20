@@ -7,7 +7,6 @@
 
 use std::thread;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::range::unmanaged_key,
@@ -23,6 +22,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, duration::Duration, row_number::RowNumber, value_type::ValueType},
@@ -90,9 +90,7 @@ impl UnmanagedOperator for SlowCounter {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<SlowCounter>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<SlowCounter>()).memory()
 }
 
 #[test]
@@ -106,7 +104,7 @@ fn slow_flow_does_not_stall_fast_flow() {
 	db.command("INSERT app::t [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	// The fast view must materialize all three rows well before the slow operator's 5s sleep finishes.
-	let fast = db.await_row_count("FROM app::fast", 3, Duration::from_seconds_const(3));
+	let fast = db.await_row_count_advancing("FROM app::fast", 3, Duration::from_seconds_const(3));
 	assert_eq!(
 		fast, 3,
 		"fast deferred view must materialize all 3 rows within 3s even though an independent slow flow \
@@ -124,6 +122,6 @@ fn slow_flow_does_not_stall_fast_flow() {
 	);
 
 	// And the slow flow must still eventually catch up on its own once its sleep completes.
-	let slow_final = db.await_row_count("FROM app::slow", 1, Duration::from_seconds_const(15));
+	let slow_final = db.await_row_count_advancing("FROM app::slow", 1, Duration::from_seconds_const(15));
 	assert!(slow_final >= 1, "the slow view must eventually materialize its tally row; got {slow_final}");
 }

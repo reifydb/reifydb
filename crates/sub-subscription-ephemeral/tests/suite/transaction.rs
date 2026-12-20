@@ -18,9 +18,9 @@ use reifydb_flow::txn::FlowGet;
 use reifydb_flow_async::transaction::{FlowTransaction, state::StateExtension, substrate::FlowSubstrate};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;
-use reifydb_test_harness::{
+use reifydb_testing::{
 	engine::TestEngine,
-	operator::transaction::{OPERATOR_ID, engine, key, make_row},
+	sdk::operator::transaction::{OPERATOR_ID, engine, key, make_row},
 };
 use reifydb_value::value::{datetime::DateTime, identity::IdentityId, row_number::RowNumber};
 

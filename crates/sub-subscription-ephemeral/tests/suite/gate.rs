@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Params, testing::db::TestDb};
+use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::{
 	catalog::{
@@ -12,7 +12,7 @@ use reifydb_core::interface::{
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -47,7 +47,7 @@ fn ephemeral_subscribe(db: &TestDb, hydration_enabled: bool) -> EphemeralSubscri
 }
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32 }");
 	db

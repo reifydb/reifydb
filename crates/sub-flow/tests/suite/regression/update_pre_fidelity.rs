@@ -38,8 +38,10 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};
-use reifydb_testing_sdk::builders::row_layout;
+use reifydb_testing::{
+	flow::{generator, harness::Harness, rows::row_values},
+	sdk::builders::row_layout,
+};
 use reifydb_value::value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber};
 
 const SUBJECT: OperatorId = OperatorId(1);
@@ -64,7 +66,7 @@ fn source() -> Option<RowLayout> {
 	Some(input().user_layout().unwrap())
 }
 
-fn row(number: u64, group: i32, value: i64) -> reifydb_testing_chaos::operator::event::Row {
+fn row(number: u64, group: i32, value: i64) -> reifydb_testing::chaos::operator::event::Row {
 	let at = DateTime::from_epoch_millis(BASE_MS + i64::try_from(number).expect("row number fits in i64 millis"))
 		.expect("a row stamp is representable");
 	generator::row(RowNumber(number), group, value, at)
@@ -355,10 +357,12 @@ mod join {
 	use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 	use reifydb_flow_async::operator::join::operator::{JoinOperator, JoinSideConfig};
 	use reifydb_rql_compiler::expression::parse_expression;
-	use reifydb_test_harness::engine::TestEngine;
-	use reifydb_testing_flow::{
-		harness::Harness,
-		rows::{layout_of, rows_of},
+	use reifydb_testing::{
+		engine::TestEngine,
+		flow::{
+			harness::Harness,
+			rows::{layout_of, rows_of},
+		},
 	};
 	use reifydb_value::{
 		fragment::Fragment,
@@ -636,8 +640,7 @@ mod source {
 	};
 	use reifydb_flow::operator::source::SourceOperator;
 	use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
-	use reifydb_test_harness::engine::TestEngine;
-	use reifydb_testing_flow::harness::Harness;
+	use reifydb_testing::{engine::TestEngine, flow::harness::Harness};
 	use reifydb_value::{
 		error::ValueError,
 		fragment::Fragment,

@@ -16,7 +16,7 @@ use std::{
 };
 
 use reifydb_runtime::{
-	Runtime, RuntimeConfig,
+	Runtime,
 	actor::{
 		context::Context,
 		mailbox::SendError,
@@ -24,6 +24,7 @@ use reifydb_runtime::{
 	},
 	pool::PoolConfig,
 };
+use reifydb_testing::run::TestRuntimeConfig;
 
 const BACKLOG: usize = 200;
 
@@ -34,7 +35,7 @@ const PER_PRODUCER_STEAL: usize = 10_000;
 
 fn runtime(signal: usize, flow: usize, task: usize) -> Runtime {
 	Runtime::from_config(
-		RuntimeConfig::default(),
+		TestRuntimeConfig::default(),
 		PoolConfig {
 			signal_threads: signal,
 			storage_threads: 1,

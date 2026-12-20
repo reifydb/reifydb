@@ -41,7 +41,7 @@ use reifydb_runtime::{
 	sync::waiter::WaiterHandle,
 };
 use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 use reifydb_wal::lsn::Lsn;

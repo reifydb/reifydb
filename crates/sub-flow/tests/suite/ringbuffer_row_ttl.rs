@@ -7,13 +7,13 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 /// An event-time ring buffer whose capacity is far above anything the tests insert, so every
@@ -39,7 +39,7 @@ fn a_row_expires_during_replay_once_the_operator_watermark_passes_its_ttl() {
 	event_ring(&db, "1h");
 
 	insert(&db, 1, 10, "2026-01-01T00:00:00Z");
-	db.await_row_count("FROM app::rb", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::rb", 1, TIMEOUT);
 
 	insert(&db, 2, 20, "2026-01-01T02:00:00Z");
 
@@ -66,7 +66,7 @@ fn a_stopped_operator_watermark_keeps_a_row_far_past_its_ttl_in_wall_time() {
 	event_ring(&db, "1s");
 
 	insert(&db, 1, 10, "2026-01-01T00:00:00Z");
-	db.await_row_count("FROM app::rb", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::rb", 1, TIMEOUT);
 
 	sleep(Duration::from_seconds_const(3).to_std());
 
@@ -96,8 +96,8 @@ fn an_idle_ring_buffer_holds_and_drains_on_the_next_arrival() {
 		 AS { FROM app::events map { id, v } }");
 
 	insert(&db, 1, 10, "2026-01-01T00:00:00Z");
-	db.await_row_count("FROM app::held", 1, TIMEOUT);
-	db.await_row_count("FROM app::drained", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::held", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::drained", 1, TIMEOUT);
 
 	// Wall time blows past the 1s ttl with no input. The sleep is not a race - the assertion is
 	// that nothing was evicted, so a longer sleep is only stricter. It also guarantees the next

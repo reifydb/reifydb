@@ -9,7 +9,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::{SqliteConfig, testing::db::TestDb};
+use reifydb::SqliteConfig;
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_runtime::io::fs::{
 	Len, Open, ReadDir, Unlink,
@@ -18,9 +18,13 @@ use reifydb_runtime::io::fs::{
 };
 use reifydb_store_column::{device::BlockFileKey, store::ColumnStore, testing::NoFaults};
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_test_harness::fixture::column::{
-	CorruptReads, FsEvent, LyingSync, MEMORY_ROOT, PauseOnObjectSyncDir, PauseOnRemove, SyncDirLog, TornWrites,
-	block_path, memory_store,
+use reifydb_testing::{
+	db::TestDb,
+	fixture::column::{
+		CorruptReads, FsEvent, LyingSync, MEMORY_ROOT, PauseOnObjectSyncDir, PauseOnRemove, SyncDirLog,
+		TornWrites, block_path, memory_store,
+	},
+	prelude::*,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -47,19 +51,16 @@ fn idle() -> StorageConfig {
 }
 
 fn memory_db(store: ColumnStore) -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_storage_config(ticking()).with_column_store(store))
+	TestDb::builder().running_clock().with_storage_config(ticking()).with_column_store(store).memory()
 }
 
 fn sqlite_db(path: &Path, config: StorageConfig, store: Option<ColumnStore>) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		let builder = builder.with_storage_config(config);
-		match store {
-			Some(store) => builder.with_column_store(store),
-			None => builder,
-		}
-	})
+	let builder = TestDb::builder().running_clock().with_storage_config(config);
+	let builder = match store {
+		Some(store) => builder.with_column_store(store),
+		None => builder,
+	};
+	builder.sqlite(SqliteConfig::new(path))
 }
 
 fn create_series(db: &TestDb) {
@@ -244,13 +245,14 @@ fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_lates
 	let memory = MemoryFs::new();
 	let (hook, pause) = PauseOnRemove::new();
 	let hook = Arc::new(hook);
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_storage_config(StorageConfig {
+	let db = TestDb::builder()
+		.running_clock()
+		.with_storage_config(StorageConfig {
 			series_merge_file_delay: Duration::from_seconds(1).unwrap(),
 			..ticking()
 		})
 		.with_column_store(memory_store(memory.clone(), Arc::new(FsNoFaults), hook.clone()).expect("store"))
-	});
+		.memory();
 	create_series(&db);
 	insert_rows(&db, 0..1);
 	let oldest = await_block(&db, 1);

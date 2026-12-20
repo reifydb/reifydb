@@ -7,7 +7,7 @@ use reifydb_core::{
 	key::ringbuffer::RingBufferMetadataKey,
 	partition::partition_of_exact_values,
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,

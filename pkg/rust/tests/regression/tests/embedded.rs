@@ -3,10 +3,8 @@
 
 use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
-use reifydb::{
-	Database, Params, RuntimeConfig, WithSubsystem, embedded as db_embedded, testing::db::await_flows_caught_up,
-};
-use reifydb_testing::{testscript, testscript::command::Command};
+use reifydb::{Database, EmbeddedRuntimeConfig, Params, WithSubsystem, embedded as db_embedded};
+use reifydb_testing::{prelude::*, testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
 use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
@@ -19,7 +17,7 @@ impl Runner {
 	pub fn new() -> Self {
 		Self {
 			instance: db_embedded::memory()
-				.with_runtime_config(RuntimeConfig::default().seeded(0))
+				.with_runtime_config(EmbeddedRuntimeConfig::default().seeded(0))
 				.with_flow(|c| c)
 				.build()
 				.unwrap(),
@@ -65,12 +63,7 @@ impl testscript::runner::Runner for Runner {
 				}
 			}
 			"await" => {
-				if !await_flows_caught_up(
-					&self.instance,
-					ValueDuration::from_nanos_infallible(10_000_000_000),
-				)? {
-					return Err("flows did not catch up".into());
-				}
+				self.instance.await_all_flows(ValueDuration::from_nanos_infallible(10_000_000_000));
 			}
 			name => {
 				return Err(format!("invalid command {name}").into());

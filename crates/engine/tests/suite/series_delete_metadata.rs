@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::{id::buffer::SeriesId, series::SeriesPartitionMetadata},
 	key::{any::TaggedKey, series::SeriesPartitionMetadataKey},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	multi::transaction::write::Rebase,
 	transaction::{Transaction, command::CommandTransaction},

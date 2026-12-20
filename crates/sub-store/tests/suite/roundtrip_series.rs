@@ -5,9 +5,9 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb::testing::db::TestDb;
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
 
@@ -24,7 +24,7 @@ fn series_materialization_populates_block_store() {
 		..StorageConfig::default()
 	};
 
-	let mut db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(fast_config));
+	let mut db = TestDb::builder().running_clock().with_storage_config(fast_config).memory();
 
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");

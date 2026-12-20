@@ -6,15 +6,17 @@ pub mod workload;
 
 use rand::RngExt;
 use reifydb_flow_async::operator::take::TakeOperator;
-use reifydb_testing_chaos::{
-	corpus::Corpus,
-	fuzz::{run_reported, split},
-	operator::{
-		drive as driver,
-		scenario::{BatchSize, Scenario},
+use reifydb_testing::{
+	chaos::{
+		corpus::Corpus,
+		fuzz::{run_reported, split},
+		operator::{
+			drive as driver,
+			scenario::{BatchSize, Scenario},
+		},
 	},
+	sdk::builders::row_layout,
 };
-use reifydb_testing_sdk::builders::row_layout;
 
 use crate::{
 	framework::{generator, harness::Harness},

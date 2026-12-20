@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc, thread};
 
-use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params, WithSubsystem, testing::db::TestDb};
+use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
@@ -29,7 +29,11 @@ use reifydb_sub_subscription_ephemeral::{
 	store::{EphemeralSubscriptionStore, batches::Batches},
 	subsystem::EphemeralSubscriptionSubsystem,
 };
-use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_testing::{
+	db::TestDb,
+	flow::rows::{row_values, typed_columns},
+	prelude::*,
+};
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
@@ -114,13 +118,11 @@ const WINDOW_WRITES: &[&str] = &[
 ];
 
 fn make_db() -> TestDb {
-	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder))
+	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory())
 }
 
 fn make_db_with_flows() -> TestDb {
-	tables(TestDb::builder()
-		.mock_time(DateTime::from_millis(1_000))
-		.memory(|builder| builder.with_flow(|flow| flow)))
+	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).with_flow(|flow| flow).memory())
 }
 
 fn tables(db: TestDb) -> TestDb {
@@ -146,7 +148,7 @@ fn current(db: &TestDb) -> CommitVersion {
 }
 
 fn settle_flows(db: &TestDb) {
-	assert!(db.await_all_flows(Duration::from_seconds(10).unwrap()), "the deferred flows did not catch up");
+	db.await_all_flows_advancing(Duration::from_seconds(10).unwrap());
 }
 
 fn settle(db: &TestDb) {

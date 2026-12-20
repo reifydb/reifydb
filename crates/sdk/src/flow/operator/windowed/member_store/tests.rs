@@ -25,7 +25,7 @@ use reifydb_flow_async::{
 	transaction::{FlowTransaction, operator_queue::TxnOperatorQueue, state::StateExtension},
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::util::hash::Hash128;
 
 use super::*;

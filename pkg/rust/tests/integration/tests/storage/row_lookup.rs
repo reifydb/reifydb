@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
+use reifydb::value::value::duration::Duration;
+use reifydb_testing::{db::TestDb, prelude::*};
 
 const ROWS: &str = "insert test::src [{ ts: 10, region: 'us', n: 1 }, { ts: 20, region: 'us', n: 2 }, \
                     { ts: 30, region: 'eu', n: 3 }]";
 
 fn db_with(ddl: &[&str]) -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("create namespace test");
 	db.admin("create table test::src { ts: int64, region: utf8, n: int32 }");
 	for statement in ddl {
 		db.admin(statement);
 	}
 	db.command(ROWS);
-	assert!(
-		db.await_all_flows(Duration::from_seconds_const(10)),
-		"the views must materialize before anything is asserted"
-	);
+	db.await_all_flows_advancing(Duration::from_seconds_const(10));
 	db
 }
 

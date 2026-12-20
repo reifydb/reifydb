@@ -10,7 +10,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

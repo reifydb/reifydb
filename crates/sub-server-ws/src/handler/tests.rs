@@ -14,7 +14,7 @@ use reifydb_sub_server::{
 	state::{AppState, StateConfig},
 };
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_test_harness::{auth::auth_service, engine::TestEngine};
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_value::value::{duration::Duration, identity::IdentityId, uuid::Uuid7};
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::{
@@ -111,7 +111,7 @@ fn connection(access: Access) -> Connection {
 	let state = AppState::new(
 		engine.inner().spawner(),
 		engine.inner().clone(),
-		auth_service(&engine).build(),
+		engine.auth_service_factory().build(),
 		StateConfig::new(),
 		RequestInterceptorChain::default(),
 		clock.clone(),

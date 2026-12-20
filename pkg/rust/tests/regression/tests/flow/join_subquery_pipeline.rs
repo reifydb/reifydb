@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|c| c))
+	TestDb::builder().running_clock().with_flow(|c| c).memory()
 }
 
 fn settled_row_count(db: &TestDb, rql: &str) -> usize {
 	// The views are deferred, so the count is only meaningful once every flow has consumed the
 	// inserts; waiting for a target count instead could pass on a transient state.
-	assert!(db.await_all_flows(Duration::from_seconds_const(10)), "flows must catch up before asserting");
+	db.await_all_flows_advancing(Duration::from_seconds_const(10));
 	db.row_count(rql)
 }
 

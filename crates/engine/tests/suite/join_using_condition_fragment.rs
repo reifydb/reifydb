@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,

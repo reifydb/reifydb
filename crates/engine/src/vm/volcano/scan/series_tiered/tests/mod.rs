@@ -41,7 +41,7 @@ use reifydb_store_column::{
 	store::ColumnStore,
 };
 use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
+use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{interceptor::factory::InterceptorFactory, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,

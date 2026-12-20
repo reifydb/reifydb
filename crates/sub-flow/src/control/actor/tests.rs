@@ -58,8 +58,10 @@ use reifydb_store_operator::{
 	api::{Checkpoints, StateRead},
 	store::OperatorStore,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,

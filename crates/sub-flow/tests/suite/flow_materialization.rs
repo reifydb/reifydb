@@ -7,8 +7,9 @@
 
 use std::thread::sleep;
 
-use reifydb::{ConfigKey, Value, WithSubsystem, testing::db::TestDb};
+use reifydb::{ConfigKey, Value};
 use reifydb_runtime::context::clock::Clock;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const BARRIER_TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -35,15 +36,17 @@ fn await_caught_up(db: &TestDb) {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::FlowTick, Value::duration_milliseconds(2)).with_flow(|f| f)
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::FlowTick, Value::duration_milliseconds(2))
+		.with_flow(|f| f)
+		.memory()
 }
 
 fn prime_flows(db: &TestDb) {
 	// Primes every hop to skip-advance the moment the next insert lands; a chain that is still
 	// quiet cannot expose the race in the first rounds.
-	assert!(db.await_all_flows(BARRIER_TIMEOUT), "flows never caught up on an idle chain");
+	db.await_all_flows_advancing(BARRIER_TIMEOUT);
 	sleep(Duration::from_milliseconds_const(100).to_std());
 }
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
@@ -10,7 +9,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 type Groups = Vec<(String, String)>;
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int32, g: int32, latency: Option(float64), weight: float64 }");
 	db
@@ -40,7 +39,7 @@ fn view_matches_batch(aggregate: &str, column: &str, rows: &str) -> (Groups, Gro
 		"CREATE DEFERRED VIEW app::v {{ g: int32, x: {column} }} AS {{ FROM app::t | aggregate {{ x: {aggregate} }} by {{ g }} }}"
 	));
 	db.command(&format!("INSERT app::t [{rows}]"));
-	assert!(db.await_all_flows(TIMEOUT), "the flow must process every insert");
+	db.await_all_flows_advancing(TIMEOUT);
 	let view = groups(&db, "FROM app::v | sort { g: ASC }");
 	let batch =
 		groups(&db, &format!("FROM app::t | aggregate {{ x: {aggregate} }} by {{ g }} | sort {{ g: ASC }}"));
@@ -125,7 +124,7 @@ fn retracting_every_row_of_an_all_none_group_removes_the_group_from_the_view() {
 	db.await_exact_row_count("FROM app::v", 2, TIMEOUT);
 
 	db.command("DELETE app::t FILTER { id == 1 }");
-	assert!(db.await_all_flows(TIMEOUT), "the flow must process the first delete");
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_eq!(db.row_count("FROM app::v"), 2, "group 1 still has a row, so it must stay");
 
 	db.command("DELETE app::t FILTER { id == 2 }");

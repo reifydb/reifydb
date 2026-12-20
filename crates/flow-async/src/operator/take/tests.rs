@@ -6,8 +6,10 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::change::Change,
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, row_values, rows_of},
+};
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

@@ -3,9 +3,9 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::testing::db::TestDb;
 use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{datetime::DateTime, duration::Duration, identity::IdentityId};
 
@@ -18,7 +18,7 @@ fn sealing_db() -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_storage_config(config));
+	let db = TestDb::builder().running_clock().with_storage_config(config).memory();
 	db.admin("CREATE NAMESPACE test");
 	db
 }

@@ -8,15 +8,15 @@ use reifydb_core::{
 		ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 };
-use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
+use reifydb_runtime::fatal::FatalConfig;
 use reifydb_value::params::Params;
 
 use super::{SettleBudget, SettleGuard, SettleState};
-use crate::{Database, WithSubsystem, embedded, ephemeral_subscribe::EphemeralSubscription};
+use crate::{Database, EmbeddedRuntimeConfig, WithSubsystem, embedded, ephemeral_subscribe::EphemeralSubscription};
 
 fn db() -> Database {
 	embedded::memory()
-		.with_runtime_config(RuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
+		.with_runtime_config(EmbeddedRuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
 		.build()
 		.expect("dst database builds")
 }
@@ -218,7 +218,7 @@ fn a_healthy_ephemeral_subscription_is_not_reported_as_lagged() {
 fn database_with_flow_subsystem_builds_under_dst() {
 	// Under dst the build must not block the only thread that runs the bus actor, otherwise it hangs forever.
 	let db = embedded::memory()
-		.with_runtime_config(RuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
+		.with_runtime_config(EmbeddedRuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
 		.with_flow(|flow| flow)
 		.build()
 		.expect("dst database with a flow subsystem builds");

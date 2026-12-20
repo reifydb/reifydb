@@ -7,7 +7,7 @@ pub mod workload;
 use rand::{RngExt, rngs::StdRng};
 use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_flow::operator::append::{AppendOperator, lane::AppendLanes};
-use reifydb_testing_chaos::{
+use reifydb_testing::chaos::{
 	corpus::Corpus,
 	fuzz::{run_reported, split},
 	operator::{

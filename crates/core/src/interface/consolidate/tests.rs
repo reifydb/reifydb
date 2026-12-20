@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of as build_rows};
+use reifydb_testing::flow::rows::{layout_of, row_values, rows_of as build_rows};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

@@ -38,10 +38,8 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
-reifydb-test-harness = { workspace = true }
 reifydb-engine = { workspace = true, features = ["tokio"] }
-reifydb-testing = { workspace = true }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 test_each_file = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

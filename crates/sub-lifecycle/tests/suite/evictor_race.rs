@@ -17,7 +17,7 @@ use reifydb_sub_lifecycle::{
 	expire::{evictor::ExpireTask, watermark::EventTimeWatermarks},
 	plane::LifecyclePlane,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{params::Params, value::Value};
 
 const CONFLICT_SEARCH_LIMIT: Duration = Duration::from_secs(60);

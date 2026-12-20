@@ -14,7 +14,7 @@
 //! - Batch axis: keys and value BODIES must match everywhere; the named allowlists carve out exactly the state that is
 //!   arrival-derived by design, and nothing else.
 //!
-//! Both comparators live in `reifydb_testing_flow::state` so the catch-up suites hold flows to
+//! Both comparators live in `reifydb_testing::flow::state` so the catch-up suites hold flows to
 //! the same contract this one does.
 
 use std::sync::Arc;
@@ -44,14 +44,16 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_testing_chaos::operator::event::Row as EventRow;
-use reifydb_testing_flow::{
-	generator,
-	harness::Harness,
-	rows::{layout_of, rows_of},
-	state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
+use reifydb_testing::{
+	chaos::operator::event::Row as EventRow,
+	flow::{
+		generator,
+		harness::Harness,
+		rows::{layout_of, rows_of},
+		state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
+	},
+	sdk::builders::row_layout,
 };
-use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	factory::time::at_millis,
 	fragment::Fragment,
@@ -114,9 +116,9 @@ fn chunks<'a, T>(events: &'a [T], slices: &[usize]) -> Vec<&'a [T]> {
 
 #[derive(Clone)]
 enum Event {
-	Insert(reifydb_testing_chaos::operator::event::Row),
-	Remove(reifydb_testing_chaos::operator::event::Row),
-	Update(reifydb_testing_chaos::operator::event::Row, reifydb_testing_chaos::operator::event::Row),
+	Insert(reifydb_testing::chaos::operator::event::Row),
+	Remove(reifydb_testing::chaos::operator::event::Row),
+	Update(reifydb_testing::chaos::operator::event::Row, reifydb_testing::chaos::operator::event::Row),
 }
 
 fn based(row: &EventRow) -> Vec<Row> {

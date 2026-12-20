@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
-};
+use std::path::Path;
+
+use reifydb::SqliteConfig;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -20,6 +19,7 @@ use reifydb_sdk::{
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},
@@ -102,15 +102,17 @@ impl UnmanagedOperator for Untracked {
 }
 
 fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
+		.memory()
 }
 
-fn sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		builder.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
-	})
+fn sqlite(path: &Path) -> TestDb {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
+		.sqlite(SqliteConfig::new(path))
 }
 
 fn managed_view(db: &TestDb) {
@@ -137,7 +139,7 @@ fn await_managed_keys(db: &TestDb, want: u64) -> u64 {
 
 fn advance_to(db: &TestDb, instant: &str) {
 	db.admin(&format!("call storage::advance(app::t, cast('{instant}', datetime))"));
-	assert!(db.await_all_flows(TIMEOUT), "the flow must drain before its state can be judged");
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 #[test]
@@ -220,21 +222,29 @@ fn a_capped_forget_pass_fire_finishes_the_rest_on_its_retry() {
 #[test]
 fn a_due_entry_armed_before_a_restart_still_frees_its_group_after_it() {
 	// Due entries and the forget pass timer must be stored state, otherwise a restart leaks every armed group.
-	let path = TempDbPath::new("managed_forget_pass_restart");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("managed_forget_pass_restart.reifydb");
+		{
+			let mut db = sqlite(&path);
+			managed_view(&db);
+			db.command(r#"INSERT app::t [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }]"#);
+			assert_eq!(await_managed_keys(&db, 2), 2, "group 1 plus ROOT before the restart");
+			db.stop();
+		}
+
 		let mut db = sqlite(&path);
-		managed_view(&db);
-		db.command(r#"INSERT app::t [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }]"#);
-		assert_eq!(await_managed_keys(&db, 2), 2, "group 1 plus ROOT before the restart");
+		assert_eq!(
+			await_managed_keys(&db, 2),
+			2,
+			"the count must see the stored keys before the sweep can be judged"
+		);
+
+		advance_to(&db, "2026-01-01T00:00:03Z");
+		assert_eq!(await_managed_keys(&db, 1), 1, "group 1 armed before the restart must be freed after it");
 		db.stop();
-	}
-
-	let mut db = sqlite(&path);
-	assert_eq!(await_managed_keys(&db, 2), 2, "the count must see the stored keys before the sweep can be judged");
-
-	advance_to(&db, "2026-01-01T00:00:03Z");
-	assert_eq!(await_managed_keys(&db, 1), 1, "group 1 armed before the restart must be freed after it");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]

@@ -5,7 +5,7 @@ use reifydb_core::interface::catalog::{
 	column_block::ColumnBlockSource,
 	id::{buffer::SeriesId, object::NamespaceId},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::value::datetime::DateTime;
 
 use crate::{CatalogStore, store::column_block::create::ColumnBlockToCreate};

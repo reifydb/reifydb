@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	testing::{CapturedEvent, CapturedInvocation},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
 use reifydb_value::{params::Params, value::identity::IdentityId};
 

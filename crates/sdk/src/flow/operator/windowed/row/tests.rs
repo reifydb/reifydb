@@ -16,7 +16,7 @@ use reifydb_flow_async::window::{
 	span::WindowSpan,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_sdk::last_value::LastValue;
+use reifydb_testing::sdk::last_value::LastValue;
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{datetime::DateTime, duration::Duration},

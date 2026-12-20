@@ -8,17 +8,19 @@
 //! `::current` stays empty until a sampler tick runs, so positive assertions poll; absence assertions hold regardless
 //! of timing.
 
-use reifydb::{ConfigKey, Value, testing::db::TestDb};
+use reifydb::{ConfigKey, Value};
 #[cfg(target_os = "linux")]
 use reifydb_sub_metrics::{domains::proc::process_memory_rows, framework::accumulator::MetricsRow};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_fast_sampler() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
+		.memory()
 }
 
 #[test]
@@ -47,7 +49,7 @@ fn process_io_publishes_one_row_carrying_the_write_amplification_inputs() {
 	let db = db_with_fast_sampler();
 
 	assert_eq!(
-		db.await_row_count("from system::metric::proc::process::io::current", 1, TIMEOUT),
+		db.await_row_count_advancing("from system::metric::proc::process::io::current", 1, TIMEOUT),
 		1,
 		"process io must publish exactly one row for the process"
 	);
@@ -66,7 +68,7 @@ fn process_memory_carries_the_resident_set_that_left_the_runtime_domain() {
 	let db = db_with_fast_sampler();
 
 	assert_eq!(
-		db.await_row_count(
+		db.await_row_count_advancing(
 			"from system::metric::proc::process::memory::current filter { rss_total > 0 }",
 			1,
 			TIMEOUT
@@ -83,7 +85,7 @@ fn process_sched_reports_the_open_file_count_against_its_limit() {
 	let db = db_with_fast_sampler();
 
 	assert_eq!(
-		db.await_row_count(
+		db.await_row_count_advancing(
 			"from system::metric::proc::process::sched::current filter { open_files > 0 and max_open_files > 0 }",
 			1,
 			TIMEOUT
@@ -98,7 +100,7 @@ fn no_proc_reading_is_left_behind_in_the_runtime_memory_domain() {
 	// runtime holds what the process computes about itself; a kernel-sourced row there means the split leaked.
 	let db = db_with_fast_sampler();
 
-	db.await_row_count("from system::metric::runtime::memory::current", 1, TIMEOUT);
+	db.await_row_count_advancing("from system::metric::runtime::memory::current", 1, TIMEOUT);
 
 	for metric in ["rss_total_bytes", "rss_anon_bytes", "rss_file_bytes", "pss_bytes", "uss_bytes", "thread_count"]
 	{
@@ -118,7 +120,7 @@ fn the_allocator_readings_stay_in_the_runtime_memory_domain() {
 	let db = db_with_fast_sampler();
 
 	assert!(
-		db.await_row_count(
+		db.await_row_count_advancing(
 			"from system::metric::runtime::memory::current filter { scope == \"allocator\" }",
 			1,
 			TIMEOUT

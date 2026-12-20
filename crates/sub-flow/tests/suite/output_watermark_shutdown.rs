@@ -6,16 +6,16 @@
 //! running-flow observable - a hydrated entry resolves as withheld until its producer republishes - so
 //! this suite reads the persisted keys directly rather than through the query surface.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use reifydb::{
-	SqliteConfig, WithSubsystem,
+	SqliteConfig,
 	core::{
 		common::CommitVersion, interface::store::SingleVersionRange, key::output_watermark::OutputWatermarkKey,
 	},
-	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -25,8 +25,8 @@ fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
 
-fn open(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| builder.with_flow(|f| f))
+fn open(path: &Path) -> TestDb {
+	TestDb::builder().running_clock().with_flow(|f| f).sqlite(SqliteConfig::new(path))
 }
 
 fn declare(db: &TestDb) {
@@ -59,33 +59,37 @@ fn persisted_stamps(db: &TestDb) -> Vec<CommitVersion> {
 fn a_output_watermark_published_after_the_last_sweep_survives_a_graceful_shutdown() {
 	// Every earlier sweep stamped at or below `before`, so a stamp above it can only have been written on the way
 	// out.
-	let path = TempDbPath::new("output_watermark_shutdown");
+	temp_dir(|dir| {
+		let path = dir.join("output_watermark_shutdown.reifydb");
 
-	let before;
-	{
+		let before;
+		{
+			let mut db = open(&path);
+			declare(&db);
+
+			db.command(r#"INSERT fsd::src [{ id: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
+			db.await_row_count_advancing("FROM fsd::out", 1, TIMEOUT);
+
+			before = db.engine().current_version().expect("read the current commit version");
+
+			db.command(r#"INSERT fsd::src [{ id: 2, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
+			db.await_all_flows_advancing(TIMEOUT);
+
+			db.stop();
+		}
+
 		let mut db = open(&path);
-		declare(&db);
+		let stamps = persisted_stamps(&db);
 
-		db.command(r#"INSERT fsd::src [{ id: 1, v: 5, ts: "2026-01-01T00:00:00Z" }]"#);
-		db.await_row_count("FROM fsd::out", 1, TIMEOUT);
-
-		before = db.engine().current_version().expect("read the current commit version");
-
-		db.command(r#"INSERT fsd::src [{ id: 2, v: 7, ts: "2026-01-01T00:00:10Z" }]"#);
-		assert!(db.await_all_flows(TIMEOUT), "the final row must be published before the shutdown is judged");
+		assert!(
+			stamps.iter().any(|at| *at > before),
+			"an output watermark stamped above {:?} must be on disk after a graceful shutdown; found {:?}",
+			before,
+			stamps
+		);
 
 		db.stop();
-	}
-
-	let mut db = open(&path);
-	let stamps = persisted_stamps(&db);
-
-	assert!(
-		stamps.iter().any(|at| *at > before),
-		"an output watermark stamped above {:?} must be on disk after a graceful shutdown; found {:?}",
-		before,
-		stamps
-	);
-
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

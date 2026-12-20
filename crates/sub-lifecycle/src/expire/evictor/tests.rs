@@ -48,7 +48,7 @@ use reifydb_runtime::{
 	},
 	version_epoch::EpochSpan,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{error::TransactionError, multi::RangeScope};
 use reifydb_value::{
 	params,

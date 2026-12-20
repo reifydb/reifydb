@@ -24,7 +24,7 @@ use reifydb_core::{
 use reifydb_flow::txn::{FlowBatch, FlowGet};
 use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
 use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors, multi::RangeScope, transaction::admin::AdminTransaction,
 };

@@ -12,7 +12,7 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 	value_call::assert_declared_columns,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,

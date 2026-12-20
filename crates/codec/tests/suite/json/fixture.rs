@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::json::{fixture::frames_from_fixture_json, from::frames_from_json};
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::flow::rows::typed_columns;
 use reifydb_value::value::value_type::ValueType;
 
 fn fixture(ty: &str) -> String {

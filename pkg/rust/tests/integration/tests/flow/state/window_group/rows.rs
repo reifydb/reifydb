@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::TestDb;
+use reifydb_testing::{db::TestDb, prelude::*};
 
 use crate::flow::state::window_group::{
 	Kind, MEMBERS, SINGLES, SIZES, TIMEOUT, create_group, create_input, create_singles, memory, view_rows,
 };
 
 fn assert_members_equal_singles(db: &TestDb, kind: Kind, step: &str) {
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	for (member, single) in MEMBERS.iter().zip(SINGLES) {
 		assert_eq!(
 			view_rows(db, member),
@@ -33,8 +33,8 @@ fn members_equal_singles_through_every_step(kind: Kind, tail: &str) {
 			{ id: 5, g: 2, v: 1, ts: "2026-01-01T00:00:05.100Z" }
 		]"#,
 	);
-	db.await_row_count("FROM app::g1", 5, TIMEOUT);
-	db.await_row_count("FROM app::s1", 5, TIMEOUT);
+	db.await_row_count_advancing("FROM app::g1", 5, TIMEOUT);
+	db.await_row_count_advancing("FROM app::s1", 5, TIMEOUT);
 	assert_members_equal_singles(&db, kind, "open");
 	let (one, two, four) = (view_rows(&db, "g1"), view_rows(&db, "g2"), view_rows(&db, "g4"));
 	assert_eq!(
@@ -61,7 +61,7 @@ fn members_equal_singles_through_every_step(kind: Kind, tail: &str) {
 	db.admin("call storage::advance(app::t, cast('2026-01-01T00:01:00Z', datetime))");
 	assert_members_equal_singles(&db, kind, "seal");
 	db.command(r#"INSERT app::t [{ id: 9, g: 1, v: 1, ts: "2026-01-01T00:01:01.000Z" }]"#);
-	db.await_row_count("FROM app::s4", view_rows(&db, "s4").len().max(1), TIMEOUT);
+	db.await_row_count_advancing("FROM app::s4", view_rows(&db, "s4").len().max(1), TIMEOUT);
 	assert_members_equal_singles(&db, kind, "a row after the seal");
 
 	let (one, two, four) = (view_rows(&db, "g1"), view_rows(&db, "g2"), view_rows(&db, "g4"));

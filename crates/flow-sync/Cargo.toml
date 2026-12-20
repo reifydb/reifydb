@@ -27,7 +27,7 @@ reifydb-value = { workspace = true }
 
 [dev-dependencies]
 reifydb-rql-expression = { workspace = true }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

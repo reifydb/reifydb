@@ -22,7 +22,7 @@ use reifydb_store_column::{
 	store::ColumnStore,
 };
 use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_test_harness::{
+use reifydb_testing::{
 	block_encoding::{DELTA, DeltaEncoding},
 	engine::{TestAdminTransaction, create_test_admin_transaction},
 };

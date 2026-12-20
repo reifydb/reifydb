@@ -4,7 +4,7 @@
 use std::{env, process::Command};
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_test_harness::operator::change::{trigger, trigger_layout};
+use reifydb_testing::sdk::operator::change::{trigger, trigger_layout};
 
 use super::Harness;
 use crate::common::ErroringOperator;

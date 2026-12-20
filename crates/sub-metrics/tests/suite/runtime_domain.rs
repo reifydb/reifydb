@@ -7,22 +7,24 @@
 //! and an engine with no flow state exposes an empty `operators::current`. `::current` stays empty until a sampler
 //! tick runs, so the positive assertions poll; the absence assertions hold regardless of timing.
 
-use reifydb::{ConfigKey, Value, testing::db::TestDb};
+use reifydb::{ConfigKey, Value};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_runtime_refresh() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
+		.memory()
 }
 
 #[test]
 fn mvcc_metrics_live_in_the_mvcc_domain_not_memory() {
 	let db = db_with_runtime_refresh();
 
-	let query_done_until_lag = db.await_row_count(
+	let query_done_until_lag = db.await_row_count_advancing(
 		"from system::metric::runtime::mvcc::current filter { metric == \"query_done_until_lag\" }",
 		1,
 		TIMEOUT,

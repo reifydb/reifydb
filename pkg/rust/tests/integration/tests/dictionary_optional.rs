@@ -5,11 +5,8 @@
 //! cardinality column needs to be stored as an id, and nothing else in the suite covers it: every
 //! other dictionary test declares a non-optional `utf8`.
 
-use reifydb::{
-	Frame, Value,
-	testing::db::{TempDbPath, TestDb},
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Frame, Value};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
 fn codes(frames: &[Frame]) -> Vec<Value> {
 	column_values(&frames[0], "code")
@@ -30,7 +27,7 @@ fn an_optional_dictionary_column_round_trips_values_and_absences() {
 	// The whole point of the declaration is that a present value survives the trip through the
 	// dictionary and an absent one stays absent. Interning the absence instead would hand back a
 	// string where the caller expects nothing.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -49,7 +46,7 @@ fn an_absent_value_does_not_consume_a_dictionary_id() {
 	// space would burn down on a column that is mostly none, and the sentinel could later decode
 	// into a row as a real value. The dictionary must hold the distinct present values and nothing
 	// else.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -73,7 +70,7 @@ fn two_optional_columns_sharing_one_dictionary_intern_one_id_per_value() {
 	// from one value space. Sharing is the reason to point them at one dictionary, so a value first
 	// seen through one column must reuse that id when it arrives through the other rather than
 	// allocating a second.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace app");
 	db.admin("create dictionary app::syms for utf8 as uint32");
 	db.admin("create table app::t { id: int32, base: Option(utf8) with { dictionary: app::syms }, \
@@ -101,7 +98,7 @@ fn a_filter_on_an_optional_dictionary_column_matches_by_decoded_value() {
 	// The predicate has to compare what the user wrote against the decoded value. Comparing against
 	// the raw id would silently return the wrong rows rather than fail, and an absence must never
 	// satisfy an equality test.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("create namespace app");
 	db.admin("create dictionary app::codes for utf8 as uint32");
 	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
@@ -130,29 +127,37 @@ fn optional_dictionary_entries_and_absences_survive_a_reopen() {
 	// memory store cannot observe this because the entry outlives nothing; only a real sqlite store,
 	// stopped and reopened, can. The absences matter as much as the values here: a none that comes
 	// back as a decoded string, or a value that comes back absent, are both silent corruption.
-	let path = TempDbPath::new("dict_optional_reopen");
+	temp_dir(|dir| {
+		let path = dir.join("dict_optional_reopen.reifydb");
 
-	{
-		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-		db.admin("create namespace app");
-		db.admin("create dictionary app::codes for utf8 as uint32");
-		db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
-		db.command("insert app::t [{ id: 1, code: 'aa' }, { id: 2, code: none }, { id: 3, code: 'bb' }]");
+		{
+			let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+			db.admin("create namespace app");
+			db.admin("create dictionary app::codes for utf8 as uint32");
+			db.admin(
+				"create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }",
+			);
+			db.command(
+				"insert app::t [{ id: 1, code: 'aa' }, { id: 2, code: none }, { id: 3, code: 'bb' }]",
+			);
 
+			assert_eq!(
+				codes(&db.query("from app::t | sort { id: asc }")),
+				vec![utf8("aa"), absent("utf8"), utf8("bb")],
+				"precondition: the column reads correctly before the restart"
+			);
+			db.stop();
+		}
+
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path);
 		assert_eq!(
 			codes(&db.query("from app::t | sort { id: asc }")),
 			vec![utf8("aa"), absent("utf8"), utf8("bb")],
-			"precondition: the column reads correctly before the restart"
+			"after a reopen the ids must still decode and the absence must still be absent: the entries reached \
+			 the persistent tier, not just the in-memory commit buffer"
 		);
 		db.stop();
-	}
-
-	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-	assert_eq!(
-		codes(&db.query("from app::t | sort { id: asc }")),
-		vec![utf8("aa"), absent("utf8"), utf8("bb")],
-		"after a reopen the ids must still decode and the absence must still be absent: the entries reached \
-		 the persistent tier, not just the in-memory commit buffer"
-	);
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

@@ -12,8 +12,7 @@ use std::{
 
 use reifydb_codec::frame::Frame;
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::normalized_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_value::value::Value;
 
 const WORKERS: usize = 8;

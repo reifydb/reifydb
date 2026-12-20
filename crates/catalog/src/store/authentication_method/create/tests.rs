@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_core::interface::catalog::authentication_method::AuthenticationMethodToCreate;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 
 use crate::CatalogStore;
 

@@ -5,10 +5,9 @@
 //! operator never reads a clock and is never handed a timestamp on apply: it arms off the row's own
 //! #time, and the due timer fires inside the flow transaction that carried the flow watermark past it.
 
-use reifydb::{
-	SqliteConfig, WithSubsystem,
-	testing::db::{TempDbPath, TestDb},
-};
+use std::path::Path;
+
+use reifydb::SqliteConfig;
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -27,7 +26,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*, tempdir::temp_dir};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
@@ -139,9 +138,7 @@ impl UnmanagedOperator for Alarm {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<Alarm>()).memory()
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -174,7 +171,7 @@ fn an_armed_timer_fires_only_once_the_flow_watermark_passes_it() {
 	// Advances the flow watermark to 500, still under 1000, separating "the flow watermark passed it" from
 	// "another change came through".
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, ts: "1970-01-01T00:00:00.500Z" }]"#);
-	assert!(db.await_all_flows(TIMEOUT), "the flow must drain before the view can be judged empty");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::v"),
@@ -185,7 +182,7 @@ fn an_armed_timer_fires_only_once_the_flow_watermark_passes_it() {
 	// Crosses both armed instants (1000 and 1500) at once.
 	db.command(r#"INSERT app::t [{ id: 3, g: 3, ts: "1970-01-01T00:01:00Z" }]"#);
 
-	db.await_row_count("FROM app::v", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
 }
 
 #[test]
@@ -203,7 +200,7 @@ fn a_fired_timer_hands_back_the_instant_and_key_it_was_armed_with() {
 	// is what holds the view at exactly two rows.
 	db.command(r#"INSERT app::t [{ id: 3, g: 11, ts: "1970-01-01T00:11:00Z" }]"#);
 
-	db.await_row_count("FROM app::v", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
 
 	let armed = |g: i32, fired_at: i64| {
 		let rql = format!("FROM app::v filter {{ g == {g} and fired_at == {fired_at} }}");
@@ -237,7 +234,7 @@ fn a_row_emitted_from_a_timer_carries_the_firing_instant_as_its_event_time() {
 	db.command(r#"INSERT app::t [{ id: 1, g: 7, ts: "1970-01-01T00:00:02.250Z" }]"#);
 	db.command(r#"INSERT app::t [{ id: 2, g: 9, ts: "1970-01-01T00:10:00Z" }]"#);
 
-	db.await_row_count("FROM app::v", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 1, TIMEOUT);
 
 	let frames = query_internal(&db, "FROM app::v filter { g == 7 }");
 	let stamps: Vec<DateTime> = frames.iter().flat_map(|frame| time(frame).expect("#time")).collect();
@@ -264,7 +261,7 @@ fn interning_inside_a_callback_stamps_the_firing_instant_not_the_change_that_wok
 	db.command(r#"INSERT app::t [{ id: 2, g: 2, ts: "2026-01-01T00:10:00Z" }]"#);
 
 	assert_eq!(
-		db.await_row_count("FROM app::v filter { g == 1 }", 1, TIMEOUT),
+		db.await_row_count_advancing("FROM app::v filter { g == 1 }", 1, TIMEOUT),
 		1,
 		"group 1's timer must be released by the second insert's flow watermark and re-intern from inside \
 		 the callback"
@@ -356,9 +353,7 @@ impl UnmanagedOperator for Snooze {
 }
 
 fn setup_snooze() -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<Snooze>()))
+	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<Snooze>()).memory()
 }
 
 fn declare_snooze(db: &TestDb, config: &str) {
@@ -387,7 +382,7 @@ fn a_guest_can_disarm_a_timer_it_armed() {
 	declare_snooze(&db, "");
 	feed_snooze(&db);
 
-	db.await_row_count("FROM app::v", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 1, TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::v filter { fired_at == 1500 }"),
@@ -410,7 +405,7 @@ fn a_guest_disarm_must_match_the_exact_instant_it_armed() {
 	declare_snooze(&db, " disarm_offset: 1 ");
 	feed_snooze(&db);
 
-	db.await_row_count("FROM app::v", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::v filter { fired_at == 1000 }"),
@@ -420,43 +415,52 @@ fn a_guest_disarm_must_match_the_exact_instant_it_armed() {
 	assert_eq!(db.row_count("FROM app::v filter { fired_at == 1500 }"), 1, "the re-armed timer fires regardless");
 }
 
-fn open_with_alarm(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		builder.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
-	})
+fn open_with_alarm(path: &Path) -> TestDb {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
+		.sqlite(SqliteConfig::new(path))
 }
 
 #[test]
 fn a_parent_timer_emission_reaches_its_fused_child() {
 	// A fused child sees its parent only through what the parent emitted in the unit's txn, timer callbacks
 	// included.
-	let path = TempDbPath::new("custom_operator_timer_fused_child");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("custom_operator_timer_fused_child.reifydb");
+		{
+			let mut db = open_with_alarm(&path);
+			declare(&db);
+			db.admin(
+				"CREATE DEFERRED VIEW app::c { g: int32, fired_at: int64 } AS { FROM app::v | filter { g != 9 } }",
+			);
+			db.await_all_flows_advancing(TIMEOUT);
+			db.stop();
+		}
 		let mut db = open_with_alarm(&path);
-		declare(&db);
-		db.admin(
-			"CREATE DEFERRED VIEW app::c { g: int32, fired_at: int64 } AS { FROM app::v | filter { g != 9 } }",
+		db.await_all_flows_advancing(TIMEOUT);
+
+		db.command(r#"INSERT app::t [{ id: 1, g: 1, ts: "1970-01-01T00:00:00Z" }]"#);
+		db.command(r#"INSERT app::t [{ id: 2, g: 2, ts: "1970-01-01T00:01:00Z" }]"#);
+		db.await_row_count_advancing("FROM app::v", 1, TIMEOUT);
+		assert_eq!(
+			db.await_exact_row_count("FROM app::c", 1, TIMEOUT),
+			1,
+			"a timer fired by a step must reach app::c"
 		);
-		assert!(db.await_all_flows(TIMEOUT), "the creates must settle before the stop");
+
+		db.admin("call storage::advance(app::t, cast('1970-01-01T01:00:00Z', datetime))");
+		db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
+		assert_eq!(
+			db.await_exact_row_count("FROM app::c", 2, TIMEOUT),
+			2,
+			"a timer fired with no data behind it must reach app::c too; app::v now: {:?}",
+			db.query("FROM app::v")
+		);
 		db.stop();
-	}
-	let mut db = open_with_alarm(&path);
-	assert!(db.await_all_flows(TIMEOUT), "the bootstrap must settle before the first write");
-
-	db.command(r#"INSERT app::t [{ id: 1, g: 1, ts: "1970-01-01T00:00:00Z" }]"#);
-	db.command(r#"INSERT app::t [{ id: 2, g: 2, ts: "1970-01-01T00:01:00Z" }]"#);
-	db.await_row_count("FROM app::v", 1, TIMEOUT);
-	assert_eq!(db.await_exact_row_count("FROM app::c", 1, TIMEOUT), 1, "a timer fired by a step must reach app::c");
-
-	db.admin("call storage::advance(app::t, cast('1970-01-01T01:00:00Z', datetime))");
-	db.await_row_count("FROM app::v", 2, TIMEOUT);
-	assert_eq!(
-		db.await_exact_row_count("FROM app::c", 2, TIMEOUT),
-		2,
-		"a timer fired with no data behind it must reach app::c too; app::v now: {:?}",
-		db.query("FROM app::v")
-	);
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 fn time(frame: &Frame) -> Result<Vec<DateTime>, ValueError> {

@@ -47,7 +47,7 @@ use reifydb_store_operator::{
 	api::{StateRead, StateWrite},
 	types::{OperatorWrite, classify_slice},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, multi::RangeScope};
 use reifydb_value::{
 	util::hash::Hash128,

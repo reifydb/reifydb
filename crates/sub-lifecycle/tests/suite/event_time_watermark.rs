@@ -23,7 +23,7 @@ use reifydb_sub_lifecycle::{
 	factory::LifecycleSubsystemFactory,
 	plane::LifecyclePlane,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 

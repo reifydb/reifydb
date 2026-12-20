@@ -15,7 +15,6 @@ use reifydb_core::{
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
-	RuntimeConfig,
 	context::{clock::Clock, transaction::TransactionContext},
 	pool::PoolConfig,
 };
@@ -103,7 +102,10 @@ fn pool_config_from_sources<E: Engine>(
 	))
 }
 
-use super::{Engine, Sqlite, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
+use super::{
+	Engine, Sqlite, WithInterceptorBuilder, config::ServerRuntimeConfig, startup::resolve_startup_configs,
+	traits::WithSubsystem,
+};
 use crate::{MigrationSource, api::commit_wal};
 
 #[cfg(all(feature = "sub_tracing", feature = "sub_server_otel", not(reifydb_single_threaded)))]
@@ -114,7 +116,7 @@ type OtelTracingConfig = (
 
 pub struct ServerBuilder<E: Engine> {
 	engine: E,
-	runtime_config: Option<RuntimeConfig>,
+	runtime_config: Option<ServerRuntimeConfig>,
 	migrations: Option<MigrationSource>,
 	interceptors: InterceptorBuilder,
 	#[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
@@ -182,7 +184,7 @@ impl<E: Engine> ServerBuilder<E> {
 		}
 	}
 
-	pub fn with_runtime_config(mut self, config: RuntimeConfig) -> Self {
+	pub fn with_runtime_config(mut self, config: ServerRuntimeConfig) -> Self {
 		self.runtime_config = Some(config);
 		self
 	}
@@ -332,7 +334,7 @@ impl<E: Engine> ServerBuilder<E> {
 
 impl ServerBuilder<Sqlite> {
 	pub fn with_operator_store_config(mut self, config: BufferedDiskConfig) -> Self {
-		self.engine.operator = config;
+		self.engine = self.engine.with_operator_store_config(config);
 		self
 	}
 }
@@ -340,7 +342,7 @@ impl ServerBuilder<Sqlite> {
 #[cfg(feature = "testing")]
 impl ServerBuilder<Sqlite> {
 	pub fn with_operator_hooks(mut self, hooks: OperatorHooks) -> Self {
-		self.engine.operator_hooks = Some(hooks);
+		self.engine = self.engine.with_operator_hooks(hooks);
 		self
 	}
 }

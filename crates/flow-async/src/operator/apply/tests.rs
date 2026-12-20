@@ -192,7 +192,7 @@ use reifydb_core::{
 	},
 	state::{timer::StateStore, typed::SuffixBytes},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::secs, util::hash::Hash128};
 
 use crate::{
@@ -814,7 +814,7 @@ use std::sync::Mutex;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{common::ChangeVersion, interface::change::Diff, metrics::heap::DropCounts};
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing::flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{Value, system_columns::SystemColumn},

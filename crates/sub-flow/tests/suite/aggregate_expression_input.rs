@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
-use reifydb_test_harness::assert::column_values;
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: int32, b: Option(int32), c: Option(int32) }");
 	db
@@ -39,7 +38,7 @@ fn a_view_sum_over_an_expression_whose_operand_is_none_in_every_row_matches_a_vi
 
 	db.command("INSERT app::t [{ g: 1, a: 10, b: none, c: none }, { g: 1, a: 5, b: none, c: none }]");
 	db.command("INSERT app::t [{ g: 2, a: 10, b: 3, c: 7 }]");
-	assert!(db.await_all_flows(TIMEOUT), "both flows must process every insert");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let by_col = groups(&db, "app::by_col");
 	assert!(by_col.contains(&vec!["2".to_string(), "7".to_string(), "1".to_string()]), "got: {by_col:?}");
@@ -55,7 +54,7 @@ fn a_view_sum_over_an_expression_after_a_filter_that_removes_every_row_keeps_ser
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 10, b: 3, c: none }, { g: 2, a: 5, b: none, c: none }]");
-	assert!(db.await_all_flows(TIMEOUT), "the flow must process the batch the filter empties");
+	db.await_all_flows_advancing(TIMEOUT);
 	assert_eq!(db.row_count("FROM app::v"), 0, "no row passes the filter, so the view must have no group");
 
 	db.command("INSERT app::t [{ g: 3, a: 2000, b: 1, c: none }]");

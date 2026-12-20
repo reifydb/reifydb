@@ -36,7 +36,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing_flow::rows::{row_values, sparse_rows_of};
+use reifydb_testing::flow::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

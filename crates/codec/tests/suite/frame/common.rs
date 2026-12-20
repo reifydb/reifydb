@@ -9,7 +9,7 @@ use reifydb_codec::{
 	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_testing_flow::rows::{row_values, typed_columns};
+use reifydb_testing::flow::rows::{row_values, typed_columns};
 use reifydb_value::value::{
 	Value,
 	system_columns::SystemColumn,

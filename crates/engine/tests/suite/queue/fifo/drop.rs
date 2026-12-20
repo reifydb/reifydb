@@ -19,7 +19,7 @@ use reifydb_core::{
 };
 use reifydb_engine::session::Session;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount};
 

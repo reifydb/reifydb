@@ -4,7 +4,7 @@
 use std::{collections::HashMap, error::Error, fmt::Write, sync::Arc};
 
 #[cfg(not(reifydb_single_threaded))]
-use reifydb::{Database, RuntimeConfig, WithSubsystem, server};
+use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, server};
 use reifydb_client::{Frame, Params, Value};
 use reifydb_codec::json::from::parse_json_value;
 use reifydb_sub_server::wire::resolve_type;
@@ -19,7 +19,7 @@ pub fn create_server_instance(_runtime: &Arc<Runtime>) -> Database {
 	// once; an error on later calls just means it is already installed.
 	let _ = rustls::crypto::ring::default_provider().install_default();
 	server::memory()
-		.with_runtime_config(RuntimeConfig::default().seeded(0))
+		.with_runtime_config(ServerRuntimeConfig::default().seeded(0))
 		.with_flow(|f| f)
 		.with_grpc(|grpc| grpc.admin_bind_addr("[::1]:0"))
 		.with_http(|http| http.admin_bind_addr("::1:0"))
@@ -37,7 +37,7 @@ pub fn create_server_instance_with_clock(
 	_runtime: &Arc<Runtime>,
 	clock: reifydb::runtime::context::clock::MockClock,
 ) -> Database {
-	let mut config = RuntimeConfig::default().seeded(0);
+	let mut config = ServerRuntimeConfig::default().seeded(0);
 	config.clock = reifydb::runtime::context::clock::Clock::Mock(clock);
 	server::memory()
 		.with_runtime_config(config)

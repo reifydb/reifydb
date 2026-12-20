@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
@@ -20,7 +19,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, datetime::DateTime, duration::Duration, value_type::ValueType},
@@ -189,16 +188,17 @@ impl OperatorMetadata for FoldWindowProbe {
 }
 
 fn memory_db() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| {
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| {
 			f.register_unmanaged_operator::<GatedPassThroughTimed>()
 				.register_windowed_operator::<FoldWindowProbe>()
 		})
-	})
+		.memory()
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(SETTLE), "flows never caught up");
+	db.await_all_flows_advancing(SETTLE);
 }
 
 fn window_body(window: Window, drop_span: &str) -> String {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_codec::frame::Frame;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
@@ -11,7 +11,7 @@ use reifydb_value::{
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | filter { v > 10 } }");
@@ -97,7 +97,7 @@ fn a_deferred_view_reads_the_end_of_a_two_hop_transactional_chain() {
 #[test]
 fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 	// commit log carries t's stored dictionary ids, so d must resolve them back to text, never show the ids.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint32");
 	db.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
@@ -129,7 +129,7 @@ fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 #[test]
 fn a_sort_value_change_upstream_reaches_the_deferred_reader_as_one_row() {
 	// The sort value moves t's key; d must replace the row, not keep the old one or lose it.
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE ns");
 	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | sort { v } }");

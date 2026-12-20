@@ -10,7 +10,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_chaos::operator::model::Model;
+use reifydb_testing::chaos::operator::model::Model;
 use reifydb_value::value::{
 	Value, dictionary::DictionaryEntryId, row_number::RowNumber, value_type::interned::TypeRef,
 };

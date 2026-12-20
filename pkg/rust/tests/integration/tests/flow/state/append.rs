@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WithSubsystem, testing::db::TestDb, value::value::duration::Duration};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn append_view(db: &TestDb) {
@@ -25,13 +25,13 @@ fn append_view(db: &TestDb) {
 fn fill_both_inputs(db: &TestDb) {
 	db.command(r#"INSERT app::a [{ id: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::b [{ id: 2, v: 7, ts: "2026-01-01T00:00:00.500Z" }]"#);
-	db.await_row_count("FROM app::u", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::u", 2, TIMEOUT);
 }
 
 fn advance_far_past_every_input(db: &TestDb) {
 	db.admin("call storage::advance(app::a, cast('2026-06-01T00:00:00Z', datetime))");
 	db.admin("call storage::advance(app::b, cast('2026-06-01T00:00:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn append_operator(db: &TestDb) -> u64 {
@@ -71,7 +71,7 @@ fn state_stays_empty_however_many_rows_pass_through() {
 	for id in 0..50 {
 		db.command(&format!(r#"INSERT app::a [{{ id: {id}, v: {id}, ts: "2026-01-01T00:00:00.000Z" }}]"#));
 	}
-	db.await_row_count("FROM app::u", 50, TIMEOUT);
+	db.await_row_count_advancing("FROM app::u", 50, TIMEOUT);
 
 	assert_eq!(
 		state_keys(&db, State::Operator(operator)),
@@ -91,7 +91,7 @@ fn a_retraction_withdraws_the_published_row_however_late_it_arrives() {
 	advance_far_past_every_input(&db);
 
 	db.command("DELETE app::a FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::a FILTER { id == 1 }"), 0, "precondition: the source row is gone");
 	assert_eq!(
@@ -112,7 +112,7 @@ fn a_mutation_lands_however_late_it_arrives() {
 	advance_far_past_every_input(&db);
 
 	db.command(r#"UPDATE app::a { v: 99 } FILTER { id == 1 }"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::u FILTER { v == 99 }"), 1, "a late update must reach the view");
 	assert_eq!(db.row_count("FROM app::u FILTER { v == 5 }"), 0, "and must replace the value it overwrote");
@@ -127,7 +127,7 @@ fn two_branches_sharing_a_source_row_number_publish_two_distinct_rows() {
 
 	db.command(r#"INSERT app::a [{ id: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::b [{ id: 1, v: 7, ts: "2026-01-01T00:00:00.000Z" }]"#);
-	db.await_row_count("FROM app::u", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::u", 2, TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::u FILTER { v == 5 }"), 1, "the left branch keeps its own output row");
 	assert_eq!(db.row_count("FROM app::u FILTER { v == 7 }"), 1, "and so does the right");
@@ -139,11 +139,11 @@ fn a_source_row_keeps_one_output_row_across_repeated_updates() {
 	let db = setup();
 	append_view(&db);
 	db.command(r#"INSERT app::a [{ id: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
-	db.await_row_count("FROM app::u", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::u", 1, TIMEOUT);
 
 	for v in [10, 20, 30] {
 		db.command(&format!("UPDATE app::a {{ v: {v} }} FILTER {{ id == 1 }}"));
-		db.await_all_flows(TIMEOUT);
+		db.await_all_flows_advancing(TIMEOUT);
 	}
 
 	assert_eq!(db.row_count("FROM app::u"), 1, "three updates to one source row must leave exactly one view row");

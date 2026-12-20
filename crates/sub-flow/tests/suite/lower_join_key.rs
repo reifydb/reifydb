@@ -25,8 +25,11 @@ use reifydb_rql_expression::{
 	constant::AccessObjectExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+	sdk::operator::transaction::FlowTxn,
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

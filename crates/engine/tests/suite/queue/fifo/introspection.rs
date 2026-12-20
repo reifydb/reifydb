@@ -4,8 +4,7 @@
 use std::collections::BTreeSet;
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 fn engine_with_queue(declaration: &str) -> TestEngine {

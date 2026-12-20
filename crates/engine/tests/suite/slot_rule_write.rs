@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_engine::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,

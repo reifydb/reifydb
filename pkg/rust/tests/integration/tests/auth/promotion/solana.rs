@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use ed25519_dalek::SigningKey;
-use reifydb::{IdentityId, auth::service::AuthResponse, testing::db::TestDb};
-use reifydb_test_harness::auth::AuthResponseAssert;
+use reifydb::{IdentityId, auth::service::AuthResponse};
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb};
 use reifydb_value::value::identity::IdentityKind;
 
 use super::{guest_login, name_and_kind, promotion_db};

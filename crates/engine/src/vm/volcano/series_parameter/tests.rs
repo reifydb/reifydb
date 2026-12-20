@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::series::TimestampPrecision;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::query::QueryTransaction;
 use reifydb_value::{
 	fragment::Fragment,

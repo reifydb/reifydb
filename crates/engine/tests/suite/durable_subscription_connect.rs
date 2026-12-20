@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::{engine::TestEngine, fixture::identity::identity};
+use reifydb_testing::{engine::TestEngine, fixture::identity::identity};
 use reifydb_value::{error::Diagnostic, value::identity::IdentityId};
 
 fn prepared() -> (TestEngine, IdentityId) {

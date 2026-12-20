@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
+use reifydb::value::value::datetime::DateTime;
 use reifydb_codec::frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions};
 use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 fn new_db() -> TestDb {
-	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder)
+	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory()
 }
 
 fn assert_col_data_eq(idx: usize, name: &str, a: &[Value], b: &[Value]) {

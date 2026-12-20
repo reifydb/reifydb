@@ -21,7 +21,6 @@ use reifydb::{
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
-	testing::db::TestDb,
 };
 use reifydb_core::interface::catalog::{
 	config::ConfigKey,
@@ -29,6 +28,7 @@ use reifydb_core::interface::catalog::{
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType};
 
 const STALL_CHILD_ENV: &str = "REIFYDB_EPHEMERAL_SUBSCRIPTION_STALL_CHILD";
@@ -159,15 +159,16 @@ fn run_stall_child() -> ! {
 		info: RoutineInfo::new("latch::pass"),
 		latch: latch.clone(),
 	});
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_routines(move |routines| routines.register_function(function))
-			.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(2))
-			.with_config(ConfigKey::EphemeralSubscriptionWorkerThreads, Value::Uint16(WORKERS as u16))
-			.with_config(
-				ConfigKey::EphemeralSubscriptionWaitTimeout,
-				Value::Duration(Duration::from_seconds(1).unwrap()),
-			)
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_routines(move |routines| routines.register_function(function))
+		.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(2))
+		.with_config(ConfigKey::EphemeralSubscriptionWorkerThreads, Value::Uint16(WORKERS as u16))
+		.with_config(
+			ConfigKey::EphemeralSubscriptionWaitTimeout,
+			Value::Duration(Duration::from_seconds(1).unwrap()),
+		)
+		.memory();
 	assert_eq!(
 		db.engine().spawner().pools().subscription_thread_count(),
 		2,

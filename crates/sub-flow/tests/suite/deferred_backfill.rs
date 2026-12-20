@@ -3,6 +3,7 @@
 
 use std::{
 	collections::BTreeSet,
+	path::Path,
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
@@ -12,11 +13,10 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, SqliteConfig, WalMode, WithSubsystem,
+	ConfigKey, SqliteConfig, WalMode,
 	routine::abi::{
 		Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	},
-	testing::db::{TempDbPath, TestDb},
 };
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -48,6 +48,7 @@ use reifydb_sdk::{
 	},
 };
 use reifydb_store_operator::api::{Checkpoints, StateWrite};
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::{Diagnostic, ValueError},
@@ -107,27 +108,28 @@ fn memory() -> TestDb {
 }
 
 fn memory_with(batch: u16) -> TestDb {
-	let mut db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch)).with_flow(|f| f)
-	});
+	let mut db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
+		.with_flow(|f| f)
+		.memory();
 	db.hold_commits();
 	tables(&db);
 	db
 }
 
-fn open(path: &TempDbPath, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		let mut builder = builder
-			.with_wal(|wal| wal.mode(WalMode::default()))
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
-		if let Some(hooks) = hooks {
-			builder = builder.with_dependency(InstalledScanHooks(hooks));
-		}
-		if flow {
-			builder = builder.with_flow(|f| f);
-		}
-		builder
-	})
+fn open(path: &Path, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
+	let mut builder = TestDb::builder()
+		.running_clock()
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
+	if let Some(hooks) = hooks {
+		builder = builder.with_dependency(InstalledScanHooks(hooks));
+	}
+	if flow {
+		builder = builder.with_flow(|f| f);
+	}
+	builder.sqlite(SqliteConfig::new(path))
 }
 
 fn tables(db: &TestDb) {
@@ -206,7 +208,7 @@ fn sorted(want: &[&str]) -> Vec<String> {
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(TIMEOUT), "the deferred flows did not catch up");
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn stop_without_flow(db: &mut TestDb) {
@@ -1276,11 +1278,12 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 		open: Mutex::new(opened),
 	});
 	let function = gate.clone();
-	let mut db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
-			.with_routines(move |routines| routines.register_function(function))
-			.with_flow(|f| f)
-	});
+	let mut db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+		.with_routines(move |routines| routines.register_function(function))
+		.with_flow(|f| f)
+		.memory();
 	db.hold_commits();
 	tables(&db);
 	let reader = "{ id: int32, v: int32 } AS { FROM bf::p | filter { v > 20 } | map { id, v } }";
@@ -1345,11 +1348,12 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 		released: Mutex::new(Vec::new()),
 		release: Mutex::new(parked),
 	});
-	let mut db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
-			.with_dependency(InstalledScanHooks(hook.clone()))
-			.with_flow(|f| f)
-	});
+	let mut db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+		.with_dependency(InstalledScanHooks(hook.clone()))
+		.with_flow(|f| f)
+		.memory();
 	db.hold_commits();
 	tables(&db);
 	db.admin("CREATE TABLE bf::level { pool: utf8, px: int64 }");
@@ -1463,9 +1467,11 @@ fn a_late_event_time_rolling_view_leaves_rows_older_than_the_window_out() {
 fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	// The chunk's stamp is the newest row's update time, so a window reading it would keep the old rows.
 	let clock = MockClock::new(START_NANOS);
-	let db = TestDb::builder().mock_clock(clock.clone()).memory(|builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(64)).with_flow(|f| f)
-	});
+	let db = TestDb::builder()
+		.mock_clock(clock.clone())
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(64))
+		.with_flow(|f| f)
+		.memory();
 	db.admin("CREATE NAMESPACE bf");
 	db.admin("CREATE TABLE bf::pt { id: int32, g: int32, v: float64 } with { time: processing }");
 	db.admin(&rolling("bf::early", "bf::pt"));
@@ -1598,18 +1604,22 @@ fn crash_after_the_view_commit(
 	fresh: Vec<String>,
 	image: Image,
 ) {
-	let path = crash_image(tag, create, &stale, image, &between("bf::src"));
-	let mut db = open(&path, true, None);
-	await_rows(&db, "FROM bf::v", Cols::User, &fresh, "after a restart with no checkpoint");
-	follows_the_source(&db, "bf::v", body, cols, "after a restart with no checkpoint");
-	keeps_following(&db, "bf::v", body, cols);
-	db.stop();
+	temp_dir(|dir| {
+		let path = dir.join(format!("{}.reifydb", tag));
+		crash_image(&path, create, &stale, image, &between("bf::src"));
+		let mut db = open(&path, true, None);
+		await_rows(&db, "FROM bf::v", Cols::User, &fresh, "after a restart with no checkpoint");
+		follows_the_source(&db, "bf::v", body, cols, "after a restart with no checkpoint");
+		keeps_following(&db, "bf::v", body, cols);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
-fn crash_image(tag: &str, create: &str, stale: &[String], image: Image, offline: &[String]) -> TempDbPath {
-	let path = TempDbPath::new(tag);
+fn crash_image(path: &Path, create: &str, stale: &[String], image: Image, offline: &[String]) {
 	{
-		let mut db = open(&path, true, None);
+		let mut db = open(path, true, None);
 		tables(&db);
 		run(&db, &history("bf::src"));
 		db.admin(create);
@@ -1633,7 +1643,7 @@ fn crash_image(tag: &str, create: &str, stale: &[String], image: Image, offline:
 		db.stop();
 	}
 	{
-		let mut db = open(&path, false, None);
+		let mut db = open(path, false, None);
 		let flow = only_flow(&db);
 		assert_eq!(checkpoint(&db, flow), None, "precondition: the crash image must hold no checkpoint");
 		if image == Image::StateAndCheckpointLost {
@@ -1651,7 +1661,6 @@ fn crash_image(tag: &str, create: &str, stale: &[String], image: Image, offline:
 		run(&db, offline);
 		stop_without_flow(&mut db);
 	}
-	path
 }
 
 fn ring_crash_after_the_view_commit(
@@ -1662,35 +1671,54 @@ fn ring_crash_after_the_view_commit(
 	fresh: &[&str],
 	steps: &[(&str, &[&str])],
 ) {
-	let path = crash_image(tag, create, &sorted(stale), Image::CheckpointLost, offline);
-	let mut db = open(&path, true, None);
-	await_rows(&db, "FROM bf::v", Cols::User, &sorted(fresh), "after a restart with no checkpoint");
-	for (rql, want) in steps {
-		db.command(rql);
-		settle(&db);
-		await_rows(&db, "FROM bf::v", Cols::User, &sorted(want), &format!("after the restart and: {rql}"));
-	}
-	db.stop();
+	temp_dir(|dir| {
+		let path = dir.join(format!("{}.reifydb", tag));
+		crash_image(&path, create, &sorted(stale), Image::CheckpointLost, offline);
+		let mut db = open(&path, true, None);
+		await_rows(&db, "FROM bf::v", Cols::User, &sorted(fresh), "after a restart with no checkpoint");
+		for (rql, want) in steps {
+			db.command(rql);
+			settle(&db);
+			await_rows(
+				&db,
+				"FROM bf::v",
+				Cols::User,
+				&sorted(want),
+				&format!("after the restart and: {rql}"),
+			);
+		}
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_crash_before_the_backfill_scan_fills_the_view_on_restart() {
 	// Seeding the restart at the create's cursor instead of backfilling skips every row older than the view.
-	let path = TempDbPath::new("deferred_backfill_before_scan");
-	{
-		let mut db = open(&path, false, None);
-		tables(&db);
-		run(&db, &history("bf::src"));
-		db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {COLUMNS} }} AS {{ {FILTER} }}"));
-		assert_eq!(rows(&db, "FROM bf::v", Cols::User), Vec::<String>::new(), "precondition: no flow ran yet");
-		run(&db, &between("bf::src"));
-		stop_without_flow(&mut db);
-	}
-	let mut db = open(&path, true, None);
-	await_rows(&db, "FROM bf::v", Cols::User, &fresh_rows(), "after a restart that never scanned");
-	follows_the_source(&db, "bf::v", FILTER, Cols::WithRownum, "after a restart that never scanned");
-	keeps_following(&db, "bf::v", FILTER, Cols::WithRownum);
-	db.stop();
+	temp_dir(|dir| {
+		let path = dir.join("deferred_backfill_before_scan.reifydb");
+		{
+			let mut db = open(&path, false, None);
+			tables(&db);
+			run(&db, &history("bf::src"));
+			db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {COLUMNS} }} AS {{ {FILTER} }}"));
+			assert_eq!(
+				rows(&db, "FROM bf::v", Cols::User),
+				Vec::<String>::new(),
+				"precondition: no flow ran yet"
+			);
+			run(&db, &between("bf::src"));
+			stop_without_flow(&mut db);
+		}
+		let mut db = open(&path, true, None);
+		await_rows(&db, "FROM bf::v", Cols::User, &fresh_rows(), "after a restart that never scanned");
+		follows_the_source(&db, "bf::v", FILTER, Cols::WithRownum, "after a restart that never scanned");
+		keeps_following(&db, "bf::v", FILTER, Cols::WithRownum);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
@@ -1940,60 +1968,75 @@ fn a_crash_after_the_view_commit_resets_the_partitioned_ringbuffer_view_on_resta
 #[test]
 fn a_crash_after_the_operator_store_write_resumes_from_the_checkpoint_without_a_scan() {
 	// With a checkpoint the flow resumes at V; a rescan would feed state that already holds every row.
-	let path = TempDbPath::new("deferred_backfill_after_store_write");
-	{
-		let mut db = open(&path, true, None);
-		tables(&db);
-		run(&db, &history("bf::src"));
-		db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"));
-		settle(&db);
-		await_rows(&db, "FROM bf::v", Cols::User, &stale_aggregates(), "after the first backfill");
+	temp_dir(|dir| {
+		let path = dir.join("deferred_backfill_after_store_write.reifydb");
+		{
+			let mut db = open(&path, true, None);
+			tables(&db);
+			run(&db, &history("bf::src"));
+			db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"));
+			settle(&db);
+			await_rows(&db, "FROM bf::v", Cols::User, &stale_aggregates(), "after the first backfill");
+			db.stop();
+		}
+		{
+			let mut db = open(&path, false, None);
+			let flow = only_flow(&db);
+			assert!(
+				checkpoint(&db, flow).is_some(),
+				"precondition: a clean stop must leave the checkpoint"
+			);
+			run(&db, &between("bf::src"));
+			stop_without_flow(&mut db);
+		}
+		let recorder = Recorder::new();
+		let mut db = open(&path, true, Some(recorder.clone()));
+		await_rows(&db, "FROM bf::v", Cols::User, &fresh_aggregates(), "after a restart from the checkpoint");
+		follows_the_source(&db, "bf::v", AGGREGATE, Cols::User, "after a restart from the checkpoint");
+		keeps_following(&db, "bf::v", AGGREGATE, Cols::User);
+		assert_eq!(
+			*recorder.opens.lock(),
+			Vec::<ObjectId>::new(),
+			"a flow with a checkpoint must never scan again"
+		);
 		db.stop();
-	}
-	{
-		let mut db = open(&path, false, None);
-		let flow = only_flow(&db);
-		assert!(checkpoint(&db, flow).is_some(), "precondition: a clean stop must leave the checkpoint");
-		run(&db, &between("bf::src"));
-		stop_without_flow(&mut db);
-	}
-	let recorder = Recorder::new();
-	let mut db = open(&path, true, Some(recorder.clone()));
-	await_rows(&db, "FROM bf::v", Cols::User, &fresh_aggregates(), "after a restart from the checkpoint");
-	follows_the_source(&db, "bf::v", AGGREGATE, Cols::User, "after a restart from the checkpoint");
-	keeps_following(&db, "bf::v", AGGREGATE, Cols::User);
-	assert_eq!(*recorder.opens.lock(), Vec::<ObjectId>::new(), "a flow with a checkpoint must never scan again");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
 fn a_write_just_before_v_and_one_just_after_reach_the_view_exactly_once() {
 	// A change at or below V is in the snapshot and must be dropped live; one above V must arrive live, once.
-	let path = TempDbPath::new("deferred_backfill_hand_off");
-	{
-		let mut db = open(&path, false, None);
-		tables(&db);
-		run(&db, &history("bf::src"));
-		db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"));
-		db.command(
-			"INSERT bf::src [{ id: 10, g: 1, sym: 'j', v: 7 }]; UPDATE bf::src { v: 61 } FILTER { id == 1 }",
+	temp_dir(|dir| {
+		let path = dir.join("deferred_backfill_hand_off.reifydb");
+		{
+			let mut db = open(&path, false, None);
+			tables(&db);
+			run(&db, &history("bf::src"));
+			db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"));
+			db.command(
+				"INSERT bf::src [{ id: 10, g: 1, sym: 'j', v: 7 }]; UPDATE bf::src { v: 61 } FILTER { id == 1 }",
+			);
+			stop_without_flow(&mut db);
+		}
+		let writer = Writer::new(
+			"INSERT bf::src [{ id: 11, g: 2, sym: 'k', v: 3 }]; UPDATE bf::src { v: 81 } FILTER { id == 2 }; DELETE bf::src FILTER { id == 4 }",
 		);
-		stop_without_flow(&mut db);
-	}
-	let writer = Writer::new(
-		"INSERT bf::src [{ id: 11, g: 2, sym: 'k', v: 3 }]; UPDATE bf::src { v: 81 } FILTER { id == 2 }; DELETE bf::src FILTER { id == 4 }",
-	);
-	let mut db = open(&path, true, Some(writer.clone()));
-	writer.bind(&db);
-	let want = sorted(&["g=1,hi=61,n=2,total=68", "g=2,hi=81,n=2,total=84", "g=3,hi=70,n=2,total=95"]);
-	await_rows(&db, "FROM bf::v", Cols::User, &want, "after a write on each side of V");
-	let written = writer.written.lock().clone();
-	assert_eq!(written.len(), 1, "the write after V must run exactly once, inside the backfill: {written:?}");
-	assert!(written[0].is_ok(), "the write after V failed: {written:?}");
-	follows_the_source(&db, "bf::v", AGGREGATE, Cols::User, "after a write on each side of V");
-	keeps_following(&db, "bf::v", AGGREGATE, Cols::User);
-	writer.release();
-	db.stop();
+		let mut db = open(&path, true, Some(writer.clone()));
+		writer.bind(&db);
+		let want = sorted(&["g=1,hi=61,n=2,total=68", "g=2,hi=81,n=2,total=84", "g=3,hi=70,n=2,total=95"]);
+		await_rows(&db, "FROM bf::v", Cols::User, &want, "after a write on each side of V");
+		let written = writer.written.lock().clone();
+		assert_eq!(written.len(), 1, "the write after V must run exactly once, inside the backfill: {written:?}");
+		assert!(written[0].is_ok(), "the write after V failed: {written:?}");
+		follows_the_source(&db, "bf::v", AGGREGATE, Cols::User, "after a write on each side of V");
+		keeps_following(&db, "bf::v", AGGREGATE, Cols::User);
+		writer.release();
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
@@ -2180,19 +2223,21 @@ impl ManagedTwins {
 }
 
 fn managed_memory(batch: u16) -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
-			.with_flow(|f| f.register_managed_operator::<Tally>())
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
+		.with_flow(|f| f.register_managed_operator::<Tally>())
+		.memory();
 	timed(&db);
 	db
 }
 
-fn managed_sqlite(path: &TempDbPath) -> TestDb {
-	TestDb::builder().running_clock().sqlite(SqliteConfig::new(path), |builder| {
-		builder.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
-			.with_flow(|f| f.register_managed_operator::<Tally>())
-	})
+fn managed_sqlite(path: &Path) -> TestDb {
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
+		.with_flow(|f| f.register_managed_operator::<Tally>())
+		.sqlite(SqliteConfig::new(path))
 }
 
 fn timed(db: &TestDb) {
@@ -2274,24 +2319,33 @@ fn a_late_managed_view_frees_a_group_rewritten_before_its_create_from_the_last_w
 #[test]
 fn a_due_entry_armed_by_the_backfill_still_frees_its_group_after_a_restart() {
 	// The backfill commit must store its due entries, otherwise a restart leaks every backfilled group.
-	let path = TempDbPath::new("deferred_backfill_managed_restart");
-	{
+	temp_dir(|dir| {
+		let path = dir.join("deferred_backfill_managed_restart.reifydb");
+		{
+			let mut db = managed_sqlite(&path);
+			timed(&db);
+			let twins = managed_twins(&db, &FOUR_GROUPS, 5);
+			keys_agree(&db, &twins, 5, "before the restart");
+			assert!(
+				db.poll_until(|| checkpoint(&db, flow_named(&db, "late")), TIMEOUT).is_some(),
+				"precondition: the late backfill must commit its checkpoint before the stop"
+			);
+			db.stop();
+		}
 		let mut db = managed_sqlite(&path);
-		timed(&db);
-		let twins = managed_twins(&db, &FOUR_GROUPS, 5);
-		keys_agree(&db, &twins, 5, "before the restart");
-		assert!(
-			db.poll_until(|| checkpoint(&db, flow_named(&db, "late")), TIMEOUT).is_some(),
-			"precondition: the late backfill must commit its checkpoint before the stop"
+		let twins = ManagedTwins::of(&db);
+		keys_agree(&db, &twins, 5, "after the restart, before the sweep can be judged");
+		advance(&db, "2026-01-01T00:00:03Z");
+		keys_agree(
+			&db,
+			&twins,
+			2,
+			"at 3s after the restart, where groups 1 to 3 are due and group 4 and ROOT stay",
 		);
+		advance(&db, "2026-01-01T00:00:05Z");
+		keys_agree(&db, &twins, 1, "at 5s after the restart, where group 4 is due and ROOT is never freed");
 		db.stop();
-	}
-	let mut db = managed_sqlite(&path);
-	let twins = ManagedTwins::of(&db);
-	keys_agree(&db, &twins, 5, "after the restart, before the sweep can be judged");
-	advance(&db, "2026-01-01T00:00:03Z");
-	keys_agree(&db, &twins, 2, "at 3s after the restart, where groups 1 to 3 are due and group 4 and ROOT stay");
-	advance(&db, "2026-01-01T00:00:05Z");
-	keys_agree(&db, &twins, 1, "at 5s after the restart, where group 4 is due and ROOT is never freed");
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

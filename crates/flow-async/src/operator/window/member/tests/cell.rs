@@ -10,7 +10,7 @@ use reifydb_core::{
 	key::operator::state::KeyspaceId,
 	state::timer::{TimerKind, split_member_timer_key},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 use super::{
 	Emitted, NODE, SIZES, STATES, Step, advance, apply, armed, armed_of_member, group_window, hex, insert,

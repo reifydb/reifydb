@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{testing::db::TestDb, value::value::datetime::DateTime};
-use reifydb_test_harness::assert::FrameAssert;
+use reifydb::value::value::datetime::DateTime;
+use reifydb_testing::{assert::FrameAssert, db::TestDb, prelude::*};
 
 fn new_db() -> TestDb {
-	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory(|builder| builder)
+	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory()
 }
 
 #[test]

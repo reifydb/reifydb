@@ -3,9 +3,9 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -13,7 +13,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(10);
 const DIGEST: &str = "aggregate { d: stats::digest(latency, 0.01) }";
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { ts: int64, g: int32, latency: float64 }");
 	db

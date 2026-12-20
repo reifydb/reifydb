@@ -3,8 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
-use reifydb_test_harness::assert::rows;
+use reifydb_testing::{assert::rows, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(30);
@@ -12,7 +11,7 @@ const PPM: u32 = 10_000;
 const P50: &str = "p50: stats::approx_percentile(v, 0.5, 0.01)";
 
 fn memory() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn bucketed(value: f64) -> Value {
@@ -75,7 +74,7 @@ fn published(db: &TestDb, view: &str, columns: &[&str]) -> Vec<Vec<Value>> {
 
 fn assert_view(db: &TestDb, view: &str, columns: &[&str], mut want: Vec<Vec<Value>>, step: &str) {
 	want.sort_by_key(|row| format!("{row:?}"));
-	assert!(db.await_all_flows(TIMEOUT), "{step}: the flows must process every change");
+	db.await_all_flows_advancing(TIMEOUT);
 	let got = db.await_value(want.clone(), TIMEOUT, || published(db, view, columns));
 	assert_eq!(got, want, "{step}: app::{view}");
 }

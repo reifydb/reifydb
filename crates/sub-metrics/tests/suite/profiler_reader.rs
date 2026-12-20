@@ -7,9 +7,8 @@
 use std::sync::Arc;
 
 use reifydb::{
-	ConfigKey, Value, WithSubsystem,
+	ConfigKey, Value,
 	sub_metrics::profiler::{actor::ProfilerMessage, subsystem::ProfilerSubsystem},
-	testing::db::TestDb,
 };
 use reifydb_profiler::{
 	category::{CATEGORY_COUNT, ProfilerCategory},
@@ -17,6 +16,7 @@ use reifydb_profiler::{
 	scope::ScopeId,
 	summary::{CategorySummary, ProfilerSummary},
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -41,17 +41,18 @@ fn await_published_calls(db: &TestDb, calls: u64) {
 	let rql = format!(
 		"from system::metric::profiler::span::total filter {{ span_name == \"flow\" and calls == {calls} }}"
 	);
-	assert_eq!(db.await_row_count(&rql, 1, TIMEOUT), 1, "the collector never published {calls} calls");
+	assert_eq!(db.await_row_count_advancing(&rql, 1, TIMEOUT), 1, "the collector never published {calls} calls");
 }
 
 #[test]
 fn take_covers_every_sample_window_since_the_last_take() {
 	// Each span is published in its own sample window before the next one is recorded. A reader over the live
 	// window would have lost the slow first span, which is exactly the spike the profile log must show.
-	let db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_profiler(|c| c)
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
-	});
+	let db = TestDb::builder()
+		.running_clock()
+		.with_profiler(|c| c)
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
+		.memory();
 	let reader = db.subsystem::<ProfilerSubsystem>().expect("profiler subsystem").reader();
 
 	record_span(&db, 160_000);

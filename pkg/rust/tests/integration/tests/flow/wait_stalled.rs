@@ -10,7 +10,6 @@ use std::{
 };
 
 use reifydb::{
-	WithSubsystem,
 	core::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		operator_with::ApplyWith,
@@ -29,9 +28,9 @@ use reifydb::{
 		},
 	},
 	sub::api::subsystem::HealthStatus,
-	testing::db::TestDb,
 	value::{config::ExtensionParams, value::duration::Duration as ValueDuration},
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 const TICK: ValueDuration = ValueDuration::from_milliseconds_const(20);
@@ -131,7 +130,8 @@ fn waiting_on_a_flow_wedged_inside_an_operator_fails_fast_naming_the_stall() {
 	let clock = MockClock::from_millis(0);
 	let db = TestDb::builder()
 		.mock_clock(clock.clone())
-		.memory(|builder| builder.with_flow(|f| f.register_nostate_operator::<Wedged>()));
+		.with_flow(|f| f.register_nostate_operator::<Wedged>())
+		.memory();
 	let _open = OpenOnDrop;
 	db.admin("create namespace test");
 	db.admin("create table test::src { id: int32 }");

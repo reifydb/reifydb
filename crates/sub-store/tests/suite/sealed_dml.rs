@@ -3,9 +3,8 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::testing::db::TestDb;
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
 
@@ -21,7 +20,7 @@ fn series_db(series: &str) -> TestDb {
 		materialize: true,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().memory(|builder| builder.with_storage_config(config));
+	let db = TestDb::builder().with_storage_config(config).memory();
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE ENUM test::status { Active, Inactive }");
 	db.admin(series);

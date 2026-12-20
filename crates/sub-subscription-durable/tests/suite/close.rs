@@ -5,6 +5,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_core::interface::catalog::id::object::NamespaceId;
 use reifydb_subscription::delivery::DurableConsumerId;
+use reifydb_testing::prelude::*;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
@@ -24,7 +25,7 @@ fn cancel_stops_the_consumer_without_acking() {
 
 	assert_eq!(h.live_consumers(), 0, "a cancelled consumer must leave the registry at once");
 	await_task_end(&h.db, &delivery);
-	h.db.idle_for(Duration::from_milliseconds_const(500));
+	h.db.idle_for_advancing(Duration::from_milliseconds_const(500));
 	assert_eq!(delivery.batches().len(), 1, "no records after cancel");
 	assert!(delivery.closes().is_empty(), "the cancel reply is the confirmation; no close push");
 	let counters = h.counters("feed");
@@ -38,7 +39,7 @@ fn a_dropped_subscription_closes_its_consumer() {
 	// The drop wakes the parked loop. Without that the consumer would learn of the drop only at the idle cap.
 	let h = harness();
 	let (_, delivery) = h.consume(h.connection(), FEED, 1, LONG_LEASE);
-	h.db.idle_for(Duration::from_milliseconds_const(200));
+	h.db.idle_for_advancing(Duration::from_milliseconds_const(200));
 
 	h.db.admin("drop durable subscription app::feed");
 
@@ -179,6 +180,6 @@ fn shutdown_ends_every_consumer_silently() {
 	assert!(first.closes().is_empty() && second.closes().is_empty(), "shutdown pushes no close");
 
 	h.insert(&[1]);
-	h.db.idle_for(Duration::from_milliseconds_const(300));
+	h.db.idle_for_advancing(Duration::from_milliseconds_const(300));
 	assert!(first.batches().is_empty() && second.batches().is_empty());
 }

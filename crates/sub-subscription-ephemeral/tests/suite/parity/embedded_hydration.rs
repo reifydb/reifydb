@@ -3,10 +3,11 @@
 
 use std::thread;
 
-use reifydb::{EphemeralSubscription, HydrationConfig, Params, testing::db::TestDb};
+use reifydb::{EphemeralSubscription, HydrationConfig, Params};
 use reifydb_codec::frame::Frame;
 use reifydb_core::interface::change::StagedBatch;
 use reifydb_runtime::context::clock::Clock;
+use reifydb_testing::db::TestDb;
 use reifydb_value::value::{diff_type::DiffType, duration::Duration};
 
 use crate::parity::common::{Row, insert_all_at_once, make_db, normalize};

@@ -7,12 +7,12 @@ mod solana;
 
 use std::collections::HashMap;
 
-use reifydb::{IdentityId, auth::service::AuthResponse, testing::db::TestDb, transaction::transaction::Transaction};
-use reifydb_test_harness::auth::AuthResponseAssert;
+use reifydb::{IdentityId, auth::service::AuthResponse, transaction::transaction::Transaction};
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::value::identity::IdentityKind;
 
 fn promotion_db(promote_guest: bool) -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: forever }");
 	db.admin(&format!(
 		"CREATE AUTHENTICATION METHOD password WITH {{ ttl: forever, promote_guest: {promote_guest} }}"

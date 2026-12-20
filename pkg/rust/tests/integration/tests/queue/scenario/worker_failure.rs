@@ -9,11 +9,10 @@ use reifydb::{
 		context::clock::Clock,
 		sync::{mutex::Mutex, waiter::WaiterHandle},
 	},
-	testing::db::TestDb,
 	value::value::duration::Duration,
 };
 use reifydb_routine_abi::value_call::rows_layout;
-use reifydb_test_harness::engine::AsEngine;
+use reifydb_testing::{db::TestDb, engine::AsEngine, prelude::*};
 use reifydb_value::error::ValueError;
 
 const ORDERED: &str = r#"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH {
@@ -26,9 +25,10 @@ const POLL_STEP: Duration = Duration::from_milliseconds_const(20);
 
 fn built_db() -> TestDb {
 	// the lease timeout interval must be set before boot: the lifecycle actor reads it once to schedule its timer.
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::duration_milliseconds(50))
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::QueueLeaseTimeoutInterval, Value::duration_milliseconds(50))
+		.memory()
 }
 
 fn seeded_db(attempts: u32) -> TestDb {
@@ -182,7 +182,7 @@ fn a_worker_that_extends_before_the_deadline_survives_the_lease_timeout_sweep() 
 	extend(&db, &token, 5_000);
 
 	// several lease timeout sweeps must cross the ORIGINAL deadline without touching the extended lease.
-	db.idle_for(Duration::from_milliseconds_const(400));
+	db.idle_for_advancing(Duration::from_milliseconds_const(400));
 	assert!(try_claim(&db, "worker-b", 30_000).is_none(), "an extended lease must never be claimed again early");
 
 	// worker-a finishes normally, proving the lease and its attempt count survived untouched.

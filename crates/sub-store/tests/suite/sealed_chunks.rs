@@ -10,7 +10,6 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::testing::db::TestDb;
 use reifydb_core::interface::catalog::{column_block::ColumnBlock, config::ConfigKey};
 use reifydb_runtime::{
 	io::fs::{
@@ -21,9 +20,11 @@ use reifydb_runtime::{
 };
 use reifydb_store_column::{device::BlockFileKey, store::ColumnStore, testing::NoFaults};
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_test_harness::{
+use reifydb_testing::{
 	block_encoding::{DELTA, DeltaEncoding},
+	db::TestDb,
 	fixture::column::memory_store,
+	prelude::*,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
@@ -74,11 +75,11 @@ fn sealed(with: &str) -> Sealed {
 		..StorageConfig::default()
 	};
 	let column_store = store.clone();
-	let db = TestDb::builder().memory(|builder| {
-		builder.with_storage_config(config)
-			.with_column_store(column_store)
-			.with_block_encodings(|encodings| encodings.register(DELTA, DeltaEncoding::new))
-	});
+	let db = TestDb::builder()
+		.with_storage_config(config)
+		.with_column_store(column_store)
+		.with_block_encodings(|encodings| encodings.register(DELTA, DeltaEncoding::new))
+		.memory();
 	let engine = db.engine();
 	let mut admin = engine.begin_admin(IdentityId::system()).expect("begin admin");
 	engine.catalog()

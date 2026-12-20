@@ -5,7 +5,7 @@ use reifydb_core::{
 	interface::catalog::id::{buffer::QueueId, object::ViewId},
 	key::catalog::object::{ViewQueueKey, ViewRingBufferKey},
 };
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,

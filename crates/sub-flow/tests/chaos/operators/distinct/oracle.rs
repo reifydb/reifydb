@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_testing_chaos::operator::{
+use reifydb_testing::chaos::operator::{
 	compare::Tolerances,
 	expectation::ViewClaim,
 	model::Model,

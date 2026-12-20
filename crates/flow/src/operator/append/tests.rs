@@ -15,7 +15,7 @@ use reifydb_core::{
 	},
 	operator_with::DistinctWith,
 };
-use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing::flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

@@ -2,8 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_flow_async::window::coord::ByDateTime;
-use reifydb_testing_chaos::operator::model::Model;
-use reifydb_testing_sdk::rolling_model::{RollingModel, RollingRules};
+use reifydb_testing::{
+	chaos::operator::model::Model,
+	sdk::rolling_model::{RollingModel, RollingRules},
+};
 use reifydb_value::value::{Value, datetime::DateTime, duration::Duration};
 
 use crate::{framework::workload::WindowRow, operators::window::grid::Fold};

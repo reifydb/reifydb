@@ -4,18 +4,17 @@
 use std::ops::Bound;
 
 use reifydb::{
-	WithSubsystem,
 	core::{
 		interface::catalog::storage::StorageId,
 		key::{any::TaggedKey, series::partitioned::PartitionedSeriesRowKeyRange},
 	},
-	testing::db::TestDb,
 	transaction::{multi::RangeScope, transaction::Transaction},
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{duration::Duration, identity::IdentityId, partition::Partition};
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint32");
 	db
@@ -73,7 +72,7 @@ fn a_table_backed_view_places_a_dictionary_partition_value_where_its_source_tabl
 		 WITH { partition: { by: { dictionary::id(pool) } } } AS { FROM test::src }");
 	db.command("INSERT test::src [{ pool: 'aa', n: 1 }]");
 	assert_eq!(
-		db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5)),
+		db.await_row_count_advancing("FROM test::v", 1, Duration::from_seconds_const(5)),
 		1,
 		"precondition: the view row materializes"
 	);
@@ -96,7 +95,7 @@ fn a_series_view_places_a_dictionary_partition_value_where_its_source_series_doe
 	);
 	db.command("INSERT test::src [{ ts: 1, pool: 'aa', n: 1 }]");
 	assert_eq!(
-		db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5)),
+		db.await_row_count_advancing("FROM test::v", 1, Duration::from_seconds_const(5)),
 		1,
 		"precondition: the view row materializes"
 	);
@@ -117,7 +116,7 @@ fn a_ringbuffer_view_places_a_dictionary_partition_value_where_its_source_ringbu
 		 WITH { capacity: 10, partition: { by: { dictionary::id(pool) } } } AS { FROM test::src }");
 	db.command("INSERT test::src [{ pool: 'aa', n: 1 }]");
 	assert_eq!(
-		db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5)),
+		db.await_row_count_advancing("FROM test::v", 1, Duration::from_seconds_const(5)),
 		1,
 		"precondition: the view row materializes"
 	);

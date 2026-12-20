@@ -4,7 +4,7 @@
 use std::{collections::HashMap, str::FromStr};
 
 use reifydb_codec::frame::Frame;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	params::Params,
 	value::{Value, decimal::Decimal},

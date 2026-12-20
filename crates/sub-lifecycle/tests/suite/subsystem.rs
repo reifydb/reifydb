@@ -13,7 +13,7 @@ use reifydb_core::{
 use reifydb_engine::engine::StandardEngine;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_sub_lifecycle::{factory::LifecycleSubsystemFactory, subsystem::LifecycleSubsystem};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 fn boot() -> (TestEngine, Box<dyn Subsystem>) {
 	let test_engine = TestEngine::new();

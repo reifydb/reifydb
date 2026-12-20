@@ -28,7 +28,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,

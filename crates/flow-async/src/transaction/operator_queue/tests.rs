@@ -19,7 +19,7 @@ use reifydb_core::{
 	state::{batch::StateBatch, operator_queue::DueOperatorQueue, typed::SuffixBytes},
 };
 use reifydb_store_operator::api::StateRead;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
 
 use crate::transaction::{

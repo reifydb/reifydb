@@ -14,7 +14,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
 use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::value::datetime::DateTime;
 
 use super::{InProcessContext, OperatorId};

@@ -5,10 +5,10 @@
 // must fail with TXN_015: a view still holds its pre-request contents during the transaction, so
 // such a read is silently stale. Reading before writing, and separate requests, stay legal.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::orders { id: int32, total: int64 }");
 	db.admin(

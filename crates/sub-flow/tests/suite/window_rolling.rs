@@ -5,9 +5,8 @@
 // is its own commit, so a wrong total means the state carried over disagrees with what was
 // committed - a double-merge, a stale high_water, or a missed eviction.
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
-use reifydb_test_harness::assert::rows;
+use reifydb_testing::{assert::rows, db::TestDb, prelude::*};
 use reifydb_value::{
 	params::Params,
 	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
@@ -20,7 +19,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 const PPM: u32 = 10_000;
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 #[test]
@@ -40,7 +39,7 @@ fn rolling_sum_accumulates_correctly_across_separate_commits() {
 	};
 	let await_total = |g: i32, total: f64| {
 		let rql = format!("FROM app::r | filter {{ g == {g} and total == {total} }}");
-		let got = db.await_row_count(&rql, 1, Duration::from_seconds_const(5));
+		let got = db.await_row_count_advancing(&rql, 1, Duration::from_seconds_const(5));
 		assert_eq!(
 			got,
 			1,
@@ -90,7 +89,7 @@ fn a_processing_domain_rolling_window_rolls_up_over_the_rows_own_times() {
 	};
 	let await_total = |g: i32, total: f64| {
 		let rql = format!("FROM app::p | filter {{ g == {g} and total == {total} }}");
-		let got = db.await_row_count(&rql, 1, Duration::from_seconds_const(5));
+		let got = db.await_row_count_advancing(&rql, 1, Duration::from_seconds_const(5));
 		assert_eq!(
 			got,
 			1,
@@ -147,7 +146,11 @@ fn an_event_view_over_an_event_source_buckets_by_the_declared_column_not_by_arri
 		]"#,
 	);
 
-	let settled = db.await_row_count("FROM app::e | filter { total == 5.0 }", 1, Duration::from_seconds_const(5));
+	let settled = db.await_row_count_advancing(
+		"FROM app::e | filter { total == 5.0 }",
+		1,
+		Duration::from_seconds_const(5),
+	);
 	assert_eq!(
 		settled,
 		1,
@@ -180,7 +183,11 @@ fn a_processing_view_over_a_processing_source_keeps_its_rows_live() {
 
 	db.command("INSERT app::t [{ g: 1, v: 6.0 }]");
 	assert_eq!(
-		db.await_row_count("FROM app::p | filter { total == 6.0 }", 1, Duration::from_seconds_const(5)),
+		db.await_row_count_advancing(
+			"FROM app::p | filter { total == 6.0 }",
+			1,
+			Duration::from_seconds_const(5)
+		),
 		1,
 		"view now: {:?}",
 		db.query_as_root("FROM app::p", ())
@@ -211,19 +218,19 @@ fn a_row_too_late_to_admit_does_not_delete_the_group_it_belongs_to() {
 		}"#);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10.0, ts: "2026-01-01T12:00:00Z" }]"#);
-	db.await_row_count("FROM app::r | filter { g == 1 and total == 10.0 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::r | filter { g == 1 and total == 10.0 }", 1, TIMEOUT);
 
 	// Carries the flow watermark past the 13:00 seal timer, which is what finally advances the ledger.
 	// It also rolls the 12:00 contribution out of the 1h window, leaving group 1 on 20.
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 20.0, ts: "2026-01-01T14:00:00Z" }]"#);
-	db.await_row_count("FROM app::r | filter { g == 1 and total == 20.0 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::r | filter { g == 1 and total == 20.0 }", 1, TIMEOUT);
 
 	// Five hours behind the ledger, so past interval + drop and refused as late. It is batched
 	// with an admitted row for another group so the batch cannot early-return on empty buckets.
 	db.command(
 		r#"INSERT app::t [{ id: 3, g: 1, v: 99.0, ts: "2026-01-01T09:00:00Z" }, { id: 4, g: 2, v: 1.0, ts: "2026-01-01T14:00:00Z" }]"#,
 	);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let held = db.await_exact_row_count("FROM app::r | filter { g == 1 and total == 20.0 }", 1, TIMEOUT);
 	assert_eq!(
@@ -250,7 +257,7 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 		}"#);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 4.0, ts: "2026-01-01T11:30:00Z" }]"#);
-	db.await_row_count("FROM app::r | filter { g == 1 and total == 4.0 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::r | filter { g == 1 and total == 4.0 }", 1, TIMEOUT);
 
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 6.0, ts: "2026-01-01T13:00:00Z" }]"#);
 	let rolled = db.await_exact_row_count("FROM app::r | filter { g == 1 and total == 6.0 }", 1, TIMEOUT);
@@ -264,7 +271,7 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 	// 11:30 is still inside interval + drop of the 13:00 flow watermark, so this delete is admitted
 	// and routed - but it targets a coordinate the window no longer holds.
 	db.command("DELETE app::t FILTER { id == 1 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	let intact = db.await_exact_row_count("FROM app::r | filter { g == 1 and total == 6.0 }", 1, TIMEOUT);
 	assert_eq!(
@@ -395,7 +402,7 @@ fn a_row_too_late_to_admit_leaves_the_rolling_percentile_intact() {
 	assert_ne!(median(&[20.0, 30.0, 40.0]), median(&[1.0, 20.0, 30.0, 40.0]), "the late row must be observable");
 
 	insert(&db, &[(5, 1, 1.0, "09:00:00"), (6, 2, 1.0, "14:00:00")]);
-	assert!(db.await_all_flows(TIMEOUT), "the flows must process the late row");
+	db.await_all_flows_advancing(TIMEOUT);
 	await_group(&db, "app::r", 2, &["p50"], vec![vec![bucketed(1.0)]], "the row batched with the late one");
 	await_group(&db, "app::r", 1, &["p50"], vec![vec![median(&[20.0, 30.0, 40.0])]], "a refused late row");
 }
@@ -420,7 +427,7 @@ fn retracting_a_row_that_already_left_the_frame_leaves_the_rolling_percentile_in
 
 	db.command("DELETE app::t FILTER { id == 1 }");
 	insert(&db, &[(5, 2, 3.0, "13:00:00")]);
-	assert!(db.await_all_flows(TIMEOUT), "the flows must process the delete");
+	db.await_all_flows_advancing(TIMEOUT);
 	await_group(&db, "app::r", 2, &["p50"], vec![vec![bucketed(3.0)]], "the commit after the delete");
 	await_group(&db, "app::r", 1, &["p50"], vec![vec![median(&[6.0, 8.0, 9.0])]], "a retraction of an evicted row");
 }
@@ -480,7 +487,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 	);
 
 	db.command("DELETE app::t FILTER { id == 3 }");
-	assert!(db.await_all_flows(TIMEOUT), "the flows must process the delete past immutable");
+	db.await_all_flows_advancing(TIMEOUT);
 	await_group(
 		&db,
 		"app::r",
@@ -508,13 +515,13 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 		.expect("subscribe to the rolling view");
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10.0, ts: "2026-01-01T12:00:00Z" }]"#);
-	db.await_row_count("FROM app::r | filter { g == 1 and total == 10.0 }", 1, TIMEOUT);
-	db.await_all_flows(TIMEOUT);
+	db.await_row_count_advancing("FROM app::r | filter { g == 1 and total == 10.0 }", 1, TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.caught_up().expect("the first row must be staged");
 	sub.drain(usize::MAX);
 
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 99.0, ts: "2026-01-01T10:00:00Z" }]"#);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.caught_up().expect("the late row must be staged");
 
 	let frames = sub.drain(usize::MAX);
@@ -551,9 +558,9 @@ fn a_rolling_group_whose_newest_row_was_removed_frees_its_meta_once_the_rest_age
 	);
 
 	db.command("DELETE app::t FILTER { id == 2 }");
-	assert!(db.await_all_flows(TIMEOUT), "the delete must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 	db.admin("call storage::advance(app::t, cast('2026-01-01T23:00:00Z', datetime))");
-	assert!(db.await_all_flows(TIMEOUT), "the advance must drain");
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(
 		db.await_value(0, TIMEOUT, || keyspace_keys(&db, "ROLLING_META")),

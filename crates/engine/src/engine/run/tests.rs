@@ -7,7 +7,7 @@ use reifydb_catalog::interceptor::CatalogCacheInterceptor;
 use reifydb_codec::frame::Frame;
 use reifydb_core::{common::CommitVersion, event::EventBus, execution::ExecutionResult};
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
+use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,

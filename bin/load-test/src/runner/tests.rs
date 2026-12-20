@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use rand::{SeedableRng, rngs::StdRng};
-use reifydb_testing_scenario::registry::by_name;
+use reifydb_testing::scenario::registry::by_name;
 
 use crate::{
 	client::Operation,

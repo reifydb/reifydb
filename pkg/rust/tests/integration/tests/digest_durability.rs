@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Frame, Value,
-	testing::db::{TempDbPath, TestDb},
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Frame, Value};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
 const AGGREGATE: &str = "from test::src | aggregate { d: stats::digest(v, 0.01) } by { k }";
 
@@ -38,24 +35,28 @@ fn columns(frames: &[Frame]) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
 #[test]
 fn a_stored_digest_gives_the_same_percentile_after_a_reopen() {
 	// A digest that did not reach the persistent tier byte for byte would move p99 after a restart.
-	let path = TempDbPath::new("digest_reopen");
+	temp_dir(|dir| {
+		let path = dir.join("digest_reopen.reifydb");
 
-	let before = {
-		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-		populate(&db);
-		let before = columns(&db.query(PERCENTILES));
-		assert_eq!(before.0.len(), 3, "precondition: one stored digest per key");
-		assert!(
-			before.2.iter().all(|p| matches!(p, Value::Float64(_))),
-			"precondition: every stored digest yields a percentile, got {:?}",
-			before.2
-		);
+		let before = {
+			let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+			populate(&db);
+			let before = columns(&db.query(PERCENTILES));
+			assert_eq!(before.0.len(), 3, "precondition: one stored digest per key");
+			assert!(
+				before.2.iter().all(|p| matches!(p, Value::Float64(_))),
+				"precondition: every stored digest yields a percentile, got {:?}",
+				before.2
+			);
+			db.stop();
+			before
+		};
+
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+		let after = columns(&db.query(PERCENTILES));
+		assert_eq!(after, before);
 		db.stop();
-		before
-	};
-
-	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-	let after = columns(&db.query(PERCENTILES));
-	assert_eq!(after, before);
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

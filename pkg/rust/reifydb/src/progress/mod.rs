@@ -319,6 +319,3 @@ pub struct ReaderSnapshot {
 	pub subscription: CommitVersion,
 	pub flow_caught_up: CommitVersion,
 }
-
-#[cfg(all(test, feature = "testing", reifydb_dst))]
-mod tests;

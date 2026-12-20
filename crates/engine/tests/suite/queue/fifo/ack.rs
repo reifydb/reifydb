@@ -25,8 +25,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_transaction::{
 	change::{QueueAckTransition, QueueRowAck},
 	queue::scheduling::apply_ack_transitions,

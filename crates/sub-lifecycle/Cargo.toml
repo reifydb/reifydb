@@ -34,11 +34,9 @@ column = ["reifydb-engine/column"]
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }
-reifydb-test-harness = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
-reifydb-testing = { workspace = true }
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

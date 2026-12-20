@@ -12,7 +12,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext, provider::EmptyOperatorProvider};
 use reifydb_runtime::context::spawner::Spawner;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 use super::*;
 

@@ -28,76 +28,16 @@ pub mod actor;
 
 pub mod version_epoch;
 
+mod config;
+
+pub use config::RuntimeConfig;
+
 #[cfg(reifydb_dst)]
 pub mod testing;
 
 #[cfg(not(reifydb_dst))]
 use std::future::Future;
-use std::thread;
-
-use crate::{
-	actor::system::ActorSystem,
-	context::clock::{Clock, MockClock},
-	pool::{PoolConfig, Pools},
-	shutdown::{Shutdown, ShutdownErrors},
-};
-
-#[derive(Clone)]
-pub struct RuntimeConfig {
-	pub clock: Clock,
-	pub rng: context::rng::Rng,
-	pub fatal: fatal::FatalConfig,
-	pub schedule: Option<u64>,
-	#[cfg(not(target_arch = "wasm32"))]
-	pub tls: tls::TlsConfig,
-}
-
-impl Default for RuntimeConfig {
-	fn default() -> Self {
-		Self {
-			#[cfg(not(reifydb_dst))]
-			clock: Clock::Real,
-			#[cfg(reifydb_dst)]
-			clock: Clock::Mock(MockClock::from_millis(0)),
-			rng: context::rng::Rng::default(),
-			fatal: fatal::FatalConfig::default(),
-			schedule: None,
-			#[cfg(not(target_arch = "wasm32"))]
-			tls: tls::TlsConfig::default(),
-		}
-	}
-}
-
-impl RuntimeConfig {
-	pub fn seeded(mut self, seed: u64) -> Self {
-		self.clock = Clock::Mock(MockClock::from_millis(seed));
-		self.rng = context::rng::Rng::seeded(seed);
-		self
-	}
-
-	pub fn fatal(mut self, config: fatal::FatalConfig) -> Self {
-		self.fatal = config;
-		self
-	}
-
-	pub fn clock(mut self, clock: Clock) -> Self {
-		self.clock = clock;
-		self
-	}
-
-	pub fn schedule(mut self, seed: u64) -> Self {
-		self.schedule = Some(seed);
-		self
-	}
-
-	#[cfg(not(target_arch = "wasm32"))]
-	pub fn tls(mut self, config: tls::TlsConfig) -> Self {
-		self.tls = config;
-		self
-	}
-}
-
-use std::{fmt, sync::Arc};
+use std::{fmt, sync::Arc, thread};
 #[cfg(target_arch = "wasm32")]
 use std::{
 	pin::Pin,
@@ -110,6 +50,13 @@ use futures_util::future::LocalBoxFuture;
 use tokio::runtime as tokio_runtime;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use tokio::task::JoinHandle;
+
+use crate::{
+	actor::system::ActorSystem,
+	context::clock::Clock,
+	pool::{PoolConfig, Pools},
+	shutdown::{Shutdown, ShutdownErrors},
+};
 
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone, Copy, Debug)]
@@ -161,7 +108,7 @@ pub struct Runtime {
 }
 
 impl Runtime {
-	pub fn from_config(config: RuntimeConfig, pools: PoolConfig) -> Self {
+	pub fn from_config<K>(config: RuntimeConfig<K>, pools: PoolConfig) -> Self {
 		let pools = Pools::new(pools);
 		let system = ActorSystem::new(pools.clone(), config.clock.clone());
 		#[cfg(reifydb_dst)]
@@ -400,6 +347,3 @@ impl fmt::Debug for RuntimeHandle {
 		f.debug_struct("RuntimeHandle").finish_non_exhaustive()
 	}
 }
-
-#[cfg(all(test, not(reifydb_single_threaded), not(reifydb_loom)))]
-mod tests;

@@ -21,7 +21,7 @@ use reifydb_benches::{BenchReport, env_list_usize, env_opt, env_u64, latency_his
 use reifydb_client::WireFormat;
 use reifydb_codec::frame::Frame;
 use reifydb_runtime::context::clock::{Clock, Instant};
-use reifydb_testing_scenario::query::OperationKind;
+use reifydb_testing::scenario::query::OperationKind;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration};
 use rustls::crypto::ring::default_provider;
 

@@ -18,10 +18,10 @@ use reifydb::{
 		},
 	},
 	runtime::context::{RuntimeContext, transaction::TransactionContext},
-	testing::db::{TempDbPath, TestDb},
 	transaction::transaction::Transaction,
 };
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::value::{identity::IdentityId, partition::Partition};
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -87,37 +87,43 @@ fn scheduling_state_is_rebuilt_after_a_sqlite_reopen() {
 	// Bootloader never calls it. This is the only test that fails if the boot wiring is dropped,
 	// and without that wiring every item whose handoff a crash swallowed stays unclaimable
 	// forever.
-	let path = TempDbPath::new("queue_hydrate_reopen");
+	temp_dir(|dir| {
+		let path = dir.join("queue_hydrate_reopen.reifydb");
 
-	{
-		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
-		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
+		{
+			let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+			db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
+			db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
 
+			let queue = queue_id(&db, "jobs");
+			assert_eq!(
+				keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode())
+					.len(),
+				2
+			);
+
+			wipe_scheduling(&db, queue);
+			assert!(keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode())
+				.is_empty());
+
+			db.stop();
+		}
+
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path);
 		let queue = queue_id(&db, "jobs");
+
 		assert_eq!(
 			keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
-			2
+			2,
+			"boot must re-admit both items"
 		);
-
-		wipe_scheduling(&db, queue);
-		assert!(keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).is_empty());
+		assert_eq!(keys(&db, QueueDueKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(), 2);
+		assert_eq!(depth(&db, queue, Queue::UNPARTITIONED), 2);
 
 		db.stop();
-	}
-
-	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-	let queue = queue_id(&db, "jobs");
-
-	assert_eq!(
-		keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
-		2,
-		"boot must re-admit both items"
-	);
-	assert_eq!(keys(&db, QueueDueKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(), 2);
-	assert_eq!(depth(&db, queue, Queue::UNPARTITIONED), 2);
-
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
 
 #[test]
@@ -125,29 +131,33 @@ fn a_reopen_over_intact_state_changes_nothing() {
 	// Hydration runs on every boot, so the healthy path has to be a no-op. A second admission
 	// would add a duplicate due entry and inflate depth on each restart, and the queue would
 	// deliver the same item twice.
-	let path = TempDbPath::new("queue_hydrate_reopen_intact");
+	temp_dir(|dir| {
+		let path = dir.join("queue_hydrate_reopen_intact.reifydb");
 
-	{
-		let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
-		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
+		{
+			let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+			db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
+			db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
+			db.stop();
+		}
+
+		let mut db = TestDb::builder().running_clock().sqlite_at(&path);
+		let queue = queue_id(&db, "jobs");
+
+		assert_eq!(
+			keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
+			2,
+			"one state record per item"
+		);
+		assert_eq!(
+			keys(&db, QueueDueKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
+			2,
+			"one due entry per item"
+		);
+		assert_eq!(depth(&db, queue, Queue::UNPARTITIONED), 2, "depth must not be inflated by the boot pass");
+
 		db.stop();
-	}
-
-	let mut db = TestDb::builder().running_clock().sqlite_at(&path, |builder| builder);
-	let queue = queue_id(&db, "jobs");
-
-	assert_eq!(
-		keys(&db, QueueItemStateKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
-		2,
-		"one state record per item"
-	);
-	assert_eq!(
-		keys(&db, QueueDueKey::partition_scan(queue, &Queue::UNPARTITIONED).encode()).len(),
-		2,
-		"one due entry per item"
-	);
-	assert_eq!(depth(&db, queue, Queue::UNPARTITIONED), 2, "depth must not be inflated by the boot pass");
-
-	db.stop();
+		Ok(())
+	})
+	.unwrap();
 }

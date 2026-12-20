@@ -6,15 +6,14 @@ use std::{path::Path, sync::Arc};
 use reifydb_runtime::io::fs::{Create, Open, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks, chunk_ranges},
-	compress::Compressor,
-	native::ColumnWriter,
+	compress::{CompressionProfile, Compressor},
+	native::{ColumnWriter, column_values},
 	persist::{BlockHandle, serialize_block},
 	session::new_session,
 };
-use reifydb_store_column::{compress::CompressionProfile, native::column_values};
-use reifydb_value::value::datetime::DateTime;
 use reifydb_value::value::{
 	Value,
+	datetime::DateTime,
 	value_type::{ValueType, field::FieldType},
 };
 use vortex_array::{ArrayRef, VortexSessionExecute};
@@ -151,7 +150,8 @@ fn the_default_profile_compresses_exactly_like_plain_btrblocks() {
 
 #[test]
 fn the_default_profile_never_writes_pco() {
-	// Otherwise the default profile silently takes on pco's encode cost that only the opt-in compact profile accepts.
+	// Otherwise the default profile silently takes on pco's encode cost that only the opt-in compact profile
+	// accepts.
 	let session = new_session();
 	let written = data(&Compressor::new(session.clone()), &columns(20_000));
 	let restored = load(&serialize_block(&written, &session).unwrap(), &session);

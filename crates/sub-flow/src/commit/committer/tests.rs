@@ -49,7 +49,7 @@ use reifydb_store_operator::{
 	persistent::{PersistentTier, testing::PersistentHooks},
 	types::OperatorWrite,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	queue::scheduling::counters::queue_partition_counters, transaction::Transaction, wal::CommitWal,
 };

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	ConfigKey, Value, WithSubsystem,
+	ConfigKey, Value,
 	core::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		metrics::heap::HeapSize,
@@ -18,12 +18,12 @@ use reifydb::{
 		},
 		row,
 	},
-	testing::db::TestDb,
 	window::{
 		accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings,
 		span::WindowSpan,
 	},
 };
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, duration::Duration, value_type::ValueType},
@@ -163,11 +163,12 @@ impl OperatorMetadata for GuestCarry {
 
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_flow(|f| f.register_carry_operator::<GuestCarry>())
-			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
-			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_flow(|f| f.register_carry_operator::<GuestCarry>())
+		.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
+		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
+		.memory()
 }
 
 #[test]
@@ -183,7 +184,7 @@ fn a_carry_guest_registers_and_carries_across_windows() {
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" }]"#);
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 7, ts: "2026-01-01T00:00:01.500Z" }]"#);
-	db.await_row_count("FROM app::w", 2, TIMEOUT);
+	db.await_row_count_advancing("FROM app::w", 2, TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::w FILTER { total == 5 and carried_in == 0 }"),

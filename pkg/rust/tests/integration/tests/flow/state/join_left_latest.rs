@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{
-	Value, WithSubsystem, core::key::operator::state::KeyspaceId, testing::db::TestDb,
-	value::value::duration::Duration,
-};
-use reifydb_test_harness::assert::column_values;
+use reifydb::{Value, core::key::operator::state::KeyspaceId, value::value::duration::Duration};
+use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 
 use crate::flow::state::{State, await_state_keys, state_keys, surface, surface_of};
 
@@ -18,7 +15,7 @@ const LEFT: State = State::Everywhere(KeyspaceId::JOIN_LEFT);
 const RIGHT: State = State::Everywhere(KeyspaceId::JOIN_RIGHT);
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f))
+	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
 fn latest_left_join(db: &TestDb) {
@@ -64,13 +61,13 @@ fn insert_right_b_later(db: &TestDb) {
 fn advance_between_the_right_seals(db: &TestDb) {
 	db.admin("call storage::advance(app::lhs, cast('2026-01-01T00:00:03Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:00:03Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn advance_past_the_seal(db: &TestDb) {
 	db.admin("call storage::advance(app::lhs, cast('2026-01-01T00:01:00Z', datetime))");
 	db.admin("call storage::advance(app::rhs, cast('2026-01-01T00:01:00Z', datetime))");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn join_operator(db: &TestDb) -> u64 {
@@ -99,7 +96,7 @@ fn the_losing_right_row_is_dropped_on_arrival_and_the_winner_still_seals() {
 	insert_left(&db);
 	insert_right_a(&db);
 	insert_right_b_later(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 8 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 8 }", 1, TIMEOUT);
 
 	assert_eq!(
 		await_state_keys(&db, RIGHT, 1, TIMEOUT),
@@ -140,10 +137,10 @@ fn a_later_right_row_rewrites_the_published_row_instead_of_adding_one() {
 	latest_left_join(&db);
 	insert_left(&db);
 	insert_right_a(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 
 	insert_right_b(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 8 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 8 }", 1, TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j FILTER { rv == 7 }"), 0, "the superseded value must not survive the slot");
 	assert_eq!(db.row_count("FROM app::j"), 1, "and the replacement must not fan the left row out");
@@ -156,7 +153,7 @@ fn an_unmatched_left_row_publishes_none_and_is_upgraded_in_place() {
 	let db = setup();
 	latest_left_join(&db);
 	insert_left(&db);
-	db.await_row_count("FROM app::j", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 1, TIMEOUT);
 	assert!(
 		matches!(view_rv(&db).as_slice(), [Value::None { .. }]),
 		"precondition: an unmatched left row publishes none on the right, found {:?}",
@@ -164,7 +161,7 @@ fn an_unmatched_left_row_publishes_none_and_is_upgraded_in_place() {
 	);
 
 	insert_right_a(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 
 	assert_eq!(
 		db.row_count("FROM app::j"),
@@ -180,11 +177,11 @@ fn emptying_the_slot_returns_the_left_row_to_none() {
 	latest_left_join(&db);
 	insert_left(&db);
 	insert_right_a(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	await_state_keys(&db, RIGHT, 1, TIMEOUT);
 
 	db.command("DELETE app::rhs FILTER { id == 2 }");
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	assert_eq!(db.row_count("FROM app::j"), 1, "a left join must keep its row when the slot empties");
 	assert!(
@@ -207,9 +204,9 @@ fn the_right_rows_arriving_first_reach_the_same_single_row() {
 	latest_left_join(&db);
 	insert_right_a(&db);
 	insert_right_b(&db);
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	insert_left(&db);
-	db.await_row_count("FROM app::j", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j", 1, TIMEOUT);
 
 	assert!(
 		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
@@ -226,7 +223,7 @@ fn a_sealed_left_row_frees_its_own_state_and_spares_the_unsealed_slot() {
 	latest_left_join(&db);
 	insert_left(&db);
 	insert_right_a(&db);
-	db.await_row_count("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
+	db.await_row_count_advancing("FROM app::j FILTER { rv == 7 }", 1, TIMEOUT);
 	let operator = join_operator(&db);
 	assert_eq!(await_state_keys(&db, LEFT, 1, TIMEOUT), 1, "precondition: the left row must be held");
 

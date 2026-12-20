@@ -88,10 +88,14 @@ struct Bridge {
 	mock_clock: Option<MockClock>,
 }
 
+enum Wasi {}
+
+type WasiRuntimeConfig = RuntimeConfig<Wasi>;
+
 impl Bridge {
 	fn new(configs: &[(ConfigKey, Value)], mock_clock: bool) -> Result<Self, Box<dyn Error>> {
 		let mock_clock = mock_clock.then(|| MockClock::from_millis(0));
-		let mut runtime_config = RuntimeConfig::default().seeded(0);
+		let mut runtime_config = WasiRuntimeConfig::default().seeded(0);
 		if let Some(mock) = &mock_clock {
 			runtime_config.clock = Clock::Mock(mock.clone());
 		}

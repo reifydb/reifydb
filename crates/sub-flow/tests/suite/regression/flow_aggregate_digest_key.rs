@@ -10,8 +10,11 @@ use reifydb_core::{
 };
 use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql_compiler::expression::parse_expression;
-use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing::{
+	engine::TestEngine,
+	flow::rows::{layout_of, rows_of},
+	sdk::operator::transaction::FlowTxn,
+};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

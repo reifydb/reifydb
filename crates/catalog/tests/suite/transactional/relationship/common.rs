@@ -5,7 +5,7 @@ use reifydb_core::interface::catalog::id::{
 	column::ColumnId,
 	object::{NamespaceId, TableId},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 

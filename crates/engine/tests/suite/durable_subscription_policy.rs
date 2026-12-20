@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 fn stored(t: &TestEngine, predicate: &str) -> usize {
 	// Counts through the system view so the assertion reads what the catalog row really holds.

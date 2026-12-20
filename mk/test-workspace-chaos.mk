@@ -36,7 +36,7 @@ ITERATIONS = $(strip $(N))
 
 # The built-in list applies only when SUITE is unset, so SUITE=x narrows to x
 # rather than appending x to every crate.
-CHAOS_PACKAGES := reifydb-testing-chaos reifydb-testing-sdk reifydb-transaction reifydb-store-multi reifydb-store-operator reifydb-sub-flow
+CHAOS_PACKAGES := reifydb-testing reifydb-transaction reifydb-store-multi reifydb-store-operator reifydb-sub-flow
 CHAOS_SELECTED = $(if $(SUITE),reifydb-$(SUITE),$(CHAOS_PACKAGES))
 
 SELECT = (binary(chaos) or test(chaos))$(if $(FILTER), and test($(FILTER)),)

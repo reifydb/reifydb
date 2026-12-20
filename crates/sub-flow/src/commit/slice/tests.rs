@@ -17,8 +17,10 @@ use reifydb_core::{
 		change::Diff,
 	},
 };
-use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_testing_sdk::builders::{TestChangeBuilder, TestRowBuilder};
+use reifydb_testing::{
+	flow::rows::{layout_of, rows_of},
+	sdk::builders::{TestChangeBuilder, TestRowBuilder},
+};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 use smallvec::smallvec;
 
@@ -254,7 +256,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Instant, spawner::Spawner, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,

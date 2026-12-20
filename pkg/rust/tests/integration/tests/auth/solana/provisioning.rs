@@ -7,24 +7,20 @@ use std::{
 	thread,
 };
 
-use reifydb::{auth::service::AuthResponse, testing::db::TestDb, value::value::Value};
-use reifydb_test_harness::{
-	auth::{AuthResponseAssert, auth_service},
-	fixture::identity::identity,
-	lookup::{find_identity_by_attribute, find_identity_by_name},
-};
+use reifydb::{auth::service::AuthResponse, value::value::Value};
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, fixture::identity::identity, prelude::*};
 
 use crate::auth::solana::{begin_challenge, complete_challenge, keypair, provision_credentials, sign};
 
 #[test]
 fn test_failed_verification_creates_no_identity() {
 	// No identity may exist until a signature verifies, otherwise anyone can squat any wallet.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (_, pubkey) = keypair(41);
 	let (attacker_key, _) = keypair(42);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let (challenge_id, message) = begin_challenge(&service, provision_credentials(&pubkey));
 
 	let response = complete_challenge(&service, &attacker_key, challenge_id, &message);
@@ -35,11 +31,11 @@ fn test_failed_verification_creates_no_identity() {
 		response
 	);
 	assert!(
-		find_identity_by_name(&db, &pubkey).is_none(),
+		db.find_identity_by_name(&pubkey).is_none(),
 		"a wallet whose signature never verified must leave no identity behind"
 	);
 	assert!(
-		find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey)).is_none(),
+		db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey)).is_none(),
 		"a wallet whose signature never verified must leave no lookup attribute behind"
 	);
 }
@@ -47,19 +43,19 @@ fn test_failed_verification_creates_no_identity() {
 #[test]
 fn test_abandoned_challenge_creates_no_identity() {
 	// Issuing a challenge is unauthenticated, so it must cost the database nothing at all.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (_, pubkey) = keypair(43);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let (_challenge_id, _message) = begin_challenge(&service, provision_credentials(&pubkey));
 
 	assert!(
-		find_identity_by_name(&db, &pubkey).is_none(),
+		db.find_identity_by_name(&pubkey).is_none(),
 		"issuing a challenge must write no identity, the signature has not been seen yet"
 	);
 	assert!(
-		find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey)).is_none(),
+		db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey)).is_none(),
 		"issuing a challenge must write no lookup attribute, the signature has not been seen yet"
 	);
 }
@@ -67,17 +63,17 @@ fn test_abandoned_challenge_creates_no_identity() {
 #[test]
 fn test_successful_provision_creates_identity_once() {
 	// A repeat login must reuse the provisioned identity, never split a wallet across two.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (signing_key, pubkey) = keypair(44);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let (challenge_id, message) = begin_challenge(&service, provision_credentials(&pubkey));
 	let (identity, _token) =
 		complete_challenge(&service, &signing_key, challenge_id, &message).expect_authenticated();
 
 	assert_eq!(
-		find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey.clone())).map(|i| i.id),
+		db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey.clone())).map(|i| i.id),
 		Some(identity),
 		"a verified signature must provision the identity together with its lookup attribute"
 	);
@@ -94,11 +90,11 @@ fn test_successful_provision_creates_identity_once() {
 
 #[test]
 fn test_auto_provision_writes_public_key_attribute() {
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (signing_key, pubkey) = keypair(9);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let (challenge_id, message) = begin_challenge(
 		&service,
 		HashMap::from([("identifier".to_string(), pubkey.clone()), ("public_key".to_string(), pubkey.clone())]),
@@ -108,19 +104,19 @@ fn test_auto_provision_writes_public_key_attribute() {
 		complete_challenge(&service, &signing_key, challenge_id, &message).expect_authenticated();
 
 	// Auto-provisioning must record the lookup attribute or a renamed identity is unreachable.
-	let found = find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey));
+	let found = db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey));
 	assert_eq!(found.map(|ident| ident.id), Some(identity));
 }
 
 #[test]
 fn test_provision_rejects_identifier_that_is_not_the_public_key() {
 	// A free-form identifier lets an unauthenticated caller squat any name against any wallet.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (_, pubkey) = keypair(51);
 	let chosen_name = "vitalik";
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let response = service
 		.authenticate(
 			"solana",
@@ -137,15 +133,15 @@ fn test_provision_rejects_identifier_that_is_not_the_public_key() {
 		response
 	);
 	assert!(
-		find_identity_by_name(&db, chosen_name).is_none(),
+		db.find_identity_by_name(chosen_name).is_none(),
 		"a refused provision must not create the identity it was asked to squat"
 	);
 	assert!(
-		find_identity_by_name(&db, &pubkey).is_none(),
+		db.find_identity_by_name(&pubkey).is_none(),
 		"a refused provision must not create the wallet-named identity either"
 	);
 	assert!(
-		find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey)).is_none(),
+		db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey)).is_none(),
 		"a refused provision must leave no lookup attribute bound to the wallet"
 	);
 }
@@ -153,12 +149,12 @@ fn test_provision_rejects_identifier_that_is_not_the_public_key() {
 #[test]
 fn test_provision_cannot_bind_a_registered_wallet_to_a_second_name() {
 	// A duplicate wallet attribute makes resolution pick whichever row the scan reaches first.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
 	let (_, pubkey) = keypair(52);
 	let owner = identity(&pubkey).solana_key(&pubkey).create(&db);
 
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let response = service
 		.authenticate(
 			"solana",
@@ -175,11 +171,11 @@ fn test_provision_cannot_bind_a_registered_wallet_to_a_second_name() {
 		response
 	);
 	assert!(
-		find_identity_by_name(&db, "squatter").is_none(),
+		db.find_identity_by_name("squatter").is_none(),
 		"the wallet already resolves to its owner, so no second identity may be created for it"
 	);
 	assert_eq!(
-		find_identity_by_attribute(&db, "solana_public_key", &Value::Utf8(pubkey)).map(|ident| ident.id),
+		db.find_identity_by_attribute("solana_public_key", &Value::Utf8(pubkey)).map(|ident| ident.id),
 		Some(owner.id),
 		"the wallet attribute must still resolve to the identity that proved ownership of it"
 	);
@@ -188,9 +184,9 @@ fn test_provision_cannot_bind_a_registered_wallet_to_a_second_name() {
 #[test]
 fn test_concurrent_sign_ins_all_authenticate() {
 	// Concurrent sign-ins must never fail on a transaction conflict.
-	let db = TestDb::builder().running_clock().memory(|builder| builder);
+	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE AUTHENTICATION METHOD solana WITH { ttl: forever }");
-	let service = auth_service(&db).build();
+	let service = db.auth_service_factory().build();
 	let threads = 16;
 	let barrier = Arc::new(Barrier::new(threads));
 

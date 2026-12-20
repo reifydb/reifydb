@@ -18,7 +18,7 @@ use reifydb_flow_async::{
 	transaction::{FlowTransaction, substrate::FlowSubstrate},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	util::cowvec::CowVec,
 	value::{duration::Duration, partition::Partition},

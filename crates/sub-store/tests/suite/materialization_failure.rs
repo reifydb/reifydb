@@ -10,11 +10,14 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::testing::db::TestDb;
 use reifydb_runtime::io::fs::memory::MemoryFs;
 use reifydb_store_column::testing::NoFaults;
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_test_harness::fixture::column::{FailWrites, memory_store};
+use reifydb_testing::{
+	db::TestDb,
+	fixture::column::{FailWrites, memory_store},
+	prelude::*,
+};
 use reifydb_value::value::duration::Duration;
 
 const CHILD: &str = "REIFYDB_SUB_STORE_FAILURE_CHILD";
@@ -44,10 +47,7 @@ fn db_whose_column_store_cannot_persist(series_tick: Duration) -> TestDb {
 	};
 	let store =
 		memory_store(MemoryFs::new(), Arc::new(FailWrites), Arc::new(NoFaults)).expect("build column store");
-	TestDb::builder()
-		.running_clock()
-		.fatal_armed()
-		.memory(|builder| builder.with_storage_config(config).with_column_store(store))
+	TestDb::builder().running_clock().fatal_armed().with_storage_config(config).with_column_store(store).memory()
 }
 
 fn stay_alive_then_stop(mut db: TestDb) {

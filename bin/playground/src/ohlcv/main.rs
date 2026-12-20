@@ -112,10 +112,7 @@ pub fn profile_name(profile: CompressionProfile) -> &'static str {
 }
 
 fn profiles() -> Vec<CompressionProfile> {
-	vec![
-		CompressionProfile::Default,
-		CompressionProfile::Compact,
-	]
+	vec![CompressionProfile::Default, CompressionProfile::Compact]
 }
 
 fn equity_runs() -> Vec<Run> {

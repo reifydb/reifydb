@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::execution::ExecutionResult;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params, value::identity::IdentityId};
 
 const RESERVED: &str = "QUERY_016";

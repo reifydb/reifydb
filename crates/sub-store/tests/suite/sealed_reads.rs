@@ -3,10 +3,14 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::{Frame, WithSubsystem, testing::db::TestDb};
+use reifydb::Frame;
 use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
-use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
+use reifydb_testing::{
+	block_encoding::{DELTA, DeltaEncoding},
+	db::TestDb,
+	prelude::*,
+};
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{
 	params::Params,
@@ -63,11 +67,11 @@ fn db(materialize: bool, merge_buckets: u64) -> TestDb {
 		materialize,
 		..StorageConfig::default()
 	};
-	let db = TestDb::builder().memory(|builder| {
-		builder.with_storage_config(config)
-			.with_block_encodings(|encodings| encodings.register(DELTA, DeltaEncoding::new))
-			.with_flow(|flow| flow)
-	});
+	let db = TestDb::builder()
+		.with_storage_config(config)
+		.with_block_encodings(|encodings| encodings.register(DELTA, DeltaEncoding::new))
+		.with_flow(|flow| flow)
+		.memory();
 	db.admin("CREATE NAMESPACE test");
 	db
 }
@@ -310,7 +314,7 @@ fn a_deferred_view_over_sealed_rows_holds_them() {
 
 		for db in [&twins.sealed, &twins.live] {
 			db.admin(view);
-			assert!(db.await_all_flows(Duration::from_seconds(30).unwrap()), "the view never caught up");
+			db.await_all_flows_advancing(Duration::from_seconds(30).unwrap());
 		}
 		let read = twins.same("from test::v");
 

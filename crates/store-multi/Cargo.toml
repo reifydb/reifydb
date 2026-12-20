@@ -41,7 +41,6 @@ reifydb-workspace-hack = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 test_each_file = { workspace = true }
 reifydb-testing = { workspace = true }
-reifydb-testing-chaos = { workspace = true }
 reifydb-testing-macro = { workspace = true }
 rand = { workspace = true }
 

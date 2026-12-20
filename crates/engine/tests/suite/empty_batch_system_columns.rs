@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 
 fn empty_table() -> TestEngine {
 	// No INSERT: the scan still yields one batch, with zero rows and therefore zero-length system arrays.

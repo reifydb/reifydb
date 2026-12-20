@@ -3,9 +3,9 @@
 
 use std::thread::sleep;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
@@ -13,7 +13,7 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 const TWICE: &str = "UDF twice ($x: int32): int32 { RETURN $x * 2 }";
 
 fn setup() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int32, a: int32 }");
 	db.admin("CREATE TABLE app::u { g: int32, c: int32 }");
@@ -89,7 +89,7 @@ fn a_deferred_view_calling_a_builtin_function_is_accepted_and_fills_in() {
 		"{TWICE}; CREATE DEFERRED VIEW app::v {{ g: int32, x: int32 }} AS {{ FROM app::t | map {{ g, x: math::abs(a) }} }}"
 	));
 	db.command("INSERT app::t [{ g: 1, a: -4 }]");
-	assert_eq!(db.await_row_count("FROM app::v", 1, SETTLE), 1, "the builtin call must fill the view");
+	assert_eq!(db.await_row_count_advancing("FROM app::v", 1, SETTLE), 1, "the builtin call must fill the view");
 }
 
 fn unknown_function_fails_loud(view: &str) {

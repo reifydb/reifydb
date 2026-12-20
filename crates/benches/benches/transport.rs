@@ -6,7 +6,7 @@ use std::fmt::{self, Display, Formatter};
 use reifydb::engine::{engine::StandardEngine, session::Session};
 use reifydb_client::{GrpcClient, HttpClient, QueueClaimRequest, WireFormat, WsClient};
 use reifydb_codec::frame::Frame;
-use reifydb_testing_scenario::query::OperationKind;
+use reifydb_testing::scenario::query::OperationKind;
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration as ValueDuration, identity::IdentityId, queue::claim_count::ClaimCount},

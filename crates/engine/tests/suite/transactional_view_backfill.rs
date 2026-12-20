@@ -16,8 +16,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_engine::lift::lift_entry_changes;
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	params::Params,
@@ -740,7 +739,7 @@ mod scan_hooks {
 	use reifydb_core::interface::catalog::object::ObjectId;
 	use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
 	use reifydb_runtime::sync::mutex::Mutex;
-	use reifydb_test_harness::engine::TestEngine;
+	use reifydb_testing::engine::TestEngine;
 	use reifydb_transaction::transaction::Transaction;
 	use reifydb_value::{
 		error::{Diagnostic, ValueError},

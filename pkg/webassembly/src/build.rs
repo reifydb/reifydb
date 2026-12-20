@@ -72,8 +72,12 @@ use wasm_bindgen::prelude::*;
 
 use crate::{WasmDB, console_log, error::JsError, session::WasmSession};
 
+pub enum Wasm {}
+
+pub type WasmRuntimeConfig = RuntimeConfig<Wasm>;
+
 impl WasmDB {
-	pub(crate) fn build(config: RuntimeConfig) -> Result<WasmDB, JsValue> {
+	pub(crate) fn build(config: WasmRuntimeConfig) -> Result<WasmDB, JsValue> {
 		#[cfg(feature = "console_error_panic_hook")]
 		set_panic_hook();
 

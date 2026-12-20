@@ -24,7 +24,7 @@ use reifydb_flow_async::{
 use reifydb_macro::operator_state;
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{mount::context::InProcessContext, windowed::guest_as_host::GuestAsHost};
-use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
 
 const OPERATOR: OperatorId = OperatorId(1);
 

@@ -19,8 +19,7 @@ use reifydb_core::{
 };
 use reifydb_engine::queue::hydrate::hydrate_queues;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
 use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 

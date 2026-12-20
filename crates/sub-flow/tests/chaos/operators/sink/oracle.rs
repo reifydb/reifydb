@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use reifydb_testing_chaos::operator::model::Model;
+use reifydb_testing::chaos::operator::model::Model;
 use reifydb_value::value::{Value, row_number::RowNumber};
 
 use crate::operators::aggregate::workload::AggregateRow;

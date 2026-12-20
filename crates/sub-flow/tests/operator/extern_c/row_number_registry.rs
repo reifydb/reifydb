@@ -6,7 +6,7 @@
 // a fresh Insert under a new row number.
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_test_harness::operator::change::{row_ints, trigger, trigger_layout};
+use reifydb_testing::sdk::operator::change::{row_ints, trigger, trigger_layout};
 
 use super::Harness;
 use crate::common::RowNumberProbe;

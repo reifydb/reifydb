@@ -5,7 +5,7 @@ use reifydb_core::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
 	retry::is_conflict,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{params, value::Value};
 

@@ -4,7 +4,7 @@
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::metrics::sample::MetricKind;
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,

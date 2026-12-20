@@ -58,16 +58,18 @@ use reifydb_flow_async::{
 	transaction::deferred::DeferredTransaction,
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_testing_chaos::{
-	corpus::Corpus,
-	fuzz::{run_reported, split},
-	operator::{
-		drive as driver,
-		scenario::{BatchSize, Scenario},
-		subject::Subject,
+use reifydb_testing::{
+	chaos::{
+		corpus::Corpus,
+		fuzz::{run_reported, split},
+		operator::{
+			drive as driver,
+			scenario::{BatchSize, Scenario},
+			subject::Subject,
+		},
 	},
+	sdk::builders::row_layout,
 };
-use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

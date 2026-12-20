@@ -10,7 +10,7 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::Value;
 
 use super::{

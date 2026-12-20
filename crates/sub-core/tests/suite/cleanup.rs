@@ -15,7 +15,7 @@ use reifydb_sub_core::{
 	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,

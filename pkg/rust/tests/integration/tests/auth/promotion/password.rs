@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::IdentityId;
-use reifydb_test_harness::auth::AuthResponseAssert;
+use reifydb_testing::auth::AuthResponseAssert;
 use reifydb_value::value::identity::IdentityKind;
 
 use super::{guest_login, name_and_kind, password_login, promotion_db, session_of};

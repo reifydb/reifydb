@@ -16,7 +16,7 @@ use reifydb_sdk::flow::operator::{
 	extern_c::binding::{arena::Arena, marshal::InputShapes},
 	view::{ColumnsView, in_process::InProcessColumnsView},
 };
-use reifydb_testing_sdk::{
+use reifydb_testing::sdk::{
 	builders::{TestOperatorRowBuilder, row_batch},
 	laid::LaidRows,
 };

@@ -39,4 +39,4 @@ tracing = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
-reifydb-testing-flow = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }

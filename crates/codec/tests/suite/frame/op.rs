@@ -5,7 +5,7 @@ use reifydb_codec::{
 	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	json::{from::frames_from_json, to::convert_frames},
 };
-use reifydb_testing_flow::rows::row_values;
+use reifydb_testing::flow::rows::row_values;
 use reifydb_value::value::{
 	Value, diff_type::DiffType, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };

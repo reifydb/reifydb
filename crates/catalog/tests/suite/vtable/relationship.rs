@@ -10,8 +10,7 @@ use reifydb_core::interface::catalog::{
 	},
 	relationship::{RelationshipCardinality, RelationshipJunction},
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::normalized_columns;
+use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,

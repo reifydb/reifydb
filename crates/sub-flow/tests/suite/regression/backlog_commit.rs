@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Value, WalMode, WithSubsystem, testing::db::TestDb};
+use reifydb::{Value, WalMode};
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_sub_flow::progress::pull_limit::PullLimit;
-use reifydb_testing_flow::rows::typed_columns;
+use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 use crate::gate::{GatedPassThrough, gate, set_gate};
@@ -20,22 +20,24 @@ const T0: &str = "2026-01-01T00:00:00Z";
 fn memory_db() -> TestDb {
 	let mut db = TestDb::builder()
 		.running_clock()
-		.memory(|builder| builder.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()));
+		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.memory();
 	db.hold_commits();
 	db
 }
 
 fn memory_db_without_commit_log() -> TestDb {
-	let mut db = TestDb::builder().running_clock().memory(|builder| {
-		builder.with_wal(|wal| wal.mode(WalMode::Off))
-			.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-	});
+	let mut db = TestDb::builder()
+		.running_clock()
+		.with_wal(|wal| wal.mode(WalMode::Off))
+		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.memory();
 	db.hold_commits();
 	db
 }
 
 fn settle(db: &TestDb) {
-	assert!(db.await_all_flows(SETTLE), "flows never caught up");
+	db.await_all_flows_advancing(SETTLE);
 }
 
 fn create_price(db: &TestDb, from: &str, gate: &str) {

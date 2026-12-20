@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb::{RuntimeConfig, server};
+use reifydb::{ServerRuntimeConfig, server};
 use reifydb_client::{
 	EphemeralSubscribeItem, WireFormat, WsClient, ephemeral_subscription::EphemeralSubscriptionConfig,
 };
@@ -17,7 +17,7 @@ fn failed_auth_must_not_ephemeral_subscribe_as_root() {
 	let _guard = runtime.enter();
 
 	let mut instance = server::memory()
-		.with_runtime_config(RuntimeConfig::default().seeded(0))
+		.with_runtime_config(ServerRuntimeConfig::default().seeded(0))
 		.with_ws(|ws| ws.bind_addr("::1:0").admin_bind_addr("::1:0"))
 		.build()
 		.unwrap();

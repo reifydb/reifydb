@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb::{auth::service::AuthResponse, testing::db::TestDb};
-use reifydb_test_harness::auth::{AuthResponseAssert, auth_service};
+use reifydb::auth::service::AuthResponse;
+use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::value::identity::IdentityKind;
 
 use super::name_and_kind;
@@ -15,13 +15,12 @@ const CLIENT_SECRET: &str = "test-client-secret";
 #[test]
 fn a_promotion_onto_a_taken_name_fails_and_leaves_the_guest_intact() {
 	// A half-applied rename would leave a guest that is neither its old self nor the new account.
-	let db = TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_auth(|a| a.github_client_secret(CLIENT_SECRET)));
+	let db = TestDb::builder().running_clock().with_auth(|a| a.github_client_secret(CLIENT_SECRET)).memory();
 	db.admin("CREATE AUTHENTICATION METHOD guest WITH { ttl: forever }");
 	db.admin("CREATE AUTHENTICATION METHOD github WITH { ttl: forever, promote_guest: true, client_id: 'id', redirect_uri: 'http://app/cb' }");
 	db.admin(&format!("CREATE USER `github:{}`", octocat().id));
-	let service = auth_service(&db)
+	let service = db
+		.auth_service_factory()
 		.configure(|c| c.github_client_secret(CLIENT_SECRET))
 		.github_api(Arc::new(StubGithubApi {
 			user: octocat(),

@@ -7,17 +7,19 @@
 
 use std::thread;
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 fn setup() -> TestDb {
 	// FLOW_TICK = 1h so the per-flow tick cannot fire during the test, leaving a routed push as the
 	// only thing that can advance a flow. `with_config` seeds it before any flow actor spawns.
-	TestDb::builder().running_clock().memory(|builder| {
-		builder.with_config(ConfigKey::FlowTick, Value::duration_seconds(3600)).with_flow(|f| f)
-	})
+	TestDb::builder()
+		.running_clock()
+		.with_config(ConfigKey::FlowTick, Value::duration_seconds(3600))
+		.with_flow(|f| f)
+		.memory()
 }
 
 #[test]
@@ -34,7 +36,7 @@ fn unrelated_write_advances_idle_flow_without_tick() {
 	// for that also fully drains the view-creation batches, so the later write to `a` is a clean,
 	// isolated data batch.
 	db.command("INSERT app::b [{ id: 100 }]");
-	let vb_rows = db.await_row_count("FROM app::vb", 1, Duration::from_seconds_const(5));
+	let vb_rows = db.await_row_count_advancing("FROM app::vb", 1, Duration::from_seconds_const(5));
 	assert_eq!(vb_rows, 1, "vb must materialize a write to its own source table b; got {vb_rows}");
 
 	// Now write only into table a. Only va sources a; vb is idle for this batch.
@@ -42,7 +44,7 @@ fn unrelated_write_advances_idle_flow_without_tick() {
 	let target = db.progress().tx().current().expect("current version");
 
 	// The affected view materializes from its push.
-	let va = db.await_row_count("FROM app::va", 2, Duration::from_seconds_const(5));
+	let va = db.await_row_count_advancing("FROM app::va", 2, Duration::from_seconds_const(5));
 	assert_eq!(va, 2, "the affected view must materialize from its push; got {va}");
 
 	// The write to `a` does not touch vb's source and vb cannot tick for an hour, so only the
@@ -79,7 +81,7 @@ fn sequential_writes_materialize_exactly_via_push() {
 	for id in 1..=6i32 {
 		db.command(&format!("INSERT app::t [{{ id: {id} }}]"));
 		let want = id as usize;
-		let got = db.await_row_count("FROM app::v", want, Duration::from_seconds_const(3));
+		let got = db.await_row_count_advancing("FROM app::v", want, Duration::from_seconds_const(3));
 		assert_eq!(
 			got, want,
 			"row {id} must materialize through its own push before the next insert (only the push can \
@@ -99,14 +101,15 @@ fn every_later_unrelated_write_advances_the_idle_flow_again() {
 	db.admin("CREATE DEFERRED VIEW app::vb { id: int32 } AS { FROM app::b MAP { id } }");
 
 	db.command("INSERT app::b [{ id: 100 }]");
-	let vb_rows = db.await_row_count("FROM app::vb", 1, Duration::from_seconds_const(5));
+	let vb_rows = db.await_row_count_advancing("FROM app::vb", 1, Duration::from_seconds_const(5));
 	assert_eq!(vb_rows, 1, "vb must materialize a write to its own source table b; got {vb_rows}");
 
 	for id in 1..=3i32 {
 		thread::sleep(Duration::from_milliseconds_const(300).to_std());
 		db.command(&format!("INSERT app::a [{{ id: {id} }}]"));
 		let target = db.progress().tx().current().expect("current version");
-		let va_rows = db.await_row_count("FROM app::va", id as usize, Duration::from_seconds_const(5));
+		let va_rows =
+			db.await_row_count_advancing("FROM app::va", id as usize, Duration::from_seconds_const(5));
 		assert_eq!(
 			va_rows, id as usize,
 			"va must materialize write {id} to its own source table a; got {va_rows}"

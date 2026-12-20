@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 fn make_db() -> TestDb {
-	let db = TestDb::builder().running_clock().memory(|builder| builder.with_flow(|f| f));
+	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
 	db.admin("CREATE TABLE app::u { c: int32, e: int32 }");
@@ -31,7 +31,11 @@ fn a_deferred_view_with_a_natural_join_on_a_shared_table_column_fills_in() {
 
 	insert_matching_rows(&db);
 
-	assert_eq!(db.await_row_count("FROM app::v", 1, SETTLE), 1, "the shared column a must join the two rows");
+	assert_eq!(
+		db.await_row_count_advancing("FROM app::v", 1, SETTLE),
+		1,
+		"the shared column a must join the two rows"
+	);
 }
 
 #[test]
@@ -44,7 +48,7 @@ fn a_deferred_view_with_a_natural_join_on_a_column_added_by_extend_fills_in() ->
 
 	insert_matching_rows(&db);
 
-	match db.await_row_count("FROM app::v", 1, SETTLE) {
+	match db.await_row_count_advancing("FROM app::v", 1, SETTLE) {
 		1 => Ok(()),
 		rows => {
 			Err(format!("the extended column a must join the two rows like a batch query, got {rows} rows"))
@@ -66,7 +70,7 @@ fn a_deferred_view_with_a_natural_join_without_a_shared_column_is_an_error() -> 
 		Err(err) => Err(format!("creating the view must report JOIN_002, got {err:?}")),
 		Ok(_) => {
 			insert_matching_rows(&db);
-			db.await_all_flows(SETTLE);
+			db.await_all_flows_advancing(SETTLE);
 			Err(format!(
 				"creating the view must report JOIN_002, got Ok and the view holds {} rows",
 				db.row_count("FROM app::v")

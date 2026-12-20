@@ -22,7 +22,7 @@ use reifydb_sub_lifecycle::gc::epoch::{
 	durable::{EpochLogTask, hydrate, hydrate_into},
 	log::EpochLog,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	params::Params,

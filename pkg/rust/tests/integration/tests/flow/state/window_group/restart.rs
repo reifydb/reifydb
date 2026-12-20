@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::testing::db::{TempDbPath, TestDb};
+use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 
 use crate::flow::state::window_group::{
 	Kind, MEMBERS, SINGLES, SIZES, TIMEOUT, create_group, create_input, create_singles, group_dag, sink_view_below,
@@ -9,7 +9,7 @@ use crate::flow::state::window_group::{
 };
 
 fn assert_members_equal_singles(db: &TestDb, kind: Kind, step: &str) {
-	db.await_all_flows(TIMEOUT);
+	db.await_all_flows_advancing(TIMEOUT);
 	for (member, single) in MEMBERS.iter().zip(SINGLES) {
 		assert_eq!(
 			view_rows(db, member),
@@ -30,42 +30,52 @@ fn assert_child_order(db: &TestDb, kind: Kind, step: &str) {
 }
 
 fn a_group_survives_a_restart(kind: Kind, tag: &str) -> Vec<String> {
-	let path = TempDbPath::new(tag);
-	{
-		let mut db = sqlite_at(&path);
-		create_input(&db);
-		create_singles(&db, kind, "");
-		create_group(&db, kind, &SIZES, "");
-		db.command(
-			r#"INSERT app::t [
+	let mut four = Vec::new();
+	temp_dir(|dir| {
+		let path = dir.join(format!("{tag}.reifydb"));
+		{
+			let mut db = sqlite_at(&path);
+			create_input(&db);
+			create_singles(&db, kind, "");
+			create_group(&db, kind, &SIZES, "");
+			db.command(
+				r#"INSERT app::t [
 				{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00.000Z" },
 				{ id: 2, g: 1, v: 3, ts: "2026-01-01T00:00:01.200Z" },
 				{ id: 3, g: 1, v: 2, ts: "2026-01-01T00:00:02.500Z" }
 			]"#,
-		);
-		db.await_row_count("FROM app::g1", 3, TIMEOUT);
-		db.await_row_count("FROM app::s1", 3, TIMEOUT);
-		assert_members_equal_singles(&db, kind, "before the restart");
-		assert_child_order(&db, kind, "before the restart");
-		db.stop();
-	}
+			);
+			db.await_row_count_advancing("FROM app::g1", 3, TIMEOUT);
+			db.await_row_count_advancing("FROM app::s1", 3, TIMEOUT);
+			assert_members_equal_singles(&db, kind, "before the restart");
+			assert_child_order(&db, kind, "before the restart");
+			db.stop();
+		}
 
-	let mut db = sqlite_at(&path);
-	assert_child_order(&db, kind, "after the restart");
-	db.command(
-		r#"INSERT app::t [
+		let mut db = sqlite_at(&path);
+		assert_child_order(&db, kind, "after the restart");
+		db.command(
+			r#"INSERT app::t [
 			{ id: 4, g: 1, v: 10, ts: "2026-01-01T00:00:04.100Z" },
 			{ id: 5, g: 1, v: 20, ts: "2026-01-01T00:00:08.100Z" }
 		]"#,
-	);
-	db.await_row_count("FROM app::g1", 5, TIMEOUT);
-	db.await_row_count("FROM app::s1", 5, TIMEOUT);
-	db.await_row_count("FROM app::g4", 3, TIMEOUT);
-	db.await_row_count("FROM app::s4", 3, TIMEOUT);
-	assert_members_equal_singles(&db, kind, "after the restart");
-	let (one, two, four) = (view_rows(&db, "g1"), view_rows(&db, "g2"), view_rows(&db, "g4"));
-	assert_eq!((one.len(), two.len(), four.len()), (5, 4, 3), "{kind:?}: each member holds its own windows");
-	db.stop();
+		);
+		db.await_row_count_advancing("FROM app::g1", 5, TIMEOUT);
+		db.await_row_count_advancing("FROM app::s1", 5, TIMEOUT);
+		db.await_row_count_advancing("FROM app::g4", 3, TIMEOUT);
+		db.await_row_count_advancing("FROM app::s4", 3, TIMEOUT);
+		assert_members_equal_singles(&db, kind, "after the restart");
+		let (one, two, rows) = (view_rows(&db, "g1"), view_rows(&db, "g2"), view_rows(&db, "g4"));
+		assert_eq!(
+			(one.len(), two.len(), rows.len()),
+			(5, 4, 3),
+			"{kind:?}: each member holds its own windows"
+		);
+		db.stop();
+		four = rows;
+		Ok(())
+	})
+	.unwrap();
 	four
 }
 

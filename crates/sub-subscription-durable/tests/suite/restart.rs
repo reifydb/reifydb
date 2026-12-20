@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use reifydb::{ConfigKey, SqliteConfig, WithSubsystem, testing::db::TestDb};
+use reifydb::{ConfigKey, SqliteConfig};
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_test_harness::engine::AsEngine;
+use reifydb_testing::{db::TestDb, engine::AsEngine, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 use tokio::runtime::Builder;
 
@@ -15,13 +15,15 @@ const LEASE: Duration = Duration::from_seconds_const(3);
 
 fn boot(config: SqliteConfig) -> Harness {
 	// Both boots must use the same file, otherwise the second one starts empty and proves nothing.
-	let db = TestDb::builder().running_clock().lifecycle_auto().sqlite(config, |builder| {
-		builder.with_config(
+	let db = TestDb::builder()
+		.running_clock()
+		.lifecycle_auto()
+		.with_config(
 			ConfigKey::QueueLeaseTimeoutInterval,
 			Value::Duration(Duration::from_milliseconds_const(50)),
 		)
 		.with_flow(|flow| flow)
-	});
+		.sqlite(config);
 	let consumers = db
 		.engine()
 		.ioc()

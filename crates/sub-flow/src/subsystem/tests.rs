@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc, thread::sleep};
 
-use reifydb::{WithSubsystem, testing::db::TestDb};
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
@@ -18,6 +17,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{
@@ -103,9 +103,7 @@ fn description(status: &HealthStatus) -> Option<&str> {
 
 #[test]
 fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_failure() {
-	let db = TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
+	let db = TestDb::builder().running_clock().with_subsystem(Box::new(FlowWithAPanickingOperator)).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { a: int32 }");
 	db.admin(&format!(
@@ -134,9 +132,7 @@ fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_f
 
 #[test]
 fn a_registered_custom_operator_is_in_the_operator_catalog_before_any_view_is_created() {
-	let db = TestDb::builder()
-		.running_clock()
-		.memory(|builder| builder.with_subsystem(Box::new(FlowWithAPanickingOperator)));
+	let db = TestDb::builder().running_clock().with_subsystem(Box::new(FlowWithAPanickingOperator)).memory();
 
 	assert_eq!(
 		db.row_count(&format!(

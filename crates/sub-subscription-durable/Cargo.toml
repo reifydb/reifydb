@@ -36,7 +36,7 @@ tracing = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
-reifydb-test-harness = { workspace = true }
+reifydb-testing = { workspace = true, features = ["engine", "db"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

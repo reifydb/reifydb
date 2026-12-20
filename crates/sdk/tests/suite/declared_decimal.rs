@@ -16,7 +16,7 @@ use reifydb_sdk::flow::operator::{
 	extern_c::binding::{arena::Arena, marshal::InputShapes},
 	view::{ColumnsView, RowView, in_process::InProcessColumnsView},
 };
-use reifydb_testing_sdk::laid::LaidRows;
+use reifydb_testing::sdk::laid::LaidRows;
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::duration::Duration;
 
 use super::{GITHUB, committed, github_engine};

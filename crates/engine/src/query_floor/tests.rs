@@ -12,7 +12,7 @@ use reifydb_core::{
 	lifecycle::floor::QueryFloor,
 	value::index::encoded::EncodedIndexKey,
 };
-use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing::engine::TestEngine;
 use reifydb_value::util::cowvec::CowVec;
 
 #[test]
