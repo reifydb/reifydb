@@ -6,9 +6,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use crate::{error::StoreOperatorError, types::OperatorBatch};
 
 pub(crate) mod group_cursor;
-pub(crate) mod keyspace;
 pub(crate) mod persistent;
-pub(crate) mod tier;
 
 pub(crate) type Page = Vec<(EncodedKey, EncodedPodRow)>;
 

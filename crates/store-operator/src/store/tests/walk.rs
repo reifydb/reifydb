@@ -16,7 +16,7 @@ use reifydb_core::{
 		store::{RowLimit, WalkStep},
 	},
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
-	metrics::scan::{DeadEntries, MemoryRowsRead, PageRequests, StoredRowsRead},
+	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_value::byte_size::ByteSize;
@@ -33,7 +33,6 @@ use crate::{
 		PersistentTier,
 		testing::{PersistentHooks, ReadOutcome},
 	},
-	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
 	store::{StandardOperatorStore, tests::next_lsn},
 	types::OperatorWrite,
@@ -173,7 +172,6 @@ fn a_walk_keeps_every_row_when_a_flush_lands_between_its_refills() {
 			..ResidentConfig::default()
 		},
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: ActorSystem::testing(Clock::testing()).spawner(),
 	});
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
@@ -251,7 +249,6 @@ fn a_page_keeps_every_row_when_a_flush_lands_between_its_stored_fetches() {
 			..ResidentConfig::default()
 		},
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: ActorSystem::testing(Clock::testing()).spawner(),
 	});
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
@@ -332,7 +329,6 @@ fn evicting_store(hooks: Arc<dyn PersistentHooks>) -> StandardOperatorStore {
 			..ResidentConfig::default()
 		},
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hooks))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: ActorSystem::testing(Clock::testing()).spawner(),
 	})
 }
@@ -520,31 +516,5 @@ fn a_group_page_read_steps_into_the_next_group_when_its_cursor_is_a_groups_last_
 			all_rows[4..4 + rows as usize].iter().map(|key| key.as_encoded().clone()).collect();
 		assert_eq!(got, expected, "a group read of {rows} must start at the first row of the second group");
 		assert!(more, "rows of the second and third group survive behind the page");
-	}
-}
-
-#[test]
-fn a_walk_over_a_range_the_cache_holds_reads_no_stored_row_and_counts_its_rows_as_memory() {
-	// A walk whose refills never fill the range cache pays the stored read again on every pass.
-	let (store, _guard) = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_bytes(1),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
-	});
-	stored_only(&store, 1..=9);
-	let cold = StoredRowsRead::sample();
-	assert_eq!(walked(&store, 1024), keys(1..=9), "the cold walk must see every stored row");
-	assert!(cold.since() >= 9, "the cold walk must read the stored rows, it read {}", cold.since());
-
-	for entries in [1, 2, 1024] {
-		let stored = StoredRowsRead::sample();
-		let memory = MemoryRowsRead::sample();
-		let rows = walked(&store, entries);
-
-		assert_eq!(rows, keys(1..=9), "a warm walk step of {entries} must not change the answer");
-		assert_eq!(stored.since(), 0, "a warm walk step of {entries} must not read storage");
-		assert!(memory.since() >= 9, "a warm walk step of {entries} counted {} memory rows", memory.since());
 	}
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	EmbeddedBuilder, IdentityId, Value, WithSubsystem,
+	EmbeddedBuilder, Engine, IdentityId, Value, WithSubsystem,
 	core::{
 		flow::{
 			dag::FlowDag,
@@ -69,7 +69,7 @@ impl Kind {
 	}
 }
 
-fn configured(builder: EmbeddedBuilder) -> EmbeddedBuilder {
+fn configured<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
 	builder.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
 }
 

@@ -29,7 +29,6 @@ pub struct LookupRead;
 impl Keyspace for LookupRead {
 	const ID: KeyspaceId = KeyspaceId::LOOKUP_READ;
 	const NAME: &'static str = "LOOKUP_READ";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = LookupReadKey;
 	type Suffix = LookupReadKey;

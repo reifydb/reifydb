@@ -9,9 +9,7 @@ use reifydb_store_multi::{
 	store::MultiPersistentProbeMetrics,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::{
-	range::tiers::RangeKeyspaceMetrics, resident::OperatorResidentStateMetrics, store::OperatorStore,
-};
+use reifydb_store_operator::{resident::OperatorResidentStateMetrics, store::OperatorStore};
 use reifydb_store_single::{
 	SingleStore,
 	store::SinglePersistentProbeMetrics,
@@ -69,10 +67,6 @@ impl StoreReader {
 
 	pub fn single_persistent_probe(&self) -> Option<SinglePersistentProbeMetrics> {
 		self.single.persistent_probe_metrics()
-	}
-
-	pub fn operator_range_by_keyspace(&self) -> Vec<RangeKeyspaceMetrics> {
-		self.operator.range_keyspace_metrics()
 	}
 
 	pub fn operator_resident(&self) -> OperatorResidentStateMetrics {

@@ -20,7 +20,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
@@ -181,10 +181,6 @@ impl Enumerate for TestingSqlite {
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		Enumerate::operators(&self.tier)
 	}
-
-	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
-		Enumerate::keyspaces(&self.tier, operator)
-	}
 }
 
 impl Checkpoint for TestingSqlite {
@@ -235,16 +231,6 @@ pub struct TestingPersistent(Arc<Inner>);
 impl TestingPersistent {
 	pub fn new(hooks: Arc<dyn PersistentHooks>) -> Self {
 		Self::over(TestingSqlite::new(), hooks)
-	}
-
-	pub fn state_keys_after(
-		&self,
-		operator: OperatorId,
-		keyspace: KeyspaceId,
-		after: Option<&EncodedKey>,
-		limit: u64,
-	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
-		self.0.durable.tier().state_keys_after(operator, keyspace, after, limit)
 	}
 
 	pub fn over(durable: TestingSqlite, hooks: Arc<dyn PersistentHooks>) -> Self {
@@ -371,12 +357,6 @@ impl Enumerate for TestingPersistent {
 		self.call();
 		self.0.hooks.on_enumerate()?;
 		self.0.durable.operators()
-	}
-
-	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
-		self.call();
-		self.0.hooks.on_enumerate()?;
-		self.0.durable.keyspaces(operator)
 	}
 }
 

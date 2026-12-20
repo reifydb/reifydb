@@ -59,7 +59,6 @@ use crate::{
 pub struct KeyspaceSpec {
 	pub name: &'static str,
 	pub id: KeyspaceId,
-	pub range_cached: bool,
 	pub columns: &'static [KeyColumn],
 }
 
@@ -112,7 +111,6 @@ macro_rules! catalogue {
 			$(KeyspaceSpec {
 				name: <$keyspace as Keyspace>::NAME,
 				id: <$keyspace as Keyspace>::ID,
-				range_cached: <$keyspace as Keyspace>::RANGE_CACHED,
 				columns: <<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS,
 			}),*
 		];

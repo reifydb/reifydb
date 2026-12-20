@@ -33,10 +33,9 @@ use reifydb_core::{
 		operator::FlowCheckpoint,
 		store::WalFloorCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
-	util::{bloom::hash_item, budget::MemoryBudget},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
+	util::budget::MemoryBudget,
 };
-use reifydb_filter::adaptive::{AdaptiveKeyFilter, FilterMetrics};
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 #[cfg(reifydb_assertions)]
 use reifydb_value::reifydb_assertions;
@@ -49,9 +48,8 @@ use crate::{
 	actor::{Waker, resident_evict::EvictMessage, resident_flush::FlushMessage},
 	operator_queue::{FrozenOperatorQueues, OperatorQueueStore},
 	persistent::PersistentTier,
-	range::{OperatorRangeTier, RangeSink},
 	resident::slot::{Slot, SlotInner},
-	types::{DropMarker, FlushBatch, OperatorWrite, StagedWrite},
+	types::{DropMarker, OperatorWrite, StagedWrite},
 };
 
 const CLOCK_PASSES: usize = 2;
@@ -92,15 +90,7 @@ pub const FLUSH_INTERVAL: Duration = if default::TESTING {
 	default::store::OPERATOR_RESIDENT_FLUSH_EVERY
 };
 
-pub const FILTER_KEYS_MIN: u64 = if default::TESTING {
-	default::store::OPERATOR_FILTER_KEYS_MIN_TESTING
-} else {
-	default::store::OPERATOR_FILTER_KEYS_MIN
-};
-
 const FORGET_CHUNK_GROUPS: usize = 64;
-
-pub(crate) type FilterCheck = Box<dyn FnOnce() + Send>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ResidentLimits {
@@ -164,7 +154,6 @@ struct FrozenSet {
 
 struct OperatorSinks {
 	persistent: PersistentTier,
-	range: OperatorRangeTier,
 	checkpoint: Option<Arc<dyn WalFloorCheckpoint>>,
 }
 
@@ -204,9 +193,6 @@ pub struct Shared {
 	sweep_targets: Mutex<BTreeSet<OperatorId>>,
 	sweep_targets_pending: AtomicBool,
 	starved_operators: Mutex<BTreeSet<OperatorId>>,
-	filter: Arc<AdaptiveKeyFilter>,
-	filter_decided: AtomicBool,
-	filter_check: Mutex<Option<FilterCheck>>,
 	sweep_cursor: AtomicU64,
 	in_flight: AtomicUsize,
 	next_guard: AtomicU64,
@@ -276,15 +262,9 @@ impl Resident {
 		*self.shared.evictor.lock() = Some(evictor);
 	}
 
-	pub fn attach_sinks(
-		&self,
-		persistent: PersistentTier,
-		range: OperatorRangeTier,
-		checkpoint: Option<Arc<dyn WalFloorCheckpoint>>,
-	) {
+	pub fn attach_sinks(&self, persistent: PersistentTier, checkpoint: Option<Arc<dyn WalFloorCheckpoint>>) {
 		let _ = self.shared.sinks.set(OperatorSinks {
 			persistent,
-			range,
 			checkpoint,
 		});
 	}
@@ -317,27 +297,6 @@ impl Resident {
 		}
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub(crate) fn attach_filter_check(&self, start: FilterCheck) {
-		*self.shared.filter_check.lock() = Some(start);
-	}
-
-	#[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(dead_code))]
-	pub(crate) fn filter(&self) -> Arc<AdaptiveKeyFilter> {
-		self.shared.filter.clone()
-	}
-
-	pub fn filter_metrics(&self) -> FilterMetrics {
-		self.shared.filter.metrics()
-	}
-
-	pub(crate) fn never_persisted(&self, operator: OperatorId, key: &EncodedKey) -> bool {
-		let Some((group, keyspace, suffix)) = OperatorStateKey::decode_inner(key.as_slice()) else {
-			return false;
-		};
-		!self.shared.filter.may_contain(state_hash(operator, keyspace, group, suffix))
-	}
-
 	#[cfg(reifydb_assertions)]
 	fn assert_erasable(&self, inner: &SlotInner, key: &EncodedKey) {
 		reifydb_assertions! {
@@ -364,16 +323,6 @@ impl Resident {
 			);
 		}
 	}
-}
-
-fn staged_hash(operator: OperatorId, key: &GroupStateKey) -> u64 {
-	let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())
-		.expect("a staged operator state key decodes into group, keyspace and suffix");
-	state_hash(operator, keyspace, group, suffix)
-}
-
-pub(crate) fn state_hash(operator: OperatorId, keyspace: KeyspaceId, group: GroupId, suffix: &[u8]) -> u64 {
-	hash_item(&(operator.0, keyspace.0, group.as_bytes(), suffix))
 }
 
 fn write_operator(write: &OperatorWrite) -> OperatorId {
@@ -415,38 +364,6 @@ fn staged_write(post: Option<EncodedPodRow>) -> StagedWrite {
 	match post {
 		Some(row) => StagedWrite::Set(row),
 		None => StagedWrite::Remove,
-	}
-}
-
-fn invalidate_flushed(range: &impl RangeSink, batch: &FlushBatch) {
-	for marker in &batch.drops {
-		match marker {
-			DropMarker::OperatorState(operator) => {
-				range.invalidate_operator(*operator);
-			}
-		}
-	}
-	let mut run: Vec<&EncodedKey> = Vec::new();
-	let mut run_operator: Option<OperatorId> = None;
-	for (operator, key, write) in &batch.writes {
-		if (!matches!(write, StagedWrite::Remove) || run_operator != Some(*operator))
-			&& let Some(owner) = run_operator.take()
-		{
-			range.retract_run(owner, &run);
-			run.clear();
-		}
-		match write {
-			StagedWrite::Set(row) => {
-				range.insert(*operator, key.as_encoded(), row.clone());
-			}
-			StagedWrite::Remove => {
-				run_operator = Some(*operator);
-				run.push(key.as_encoded());
-			}
-		}
-	}
-	if let Some(owner) = run_operator {
-		range.retract_run(owner, &run);
 	}
 }
 

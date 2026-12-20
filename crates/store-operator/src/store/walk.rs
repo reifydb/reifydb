@@ -151,7 +151,7 @@ impl StandardOperatorStore {
 		if let Some((key, _)) = buffered.last() {
 			buffer_lower = Bound::Excluded(key.as_encoded().clone());
 		}
-		let mut source = self.page_source(operator, range, snapshot.dropped)?;
+		let mut source = self.page_source(operator, range, snapshot.dropped);
 		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
 		let mut buffer_index = 0usize;
 		let mut stored: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();

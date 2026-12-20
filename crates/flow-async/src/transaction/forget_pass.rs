@@ -54,9 +54,7 @@ pub trait ForgetPassExtension: StateExtension {
 		if group.is_root() {
 			return Ok(ForgetPassOutcome::NOTHING);
 		}
-		let outcome = self.forget_identity_keyspaces(operator, group, limit)?;
-		self.operator_store().invalidate_group(operator, group)?;
-		Ok(outcome)
+		self.forget_identity_keyspaces(operator, group, limit)
 	}
 
 	fn forget_identity_keyspaces(

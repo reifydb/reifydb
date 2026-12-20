@@ -29,13 +29,11 @@ use rusqlite::{
 	ffi::{SQLITE_STMTSTATUS_REPREPARE, sqlite3_next_stmt, sqlite3_stmt_status},
 };
 
-use super::{
-	SqlKey, create_table, keys_after as conn_keys_after, last as conn_last, range as conn_range, range_in, table_of,
-};
+use super::{SqlKey, create_table, last as conn_last, range as conn_range, range_in, table_of};
 use crate::persistent::sqlite::{
 	SqlitePersistent,
 	registry::TableRegistry,
-	tests::{census, encode, get, keys_after, last, open, range, remove_one, scan, set_one, with_conn},
+	tests::{census, encode, get, last, open, range, remove_one, scan, set_one, with_conn},
 };
 
 fn group(id: u128) -> GroupId {
@@ -403,7 +401,6 @@ fn a_range_read_runs_its_cached_statement_without_preparing_it_again() {
 			let suffix = KeyRange::new(Bound::Included(left(1, row)), Bound::Included(left(1, 3)));
 			assert!(!range_in::<JoinLeft>(conn, OperatorId(1), &[group(1), group(2)], &suffix, 2, "ASC")
 				.is_empty());
-			assert!(!conn_keys_after::<JoinLeft>(conn, OperatorId(1), Some(&left(2, row)), 2).is_empty());
 		}
 		assert_eq!(reprepares(conn), 0, "every range shape must reuse its prepared statement on the next call");
 	});
@@ -416,7 +413,6 @@ fn a_flush_into_existing_tables_leaves_every_cached_read_prepared() {
 	let reads = |store: &SqlitePersistent| {
 		assert!(get::<JoinLeft>(store, OperatorId(1), &left(1, 1)).is_some());
 		assert!(!scan::<JoinLeft>(store, OperatorId(1)).is_empty());
-		assert!(!keys_after::<JoinLeft>(store, OperatorId(1), None, 2).is_empty());
 	};
 	reads(&store);
 	set_one::<JoinLeft>(&store, OperatorId(1), &left(1, 2), b"second");

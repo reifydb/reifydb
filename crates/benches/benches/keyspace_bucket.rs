@@ -5,6 +5,7 @@ use std::{
 	alloc::{GlobalAlloc, Layout},
 	collections::BTreeMap,
 	hint::black_box,
+	ops::Bound,
 	sync::atomic::{AtomicU64, Ordering},
 	time::{Duration, Instant},
 };
@@ -27,7 +28,10 @@ use reifydb_core::{
 	},
 	state::typed::SuffixBytes,
 };
-use reifydb_store_operator::resident::bucket::write::StandardBucket;
+use reifydb_store_operator::{
+	resident::bucket::{Bucket, write::StandardBucket},
+	types::Scan,
+};
 
 const INLINE: usize = 64;
 const REPEATS_DEFAULT: usize = 5;
@@ -184,7 +188,16 @@ fn bench_keyspace<K: Keyspace>(report: &mut BenchReport, keys: usize, repeats: u
 		"today_bucket_scan",
 		Box::new(|| {
 			measure(|| {
-				black_box(bucket.range(group, ..).count());
+				black_box(
+					bucket.encoded_range_in(
+						group,
+						&Bound::Unbounded,
+						&Bound::Unbounded,
+						Scan::Forward,
+						usize::MAX,
+					)
+					.len(),
+				);
 			})
 		}),
 	);

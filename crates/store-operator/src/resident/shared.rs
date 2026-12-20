@@ -12,7 +12,6 @@ use std::{
 
 use dashmap::DashMap;
 use reifydb_core::{interface::catalog::flow::OperatorId, util::budget::MemoryBudget};
-use reifydb_filter::adaptive::AdaptiveKeyFilter;
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 use reifydb_value::byte_size::ByteSize;
 
@@ -51,9 +50,6 @@ impl Shared {
 			sweep_targets: Mutex::new(BTreeSet::new()),
 			sweep_targets_pending: AtomicBool::new(false),
 			starved_operators: Mutex::new(BTreeSet::new()),
-			filter: Arc::new(AdaptiveKeyFilter::new()),
-			filter_decided: AtomicBool::new(false),
-			filter_check: Mutex::new(None),
 			sweep_cursor: AtomicU64::new(0),
 			in_flight: AtomicUsize::new(0),
 			next_guard: AtomicU64::new(0),

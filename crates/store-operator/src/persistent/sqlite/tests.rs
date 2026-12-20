@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{
-			state::{GroupStateKey, OperatorStateKey},
+			state::{GroupStateKey, KeyspaceId, OperatorStateKey},
 			traits::Keyspace,
 		},
 		typed::range::KeyRange,
@@ -23,7 +23,7 @@ use rusqlite::Connection;
 
 use crate::{
 	bound::parts,
-	persistent::sqlite::SqlitePersistent,
+	persistent::sqlite::{SqlitePersistent, route},
 	types::{FlushBatch, OperatorBatch, StagedWrite},
 };
 
@@ -109,16 +109,6 @@ pub(crate) fn last<K: Keyspace>(
 	rows::<K>(store.last_batch(operator, encoded::<K>(range), limit).unwrap())
 }
 
-pub(crate) fn keys_after<K: Keyspace>(
-	store: &SqlitePersistent,
-	operator: OperatorId,
-	after: Option<&K::GroupedKey>,
-	limit: u64,
-) -> Vec<K::GroupedKey> {
-	let cursor = after.map(|key| encode::<K>(key).into_encoded());
-	store.state_keys_after(operator, K::ID, cursor.as_ref(), limit).unwrap().iter().map(decode::<K>).collect()
-}
-
 pub(crate) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, u64, u64)> {
 	store.occupied_operators()
 		.unwrap()
@@ -134,4 +124,9 @@ pub(crate) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, 
 pub(crate) fn with_conn<T>(store: &SqlitePersistent, check: impl FnOnce(&Connection) -> T) -> T {
 	let guard = store.inner.conn.lock();
 	check(guard.as_ref().expect("the store must be open"))
+}
+
+pub(crate) fn occupied_keyspaces(store: &SqlitePersistent, operator: OperatorId) -> Vec<KeyspaceId> {
+	let tables = store.inner.tables.mask(operator);
+	with_conn(store, |conn| route::occupied_keyspaces(conn, operator, tables))
 }

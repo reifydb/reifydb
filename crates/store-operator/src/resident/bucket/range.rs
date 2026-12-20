@@ -30,17 +30,6 @@ impl BucketMap {
 		ids
 	}
 
-	pub fn encoded_range(
-		&self,
-		operator: OperatorId,
-		lower: &Bound<EncodedKey>,
-		upper: &Bound<EncodedKey>,
-		scan: Scan,
-		limit: usize,
-	) -> Vec<(GroupStateKey, WriteEntry)> {
-		self.range_of(operator, lower, upper, scan, limit, false)
-	}
-
 	pub fn encoded_range_shadowed(
 		&self,
 		operator: OperatorId,
@@ -48,18 +37,6 @@ impl BucketMap {
 		upper: &Bound<EncodedKey>,
 		scan: Scan,
 		limit: usize,
-	) -> Vec<(GroupStateKey, WriteEntry)> {
-		self.range_of(operator, lower, upper, scan, limit, true)
-	}
-
-	fn range_of(
-		&self,
-		operator: OperatorId,
-		lower: &Bound<EncodedKey>,
-		upper: &Bound<EncodedKey>,
-		scan: Scan,
-		limit: usize,
-		tombstones: bool,
 	) -> Vec<(GroupStateKey, WriteEntry)> {
 		let (start, start_group, start_at) = split_bound(lower.as_ref());
 		let (end, end_group, end_at) = split_bound(upper.as_ref());
@@ -103,11 +80,8 @@ impl BucketMap {
 					true => end.clone(),
 					false => Bound::Unbounded,
 				};
-				let chunk = bucket.encoded_range_in(group, &from, &to, scan, limit - taken, tombstones);
-				taken += match tombstones {
-					true => chunk.iter().filter(|(_, entry)| entry.post.is_some()).count(),
-					false => chunk.len(),
-				};
+				let chunk = bucket.encoded_range_in(group, &from, &to, scan, limit - taken);
+				taken += chunk.iter().filter(|(_, entry)| entry.post.is_some()).count();
 				chunks.push(chunk);
 				if taken >= limit {
 					break 'groups;

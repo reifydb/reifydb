@@ -115,7 +115,6 @@ pub struct SourceWatermark;
 impl Keyspace for SourceWatermark {
 	const ID: KeyspaceId = KeyspaceId::SOURCE_WATERMARK;
 	const NAME: &'static str = "SOURCE_WATERMARK";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = SourceWatermarkKey;
 	type Suffix = SourceWatermarkKey;
@@ -135,7 +134,6 @@ pub struct SealLedger;
 impl Keyspace for SealLedger {
 	const ID: KeyspaceId = KeyspaceId::SEAL_LEDGER;
 	const NAME: &'static str = "SEAL_LEDGER";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = SealLedgerKey;
 	type Suffix = ();
@@ -157,7 +155,6 @@ pub struct NodeCounter;
 impl Keyspace for NodeCounter {
 	const ID: KeyspaceId = KeyspaceId::NODE_COUNTER;
 	const NAME: &'static str = "NODE_COUNTER";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = NodeCounterKey;
 	type Suffix = NodeCounterKey;
@@ -177,7 +174,6 @@ pub struct GateVisibility;
 impl Keyspace for GateVisibility {
 	const ID: KeyspaceId = KeyspaceId::GATE_VISIBILITY;
 	const NAME: &'static str = "GATE_VISIBILITY";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = GateVisibilityKey;
 	type Suffix = GateVisibilityKey;
@@ -197,7 +193,6 @@ pub struct TakeRow;
 impl Keyspace for TakeRow {
 	const ID: KeyspaceId = KeyspaceId::TAKE_ROW;
 	const NAME: &'static str = "TAKE_ROW";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = TakeRowKey;
 	type Suffix = TakeRowKey;
@@ -217,7 +212,6 @@ pub struct GroupRowMapping;
 impl Keyspace for GroupRowMapping {
 	const ID: KeyspaceId = KeyspaceId::GROUP_ROW_MAPPING;
 	const NAME: &'static str = "GROUP_ROW_MAPPING";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = GroupRowMappingKey;
 	type Suffix = ();
@@ -239,7 +233,6 @@ pub struct GuestRowMapping;
 impl Keyspace for GuestRowMapping {
 	const ID: KeyspaceId = KeyspaceId::GUEST_ROW_MAPPING;
 	const NAME: &'static str = "GUEST_ROW_MAPPING";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = GuestRowMappingKey;
 	type Suffix = GuestRowMappingSuffix;
@@ -267,7 +260,6 @@ pub struct CustomUnmanaged;
 impl Keyspace for CustomUnmanaged {
 	const ID: KeyspaceId = KeyspaceId::CUSTOM_UNMANAGED;
 	const NAME: &'static str = "CUSTOM_UNMANAGED";
-	const RANGE_CACHED: bool = false;
 
 	type GroupedKey = CustomUnmanagedKey;
 	type Suffix = CustomUnmanagedSuffix;
@@ -295,7 +287,6 @@ pub struct CustomManaged;
 impl Keyspace for CustomManaged {
 	const ID: KeyspaceId = KeyspaceId::CUSTOM_MANAGED;
 	const NAME: &'static str = "CUSTOM_MANAGED";
-	const RANGE_CACHED: bool = false;
 
 	type GroupedKey = CustomManagedKey;
 	type Suffix = CustomManagedSuffix;

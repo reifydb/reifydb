@@ -2,10 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-pub mod filter;
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-pub(crate) mod size;
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 pub mod sqlite;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 pub mod testing;
@@ -98,14 +94,6 @@ impl PersistentTier {
 		}
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn estimated_rows(&self) -> Option<u64> {
-		match self {
-			PersistentTier::Testing(testing) => testing.durable().tier().estimated_rows(),
-			_ => self.sqlite_storage().map(SqlitePersistent::estimated_rows),
-		}
-	}
-
 	pub fn page_cache_metrics(&self) -> Option<PageCacheMetrics> {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 		if let PersistentTier::Testing(testing) = self {
@@ -116,21 +104,6 @@ impl PersistentTier {
 			return Some(storage.page_cache_metrics());
 		}
 		None
-	}
-
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn state_keys_after(
-		&self,
-		operator: OperatorId,
-		keyspace: KeyspaceId,
-		after: Option<&EncodedKey>,
-		limit: u64,
-	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(Vec::new()),
-			PersistentTier::Testing(storage) => storage.state_keys_after(operator, keyspace, after, limit),
-			PersistentTier::Sqlite(storage) => storage.state_keys_after(operator, keyspace, after, limit),
-		}
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -209,8 +182,6 @@ pub trait Measure: Persistent {
 
 pub trait Enumerate: Persistent {
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError>;
-
-	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError>;
 }
 
 pub trait Checkpoint: Persistent {

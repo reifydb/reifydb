@@ -30,8 +30,8 @@ use crate::{
 	state::typed::{SuffixBytes, typed_key},
 };
 
-fn catalogue() -> Vec<(&'static str, KeyspaceId, bool)> {
-	KEYSPACES.iter().map(|spec| (spec.name, spec.id, spec.range_cached)).collect()
+fn catalogue() -> Vec<(&'static str, KeyspaceId)> {
+	KEYSPACES.iter().map(|spec| (spec.name, spec.id)).collect()
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn a_session_member_derives_the_row_index_entry_of_its_partition() {
 
 #[test]
 fn every_keyspace_names_itself_the_way_its_id_does() {
-	for (name, id, _) in catalogue() {
+	for (name, id) in catalogue() {
 		assert_eq!(name, id.name(), "{name} and its id disagree on the name");
 	}
 }
@@ -92,7 +92,7 @@ fn every_keyspace_names_itself_the_way_its_id_does() {
 #[test]
 fn no_two_keyspaces_claim_the_same_id() {
 	let mut seen = HashSet::new();
-	for (name, id, _) in catalogue() {
+	for (name, id) in catalogue() {
 		assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 	}
 	assert_eq!(seen.len(), 38, "a keyspace was added or removed without updating the catalogue size");

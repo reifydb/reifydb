@@ -35,7 +35,6 @@ pub struct Extremum;
 impl Keyspace for Extremum {
 	const ID: KeyspaceId = KeyspaceId::EXTREMUM;
 	const NAME: &'static str = "EXTREMUM";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = ExtremumKey;
 	type Suffix = ExtremumSuffix;

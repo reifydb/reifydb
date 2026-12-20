@@ -26,7 +26,7 @@ use reifydb_core::{
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::row_number::RowNumber};
 
 use super::{
-	BucketMap,
+	Bucket, BucketMap,
 	write::{Staged, StandardBucket},
 };
 use crate::types::Scan;
@@ -86,10 +86,19 @@ fn a_write_bucket_ranges_its_suffixes_in_the_order_the_key_type_declares() {
 		bucket.record(GroupId::hashed(Hash128(7)), suffix(n), Some(row(&format!("v{n}"))));
 	}
 
-	let order: Vec<u64> = bucket.range(GroupId::hashed(Hash128(7)), ..).map(|(key, _)| key.0.0).collect();
+	let group = GroupId::hashed(Hash128(7));
+	let order: Vec<EncodedKey> = bucket
+		.encoded_range_in(group, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, usize::MAX)
+		.into_iter()
+		.map(|(key, _)| key.into_encoded())
+		.collect();
+	let expected: Vec<EncodedKey> = [1u64, 2, 3]
+		.map(|n| {
+			OperatorStateKey::inner_encoded(group, JoinLeft::ID, suffix(n).to_suffix_bytes()).into_encoded()
+		})
+		.to_vec();
 	assert_eq!(
-		order,
-		vec![1, 2, 3],
+		order, expected,
 		"the flush merges the bucket against a sorted page, so out of order iteration corrupts the merge"
 	);
 }
@@ -259,7 +268,7 @@ fn expected_order() -> Vec<EncodedKey> {
 fn a_range_spanning_two_keyspaces_pages_without_skipping_a_key() {
 	let map = seeded_pair();
 	let whole: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, usize::MAX)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, usize::MAX)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -269,7 +278,7 @@ fn a_range_spanning_two_keyspaces_pages_without_skipping_a_key() {
 	let mut paged = Vec::new();
 	let mut cursor = Bound::Unbounded;
 	loop {
-		let page = map.encoded_range(OP, &cursor, &Bound::Unbounded, Scan::Forward, usize::MAX);
+		let page = map.encoded_range_shadowed(OP, &cursor, &Bound::Unbounded, Scan::Forward, usize::MAX);
 		let Some((key, _)) = page.first() else {
 			break;
 		};
@@ -288,7 +297,7 @@ fn a_bounded_range_keeps_the_keys_between_its_bounds_and_no_others() {
 	let upper = all[5].clone();
 
 	let seen: Vec<EncodedKey> = map
-		.encoded_range(
+		.encoded_range_shadowed(
 			OP,
 			&Bound::Included(lower.clone()),
 			&Bound::Excluded(upper.clone()),
@@ -308,7 +317,7 @@ fn a_forward_page_stops_at_its_limit_and_keeps_the_leading_keys() {
 	let all = expected_order();
 
 	let page: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, 3)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, 3)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -322,7 +331,7 @@ fn a_backward_page_returns_the_trailing_keys_in_ascending_order() {
 	let all = expected_order();
 
 	let page: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 3)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 3)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -336,7 +345,7 @@ fn a_backward_page_that_crosses_a_group_stays_one_ascending_run() {
 	let all = expected_order();
 
 	let page: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 5)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 5)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -349,12 +358,12 @@ fn a_limit_wider_than_the_range_returns_every_key() {
 	let map = seeded_pair();
 
 	let forward: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, 99)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, 99)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
 	let backward: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 99)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 99)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -364,24 +373,10 @@ fn a_limit_wider_than_the_range_returns_every_key() {
 }
 
 #[test]
-fn a_zero_limit_returns_nothing_without_underflowing_the_remainder() {
-	let map = seeded_pair();
-
-	assert!(
-		map.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, 0).is_empty(),
-		"a zero limit must take nothing"
-	);
-	assert!(
-		map.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Backward, 0).is_empty(),
-		"a zero limit must take nothing backward either"
-	);
-}
-
-#[test]
 fn a_reverse_scan_is_the_exact_mirror_of_a_forward_one() {
 	let map = seeded_pair();
 	let forward: Vec<EncodedKey> = map
-		.encoded_range(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, usize::MAX)
+		.encoded_range_shadowed(OP, &Bound::Unbounded, &Bound::Unbounded, Scan::Forward, usize::MAX)
 		.into_iter()
 		.map(|(key, _)| key.into_encoded())
 		.collect();
@@ -400,7 +395,7 @@ fn a_whole_operator_scan_names_no_group_and_still_sweeps_every_one() {
 	let empty = EncodedKey::new(Vec::new());
 
 	let seen: Vec<EncodedKey> = map
-		.encoded_range(
+		.encoded_range_shadowed(
 			OP,
 			&Bound::Included(empty.clone()),
 			&Bound::Excluded(empty.clone()),
@@ -420,7 +415,7 @@ fn a_group_data_sweep_stops_at_its_own_group() {
 	let range = group_data_inner_range(GroupId::hashed(Hash128(9)));
 
 	let strayed: Vec<GroupId> = map
-		.encoded_range(OP, &range.start, &range.end, Scan::Forward, usize::MAX)
+		.encoded_range_shadowed(OP, &range.start, &range.end, Scan::Forward, usize::MAX)
 		.into_iter()
 		.map(|(key, _)| OperatorStateKey::decode_inner(key.as_slice()).expect("a stored key decodes").0)
 		.filter(|group| *group != GroupId::hashed(Hash128(9)))

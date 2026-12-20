@@ -98,7 +98,6 @@ pub struct JoinLeft;
 impl Keyspace for JoinLeft {
 	const ID: KeyspaceId = KeyspaceId::JOIN_LEFT;
 	const NAME: &'static str = "JOIN_LEFT";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinLeftKey;
 	type Suffix = Asc<RowNumber>;
@@ -121,7 +120,6 @@ pub struct JoinRight;
 impl Keyspace for JoinRight {
 	const ID: KeyspaceId = KeyspaceId::JOIN_RIGHT;
 	const NAME: &'static str = "JOIN_RIGHT";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinRightKey;
 	type Suffix = Asc<RowNumber>;
@@ -144,7 +142,6 @@ pub struct JoinPublished;
 impl Keyspace for JoinPublished {
 	const ID: KeyspaceId = KeyspaceId::JOIN_PUBLISHED;
 	const NAME: &'static str = "JOIN_PUBLISHED";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinPublishedKey;
 	type Suffix = Asc<RowNumber>;
@@ -167,7 +164,6 @@ pub struct JoinPin;
 impl Keyspace for JoinPin {
 	const ID: KeyspaceId = KeyspaceId::JOIN_PIN;
 	const NAME: &'static str = "JOIN_PIN";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinPinKey;
 	type Suffix = JoinPinSuffix;
@@ -197,7 +193,6 @@ pub struct JoinSchema;
 impl Keyspace for JoinSchema {
 	const ID: KeyspaceId = KeyspaceId::JOIN_SCHEMA;
 	const NAME: &'static str = "JOIN_SCHEMA";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinSchemaKey;
 	type Suffix = JoinSchemaKey;
@@ -217,7 +212,6 @@ pub struct JoinRowForget;
 impl Keyspace for JoinRowForget {
 	const ID: KeyspaceId = KeyspaceId::JOIN_ROW_FORGET;
 	const NAME: &'static str = "JOIN_ROW_FORGET";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinRowForgetKey;
 	type Suffix = JoinRowForgetSuffix;
@@ -250,7 +244,6 @@ pub struct JoinRowMapping;
 impl Keyspace for JoinRowMapping {
 	const ID: KeyspaceId = KeyspaceId::JOIN_ROW_MAPPING;
 	const NAME: &'static str = "JOIN_ROW_MAPPING";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = JoinRowMappingKey;
 	type Suffix = JoinRowMappingKey;

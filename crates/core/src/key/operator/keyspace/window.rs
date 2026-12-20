@@ -85,7 +85,6 @@ pub struct Accumulator;
 impl Keyspace for Accumulator {
 	const ID: KeyspaceId = KeyspaceId::ACCUMULATOR;
 	const NAME: &'static str = "ACCUMULATOR";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = AccumulatorKey;
 	type Suffix = ();
@@ -107,7 +106,6 @@ pub struct RollingPane;
 impl Keyspace for RollingPane {
 	const ID: KeyspaceId = KeyspaceId::ROLLING_PANE;
 	const NAME: &'static str = "ROLLING_PANE";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RollingPaneKey;
 	type Suffix = Asc<u64>;
@@ -130,7 +128,6 @@ pub struct Session;
 impl Keyspace for Session {
 	const ID: KeyspaceId = KeyspaceId::SESSION;
 	const NAME: &'static str = "SESSION";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = SessionKey;
 	type Suffix = ();
@@ -152,7 +149,6 @@ pub struct RollingMeta;
 impl Keyspace for RollingMeta {
 	const ID: KeyspaceId = KeyspaceId::ROLLING_META;
 	const NAME: &'static str = "ROLLING_META";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RollingMetaKey;
 	type Suffix = ();
@@ -174,7 +170,6 @@ pub struct EngineMeta;
 impl Keyspace for EngineMeta {
 	const ID: KeyspaceId = KeyspaceId::ENGINE_META;
 	const NAME: &'static str = "ENGINE_META";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = EngineMetaKey;
 	type Suffix = ();
@@ -196,7 +191,6 @@ pub struct Emit;
 impl Keyspace for Emit {
 	const ID: KeyspaceId = KeyspaceId::EMIT;
 	const NAME: &'static str = "EMIT";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = EmitKey;
 	type Suffix = Asc<RowNumber>;
@@ -219,7 +213,6 @@ pub struct RowIndex;
 impl Keyspace for RowIndex {
 	const ID: KeyspaceId = KeyspaceId::ROW_INDEX;
 	const NAME: &'static str = "ROW_INDEX";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RowIndexKey;
 	type Suffix = Asc<RowNumber>;
@@ -242,7 +235,6 @@ pub struct SessionMember;
 impl Keyspace for SessionMember {
 	const ID: KeyspaceId = KeyspaceId::SESSION_MEMBER;
 	const NAME: &'static str = "SESSION_MEMBER";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = SessionMemberKey;
 	type Suffix = Asc<RowNumber>;
@@ -265,7 +257,6 @@ pub struct GuestAccumulator;
 impl Keyspace for GuestAccumulator {
 	const ID: KeyspaceId = KeyspaceId::GUEST_ACCUMULATOR;
 	const NAME: &'static str = "GUEST_ACCUMULATOR";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = GuestAccumulatorKey;
 	type Suffix = Asc<[u8; 16]>;
@@ -288,7 +279,6 @@ pub struct WindowCell;
 impl Keyspace for WindowCell {
 	const ID: KeyspaceId = KeyspaceId::WINDOW_CELL;
 	const NAME: &'static str = "WINDOW_CELL";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = WindowCellKey;
 	type Suffix = ();
@@ -310,7 +300,6 @@ pub struct GuestWindowCell;
 impl Keyspace for GuestWindowCell {
 	const ID: KeyspaceId = KeyspaceId::GUEST_WINDOW_CELL;
 	const NAME: &'static str = "GUEST_WINDOW_CELL";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = GuestWindowCellKey;
 	type Suffix = Asc<[u8; 16]>;

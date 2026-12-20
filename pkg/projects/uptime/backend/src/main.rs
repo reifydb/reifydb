@@ -21,8 +21,8 @@ use std::{
 use clap::Parser;
 use libc::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, c_int, sighandler_t, signal};
 use reifydb::{
-	Clock, SqliteConfig, WithSubsystem, allocator, runtime::context::rng::Rng, server, system,
-	value::value::duration::Duration,
+	Clock, Database, Engine, ServerBuilder, SqliteConfig, WithSubsystem, allocator, runtime::context::rng::Rng,
+	server, system, value::value::duration::Duration,
 };
 use reifydb_client::{WireFormat, WsClient};
 use reifydb_uptime::migration_path;
@@ -70,6 +70,20 @@ async fn await_termination_signal() {
 	}
 }
 
+fn serve<E: Engine>(builder: ServerBuilder<E>, args: &RunArgs) -> Database {
+	let reifydb_http_bind = args.reifydb_http_bind.clone();
+	let reifydb_ws_bind = args.reifydb_ws_bind.clone();
+	builder.with_http(move |http| http.bind_addr(reifydb_http_bind))
+		.with_ws(move |ws| ws.bind_addr(reifydb_ws_bind))
+		.with_flow(|flow| flow)
+		.with_migrations(migration_path())
+		.with_tracing(|t| {
+			t.with_console(|console| console.color(true)).with_filter("info,reifydb_uptime=debug")
+		})
+		.build()
+		.expect("failed to build reifydb database")
+}
+
 fn main() {
 	allocator::verify();
 	system::raise_fd_limit();
@@ -82,25 +96,12 @@ fn main() {
 		return;
 	}
 
-	let builder = if args.memory {
-		server::memory()
+	let mut db = if args.memory {
+		serve(server::memory(), &args)
 	} else {
 		create_dir_all(&args.data_dir).expect("failed to create data directory");
-		server::sqlite(SqliteConfig::new(&args.data_dir))
+		serve(server::sqlite(SqliteConfig::new(&args.data_dir)), &args)
 	};
-
-	let reifydb_http_bind = args.reifydb_http_bind.clone();
-	let reifydb_ws_bind = args.reifydb_ws_bind.clone();
-	let mut db = builder
-		.with_http(move |http| http.bind_addr(reifydb_http_bind))
-		.with_ws(move |ws| ws.bind_addr(reifydb_ws_bind))
-		.with_flow(|flow| flow)
-		.with_migrations(migration_path())
-		.with_tracing(|t| {
-			t.with_console(|console| console.color(true)).with_filter("info,reifydb_uptime=debug")
-		})
-		.build()
-		.expect("failed to build reifydb database");
 
 	let state = AppState::new(&db, args);
 	let handle = state.tokio.clone();

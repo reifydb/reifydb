@@ -91,7 +91,7 @@ fn test_query_memory_limit_requires_restart_and_optional() {
 #[test]
 fn test_all_contains_every_compact_key_and_has_expected_len() {
 	let all = ConfigKey::all();
-	assert_eq!(all.len(), 63);
+	assert_eq!(all.len(), 62);
 	assert!(all.contains(&ConfigKey::FlowLookupTrackerEntries));
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
@@ -112,7 +112,6 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::FlowJoinProbeBlockSize));
 	assert!(all.contains(&ConfigKey::MinHistoryHorizon));
 	assert!(all.contains(&ConfigKey::FlowLoadBatchBytes));
-	assert!(all.contains(&ConfigKey::OperatorRangeTierBytes));
 	assert!(all.contains(&ConfigKey::OperatorDirtyBytes));
 	assert!(all.contains(&ConfigKey::MultiPointBufferShards));
 	assert!(all.contains(&ConfigKey::MultiRangeBufferShards));

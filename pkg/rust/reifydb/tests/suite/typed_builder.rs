@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb::{Database, EmbeddedBuilder, Engine, Params, SqliteConfig, WalMode, embedded};
+use reifydb_codec::frame::Frame;
+use reifydb_testing::tempdir::temp_dir;
+
+fn shared<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
+	// One helper must configure both chains, otherwise downstream code would fork per engine.
+	builder.with_fast_shutdown().with_wal(|wal| wal.mode(WalMode::default()))
+}
+
+fn rows(db: &Database) -> usize {
+	let frames: Vec<Frame> = db.query_as_root("FROM app::t", Params::None).expect("read the table");
+	frames.iter().map(|frame| frame.row_count()).sum()
+}
+
+fn seed(db: &Database) {
+	db.admin_as_root("CREATE NAMESPACE app", Params::None).expect("create namespace");
+	db.admin_as_root("CREATE TABLE app::t { id: int32 }", Params::None).expect("create table");
+	db.command_as_root("INSERT app::t [{ id: 1 }, { id: 2 }]", Params::None).expect("insert");
+}
+
+#[test]
+fn the_memory_chain_opens_and_round_trips_a_write() {
+	// The memory chain must reach a working store, so a write is readable in the same database.
+	let db = shared(embedded::memory()).build().expect("memory database must build");
+	seed(&db);
+	assert_eq!(rows(&db), 2, "the memory database must return both inserted rows");
+}
+
+#[test]
+fn the_sqlite_chain_opens_sqlite_files_and_keeps_writes_across_a_reopen() {
+	// The sqlite chain must open the on-disk stores, otherwise a reopen would lose every row.
+	temp_dir(|path| {
+		{
+			let mut db = shared(embedded::sqlite(SqliteConfig::new(path.join("db"))))
+				.build()
+				.expect("fresh sqlite database must build");
+			seed(&db);
+			assert_eq!(rows(&db), 2, "the sqlite database must return both inserted rows");
+			db.stop().expect("stop the sqlite database");
+		}
+		for store in ["multi.db", "single.db", "operator.db"] {
+			assert!(path.join("db").join(store).exists(), "the sqlite chain must create {store}");
+		}
+		let db = shared(embedded::sqlite(SqliteConfig::new(path.join("db"))))
+			.build()
+			.expect("sqlite database must reopen");
+		assert_eq!(rows(&db), 2, "the reopened sqlite database must still hold both rows");
+		Ok(())
+	})
+	.expect("temp dir must succeed");
+}

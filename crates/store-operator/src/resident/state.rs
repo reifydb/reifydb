@@ -53,26 +53,6 @@ impl Resident {
 		states
 	}
 
-	pub fn state_page(
-		&self,
-		operator: OperatorId,
-		start: Bound<&EncodedKey>,
-		end: Bound<&EncodedKey>,
-		limit: usize,
-	) -> BufferedRange {
-		self.page(operator, start, end, limit, Scan::Forward, false)
-	}
-
-	pub fn state_last_page(
-		&self,
-		operator: OperatorId,
-		start: Bound<&EncodedKey>,
-		end: Bound<&EncodedKey>,
-		limit: usize,
-	) -> BufferedRange {
-		self.page(operator, start, end, limit, Scan::Backward, false)
-	}
-
 	pub fn state_page_shadowed(
 		&self,
 		operator: OperatorId,
@@ -80,7 +60,7 @@ impl Resident {
 		end: Bound<&EncodedKey>,
 		limit: usize,
 	) -> BufferedRange {
-		self.page(operator, start, end, limit, Scan::Forward, true)
+		self.page(operator, start, end, limit, Scan::Forward)
 	}
 
 	pub fn state_last_page_shadowed(
@@ -90,7 +70,7 @@ impl Resident {
 		end: Bound<&EncodedKey>,
 		limit: usize,
 	) -> BufferedRange {
-		self.page(operator, start, end, limit, Scan::Backward, true)
+		self.page(operator, start, end, limit, Scan::Backward)
 	}
 
 	#[instrument(name = "store::operator::resident::state_page", level = "trace", skip(self, start, end), fields(
@@ -104,7 +84,6 @@ impl Resident {
 		end: Bound<&EncodedKey>,
 		limit: usize,
 		scan: Scan,
-		tombstones: bool,
 	) -> BufferedRange {
 		let lower = owned(start);
 		let upper = owned(end);
@@ -113,11 +92,7 @@ impl Resident {
 		if let Some(slot) = self.shared().slot(operator) {
 			let inner = lock_slot(&slot, operator);
 			if limit > 0 && !is_empty_range(&lower, &upper) {
-				let state = &inner.buckets;
-				let page = match tombstones {
-					true => state.encoded_range_shadowed(operator, &lower, &upper, scan, limit),
-					false => state.encoded_range(operator, &lower, &upper, scan, limit),
-				};
+				let page = inner.buckets.encoded_range_shadowed(operator, &lower, &upper, scan, limit);
 				items = page.into_iter().map(|(key, entry)| (key, entry.post)).collect();
 				if scan == Scan::Backward {
 					items.reverse();

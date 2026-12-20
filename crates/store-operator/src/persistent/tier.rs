@@ -13,7 +13,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
 use reifydb_wal::lsn::Lsn;
@@ -143,16 +143,6 @@ impl Enumerate for PersistentTier {
 			PersistentTier::Testing(testing) => Enumerate::operators(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.occupied_operators(),
-		}
-	}
-
-	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(Vec::new()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Testing(testing) => Enumerate::keyspaces(testing, operator),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.occupied_keyspaces(operator),
 		}
 	}
 }

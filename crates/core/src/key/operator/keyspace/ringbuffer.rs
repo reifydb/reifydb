@@ -51,7 +51,6 @@ pub struct RingbufferForward;
 impl Keyspace for RingbufferForward {
 	const ID: KeyspaceId = KeyspaceId::RINGBUFFER_FORWARD;
 	const NAME: &'static str = "RINGBUFFER_FORWARD";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RingbufferForwardKey;
 	type Suffix = RingbufferForwardKey;
@@ -71,7 +70,6 @@ pub struct RingbufferEntry;
 impl Keyspace for RingbufferEntry {
 	const ID: KeyspaceId = KeyspaceId::RINGBUFFER_ENTRY;
 	const NAME: &'static str = "RINGBUFFER_ENTRY";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RingbufferEntryKey;
 	type Suffix = RingbufferEntryKey;
@@ -91,7 +89,6 @@ pub struct RingbufferNextRow;
 impl Keyspace for RingbufferNextRow {
 	const ID: KeyspaceId = KeyspaceId::RINGBUFFER_NEXT_ROW;
 	const NAME: &'static str = "RINGBUFFER_NEXT_ROW";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RingbufferNextRowKey;
 	type Suffix = RingbufferNextRowKey;
@@ -111,7 +108,6 @@ pub struct RingbufferMeta;
 impl Keyspace for RingbufferMeta {
 	const ID: KeyspaceId = KeyspaceId::RINGBUFFER_META;
 	const NAME: &'static str = "RINGBUFFER_META";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = RingbufferMetaKey;
 	type Suffix = RingbufferMetaKey;
@@ -131,7 +127,6 @@ pub struct PartitionedRingbufferEntry;
 impl Keyspace for PartitionedRingbufferEntry {
 	const ID: KeyspaceId = KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY;
 	const NAME: &'static str = "PARTITIONED_RINGBUFFER_ENTRY";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = PartitionedRingbufferEntryKey;
 	type Suffix = PartitionedRingbufferEntryKey;
@@ -151,7 +146,6 @@ pub struct PartitionedRingbufferMeta;
 impl Keyspace for PartitionedRingbufferMeta {
 	const ID: KeyspaceId = KeyspaceId::PARTITIONED_RINGBUFFER_META;
 	const NAME: &'static str = "PARTITIONED_RINGBUFFER_META";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = PartitionedRingbufferMetaKey;
 	type Suffix = PartitionedRingbufferMetaKey;

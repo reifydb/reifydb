@@ -7,6 +7,7 @@ mod walk;
 
 use std::{
 	cmp::Reverse,
+	collections::BTreeMap,
 	num::NonZeroU64,
 	sync::{
 		Arc, Condvar, Mutex, OnceLock,
@@ -17,7 +18,10 @@ use std::{
 	time::Duration,
 };
 
-use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -28,7 +32,7 @@ use reifydb_core::{
 	key::{
 		bound::TaggedKeyBoundRange,
 		operator::state::{
-			GroupStateKey, KeyspaceId,
+			GroupStateKey, KeyspaceId, OperatorStateKey,
 			group::GroupId,
 			mask::KeyspaceMask,
 			range::{group_range, keyspace_range},
@@ -36,7 +40,6 @@ use reifydb_core::{
 	},
 	metrics::scan::{PageRequests, StoredRowsRead},
 };
-use reifydb_filter::source::KeyFilterSource;
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::state_key;
@@ -46,14 +49,11 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	actor::resident_flush::flush_now,
 	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
-	error::StoreOperatorError,
 	persistent::{
-		Enumerate, PersistentTier,
-		filter::OperatorStateKeySource,
+		Page, PersistentTier,
 		sqlite::SqlitePersistent,
 		testing::{PersistentHooks, ReadOutcome},
 	},
-	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
 	store::StandardOperatorStore,
 	types::OperatorWrite,
@@ -79,7 +79,6 @@ fn store_fixture_with(resident: ResidentConfig) -> (StandardOperatorStore, Sqlit
 	let store = StandardOperatorStore::new(OperatorStoreConfig {
 		resident,
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::Sqlite(storage))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner,
 	});
 	(store, guard)
@@ -248,6 +247,50 @@ fn a_group_page_hides_a_buffered_tombstone_over_a_durable_row() {
 }
 
 #[test]
+fn a_group_page_finds_rows_in_every_keyspace_an_operator_wrote_before_and_after_a_flush() {
+	// The caller's mask is the only keyspace filter, so a mask lost on the way to sqlite must drop flushed rows.
+	let (store, _guard) = store_fixture_with(ResidentConfig {
+		storage: Resident::with_limits(ResidentLimits {
+			budget: ByteSize::from_bytes(1),
+			..ResidentLimits::default()
+		}),
+		..ResidentConfig::default()
+	});
+	let groups = [sweep_group(11), sweep_group(22)];
+	let keyspaces =
+		[KeyspaceId::JOIN_LEFT, KeyspaceId::JOIN_RIGHT, KeyspaceId::JOIN_ROW_FORGET, KeyspaceId::ACCUMULATOR];
+	let mut writes = Vec::new();
+	for group in groups {
+		for keyspace in keyspaces {
+			writes.push(sweep_insert(group, keyspace, 0, "written"));
+		}
+	}
+	store.apply_batch_with_checkpoints(&writes, &[], &[], &[], Some(next_lsn())).unwrap();
+
+	let expected: Vec<EncodedKey> = encoded_order(&groups)
+		.into_iter()
+		.flat_map(|group| {
+			let mut keys: Vec<EncodedKey> =
+				keyspaces.iter().map(|keyspace| sweep_key(group, *keyspace, 0)).collect();
+			keys.sort();
+			keys
+		})
+		.collect();
+	let keys_of = |store: &StandardOperatorStore| -> Vec<EncodedKey> {
+		group_page(store, &groups).into_iter().map(|(key, _)| key.into_encoded()).collect()
+	};
+
+	assert_eq!(keys_of(&store), expected, "every keyspace is read while its rows are still buffered");
+	flush(&store);
+	while store.resident.evict_to_capacity().0 > 0 {}
+	let stored: Vec<KeyspaceId> = stored_keys(&store).into_iter().map(|(keyspace, _)| keyspace).collect();
+	let mut written = keyspaces.to_vec();
+	written.sort();
+	assert_eq!(stored, written, "every keyspace must reach sqlite, otherwise the stored read is never exercised");
+	assert_eq!(keys_of(&store), expected, "every keyspace is read once its rows live only in sqlite");
+}
+
+#[test]
 fn a_group_page_never_answers_with_a_group_outside_the_set() {
 	let (store, _guard) = store_fixture();
 	let groups = [sweep_group(11), sweep_group(22), sweep_group(33)];
@@ -312,7 +355,6 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 			..ResidentConfig::default()
 		},
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: actor_system.spawner(),
 	});
 	let groups = [sweep_group(11), sweep_group(22), sweep_group(33), sweep_group(44)];
@@ -597,104 +639,6 @@ fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
 	assert_eq!(first.0.as_encoded(), &key(4), "the first live row must follow the three hidden ones");
 }
 
-struct EnumerateFault {
-	from_call: u64,
-	calls: AtomicU64,
-	armed: AtomicBool,
-}
-
-impl EnumerateFault {
-	fn from_call(from_call: u64) -> Arc<Self> {
-		Arc::new(Self {
-			from_call,
-			calls: AtomicU64::new(0),
-			armed: AtomicBool::new(true),
-		})
-	}
-
-	fn disarmed() -> Arc<Self> {
-		Arc::new(Self {
-			from_call: 1,
-			calls: AtomicU64::new(0),
-			armed: AtomicBool::new(false),
-		})
-	}
-}
-
-impl PersistentHooks for EnumerateFault {
-	fn on_enumerate(&self) -> Result<(), StoreOperatorError> {
-		let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
-		if self.armed.load(Ordering::SeqCst) && call >= self.from_call {
-			return Err(StoreOperatorError::Backend {
-				message: "enumeration refused".to_string(),
-			});
-		}
-		Ok(())
-	}
-}
-
-fn faulted_store(fault: Arc<EnumerateFault>) -> StandardOperatorStore {
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::testing(clock);
-	let spawner = actor_system.spawner();
-	StandardOperatorStore::new(OperatorStoreConfig {
-		resident: Default::default(),
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(fault))),
-		range: Some(OperatorRangeConfig::testing()),
-		spawner,
-	})
-}
-
-#[test]
-#[should_panic(expected = "a failed one skips the key filter")]
-fn a_failed_census_at_start_stops_the_store_before_it_skips_the_key_filter() {
-	faulted_store(EnumerateFault::from_call(1));
-}
-
-#[test]
-fn a_failed_keyspace_enumeration_fails_the_group_page() {
-	let fault = EnumerateFault::disarmed();
-	let store = faulted_store(fault.clone());
-	fault.armed.store(true, Ordering::SeqCst);
-
-	let page = store.group_pages(OP, &[group()], RowLimit::new(NonZeroU64::new(16).unwrap()), KeyspaceMask::all());
-
-	assert!(page.is_err(), "a group page over a failed enumeration must fail, got {page:?}");
-}
-
-#[test]
-fn a_failed_keyspace_enumeration_fails_a_group_range_batch() {
-	let fault = EnumerateFault::disarmed();
-	let store = faulted_store(fault.clone());
-	fault.armed.store(true, Ordering::SeqCst);
-
-	let batch = store.pages(group_range(OP, group()), RowLimit::new(NonZeroU64::new(16).unwrap()));
-
-	assert!(batch.is_err(), "a group range over a failed enumeration must fail, got {batch:?}");
-}
-
-#[test]
-fn a_key_filter_restart_still_scans_a_keyspace_whose_last_key_is_deleted_but_not_flushed() {
-	let (store, _guard) = store_fixture();
-	store.apply_batch_with_checkpoints(&[insert(1, "only")], &[], &[], &[], Some(next_lsn())).unwrap();
-	flush(&store);
-	store.apply_batch_with_checkpoints(&[remove(1)], &[], &[], &[], Some(next_lsn())).unwrap();
-	assert_eq!(last(&store), None, "precondition: the delete is buffered, so the store reads no row");
-	let mut source = OperatorStateKeySource::new(store.persistent.clone());
-
-	source.restart();
-	let slice = source.next_slice(16).unwrap();
-
-	assert_eq!(slice.hashes.len(), 1, "the durable key must be fed to the rebuilt filter");
-}
-
-#[test]
-#[should_panic(expected = "a filter built on a partial one misses live keys")]
-fn a_failed_enumeration_stops_the_key_filter_rebuild() {
-	let mut source = OperatorStateKeySource::new(PersistentTier::testing(EnumerateFault::from_call(1)));
-	source.restart();
-}
-
 fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
 		version: CommitVersion(version),
@@ -703,12 +647,16 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 }
 
 fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey>)> {
-	let mut keyspaces = store.persistent.keyspaces(OP).unwrap();
-	keyspaces.sort_unstable();
-	keyspaces
-		.into_iter()
-		.map(|keyspace| (keyspace, store.persistent.state_keys_after(OP, keyspace, None, 1_024).unwrap()))
-		.collect()
+	// Groups every durable key of the operator by keyspace, so a stray row in any table shows up in the compare.
+	let stored =
+		Page::range_batch(&store.persistent, OP, EncodedKeyRange::all(), 1_024, KeyspaceMask::all()).unwrap();
+	assert!(!stored.has_more, "the durable scan must fit one batch, otherwise the compare misses rows");
+	let mut by_keyspace: BTreeMap<KeyspaceId, Vec<EncodedKey>> = BTreeMap::new();
+	for (key, _) in stored.items {
+		let (_, keyspace, _) = OperatorStateKey::decode_inner(key.as_slice()).expect("a stored key decodes");
+		by_keyspace.entry(keyspace).or_default().push(key.into_encoded());
+	}
+	by_keyspace.into_iter().collect()
 }
 
 #[test]
@@ -759,7 +707,7 @@ fn a_forget_replayed_after_its_flush_leaves_the_disk_as_one_forget_does() {
 }
 
 #[test]
-fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behind() {
+fn a_flush_landing_inside_a_write_loses_none_of_its_removals() {
 	let (store, _guard) = store_fixture();
 	let rows: Vec<OperatorWrite> = (0..8).map(|suffix| insert(suffix, "v")).collect();
 	store.apply_batch_with_checkpoints(&rows, &[], &[], &[], Some(next_lsn())).unwrap();
@@ -785,12 +733,6 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 	store.apply_batch_with_checkpoints(&removes, &[], &[], &[], Some(next_lsn())).unwrap();
 	flusher.lock().unwrap().take().expect("the write must reach the hook").join().unwrap();
 
-	let composition = store.range.tiers().and_then(|tiers| tiers.of(KEYSPACE)).map(|tier| tier.composition());
-	assert_eq!(
-		composition.map(|c| c.deleted),
-		Some(0),
-		"a flushed removal must leave no delete mark: {composition:?}"
-	);
 	assert_eq!(
 		store.walk(all(), WalkStep::new(NonZeroU64::new(1024).unwrap())).map(|item| item.unwrap()).count(),
 		1,

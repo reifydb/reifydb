@@ -23,7 +23,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::{persistent::PersistentTier, range::OperatorRangeConfig, resident::ResidentLimits};
+use reifydb_store_operator::{persistent::PersistentTier, resident::ResidentLimits};
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_flow::builder::FlowConfigurator;
@@ -44,7 +44,6 @@ type PoolConfigSources = (
 	PoolConfig,
 	Option<MultiPointConfig>,
 	Option<MultiRangeConfig>,
-	Option<OperatorRangeConfig>,
 	u32,
 	ResidentLimits,
 	Duration,
@@ -53,21 +52,21 @@ type PoolConfigSources = (
 	Recovery,
 );
 
-fn pool_config_from_sources(
+fn pool_config_from_sources<E: Engine>(
 	ctx: &TransactionContext,
-	factory: &StorageFactory,
+	engine: &E,
 	overrides: &[(ConfigKey, Value)],
 	wal_config: WalConfig,
 	wal_fs: Option<(Fs, PathBuf)>,
 	clock: &Clock,
 ) -> Result<PoolConfigSources, ValueError> {
-	let multi_commit_store = factory.open_multi_commit_store();
-	let multi_persistent = factory.open_multi_persistent();
+	let multi_commit_store = CommitStore::new();
+	let multi_persistent = engine.open_multi_persistent();
 	let (saved_through, persisted_high) = match multi_persistent.as_ref() {
 		Some(persistent) => (persistent.saved_through()?, persistent.persisted_high_water()?),
 		None => (CommitVersion(0), CommitVersion(0)),
 	};
-	let wal = commit_wal(factory, clock, wal_config, wal_fs);
+	let wal = commit_wal(engine, clock, wal_config, wal_fs);
 	let recovery = replay(&wal, &multi_commit_store, saved_through, persisted_high);
 	let resolved = resolve_startup_configs(ctx, &multi_commit_store, multi_persistent.as_ref(), overrides)?;
 	if let Some(persistent) = multi_persistent.as_ref() {
@@ -79,7 +78,6 @@ fn pool_config_from_sources(
 		resolved.pools,
 		resolved.multi_point,
 		resolved.multi_range,
-		resolved.operator_range,
 		resolved.operator_wal_autocheckpoint,
 		resolved.operator_resident,
 		resolved.operator_flush_interval,
@@ -97,16 +95,14 @@ use reifydb_store_column::store::ColumnStore;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_value::error::ValueError;
 
-use super::{DatabaseBuilder, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
-#[cfg(all(feature = "column", reifydb_target = "host"))]
-use crate::api;
+use super::{DatabaseBuilder, Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
 use crate::{
 	Database, MigrationSource,
-	api::{StorageFactory, commit_wal, transaction},
+	api::{commit_wal, transaction},
 };
 
-pub struct EmbeddedBuilder {
-	storage_factory: StorageFactory,
+pub struct EmbeddedBuilder<E: Engine> {
+	engine: E,
 	runtime_config: Option<RuntimeConfig>,
 	interceptors: InterceptorBuilder,
 	subsystem_factories: Vec<Box<dyn SubsystemFactory>>,
@@ -132,10 +128,10 @@ pub struct EmbeddedBuilder {
 	wal_fs: Option<(Fs, PathBuf)>,
 }
 
-impl EmbeddedBuilder {
-	pub fn new(storage_factory: StorageFactory) -> Self {
+impl<E: Engine> EmbeddedBuilder<E> {
+	pub fn new(engine: E) -> Self {
 		Self {
-			storage_factory,
+			engine,
 			runtime_config: None,
 			interceptors: InterceptorBuilder::new(),
 			subsystem_factories: Vec::new(),
@@ -309,7 +305,6 @@ impl EmbeddedBuilder {
 			pool_config,
 			multi_point_buffer,
 			multi_range_buffer,
-			operator_range_buffer,
 			operator_wal_autocheckpoint,
 			operator_resident,
 			operator_flush_interval,
@@ -318,17 +313,14 @@ impl EmbeddedBuilder {
 			recovery,
 		) = pool_config_from_sources(
 			&boot_ctx,
-			&self.storage_factory,
+			&self.engine,
 			&self.bootstrap_configs,
 			wal_config,
 			self.wal_fs,
 			&boot_clock,
 		)?;
 		#[cfg(all(feature = "column", reifydb_target = "host"))]
-		let column_dir = match &self.storage_factory {
-			StorageFactory::Sqlite(config) => Some(api::column_dir(config)),
-			StorageFactory::Memory => None,
-		};
+		let column_dir = self.engine.column_dir();
 		let runtime_config = self.runtime_config.unwrap_or_default();
 		install_fatal(runtime_config.fatal);
 		#[cfg(not(target_arch = "wasm32"))]
@@ -340,12 +332,11 @@ impl EmbeddedBuilder {
 		let rng = runtime.rng().clone();
 
 		let (multi_store, single_store, operator_store, transaction_single, eventbus) =
-			self.storage_factory.create_with_multi_commit_store(
+			self.engine.create_stores(
 				multi_commit_store,
 				multi_persistent,
 				multi_point_buffer,
 				multi_range_buffer,
-				operator_range_buffer,
 				operator_wal_autocheckpoint,
 				operator_resident,
 				operator_flush_interval,
@@ -450,7 +441,7 @@ impl EmbeddedBuilder {
 	}
 }
 
-impl WithSubsystem for EmbeddedBuilder {
+impl<E: Engine> WithSubsystem for EmbeddedBuilder<E> {
 	#[cfg(feature = "sub_tracing")]
 	fn with_tracing<F>(mut self, configurator: F) -> Self
 	where
@@ -484,7 +475,7 @@ impl WithSubsystem for EmbeddedBuilder {
 	}
 }
 
-impl WithInterceptorBuilder for EmbeddedBuilder {
+impl<E: Engine> WithInterceptorBuilder for EmbeddedBuilder<E> {
 	fn interceptor_builder_mut(&mut self) -> &mut InterceptorBuilder {
 		&mut self.interceptors
 	}

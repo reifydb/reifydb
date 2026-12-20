@@ -21,11 +21,7 @@ use tracing::{instrument, warn};
 
 use crate::{
 	error::StoreOperatorError,
-	range::RangeSink,
-	store::{
-		StandardOperatorStore,
-		state::{operator_queue_target, posted_rows, run_keys, run_of},
-	},
+	store::{StandardOperatorStore, state::operator_queue_target},
 	types::{DropMarker, OperatorWrite},
 };
 #[cfg(reifydb_assertions)]
@@ -59,9 +55,7 @@ impl StandardOperatorStore {
 			self.apply_operator_queue_writes(&queued);
 			#[cfg(test)]
 			self.write_interlock();
-			self.invalidate_read_batch(&state);
 		}
-		self.occupancy.record(&state);
 		Ok(())
 	}
 
@@ -81,14 +75,6 @@ impl StandardOperatorStore {
 	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
 		self.resident.operator_queues().drop_operator(operator);
 		self.resident.record_drop(DropMarker::OperatorState(operator));
-		self.occupancy.unregister(operator);
-		self.range.invalidate_operator(operator);
-		Ok(())
-	}
-
-	pub fn invalidate_group(&self, operator: OperatorId, group: GroupId) -> Result<(), StoreOperatorError> {
-		let occupied = self.occupancy.mask(operator, || self.occupied_keyspaces(operator))?;
-		self.range.invalidate_group(operator, group, occupied);
 		Ok(())
 	}
 
@@ -144,27 +130,6 @@ impl StandardOperatorStore {
 			BufferedState::Absent => self
 				.durable_get(operator, key)
 				.expect("operator durable read failed while verifying write classification"),
-		}
-	}
-
-	#[instrument(name = "store::operator::invalidate_read_batch", level = "trace", skip_all, fields(write_count = writes.len()))]
-	fn invalidate_read_batch(&self, writes: &[OperatorWrite]) {
-		if self.range.is_absent() {
-			return;
-		}
-		for run in writes.chunk_by(|left, right| run_of(left) == run_of(right)) {
-			let (operator, _) = run_of(&run[0]);
-			match &run[0] {
-				OperatorWrite::Replace {
-					..
-				} => self.range.overwrite_run(operator, &posted_rows(run)),
-				OperatorWrite::Insert {
-					..
-				} => self.range.insert_run(operator, &posted_rows(run)),
-				OperatorWrite::Remove {
-					..
-				} => self.range.mark_deleted_run(operator, &run_keys(run)),
-			}
 		}
 	}
 }

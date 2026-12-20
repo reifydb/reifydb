@@ -9,7 +9,7 @@ use std::{
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 };
 #[cfg(reifydb_assertions)]
 use reifydb_runtime::sync::mutex::MutexGuard;
@@ -25,12 +25,8 @@ use crate::resident::{
 use crate::{
 	error::StoreOperatorError,
 	operator_queue::FrozenOperatorQueues,
-	persistent::{Apply, Enumerate, Persistent},
-	range::RangeSink,
-	resident::{
-		FILTER_KEYS_MIN, FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, invalidate_flushed, staged_hash,
-		staged_write, state_hash,
-	},
+	persistent::{Apply, Persistent},
+	resident::{FORGET_CHUNK_GROUPS, FrozenSet, Resident, bucket, staged_write},
 	types::FlushBatch,
 };
 
@@ -117,11 +113,6 @@ impl Resident {
 			by_operator.entry(*operator).or_default().push(*group);
 		}
 		for (operator, groups) in by_operator {
-			if let Some(sinks) = self.shared.sinks.get() {
-				for group in &groups {
-					sinks.range.invalidate_group(operator, *group, KeyspaceMask::data());
-				}
-			}
 			let Some(slot) = self.shared.slot(operator) else {
 				continue;
 			};
@@ -164,31 +155,8 @@ impl Resident {
 		*applied = (*applied).max(Some(head));
 	}
 
-	fn arm_filter(&self) {
-		if self.shared.filter_decided.load(Ordering::Acquire) {
-			return;
-		}
-		let Some(sinks) = self.shared.sinks.get() else {
-			return;
-		};
-		let operators = match sinks.persistent.operators() {
-			Ok(operators) => operators,
-			Err(StoreOperatorError::Closed) => return,
-			Err(err) => panic!("operator enumeration failed while arming the key filter: {err}"),
-		};
-		if self.shared.filter_decided.swap(true, Ordering::AcqRel) || !operators.is_empty() {
-			return;
-		}
-		let handle = self.shared.filter.begin_rebuild(FILTER_KEYS_MIN);
-		self.shared.filter.commit_rebuild(handle);
-		if let Some(start) = self.shared.filter_check.lock().take() {
-			start();
-		}
-	}
-
 	#[instrument(name = "store::operator::resident::swap_pending", level = "debug", skip_all)]
 	fn swap_pending(&self) -> Option<FrozenSet> {
-		self.arm_filter();
 		let mut rows: Vec<(OperatorId, KeyspaceId, Box<dyn bucket::FrozenRows>)> = Vec::new();
 		let mut touched: Vec<OperatorId> = Vec::new();
 		let mut staged = 0usize;
@@ -260,7 +228,6 @@ impl Resident {
 			through,
 		} = frozen;
 		let mut writes = Vec::new();
-		let mut hashes: Vec<u64> = Vec::new();
 		for (operator, keyspace, frozen) in &rows {
 			frozen.for_each(&mut |group, suffix, post| {
 				writes.push((
@@ -268,10 +235,8 @@ impl Resident {
 					GroupStateKey::new(group, *keyspace, suffix),
 					staged_write(post.clone()),
 				));
-				hashes.push(state_hash(*operator, *keyspace, group, suffix));
 			});
 		}
-		self.shared.filter.add_many(&hashes);
 		Arc::new(FlushBatch {
 			writes,
 			checkpoints,
@@ -334,10 +299,6 @@ impl Resident {
 				});
 			*self.shared.last_saved.lock() = Some(through);
 		}
-		self.shared.filter.add_many(
-			&batch.writes.iter().map(|(operator, key, _)| staged_hash(*operator, key)).collect::<Vec<_>>(),
-		);
-		invalidate_flushed(&sinks.range, batch);
 		Ok(())
 	}
 

@@ -82,11 +82,6 @@ pub mod store {
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES: u64 = 50_000;
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING: u64 = 64;
 
-	pub const OPERATOR_RANGE_TIER: ByteSize = ByteSize::from_mib(1);
-	pub const OPERATOR_RANGE_TIER_TESTING: ByteSize = ByteSize::from_kib(32);
-
-	pub const OPERATOR_RANGE_RELIEF_INTERVAL: Duration = Duration::from_seconds_const(1);
-
 	pub const OPERATOR_RESIDENT_BUDGET: ByteSize = ByteSize::from_mib(128);
 	pub const OPERATOR_RESIDENT_BUDGET_TESTING: ByteSize = ByteSize::from_kib(64);
 
@@ -105,8 +100,6 @@ pub mod store {
 	pub const SINGLE_FLUSH_EVERY_TESTING: Duration = Duration::from_seconds_const(5);
 	pub const COMMIT_LOG_CHECKPOINT_INTERVAL: Duration = Duration::from_seconds_const(1);
 
-	pub const OPERATOR_FILTER_KEYS_MIN: u64 = 16_000_000;
-	pub const OPERATOR_FILTER_KEYS_MIN_TESTING: u64 = 4_096;
 	pub const MULTI_FILTER_KEYS_MIN: u64 = 16_000_000;
 	pub const MULTI_FILTER_KEYS_MIN_TESTING: u64 = 4_096;
 

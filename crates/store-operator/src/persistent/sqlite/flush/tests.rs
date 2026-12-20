@@ -18,7 +18,6 @@ use reifydb_core::{
 		typed::direction::{Asc, Desc},
 	},
 };
-use reifydb_filter::size::FilterSize;
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_sqlite::SqliteConfig;
 use reifydb_value::{
@@ -27,16 +26,11 @@ use reifydb_value::{
 };
 
 use crate::{
-	persistent::{
-		PersistentTier,
-		size::EstimatedState,
-		sqlite::{
-			SqlitePersistent,
-			tests::{encode, get, open, remove_one, scan, set_one, with_conn},
-			typed::table_of,
-		},
+	persistent::sqlite::{
+		SqlitePersistent,
+		tests::{encode, get, occupied_keyspaces, open, remove_one, scan, set_one, with_conn},
+		typed::table_of,
 	},
-	resident::FILTER_KEYS_MIN,
 	types::{DropMarker, FlushBatch, StagedWrite},
 };
 
@@ -106,7 +100,7 @@ fn a_drop_empties_the_operators_tables_and_a_later_write_reuses_them() {
 	batch.drops.push(DropMarker::OperatorState(OP));
 	store.flush_batch(&batch);
 	assert!(scan::<JoinLeft>(&store, OP).is_empty());
-	assert!(store.occupied_keyspaces(OP).unwrap().is_empty());
+	assert!(occupied_keyspaces(&store, OP).is_empty());
 	assert_eq!(get::<JoinLeft>(&store, neighbour, &key).as_deref(), Some(b"neighbour".as_slice()));
 	set_one::<JoinLeft>(&store, OP, &key, b"after");
 	assert_eq!(get::<JoinLeft>(&store, OP, &key).as_deref(), Some(b"after".as_slice()));
@@ -299,18 +293,4 @@ fn forgetting_half_the_groups_halves_a_sampled_row_count_across_a_restart() {
 	assert!((9_000..=11_000).contains(&after), "10000 rows are stored, {after} are estimated");
 	store.shutdown().unwrap();
 	assert_eq!(SqlitePersistent::new(config).estimated_rows(), after, "a restart must not change the count");
-}
-
-#[test]
-fn a_small_operator_store_gets_the_smallest_filter() {
-	// Without the minimum a filter for ten rows fills after a few more writes and rescans the store each time.
-	let store = open();
-	for n in 0..10 {
-		set_one::<JoinLeft>(&store, OP, &JoinLeft::join(group(7), suffix(n)), b"row");
-	}
-	assert_eq!(store.estimated_rows(), 10);
-
-	let size = EstimatedState::new(PersistentTier::Sqlite(store));
-
-	assert_eq!(size.size_keys().keys(), FILTER_KEYS_MIN);
 }

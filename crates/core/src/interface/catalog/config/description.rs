@@ -57,12 +57,6 @@ impl ConfigKey {
 				 outright, so every multi-version range scan goes to the persistent tier. Read once at boot; changing it \
 				 requires a restart."
 			}
-			ConfigKey::OperatorRangeTierBytes => {
-				"Resident byte budget for one tier of the operator-state range cache. Every cached keyspace \
-				 carries its own tier, so total cache memory is this value times the number of cached \
-				 keyspaces. None disables the cache outright, so every operator range scan goes to the \
-				 persistent tier. Read once at boot; changing it requires a restart."
-			}
 			ConfigKey::MultiPointBufferShards => {
 				"Number of lock-striped shards the multi-version point cache total budget is split across. \
 				 Raising it divides the same memory into more, smaller shards. Must be >= 1. Read once at boot; changing it \

@@ -11,7 +11,6 @@ use crate::key::{
 pub trait Keyspace: Copy + Debug + 'static {
 	const ID: KeyspaceId;
 	const NAME: &'static str;
-	const RANGE_CACHED: bool;
 
 	type GroupedKey: KeyLayout;
 	type Suffix: KeyLayout;

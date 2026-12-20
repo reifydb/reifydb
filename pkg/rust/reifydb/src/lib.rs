@@ -28,7 +28,8 @@ pub use api::{
 	*,
 };
 pub use builder::{
-	DatabaseBuilder, EmbeddedBuilder, InterceptBuilder, ServerBuilder, WithInterceptorBuilder, WithSubsystem,
+	DatabaseBuilder, EmbeddedBuilder, Engine, InterceptBuilder, Memory, ServerBuilder, Sqlite,
+	WithInterceptorBuilder, WithSubsystem,
 };
 pub use context::{RuntimeProvider, SyncContext, SystemContext};
 pub use database::Database;

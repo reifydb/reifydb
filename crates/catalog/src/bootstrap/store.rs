@@ -14,7 +14,7 @@ use reifydb_value::error::ValueError;
 use super::ensure_namespace;
 use crate::{cache::CatalogCache, catalog::Catalog};
 
-const STORE_NAMESPACES: [(NamespaceId, &str, &str, NamespaceId); 13] = [
+const STORE_NAMESPACES: [(NamespaceId, &str, &str, NamespaceId); 11] = [
 	(
 		NamespaceId::SYSTEM_METRIC_STORE_MULTI,
 		"system::metric::store::multi",
@@ -74,18 +74,6 @@ const STORE_NAMESPACES: [(NamespaceId, &str, &str, NamespaceId); 13] = [
 		"system::metric::store::operator",
 		"operator",
 		NamespaceId::SYSTEM_METRIC_STORE,
-	),
-	(
-		NamespaceId::SYSTEM_METRIC_STORE_OPERATOR_RANGE,
-		"system::metric::store::operator::range",
-		"range",
-		NamespaceId::SYSTEM_METRIC_STORE_OPERATOR,
-	),
-	(
-		NamespaceId::SYSTEM_METRIC_STORE_OPERATOR_RANGE_KEYSPACE,
-		"system::metric::store::operator::range::keyspace",
-		"keyspace",
-		NamespaceId::SYSTEM_METRIC_STORE_OPERATOR_RANGE,
 	),
 	(
 		NamespaceId::SYSTEM_METRIC_STORE_OPERATOR_PERSISTENT,

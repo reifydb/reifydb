@@ -3,107 +3,12 @@
 
 use reifydb_core::{
 	interface::catalog::id::object::ViewId,
-	key::operator::state::KeyspaceId,
 	marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency},
 };
-use reifydb_store::tier::range::RangeMetrics;
-use reifydb_store_operator::range::tiers::RangeKeyspaceMetrics;
 use reifydb_value::value::{digest::Digest, value_type::ValueType};
 
 use super::*;
-use crate::sampler::{engine_rows::latency_measures, store_rows::operator_range_keyspace_row};
-
-fn range_sample() -> RangeKeyspaceMetrics {
-	RangeKeyspaceMetrics {
-		bucket: KeyspaceId::SOURCE_WATERMARK,
-		used: ByteSize::from_bytes(20_733),
-		limit: ByteSize::from_bytes(131_072),
-		partitions: 115,
-		intervals: 203,
-		entries: 419,
-		counters: RangeMetrics {
-			hits: 1_207,
-			misses: 89,
-			exempt: 17,
-			materializes: 41,
-			materializes_refused: 5,
-			materializes_raced: 2,
-			evictions: 63,
-			point_hits: 704,
-			point_absences: 118,
-			point_misses: 22,
-		},
-	}
-}
-
-#[test]
-fn range_keyspace_row_names_the_keyspace_rather_than_numbering_it() {
-	let row = operator_range_keyspace_row(&range_sample());
-	assert_eq!(
-		row.dimensions,
-		vec![Value::Utf8("SOURCE_WATERMARK".to_string())],
-		"the dimension must be the keyspace name; a raw u8 breaks the moment a constant is renumbered"
-	);
-}
-
-#[test]
-fn the_real_custom_keyspace_keeps_its_plain_name() {
-	let mut metrics = range_sample();
-	metrics.bucket = KeyspaceId::CUSTOM_UNMANAGED;
-	let row = operator_range_keyspace_row(&metrics);
-	assert_eq!(row.dimensions, vec![Value::Utf8("CUSTOM_UNMANAGED".to_string())]);
-}
-
-#[test]
-fn range_keyspace_row_carries_every_declared_measure_exactly_once() {
-	let row = operator_range_keyspace_row(&range_sample());
-	let declared: Vec<&str> =
-		MetricsDomain::StoreOperatorRangeKeyspace.spec().measures.iter().map(|m| m.name).collect();
-	let built: Vec<&str> = row.measures.iter().map(|m| m.metric).collect();
-	assert_eq!(built, declared, "a declared measure the row omits publishes as none forever");
-}
-
-#[test]
-fn range_keyspace_row_maps_each_field_to_its_own_measure() {
-	let row = operator_range_keyspace_row(&range_sample());
-	let find =
-		|name: &str| row.measures.iter().find(|m| m.metric == name).unwrap_or_else(|| panic!("missing {name}"));
-
-	assert_eq!(find("used").reading, Reading::Bytes(ByteSize::from_bytes(20_733)));
-	assert_eq!(find("partitions").reading, Reading::Count(Count::new(115)));
-	assert_eq!(find("entries").reading, Reading::Count(Count::new(419)));
-	assert_eq!(find("hits").reading, Reading::Count(Count::new(1_207)));
-	assert_eq!(find("misses").reading, Reading::Count(Count::new(89)));
-	assert_eq!(find("materializes").reading, Reading::Count(Count::new(41)));
-	assert_eq!(find("materializes_refused").reading, Reading::Count(Count::new(5)));
-	assert_eq!(find("materializes_raced").reading, Reading::Count(Count::new(2)));
-	assert_eq!(find("evictions").reading, Reading::Count(Count::new(63)));
-	assert_eq!(find("point_hits").reading, Reading::Count(Count::new(704)));
-	assert_eq!(find("point_misses").reading, Reading::Count(Count::new(22)));
-}
-
-#[test]
-fn range_keyspace_row_kinds_match_the_declared_spec() {
-	let row = operator_range_keyspace_row(&range_sample());
-	let spec = MetricsDomain::StoreOperatorRangeKeyspace.spec();
-	for measure in &row.measures {
-		let declared = spec.measures.iter().find(|m| m.name == measure.metric).expect("declared");
-		assert_eq!(
-			measure.kind, declared.kind,
-			"{} must be pushed with the kind the spec declares, otherwise a level accumulates as a counter",
-			measure.metric
-		);
-	}
-}
-
-#[test]
-fn keyspace_rows_report_nothing_for_a_store_without_a_cache_tier() {
-	let store = OperatorStore::testing_memory();
-	assert!(
-		operator_range_keyspace_rows(&store).is_empty(),
-		"an absent range tier must publish no rows, never one row of zeros claiming a perfect cache"
-	);
-}
+use crate::sampler::engine_rows::latency_measures;
 
 #[test]
 fn smaps_is_read_on_the_first_tick_then_only_once_its_interval_has_passed() {

@@ -37,7 +37,7 @@ use reifydb_value::{
 };
 use reifydb_wal::lsn::Lsn;
 
-use crate::{Database, EmbeddedBuilder, Frame, SqliteConfig, embedded};
+use crate::{Database, EmbeddedBuilder, Engine, Frame, Memory, Sqlite, SqliteConfig, embedded};
 
 const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 const POLL_STEP: ValueDuration = ValueDuration::from_milliseconds_const(20);
@@ -275,14 +275,15 @@ impl TestDbBuilder {
 		}
 	}
 
-	fn build<F>(
+	fn build<E, F>(
 		self,
-		base: EmbeddedBuilder,
+		base: EmbeddedBuilder<E>,
 		configure: F,
 		guard: Option<SqliteTempPathGuard>,
 	) -> Result<TestDb, ValueError>
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		E: Engine,
+		F: FnOnce(EmbeddedBuilder<E>) -> EmbeddedBuilder<E>,
 	{
 		let builder = configure(base);
 		assert!(
@@ -299,42 +300,42 @@ impl TestDbBuilder {
 
 	pub fn try_memory<F>(self, configure: F) -> Result<TestDb, ValueError>
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Memory>) -> EmbeddedBuilder<Memory>,
 	{
 		self.build(embedded::memory(), configure, None)
 	}
 
 	pub fn memory<F>(self, configure: F) -> TestDb
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Memory>) -> EmbeddedBuilder<Memory>,
 	{
 		self.try_memory(configure).unwrap()
 	}
 
 	pub fn try_sqlite<F>(self, config: SqliteConfig, configure: F) -> Result<TestDb, ValueError>
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Sqlite>) -> EmbeddedBuilder<Sqlite>,
 	{
 		self.build(embedded::sqlite(config), configure, None)
 	}
 
 	pub fn sqlite<F>(self, config: SqliteConfig, configure: F) -> TestDb
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Sqlite>) -> EmbeddedBuilder<Sqlite>,
 	{
 		self.try_sqlite(config, configure).unwrap()
 	}
 
 	pub fn sqlite_at<F>(self, path: impl AsRef<Path>, configure: F) -> TestDb
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Sqlite>) -> EmbeddedBuilder<Sqlite>,
 	{
 		self.sqlite(SqliteConfig::new(path), configure)
 	}
 
 	pub fn sqlite_memory<F>(self, configure: F) -> TestDb
 	where
-		F: FnOnce(EmbeddedBuilder) -> EmbeddedBuilder,
+		F: FnOnce(EmbeddedBuilder<Sqlite>) -> EmbeddedBuilder<Sqlite>,
 	{
 		let (config, guard) = SqliteConfig::in_memory();
 		self.build(embedded::sqlite(config), configure, Some(guard)).unwrap()

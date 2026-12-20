@@ -73,7 +73,6 @@ pub struct CustomManagedLatest;
 impl Keyspace for CustomManagedLatest {
 	const ID: KeyspaceId = KeyspaceId::CUSTOM_MANAGED_LATEST;
 	const NAME: &'static str = "CUSTOM_MANAGED_LATEST";
-	const RANGE_CACHED: bool = true;
 
 	type GroupedKey = CustomManagedLatestKey;
 	type Suffix = CustomManagedLatestKey;

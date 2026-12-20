@@ -133,13 +133,6 @@ impl Resident {
 					self.assert_erasable(inner, key.as_encoded());
 					return;
 				}
-				if inner.lookup(key.as_encoded()).is_none()
-					&& self.never_persisted(inner.operator, key.as_encoded())
-				{
-					#[cfg(reifydb_assertions)]
-					self.assert_erasable(inner, key.as_encoded());
-					return;
-				}
 				record_state(inner, key.as_encoded().clone(), None)
 			}
 		}

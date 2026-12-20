@@ -14,7 +14,6 @@ pub mod config;
 pub mod error;
 pub mod operator_queue;
 pub mod persistent;
-pub mod range;
 pub mod resident;
 pub mod store;
 pub mod types;

@@ -6,7 +6,7 @@ use reifydb_store_multi::{
 	store::MultiObjectSize,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::{range::tiers::RangeKeyspaceMetrics, store::OperatorStore};
+use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
 use reifydb_value::value::{Value, value_type::ValueType};
 
@@ -87,32 +87,6 @@ pub(crate) fn single_commit_rows(store: &SingleStore) -> Vec<MetricsRow> {
 			level_bytes("resident_bytes", metrics.resident_bytes),
 		],
 	}]
-}
-
-pub(crate) fn operator_range_keyspace_rows(store: &OperatorStore) -> Vec<MetricsRow> {
-	store.range_keyspace_metrics().iter().map(operator_range_keyspace_row).collect()
-}
-
-pub(crate) fn operator_range_keyspace_row(metrics: &RangeKeyspaceMetrics) -> MetricsRow {
-	MetricsRow {
-		dimensions: vec![Value::Utf8(metrics.bucket.name().to_string())],
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_bytes("limit", metrics.limit),
-			level_count("partitions", metrics.partitions as u64),
-			level_count("intervals", metrics.intervals as u64),
-			level_count("entries", metrics.entries as u64),
-			counter_count("hits", metrics.counters.hits),
-			counter_count("misses", metrics.counters.misses),
-			counter_count("exempt", metrics.counters.exempt),
-			counter_count("materializes", metrics.counters.materializes),
-			counter_count("materializes_refused", metrics.counters.materializes_refused),
-			counter_count("materializes_raced", metrics.counters.materializes_raced),
-			counter_count("evictions", metrics.counters.evictions),
-			counter_count("point_hits", metrics.counters.point_hits),
-			counter_count("point_misses", metrics.counters.point_misses),
-		],
-	}
 }
 
 pub(crate) fn multi_persistent_rows(store: &MultiStore) -> Vec<MetricsRow> {

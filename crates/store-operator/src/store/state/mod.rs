@@ -5,10 +5,7 @@ mod last;
 mod read;
 mod write;
 
-use std::{
-	mem::{Discriminant, discriminant},
-	ops::Bound,
-};
+use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 #[cfg(reifydb_assertions)]
@@ -24,14 +21,13 @@ use reifydb_core::{
 		operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	},
 };
-use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
 	operator_queue::map::OperatorQueue,
 	store::{OperatorStore, StandardOperatorStore},
-	types::{BufferedRange, OperatorBatch, OperatorWrite, Scan},
+	types::{OperatorBatch, OperatorWrite},
 };
 
 pub const STATE_LAST_PAGE: usize = 64;
@@ -64,12 +60,6 @@ impl OperatorStore {
 		}
 	}
 
-	pub fn invalidate_group(&self, operator: OperatorId, group: GroupId) -> Result<(), StoreOperatorError> {
-		match self {
-			OperatorStore::Standard(store) => store.invalidate_group(operator, group),
-		}
-	}
-
 	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
 		match self {
 			OperatorStore::Standard(store) => store.operator_queue_snapshot(operator, queue),
@@ -94,12 +84,6 @@ impl OperatorStore {
 		}
 	}
 
-	pub fn filter_metrics(&self) -> FilterMetrics {
-		match self {
-			OperatorStore::Standard(store) => store.filter_metrics(),
-		}
-	}
-
 	pub fn state_get(
 		&self,
 		operator: OperatorId,
@@ -119,18 +103,6 @@ impl OperatorStore {
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
 			OperatorStore::Standard(store) => store.group_pages(operator, groups, rows, keyspaces),
-		}
-	}
-
-	pub fn state_range(
-		&self,
-		operator: OperatorId,
-		group: GroupId,
-		scan: Scan,
-		limit: usize,
-	) -> Result<BufferedRange, StoreOperatorError> {
-		match self {
-			OperatorStore::Standard(store) => store.state_range(operator, group, scan, limit),
 		}
 	}
 
@@ -191,63 +163,6 @@ fn operator_queue_target(key: &GroupStateKey) -> Option<(KeyspaceId, &[u8])> {
 enum PresenceProbe {
 	Known(bool),
 	Persistent,
-}
-
-fn run_of(write: &OperatorWrite) -> (OperatorId, Discriminant<OperatorWrite>) {
-	let operator = match write {
-		OperatorWrite::Insert {
-			operator,
-			..
-		}
-		| OperatorWrite::Replace {
-			operator,
-			..
-		}
-		| OperatorWrite::Remove {
-			operator,
-			..
-		} => *operator,
-	};
-	(operator, discriminant(write))
-}
-
-fn posted_rows(run: &[OperatorWrite]) -> Vec<(&EncodedKey, &EncodedPodRow)> {
-	run.iter()
-		.filter_map(|write| match write {
-			OperatorWrite::Insert {
-				key,
-				post,
-				..
-			}
-			| OperatorWrite::Replace {
-				key,
-				post,
-				..
-			} => Some((key.as_encoded(), post)),
-			OperatorWrite::Remove {
-				..
-			} => None,
-		})
-		.collect()
-}
-
-fn run_keys(run: &[OperatorWrite]) -> Vec<&EncodedKey> {
-	run.iter()
-		.map(|write| match write {
-			OperatorWrite::Insert {
-				key,
-				..
-			}
-			| OperatorWrite::Replace {
-				key,
-				..
-			}
-			| OperatorWrite::Remove {
-				key,
-				..
-			} => key.as_encoded(),
-		})
-		.collect()
 }
 
 pub(crate) fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {

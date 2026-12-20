@@ -3,12 +3,12 @@
 
 use reifydb_sqlite::SqliteConfig;
 
-use crate::{ServerBuilder, api::StorageFactory};
+use crate::{Memory, ServerBuilder, Sqlite};
 
-pub fn memory() -> ServerBuilder {
-	ServerBuilder::new(StorageFactory::Memory)
+pub fn memory() -> ServerBuilder<Memory> {
+	ServerBuilder::new(Memory(()))
 }
 
-pub fn sqlite(config: SqliteConfig) -> ServerBuilder {
-	ServerBuilder::new(StorageFactory::Sqlite(config))
+pub fn sqlite(config: SqliteConfig) -> ServerBuilder<Sqlite> {
+	ServerBuilder::new(Sqlite(config))
 }

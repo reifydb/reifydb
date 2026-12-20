@@ -10,7 +10,6 @@ mod instruments_domain;
 mod lifecycle_domain;
 mod multi_point;
 mod multi_range;
-mod operator_range_keyspace_domain;
 mod operator_stream;
 mod proc_domain;
 mod profiler_reader;

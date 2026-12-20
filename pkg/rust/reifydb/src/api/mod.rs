@@ -7,7 +7,7 @@ use reifydb_core::{event::EventBus, interface::catalog::config::GetConfig};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},
-	io::fs::{Fs, ReadDir, host::HostFs},
+	io::fs::Fs,
 	version_epoch::VersionEpoch,
 };
 use reifydb_sqlite::{DbPath, SqliteConfig, SynchronousMode};
@@ -23,7 +23,6 @@ use reifydb_store_multi::{
 use reifydb_store_operator::{
 	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
 	persistent::PersistentTier,
-	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
 	store::OperatorStore,
 };
@@ -39,87 +38,19 @@ use reifydb_transaction::{
 	multi::transaction::MultiTransaction,
 	single::SingleTransaction,
 	wal::{
-		CheckpointedStore, CommitWal, Recovery, WalConfig, floor_checkpoint, memory_wal_with_mode, nop_wal,
-		open_wal, replay_operator, replay_single,
+		CheckpointedStore, CommitWal, Recovery, WalConfig, floor_checkpoint, nop_wal, open_wal,
+		replay_operator, replay_single,
 	},
 };
 use reifydb_value::value::duration::Duration;
 use reifydb_wal::sync::WalMode;
 
+use crate::builder::Engine;
+
 pub mod embedded;
 mod export;
 pub mod migration;
 pub mod server;
-
-#[derive(Clone)]
-pub enum StorageFactory {
-	Memory,
-	Sqlite(SqliteConfig),
-}
-
-impl StorageFactory {
-	pub(crate) fn open_multi_commit_store(&self) -> CommitStore {
-		CommitStore::new()
-	}
-
-	pub(crate) fn open_multi_persistent(&self) -> Option<MultiPersistentTier> {
-		match self {
-			StorageFactory::Memory => None,
-			StorageFactory::Sqlite(config) => {
-				Some(MultiPersistentTier::sqlite(multi_sqlite_config(config)))
-			}
-		}
-	}
-
-	#[allow(clippy::too_many_arguments)]
-	pub(crate) fn create_with_multi_commit_store(
-		&self,
-		multi_commit_store: CommitStore,
-		multi_persistent: Option<MultiPersistentTier>,
-		multi_point: Option<MultiPointConfig>,
-		multi_range: Option<MultiRangeConfig>,
-		operator_range: Option<OperatorRangeConfig>,
-		operator_wal_autocheckpoint: u32,
-		operator_resident: ResidentLimits,
-		operator_flush_interval: Duration,
-		single_flush_interval: Duration,
-		operator_persistent: Option<PersistentTier>,
-		wal: &CommitWal,
-		wal_enabled: bool,
-		clock: &Clock,
-		spawner: &ActorSpawner,
-	) -> (MultiStore, SingleStore, OperatorStore, SingleTransaction, EventBus) {
-		match self {
-			StorageFactory::Memory => create_memory_store_with(
-				multi_commit_store,
-				operator_resident,
-				operator_flush_interval,
-				operator_persistent,
-				wal,
-				wal_enabled,
-				clock,
-				spawner,
-			),
-			StorageFactory::Sqlite(config) => create_sqlite_store_with(
-				multi_commit_store,
-				multi_persistent.expect("sqlite storage must supply an opened persistent tier"),
-				multi_point,
-				multi_range,
-				operator_range,
-				operator_wal_autocheckpoint,
-				operator_resident,
-				operator_flush_interval,
-				single_flush_interval,
-				operator_persistent,
-				config.clone(),
-				wal,
-				wal_enabled,
-				clock,
-				spawner,
-			),
-		}
-	}
-}
 
 /// The catalog key is the single source for this pragma, so an inherited value must not reach open.
 pub(crate) fn multi_sqlite_config(config: &SqliteConfig) -> SqliteConfig {
@@ -163,8 +94,8 @@ pub(crate) fn wal_dir(config: &SqliteConfig) -> PathBuf {
 	}
 }
 
-pub(crate) fn commit_wal(
-	factory: &StorageFactory,
+pub(crate) fn commit_wal<E: Engine>(
+	engine: &E,
 	clock: &Clock,
 	wal_config: WalConfig,
 	wal_fs: Option<(Fs, PathBuf)>,
@@ -175,36 +106,14 @@ pub(crate) fn commit_wal(
 			.unwrap_or_else(|err| panic!("commit log at {} failed to open: {err}", dir.display()));
 	}
 	if !enabled {
-		if let StorageFactory::Sqlite(config) = factory {
-			let dir = wal_dir(config);
-			let parent =
-				dir.parent().unwrap_or_else(|| panic!("commit log at {} has no parent", dir.display()));
-			let entries = Fs::Host(HostFs::new()).read_dir(parent).unwrap_or_else(|err| {
-				panic!("{} could not be listed at boot: {err}", parent.display())
-			});
-			if entries.iter().any(|entry| entry == &dir) {
-				panic!(
-					"commit log at {} exists but the wal is disabled: delete it, or boot once with \
-					 the wal enabled to replay it",
-					dir.display()
-				);
-			}
-		}
+		engine.refuse_leftover_wal();
 		return nop_wal(wal_config.segment_bytes)
 			.unwrap_or_else(|err| panic!("no-op commit log failed to open: {err}"));
 	}
-	match factory {
-		StorageFactory::Memory => memory_wal_with_mode(clock.clone(), wal_config)
-			.unwrap_or_else(|err| panic!("in-memory commit log failed to open: {err}")),
-		StorageFactory::Sqlite(config) => {
-			let dir = wal_dir(config);
-			open_wal(Fs::Host(HostFs::new()), clock.clone(), &dir, wal_config)
-				.unwrap_or_else(|err| panic!("commit log at {} failed to open: {err}", dir.display()))
-		}
-	}
+	engine.open_commit_wal(clock, wal_config)
 }
 
-fn create_memory_store_with(
+pub(crate) fn create_memory_store_with(
 	multi_commit_store: CommitStore,
 	operator_resident: ResidentLimits,
 	operator_flush_interval: Duration,
@@ -262,12 +171,11 @@ fn create_memory_store_with(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn create_sqlite_store_with(
+pub(crate) fn create_sqlite_store_with(
 	multi_commit_store: CommitStore,
 	multi_persistent: MultiPersistentTier,
 	multi_point: Option<MultiPointConfig>,
 	multi_range: Option<MultiRangeConfig>,
-	operator_range: Option<OperatorRangeConfig>,
 	operator_wal_autocheckpoint: u32,
 	operator_resident: ResidentLimits,
 	operator_flush_interval: Duration,
@@ -328,7 +236,6 @@ fn create_sqlite_store_with(
 		storage => OperatorPersistentConfig::opened(storage),
 	};
 	let operator_store = OperatorStore::standard(OperatorStoreConfig {
-		range: operator_range,
 		resident: ResidentConfig {
 			storage: Resident::with_limits(operator_resident),
 			flush_interval: operator_flush_interval,

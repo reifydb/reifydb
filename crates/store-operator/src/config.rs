@@ -11,7 +11,6 @@ use reifydb_value::value::duration::Duration;
 
 use crate::{
 	persistent::PersistentTier,
-	range::OperatorRangeConfig,
 	resident::{FLUSH_INTERVAL, Resident},
 };
 
@@ -62,7 +61,6 @@ impl OperatorPersistentConfig {
 pub struct OperatorStoreConfig {
 	pub resident: ResidentConfig,
 	pub persistent: Option<OperatorPersistentConfig>,
-	pub range: Option<OperatorRangeConfig>,
 	pub spawner: ActorSpawner,
 }
 
@@ -71,7 +69,6 @@ impl OperatorStoreConfig {
 		Self {
 			resident: ResidentConfig::default(),
 			persistent: None,
-			range: None,
 			spawner,
 		}
 	}
@@ -81,7 +78,6 @@ impl OperatorStoreConfig {
 		Self {
 			resident: ResidentConfig::default(),
 			persistent: Some(persistent),
-			range: None,
 			spawner,
 		}
 	}

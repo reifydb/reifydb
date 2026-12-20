@@ -24,7 +24,6 @@ impl ConfigKey {
 			ConfigKey::HistoricalGcInterval,
 			ConfigKey::MultiPointBufferTotalBytes,
 			ConfigKey::MultiRangeBufferTotalBytes,
-			ConfigKey::OperatorRangeTierBytes,
 			ConfigKey::MultiPointBufferShards,
 			ConfigKey::MultiRangeBufferShards,
 			ConfigKey::MultiFlushInterval,
@@ -113,9 +112,6 @@ impl ConfigKey {
 			}
 			ConfigKey::MultiRangeBufferTotalBytes => {
 				Value::Uint64(default::store::MULTI_RANGE_BUFFER_TOTAL.as_bytes())
-			}
-			ConfigKey::OperatorRangeTierBytes => {
-				Value::Uint64(default::store::OPERATOR_RANGE_TIER.as_bytes())
 			}
 			ConfigKey::MultiPointBufferShards => Value::Uint16(default::store::MULTI_POINT_BUFFER_SHARDS),
 			ConfigKey::MultiRangeBufferShards => Value::Uint16(default::store::MULTI_RANGE_BUFFER_SHARDS),
@@ -227,9 +223,6 @@ impl ConfigKey {
 			}
 			ConfigKey::MultiRangeBufferTotalBytes => {
 				Value::Uint64(default::store::MULTI_RANGE_BUFFER_TOTAL_TESTING.as_bytes())
-			}
-			ConfigKey::OperatorRangeTierBytes => {
-				Value::Uint64(default::store::OPERATOR_RANGE_TIER_TESTING.as_bytes())
 			}
 			ConfigKey::MultiPointBufferShards => {
 				Value::Uint16(default::store::MULTI_POINT_BUFFER_SHARDS_TESTING)

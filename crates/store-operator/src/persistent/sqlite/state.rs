@@ -9,9 +9,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{
-		GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask, range::group_inner_range,
-	},
+	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask, range::group_inner_range},
 	metrics::scan::record_stored_rows_read,
 };
 use reifydb_value::util::cowvec::CowVec;
@@ -179,24 +177,6 @@ impl SqlitePersistent {
 			.map(|(key, bytes)| (GroupStateKey::bound_unchecked(key), decode_row(bytes)))
 			.collect();
 		Ok(into_batch(items, batch_size))
-	}
-
-	pub fn state_keys_after(
-		&self,
-		operator: OperatorId,
-		keyspace: KeyspaceId,
-		after: Option<&EncodedKey>,
-		limit: u64,
-	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
-		if !self.state_written() {
-			return Ok(Vec::new());
-		}
-		let tables = self.inner.tables.mask(operator);
-		let guard = self.read_conn();
-		let Some(conn) = guard.as_ref() else {
-			return Err(StoreOperatorError::Closed);
-		};
-		Ok(route::keys_after(conn, operator, tables, keyspace, after, limit))
 	}
 }
 

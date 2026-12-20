@@ -5,7 +5,7 @@ mod clause;
 mod column;
 mod template;
 
-use std::{ops::Bound, slice::from_ref};
+use std::slice::from_ref;
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
@@ -257,29 +257,6 @@ pub fn exists_batch<K: Keyspace>(
 			out.push(K::read_key(row, 0)
 				.expect("an operator state row does not decode as its own key layout"));
 		}
-	}
-	out
-}
-
-pub fn keys_after<K: Keyspace>(
-	conn: &Connection,
-	operator: OperatorId,
-	after: Option<&K::GroupedKey>,
-	limit: u64,
-) -> Vec<K::GroupedKey> {
-	let statement = Statement::KeysAfter(after.map_or(Bound::Unbounded, |_| Bound::Excluded(())));
-	let sql = sql::<K>(statement, operator, Some(limit));
-	let mut params = Vec::new();
-	if let Some(key) = after
-		&& !K::columns().is_empty()
-	{
-		params.extend(K::bind_key(key));
-	}
-	let mut stmt = conn.prepare_cached(&sql).expect("operator state key scan could not be prepared");
-	let mut rows = stmt.query(params_from_iter(params)).expect("operator state key scan failed");
-	let mut out = Vec::new();
-	while let Some(row) = rows.next().expect("operator state key scan row failed") {
-		out.push(K::read_key(row, 0).expect("an operator state row does not decode as its own key layout"));
 	}
 	out
 }

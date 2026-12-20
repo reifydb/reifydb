@@ -83,7 +83,6 @@ pub trait Bucket: Any + Send + Sync {
 		end: &Bound<Vec<u8>>,
 		scan: Scan,
 		limit: usize,
-		tombstones: bool,
 	) -> Vec<(GroupStateKey, WriteEntry)>;
 
 	fn as_any(&self) -> &dyn Any;

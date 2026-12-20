@@ -23,13 +23,12 @@ use reifydb_core::{
 				join::{JoinLeft, JoinRight},
 				row_ttl::RowTtlEntryKey,
 			},
-			state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+			state::{GroupStateKey, KeyspaceId, group::GroupId},
 		},
 		typed::direction::Asc,
 	},
 	state::typed::{SuffixBytes, typed_key},
 };
-use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -47,10 +46,9 @@ use crate::{
 		Fetch, PersistentTier,
 		testing::{ApplyOutcome, NoFaults, PersistentHooks, TestingPersistent},
 	},
-	range::{OperatorRangeTier, RangeSink, tiers::RangeKeyspaceMetrics},
-	resident::{Resident, ResidentLimits, invalidate_flushed},
+	resident::{Resident, ResidentLimits},
 	store::tests::next_lsn,
-	types::{BufferedState, DropMarker, FlushBatch, OperatorWrite, StagedWrite},
+	types::{BufferedRange, BufferedState, DropMarker, FlushBatch, OperatorWrite, StagedWrite},
 };
 
 const OP_A: OperatorId = OperatorId(1);
@@ -191,6 +189,32 @@ fn live_rows(buffer: &Resident, operator: OperatorId) -> Vec<(EncodedKey, String
 		.into_iter()
 		.filter_map(|(key, row)| row.map(|row| (key.into_encoded(), row_body(&row))))
 		.collect()
+}
+
+fn live_page(
+	buffer: &Resident,
+	operator: OperatorId,
+	start: Bound<&EncodedKey>,
+	end: Bound<&EncodedKey>,
+	limit: usize,
+) -> BufferedRange {
+	// The shadowed page also returns tombstones; dropping them leaves exactly the live rows a page must serve.
+	let mut page = buffer.state_page_shadowed(operator, start, end, limit);
+	page.items.retain(|(_, row)| row.is_some());
+	page
+}
+
+fn live_last_page(
+	buffer: &Resident,
+	operator: OperatorId,
+	start: Bound<&EncodedKey>,
+	end: Bound<&EncodedKey>,
+	limit: usize,
+) -> BufferedRange {
+	// The limit counts live rows only, so the filtered tail is the last limit rows a backward page must serve.
+	let mut page = buffer.state_last_page_shadowed(operator, start, end, limit);
+	page.items.retain(|(_, row)| row.is_some());
+	page
 }
 
 fn any_in_flight(buffer: &Resident) -> bool {
@@ -336,7 +360,7 @@ fn a_state_page_is_ordered_operator_scoped_and_serves_the_latest_write() {
 	remove(&buffer, OP_A, key("c"));
 	set(&buffer, OP_A, key("d"), row("live-d"));
 
-	let all = buffer.state_page(OP_A, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
+	let all = live_page(&buffer, OP_A, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
 	let keys: Vec<Vec<u8>> = all.iter().map(|(k, _)| k.as_slice().to_vec()).collect();
 	assert_eq!(
 		keys,
@@ -354,11 +378,11 @@ fn a_state_page_is_ordered_operator_scoped_and_serves_the_latest_write() {
 		 masks the row sqlite still holds for it"
 	);
 
-	let other = buffer.state_page(OP_B, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
+	let other = live_page(&buffer, OP_B, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
 	assert_eq!(other.len(), 1, "a range must stay inside its operator, otherwise operators read each other");
 	assert_eq!(body(&other[0].1), "other-operator");
 
-	let window = buffer.state_page(OP_A, Bound::Included(&key("b")), Bound::Excluded(&key("d")), usize::MAX).items;
+	let window = live_page(&buffer, OP_A, Bound::Included(&key("b")), Bound::Excluded(&key("d")), usize::MAX).items;
 	let window_keys: Vec<Vec<u8>> = window.iter().map(|(k, _)| k.as_slice().to_vec()).collect();
 	assert_eq!(
 		window_keys,
@@ -366,7 +390,8 @@ fn a_state_page_is_ordered_operator_scoped_and_serves_the_latest_write() {
 		"the page must honour the bounds, otherwise it over-reads past its end"
 	);
 
-	let resumed = buffer.state_page(OP_A, Bound::Excluded(&key("a")), Bound::Included(&key("b")), usize::MAX).items;
+	let resumed =
+		live_page(&buffer, OP_A, Bound::Excluded(&key("a")), Bound::Included(&key("b")), usize::MAX).items;
 	let resumed_keys: Vec<Vec<u8>> = resumed.iter().map(|(k, _)| k.as_slice().to_vec()).collect();
 	assert_eq!(
 		resumed_keys,
@@ -385,7 +410,7 @@ fn a_window_that_spans_nothing_reads_empty_instead_of_panicking() {
 		("an excluded start under the included end", Bound::Excluded(key("b")), Bound::Included(key("b"))),
 		("a start past its end", Bound::Included(key("d")), Bound::Included(key("b"))),
 	] {
-		let window = buffer.state_page(OP_A, start.as_ref(), end.as_ref(), usize::MAX).items;
+		let window = live_page(&buffer, OP_A, start.as_ref(), end.as_ref(), usize::MAX).items;
 		assert!(window.is_empty(), "{label} spans no key, so the range must report no rows");
 	}
 }
@@ -394,7 +419,7 @@ fn a_window_that_spans_nothing_reads_empty_instead_of_panicking() {
 fn a_window_closed_on_one_key_still_returns_that_key() {
 	let buffer = seeded_two_layer_buffer();
 
-	let window = buffer.state_page(OP_A, Bound::Included(&key("b")), Bound::Included(&key("b")), usize::MAX).items;
+	let window = live_page(&buffer, OP_A, Bound::Included(&key("b")), Bound::Included(&key("b")), usize::MAX).items;
 	let keys: Vec<Vec<u8>> = window.iter().map(|(k, _)| k.as_slice().to_vec()).collect();
 	assert_eq!(keys, vec![key("b").to_vec()], "an inclusive pair on one key must still read that key");
 	assert_eq!(body(&window[0].1), "live-b", "the overlay must still apply inside a one-key window");
@@ -404,7 +429,7 @@ fn a_window_closed_on_one_key_still_returns_that_key() {
 fn a_window_that_spans_nothing_still_reports_a_pending_drop() {
 	let buffer = seeded_two_layer_buffer_with_dropped_operator();
 
-	let window = buffer.state_page(OP_A, Bound::Excluded(&key("b")), Bound::Excluded(&key("b")), usize::MAX);
+	let window = live_page(&buffer, OP_A, Bound::Excluded(&key("b")), Bound::Excluded(&key("b")), usize::MAX);
 	assert!(window.items.is_empty(), "an empty span carries no rows");
 	assert!(window.dropped, "a pending drop must be reported even when the span is empty");
 }
@@ -954,7 +979,7 @@ fn a_live_row_shadows_its_in_flight_twin_across_keyspaces() {
 	expected.push(added.clone());
 	expected.sort();
 
-	let seen = buffer.state_page(OP_A, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
+	let seen = live_page(&buffer, OP_A, Bound::Unbounded, Bound::Unbounded, usize::MAX).items;
 	assert_eq!(
 		seen.iter().map(|(key, _)| key.as_slice().to_vec()).collect::<Vec<_>>(),
 		expected.iter().map(|key| key.to_vec()).collect::<Vec<_>>(),
@@ -991,7 +1016,7 @@ fn a_last_page_is_the_exact_reverse_tail_of_a_forward_page() {
 	let mut expected: Vec<_> = seeded.iter().filter(|key| *key != &seeded[5]).cloned().collect();
 	expected.sort();
 
-	let forward = buffer.state_page(OP_A, Bound::Unbounded, Bound::Unbounded, seeded.len()).items;
+	let forward = live_page(&buffer, OP_A, Bound::Unbounded, Bound::Unbounded, seeded.len()).items;
 	assert_eq!(
 		forward.iter().map(|(key, _)| key.as_slice().to_vec()).collect::<Vec<_>>(),
 		expected.iter().map(|key| key.to_vec()).collect::<Vec<_>>(),
@@ -999,7 +1024,7 @@ fn a_last_page_is_the_exact_reverse_tail_of_a_forward_page() {
 	);
 
 	for limit in 1..=forward.len() {
-		let back = buffer.state_last_page(OP_A, Bound::Unbounded, Bound::Unbounded, limit).items;
+		let back = live_last_page(&buffer, OP_A, Bound::Unbounded, Bound::Unbounded, limit).items;
 		let mut tail = forward[forward.len() - limit..].to_vec();
 		tail.reverse();
 		assert_eq!(
@@ -1018,7 +1043,7 @@ fn a_last_page_is_the_exact_reverse_tail_of_a_forward_page() {
 fn an_idle_flush_over_a_populated_device_never_touches_the_device() {
 	let device = TestingPersistent::new(Arc::new(NoFaults));
 	let buffer = Resident::new();
-	buffer.attach_sinks(PersistentTier::Testing(device.clone()), OperatorRangeTier::Absent, None);
+	buffer.attach_sinks(PersistentTier::Testing(device.clone()), None);
 
 	set(&buffer, OP_A, key("k"), row("v"));
 	buffer.flush_all();
@@ -1039,11 +1064,7 @@ fn an_idle_flush_over_a_populated_device_never_touches_the_device() {
 #[test]
 fn a_flush_under_a_zero_budget_still_carries_every_staged_row() {
 	let buffer = Resident::with_budget(ByteSize::ZERO);
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))), None);
 	set(&buffer, OP_A, key("a"), row("1"));
 	set(&buffer, OP_B, key("b"), row("2"));
 	buffer.flush_all();
@@ -1053,74 +1074,6 @@ fn a_flush_under_a_zero_budget_still_carries_every_staged_row() {
 		"a zero budget took nothing, so the flush returned with every row still unpersisted"
 	);
 	assert_eq!(buffer.metrics().persisted, 2, "the flush must carry both staged rows down");
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum RangeCall {
-	Insert(OperatorId, EncodedKey),
-	Retract(OperatorId, Vec<EncodedKey>),
-}
-
-#[derive(Default)]
-struct RecordingRange {
-	calls: Mutex<Vec<RangeCall>>,
-}
-
-impl RangeSink for RecordingRange {
-	fn lookup(&self, _operator: OperatorId, _key: &EncodedKey) -> Option<Option<EncodedPodRow>> {
-		None
-	}
-
-	fn insert(&self, operator: OperatorId, key: &EncodedKey, _row: EncodedPodRow) {
-		self.calls.lock().push(RangeCall::Insert(operator, key.clone()));
-	}
-
-	fn retract_run(&self, operator: OperatorId, keys: &[&EncodedKey]) {
-		self.calls.lock().push(RangeCall::Retract(operator, keys.iter().map(|key| (*key).clone()).collect()));
-	}
-
-	fn invalidate_group(&self, _operator: OperatorId, _group: GroupId, _occupied: KeyspaceMask) {}
-
-	fn invalidate_operator(&self, _operator: OperatorId) {}
-
-	fn keyspace_metrics(&self) -> Vec<RangeKeyspaceMetrics> {
-		Vec::new()
-	}
-}
-
-#[test]
-fn a_flush_hands_the_range_tier_each_unbroken_run_of_removals_in_batch_order() {
-	let group = GroupId::hashed(Hash128(7));
-	let staged = |name: &str| GroupStateKey::new(group, KeyspaceId::JOIN_ROW_FORGET, name.as_bytes());
-	let batch = FlushBatch {
-		writes: vec![
-			(OP_A, staged("a1"), StagedWrite::Set(row("v"))),
-			(OP_A, staged("a2"), StagedWrite::Remove),
-			(OP_A, staged("a3"), StagedWrite::Remove),
-			(OP_A, staged("a4"), StagedWrite::Set(row("v"))),
-			(OP_A, staged("a5"), StagedWrite::Remove),
-			(OP_B, staged("b1"), StagedWrite::Remove),
-			(OP_A, staged("a6"), StagedWrite::Remove),
-		],
-		..FlushBatch::default()
-	};
-	let range = RecordingRange::default();
-
-	invalidate_flushed(&range, &batch);
-
-	let encoded = |name: &str| staged(name).as_encoded().clone();
-	assert_eq!(
-		*range.calls.lock(),
-		vec![
-			RangeCall::Insert(OP_A, encoded("a1")),
-			RangeCall::Retract(OP_A, vec![encoded("a2"), encoded("a3")]),
-			RangeCall::Insert(OP_A, encoded("a4")),
-			RangeCall::Retract(OP_A, vec![encoded("a5")]),
-			RangeCall::Retract(OP_B, vec![encoded("b1")]),
-			RangeCall::Retract(OP_A, vec![encoded("a6")]),
-		],
-		"removals must reach the range tier as unbroken runs, in the order the batch staged them"
-	);
 }
 
 struct RefuseApply;
@@ -1137,11 +1090,7 @@ impl PersistentHooks for RefuseApply {
 #[should_panic(expected = "a dropped batch loses buffered rows")]
 fn a_refused_flush_stops_the_store_instead_of_settling_rows_it_never_wrote() {
 	let buffer = Resident::new();
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(RefuseApply))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(RefuseApply))), None);
 
 	set(&buffer, OP_A, key("k"), row("v"));
 	buffer.flush_all();
@@ -1355,11 +1304,7 @@ fn a_swap_carries_each_checkpoint_with_the_rows_that_earn_it() {
 #[test]
 fn a_periodic_flush_swaps_once_and_leaves_later_writes_for_the_next_one() {
 	let buffer = Resident::new();
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))), None);
 	set(&buffer, OP_A, key("before"), row("1"));
 	let writer = buffer.clone();
 	buffer.set_persist_interlock(Box::new(move || set(&writer, OP_A, key("during"), row("2"))));
@@ -1377,11 +1322,7 @@ fn a_periodic_flush_swaps_once_and_leaves_later_writes_for_the_next_one() {
 #[test]
 fn a_full_flush_keeps_swapping_until_nothing_is_left() {
 	let buffer = Resident::new();
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))), None);
 	set(&buffer, OP_A, key("before"), row("1"));
 	let writer = buffer.clone();
 	buffer.set_persist_interlock(Box::new(move || set(&writer, OP_A, key("during"), row("2"))));
@@ -1395,11 +1336,7 @@ fn a_full_flush_keeps_swapping_until_nothing_is_left() {
 #[test]
 fn a_remove_during_the_swap_is_never_lost_to_the_filter_gap() {
 	let buffer = Resident::new();
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))), None);
 	set(&buffer, OP_A, key("k"), row("v"));
 	let writer = buffer.clone();
 	buffer.set_stage_interlock(Box::new(move || remove(&writer, OP_A, key("k"))));
@@ -1425,11 +1362,7 @@ fn forget(buffer: &Resident, operator: OperatorId, group: u128) {
 
 fn flushing_buffer() -> Resident {
 	let buffer = Resident::new();
-	buffer.attach_sinks(
-		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
-		None,
-	);
+	buffer.attach_sinks(PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))), None);
 	buffer
 }
 
@@ -1493,7 +1426,7 @@ fn a_row_written_during_the_forgetting_flush_stays_readable_and_reaches_the_next
 fn a_crash_before_the_flush_keeps_the_index_row_and_the_group_on_the_device() {
 	let device = TestingPersistent::new(Arc::new(NoFaults));
 	let buffer = Resident::new();
-	buffer.attach_sinks(PersistentTier::Testing(device.clone()), OperatorRangeTier::Absent, None);
+	buffer.attach_sinks(PersistentTier::Testing(device.clone()), None);
 	let index = typed_key::<JoinLeft>(GroupId::ROOT, &Asc(row_number_of("idx"))).into_encoded();
 	set(&buffer, OP_A, index.clone(), row("due"));
 	set(&buffer, OP_A, key_in(7, "a"), row("data"));
@@ -1778,7 +1711,6 @@ fn a_forget_applied_while_the_rows_freeze_lands_in_the_batch_whose_saved_lsn_cov
 	let buffer = Resident::new();
 	buffer.attach_sinks(
 		PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults))),
-		OperatorRangeTier::Absent,
 		Some(Arc::new(SilentFloor)),
 	);
 	set(&buffer, OP_A, key("k"), row("v"));
@@ -1882,7 +1814,7 @@ fn a_dropped_operator_whose_queue_is_pushed_again_keeps_the_new_rows() {
 	// The flush txn deletes a dropped operator's queue rows first; rows pushed after the drop must survive.
 	let tier = PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults)));
 	let buffer = Resident::new();
-	buffer.attach_sinks(tier.clone(), OperatorRangeTier::Absent, None);
+	buffer.attach_sinks(tier.clone(), None);
 	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("old"));
 	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(2), row("old"));
 	buffer.flush_all();
@@ -1905,7 +1837,7 @@ fn the_queue_baseline_moves_only_after_its_rows_reach_sqlite() {
 	// A baseline settled before the persist hides what a failed persist never wrote from every later diff.
 	let tier = PersistentTier::Testing(TestingPersistent::new(Arc::new(NoFaults)));
 	let buffer = Resident::new();
-	buffer.attach_sinks(tier.clone(), OperatorRangeTier::Absent, None);
+	buffer.attach_sinks(tier.clone(), None);
 	buffer.operator_queues().push(OP_A, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &queue_key(1), row("lost"));
 	buffer.set_persist_interlock(Box::new(|| panic!("the persist dies before sqlite sees the batch")));
 

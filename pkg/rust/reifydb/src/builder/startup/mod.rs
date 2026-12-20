@@ -11,7 +11,7 @@ use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig
 use reifydb_store::coverage::plan::gap_guard::GapGuard;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::{range::OperatorRangeConfig, resident::ResidentLimits};
+use reifydb_store_operator::resident::ResidentLimits;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -30,7 +30,6 @@ const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::ThreadsMaintenance,
 	ConfigKey::MultiPointBufferTotalBytes,
 	ConfigKey::MultiRangeBufferTotalBytes,
-	ConfigKey::OperatorRangeTierBytes,
 	ConfigKey::MultiPointBufferShards,
 	ConfigKey::MultiRangeBufferShards,
 	ConfigKey::MultiWalAutocheckpoint,
@@ -46,7 +45,6 @@ pub(crate) struct StartupConfig {
 	pub pools: PoolConfig,
 	pub multi_point: Option<MultiPointConfig>,
 	pub multi_range: Option<MultiRangeConfig>,
-	pub operator_range: Option<OperatorRangeConfig>,
 	pub multi_wal_autocheckpoint: u32,
 	pub operator_wal_autocheckpoint: u32,
 	pub operator_resident: ResidentLimits,
@@ -151,16 +149,10 @@ pub(crate) fn resolve_startup_configs(
 		},
 	);
 
-	let operator_range = uint64_opt(ConfigKey::OperatorRangeTierBytes).map(|tier_bytes| OperatorRangeConfig {
-		tier_bytes: Some(ByteSize::from_bytes(tier_bytes)),
-		gap_guard: GapGuard::DEFAULT,
-	});
-
 	Ok(StartupConfig {
 		pools,
 		multi_point,
 		multi_range,
-		operator_range,
 		multi_wal_autocheckpoint: uint64(ConfigKey::MultiWalAutocheckpoint) as u32,
 		operator_wal_autocheckpoint: uint64(ConfigKey::OperatorWalAutocheckpoint) as u32,
 		operator_resident: ResidentLimits {

@@ -89,7 +89,6 @@ impl<K: Keyspace> Bucket for StandardBucket<K> {
 		end: &Bound<Vec<u8>>,
 		scan: Scan,
 		limit: usize,
-		tombstones: bool,
 	) -> Vec<(GroupStateKey, WriteEntry)> {
 		let bounds = (suffix_bound::<K>(start, 0x00), suffix_bound::<K>(end, 0xFF));
 		let encode = |suffix: &K::Suffix, entry: &WriteEntry| {
@@ -98,33 +97,14 @@ impl<K: Keyspace> Bucket for StandardBucket<K> {
 			}
 			(OperatorStateKey::inner_encoded(group, K::ID, suffix.to_suffix_bytes()), entry.clone())
 		};
-		if tombstones {
-			let Some(partition) = self.partitions.get(&group) else {
-				return Vec::new();
-			};
-			return partition
-				.merged_range(bounds, scan, limit)
-				.into_iter()
-				.map(|(suffix, entry)| encode(suffix, entry))
-				.collect();
-		}
-		match scan {
-			Scan::Forward => self
-				.range(group, bounds)
-				.take(limit)
-				.map(|(suffix, entry)| encode(suffix, entry))
-				.collect(),
-			Scan::Backward => {
-				let mut out: Vec<(GroupStateKey, WriteEntry)> = self
-					.range(group, bounds)
-					.rev()
-					.take(limit)
-					.map(|(suffix, entry)| encode(suffix, entry))
-					.collect();
-				out.reverse();
-				out
-			}
-		}
+		let Some(partition) = self.partitions.get(&group) else {
+			return Vec::new();
+		};
+		partition
+			.merged_range(bounds, scan, limit)
+			.into_iter()
+			.map(|(suffix, entry)| encode(suffix, entry))
+			.collect()
 	}
 
 	fn as_any(&self) -> &dyn Any {

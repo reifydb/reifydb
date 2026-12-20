@@ -27,7 +27,6 @@ pub enum MetricsDomain {
 	StoreMultiObject,
 	StoreSingleCommit,
 	StoreSinglePersistent,
-	StoreOperatorRangeKeyspace,
 	StoreOperatorPersistent,
 	Instruments,
 	Epoch,
@@ -159,7 +158,7 @@ fn long_columns() -> Vec<UserVTableColumn> {
 }
 
 impl MetricsDomain {
-	pub const ALL: [MetricsDomain; 25] = [
+	pub const ALL: [MetricsDomain; 24] = [
 		MetricsDomain::RuntimeMemory,
 		MetricsDomain::RuntimeMvcc,
 		MetricsDomain::RuntimeOperators,
@@ -177,7 +176,6 @@ impl MetricsDomain {
 		MetricsDomain::StoreMultiObject,
 		MetricsDomain::StoreSingleCommit,
 		MetricsDomain::StoreSinglePersistent,
-		MetricsDomain::StoreOperatorRangeKeyspace,
 		MetricsDomain::StoreOperatorPersistent,
 		MetricsDomain::Instruments,
 		MetricsDomain::Epoch,
@@ -208,7 +206,6 @@ impl MetricsDomain {
 			| MetricsDomain::StoreMultiPersistent
 			| MetricsDomain::StoreSingleCommit
 			| MetricsDomain::StoreSinglePersistent
-			| MetricsDomain::StoreOperatorRangeKeyspace
 			| MetricsDomain::StoreOperatorPersistent
 			| MetricsDomain::Instruments
 			| MetricsDomain::Epoch
@@ -242,7 +239,6 @@ impl MetricsDomain {
 			| MetricsDomain::StoreMultiObject
 			| MetricsDomain::StoreSingleCommit
 			| MetricsDomain::StoreSinglePersistent
-			| MetricsDomain::StoreOperatorRangeKeyspace
 			| MetricsDomain::StoreOperatorPersistent => None,
 		}
 	}

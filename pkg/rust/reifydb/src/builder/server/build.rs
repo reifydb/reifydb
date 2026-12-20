@@ -52,13 +52,13 @@ use crate::{
 	Database,
 	api::transaction,
 	builder::{
-		DatabaseBuilder,
+		DatabaseBuilder, Engine,
 		server::{ServerBuilder, pool_config_from_sources},
 	},
 	system::raise_fd_limit,
 };
 
-impl ServerBuilder {
+impl<E: Engine> ServerBuilder<E> {
 	#[allow(unused_mut)]
 	pub fn build(mut self) -> Result<Database, ValueError> {
 		// Servers accept one file descriptor per connection; raise the soft FD
@@ -85,20 +85,13 @@ impl ServerBuilder {
 			pool_config,
 			multi_point_buffer,
 			multi_range_buffer,
-			operator_range_buffer,
 			operator_wal_autocheckpoint,
 			operator_resident,
 			operator_flush_interval,
 			single_flush_interval,
 			wal,
 			recovery,
-		) = pool_config_from_sources(
-			&boot_ctx,
-			&self.storage_factory,
-			&self.bootstrap_configs,
-			wal_config,
-			&boot_clock,
-		)?;
+		) = pool_config_from_sources(&boot_ctx, &self.engine, &self.bootstrap_configs, wal_config, &boot_clock)?;
 
 		let runtime_config = self.runtime_config.unwrap_or_default();
 		install_fatal(runtime_config.fatal);
@@ -111,12 +104,11 @@ impl ServerBuilder {
 		let rng = runtime.rng().clone();
 
 		let (multi_store, single_store, operator_store, transaction_single, eventbus) =
-			self.storage_factory.create_with_multi_commit_store(
+			self.engine.create_stores(
 				multi_commit_store,
 				multi_persistent,
 				multi_point_buffer,
 				multi_range_buffer,
-				operator_range_buffer,
 				operator_wal_autocheckpoint,
 				operator_resident,
 				operator_flush_interval,

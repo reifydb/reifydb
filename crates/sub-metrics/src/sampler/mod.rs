@@ -45,8 +45,7 @@ use crate::{
 		engine_rows::{epoch_rows, event_time_rows, latency_rows, lifecycle_rows, sweep_markers},
 		store_rows::{
 			multi_commit_rows, multi_object_rows, multi_persistent_rows, multi_point_rows,
-			multi_range_rows, operator_persistent_rows, operator_range_keyspace_rows, single_commit_rows,
-			single_persistent_rows,
+			multi_range_rows, operator_persistent_rows, single_commit_rows, single_persistent_rows,
 		},
 	},
 };
@@ -217,11 +216,6 @@ impl MetricsSamplerActor {
 			MetricsDomain::StoreSinglePersistent,
 			Surface::Current,
 			single_persistent_rows(&self.single_store),
-		);
-		accumulator.push(
-			MetricsDomain::StoreOperatorRangeKeyspace,
-			Surface::Current,
-			operator_range_keyspace_rows(&self.operator_store),
 		);
 		accumulator.push(
 			MetricsDomain::StoreOperatorPersistent,

@@ -9,7 +9,6 @@ use std::{
 	cell::Cell,
 	collections::BTreeMap,
 	mem::{self, size_of},
-	ops::RangeBounds,
 	sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -333,14 +332,6 @@ impl<K: Keyspace> StandardBucket<K> {
 
 	pub fn get(&self, group: GroupId, suffix: &K::Suffix) -> Option<&WriteEntry> {
 		self.partitions.get(&group)?.get(suffix)
-	}
-
-	pub fn range<R: RangeBounds<K::Suffix>>(
-		&self,
-		group: GroupId,
-		bounds: R,
-	) -> impl DoubleEndedIterator<Item = (&K::Suffix, &WriteEntry)> {
-		self.partitions.get(&group).map(|partition| partition.live.range(bounds)).into_iter().flatten()
 	}
 
 	pub fn last(&self, group: GroupId) -> Option<(&K::Suffix, &WriteEntry)> {

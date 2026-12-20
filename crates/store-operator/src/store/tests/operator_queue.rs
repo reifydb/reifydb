@@ -19,12 +19,11 @@ use reifydb_testing::keyspace::suffix_bytes;
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
-use super::{OP, flush, group, key, next_lsn, row, store_fixture};
+use super::{OP, flush, group, key, next_lsn, row, store_fixture, stored_keys};
 use crate::{
 	config::{OperatorPersistentConfig, OperatorStoreConfig},
 	error::StoreOperatorError,
 	persistent::{PersistentTier, sqlite::SqlitePersistent, testing::PersistentHooks},
-	range::{OperatorRangeConfig, RangeSink},
 	store::StandardOperatorStore,
 	types::{BufferedState, OperatorWrite},
 };
@@ -143,16 +142,12 @@ fn a_mixed_batch_puts_queue_keys_only_in_the_queue_store() {
 	assert_eq!(queued(&store, OP, TTL, 3).as_deref(), Some("due"));
 	let queue = queue_key(TTL, 3);
 	assert_eq!(store.resident.lookup_state(OP, queue.as_encoded()), BufferedState::Absent);
-	assert_eq!(store.range.lookup(OP, queue.as_encoded()), None, "the range tier must never learn a queue key");
-	let occupied = store.occupancy.occupied(OP);
-	assert!(occupied.contains(&KeyspaceId::JOIN_LEFT) && occupied.contains(&META), "{occupied:?}");
-	assert!(!occupied.contains(&TTL), "occupancy must not hold a queue keyspace: {occupied:?}");
 	let found = store.state_get(OP, &[state, meta]).unwrap();
 	assert_eq!(found, vec![Some(row("state")), Some(row("meta"))]);
 
 	flush(&store);
 	assert!(
-		!store.occupied_keyspaces(OP).unwrap().contains(&TTL),
+		!stored_keys(&store).iter().any(|(keyspace, _)| *keyspace == TTL),
 		"a flushed queue key must not land in the typed state tables"
 	);
 	assert_eq!(queued(&store, OP, TTL, 3).as_deref(), Some("due"));
@@ -189,7 +184,6 @@ fn floored_store() -> (StandardOperatorStore, SqliteTempPathGuard) {
 			PersistentTier::Sqlite(storage),
 			Arc::new(SilentFloor),
 		)),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: actor_system.spawner(),
 	});
 	(store, guard)
@@ -320,7 +314,6 @@ fn counted_store(hook: Arc<CountedMeasure>) -> StandardOperatorStore {
 	StandardOperatorStore::new(OperatorStoreConfig {
 		resident: Default::default(),
 		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook))),
-		range: Some(OperatorRangeConfig::testing()),
 		spawner: actor_system.spawner(),
 	})
 }

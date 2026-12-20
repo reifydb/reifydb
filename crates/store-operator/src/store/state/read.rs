@@ -15,18 +15,7 @@ use reifydb_core::{
 	interface::{catalog::flow::OperatorId, store::RowLimit},
 	key::{
 		bound::TaggedKeyBoundRange,
-		operator::{
-			keyspace::dispatch,
-			state::{
-				GroupStateKey, KeyspaceId,
-				group::GroupId,
-				mask::KeyspaceMask,
-				range::{
-					group_inner_range, group_inner_range_split, inner_range,
-					keyspace_inner_range_split,
-				},
-			},
-		},
+		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask, range::inner_range},
 	},
 	metrics::scan::{record_dead_entries, record_page_request},
 };
@@ -36,21 +25,15 @@ use crate::{
 	error::StoreOperatorError,
 	operator_queue::map::OperatorQueue,
 	persistent::{Enumerate, Fetch, Measure, Persistent},
-	range::RangeSink,
 	store::{
 		StandardOperatorStore,
-		pager::{
-			ExhaustedPager, PageSource,
-			group_cursor::GroupCursorPager,
-			keyspace::{GroupKeyspacePager, PlanScan, keyspaces_of},
-			persistent::PersistentPager,
-		},
+		pager::{ExhaustedPager, PageSource, group_cursor::GroupCursorPager, persistent::PersistentPager},
 		state::{
 			PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer,
 			operator_queue_target,
 		},
 	},
-	types::{BufferedRange, BufferedState, OperatorBatch, Scan},
+	types::{BufferedState, OperatorBatch},
 };
 
 impl StandardOperatorStore {
@@ -101,12 +84,6 @@ impl StandardOperatorStore {
 		if self.persistent.is_absent() {
 			return PresenceProbe::Known(false);
 		}
-		if let Some(authoritative) = self.range.lookup(operator, key) {
-			return PresenceProbe::Known(authoritative.is_some());
-		}
-		if self.resident.never_persisted(operator, key) {
-			return PresenceProbe::Known(false);
-		}
 		PresenceProbe::Persistent
 	}
 
@@ -139,27 +116,9 @@ impl StandardOperatorStore {
 		}
 
 		if !misses.is_empty() && !self.persistent.is_absent() {
-			let missed: Vec<&EncodedKey> = misses.iter().map(|index| encoded[*index]).collect();
-			let ranged = self.range.lookup_run(operator, &missed);
-			let mut fetch_index: Vec<usize> = Vec::new();
-			let mut fetch: Vec<&GroupStateKey> = Vec::new();
-			for (index, authoritative) in misses.into_iter().zip(ranged) {
-				if let Some(authoritative) = authoritative {
-					found[index] = authoritative;
-					continue;
-				}
-				if self.resident.never_persisted(operator, encoded[index]) {
-					continue;
-				}
-				fetch_index.push(index);
-				fetch.push(unique[index]);
-			}
-			if !fetch.is_empty() {
-				for (index, row) in
-					fetch_index.into_iter().zip(self.persistent.get(operator, &fetch)?)
-				{
-					found[index] = row;
-				}
+			let fetch: Vec<&GroupStateKey> = misses.iter().map(|index| unique[*index]).collect();
+			for (index, row) in misses.into_iter().zip(self.persistent.get(operator, &fetch)?) {
+				found[index] = row;
 			}
 		}
 
@@ -200,8 +159,7 @@ impl StandardOperatorStore {
 
 		let mut buffer = GroupBuffer::new(self, operator, &ordered, target, keyspaces);
 		buffer.peek();
-		let mask = self.occupancy.mask(operator, || self.occupied_keyspaces(operator))?.intersect(keyspaces);
-		let mut source = GroupCursorPager::new(operator, &self.persistent, &ordered, mask, buffer.dropped);
+		let mut source = GroupCursorPager::new(operator, &self.persistent, &ordered, keyspaces, buffer.dropped);
 
 		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
 		let mut page: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
@@ -265,68 +223,16 @@ impl StandardOperatorStore {
 		Ok(operators)
 	}
 
-	pub(crate) fn occupied_keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
-		self.persistent.keyspaces(operator)
-	}
-
 	pub(crate) fn page_source<'a>(
 		&'a self,
 		operator: OperatorId,
 		range: &EncodedKeyRange,
 		dropped: bool,
-	) -> Result<Box<dyn PageSource + 'a>, StoreOperatorError> {
+	) -> Box<dyn PageSource + 'a> {
 		if dropped {
-			return Ok(Box::new(ExhaustedPager));
+			return Box::new(ExhaustedPager);
 		}
-		let persistent = &self.persistent;
-		let Some(tiers) = self.range.tiers() else {
-			return Ok(Box::new(PersistentPager::new(operator, persistent, range)));
-		};
-		let Some((group, keyspace, start, end)) = keyspace_inner_range_split(range) else {
-			let Some(group) = group_inner_range_split(range) else {
-				return Ok(Box::new(PersistentPager::new(operator, persistent, range)));
-			};
-			return Ok(Box::new(GroupKeyspacePager::new(
-				tiers,
-				operator,
-				group,
-				persistent,
-				keyspaces_of(
-					group,
-					range,
-					self.occupancy.mask(operator, || self.occupied_keyspaces(operator))?,
-				),
-			)));
-		};
-		Ok(dispatch(
-			keyspace,
-			PlanScan {
-				tiers,
-				operator,
-				group,
-				persistent,
-				start,
-				end,
-			},
-		)
-		.flatten()
-		.unwrap_or_else(|| Box::new(PersistentPager::new(operator, persistent, range))))
-	}
-
-	#[instrument(name = "store::operator::state_range", level = "trace", skip(self), fields(operator = operator.0, limit = limit))]
-	pub fn state_range(
-		&self,
-		operator: OperatorId,
-		group: GroupId,
-		scan: Scan,
-		limit: usize,
-	) -> Result<BufferedRange, StoreOperatorError> {
-		let range = group_inner_range(group);
-		let (start, end) = (range.start.as_ref(), range.end.as_ref());
-		Ok(match scan {
-			Scan::Forward => self.resident.state_page(operator, start, end, limit),
-			Scan::Backward => self.resident.state_last_page(operator, start, end, limit),
-		})
+		Box::new(PersistentPager::new(operator, &self.persistent, range))
 	}
 
 	#[instrument(name = "store::operator::state_last_iter", level = "trace", skip(self, range), fields(operator = Empty))]

@@ -50,45 +50,45 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-const CENSUS: [(&str, KeyspaceId, Phase, bool); 38] = [
-	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
-	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
-	("JOIN_ROW_MAPPING", KeyspaceId::JOIN_ROW_MAPPING, Phase::Identity, true),
-	("GROUP_ROW_MAPPING", KeyspaceId::GROUP_ROW_MAPPING, Phase::Identity, true),
-	("GUEST_ROW_MAPPING", KeyspaceId::GUEST_ROW_MAPPING, Phase::Identity, true),
-	("ACCUMULATOR", KeyspaceId::ACCUMULATOR, Phase::Data, true),
-	("EMIT", KeyspaceId::EMIT, Phase::Data, true),
-	("ROW_INDEX", KeyspaceId::ROW_INDEX, Phase::Data, true),
-	("SESSION", KeyspaceId::SESSION, Phase::Data, true),
-	("ROLLING_META", KeyspaceId::ROLLING_META, Phase::Data, true),
-	("ENGINE_META", KeyspaceId::ENGINE_META, Phase::Data, true),
-	("DISTINCT_ENTRY", KeyspaceId::DISTINCT_ENTRY, Phase::Data, true),
-	("EXTREMUM", KeyspaceId::EXTREMUM, Phase::Data, true),
-	("JOIN_LEFT", KeyspaceId::JOIN_LEFT, Phase::Data, true),
-	("JOIN_RIGHT", KeyspaceId::JOIN_RIGHT, Phase::Data, true),
-	("JOIN_SCHEMA", KeyspaceId::JOIN_SCHEMA, Phase::Data, true),
-	("RINGBUFFER_FORWARD", KeyspaceId::RINGBUFFER_FORWARD, Phase::Data, true),
-	("RINGBUFFER_ENTRY", KeyspaceId::RINGBUFFER_ENTRY, Phase::Data, true),
-	("GATE_VISIBILITY", KeyspaceId::GATE_VISIBILITY, Phase::Data, true),
-	("DISTINCT_LAYOUT", KeyspaceId::DISTINCT_LAYOUT, Phase::Data, true),
-	("WINDOW_CELL", KeyspaceId::WINDOW_CELL, Phase::Data, true),
-	("SEAL_LEDGER", KeyspaceId::SEAL_LEDGER, Phase::Data, true),
-	("JOIN_PUBLISHED", KeyspaceId::JOIN_PUBLISHED, Phase::Data, true),
-	("JOIN_PIN", KeyspaceId::JOIN_PIN, Phase::Data, true),
-	("RINGBUFFER_META", KeyspaceId::RINGBUFFER_META, Phase::Data, true),
-	("JOIN_ROW_FORGET", KeyspaceId::JOIN_ROW_FORGET, Phase::Data, true),
-	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data, true),
-	("PARTITIONED_RINGBUFFER_ENTRY", KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, Phase::Data, true),
-	("GUEST_WINDOW_CELL", KeyspaceId::GUEST_WINDOW_CELL, Phase::Data, true),
-	("PARTITIONED_RINGBUFFER_META", KeyspaceId::PARTITIONED_RINGBUFFER_META, Phase::Data, true),
-	("CUSTOM_UNMANAGED", KeyspaceId::CUSTOM_UNMANAGED, Phase::Data, false),
-	("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data, false),
-	("CUSTOM_MANAGED_LATEST", KeyspaceId::CUSTOM_MANAGED_LATEST, Phase::Data, true),
-	("LOOKUP_READ", KeyspaceId::LOOKUP_READ, Phase::Data, true),
-	("SESSION_MEMBER", KeyspaceId::SESSION_MEMBER, Phase::Data, true),
-	("ROLLING_PANE", KeyspaceId::ROLLING_PANE, Phase::Data, true),
-	("TAKE_ROW", KeyspaceId::TAKE_ROW, Phase::Data, true),
-	("RINGBUFFER_NEXT_ROW", KeyspaceId::RINGBUFFER_NEXT_ROW, Phase::Data, true),
+const CENSUS: [(&str, KeyspaceId, Phase); 38] = [
+	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity),
+	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity),
+	("JOIN_ROW_MAPPING", KeyspaceId::JOIN_ROW_MAPPING, Phase::Identity),
+	("GROUP_ROW_MAPPING", KeyspaceId::GROUP_ROW_MAPPING, Phase::Identity),
+	("GUEST_ROW_MAPPING", KeyspaceId::GUEST_ROW_MAPPING, Phase::Identity),
+	("ACCUMULATOR", KeyspaceId::ACCUMULATOR, Phase::Data),
+	("EMIT", KeyspaceId::EMIT, Phase::Data),
+	("ROW_INDEX", KeyspaceId::ROW_INDEX, Phase::Data),
+	("SESSION", KeyspaceId::SESSION, Phase::Data),
+	("ROLLING_META", KeyspaceId::ROLLING_META, Phase::Data),
+	("ENGINE_META", KeyspaceId::ENGINE_META, Phase::Data),
+	("DISTINCT_ENTRY", KeyspaceId::DISTINCT_ENTRY, Phase::Data),
+	("EXTREMUM", KeyspaceId::EXTREMUM, Phase::Data),
+	("JOIN_LEFT", KeyspaceId::JOIN_LEFT, Phase::Data),
+	("JOIN_RIGHT", KeyspaceId::JOIN_RIGHT, Phase::Data),
+	("JOIN_SCHEMA", KeyspaceId::JOIN_SCHEMA, Phase::Data),
+	("RINGBUFFER_FORWARD", KeyspaceId::RINGBUFFER_FORWARD, Phase::Data),
+	("RINGBUFFER_ENTRY", KeyspaceId::RINGBUFFER_ENTRY, Phase::Data),
+	("GATE_VISIBILITY", KeyspaceId::GATE_VISIBILITY, Phase::Data),
+	("DISTINCT_LAYOUT", KeyspaceId::DISTINCT_LAYOUT, Phase::Data),
+	("WINDOW_CELL", KeyspaceId::WINDOW_CELL, Phase::Data),
+	("SEAL_LEDGER", KeyspaceId::SEAL_LEDGER, Phase::Data),
+	("JOIN_PUBLISHED", KeyspaceId::JOIN_PUBLISHED, Phase::Data),
+	("JOIN_PIN", KeyspaceId::JOIN_PIN, Phase::Data),
+	("RINGBUFFER_META", KeyspaceId::RINGBUFFER_META, Phase::Data),
+	("JOIN_ROW_FORGET", KeyspaceId::JOIN_ROW_FORGET, Phase::Data),
+	("GUEST_ACCUMULATOR", KeyspaceId::GUEST_ACCUMULATOR, Phase::Data),
+	("PARTITIONED_RINGBUFFER_ENTRY", KeyspaceId::PARTITIONED_RINGBUFFER_ENTRY, Phase::Data),
+	("GUEST_WINDOW_CELL", KeyspaceId::GUEST_WINDOW_CELL, Phase::Data),
+	("PARTITIONED_RINGBUFFER_META", KeyspaceId::PARTITIONED_RINGBUFFER_META, Phase::Data),
+	("CUSTOM_UNMANAGED", KeyspaceId::CUSTOM_UNMANAGED, Phase::Data),
+	("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data),
+	("CUSTOM_MANAGED_LATEST", KeyspaceId::CUSTOM_MANAGED_LATEST, Phase::Data),
+	("LOOKUP_READ", KeyspaceId::LOOKUP_READ, Phase::Data),
+	("SESSION_MEMBER", KeyspaceId::SESSION_MEMBER, Phase::Data),
+	("ROLLING_PANE", KeyspaceId::ROLLING_PANE, Phase::Data),
+	("TAKE_ROW", KeyspaceId::TAKE_ROW, Phase::Data),
+	("RINGBUFFER_NEXT_ROW", KeyspaceId::RINGBUFFER_NEXT_ROW, Phase::Data),
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -318,7 +318,7 @@ fn the_data_and_identity_ranges_partition_the_group() {
 
 #[test]
 fn every_declared_keyspace_names_itself_for_offline_attribution() {
-	for (name, keyspace, _, _) in CENSUS {
+	for (name, keyspace, _) in CENSUS {
 		assert_eq!(
 			keyspace.name(),
 			name,
@@ -335,27 +335,6 @@ fn every_declared_keyspace_names_itself_for_offline_attribution() {
 }
 
 #[test]
-fn every_declared_keyspace_states_whether_it_may_be_range_cached() {
-	for (name, keyspace, _, policy) in CENSUS {
-		let range_cached = KEYSPACES.iter().find(|spec| spec.id == keyspace).map(|spec| spec.range_cached);
-		assert_eq!(
-			range_cached,
-			Some(policy),
-			"{name} ({:#04x}) is cached on a different side than the census records",
-			keyspace.0
-		);
-	}
-
-	let uncached: Vec<&str> = CENSUS.iter().filter(|(_, _, _, p)| !*p).map(|(n, ..)| *n).collect();
-	assert_eq!(
-		uncached,
-		["CUSTOM_UNMANAGED", "CUSTOM_MANAGED"],
-		"widening the set the tier refuses turns that tier into an off switch and only shows up as a \
-		 throughput loss in a replay, so every move in or out is a measured decision"
-	);
-}
-
-#[test]
 fn every_declared_keyspace_is_distinct_framing_and_swept_by_exactly_one_phase() {
 	assert_eq!(
 		CENSUS.len(),
@@ -365,7 +344,7 @@ fn every_declared_keyspace_is_distinct_framing_and_swept_by_exactly_one_phase() 
 	);
 
 	let mut seen: Vec<(&str, u8)> = Vec::new();
-	for (name, keyspace, phase, _) in CENSUS {
+	for (name, keyspace, phase) in CENSUS {
 		if let Some((other, _)) = seen.iter().find(|(_, byte)| *byte == keyspace.0) {
 			panic!("{name} and {other} both claim keyspace byte {:#04x}", keyspace.0);
 		}

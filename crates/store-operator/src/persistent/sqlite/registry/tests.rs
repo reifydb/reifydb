@@ -28,7 +28,7 @@ use crate::persistent::sqlite::{
 	SqlitePersistent,
 	operator_queue::table,
 	registry::TableRegistry,
-	tests::{encode, get, keys_after, open, remove_one, scan, set_one, with_conn},
+	tests::{encode, get, occupied_keyspaces, open, remove_one, scan, set_one, with_conn},
 };
 
 const OWNER: OperatorId = OperatorId(1);
@@ -47,7 +47,6 @@ fn a_read_for_an_operator_without_a_table_answers_empty() {
 	set_one::<JoinLeft>(&store, OWNER, &key(), b"mine");
 	assert_eq!(get::<JoinLeft>(&store, STRANGER, &key()), None);
 	assert!(scan::<JoinLeft>(&store, STRANGER).is_empty());
-	assert!(keys_after::<JoinLeft>(&store, STRANGER, None, 10).is_empty());
 	assert_eq!(store.get(STRANGER, &[&encode::<JoinLeft>(&key()).into_encoded()]).unwrap(), vec![None]);
 	assert!(store
 		.group_page_after(STRANGER, &[key().group.0], None, 10, KeyspaceMask::all())
@@ -69,7 +68,7 @@ fn every_keyspace_holding_rows_is_reported_occupied() {
 		},
 		b"latest",
 	);
-	let occupied = store.occupied_keyspaces(OWNER).unwrap();
+	let occupied = occupied_keyspaces(&store, OWNER);
 	assert!(occupied.contains(&JoinLeft::ID) && occupied.contains(&CustomManagedLatest::ID), "{occupied:?}");
 }
 
@@ -78,7 +77,7 @@ fn an_operator_whose_rows_were_all_removed_is_not_reported_occupied() {
 	let store = open();
 	set_one::<JoinLeft>(&store, OWNER, &key(), b"left");
 	remove_one::<JoinLeft>(&store, OWNER, &key());
-	assert!(store.occupied_keyspaces(OWNER).unwrap().is_empty());
+	assert!(occupied_keyspaces(&store, OWNER).is_empty());
 }
 
 #[test]
@@ -97,7 +96,7 @@ fn only_operators_still_holding_rows_are_listed() {
 fn a_remove_only_flush_creates_no_table() {
 	let store = open();
 	remove_one::<JoinLeft>(&store, OWNER, &key());
-	assert!(store.occupied_keyspaces(OWNER).unwrap().is_empty());
+	assert!(occupied_keyspaces(&store, OWNER).is_empty());
 	let tables: i64 = with_conn(&store, |conn| {
 		conn.query_row(
 			r#"SELECT COUNT(*) FROM "sqlite_master" WHERE "name" = 'operator_join_left_1'"#,
@@ -116,7 +115,7 @@ fn a_reopened_store_finds_the_tables_created_before_the_restart() {
 	set_one::<JoinLeft>(&first, OWNER, &key(), b"kept");
 	first.shutdown().unwrap();
 	let second = SqlitePersistent::new(config);
-	assert_eq!(second.occupied_keyspaces(OWNER).unwrap(), vec![JoinLeft::ID]);
+	assert_eq!(occupied_keyspaces(&second, OWNER), vec![JoinLeft::ID]);
 }
 
 #[test]

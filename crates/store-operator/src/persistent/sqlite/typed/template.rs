@@ -16,7 +16,6 @@ pub(crate) enum Statement {
 	GetBatch(usize),
 	Exists(usize),
 	Bounded(Bound<()>, Bound<()>, &'static str),
-	KeysAfter(Bound<()>),
 	Clear,
 	Occupied,
 }
@@ -61,20 +60,6 @@ impl Template {
 						start_clause,
 						end_clause,
 						K::ordering(order)
-					),
-				)
-			}
-			Statement::KeysAfter(after) => {
-				let columns = match K::columns().is_empty() {
-					true => "1".to_string(),
-					false => K::column_list(),
-				};
-				(
-					format!("SELECT {} FROM \"", columns),
-					format!(
-						"\" WHERE 1{}{} LIMIT ",
-						bound_clause::<K>(after, ">=", ">", 1),
-						K::ordering("ASC")
 					),
 				)
 			}

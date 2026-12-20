@@ -21,10 +21,7 @@ use reifydb_core::{
 };
 use rusqlite::{Connection, Transaction};
 
-use crate::{
-	bound::parts,
-	persistent::sqlite::{registry::TableMask, typed},
-};
+use crate::persistent::sqlite::{registry::TableMask, typed};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Edge {
@@ -162,53 +159,6 @@ pub(crate) fn occupied_keyspaces(conn: &Connection, operator: OperatorId, tables
 			.expect("every catalogue entry must dispatch to its own keyspace")
 		})
 		.collect()
-}
-
-struct KeysAfter<'a> {
-	conn: &'a Connection,
-	operator: OperatorId,
-	tables: TableMask,
-	after: Option<&'a EncodedKey>,
-	limit: u64,
-}
-
-impl KeyspaceVisitor for KeysAfter<'_> {
-	type Output = Vec<EncodedKey>;
-
-	fn visit<K: Keyspace>(self) -> Self::Output {
-		if !self.tables.holds(K::ID) {
-			return Vec::new();
-		}
-		let cursor = self.after.map(|key| {
-			let (group, _, suffix) = parts(key);
-			typed_key::<K>(group, suffix, Edge::Low)
-		});
-		typed::keys_after::<K>(self.conn, self.operator, cursor.as_ref(), self.limit)
-			.iter()
-			.map(encode::<K>)
-			.collect()
-	}
-}
-
-pub(crate) fn keys_after(
-	conn: &Connection,
-	operator: OperatorId,
-	tables: TableMask,
-	keyspace: KeyspaceId,
-	after: Option<&EncodedKey>,
-	limit: u64,
-) -> Vec<EncodedKey> {
-	dispatch(
-		keyspace,
-		KeysAfter {
-			conn,
-			operator,
-			tables,
-			after,
-			limit,
-		},
-	)
-	.expect("an operator state keyspace must appear in the catalogue")
 }
 
 #[cfg(test)]

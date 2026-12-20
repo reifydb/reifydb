@@ -22,7 +22,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::{range::OperatorRangeConfig, resident::ResidentLimits};
+use reifydb_store_operator::resident::ResidentLimits;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(all(feature = "sub_console", not(reifydb_single_threaded)))]
 use reifydb_sub_console::{config::ConsoleConfigurator, factory::ConsoleSubsystemFactory};
@@ -59,7 +59,6 @@ type PoolConfigSources = (
 	PoolConfig,
 	Option<MultiPointConfig>,
 	Option<MultiRangeConfig>,
-	Option<OperatorRangeConfig>,
 	u32,
 	ResidentLimits,
 	Duration,
@@ -68,20 +67,20 @@ type PoolConfigSources = (
 	Recovery,
 );
 
-fn pool_config_from_sources(
+fn pool_config_from_sources<E: Engine>(
 	ctx: &TransactionContext,
-	factory: &StorageFactory,
+	engine: &E,
 	overrides: &[(ConfigKey, Value)],
 	wal_config: WalConfig,
 	clock: &Clock,
 ) -> Result<PoolConfigSources, ValueError> {
-	let multi_commit_store = factory.open_multi_commit_store();
-	let multi_persistent = factory.open_multi_persistent();
+	let multi_commit_store = CommitStore::new();
+	let multi_persistent = engine.open_multi_persistent();
 	let (saved_through, persisted_high) = match multi_persistent.as_ref() {
 		Some(persistent) => (persistent.saved_through()?, persistent.persisted_high_water()?),
 		None => (CommitVersion(0), CommitVersion(0)),
 	};
-	let wal = commit_wal(factory, clock, wal_config, None);
+	let wal = commit_wal(engine, clock, wal_config, None);
 	let recovery = replay(&wal, &multi_commit_store, saved_through, persisted_high);
 	let resolved = resolve_startup_configs(ctx, &multi_commit_store, multi_persistent.as_ref(), overrides)?;
 	if let Some(persistent) = multi_persistent.as_ref() {
@@ -93,7 +92,6 @@ fn pool_config_from_sources(
 		resolved.pools,
 		resolved.multi_point,
 		resolved.multi_range,
-		resolved.operator_range,
 		resolved.operator_wal_autocheckpoint,
 		resolved.operator_resident,
 		resolved.operator_flush_interval,
@@ -103,11 +101,8 @@ fn pool_config_from_sources(
 	))
 }
 
-use super::{WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
-use crate::{
-	MigrationSource,
-	api::{StorageFactory, commit_wal},
-};
+use super::{Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
+use crate::{MigrationSource, api::commit_wal};
 
 #[cfg(all(feature = "sub_tracing", feature = "sub_server_otel", not(reifydb_single_threaded)))]
 type OtelTracingConfig = (
@@ -115,8 +110,8 @@ type OtelTracingConfig = (
 	Box<dyn FnOnce(TracingConfigurator) -> TracingConfigurator + Send + 'static>,
 );
 
-pub struct ServerBuilder {
-	storage_factory: StorageFactory,
+pub struct ServerBuilder<E: Engine> {
+	engine: E,
 	runtime_config: Option<RuntimeConfig>,
 	migrations: Option<MigrationSource>,
 	interceptors: InterceptorBuilder,
@@ -147,10 +142,10 @@ pub struct ServerBuilder {
 	fast_shutdown: bool,
 }
 
-impl ServerBuilder {
-	pub fn new(storage_factory: StorageFactory) -> Self {
+impl<E: Engine> ServerBuilder<E> {
+	pub fn new(engine: E) -> Self {
 		Self {
-			storage_factory,
+			engine,
 			runtime_config: None,
 			migrations: None,
 			interceptors: InterceptorBuilder::new(),
@@ -333,7 +328,7 @@ impl ServerBuilder {
 	}
 }
 
-impl WithSubsystem for ServerBuilder {
+impl<E: Engine> WithSubsystem for ServerBuilder<E> {
 	#[cfg(feature = "sub_tracing")]
 	fn with_tracing<F>(mut self, configurator: F) -> Self
 	where
@@ -367,7 +362,7 @@ impl WithSubsystem for ServerBuilder {
 	}
 }
 
-impl WithInterceptorBuilder for ServerBuilder {
+impl<E: Engine> WithInterceptorBuilder for ServerBuilder<E> {
 	fn interceptor_builder_mut(&mut self) -> &mut InterceptorBuilder {
 		&mut self.interceptors
 	}

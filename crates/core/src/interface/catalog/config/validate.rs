@@ -81,13 +81,6 @@ impl ConfigKey {
 				),
 				_ => Ok(()),
 			},
-			ConfigKey::OperatorRangeTierBytes => match value {
-				Value::Uint64(0) => Err(
-					"OPERATOR_RANGE_TIER_BYTES must be greater than zero; use none to disable the range cache"
-						.to_string(),
-				),
-				_ => Ok(()),
-			},
 			ConfigKey::MultiPointBufferShards => match value {
 				Value::Uint16(0) => Err("MULTI_POINT_BUFFER_SHARDS must be greater than zero".to_string()),
 				_ => Ok(()),
