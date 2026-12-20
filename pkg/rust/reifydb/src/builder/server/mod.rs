@@ -22,7 +22,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::config::BufferLimits;
+use reifydb_store_operator::config::{BufferLimits, BufferedDiskConfig};
 #[cfg(feature = "testing")]
 use reifydb_store_operator::hooks::OperatorHooks;
 use reifydb_sub_api::subsystem::SubsystemFactory;
@@ -103,9 +103,7 @@ fn pool_config_from_sources<E: Engine>(
 	))
 }
 
-#[cfg(feature = "testing")]
-use super::Sqlite;
-use super::{Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
+use super::{Engine, Sqlite, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
 use crate::{MigrationSource, api::commit_wal};
 
 #[cfg(all(feature = "sub_tracing", feature = "sub_server_otel", not(reifydb_single_threaded)))]
@@ -328,6 +326,13 @@ impl<E: Engine> ServerBuilder<E> {
 	#[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 	pub fn with_request_interceptor<I: RequestInterceptor>(mut self, interceptor: I) -> Self {
 		self.request_interceptors.push(Arc::new(interceptor));
+		self
+	}
+}
+
+impl ServerBuilder<Sqlite> {
+	pub fn with_operator_store_config(mut self, config: BufferedDiskConfig) -> Self {
+		self.engine.operator = config;
 		self
 	}
 }

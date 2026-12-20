@@ -23,7 +23,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::config::BufferLimits;
+use reifydb_store_operator::config::{BufferLimits, BufferedDiskConfig};
 #[cfg(feature = "testing")]
 use reifydb_store_operator::hooks::OperatorHooks;
 use reifydb_sub_api::subsystem::SubsystemFactory;
@@ -97,9 +97,10 @@ use reifydb_store_column::store::ColumnStore;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_value::error::ValueError;
 
-#[cfg(feature = "testing")]
-use super::Sqlite;
-use super::{DatabaseBuilder, Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
+use super::{
+	DatabaseBuilder, Engine, Sqlite, WithInterceptorBuilder, startup::resolve_startup_configs,
+	traits::WithSubsystem,
+};
 use crate::{
 	Database, MigrationSource,
 	api::{commit_wal, transaction},
@@ -434,6 +435,13 @@ impl<E: Engine> EmbeddedBuilder<E> {
 		}
 
 		builder.build()
+	}
+}
+
+impl EmbeddedBuilder<Sqlite> {
+	pub fn with_operator_store_config(mut self, config: BufferedDiskConfig) -> Self {
+		self.engine.operator = config;
+		self
 	}
 }
 

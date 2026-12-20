@@ -11,6 +11,7 @@ use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion}
 pub mod actor;
 pub mod api;
 mod buffer;
+pub(crate) mod cache;
 pub mod config;
 pub mod error;
 pub(crate) mod filter;

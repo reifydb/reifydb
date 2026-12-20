@@ -112,6 +112,11 @@ pub use reifydb_store_commit::store::CommitStore;
 pub use reifydb_store_multi as multi_storage;
 pub use reifydb_store_operator::error::StoreOperatorError;
 pub use reifydb_store_single as single_storage;
+pub mod store {
+	pub mod operator {
+		pub use reifydb_store_operator::config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig};
+	}
+}
 pub mod sub {
 	#[cfg(feature = "sub_flow")]
 	pub use reifydb_flow as flow;

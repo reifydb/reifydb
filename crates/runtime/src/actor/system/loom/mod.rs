@@ -52,6 +52,7 @@ impl ActorSystem {
 	pub fn spawner(&self) -> ActorSpawner {
 		ActorSpawner {
 			inner: Arc::downgrade(&self.inner),
+			clock: self.inner.clock.clone(),
 		}
 	}
 
@@ -123,6 +124,7 @@ impl Debug for ActorSystem {
 #[derive(Clone)]
 pub struct ActorSpawner {
 	inner: Weak<ActorSystemInner>,
+	clock: Clock,
 }
 
 impl ActorSpawner {
@@ -134,6 +136,10 @@ impl ActorSpawner {
 
 	pub fn cancellation_token(&self) -> Option<CancellationToken> {
 		self.inner.upgrade().map(|inner| inner.cancel.clone())
+	}
+
+	pub fn clock(&self) -> &Clock {
+		&self.clock
 	}
 
 	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>

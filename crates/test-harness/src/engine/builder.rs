@@ -30,7 +30,7 @@ use reifydb_runtime::{
 };
 use reifydb_store_multi::MultiStore;
 use reifydb_store_operator::{
-	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
 	store::OperatorStore,
@@ -85,13 +85,18 @@ impl TestEngineBuilder {
 		let multi_store = MultiStore::testing_memory();
 		let single_store = SingleStore::testing_memory();
 		let (operator_tier, operator_guard) = PersistentTier::sqlite_in_memory();
-		let operator_store = OperatorStore::buffered_disk(BufferedDiskConfig {
-			buffer: BufferLimits::default(),
-			flush_interval: default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING,
-			persistent: OperatorPersistentConfig::opened(operator_tier),
-			spawner: spawner.clone(),
-			hooks: FlushProbe::Off,
-		});
+		let operator_store = OperatorStore::buffered_disk(
+			BufferedDiskConfig {
+				buffer: BufferLimits::default(),
+				flush_interval: default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING,
+				..BufferedDiskConfig::default()
+			},
+			BufferedDiskWiring {
+				persistent: OperatorPersistentConfig::opened(operator_tier),
+				spawner: spawner.clone(),
+				hooks: FlushProbe::Off,
+			},
+		);
 		let wal_config =
 			self.wal.map_or_else(WalConfigurator::new, |configurator| configurator(WalConfigurator::new()))
 				.configure();

@@ -3,10 +3,7 @@
 
 mod shard;
 
-use std::{
-	array,
-	hash::{BuildHasher, Hash},
-};
+use std::hash::{BuildHasher, Hash};
 
 use reifydb_value::{byte_size::ByteSize, count::Count};
 use xxhash_rust::xxh3::Xxh3Builder;
@@ -34,7 +31,7 @@ where
 	K: Hash + Eq + Clone + Send + Sync + 'static,
 	V: Clone + Send + Sync + 'static,
 {
-	shards: [RwLock<ClockShard<K, V>>; SHARDS],
+	shards: Box<[RwLock<ClockShard<K, V>>; SHARDS]>,
 	hasher: Xxh3Builder,
 	budget: ByteSize,
 	weight: WeightFn<K, V>,
@@ -48,7 +45,12 @@ where
 	pub fn new(budget: ByteSize, weight: WeightFn<K, V>) -> Self {
 		let shard_budget = budget.as_bytes() as usize / SHARDS;
 		Self {
-			shards: array::from_fn(|_| RwLock::new(ClockShard::new(shard_budget))),
+			shards: (0..SHARDS)
+				.map(|_| RwLock::new(ClockShard::new(shard_budget)))
+				.collect::<Vec<_>>()
+				.into_boxed_slice()
+				.try_into()
+				.unwrap_or_else(|_| unreachable!("exactly SHARDS shards were built")),
 			hasher: Xxh3Builder::new(),
 			budget,
 			weight,
@@ -71,7 +73,7 @@ where
 
 	pub fn retain(&self, keep: impl FnMut(&K, &V) -> bool) {
 		let mut keep = keep;
-		for shard in &self.shards {
+		for shard in self.shards.iter() {
 			shard.write().retain(&mut keep);
 		}
 	}
@@ -81,7 +83,7 @@ where
 	}
 
 	pub fn clear(&self) {
-		for shard in &self.shards {
+		for shard in self.shards.iter() {
 			shard.write().clear();
 		}
 	}
@@ -100,7 +102,7 @@ where
 
 	pub fn memory_usage(&self) -> CacheMemory {
 		let mut memory = CacheMemory::default();
-		for shard in &self.shards {
+		for shard in self.shards.iter() {
 			let shard = shard.read();
 			memory.entries = Count::new(memory.entries.as_u64() + shard.len() as u64);
 			memory.resident = ByteSize::from_bytes(memory.resident.as_bytes() + shard.bytes() as u64);

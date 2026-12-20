@@ -18,7 +18,10 @@ use reifydb_store_multi::{
 };
 #[cfg(feature = "testing")]
 use reifydb_store_operator::hooks::OperatorHooks;
-use reifydb_store_operator::{config::BufferLimits, store::OperatorStore};
+use reifydb_store_operator::{
+	config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig},
+	store::OperatorStore,
+};
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::{
 	single::SingleTransaction,
@@ -70,11 +73,12 @@ mod sealed {
 
 pub struct Sqlite {
 	pub(crate) config: SqliteConfig,
+	pub(crate) operator: BufferedDiskConfig,
 	#[cfg(feature = "testing")]
 	pub(crate) operator_hooks: Option<OperatorHooks>,
 }
 
-pub struct Memory(pub(crate) ());
+pub struct Memory(pub(crate) MemoryOnlyConfig);
 
 pub trait Engine: sealed::Sealed {}
 
@@ -112,6 +116,7 @@ impl sealed::Sealed for Sqlite {
 			operator_flush_interval,
 			single_flush_interval,
 			self.config.clone(),
+			self.operator,
 			#[cfg(feature = "testing")]
 			self.operator_hooks.clone(),
 			wal,
@@ -168,7 +173,7 @@ impl sealed::Sealed for Memory {
 		clock: &Clock,
 		spawner: &ActorSpawner,
 	) -> (MultiStore, SingleStore, OperatorStore, SingleTransaction, EventBus) {
-		create_memory_store_with(multi_commit_store, wal, wal_enabled, clock, spawner)
+		create_memory_store_with(multi_commit_store, self.0, wal, wal_enabled, clock, spawner)
 	}
 
 	fn refuse_leftover_wal(&self) {}

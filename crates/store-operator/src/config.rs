@@ -32,17 +32,40 @@ impl Default for BufferLimits {
 	}
 }
 
-#[derive(Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BufferedDiskConfig {
 	pub buffer: BufferLimits,
 	pub flush_interval: Duration,
-	pub persistent: OperatorPersistentConfig,
-	pub spawner: ActorSpawner,
-	pub hooks: FlushProbe,
+	pub point_cache: ByteSize,
+}
+
+impl Default for BufferedDiskConfig {
+	fn default() -> Self {
+		Self {
+			buffer: BufferLimits::default(),
+			flush_interval: if default::TESTING {
+				default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING
+			} else {
+				default::store::OPERATOR_BUFFER_FLUSH_EVERY
+			},
+			point_cache: if default::TESTING {
+				default::store::OPERATOR_POINT_CACHE_BYTES_TESTING
+			} else {
+				default::store::OPERATOR_POINT_CACHE_BYTES
+			},
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MemoryOnlyConfig {}
+
+#[derive(Clone)]
+pub struct BufferedDiskWiring {
+	pub persistent: OperatorPersistentConfig,
+	pub spawner: ActorSpawner,
+	pub hooks: FlushProbe,
+}
 
 #[derive(Clone)]
 pub struct OperatorPersistentConfig {

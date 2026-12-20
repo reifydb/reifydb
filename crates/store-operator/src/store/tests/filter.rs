@@ -20,7 +20,7 @@ use reifydb_value::{util::hash::Hash128, value::duration::Duration};
 
 use crate::{
 	api::{Flush, StateRead, StateWrite},
-	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	error::StoreOperatorError,
 	filter::{FILTER_KEYS_MIN, FILTER_SCAN_SLICE},
 	flush::FlushProbe,
@@ -153,13 +153,18 @@ fn open(config: &SqliteConfig, gate: Arc<Gate>) -> BufferedDiskOperatorStore {
 
 fn open_probed(config: &SqliteConfig, gate: Arc<Gate>, probe: FlushProbe) -> BufferedDiskOperatorStore {
 	let tier = PersistentTier::Testing(TestingPersistent::over_tier(PersistentTier::sqlite(config.clone()), gate));
-	BufferedDiskOperatorStore::new(BufferedDiskConfig {
-		buffer: BufferLimits::default(),
-		flush_interval: FLUSH_EVERY,
-		persistent: OperatorPersistentConfig::opened(tier),
-		spawner: ActorSystem::testing(Clock::testing()).spawner(),
-		hooks: probe,
-	})
+	BufferedDiskOperatorStore::new(
+		BufferedDiskConfig {
+			buffer: BufferLimits::default(),
+			flush_interval: FLUSH_EVERY,
+			..BufferedDiskConfig::default()
+		},
+		BufferedDiskWiring {
+			persistent: OperatorPersistentConfig::opened(tier),
+			spawner: ActorSystem::testing(Clock::testing()).spawner(),
+			hooks: probe,
+		},
+	)
 }
 
 fn apply(store: &BufferedDiskOperatorStore, writes: &[OperatorWrite]) {

@@ -33,7 +33,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	actor::flush::PendingFlush,
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
-	config::{BufferedDiskConfig, MemoryOnlyConfig},
+	config::{BufferedDiskConfig, BufferedDiskWiring, MemoryOnlyConfig},
 	error::StoreOperatorError,
 	flush::{OperatorBufferMetrics, OperatorCommitGuard},
 	operator_queue::{OperatorQueueStore, map::OperatorQueue},
@@ -52,8 +52,8 @@ pub enum OperatorStore {
 }
 
 impl OperatorStore {
-	pub fn buffered_disk(config: BufferedDiskConfig) -> Self {
-		OperatorStore::BufferedDisk(BufferedDiskOperatorStore::new(config))
+	pub fn buffered_disk(config: BufferedDiskConfig, wiring: BufferedDiskWiring) -> Self {
+		OperatorStore::BufferedDisk(BufferedDiskOperatorStore::new(config, wiring))
 	}
 
 	pub fn memory_only(config: MemoryOnlyConfig) -> Self {

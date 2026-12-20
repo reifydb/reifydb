@@ -33,6 +33,13 @@ impl StateLayers<'_> {
 			}
 			match self.resolve_presence(*operator, key.as_encoded()) {
 				PresenceProbe::Known(exists) => existed.push(exists),
+				PresenceProbe::Persistent
+					if self.disk.is_some_and(|disk| {
+						disk.flush.point_cache().get(*operator, key).is_some()
+					}) =>
+				{
+					existed.push(true)
+				}
 				PresenceProbe::Persistent => {
 					existed.push(false);
 					let (indexes, keys) = residual.entry(*operator).or_default();
@@ -79,6 +86,7 @@ impl StateLayers<'_> {
 			sorted.chunk_by(|left, right| left.0 == right.0).map(|run| run[0].0).collect();
 		let encoded: Vec<&EncodedKey> = unique.iter().map(|key| key.as_encoded()).collect();
 
+		let cache = self.disk.map(|disk| disk.flush.point_cache());
 		let mut found: Vec<Option<EncodedPodRow>> = Vec::with_capacity(unique.len());
 		let mut misses: Vec<usize> = Vec::new();
 		for (index, state) in self.lookup(operator, &encoded).into_iter().enumerate() {
@@ -86,8 +94,13 @@ impl StateLayers<'_> {
 				BufferedState::Row(row) => found.push(Some(row)),
 				BufferedState::Tombstone | BufferedState::Dropped => found.push(None),
 				BufferedState::Absent => {
-					found.push(None);
-					misses.push(index);
+					match cache.and_then(|cache| cache.get(operator, unique[index])) {
+						Some(row) => found.push(Some(row)),
+						None => {
+							found.push(None);
+							misses.push(index);
+						}
+					}
 				}
 			}
 		}

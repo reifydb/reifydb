@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod buffered_disk;
+mod cache;
 mod filter;
 mod memory_only;
 mod merge;

@@ -34,7 +34,8 @@ use crate::hooks::FlushHooks;
 use crate::{
 	actor::{Waker, flush::FlushMessage},
 	buffer::WriteBuffer,
-	config::BufferLimits,
+	cache::PointCache,
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring},
 	error::StoreOperatorError,
 	filter::KeyFilters,
 	operator_queue::{FrozenOperatorQueues, OperatorQueueStore},
@@ -126,6 +127,7 @@ pub struct FlushCoordinator {
 	triggered: AtomicBool,
 	operator_queues: OperatorQueueStore,
 	filters: KeyFilters,
+	point_cache: PointCache,
 	metrics: Mutex<OperatorBufferMetrics>,
 	probe: FlushProbe,
 	#[cfg(test)]
@@ -133,22 +135,23 @@ pub struct FlushCoordinator {
 }
 
 impl FlushCoordinator {
-	pub(crate) fn new(
-		persistent: PersistentTier,
-		checkpoint: Option<Arc<dyn WalFloorCheckpoint>>,
-		limits: BufferLimits,
-		probe: FlushProbe,
-	) -> Self {
+	#[cfg_attr(
+		not(all(feature = "sqlite", not(target_arch = "wasm32"))),
+		allow(unreachable_code, unused_variables)
+	)]
+	pub(crate) fn new(config: &BufferedDiskConfig, wiring: &BufferedDiskWiring) -> Self {
+		let operator_queues = OperatorQueueStore::default();
+		operator_queues.load(&wiring.persistent.storage);
 		Self {
 			global: Mutex::new(FlushGlobals::default()),
 			drops_outstanding: AtomicBool::new(false),
 			drain: RwLock::new(()),
 			flusher: Mutex::new(()),
 			sinks: FlushSinks {
-				persistent,
-				checkpoint,
+				persistent: wiring.persistent.storage.clone(),
+				checkpoint: wiring.persistent.checkpoint.clone(),
 			},
-			limits,
+			limits: config.buffer,
 			in_flight: AtomicUsize::new(0),
 			next_guard: AtomicU64::new(0),
 			live_heads: Mutex::new(BTreeMap::new()),
@@ -156,10 +159,11 @@ impl FlushCoordinator {
 			last_saved: Mutex::new(None),
 			waker: Mutex::new(None),
 			triggered: AtomicBool::new(false),
-			operator_queues: OperatorQueueStore::default(),
+			operator_queues,
 			filters: KeyFilters::default(),
+			point_cache: PointCache::new(config.point_cache, wiring.spawner.clock().clone()),
 			metrics: Mutex::new(OperatorBufferMetrics::default()),
-			probe,
+			probe: wiring.hooks.clone(),
 			#[cfg(test)]
 			persist_interlock: Mutex::new(None),
 		}
@@ -175,6 +179,10 @@ impl FlushCoordinator {
 
 	pub(crate) fn filters(&self) -> &KeyFilters {
 		&self.filters
+	}
+
+	pub(crate) fn point_cache(&self) -> &PointCache {
+		&self.point_cache
 	}
 
 	fn checkpoint(&self) -> Option<&Arc<dyn WalFloorCheckpoint>> {
@@ -319,6 +327,7 @@ impl FlushCoordinator {
 		self.persist(&taken.batch)
 			.expect("operator state flush must persist; a dropped batch loses buffered rows");
 		self.filters.record_persisted(&taken.batch.writes);
+		self.point_cache.record_persisted(&taken.batch);
 		{
 			let _staging = self.flush_guard();
 			self.settle(buffer, &taken);
@@ -456,6 +465,7 @@ impl FlushCoordinator {
 	#[instrument(name = "store::operator::flush::settle", level = "debug", skip_all)]
 	fn settle(&self, buffer: &WriteBuffer, taken: &Taken) {
 		buffer.settle(&taken.operators);
+		self.probe.on_released();
 		{
 			let mut global = self.global.lock();
 			for flow in taken.batch.checkpoints.keys() {

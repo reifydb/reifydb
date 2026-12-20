@@ -19,7 +19,7 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	api::{Flush, StateRead, StateWrite},
-	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	hooks::{Continue, FlushHooks},
 	persistent::{Fetch, PersistentTier},
@@ -38,13 +38,18 @@ pub(crate) fn buffered_disk(
 ) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
 	let actor_system = ActorSystem::testing(Clock::testing());
 	let (tier, guard) = PersistentTier::sqlite_in_memory();
-	let store = BufferedDiskOperatorStore::new(BufferedDiskConfig {
-		buffer,
-		flush_interval: INTERVAL,
-		persistent: persistent(tier),
-		spawner: actor_system.spawner(),
-		hooks,
-	});
+	let store = BufferedDiskOperatorStore::new(
+		BufferedDiskConfig {
+			buffer,
+			flush_interval: INTERVAL,
+			..BufferedDiskConfig::default()
+		},
+		BufferedDiskWiring {
+			persistent: persistent(tier),
+			spawner: actor_system.spawner(),
+			hooks,
+		},
+	);
 	(store, guard)
 }
 

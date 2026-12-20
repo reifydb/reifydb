@@ -8,7 +8,7 @@ use reifydb_flow_async::transaction::substrate::operator_section;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_store_operator::{
 	api::StateWrite,
-	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
 	store::OperatorStore,
@@ -24,13 +24,18 @@ pub(crate) fn next_lsn() -> Lsn {
 }
 
 pub(crate) fn buffered_store(spawner: &ActorSpawner, persistent: OperatorPersistentConfig) -> OperatorStore {
-	OperatorStore::buffered_disk(BufferedDiskConfig {
-		buffer: BufferLimits::default(),
-		flush_interval: Duration::from_seconds_const(300),
-		persistent,
-		spawner: spawner.clone(),
-		hooks: FlushProbe::Off,
-	})
+	OperatorStore::buffered_disk(
+		BufferedDiskConfig {
+			buffer: BufferLimits::default(),
+			flush_interval: Duration::from_seconds_const(300),
+			..BufferedDiskConfig::default()
+		},
+		BufferedDiskWiring {
+			persistent,
+			spawner: spawner.clone(),
+			hooks: FlushProbe::Off,
+		},
+	)
 }
 
 pub(crate) fn sqlite_store(spawner: &ActorSpawner) -> (OperatorStore, impl Sized + use<>) {

@@ -22,7 +22,7 @@ use reifydb_store_multi::{
 };
 use reifydb_store_operator::{
 	api::Flush,
-	config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig, OperatorPersistentConfig},
+	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, MemoryOnlyConfig, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
 	store::OperatorStore,
@@ -118,6 +118,7 @@ pub(crate) fn commit_wal<E: Engine>(
 
 pub(crate) fn create_memory_store_with(
 	multi_commit_store: CommitStore,
+	operator: MemoryOnlyConfig,
 	wal: &CommitWal,
 	wal_enabled: bool,
 	clock: &Clock,
@@ -145,7 +146,7 @@ pub(crate) fn create_memory_store_with(
 		clock: Clock::Real,
 	});
 
-	let operator_store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	let operator_store = OperatorStore::memory_only(operator);
 
 	let saved_lsn = single_store
 		.saved_lsn()
@@ -171,6 +172,7 @@ pub(crate) fn create_sqlite_store_with(
 	operator_flush_interval: Duration,
 	single_flush_interval: Duration,
 	config: SqliteConfig,
+	operator: BufferedDiskConfig,
 	#[cfg(feature = "testing")] operator_hooks: Option<OperatorHooks>,
 	wal: &CommitWal,
 	wal_enabled: bool,
@@ -225,16 +227,21 @@ pub(crate) fn create_sqlite_store_with(
 	};
 	#[cfg(not(feature = "testing"))]
 	let operator_probe = FlushProbe::Off;
-	let operator_store = OperatorStore::buffered_disk(BufferedDiskConfig {
-		buffer: operator_buffer,
-		flush_interval: operator_flush_interval,
-		persistent: OperatorPersistentConfig::opened_with_checkpoint(
-			operator_persistent,
-			floor_checkpoint(wal, CheckpointedStore::Operator),
-		),
-		spawner: spawner.clone(),
-		hooks: operator_probe,
-	});
+	let operator_store = OperatorStore::buffered_disk(
+		BufferedDiskConfig {
+			buffer: operator_buffer,
+			flush_interval: operator_flush_interval,
+			..operator
+		},
+		BufferedDiskWiring {
+			persistent: OperatorPersistentConfig::opened_with_checkpoint(
+				operator_persistent,
+				floor_checkpoint(wal, CheckpointedStore::Operator),
+			),
+			spawner: spawner.clone(),
+			hooks: operator_probe,
+		},
+	);
 
 	let saved_lsn = single_store
 		.saved_lsn()
