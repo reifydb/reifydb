@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_plan::query::QueryPlan;
-use reifydb_rql_syntax::ast::parse;
+use reifydb_rql_syntax::{ast::parse, print::printer::print};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -75,7 +75,7 @@ impl Executor {
 			QueryPlan::RemoteScan(remote) => {
 				return Ok(EphemeralSubscribeOutcome::Remote {
 					address: remote.address,
-					body: remote.remote_rql,
+					body: print(&remote.query)?,
 					token: remote.token,
 				});
 			}

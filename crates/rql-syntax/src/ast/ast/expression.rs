@@ -37,7 +37,7 @@ pub enum InfixOperator {
 	Contains(Fragment),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstInfix {
 	pub token: Fragment,
 	pub left: Box<Ast>,
@@ -100,7 +100,7 @@ impl AstLiteralNone {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstPrefix {
 	pub operator: AstPrefixOperator,
 	pub node: Box<Ast>,
@@ -123,7 +123,7 @@ impl AstPrefixOperator {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstTuple {
 	pub token: Fragment,
 	pub nodes: Vec<Ast>,
@@ -147,7 +147,7 @@ impl Index<usize> for AstTuple {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstBetween {
 	pub token: Fragment,
 	pub value: Box<Ast>,
@@ -183,7 +183,7 @@ pub struct AstIdentity {
 	pub token: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstRequire {
 	pub token: Fragment,
 	pub body: Box<Ast>,
@@ -196,7 +196,7 @@ impl AstVariable {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstMatchArm {
 	Value {
 		pattern: Box<Ast>,
@@ -215,14 +215,14 @@ pub enum AstMatchArm {
 	},
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstMatch {
 	pub token: Fragment,
 	pub subject: Option<Box<Ast>>,
 	pub arms: Vec<AstMatchArm>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstClosure {
 	pub token: Fragment,
 	pub parameters: Vec<AstFunctionParameter>,

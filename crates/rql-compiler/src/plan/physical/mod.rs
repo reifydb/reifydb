@@ -15,6 +15,7 @@ use crate::plan::physical::{
 pub(crate) mod compile;
 pub(crate) mod join;
 pub(crate) mod query;
+pub(crate) mod remote;
 pub(crate) mod scripting;
 pub(crate) mod security;
 pub(crate) mod source;
@@ -453,28 +454,4 @@ pub fn compile_physical<'a>(
 		catalog: catalog.clone(),
 	}
 	.compile(rx, logical)
-}
-
-fn try_remote_push_down<'a>(input: &PhysicalPlan, rql_suffix: impl FnOnce() -> Option<String>) -> Option<PhysicalPlan> {
-	try_remote_push_down_with_vars(input, rql_suffix, Vec::new())
-}
-
-fn try_remote_push_down_with_vars<'a>(
-	input: &PhysicalPlan,
-	rql_suffix: impl FnOnce() -> Option<String>,
-	variables: Vec<String>,
-) -> Option<PhysicalPlan> {
-	if let PhysicalPlan::RemoteScan(remote) = input
-		&& let Some(suffix) = rql_suffix()
-	{
-		let mut pushed = remote.clone();
-		pushed.remote_rql = format!("{} | {}", pushed.remote_rql, suffix);
-		for var in variables {
-			if !pushed.variables.contains(&var) {
-				pushed.variables.push(var);
-			}
-		}
-		return Some(PhysicalPlan::RemoteScan(pushed));
-	}
-	None
 }

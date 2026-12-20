@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::ast::ast::query::AstExtend;
-use reifydb_value::error::ValueError;
+use reifydb_rql_expression::syntax::to_syntax;
+use reifydb_rql_syntax::{
+	ast::ast::{Ast, query::AstExtend},
+	print::error::PrintError,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	expression::ExpressionCompiler,
@@ -19,7 +23,15 @@ impl Compiler {
 		reject_reserved_output_names(&extend)?;
 		Ok(LogicalPlan::Extend(ExtendNode {
 			extend,
-			rql: ast.rql.to_string(),
+		}))
+	}
+}
+
+impl ExtendNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::Extend(AstExtend {
+			token: Fragment::internal("extend"),
+			nodes: self.extend.iter().map(to_syntax).collect::<Result<_, _>>()?,
 		}))
 	}
 }

@@ -8,7 +8,7 @@ use crate::ast::{
 	identifier::UnresolvedObjectIdentifier,
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstDelete {
 	pub token: Fragment,
 	pub target: UnresolvedObjectIdentifier,
@@ -17,7 +17,7 @@ pub struct AstDelete {
 	pub returning: Option<Vec<Ast>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstInsert {
 	pub token: Fragment,
 	pub target: UnresolvedObjectIdentifier,
@@ -26,14 +26,14 @@ pub struct AstInsert {
 	pub returning: Option<Vec<Ast>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstInsertWith {
 	pub token: Fragment,
 	pub deduplication_key: Option<Box<Ast>>,
 	pub not_before: Option<Box<Ast>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstUpdate {
 	pub token: Fragment,
 	pub target: UnresolvedObjectIdentifier,
@@ -43,7 +43,7 @@ pub struct AstUpdate {
 	pub returning: Option<Vec<Ast>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstAppend {
 	IntoVariable {
 		token: Fragment,
@@ -72,7 +72,7 @@ impl AstAppend {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstAppendSource {
 	Statement(AstStatement),
 

@@ -2,8 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::sort::{SortDirection, SortKey};
-use reifydb_rql_syntax::ast::ast::query::AstSort;
-use reifydb_value::error::ValueError;
+use reifydb_rql_syntax::{
+	ast::{
+		ast::{Ast, query::AstSort},
+		identifier::MaybeQualifiedColumnIdentifier,
+	},
+	print::error::PrintError,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::logical::{Compiler, LogicalPlan, OrderNode};
 
@@ -27,7 +33,33 @@ impl Compiler {
 					}
 				})
 				.collect(),
-			rql: ast.rql.to_string(),
+		}))
+	}
+}
+
+impl OrderNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::Sort(AstSort {
+			token: Fragment::internal("sort"),
+			columns: self
+				.by
+				.iter()
+				.map(|key| {
+					MaybeQualifiedColumnIdentifier::unqualified(Fragment::internal(
+						key.column.text(),
+					))
+				})
+				.collect(),
+			directions: self
+				.by
+				.iter()
+				.map(|key| {
+					Some(Fragment::internal(match key.direction {
+						SortDirection::Asc => "asc",
+						SortDirection::Desc => "desc",
+					}))
+				})
+				.collect(),
 		}))
 	}
 }

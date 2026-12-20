@@ -14,6 +14,7 @@ use reifydb_rql_compiler::plan::physical::{
 use reifydb_rql_plan::nodes::{
 	PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode,
 };
+use reifydb_rql_syntax::print::printer::print;
 
 use crate::procedure::rql::explain::series_scan::series_scan_detail;
 
@@ -233,7 +234,10 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 			"RemoteScan",
 			format!(
 				"{}::{} @ {} rql=\"{}\"",
-				node.local_namespace, node.remote_name, node.address, node.remote_rql
+				node.local_namespace,
+				node.remote_name,
+				node.address,
+				print(&node.query).expect("pushed steps are print-checked")
 			),
 		),
 		PhysicalPlan::InlineData(node) => {

@@ -167,6 +167,5 @@ fn compile_delete_filter(filter: Box<Ast>) -> Result<LogicalPlan, ValueError> {
 	};
 	Ok(LogicalPlan::Filter(FilterNode {
 		condition: ExpressionCompiler::compile(*filter_ast.node)?,
-		rql: filter_ast.rql.to_string(),
 	}))
 }

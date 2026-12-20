@@ -16,7 +16,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_assert(&mut self) -> Result<AstAssert, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Assert)?;
 
 		let expect_error = if !self.is_eof() && self.current()?.kind == TokenKind::Keyword(Keyword::Error) {
@@ -80,7 +79,6 @@ impl Parser {
 			body: rql,
 			expect_error,
 			message: message.map(|t| self.tokens.fragment(&t)),
-			rql: self.source_since(&start),
 		})
 	}
 

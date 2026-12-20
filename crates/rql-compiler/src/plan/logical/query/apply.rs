@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::ast::ast::AstApply;
-use reifydb_value::error::ValueError;
+use reifydb_rql_expression::syntax::to_syntax;
+use reifydb_rql_syntax::{
+	ast::{
+		ast::{Ast, AstApply},
+		identifier::UnqualifiedIdentifier,
+	},
+	print::error::PrintError,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	expression::ExpressionCompiler,
-	plan::logical::{ApplyNode, Compiler, LogicalPlan},
+	plan::logical::{ApplyNode, Compiler, LogicalPlan, operator_with::apply::print::apply_with_ast},
 };
 
 impl Compiler {
@@ -21,7 +28,17 @@ impl Compiler {
 			operator: ast.operator.into_fragment().to_owned(),
 			params,
 			with,
-			rql: ast.rql.to_string(),
+		}))
+	}
+}
+
+impl ApplyNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::Apply(AstApply {
+			token: Fragment::internal("apply"),
+			operator: UnqualifiedIdentifier::new(Fragment::internal(self.operator.text())),
+			params: self.params.iter().map(to_syntax).collect::<Result<_, _>>()?,
+			with: apply_with_ast(&self.with)?,
 		}))
 	}
 }

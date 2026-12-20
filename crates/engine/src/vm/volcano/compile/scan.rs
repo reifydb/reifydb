@@ -11,6 +11,7 @@ use reifydb_rql_plan::nodes::{
 	RowPointLookupNode as RqlRowPointLookupNode, RowRangeScanNode as RqlRowRangeScanNode,
 	SeriesScanNode as RqlSeriesScanNode, TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
 };
+use reifydb_rql_syntax::print::printer::print;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -109,7 +110,7 @@ pub(crate) fn compile_remote_scan(
 	if let Mode::Type(typing) = mode {
 		return Err(typing.refuse("a remote source"));
 	}
-	Ok(Box::new(RemoteFetchNode::new(node.address, node.token, node.remote_rql, node.variables, &context)?))
+	Ok(Box::new(RemoteFetchNode::new(node.address, node.token, print(&node.query)?, node.variables, &context)?))
 }
 
 pub(crate) fn compile_row_point_lookup(

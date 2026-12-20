@@ -8,46 +8,46 @@ use crate::ast::{
 	identifier::UnqualifiedIdentifier,
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum LetValue {
 	Expression(Box<Ast>),
 	Statement(AstStatement),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstLet {
 	pub token: Fragment,
 	pub name: UnqualifiedIdentifier,
 	pub value: LetValue,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAssign {
 	pub token: Fragment,
 	pub variable: AstVariable,
 	pub value: LetValue,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstBlock {
 	pub token: Fragment,
 	pub statements: Vec<AstStatement>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstLoop {
 	pub token: Fragment,
 	pub body: AstBlock,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstWhile {
 	pub token: Fragment,
 	pub condition: Box<Ast>,
 	pub body: AstBlock,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstFor {
 	pub token: Fragment,
 	pub variable: AstVariable,
@@ -65,7 +65,7 @@ pub struct AstContinue {
 	pub token: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstIf {
 	pub token: Fragment,
 	pub condition: Box<Ast>,
@@ -74,14 +74,14 @@ pub struct AstIf {
 	pub else_block: Option<AstBlock>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstElseIf {
 	pub token: Fragment,
 	pub condition: Box<Ast>,
 	pub then_block: AstBlock,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstStatementExpression {
 	pub expression: Box<Ast>,
 }
@@ -93,7 +93,7 @@ pub struct AstFunctionParameter {
 	pub type_annotation: Option<AstType>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstDefFunction {
 	pub token: Fragment,
 	pub name: UnqualifiedIdentifier,
@@ -102,7 +102,7 @@ pub struct AstDefFunction {
 	pub body: AstBlock,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstReturn {
 	pub token: Fragment,
 	pub value: Option<LetValue>,

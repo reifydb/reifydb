@@ -69,7 +69,6 @@ impl Compiler {
 		Ok(match self.compile_single(node, tx)? {
 			LogicalPlan::Scalar(ScalarNode::Expression(alias)) => LogicalPlan::Map(MapNode {
 				map: vec![Expression::Alias(alias)],
-				rql: String::new(),
 			}),
 			LogicalPlan::Scalar(ScalarNode::Variable(node)) => LogicalPlan::VariableSource(node),
 			plan => plan,

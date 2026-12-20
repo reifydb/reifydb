@@ -8,14 +8,14 @@ use crate::ast::{
 	identifier::{MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateEvent {
 	pub token: Fragment,
 	pub name: MaybeQualifiedSumTypeIdentifier,
 	pub variants: Vec<AstVariant>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateHandler {
 	pub token: Fragment,
 	pub name: MaybeQualifiedTableIdentifier,
@@ -25,7 +25,7 @@ pub struct AstCreateHandler {
 	pub body_source: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateMigration {
 	pub token: Fragment,
 	pub name: String,
@@ -33,19 +33,19 @@ pub struct AstCreateMigration {
 	pub rollback_body_source: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstMigrate {
 	pub token: Fragment,
 	pub target: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstRollbackMigration {
 	pub token: Fragment,
 	pub target: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstDispatch {
 	pub token: Fragment,
 	pub on_event: MaybeQualifiedSumTypeIdentifier,

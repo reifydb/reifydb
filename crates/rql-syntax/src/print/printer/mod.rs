@@ -25,7 +25,7 @@ pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 	Ok(printer.out)
 }
 
-pub fn print_expr(node: &Ast) -> Result<String, PrintError> {
+pub fn print_node(node: &Ast) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: false,

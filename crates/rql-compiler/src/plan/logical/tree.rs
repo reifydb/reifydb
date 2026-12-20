@@ -109,7 +109,6 @@ pub enum QueryTree {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Input,
 		right: Input,
 	},
@@ -117,7 +116,6 @@ pub enum QueryTree {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Input,
 		right: Input,
 	},
@@ -126,7 +124,6 @@ pub enum QueryTree {
 		fragment: Fragment,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Input,
 		right: Input,
 	},
@@ -282,7 +279,6 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
-			rql: node.rql,
 		},
 		LogicalPlan::JoinLeft(node) => QueryTree::JoinLeft {
 			input: optional().ok_or_else(|| missing_input("join"))?,
@@ -290,7 +286,6 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 			on: node.on,
 			alias: node.alias,
 			with: node.with,
-			rql: node.rql,
 		},
 		LogicalPlan::JoinNatural(node) => QueryTree::JoinNatural {
 			input: optional().ok_or_else(|| missing_input("join"))?,
@@ -299,7 +294,6 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 			fragment: node.fragment,
 			alias: node.alias,
 			with: node.with,
-			rql: node.rql,
 		},
 		LogicalPlan::Lookup(node) => {
 			let input = optional().ok_or_else(|| missing_input("lookup"))?;

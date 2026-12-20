@@ -20,7 +20,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_join(&mut self) -> Result<AstJoin, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Join)?;
 		let subquery = self.parse_sub_query()?;
 
@@ -36,12 +35,10 @@ impl Parser {
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 
 	pub(crate) fn parse_natural_join(&mut self) -> Result<AstJoin, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Natural)?;
 
 		let join_type = if self.current()?.is_keyword(Keyword::Left) {
@@ -68,12 +65,10 @@ impl Parser {
 			join_type,
 			alias,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 
 	pub(crate) fn parse_inner_join(&mut self) -> Result<AstJoin, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Inner)?;
 		self.consume_keyword(Keyword::Join)?;
 
@@ -91,12 +86,10 @@ impl Parser {
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 
 	pub(crate) fn parse_left_join(&mut self) -> Result<AstJoin, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Left)?;
 		self.consume_keyword(Keyword::Join)?;
 
@@ -114,7 +107,6 @@ impl Parser {
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 

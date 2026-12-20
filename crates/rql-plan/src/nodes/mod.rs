@@ -6,7 +6,7 @@ pub mod drop;
 pub mod mutate;
 pub mod security;
 
-use std::{fmt, ops::Bound};
+use std::{fmt, ops::Bound, sync::Arc};
 
 use reifydb_core::{
 	common::JoinType,
@@ -26,6 +26,7 @@ use reifydb_core::{
 	value::stats::BoundOp,
 };
 use reifydb_rql_expression::{AliasExpression, Expression, reference::VariableExpression};
+use reifydb_rql_syntax::ast::ast::AstStatement;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -264,7 +265,7 @@ pub struct IndexScanNode {
 pub struct RemoteScanNode {
 	pub address: String,
 	pub token: Option<String>,
-	pub remote_rql: String,
+	pub query: Arc<AstStatement>,
 	pub local_namespace: String,
 	pub remote_name: String,
 	pub variables: Vec<String>,

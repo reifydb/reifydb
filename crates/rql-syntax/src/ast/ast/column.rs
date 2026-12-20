@@ -67,14 +67,14 @@ impl AstType {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstColumnToCreate {
 	pub name: Fragment,
 	pub ty: AstType,
 	pub properties: Vec<AstColumnProperty>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstColumnProperty {
 	AutoIncrement,
 	Dictionary(MaybeQualifiedDictionaryIdentifier),
@@ -96,7 +96,7 @@ pub enum AstSortDirection {
 	Desc,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateIndex {
 	pub token: Fragment,
 	pub index_type: AstIndexType,
@@ -123,20 +123,20 @@ pub enum AstColumnPropertyKind {
 	Default,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstColumnPropertyEntry {
 	pub kind: AstColumnPropertyKind,
 	pub value: Box<Ast>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreatePrimaryKey {
 	pub token: Fragment,
 	pub table: MaybeQualifiedTableIdentifier,
 	pub columns: Vec<AstIndexColumn>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateColumnProperty {
 	pub token: Fragment,
 	pub column: MaybeQualifiedColumnIdentifier,

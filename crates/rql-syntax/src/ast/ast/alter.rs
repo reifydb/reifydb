@@ -15,7 +15,7 @@ use crate::ast::{
 	},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstAlter {
 	Sequence(AstAlterSequence),
 	Policy(AstAlterPolicy),
@@ -25,14 +25,14 @@ pub enum AstAlter {
 	Identity(AstAlterIdentity),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAlterTable {
 	pub token: Fragment,
 	pub table: MaybeQualifiedTableIdentifier,
 	pub action: AstAlterTableAction,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstAlterTableAction {
 	AddColumn {
 		column: AstColumnToCreate,

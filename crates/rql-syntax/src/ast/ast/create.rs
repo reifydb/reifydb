@@ -28,7 +28,7 @@ use crate::ast::{
 	},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstCreate {
 	DeferredView(AstCreateDeferredView),
 	DeferredWindowedViewGroup(AstCreateDeferredWindowedViewGroup),
@@ -78,7 +78,7 @@ pub enum AstBindingProtocolKind {
 	Ws,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateBinding {
 	pub token: Fragment,
 	pub name: MaybeQualifiedBindingIdentifier,
@@ -119,14 +119,14 @@ impl AstRelationshipCardinality {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstRelationshipJunction {
 	pub table: MaybeQualifiedTableIdentifier,
 	pub source_column: Fragment,
 	pub target_column: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateRelationship {
 	pub token: Fragment,
 	pub name: Fragment,
@@ -138,13 +138,13 @@ pub struct AstCreateRelationship {
 	pub cardinality: AstRelationshipCardinality,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstConfigPair {
 	pub key: Fragment,
 	pub value: Ast,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateSource {
 	pub token: Fragment,
 	pub name: MaybeQualifiedSourceIdentifier,
@@ -153,7 +153,7 @@ pub struct AstCreateSource {
 	pub target: MaybeQualifiedIdentifier,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateSink {
 	pub token: Fragment,
 	pub name: MaybeQualifiedSinkIdentifier,

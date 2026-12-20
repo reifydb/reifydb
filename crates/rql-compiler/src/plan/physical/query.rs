@@ -21,7 +21,8 @@ use crate::plan::{
 	},
 	physical::{
 		AggregateNode, AssertBlockNode, AssertNode, Compiler, FilterNode, GateNode, PartitionParameterScanNode,
-		PhysicalPlan, RowParameterLookupNode, SeriesParameterScanNode, try_remote_push_down_with_vars,
+		PhysicalPlan, RowParameterLookupNode, SeriesParameterScanNode,
+		remote::{PushDown, try_remote_push_down},
 	},
 };
 
@@ -39,9 +40,10 @@ impl Compiler {
 		for expr in aggregate.by.iter().chain(aggregate.map.iter()) {
 			vars.extend(extract_variable_names(expr));
 		}
-		if let Some(pushed) = try_remote_push_down_with_vars(&input, || Some(aggregate.rql.clone()), vars) {
-			return Ok(pushed);
-		}
+		let input = match try_remote_push_down(input, || aggregate.ast(), vars)? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		return Ok(PhysicalPlan::Aggregate(AggregateNode {
 			by: aggregate.by,
@@ -61,14 +63,16 @@ impl Compiler {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
 
-		if let Some(ref boxed_input) = input {
-			let vars = extract_variable_names(&assert_node.condition);
-			if let Some(pushed) =
-				try_remote_push_down_with_vars(boxed_input, || Some(assert_node.rql.clone()), vars)
-			{
-				return Ok(pushed);
+		let input = match input {
+			Some(boxed_input) => {
+				let vars = extract_variable_names(&assert_node.condition);
+				match try_remote_push_down(*boxed_input, || assert_node.ast(), vars)? {
+					PushDown::Pushed(pushed) => return Ok(pushed),
+					PushDown::Local(input) => Some(Box::new(input)),
+				}
 			}
-		}
+			None => None,
+		};
 
 		return Ok(PhysicalPlan::Assert(AssertNode {
 			conditions: vec![assert_node.condition],
@@ -99,9 +103,10 @@ impl Compiler {
 		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&filter.condition);
-		if let Some(pushed) = try_remote_push_down_with_vars(&input, || Some(filter.rql.clone()), vars) {
-			return Ok(pushed);
-		}
+		let input = match try_remote_push_down(input, || filter.ast(), vars)? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		let row_predicate = extract_row_predicate(&filter.condition);
 		let row_key_predicate = match row_predicate {
@@ -375,9 +380,10 @@ impl Compiler {
 		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&gate.condition);
-		if let Some(pushed) = try_remote_push_down_with_vars(&input, || Some(gate.rql.clone()), vars) {
-			return Ok(pushed);
-		}
+		let input = match try_remote_push_down(input, || gate.ast(), vars)? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		return Ok(PhysicalPlan::Gate(GateNode {
 			conditions: vec![gate.condition],

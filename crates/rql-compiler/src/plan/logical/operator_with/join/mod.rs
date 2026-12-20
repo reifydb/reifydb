@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod print;
+
 use reifydb_core::{
 	operator_with::{Emit, JoinWith},
 	row::{JoinPick, JoinSpans},

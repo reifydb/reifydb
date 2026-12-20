@@ -11,7 +11,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_sort(&mut self) -> Result<AstSort, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Sort)?;
 
 		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
@@ -32,7 +31,6 @@ impl Parser {
 				token: self.tokens.fragment(&token),
 				columns,
 				directions,
-				rql: self.source_since(&start),
 			});
 		}
 
@@ -81,7 +79,6 @@ impl Parser {
 			token: self.tokens.fragment(&token),
 			columns,
 			directions,
-			rql: self.source_since(&start),
 		})
 	}
 }

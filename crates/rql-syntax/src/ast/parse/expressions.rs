@@ -140,8 +140,7 @@ impl Parser {
 		&mut self,
 		keyword: Keyword,
 		op: OperationKind,
-	) -> Result<(Token<TokenKind>, Vec<Ast>, Fragment), ValueError> {
-		let start = self.current()?;
+	) -> Result<(Token<TokenKind>, Vec<Ast>), ValueError> {
 		let token = self.consume_keyword(keyword)?;
 
 		let (nodes, has_braces) = self.parse_expressions(true, None)?;
@@ -154,14 +153,13 @@ impl Parser {
 			.into());
 		}
 
-		Ok((token, nodes, self.source_since(&start)))
+		Ok((token, nodes))
 	}
 
 	pub(crate) fn parse_keyword_with_optional_braces_single(
 		&mut self,
 		keyword: Keyword,
-	) -> Result<(Token<TokenKind>, Box<Ast>, Fragment), ValueError> {
-		let start = self.current()?;
+	) -> Result<(Token<TokenKind>, Box<Ast>), ValueError> {
 		let token = self.consume_keyword(keyword)?;
 
 		let has_braces = !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly);
@@ -179,7 +177,7 @@ impl Parser {
 			self.consume_operator(Operator::CloseCurly)?;
 		}
 
-		Ok((token, Box::new(node), self.source_since(&start)))
+		Ok((token, Box::new(node)))
 	}
 
 	fn is_colon_alias(&self) -> bool {

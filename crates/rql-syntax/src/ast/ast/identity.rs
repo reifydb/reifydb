@@ -5,7 +5,7 @@ use reifydb_value::{fragment::Fragment, value::identity::IdentityKind};
 
 use crate::ast::ast::{Ast, column::AstType, token::AstToken};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateIdentity {
 	pub token: Fragment,
 	pub name: Fragment,
@@ -13,34 +13,34 @@ pub struct AstCreateIdentity {
 	pub entries: Vec<AstBodyEntry>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAlterIdentity {
 	pub token: Fragment,
 	pub name: Fragment,
 	pub entries: Vec<AstBodyEntry>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateIdentityAttribute {
 	pub token: Fragment,
 	pub name: Fragment,
 	pub value_type: AstType,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateRole {
 	pub token: Fragment,
 	pub name: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstGrant {
 	pub token: Fragment,
 	pub role: Fragment,
 	pub user: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstRevoke {
 	pub token: Fragment,
 	pub role: Fragment,
@@ -69,13 +69,13 @@ pub struct AstDropRole {
 	pub if_exists: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstBodyEntry {
 	pub key: Fragment,
 	pub value: Ast,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateAuthentication {
 	pub token: Fragment,
 	pub user: Fragment,
@@ -90,13 +90,13 @@ pub struct AstDropAuthentication {
 	pub method: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAuthenticationMethodSetting {
 	pub key: Fragment,
 	pub value: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateAuthenticationMethod {
 	pub token: Fragment,
 	pub name: Fragment,
@@ -105,7 +105,7 @@ pub struct AstCreateAuthenticationMethod {
 	pub settings: Vec<AstAuthenticationMethodSetting>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAlterAuthenticationMethod {
 	pub token: Fragment,
 	pub name: Fragment,
@@ -158,7 +158,7 @@ impl AstPolicyTargetType {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstPolicyScope {
 	Specific(Vec<Fragment>),
 
@@ -167,14 +167,14 @@ pub enum AstPolicyScope {
 	Global,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstPolicyOperationEntry {
 	pub operation: Fragment,
 	pub body: Vec<Ast>,
 	pub body_source: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreatePolicy {
 	pub token: Fragment,
 	pub name: Option<Fragment>,
@@ -189,7 +189,7 @@ pub enum AstAlterPolicyAction {
 	Disable,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAlterPolicy {
 	pub token: Fragment,
 	pub target_type: AstPolicyTargetType,

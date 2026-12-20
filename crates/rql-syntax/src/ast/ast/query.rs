@@ -18,7 +18,7 @@ use crate::ast::{
 	identifier::{MaybeQualifiedColumnIdentifier, UnresolvedObjectIdentifier},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAssert {
 	pub token: Fragment,
 
@@ -28,10 +28,9 @@ pub struct AstAssert {
 
 	pub expect_error: bool,
 	pub message: Option<Fragment>,
-	pub rql: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstDescribe {
 	Query {
 		token: Fragment,
@@ -39,21 +38,19 @@ pub enum AstDescribe {
 	},
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstFilter {
 	pub token: Fragment,
 	pub node: Box<Ast>,
-	pub rql: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstGate {
 	pub token: Fragment,
 	pub node: Box<Ast>,
-	pub rql: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstFrom {
 	Source {
 		token: Fragment,
@@ -74,13 +71,12 @@ pub enum AstFrom {
 	Generator(AstGenerator),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstAggregate {
 	pub token: Fragment,
 	pub by: Vec<Ast>,
 	pub map: Vec<Ast>,
 	pub with: Option<AstOperatorWith>,
-	pub rql: Fragment,
 }
 
 impl AstFrom {
@@ -124,7 +120,7 @@ pub struct AstSkip {
 	pub skip: AstTakeValue,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstList {
 	pub token: Fragment,
 	pub nodes: Vec<Ast>,
@@ -178,7 +174,7 @@ pub enum JoinConnector {
 	Or,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstJoinExpressionPair {
 	pub first: Box<Ast>,
 	pub second: Box<Ast>,
@@ -186,13 +182,13 @@ pub struct AstJoinExpressionPair {
 	pub fragment: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstUsingClause {
 	pub token: Fragment,
 	pub pairs: Vec<AstJoinExpressionPair>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstJoin {
 	InnerJoin {
 		token: Fragment,
@@ -200,7 +196,6 @@ pub enum AstJoin {
 		using_clause: AstUsingClause,
 		alias: Fragment,
 		with: Option<AstOperatorWith>,
-		rql: Fragment,
 	},
 	LeftJoin {
 		token: Fragment,
@@ -208,7 +203,6 @@ pub enum AstJoin {
 		using_clause: AstUsingClause,
 		alias: Fragment,
 		with: Option<AstOperatorWith>,
-		rql: Fragment,
 	},
 	NaturalJoin {
 		token: Fragment,
@@ -216,7 +210,6 @@ pub enum AstJoin {
 		join_type: Option<AstJoinType>,
 		alias: Fragment,
 		with: Option<AstOperatorWith>,
-		rql: Fragment,
 	},
 }
 
@@ -227,7 +220,7 @@ pub enum AstJoinType {
 	Left,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstLookup {
 	pub token: Fragment,
 	pub join_type: AstJoinType,
@@ -235,7 +228,6 @@ pub struct AstLookup {
 	pub using_clause: AstUsingClause,
 	pub alias: Fragment,
 	pub with: Option<AstOperatorWith>,
-	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -249,7 +241,6 @@ pub struct AstDistinct {
 	pub token: Fragment,
 	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
 	pub with: Option<AstOperatorWith>,
-	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -257,14 +248,12 @@ pub struct AstSort {
 	pub token: Fragment,
 	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
 	pub directions: Vec<Option<Fragment>>,
-	pub rql: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstMap {
 	pub token: Fragment,
 	pub nodes: Vec<Ast>,
-	pub rql: Fragment,
 }
 
 impl Index<usize> for AstMap {
@@ -285,7 +274,7 @@ impl AstMap {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstGenerator {
 	pub token: Fragment,
 	pub name: Fragment,
@@ -310,11 +299,10 @@ impl AstGenerator {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstExtend {
 	pub token: Fragment,
 	pub nodes: Vec<Ast>,
-	pub rql: Fragment,
 }
 
 impl Index<usize> for AstExtend {
@@ -335,11 +323,10 @@ impl AstExtend {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstPatch {
 	pub token: Fragment,
 	pub assignments: Vec<Ast>,
-	pub rql: Fragment,
 }
 
 impl AstPatch {
@@ -368,14 +355,13 @@ pub enum AstWindowKind {
 	Session,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstWindow {
 	pub token: Fragment,
 	pub kind: AstWindowKind,
 	pub with: Option<AstOperatorWith>,
 	pub aggregations: Vec<Ast>,
 	pub group_by: Vec<Ast>,
-	pub rql: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]

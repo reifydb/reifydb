@@ -74,7 +74,6 @@ impl Compiler {
 		let patch_ast = AstPatch {
 			token,
 			assignments,
-			rql: Fragment::None,
 		};
 		self.compile_patch(patch_ast)
 	}
@@ -197,6 +196,5 @@ fn compile_update_filter(filter: Box<Ast>) -> Result<LogicalPlan, ValueError> {
 	};
 	Ok(LogicalPlan::Filter(FilterNode {
 		condition: ExpressionCompiler::compile(*filter_ast.node)?,
-		rql: filter_ast.rql.to_string(),
 	}))
 }

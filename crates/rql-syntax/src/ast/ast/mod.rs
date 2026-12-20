@@ -47,7 +47,7 @@ use crate::ast::{
 	identifier::{MaybeQualifiedFunctionIdentifier, UnqualifiedIdentifier},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstStatement {
 	pub nodes: Vec<Ast>,
 	pub has_pipes: bool,
@@ -86,7 +86,7 @@ impl IntoIterator for AstStatement {
 	}
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub enum Ast {
 	Aggregate(AstAggregate),
 	Append(AstAppend),
@@ -292,7 +292,7 @@ impl Ast {
 	ast_accessor!(Identifier, UnqualifiedIdentifier, is_identifier, as_identifier, "identifier");
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCast {
 	pub token: Fragment,
 	pub paren: Fragment,
@@ -300,23 +300,22 @@ pub struct AstCast {
 	pub ty: AstType,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstApply {
 	pub token: Fragment,
 	pub operator: UnqualifiedIdentifier,
 	pub params: Vec<Ast>,
 	pub with: Option<AstOperatorWith>,
-	pub rql: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCall {
 	pub token: Fragment,
 	pub function: MaybeQualifiedFunctionIdentifier,
 	pub arguments: AstTuple,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCallFunction {
 	pub token: Fragment,
 	pub function: MaybeQualifiedFunctionIdentifier,
@@ -324,13 +323,13 @@ pub struct AstCallFunction {
 	pub full_fragment: Fragment,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstInlineKeyedValue {
 	pub key: UnqualifiedIdentifier,
 	pub value: Box<Ast>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstInline {
 	pub token: Fragment,
 	pub keyed_values: Vec<AstInlineKeyedValue>,

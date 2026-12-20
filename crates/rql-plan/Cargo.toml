@@ -17,6 +17,7 @@ reifydb-build = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 reifydb-value = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

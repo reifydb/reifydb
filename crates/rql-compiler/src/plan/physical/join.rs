@@ -11,8 +11,14 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::{
-	logical::tree::QueryTree,
-	physical::{Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan},
+	logical::{
+		query::join::{inner_join_ast, left_join_ast, natural_join_ast},
+		tree::QueryTree,
+	},
+	physical::{
+		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan,
+		remote::{PushDown, try_remote_join},
+	},
 };
 
 impl Compiler {
@@ -23,21 +29,17 @@ impl Compiler {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Box<QueryTree>,
 		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
 
-		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
-			&& l.address == r.address
-		{
-			let mut pushed = l.clone();
-			pushed.remote_rql = format!("{} | {}", pushed.remote_rql, rql);
-			pushed.variables.extend(r.variables.iter().cloned());
-			return Ok(PhysicalPlan::RemoteScan(pushed));
-		}
+		let (left, right) =
+			match try_remote_join(left, right, |query| inner_join_ast(&on, &alias, &with, query))? {
+				PushDown::Pushed(pushed) => return Ok(pushed),
+				PushDown::Local(pair) => pair,
+			};
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinInner(JoinInnerNode {
@@ -56,21 +58,17 @@ impl Compiler {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Box<QueryTree>,
 		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
 
-		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
-			&& l.address == r.address
-		{
-			let mut pushed = l.clone();
-			pushed.remote_rql = format!("{} | {}", pushed.remote_rql, rql);
-			pushed.variables.extend(r.variables.iter().cloned());
-			return Ok(PhysicalPlan::RemoteScan(pushed));
-		}
+		let (left, right) =
+			match try_remote_join(left, right, |query| left_join_ast(&on, &alias, &with, query))? {
+				PushDown::Pushed(pushed) => return Ok(pushed),
+				PushDown::Local(pair) => pair,
+			};
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinLeft(JoinLeftNode {
@@ -90,21 +88,18 @@ impl Compiler {
 		fragment: Fragment,
 		alias: Option<Fragment>,
 		with: JoinWith,
-		rql: String,
 		input: Box<QueryTree>,
 		right: Box<QueryTree>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
 
-		if let (PhysicalPlan::RemoteScan(l), PhysicalPlan::RemoteScan(r)) = (&left, &right)
-			&& l.address == r.address
-		{
-			let mut pushed = l.clone();
-			pushed.remote_rql = format!("{} | {}", pushed.remote_rql, rql);
-			pushed.variables.extend(r.variables.iter().cloned());
-			return Ok(PhysicalPlan::RemoteScan(pushed));
-		}
+		let (left, right) = match try_remote_join(left, right, |query| {
+			natural_join_ast(join_type, &alias, &with, query)
+		})? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(pair) => pair,
+		};
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinNatural(JoinNaturalNode {

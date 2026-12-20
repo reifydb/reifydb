@@ -132,7 +132,6 @@ fn deny_filter_default() -> LogicalPlan {
 		condition: Expression::Constant(ConstantExpression::Bool {
 			fragment: Fragment::internal("false"),
 		}),
-		rql: String::new(),
 	})
 }
 

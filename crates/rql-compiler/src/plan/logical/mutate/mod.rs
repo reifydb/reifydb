@@ -66,7 +66,6 @@ impl Compiler {
 		}));
 		steps.push(LogicalPlan::Map(MapNode {
 			map: expressions,
-			rql: String::new(),
 		}));
 		Ok(Some(steps))
 	}

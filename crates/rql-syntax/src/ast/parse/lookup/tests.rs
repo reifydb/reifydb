@@ -34,7 +34,6 @@ fn test_inner_lookup_with_forget() {
 	let lookup = only_lookup(&result[0].nodes);
 	assert_eq!(lookup.join_type, AstJoinType::Inner);
 	assert_eq!(lookup.alias.text(), "info");
-	assert_eq!(lookup.rql, source);
 
 	let first_node = lookup.subquery.statement.nodes.first().expect("the block must hold a from");
 	let Ast::From(AstFrom::Source {

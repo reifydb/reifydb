@@ -10,11 +10,10 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_gate(&mut self) -> Result<AstGate, ValueError> {
-		let (token, node, rql) = self.parse_keyword_with_optional_braces_single(Keyword::Gate)?;
+		let (token, node) = self.parse_keyword_with_optional_braces_single(Keyword::Gate)?;
 		Ok(AstGate {
 			token: self.tokens.fragment(&token),
 			node,
-			rql,
 		})
 	}
 }

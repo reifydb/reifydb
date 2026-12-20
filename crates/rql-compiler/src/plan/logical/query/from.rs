@@ -3,7 +3,13 @@
 
 use reifydb_core::error::diagnostic::query;
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
-use reifydb_rql_syntax::ast::ast::{Ast, query::AstFrom};
+use reifydb_rql_syntax::{
+	ast::{
+		ast::{Ast, query::AstFrom},
+		identifier::UnresolvedObjectIdentifier,
+	},
+	print::error::PrintError,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	err, error,
@@ -127,5 +133,18 @@ impl Compiler {
 				..
 			} => Ok(LogicalPlan::Environment(EnvironmentNode {})),
 		}
+	}
+}
+
+impl RemoteScanNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::From(AstFrom::Source {
+			token: Fragment::internal("from"),
+			source: UnresolvedObjectIdentifier::new(
+				vec![Fragment::internal(&self.local_namespace)],
+				Fragment::internal(&self.remote_name),
+			),
+			index_name: None,
+		}))
 	}
 }

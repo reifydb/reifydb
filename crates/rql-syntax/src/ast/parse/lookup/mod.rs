@@ -13,7 +13,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_lookup(&mut self, join_type: AstJoinType) -> Result<AstLookup, ValueError> {
-		let start = self.current()?;
 		let token = match join_type {
 			AstJoinType::Inner => self.consume_keyword(Keyword::Inner)?,
 			AstJoinType::Left => self.consume_keyword(Keyword::Left)?,
@@ -35,7 +34,6 @@ impl Parser {
 			using_clause,
 			alias,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 }

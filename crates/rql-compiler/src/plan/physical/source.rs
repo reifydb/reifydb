@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::{
 	interface::resolved::{object::ResolvedObject, view::ResolvedView},
 	internal_err,
@@ -13,6 +15,7 @@ use reifydb_rql_plan::{
 		SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode, ViewScanNode,
 	},
 };
+use reifydb_rql_syntax::ast::ast::AstStatement;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -147,10 +150,16 @@ impl Compiler {
 		&mut self,
 		scan: logical::RemoteScanNode,
 	) -> Result<PhysicalPlan, ValueError> {
+		let from = scan.ast()?;
 		return Ok(PhysicalPlan::RemoteScan(nodes::RemoteScanNode {
 			address: scan.address,
 			token: scan.token,
-			remote_rql: format!("FROM {}::{}", scan.local_namespace, scan.remote_name),
+			query: Arc::new(AstStatement {
+				nodes: vec![from],
+				has_pipes: false,
+				is_output: false,
+				rql: Fragment::None,
+			}),
 			local_namespace: scan.local_namespace,
 			remote_name: scan.remote_name,
 			variables: Vec::new(),

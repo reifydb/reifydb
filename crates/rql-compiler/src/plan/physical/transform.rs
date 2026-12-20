@@ -17,6 +17,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_rql_expression::variables::extract_variable_names;
+use reifydb_rql_plan::nodes::TakeLimit;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -29,7 +30,8 @@ use crate::plan::{
 	logical::tree::QueryTree,
 	physical::{
 		ApplyNode, ChangesNode, Compiler, DistinctNode, ExtendNode, MapNode, PatchNode, PhysicalPlan, SortNode,
-		TakeNode, WindowNode, try_remote_push_down, try_remote_push_down_with_vars,
+		TakeNode, WindowNode,
+		remote::{PushDown, try_remote_push_down},
 	},
 };
 
@@ -43,9 +45,10 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
-		if let Some(pushed) = try_remote_push_down(&input, || Some(order.rql.clone())) {
-			return Ok(pushed);
-		}
+		let input = match try_remote_push_down(input, || order.ast(), Vec::new())? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		return Ok(PhysicalPlan::Sort(SortNode {
 			by: order.by,
@@ -77,9 +80,10 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
-		if let Some(pushed) = try_remote_push_down(&input, || Some(distinct.rql.clone())) {
-			return Ok(pushed);
-		}
+		let input = match try_remote_push_down(input, || distinct.ast(), Vec::new())? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		let mut resolved_columns = Vec::with_capacity(distinct.columns.len());
 		for col in distinct.columns {
@@ -137,17 +141,19 @@ impl Compiler {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
 
-		if let Some(ref boxed_input) = input {
-			let mut vars = Vec::new();
-			for expr in &map.map {
-				vars.extend(extract_variable_names(expr));
+		let input = match input {
+			Some(boxed_input) => {
+				let mut vars = Vec::new();
+				for expr in &map.map {
+					vars.extend(extract_variable_names(expr));
+				}
+				match try_remote_push_down(*boxed_input, || map.ast(), vars)? {
+					PushDown::Pushed(pushed) => return Ok(pushed),
+					PushDown::Local(input) => Some(Box::new(input)),
+				}
 			}
-			if let Some(pushed) =
-				try_remote_push_down_with_vars(boxed_input, || Some(map.rql.clone()), vars)
-			{
-				return Ok(pushed);
-			}
-		}
+			None => None,
+		};
 
 		return Ok(PhysicalPlan::Map(MapNode {
 			map: map.map,
@@ -166,17 +172,19 @@ impl Compiler {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
 
-		if let Some(ref boxed_input) = input {
-			let mut vars = Vec::new();
-			for expr in &extend.extend {
-				vars.extend(extract_variable_names(expr));
+		let input = match input {
+			Some(boxed_input) => {
+				let mut vars = Vec::new();
+				for expr in &extend.extend {
+					vars.extend(extract_variable_names(expr));
+				}
+				match try_remote_push_down(*boxed_input, || extend.ast(), vars)? {
+					PushDown::Pushed(pushed) => return Ok(pushed),
+					PushDown::Local(input) => Some(Box::new(input)),
+				}
 			}
-			if let Some(pushed) =
-				try_remote_push_down_with_vars(boxed_input, || Some(extend.rql.clone()), vars)
-			{
-				return Ok(pushed);
-			}
-		}
+			None => None,
+		};
 
 		return Ok(PhysicalPlan::Extend(ExtendNode {
 			extend: extend.extend,
@@ -194,17 +202,19 @@ impl Compiler {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
 
-		if let Some(ref boxed_input) = input {
-			let mut vars = Vec::new();
-			for expr in &patch.assignments {
-				vars.extend(extract_variable_names(expr));
+		let input = match input {
+			Some(boxed_input) => {
+				let mut vars = Vec::new();
+				for expr in &patch.assignments {
+					vars.extend(extract_variable_names(expr));
+				}
+				match try_remote_push_down(*boxed_input, || patch.ast(), vars)? {
+					PushDown::Pushed(pushed) => return Ok(pushed),
+					PushDown::Local(input) => Some(Box::new(input)),
+				}
 			}
-			if let Some(pushed) =
-				try_remote_push_down_with_vars(boxed_input, || Some(patch.rql.clone()), vars)
-			{
-				return Ok(pushed);
-			}
-		}
+			None => None,
+		};
 
 		return Ok(PhysicalPlan::Patch(PatchNode {
 			assignments: patch.assignments,
@@ -223,17 +233,19 @@ impl Compiler {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;
 		let input = input.map(|p| Box::new(p));
 
-		if let Some(ref boxed_input) = input {
-			let mut vars = Vec::new();
-			for expr in &apply.params {
-				vars.extend(extract_variable_names(expr));
+		let input = match input {
+			Some(boxed_input) => {
+				let mut vars = Vec::new();
+				for expr in &apply.params {
+					vars.extend(extract_variable_names(expr));
+				}
+				match try_remote_push_down(*boxed_input, || apply.ast(), vars)? {
+					PushDown::Pushed(pushed) => return Ok(pushed),
+					PushDown::Local(input) => Some(Box::new(input)),
+				}
 			}
-			if let Some(pushed) =
-				try_remote_push_down_with_vars(boxed_input, || Some(apply.rql.clone()), vars)
-			{
-				return Ok(pushed);
-			}
-		}
+			None => None,
+		};
 
 		return Ok(PhysicalPlan::Apply(ApplyNode {
 			operator: apply.operator.to_owned(),
@@ -252,9 +264,14 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
-		if let Some(pushed) = try_remote_push_down(&input, || Some(format!("TAKE {}", take.take))) {
-			return Ok(pushed);
-		}
+		let vars = match &take.take {
+			TakeLimit::Variable(name) => vec![name.clone()],
+			TakeLimit::Literal(_) => Vec::new(),
+		};
+		let input = match try_remote_push_down(input, || take.ast(), vars)? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(input) => input,
+		};
 
 		return Ok(PhysicalPlan::Take(TakeNode {
 			take: take.take,

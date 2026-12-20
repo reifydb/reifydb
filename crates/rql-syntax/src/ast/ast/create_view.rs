@@ -13,13 +13,13 @@ use crate::ast::{
 	identifier::{MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedTransactionalViewIdentifier},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstSubQuery {
 	pub token: Fragment,
 	pub statement: AstStatement,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstViewStorageKind {
 	Table {
 		partition_by: Vec<AstPartitionColumn>,
@@ -38,14 +38,14 @@ pub enum AstViewStorageKind {
 	},
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstQueueViewOptions {
 	pub dispatch: AstQueueDispatch,
 	pub done: Option<AstQueueDone>,
 	pub retry: Option<AstQueueRetry>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub struct AstQueueOptions {
 	pub partition_by: Vec<AstPartitionColumn>,
 	pub dispatch: Option<AstQueueDispatch>,
@@ -53,7 +53,7 @@ pub struct AstQueueOptions {
 	pub retry: Option<AstQueueRetry>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AstTimestampPrecision {
 	Second,
 	Millisecond,
@@ -61,7 +61,7 @@ pub enum AstTimestampPrecision {
 	Nanosecond,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateDeferredView {
 	pub token: Fragment,
 	pub view: MaybeQualifiedDeferredViewIdentifier,
@@ -72,7 +72,7 @@ pub struct AstCreateDeferredView {
 	pub queue: Option<AstQueueViewOptions>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateDurableSubscription {
 	pub token: Fragment,
 	pub subscription: MaybeQualifiedDeferredViewIdentifier,
@@ -81,7 +81,7 @@ pub struct AstCreateDurableSubscription {
 	pub as_clause: AstStatement,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateDeferredWindowedViewGroup {
 	pub token: Fragment,
 	pub group: MaybeQualifiedDeferredViewIdentifier,
@@ -91,7 +91,7 @@ pub struct AstCreateDeferredWindowedViewGroup {
 	pub as_clauses: Vec<AstStatement>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstWindowedViewGroupMember {
 	pub token: Fragment,
 	pub view: MaybeQualifiedDeferredViewIdentifier,
@@ -101,7 +101,7 @@ pub struct AstWindowedViewGroupMember {
 	pub settings: Option<AstRowSettings>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateTransactionalView {
 	pub token: Fragment,
 	pub view: MaybeQualifiedTransactionalViewIdentifier,

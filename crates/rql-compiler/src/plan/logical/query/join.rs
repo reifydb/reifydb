@@ -2,19 +2,23 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::common::JoinType;
+use reifydb_core::{common::JoinType, operator_with::JoinWith};
 use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression, OrExpression},
+	syntax::to_syntax,
 };
-use reifydb_rql_syntax::ast::{
+use reifydb_rql_syntax::{
 	ast::{
-		Ast,
-		create_view::AstSubQuery,
-		expression::{AstInfix, InfixOperator},
-		query::{AstFrom, AstJoin, AstUsingClause, JoinConnector},
+		ast::{
+			Ast, AstStatement,
+			create_view::AstSubQuery,
+			expression::{AstInfix, InfixOperator},
+			query::{AstFrom, AstJoin, AstJoinExpressionPair, AstJoinType, AstUsingClause, JoinConnector},
+		},
+		identifier::UnresolvedObjectIdentifier,
 	},
-	identifier::UnresolvedObjectIdentifier,
+	print::{error::PrintError, printer::print_node},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -24,7 +28,8 @@ use crate::{
 	expression::join::JoinConditionCompiler,
 	plan::logical::{
 		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
-		RemoteScanNode, ScanPolicy, resolver, resolver::ResolvedSource, syntax,
+		RemoteScanNode, ScanPolicy, operator_with::join::print::join_with_ast, resolver,
+		resolver::ResolvedSource, syntax,
 	},
 };
 
@@ -75,6 +80,169 @@ pub(crate) fn build_join_expressions(using: AstUsingClause, alias: &Fragment) ->
 	Ok(vec![combined])
 }
 
+pub(crate) fn inner_join_ast(
+	on: &[Expression],
+	alias: &Option<Fragment>,
+	with: &JoinWith,
+	right: AstStatement,
+) -> Result<Ast, (PrintError, AstStatement)> {
+	let Some(alias) = alias else {
+		return Err((
+			PrintError::Unsupported {
+				construct: "join without alias",
+			},
+			right,
+		));
+	};
+	let using_clause = match using_clause(on) {
+		Ok(using_clause) => using_clause,
+		Err(error) => return Err((error, right)),
+	};
+	checked(AstJoin::InnerJoin {
+		token: Fragment::internal("join"),
+		subquery: AstSubQuery {
+			token: Fragment::internal("{"),
+			statement: right,
+		},
+		using_clause,
+		alias: Fragment::internal(alias.text()),
+		with: join_with_ast(with),
+	})
+}
+
+pub(crate) fn left_join_ast(
+	on: &[Expression],
+	alias: &Option<Fragment>,
+	with: &JoinWith,
+	right: AstStatement,
+) -> Result<Ast, (PrintError, AstStatement)> {
+	let Some(alias) = alias else {
+		return Err((
+			PrintError::Unsupported {
+				construct: "join without alias",
+			},
+			right,
+		));
+	};
+	let using_clause = match using_clause(on) {
+		Ok(using_clause) => using_clause,
+		Err(error) => return Err((error, right)),
+	};
+	checked(AstJoin::LeftJoin {
+		token: Fragment::internal("left"),
+		subquery: AstSubQuery {
+			token: Fragment::internal("{"),
+			statement: right,
+		},
+		using_clause,
+		alias: Fragment::internal(alias.text()),
+		with: join_with_ast(with),
+	})
+}
+
+pub(crate) fn natural_join_ast(
+	join_type: JoinType,
+	alias: &Option<Fragment>,
+	with: &JoinWith,
+	right: AstStatement,
+) -> Result<Ast, (PrintError, AstStatement)> {
+	let Some(alias) = alias else {
+		return Err((
+			PrintError::Unsupported {
+				construct: "join without alias",
+			},
+			right,
+		));
+	};
+	checked(AstJoin::NaturalJoin {
+		token: Fragment::internal("natural"),
+		subquery: AstSubQuery {
+			token: Fragment::internal("{"),
+			statement: right,
+		},
+		join_type: Some(match join_type {
+			JoinType::Inner => AstJoinType::Inner,
+			JoinType::Left => AstJoinType::Left,
+		}),
+		alias: Fragment::internal(alias.text()),
+		with: join_with_ast(with),
+	})
+}
+
+fn using_clause(on: &[Expression]) -> Result<AstUsingClause, PrintError> {
+	let unsupported = PrintError::Unsupported {
+		construct: "join condition",
+	};
+	let [root] = on else {
+		return Err(unsupported);
+	};
+	let mut equals = Vec::new();
+	let mut connectors = Vec::new();
+	let mut node = root;
+	loop {
+		match node {
+			Expression::And(and) => {
+				equals.push(&*and.right);
+				connectors.push(JoinConnector::And);
+				node = &and.left;
+			}
+			Expression::Or(or) => {
+				equals.push(&*or.right);
+				connectors.push(JoinConnector::Or);
+				node = &or.left;
+			}
+			_ => {
+				equals.push(node);
+				break;
+			}
+		}
+	}
+	equals.reverse();
+	connectors.reverse();
+	let pairs = equals
+		.into_iter()
+		.enumerate()
+		.map(|(i, equal)| match equal {
+			Expression::Equal(equal) => Ok(AstJoinExpressionPair {
+				first: Box::new(to_syntax(&equal.left)?),
+				second: Box::new(to_syntax(&equal.right)?),
+				connector: connectors.get(i).copied(),
+				fragment: Fragment::internal("("),
+			}),
+			_ => Err(unsupported.clone()),
+		})
+		.collect::<Result<_, PrintError>>()?;
+	Ok(AstUsingClause {
+		token: Fragment::internal("using"),
+		pairs,
+	})
+}
+
+fn checked(join: AstJoin) -> Result<Ast, (PrintError, AstStatement)> {
+	let join = Ast::Join(Box::new(join));
+	let Err(error) = print_node(&join) else {
+		return Ok(join);
+	};
+	let Ast::Join(join) = join else {
+		unreachable!("checked wraps only a join");
+	};
+	let statement = match *join {
+		AstJoin::InnerJoin {
+			subquery,
+			..
+		}
+		| AstJoin::LeftJoin {
+			subquery,
+			..
+		}
+		| AstJoin::NaturalJoin {
+			subquery,
+			..
+		} => subquery.statement,
+	};
+	Err((error, statement))
+}
+
 impl Compiler {
 	pub(crate) fn compile_join(&self, ast: AstJoin, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
@@ -83,7 +251,6 @@ impl Compiler {
 				using_clause,
 				alias,
 				with,
-				rql,
 				..
 			} => {
 				let subquery = self.compile_join_subquery(subquery, &alias, tx)?;
@@ -95,7 +262,6 @@ impl Compiler {
 					on,
 					alias: Some(alias.to_owned()),
 					with,
-					rql: rql.to_string(),
 				}))
 			}
 			AstJoin::LeftJoin {
@@ -103,7 +269,6 @@ impl Compiler {
 				using_clause,
 				alias,
 				with,
-				rql,
 				..
 			} => {
 				let subquery = self.compile_join_subquery(subquery, &alias, tx)?;
@@ -115,7 +280,6 @@ impl Compiler {
 					on,
 					alias: Some(alias.to_owned()),
 					with,
-					rql: rql.to_string(),
 				}))
 			}
 			AstJoin::NaturalJoin {
@@ -124,7 +288,6 @@ impl Compiler {
 				join_type,
 				alias,
 				with,
-				rql,
 				..
 			} => {
 				let subquery = self.compile_natural_join_subquery(subquery, &alias, tx)?;
@@ -136,7 +299,6 @@ impl Compiler {
 					fragment: token.to_owned(),
 					alias: Some(alias.to_owned()),
 					with,
-					rql: rql.to_string(),
 				}))
 			}
 		}

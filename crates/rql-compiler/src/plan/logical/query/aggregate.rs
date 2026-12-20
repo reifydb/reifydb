@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::ast::ast::query::AstAggregate;
-use reifydb_value::error::ValueError;
+use reifydb_rql_expression::syntax::to_syntax;
+use reifydb_rql_syntax::{
+	ast::ast::{Ast, query::AstAggregate},
+	print::error::PrintError,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	expression::ExpressionCompiler,
@@ -20,7 +24,17 @@ impl Compiler {
 			by,
 			map,
 			with,
-			rql: ast.rql.to_string(),
+		}))
+	}
+}
+
+impl AggregateNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::Aggregate(AstAggregate {
+			token: Fragment::internal("aggregate"),
+			by: self.by.iter().map(to_syntax).collect::<Result<_, _>>()?,
+			map: self.map.iter().map(to_syntax).collect::<Result<_, _>>()?,
+			with: None,
 		}))
 	}
 }

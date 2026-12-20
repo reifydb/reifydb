@@ -2,8 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::error::diagnostic::query::empty_map;
-use reifydb_rql_syntax::ast::ast::query::AstMap;
-use reifydb_value::{error::ValueError, return_error};
+use reifydb_rql_expression::syntax::to_syntax;
+use reifydb_rql_syntax::{
+	ast::ast::{Ast, query::AstMap},
+	print::error::PrintError,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
 	expression::ExpressionCompiler,
@@ -23,7 +27,15 @@ impl Compiler {
 		reject_reserved_output_names(&map)?;
 		Ok(LogicalPlan::Map(MapNode {
 			map,
-			rql: ast.rql.to_string(),
+		}))
+	}
+}
+
+impl MapNode {
+	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
+		Ok(Ast::Map(AstMap {
+			token: Fragment::internal("map"),
+			nodes: self.map.iter().map(to_syntax).collect::<Result<_, _>>()?,
 		}))
 	}
 }

@@ -11,7 +11,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_aggregate(&mut self) -> Result<AstAggregate, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Aggregate)?;
 
 		let projections = if !self.current()?.is_keyword(Keyword::By) {
@@ -50,7 +49,6 @@ impl Parser {
 			by,
 			map: projections,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 }

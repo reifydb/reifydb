@@ -80,14 +80,12 @@ fn filter_stays_above_the_map(condition: Expression) -> bool {
 	let map = QueryTree::Map {
 		node: MapNode {
 			map: vec![col("a")],
-			rql: String::new(),
 		},
 		input: Some(source),
 	};
 	let filter = QueryTree::Filter {
 		node: FilterNode {
 			condition,
-			rql: String::new(),
 		},
 		input: Box::new(map),
 	};

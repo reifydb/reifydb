@@ -10,7 +10,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_distinct(&mut self) -> Result<AstDistinct, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Distinct)?;
 
 		let (columns, _has_braces) = self.parse_identifiers()?;
@@ -20,7 +19,6 @@ impl Parser {
 			token: self.tokens.fragment(&token),
 			columns,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 

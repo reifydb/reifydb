@@ -67,18 +67,18 @@ pub struct AstRowSettings {
 	pub ttl_eviction: AstEvictionVisibility,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub struct AstColumnSettings {
 	pub encoding: Option<AstSeriesEncoding>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstSeriesEncoding {
 	pub name: Fragment,
 	pub params: Vec<(Fragment, Fragment)>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub enum AstTimeDeclaration {
 	#[default]
 	Undeclared,
@@ -103,13 +103,13 @@ pub struct AstPartitionColumn {
 	pub form: AstPartitionForm,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq)]
 pub struct AstViewWithClause {
 	pub settings: Option<AstRowSettings>,
 	pub partition_by: Vec<AstPartitionColumn>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateSeries {
 	pub token: Fragment,
 	pub series: MaybeQualifiedSeriesIdentifier,
@@ -123,7 +123,7 @@ pub struct AstCreateSeries {
 	pub column: Option<AstColumnSettings>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateTable {
 	pub token: Fragment,
 	pub table: MaybeQualifiedTableIdentifier,
@@ -134,7 +134,7 @@ pub struct AstCreateTable {
 	pub time_declaration: AstTimeDeclaration,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateProcedure {
 	pub token: Fragment,
 	pub name: MaybeQualifiedProcedureIdentifier,
@@ -145,7 +145,7 @@ pub struct AstCreateProcedure {
 	pub run_as: AstRunAs,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateTest {
 	pub token: Fragment,
 	pub name: MaybeQualifiedTestIdentifier,
@@ -154,7 +154,7 @@ pub struct AstCreateTest {
 	pub body_source: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum AstRunTests {
 	All {
 		token: Fragment,
@@ -187,13 +187,13 @@ impl AstRunTests {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstProcedureParam {
 	pub name: Fragment,
 	pub param_type: AstType,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateRingBuffer {
 	pub token: Fragment,
 	pub ringbuffer: MaybeQualifiedRingBufferIdentifier,
@@ -204,7 +204,7 @@ pub struct AstCreateRingBuffer {
 	pub time_declaration: AstTimeDeclaration,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateQueue {
 	pub token: Fragment,
 	pub queue: MaybeQualifiedQueueIdentifier,
@@ -255,7 +255,7 @@ pub struct AstCreateDictionary {
 	pub id_type: AstType,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstCreateSumType {
 	pub token: Fragment,
 	pub if_not_exists: bool,
@@ -263,7 +263,7 @@ pub struct AstCreateSumType {
 	pub variants: Vec<AstVariant>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct AstVariant {
 	pub name: Fragment,
 	pub columns: Vec<AstColumnToCreate>,

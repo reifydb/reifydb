@@ -12,7 +12,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_apply(&mut self) -> Result<AstApply, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Apply)?;
 
 		let operator = self.parse_as_identifier()?;
@@ -53,7 +52,6 @@ impl Parser {
 			operator,
 			params,
 			with,
-			rql: self.source_since(&start),
 		})
 	}
 }

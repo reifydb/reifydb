@@ -279,7 +279,6 @@ pub struct AggregateNode {
 	pub by: Vec<Expression>,
 	pub map: Vec<Expression>,
 	pub with: AggregateWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -292,14 +291,12 @@ pub struct ChangesNode {
 pub struct DistinctNode {
 	pub columns: Vec<MaybeQualifiedColumnIdentifier>,
 	pub with: DistinctWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct AssertNode {
 	pub condition: Expression,
 	pub message: Option<String>,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -312,13 +309,11 @@ pub struct AssertBlockNode {
 #[derive(Debug)]
 pub struct FilterNode {
 	pub condition: Expression,
-	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct GateNode {
 	pub condition: Expression,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -327,7 +322,6 @@ pub struct JoinInnerNode {
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -336,7 +330,6 @@ pub struct JoinLeftNode {
 	pub on: Vec<Expression>,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -346,7 +339,6 @@ pub struct JoinNaturalNode {
 	pub fragment: Fragment,
 	pub alias: Option<Fragment>,
 	pub with: JoinWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -366,25 +358,21 @@ pub struct TakeNode {
 #[derive(Debug)]
 pub struct OrderNode {
 	pub by: Vec<SortKey>,
-	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct MapNode {
 	pub map: Vec<Expression>,
-	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct ExtendNode {
 	pub extend: Vec<Expression>,
-	pub rql: String,
 }
 
 #[derive(Debug)]
 pub struct PatchNode {
 	pub assignments: Vec<Expression>,
-	pub rql: String,
 }
 
 #[derive(Debug)]
@@ -392,7 +380,6 @@ pub struct ApplyNode {
 	pub operator: Fragment,
 	pub params: Vec<Expression>,
 	pub with: ApplyWith,
-	pub rql: String,
 }
 
 #[derive(Debug)]

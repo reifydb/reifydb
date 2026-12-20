@@ -141,29 +141,26 @@ impl Compiler {
 				on,
 				alias,
 				with,
-				rql,
 				input,
 				right,
-			} => self.compile_join_inner(rx, on, alias, with, rql, input, right),
+			} => self.compile_join_inner(rx, on, alias, with, input, right),
 
 			QueryTree::JoinLeft {
 				on,
 				alias,
 				with,
-				rql,
 				input,
 				right,
-			} => self.compile_join_left(rx, on, alias, with, rql, input, right),
+			} => self.compile_join_left(rx, on, alias, with, input, right),
 
 			QueryTree::JoinNatural {
 				join_type,
 				fragment,
 				alias,
 				with,
-				rql,
 				input,
 				right,
-			} => self.compile_join_natural(rx, join_type, fragment, alias, with, rql, input, right),
+			} => self.compile_join_natural(rx, join_type, fragment, alias, with, input, right),
 
 			QueryTree::Lookup {
 				join_type,

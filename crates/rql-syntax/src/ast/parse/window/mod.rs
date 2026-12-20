@@ -18,7 +18,6 @@ use crate::{
 
 impl Parser {
 	pub(crate) fn parse_window(&mut self) -> Result<AstWindow, ValueError> {
-		let start = self.current()?;
 		let token = self.consume_keyword(Keyword::Window)?;
 
 		let kind = if !self.is_eof() {
@@ -122,7 +121,6 @@ impl Parser {
 			with,
 			aggregations,
 			group_by,
-			rql: self.source_since(&start),
 		})
 	}
 

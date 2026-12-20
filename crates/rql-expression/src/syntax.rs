@@ -168,12 +168,10 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 		Expression::Map(map) => Ast::Map(AstMap {
 			token: op("map"),
 			nodes: all(&map.expressions, label)?,
-			rql: op(""),
 		}),
 		Expression::Extend(extend) => Ast::Extend(AstExtend {
 			token: op("extend"),
 			nodes: all(&extend.expressions, label)?,
-			rql: op(""),
 		}),
 		Expression::IsVariant(e) => infix(
 			InfixOperator::Equal(op("==")),
@@ -277,6 +275,30 @@ fn cast_type(to: &TypeExpression, label: bool) -> Result<AstType, PrintError> {
 			name: op("decimal"),
 			params: vec![number(precision.to_string()), number(scale.to_string())],
 		},
+		(
+			ValueType::Digest {
+				inner,
+				accuracy,
+			},
+			_,
+		) => {
+			let inner = TypeExpression {
+				fragment: op(""),
+				ty: inner.spec().value_type,
+				optional: false,
+				constraint: None,
+			};
+			let whole = accuracy / 1_000_000;
+			let fraction = accuracy % 1_000_000;
+			let accuracy = match fraction {
+				0 => whole.to_string(),
+				_ => format!("{whole}.{}", format!("{fraction:06}").trim_end_matches('0')),
+			};
+			AstType::Parameterized {
+				name: op("digest"),
+				params: vec![AstTypeParameter::Type(cast_type(&inner, label)?), number(accuracy)],
+			}
+		}
 		(ty, _) => match type_name(ty) {
 			Some(name) => AstType::Named(op(name)),
 			None if label => AstType::Named(Fragment::internal(ty.to_string())),

@@ -98,7 +98,6 @@ impl Compiler {
 		Ok(Ast::Filter(AstFilter {
 			token: rql_token.clone(),
 			node: Box::new(Ast::Infix(infix)),
-			rql: Fragment::None,
 		}))
 	}
 
@@ -156,7 +155,6 @@ impl Compiler {
 		AstFilter {
 			token: rql_token.clone(),
 			node: Box::new(Ast::Infix(infix)),
-			rql: Fragment::None,
 		}
 	}
 
@@ -172,7 +170,6 @@ impl Compiler {
 		AstFilter {
 			token: rql_token.clone(),
 			node: Box::new(Ast::Infix(infix)),
-			rql: Fragment::None,
 		}
 	}
 
@@ -185,7 +182,6 @@ impl Compiler {
 		let map_node = Ast::Map(AstMap {
 			token: rql_token.clone(),
 			nodes: vec![self.identifier_ast(col)],
-			rql: Fragment::None,
 		});
 		let statement = AstStatement {
 			nodes: vec![from_var, map_node],

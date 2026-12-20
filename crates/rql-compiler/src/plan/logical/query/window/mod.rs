@@ -17,12 +17,10 @@ pub struct WindowNode {
 	pub aggregations: Vec<Expression>,
 	pub with: WindowWith,
 	pub fragment: Fragment,
-	pub rql: String,
 }
 
 impl Compiler {
 	pub(crate) fn compile_window(&self, ast: AstWindow) -> Result<LogicalPlan, ValueError> {
-		let rql = ast.rql.to_string();
 		let fragment = ast.token.to_owned();
 
 		let group_by = Self::compile_expressions(ast.group_by)?;
@@ -36,7 +34,6 @@ impl Compiler {
 			aggregations,
 			with,
 			fragment,
-			rql,
 		}))
 	}
 
