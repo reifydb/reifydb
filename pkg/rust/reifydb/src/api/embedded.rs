@@ -10,5 +10,9 @@ pub fn memory() -> EmbeddedBuilder<Memory> {
 }
 
 pub fn sqlite(config: SqliteConfig) -> EmbeddedBuilder<Sqlite> {
-	EmbeddedBuilder::new(Sqlite(config))
+	EmbeddedBuilder::new(Sqlite {
+		config,
+		#[cfg(feature = "testing")]
+		operator_hooks: None,
+	})
 }

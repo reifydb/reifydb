@@ -16,6 +16,8 @@ use reifydb_store_multi::{
 	MultiStore,
 	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
 };
+#[cfg(feature = "testing")]
+use reifydb_store_operator::hooks::OperatorHooks;
 use reifydb_store_operator::{config::BufferLimits, store::OperatorStore};
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::{
@@ -66,7 +68,11 @@ mod sealed {
 	}
 }
 
-pub struct Sqlite(pub(crate) SqliteConfig);
+pub struct Sqlite {
+	pub(crate) config: SqliteConfig,
+	#[cfg(feature = "testing")]
+	pub(crate) operator_hooks: Option<OperatorHooks>,
+}
 
 pub struct Memory(pub(crate) ());
 
@@ -78,7 +84,7 @@ impl Engine for Memory {}
 
 impl sealed::Sealed for Sqlite {
 	fn open_multi_persistent(&self) -> Option<MultiPersistentTier> {
-		Some(MultiPersistentTier::sqlite(multi_sqlite_config(&self.0)))
+		Some(MultiPersistentTier::sqlite(multi_sqlite_config(&self.config)))
 	}
 
 	fn create_stores(
@@ -105,7 +111,9 @@ impl sealed::Sealed for Sqlite {
 			operator_buffer,
 			operator_flush_interval,
 			single_flush_interval,
-			self.0.clone(),
+			self.config.clone(),
+			#[cfg(feature = "testing")]
+			self.operator_hooks.clone(),
 			wal,
 			wal_enabled,
 			clock,
@@ -114,7 +122,7 @@ impl sealed::Sealed for Sqlite {
 	}
 
 	fn refuse_leftover_wal(&self) {
-		let dir = wal_dir(&self.0);
+		let dir = wal_dir(&self.config);
 		let parent = dir.parent().unwrap_or_else(|| panic!("commit log at {} has no parent", dir.display()));
 		let entries = Fs::Host(HostFs::new())
 			.read_dir(parent)
@@ -129,14 +137,14 @@ impl sealed::Sealed for Sqlite {
 	}
 
 	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWal {
-		let dir = wal_dir(&self.0);
+		let dir = wal_dir(&self.config);
 		open_wal(Fs::Host(HostFs::new()), clock.clone(), &dir, wal_config)
 			.unwrap_or_else(|err| panic!("commit log at {} failed to open: {err}", dir.display()))
 	}
 
 	#[cfg(all(feature = "column", reifydb_target = "host"))]
 	fn column_dir(&self) -> Option<PathBuf> {
-		Some(column_dir(&self.0))
+		Some(column_dir(&self.config))
 	}
 }
 

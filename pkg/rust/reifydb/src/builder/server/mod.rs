@@ -23,6 +23,8 @@ use reifydb_runtime::{
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
 use reifydb_store_operator::config::BufferLimits;
+#[cfg(feature = "testing")]
+use reifydb_store_operator::hooks::OperatorHooks;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(all(feature = "sub_console", not(reifydb_single_threaded)))]
 use reifydb_sub_console::{config::ConsoleConfigurator, factory::ConsoleSubsystemFactory};
@@ -101,6 +103,8 @@ fn pool_config_from_sources<E: Engine>(
 	))
 }
 
+#[cfg(feature = "testing")]
+use super::Sqlite;
 use super::{Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
 use crate::{MigrationSource, api::commit_wal};
 
@@ -324,6 +328,14 @@ impl<E: Engine> ServerBuilder<E> {
 	#[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 	pub fn with_request_interceptor<I: RequestInterceptor>(mut self, interceptor: I) -> Self {
 		self.request_interceptors.push(Arc::new(interceptor));
+		self
+	}
+}
+
+#[cfg(feature = "testing")]
+impl ServerBuilder<Sqlite> {
+	pub fn with_operator_hooks(mut self, hooks: OperatorHooks) -> Self {
+		self.engine.operator_hooks = Some(hooks);
 		self
 	}
 }

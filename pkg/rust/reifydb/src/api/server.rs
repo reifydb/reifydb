@@ -10,5 +10,9 @@ pub fn memory() -> ServerBuilder<Memory> {
 }
 
 pub fn sqlite(config: SqliteConfig) -> ServerBuilder<Sqlite> {
-	ServerBuilder::new(Sqlite(config))
+	ServerBuilder::new(Sqlite {
+		config,
+		#[cfg(feature = "testing")]
+		operator_hooks: None,
+	})
 }

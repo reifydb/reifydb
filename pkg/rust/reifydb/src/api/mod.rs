@@ -27,6 +27,8 @@ use reifydb_store_operator::{
 	persistent::PersistentTier,
 	store::OperatorStore,
 };
+#[cfg(feature = "testing")]
+use reifydb_store_operator::{hooks::OperatorHooks, persistent::testing::TestingPersistent};
 use reifydb_store_single::{
 	SingleStore,
 	config::{
@@ -169,6 +171,7 @@ pub(crate) fn create_sqlite_store_with(
 	operator_flush_interval: Duration,
 	single_flush_interval: Duration,
 	config: SqliteConfig,
+	#[cfg(feature = "testing")] operator_hooks: Option<OperatorHooks>,
 	wal: &CommitWal,
 	wal_enabled: bool,
 	clock: &Clock,
@@ -212,6 +215,16 @@ pub(crate) fn create_sqlite_store_with(
 		..config.clone()
 	});
 	operator_persistent.set_checkpoint_threshold(operator_wal_autocheckpoint);
+	#[cfg(feature = "testing")]
+	let (operator_persistent, operator_probe) = match operator_hooks {
+		Some(hooks) => (
+			PersistentTier::Testing(TestingPersistent::over_tier(operator_persistent, hooks.persistent)),
+			FlushProbe::Testing(hooks.flush),
+		),
+		None => (operator_persistent, FlushProbe::Off),
+	};
+	#[cfg(not(feature = "testing"))]
+	let operator_probe = FlushProbe::Off;
 	let operator_store = OperatorStore::buffered_disk(BufferedDiskConfig {
 		buffer: operator_buffer,
 		flush_interval: operator_flush_interval,
@@ -220,7 +233,7 @@ pub(crate) fn create_sqlite_store_with(
 			floor_checkpoint(wal, CheckpointedStore::Operator),
 		),
 		spawner: spawner.clone(),
-		hooks: FlushProbe::Off,
+		hooks: operator_probe,
 	});
 
 	let saved_lsn = single_store

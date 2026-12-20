@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use std::sync::Arc;
+
 use reifydb_wal::lsn::Lsn;
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use crate::persistent::testing::PersistentHooks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Continue {
@@ -26,3 +32,20 @@ pub trait FlushHooks: Send + Sync {
 pub struct NoFaults;
 
 impl FlushHooks for NoFaults {}
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[derive(Clone)]
+pub struct OperatorHooks {
+	pub persistent: Arc<dyn PersistentHooks>,
+	pub flush: Arc<dyn FlushHooks>,
+}
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+impl Default for OperatorHooks {
+	fn default() -> Self {
+		Self {
+			persistent: Arc::new(NoFaults),
+			flush: Arc::new(NoFaults),
+		}
+	}
+}

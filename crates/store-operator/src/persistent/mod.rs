@@ -116,7 +116,7 @@ impl Shutdown for PersistentTier {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.shutdown(),
 			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Testing(_) => Ok(()),
+			PersistentTier::Testing(testing) => testing.durable().tier().shutdown(),
 			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
 			_ => match *self {},
 		}

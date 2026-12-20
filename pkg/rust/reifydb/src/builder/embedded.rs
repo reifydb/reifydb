@@ -24,6 +24,8 @@ use reifydb_runtime::{
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
 use reifydb_store_operator::config::BufferLimits;
+#[cfg(feature = "testing")]
+use reifydb_store_operator::hooks::OperatorHooks;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_flow::builder::FlowConfigurator;
@@ -95,6 +97,8 @@ use reifydb_store_column::store::ColumnStore;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_value::error::ValueError;
 
+#[cfg(feature = "testing")]
+use super::Sqlite;
 use super::{DatabaseBuilder, Engine, WithInterceptorBuilder, startup::resolve_startup_configs, traits::WithSubsystem};
 use crate::{
 	Database, MigrationSource,
@@ -430,6 +434,14 @@ impl<E: Engine> EmbeddedBuilder<E> {
 		}
 
 		builder.build()
+	}
+}
+
+#[cfg(feature = "testing")]
+impl EmbeddedBuilder<Sqlite> {
+	pub fn with_operator_hooks(mut self, hooks: OperatorHooks) -> Self {
+		self.engine.operator_hooks = Some(hooks);
+		self
 	}
 }
 

@@ -94,7 +94,7 @@ impl PersistentHooks for NoFaults {}
 #[derive(Clone)]
 pub struct TestingSqlite {
 	tier: PersistentTier,
-	_guard: Arc<SqliteTempPathGuard>,
+	_guard: Option<Arc<SqliteTempPathGuard>>,
 }
 
 impl TestingSqlite {
@@ -102,7 +102,7 @@ impl TestingSqlite {
 		let (tier, guard) = PersistentTier::sqlite_in_memory();
 		Self {
 			tier,
-			_guard: Arc::new(guard),
+			_guard: Some(Arc::new(guard)),
 		}
 	}
 
@@ -212,6 +212,16 @@ impl TestingPersistent {
 			hooks,
 			calls: AtomicU64::new(0),
 		}))
+	}
+
+	pub fn over_tier(tier: PersistentTier, hooks: Arc<dyn PersistentHooks>) -> Self {
+		Self::over(
+			TestingSqlite {
+				tier,
+				_guard: None,
+			},
+			hooks,
+		)
 	}
 
 	pub fn durable(&self) -> &TestingSqlite {
