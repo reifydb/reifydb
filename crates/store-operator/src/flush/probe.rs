@@ -37,4 +37,11 @@ impl FlushProbe {
 			crash_on("saved", hooks.on_saved(through));
 		}
 	}
+
+	pub(crate) fn on_settled(&self) {
+		#[cfg(any(test, feature = "testing"))]
+		if let FlushProbe::Testing(hooks) = self {
+			crash_on("settled", hooks.on_settled());
+		}
+	}
 }

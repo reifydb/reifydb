@@ -84,6 +84,10 @@ pub trait PersistentHooks: Send + Sync {
 		Ok(())
 	}
 
+	fn on_key_scan(&self, _operator: OperatorId, _len: usize) -> Result<(), StoreOperatorError> {
+		Ok(())
+	}
+
 	fn on_call(&self, _call: u64) -> Continue {
 		Continue::Yes
 	}
@@ -153,6 +157,19 @@ impl Measure for TestingSqlite {
 impl Enumerate for TestingSqlite {
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		Enumerate::operators(&self.tier)
+	}
+
+	fn state_keys(
+		&self,
+		operator: OperatorId,
+		after: Option<&EncodedKey>,
+		limit: usize,
+	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
+		Enumerate::state_keys(&self.tier, operator, after, limit)
+	}
+
+	fn state_key_count(&self, operator: OperatorId) -> Result<u64, StoreOperatorError> {
+		Enumerate::state_key_count(&self.tier, operator)
 	}
 }
 
@@ -314,6 +331,21 @@ impl Enumerate for TestingPersistent {
 		self.call();
 		self.0.hooks.on_enumerate()?;
 		self.0.durable.operators()
+	}
+
+	fn state_keys(
+		&self,
+		operator: OperatorId,
+		after: Option<&EncodedKey>,
+		limit: usize,
+	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
+		let keys = self.0.durable.state_keys(operator, after, limit)?;
+		self.0.hooks.on_key_scan(operator, keys.len())?;
+		Ok(keys)
+	}
+
+	fn state_key_count(&self, operator: OperatorId) -> Result<u64, StoreOperatorError> {
+		self.0.durable.state_key_count(operator)
 	}
 }
 

@@ -36,6 +36,7 @@ use crate::{
 	buffer::WriteBuffer,
 	config::BufferLimits,
 	error::StoreOperatorError,
+	filter::KeyFilters,
 	operator_queue::{FrozenOperatorQueues, OperatorQueueStore},
 	persistent::{Apply, PersistentTier},
 	store::buffered_disk::BufferedDiskOperatorStore,
@@ -124,6 +125,7 @@ pub struct FlushCoordinator {
 	waker: Mutex<Option<Waker<FlushMessage>>>,
 	triggered: AtomicBool,
 	operator_queues: OperatorQueueStore,
+	filters: KeyFilters,
 	metrics: Mutex<OperatorBufferMetrics>,
 	probe: FlushProbe,
 	#[cfg(test)]
@@ -155,6 +157,7 @@ impl FlushCoordinator {
 			waker: Mutex::new(None),
 			triggered: AtomicBool::new(false),
 			operator_queues: OperatorQueueStore::default(),
+			filters: KeyFilters::default(),
 			metrics: Mutex::new(OperatorBufferMetrics::default()),
 			probe,
 			#[cfg(test)]
@@ -168,6 +171,10 @@ impl FlushCoordinator {
 
 	pub(crate) fn operator_queues(&self) -> &OperatorQueueStore {
 		&self.operator_queues
+	}
+
+	pub(crate) fn filters(&self) -> &KeyFilters {
+		&self.filters
 	}
 
 	fn checkpoint(&self) -> Option<&Arc<dyn WalFloorCheckpoint>> {
@@ -311,10 +318,12 @@ impl FlushCoordinator {
 		self.probe.on_freeze();
 		self.persist(&taken.batch)
 			.expect("operator state flush must persist; a dropped batch loses buffered rows");
+		self.filters.record_persisted(&taken.batch.writes);
 		{
 			let _staging = self.flush_guard();
 			self.settle(buffer, &taken);
 		}
+		self.probe.on_settled();
 		true
 	}
 

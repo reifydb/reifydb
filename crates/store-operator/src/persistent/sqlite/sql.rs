@@ -46,6 +46,14 @@ pub(crate) const STATE_ANY_SQL: &str = r#"SELECT EXISTS (SELECT 1 FROM "operator
 
 pub(crate) const STATE_OPERATORS_SQL: &str = r#"SELECT DISTINCT "operator" FROM "operator_state" ORDER BY "operator""#;
 
+pub(crate) const STATE_KEYS_SQL: &str =
+	r#"SELECT "key" FROM "operator_state" WHERE "operator" = ?1 ORDER BY "key" ASC LIMIT ?2"#;
+
+pub(crate) const STATE_KEYS_AFTER_SQL: &str =
+	r#"SELECT "key" FROM "operator_state" WHERE "operator" = ?1 AND "key" > ?2 ORDER BY "key" ASC LIMIT ?3"#;
+
+pub(crate) const STATE_KEY_COUNT_SQL: &str = r#"SELECT count(*) FROM "operator_state" WHERE "operator" = ?1"#;
+
 pub(crate) const STATE_DROP_SQL: &str = r#"DELETE FROM "operator_state" WHERE "operator" = ?1"#;
 
 pub(crate) fn key_bound(

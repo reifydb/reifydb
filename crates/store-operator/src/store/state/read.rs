@@ -9,9 +9,10 @@ use tracing::instrument;
 
 use crate::{
 	error::StoreOperatorError,
+	filter::Screen,
 	persistent::{Enumerate, Fetch, Measure},
 	store::{
-		layers::StateLayers,
+		layers::{Disk, StateLayers},
 		state::{PresenceProbe, operator_queue_target},
 	},
 	types::BufferedState,
@@ -44,7 +45,7 @@ impl StateLayers<'_> {
 			return Ok(existed);
 		};
 		for (operator, (indexes, keys)) in residual {
-			for (index, exists) in indexes.into_iter().zip(disk.persistent.state_exists(operator, &keys)?) {
+			for (index, exists) in indexes.into_iter().zip(disk.screened_exists(operator, &keys)?) {
 				existed[index] = exists;
 			}
 		}
@@ -93,7 +94,7 @@ impl StateLayers<'_> {
 
 		if let Some(disk) = self.disk.as_ref().filter(|_| !misses.is_empty()) {
 			let fetch: Vec<&GroupStateKey> = misses.iter().map(|index| unique[*index]).collect();
-			for (index, row) in misses.into_iter().zip(disk.persistent.get(operator, &fetch)?) {
+			for (index, row) in misses.into_iter().zip(disk.screened_get(operator, &fetch)?) {
 				found[index] = row;
 			}
 		}
@@ -132,5 +133,67 @@ impl StateLayers<'_> {
 		operators.sort_unstable();
 		operators.dedup();
 		Ok(operators)
+	}
+}
+
+impl Disk<'_> {
+	fn screened_get(
+		&self,
+		operator: OperatorId,
+		keys: &[&GroupStateKey],
+	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
+		let (screen, ask) = self.screen(operator, keys);
+		let fetched = match ask.is_empty() {
+			true => Vec::new(),
+			false => self.persistent.get(operator, &ask)?,
+		};
+		self.flush.filters().fetched(&screen, ask.len(), fetched.iter().filter(|row| row.is_some()).count());
+		Ok(spread(&screen, keys.len(), fetched, None))
+	}
+
+	fn screened_exists(
+		&self,
+		operator: OperatorId,
+		keys: &[&GroupStateKey],
+	) -> Result<Vec<bool>, StoreOperatorError> {
+		let (screen, ask) = self.screen(operator, keys);
+		let fetched = match ask.is_empty() {
+			true => Vec::new(),
+			false => self.persistent.state_exists(operator, &ask)?,
+		};
+		self.flush.filters().fetched(&screen, ask.len(), fetched.iter().filter(|exists| **exists).count());
+		Ok(spread(&screen, keys.len(), fetched, false))
+	}
+
+	fn screen<'k>(&self, operator: OperatorId, keys: &[&'k GroupStateKey]) -> (Screen, Vec<&'k GroupStateKey>) {
+		let encoded: Vec<&EncodedKey> = keys.iter().map(|key| key.as_encoded()).collect();
+		let screen = self.flush.filters().screen(operator, &encoded);
+		let ask = match &screen {
+			Screen::NotReady => keys.to_vec(),
+			Screen::Ready(maybe) => {
+				keys.iter().zip(maybe).filter(|(_, maybe)| **maybe).map(|(key, _)| *key).collect()
+			}
+		};
+		(screen, ask)
+	}
+}
+
+fn spread<T: Clone>(screen: &Screen, len: usize, fetched: Vec<T>, absent: T) -> Vec<T> {
+	match screen {
+		Screen::NotReady => fetched,
+		Screen::Ready(maybe) => {
+			let mut fetched = fetched.into_iter();
+			let answers: Vec<T> = maybe
+				.iter()
+				.map(|maybe| match maybe {
+					true => {
+						fetched.next().expect("sqlite answers every key the filter let through")
+					}
+					false => absent.clone(),
+				})
+				.collect();
+			debug_assert_eq!(answers.len(), len);
+			answers
+		}
 	}
 }

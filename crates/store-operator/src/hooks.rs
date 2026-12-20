@@ -27,6 +27,10 @@ pub trait FlushHooks: Send + Sync {
 	fn on_saved(&self, _through: Lsn) -> Continue {
 		Continue::Yes
 	}
+
+	fn on_settled(&self) -> Continue {
+		Continue::Yes
+	}
 }
 
 pub struct NoFaults;

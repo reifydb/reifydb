@@ -114,6 +114,33 @@ impl Enumerate for PersistentTier {
 			_ => match *self {},
 		}
 	}
+
+	fn state_keys(
+		&self,
+		operator: OperatorId,
+		after: Option<&EncodedKey>,
+		limit: usize,
+	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
+		match self {
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Testing(testing) => Enumerate::state_keys(testing, operator, after, limit),
+			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Sqlite(storage) => storage.state_keys(operator, after, limit),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
+		}
+	}
+
+	fn state_key_count(&self, operator: OperatorId) -> Result<u64, StoreOperatorError> {
+		match self {
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Testing(testing) => Enumerate::state_key_count(testing, operator),
+			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Sqlite(storage) => storage.state_key_count(operator),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
+		}
+	}
 }
 
 #[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(unused_variables))]

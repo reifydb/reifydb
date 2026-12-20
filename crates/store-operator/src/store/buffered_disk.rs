@@ -34,12 +34,14 @@ use crate::store::tests::CheckpointSlot;
 use crate::{
 	actor::{
 		Waker,
+		filter::{KeyFilterActor, KeyFilterMessage},
 		flush::{FlushActor, FlushMessage, PendingFlush, begin_flush_pending},
 	},
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
 	buffer::{Removal, WriteBuffer},
 	config::BufferedDiskConfig,
 	error::StoreOperatorError,
+	filter::metrics::KeyFilterCollector,
 	flush::{FlushCoordinator, OperatorBufferMetrics, OperatorCommitGuard},
 	operator_queue::map::OperatorQueue,
 	persistent::{Checkpoint, Persistent, PersistentTier},
@@ -62,6 +64,7 @@ pub struct BufferedDiskInner {
 	pub(crate) persistent: PersistentTier,
 	pub(crate) pins: CheckpointPins,
 	pub(crate) flusher: OnceLock<ActorRef<FlushMessage>>,
+	pub(crate) filterer: OnceLock<ActorRef<KeyFilterMessage>>,
 	#[cfg(test)]
 	pub(crate) checkpoint_interlock: CheckpointSlot,
 	#[cfg(test)]
@@ -93,6 +96,7 @@ impl BufferedDiskOperatorStore {
 			persistent,
 			pins: CheckpointPins::new(),
 			flusher: OnceLock::new(),
+			filterer: OnceLock::new(),
 			#[cfg(test)]
 			checkpoint_interlock: CheckpointSlot::new(),
 			#[cfg(test)]
@@ -101,6 +105,9 @@ impl BufferedDiskOperatorStore {
 		let actor = FlushActor::spawn(&config.spawner, store.clone(), config.flush_interval);
 		store.flush.attach_flusher(Waker::Spawned(actor.clone()));
 		let _ = store.flusher.set(actor);
+		let filterer = KeyFilterActor::spawn(&config.spawner, store.clone());
+		store.flush.filters().attach(Waker::Spawned(filterer.clone()));
+		let _ = store.filterer.set(filterer);
 		store
 	}
 
@@ -214,6 +221,7 @@ impl StateWrite for BufferedDiskOperatorStore {
 		let _staging = self.flush.flush_guard();
 		self.flush.record_drop(DropMarker::OperatorState(operator));
 		self.buffer.drop_operator(operator);
+		self.flush.filters().drop_operator(operator);
 		Ok(())
 	}
 }
@@ -320,6 +328,7 @@ impl Metrics for BufferedDiskOperatorStore {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		let mut all = Persistent::metrics_collectors(&self.persistent);
 		all.extend(collectors::of(OperatorStore::BufferedDisk(self.clone())));
+		all.push(Arc::new(KeyFilterCollector(self.clone())));
 		all
 	}
 

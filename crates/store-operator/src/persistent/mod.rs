@@ -156,6 +156,15 @@ pub trait Measure: Persistent {
 
 pub trait Enumerate: Persistent {
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError>;
+
+	fn state_keys(
+		&self,
+		operator: OperatorId,
+		after: Option<&EncodedKey>,
+		limit: usize,
+	) -> Result<Vec<EncodedKey>, StoreOperatorError>;
+
+	fn state_key_count(&self, operator: OperatorId) -> Result<u64, StoreOperatorError>;
 }
 
 pub trait Checkpoint: Persistent {

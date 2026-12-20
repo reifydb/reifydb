@@ -13,6 +13,7 @@ pub mod api;
 mod buffer;
 pub mod config;
 pub mod error;
+pub(crate) mod filter;
 pub mod flush;
 #[cfg(any(test, feature = "testing"))]
 pub mod hooks;
