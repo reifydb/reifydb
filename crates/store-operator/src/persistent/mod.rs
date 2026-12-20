@@ -63,15 +63,6 @@ impl PersistentTier {
 		(PersistentTier::Sqlite(storage), guard)
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn sqlite_storage(&self) -> Option<&SqlitePersistent> {
-		match self {
-			PersistentTier::Sqlite(storage) => Some(storage),
-			#[cfg(any(test, feature = "testing"))]
-			_ => None,
-		}
-	}
-
 	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
 			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]

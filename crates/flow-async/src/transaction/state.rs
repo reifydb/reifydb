@@ -31,7 +31,7 @@ use reifydb_core::{
 		timer::sweep_order,
 	},
 };
-use reifydb_store_operator::{api::StateRead, store::state::StateLastIter};
+use reifydb_store_operator::{api::StateRead, store::merge::Merge};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
@@ -483,14 +483,14 @@ pub trait StateExtension: FlowTransaction {
 impl<T: FlowTransaction> StateExtension for T {}
 
 fn next_stored(
-	scan: &mut StateLastIter<'_>,
+	scan: &mut Merge,
 	prefix: &[u8],
-) -> Result<Option<(EncodedKey, EncodedKey, EncodedBytes)>, ValueError> {
+) -> Result<Option<(GroupStateKey, EncodedKey, EncodedBytes)>, ValueError> {
 	scan.next()
 		.transpose()
 		.map(|entry| {
 			entry.map(|(inner, row)| {
-				let mut scoped = Vec::with_capacity(prefix.len() + inner.len());
+				let mut scoped = Vec::with_capacity(prefix.len() + inner.as_slice().len());
 				scoped.extend_from_slice(prefix);
 				scoped.extend_from_slice(inner.as_slice());
 				(inner, EncodedKey::new(scoped), row.into_bytes())

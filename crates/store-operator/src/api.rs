@@ -25,7 +25,7 @@ use crate::{
 	error::StoreOperatorError,
 	flush::{OperatorBufferMetrics, OperatorCommitGuard},
 	operator_queue::map::OperatorQueue,
-	store::{pin::CheckpointPin, state::StateLastIter, walk::Walk},
+	store::{merge::Merge, pin::CheckpointPin},
 	types::{OperatorBatch, OperatorWrite},
 };
 
@@ -40,9 +40,9 @@ pub trait StateRead {
 
 	fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError>;
 
-	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk;
+	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Merge;
 
-	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_>;
+	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> Merge;
 
 	fn group_pages(
 		&self,

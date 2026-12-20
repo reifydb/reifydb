@@ -35,12 +35,9 @@ use crate::{
 	store::{
 		OperatorStore, collectors,
 		layers::StateLayers,
+		merge::Merge,
 		pin::{CheckpointPin, CheckpointPins},
-		state::{
-			StateLastIter,
-			write::{apply_operator_queue_writes, split_operator_queue_writes},
-		},
-		walk::Walk,
+		state::write::{apply_operator_queue_writes, split_operator_queue_writes},
 	},
 	types::{OperatorBatch, OperatorWrite},
 };
@@ -96,15 +93,15 @@ impl StateRead for MemoryOnlyOperatorStore {
 	}
 
 	fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
-		self.layers().pages(range, rows)
+		Merge::page(OperatorStore::MemoryOnly(self.clone()), range, rows)
 	}
 
-	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
-		Walk::new(OperatorStore::MemoryOnly(self.clone()), range, step)
+	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Merge {
+		Merge::walk(OperatorStore::MemoryOnly(self.clone()), range, step)
 	}
 
-	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_> {
-		self.layers().state_last_iter(range)
+	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> Merge {
+		Merge::last(OperatorStore::MemoryOnly(self.clone()), range)
 	}
 
 	fn group_pages(
@@ -114,7 +111,7 @@ impl StateRead for MemoryOnlyOperatorStore {
 		rows: RowLimit,
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		self.layers().group_pages(operator, groups, rows, keyspaces)
+		Merge::group_page(OperatorStore::MemoryOnly(self.clone()), operator, groups, rows, keyspaces)
 	}
 
 	fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {

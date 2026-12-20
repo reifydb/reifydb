@@ -3,6 +3,7 @@
 
 pub(crate) mod buffered_disk;
 mod memory_only;
+mod merge;
 mod operator_queue;
 mod pin;
 mod walk;
@@ -128,7 +129,7 @@ fn last(store: &BufferedDiskOperatorStore) -> Option<(u8, String)> {
 	store.state_last_iter(all())
 		.next()
 		.map(|entry| entry.unwrap())
-		.map(|(key, row)| (key.as_slice()[key.len() - 1], body(&row)))
+		.map(|(key, row)| (key.as_slice()[key.as_slice().len() - 1], body(&row)))
 }
 
 fn sweep_group(id: u128) -> GroupId {
@@ -707,9 +708,10 @@ fn a_last_read_keeps_every_buffered_row_when_a_flush_settles_between_its_refills
 	let mut iter = store.state_last_iter(all());
 	let first = iter.next().expect("the range holds rows").unwrap();
 	flush(&store);
-	let rest: Vec<u8> = iter.map(|entry| entry.unwrap().0).map(|key| key.as_slice()[key.len() - 1]).collect();
+	let rest: Vec<u8> =
+		iter.map(|entry| entry.unwrap().0).map(|key| key.as_slice()[key.as_slice().len() - 1]).collect();
 
-	assert_eq!(first.0.as_slice()[first.0.len() - 1], 139, "the greatest buffered key leads the read");
+	assert_eq!(first.0.as_slice()[first.0.as_slice().len() - 1], 139, "the greatest buffered key leads the read");
 	let expected: Vec<u8> = (0..=138).rev().collect();
 	assert_eq!(rest, expected, "rows the flush moved to sqlite went missing from the rest of the read");
 }

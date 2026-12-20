@@ -5,10 +5,9 @@ pub mod buffered_disk;
 mod collectors;
 pub(crate) mod layers;
 pub mod memory_only;
-mod pager;
+pub mod merge;
 pub mod pin;
 pub mod state;
-pub mod walk;
 
 use std::sync::Arc;
 
@@ -40,7 +39,7 @@ use crate::{
 	operator_queue::{OperatorQueueStore, map::OperatorQueue},
 	store::{
 		buffered_disk::BufferedDiskOperatorStore, layers::StateLayers, memory_only::MemoryOnlyOperatorStore,
-		pin::CheckpointPin, state::StateLastIter, walk::Walk,
+		merge::Merge, pin::CheckpointPin,
 	},
 	types::{OperatorBatch, OperatorWrite},
 };
@@ -111,14 +110,14 @@ impl StateRead for OperatorStore {
 		}
 	}
 
-	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
+	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Merge {
 		match self {
 			OperatorStore::BufferedDisk(store) => StateRead::walk(store, range, step),
 			OperatorStore::MemoryOnly(store) => StateRead::walk(store, range, step),
 		}
 	}
 
-	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_> {
+	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> Merge {
 		match self {
 			OperatorStore::BufferedDisk(store) => StateRead::state_last_iter(store, range),
 			OperatorStore::MemoryOnly(store) => StateRead::state_last_iter(store, range),

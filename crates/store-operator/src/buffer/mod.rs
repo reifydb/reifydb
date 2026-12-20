@@ -14,7 +14,10 @@ use std::{
 };
 
 use dashmap::DashMap;
-use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{keyspace::KEYSPACES, state::GroupStateKey},
@@ -153,37 +156,61 @@ impl OperatorBuffer {
 
 	fn page(
 		&self,
-		start: Bound<&EncodedKey>,
-		end: Bound<&EncodedKey>,
+		ranges: &[EncodedKeyRange],
+		after: Option<&EncodedKey>,
 		limit: usize,
 		scan: Scan,
 	) -> Vec<(GroupStateKey, Option<EncodedPodRow>)> {
 		let empty = BTreeMap::new();
 		let frozen = self.frozen.as_ref().unwrap_or(&empty);
-		let mut items = Vec::new();
-		let mut live = 0usize;
-		let mut push = |key: &EncodedKey, pending: &Pending| {
-			let row = pending.row().cloned();
-			live += usize::from(row.is_some());
-			items.push((GroupStateKey::bound_unchecked(key.clone()), row));
-			live >= limit
-		};
-		let range = (start, end);
-		match scan {
-			Scan::Forward => merge(
-				self.active.range::<EncodedKey, _>(range).peekable(),
-				frozen.range::<EncodedKey, _>(range).peekable(),
-				KeyOrder::Less,
-				&mut push,
-			),
-			Scan::Backward => merge(
-				self.active.range::<EncodedKey, _>(range).rev().peekable(),
-				frozen.range::<EncodedKey, _>(range).rev().peekable(),
-				KeyOrder::Greater,
-				&mut push,
-			),
+		let mut items: Vec<(GroupStateKey, Option<EncodedPodRow>)> = Vec::new();
+		for range in ranges {
+			if items.len() >= limit {
+				break;
+			}
+			let cursor = items.last().map(|(key, _)| key.as_encoded().clone()).or_else(|| after.cloned());
+			let (start, end) = clamped(range, cursor.as_ref(), scan);
+			if is_empty_range(start, end) {
+				continue;
+			}
+			let mut push = |key: &EncodedKey, pending: &Pending| {
+				items.push((GroupStateKey::bound_unchecked(key.clone()), pending.row().cloned()));
+				items.len() >= limit
+			};
+			let range = (start, end);
+			match scan {
+				Scan::Forward => merge(
+					self.active.range::<EncodedKey, _>(range).peekable(),
+					frozen.range::<EncodedKey, _>(range).peekable(),
+					KeyOrder::Less,
+					&mut push,
+				),
+				Scan::Backward => merge(
+					self.active.range::<EncodedKey, _>(range).rev().peekable(),
+					frozen.range::<EncodedKey, _>(range).rev().peekable(),
+					KeyOrder::Greater,
+					&mut push,
+				),
+			}
 		}
 		items
+	}
+}
+
+fn clamped<'a>(
+	range: &'a EncodedKeyRange,
+	cursor: Option<&'a EncodedKey>,
+	scan: Scan,
+) -> (Bound<&'a EncodedKey>, Bound<&'a EncodedKey>) {
+	let (start, end) = (range.start.as_ref(), range.end.as_ref());
+	let Some(cursor) = cursor else {
+		return (start, end);
+	};
+	match (scan, start, end) {
+		(Scan::Forward, Bound::Included(key) | Bound::Excluded(key), _) if key > cursor => (start, end),
+		(Scan::Forward, _, _) => (Bound::Excluded(cursor), end),
+		(Scan::Backward, _, Bound::Included(key) | Bound::Excluded(key)) if key < cursor => (start, end),
+		(Scan::Backward, _, _) => (start, Bound::Excluded(cursor)),
 	}
 }
 
@@ -282,19 +309,19 @@ impl WriteBuffer {
 	pub(crate) fn page(
 		&self,
 		operator: OperatorId,
-		start: Bound<&EncodedKey>,
-		end: Bound<&EncodedKey>,
+		ranges: &[EncodedKeyRange],
+		after: Option<&EncodedKey>,
 		limit: usize,
 		scan: Scan,
 	) -> Vec<(GroupStateKey, Option<EncodedPodRow>)> {
-		if limit == 0 || is_empty_range(start, end) {
+		if limit == 0 || ranges.is_empty() {
 			return Vec::new();
 		}
 		let Some(buffer) = self.operator(operator) else {
 			return Vec::new();
 		};
 		let inner = buffer.lock();
-		inner.page(start, end, limit, scan)
+		inner.page(ranges, after, limit, scan)
 	}
 
 	pub(crate) fn freeze(&self) -> Frozen {

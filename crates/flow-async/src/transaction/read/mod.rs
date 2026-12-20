@@ -21,7 +21,7 @@ use reifydb_core::{
 };
 use reifydb_store_operator::{
 	api::StateRead,
-	store::{OperatorStore, walk::Walk},
+	store::{OperatorStore, merge::Merge},
 };
 use reifydb_value::error::ValueError;
 use vec::IntoIter;
@@ -154,7 +154,7 @@ pub fn range_read_from(range: &TaggedKeyBoundRange) -> ReadFrom {
 }
 
 pub(crate) struct OperatorStateRangeIter {
-	walk: Walk,
+	walk: Merge,
 	operator: OperatorId,
 	version: CommitVersion,
 }

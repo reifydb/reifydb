@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-mod last;
 mod read;
 pub(crate) mod write;
 
-use std::ops::Bound;
-
-use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 #[cfg(reifydb_assertions)]
 use reifydb_core::key::operator::keyspace::group_scoped_id;
-use reifydb_core::{
-	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
-};
+use reifydb_core::key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId};
 
-use crate::store::layers::StateLayers;
 #[cfg(reifydb_assertions)]
 use crate::types::OperatorWrite;
 
@@ -58,26 +50,4 @@ pub(crate) fn operator_queue_target(key: &GroupStateKey) -> Option<(KeyspaceId, 
 pub(crate) enum PresenceProbe {
 	Known(bool),
 	Persistent,
-}
-
-pub(crate) fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {
-	items.iter().filter(|(_, entry)| entry.is_some()).count()
-}
-
-pub struct StateLastIter<'a> {
-	layers: StateLayers<'a>,
-	operator: OperatorId,
-	start: Bound<EncodedKey>,
-	end: Bound<EncodedKey>,
-	last: Option<EncodedKey>,
-	stored_epoch: Option<u64>,
-	buffer: Vec<(GroupStateKey, Option<EncodedPodRow>)>,
-	buffer_index: usize,
-	buffer_end: Bound<EncodedKey>,
-	buffer_done: bool,
-	stored: Vec<(EncodedKey, EncodedPodRow)>,
-	stored_index: usize,
-	stored_end: Bound<EncodedKey>,
-	stored_done: bool,
-	failed: bool,
 }

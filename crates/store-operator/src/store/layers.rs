@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound;
-
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_runtime::sync::rwlock::RwLockReadGuard;
 
@@ -48,22 +46,18 @@ impl<'a> StateLayers<'a> {
 	pub(crate) fn page(
 		&self,
 		operator: OperatorId,
-		start: Bound<&EncodedKey>,
-		end: Bound<&EncodedKey>,
+		ranges: &[EncodedKeyRange],
+		after: Option<&EncodedKey>,
 		limit: usize,
 		scan: Scan,
 	) -> BufferedRange {
 		BufferedRange {
-			items: self.buffer.page(operator, start, end, limit, scan),
+			items: self.buffer.page(operator, ranges, after, limit, scan),
 			dropped: self.dropped(operator),
 		}
 	}
 
 	pub(crate) fn read_guard(&self) -> Option<RwLockReadGuard<'a, ()>> {
 		self.disk.map(|disk| disk.flush.apply_guard())
-	}
-
-	pub(crate) fn settle_epoch(&self) -> u64 {
-		self.disk.map_or(0, |disk| disk.flush.settle_epoch())
 	}
 }

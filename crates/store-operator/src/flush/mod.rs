@@ -121,7 +121,6 @@ pub struct FlushCoordinator {
 	live_heads: Mutex<BTreeMap<u64, Option<Lsn>>>,
 	applied: Mutex<Option<Lsn>>,
 	last_saved: Mutex<Option<Lsn>>,
-	settled: AtomicU64,
 	waker: Mutex<Option<Waker<FlushMessage>>>,
 	triggered: AtomicBool,
 	operator_queues: OperatorQueueStore,
@@ -153,7 +152,6 @@ impl FlushCoordinator {
 			live_heads: Mutex::new(BTreeMap::new()),
 			applied: Mutex::new(None),
 			last_saved: Mutex::new(None),
-			settled: AtomicU64::new(0),
 			waker: Mutex::new(None),
 			triggered: AtomicBool::new(false),
 			operator_queues: OperatorQueueStore::default(),
@@ -200,10 +198,6 @@ impl FlushCoordinator {
 	#[instrument(name = "store::operator::flush::acquire", level = "debug", skip_all)]
 	pub(crate) fn flush_guard(&self) -> RwLockWriteGuard<'_, ()> {
 		self.drain.write()
-	}
-
-	pub(crate) fn settle_epoch(&self) -> u64 {
-		self.settled.load(Ordering::SeqCst)
 	}
 
 	pub(crate) fn record_lsn(&self, lsn: Option<Lsn>) {
@@ -453,7 +447,6 @@ impl FlushCoordinator {
 	#[instrument(name = "store::operator::flush::settle", level = "debug", skip_all)]
 	fn settle(&self, buffer: &WriteBuffer, taken: &Taken) {
 		buffer.settle(&taken.operators);
-		self.settled.fetch_add(1, Ordering::SeqCst);
 		{
 			let mut global = self.global.lock();
 			for flow in taken.batch.checkpoints.keys() {
