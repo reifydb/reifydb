@@ -40,7 +40,6 @@ column = [
 	"dep:reifydb-transaction",
 	"dep:thiserror",
 ]
-pco = ["column", "reifydb-store-column/pco"]
 
 [dev-dependencies]
 reifydb-codec = { workspace = true }

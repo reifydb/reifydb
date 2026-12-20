@@ -9,7 +9,6 @@ use vortex_array::{
 	ArrayRef, ExecutionCtx, IntoArray, VortexSessionExecute, aggregate_fn::fns::is_constant::is_constant,
 	arrays::ConstantArray,
 };
-#[cfg(feature = "pco")]
 use vortex_btrblocks::schemes::{float::PcoScheme as FloatPcoScheme, integer::PcoScheme as IntegerPcoScheme};
 use vortex_btrblocks::{BtrBlocksCompressor, BtrBlocksCompressorBuilder};
 use vortex_session::VortexSession;
@@ -24,7 +23,6 @@ use crate::{
 pub enum CompressionProfile {
 	#[default]
 	Default,
-	#[cfg(feature = "pco")]
 	Compact,
 }
 
@@ -43,7 +41,6 @@ impl Compressor {
 		let builder = BtrBlocksCompressorBuilder::default();
 		let builder = match profile {
 			CompressionProfile::Default => builder,
-			#[cfg(feature = "pco")]
 			CompressionProfile::Compact => builder.with_new_scheme(&IntegerPcoScheme).with_new_scheme(&FloatPcoScheme),
 		};
 		Self {

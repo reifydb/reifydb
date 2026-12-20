@@ -107,7 +107,6 @@ fn parse(mut input: impl Iterator<Item = String>) -> Result<Args, String> {
 pub fn profile_name(profile: CompressionProfile) -> &'static str {
 	match profile {
 		CompressionProfile::Default => "default",
-		#[cfg(feature = "pco")]
 		CompressionProfile::Compact => "compact",
 	}
 }
@@ -115,7 +114,6 @@ pub fn profile_name(profile: CompressionProfile) -> &'static str {
 fn profiles() -> Vec<CompressionProfile> {
 	vec![
 		CompressionProfile::Default,
-		#[cfg(feature = "pco")]
 		CompressionProfile::Compact,
 	]
 }

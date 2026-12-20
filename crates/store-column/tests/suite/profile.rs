@@ -11,9 +11,7 @@ use reifydb_store_column::{
 	persist::{BlockHandle, serialize_block},
 	session::new_session,
 };
-#[cfg(feature = "pco")]
 use reifydb_store_column::{compress::CompressionProfile, native::column_values};
-#[cfg(feature = "pco")]
 use reifydb_value::value::datetime::DateTime;
 use reifydb_value::value::{
 	Value,
@@ -94,7 +92,6 @@ fn load(bytes: &[u8], session: &VortexSession) -> BlockData {
 	BlockHandle::open(fs.open(path).unwrap(), session.clone()).unwrap().read(None).unwrap()
 }
 
-#[cfg(feature = "pco")]
 fn assert_round_trip(label: &str, compressor: &Compressor, columns: &[(ValueType, Column)]) {
 	let bytes = serialize_block(&data(compressor, columns), &new_session()).unwrap();
 	let session = new_session();
@@ -154,14 +151,13 @@ fn the_default_profile_compresses_exactly_like_plain_btrblocks() {
 
 #[test]
 fn the_default_profile_never_writes_pco() {
-	// A default build cannot decode pco, so a pco array in a default-profile block would be unreadable by it.
+	// Otherwise the default profile silently takes on pco's encode cost that only the opt-in compact profile accepts.
 	let session = new_session();
 	let written = data(&Compressor::new(session.clone()), &columns(20_000));
 	let restored = load(&serialize_block(&written, &session).unwrap(), &session);
 	assert!(!encodings(&restored).iter().any(|id| id == "vortex.pco"), "{:?}", encodings(&restored));
 }
 
-#[cfg(feature = "pco")]
 #[test]
 fn the_compact_profile_picks_pco_for_a_random_walk() {
 	// The compact profile exists to get pco onto price-like columns; if BtrBlocks never picks it the profile is
@@ -172,7 +168,6 @@ fn the_compact_profile_picks_pco_for_a_random_walk() {
 	assert!(encodings(&restored).iter().any(|id| id == "vortex.pco"), "{:?}", encodings(&restored));
 }
 
-#[cfg(feature = "pco")]
 #[test]
 fn the_compact_profile_round_trips_losslessly() {
 	// Pco is lossless only if every value, including extremes and the first and last row of each page, reads back

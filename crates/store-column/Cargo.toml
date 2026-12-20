@@ -13,7 +13,6 @@ doctest = false
 [features]
 default = []
 testing = ["reifydb-runtime/testing"]
-pco = ["vortex-btrblocks/pco", "dep:vortex-pco"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }
@@ -32,7 +31,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 vortex-alp = { workspace = true }
 vortex-array = { workspace = true }
-vortex-btrblocks = { workspace = true }
+vortex-btrblocks = { workspace = true, features = ["pco"] }
 vortex-buffer = { workspace = true }
 vortex-datetime-parts = { workspace = true }
 vortex-decimal-byte-parts = { workspace = true }
@@ -41,7 +40,7 @@ vortex-fastlanes = { workspace = true }
 vortex-flatbuffers = { workspace = true }
 vortex-fsst = { workspace = true }
 vortex-onpair = { workspace = true }
-vortex-pco = { workspace = true, optional = true }
+vortex-pco = { workspace = true }
 vortex-runend = { workspace = true }
 vortex-sequence = { workspace = true }
 vortex-session = { workspace = true }
