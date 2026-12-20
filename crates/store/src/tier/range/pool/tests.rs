@@ -353,13 +353,13 @@ fn eviction_releases_exactly_the_bytes_the_insert_charged() {
 #[test]
 fn eviction_drops_the_claim_that_coalesced_across_two_partitions() {
 	let cold = key(KeyspaceId::ACCUMULATOR, b"a");
-	let hot = key(KeyspaceId::EMIT, b"b");
+	let hot = key(KeyspaceId::DISTINCT_ENTRY, b"b");
 	let cold_rows = vec![(cold.clone(), Entry::row(row("v")))];
 	let hot_rows = vec![(hot.clone(), Entry::row(row("v")))];
 	let tier = tier((cost(&cold_rows) + cost(&hot_rows)) as u64 - 1, 1);
 
 	seed(&tier, part(KeyspaceId::ACCUMULATOR), cold_rows);
-	seed(&tier, part(KeyspaceId::EMIT), hot_rows);
+	seed(&tier, part(KeyspaceId::DISTINCT_ENTRY), hot_rows);
 	assert_eq!(tier.intervals(), 1, "two touching partitions must coalesce into one claim");
 
 	tier.evict_to_capacity(0);

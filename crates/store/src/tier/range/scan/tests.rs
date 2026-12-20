@@ -313,7 +313,7 @@ fn a_wide_gap_stays_one_piece_while_ram_still_splits_once_per_partition() {
 #[test]
 fn a_claim_over_a_partition_holding_nothing_plans_no_segment_and_no_gap() {
 	let tier = roomy();
-	let top = KeyspaceId::EMIT;
+	let top = KeyspaceId::DISTINCT_ENTRY;
 	let bottom = KeyspaceId::ACCUMULATOR;
 	let range = across(top, bottom);
 

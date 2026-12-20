@@ -26,7 +26,6 @@ const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
 	KeyspaceId::SESSION_MEMBER,
 	KeyspaceId::ROW_INDEX,
 ];
-const LOWEST_META: u8 = KeyspaceId::GUEST_ROW_MAPPING.0;
 
 pub fn is_framed_inner(inner: &[u8]) -> bool {
 	inner.is_empty() || OperatorStateKey::decode_inner(inner).is_some_and(|(_, keyspace, _)| keyspace.is_known())
@@ -87,12 +86,7 @@ impl KeyspaceMask {
 }
 
 fn keyspace_bit(keyspace: KeyspaceId) -> Option<u64> {
-	let index = match keyspace.0 {
-		id if id <= KeyspaceId::HIGHEST_DATA => id as u32,
-		id if id >= LOWEST_META => (KeyspaceId::HIGHEST_DATA as u32) + 1 + (id - LOWEST_META) as u32,
-		_ => return None,
-	};
-	(index < u64::BITS).then(|| 1u64 << index)
+	(keyspace.0 <= KeyspaceId::NODE_COUNTER.0).then(|| 1u64 << keyspace.0)
 }
 
 pub fn guest_may_address(class: OperatorClass, keyspace: KeyspaceId) -> bool {

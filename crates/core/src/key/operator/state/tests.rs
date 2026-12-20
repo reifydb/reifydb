@@ -30,7 +30,7 @@ use crate::{
 				range::{
 					group_data_range, group_identity_inner_range, group_identity_range,
 					group_inner_range, group_range, keyspace_range, managed_key_in, node_prefix,
-					node_range, unmanaged_key_in,
+					node_range, ranges_of, unmanaged_key_in,
 				},
 			},
 		},
@@ -589,11 +589,11 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 			KeyspaceId::GUEST_WINDOW_CELL,
 			KeyspaceId::SESSION_MEMBER,
 			KeyspaceId::ROLLING_PANE,
+			KeyspaceId::GUEST_ROW_MAPPING,
 			KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT,
 			KeyspaceId::OPERATOR_QUEUE_FORGET_PASS,
 			KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL,
 			KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH,
-			KeyspaceId::GUEST_ROW_MAPPING,
 		]
 	);
 }
@@ -747,15 +747,20 @@ fn every_queue_id_stays_known_and_framed_and_the_bytes_around_the_queue_block_do
 }
 
 #[test]
-fn state_ids_fill_a_data_block_from_zero_and_a_meta_block_up_to_the_last_byte() {
+fn state_ids_fill_a_data_block_from_zero_and_a_meta_block_right_after_it() {
 	// A data id past HIGHEST_DATA or a gap leaves a keyspace outside the group data range and the data mask.
 	let mut state: Vec<u8> =
 		KEYSPACES.iter().map(|spec| spec.id).filter(|id| !id.is_operator_queue()).map(|id| id.0).collect();
 	state.sort_unstable();
 	let (data, meta) = state.split_at(KeyspaceId::HIGHEST_DATA as usize + 1);
 	assert_eq!(data, (0..=KeyspaceId::HIGHEST_DATA).collect::<Vec<u8>>(), "data ids must run 0..=HIGHEST_DATA");
-	let lowest_meta = u8::MAX - (meta.len() as u8 - 1);
-	assert_eq!(meta, (lowest_meta..=u8::MAX).collect::<Vec<u8>>(), "meta ids must run without a gap up to 0xFF");
+	let highest_meta = KeyspaceId::HIGHEST_DATA + meta.len() as u8;
+	assert_eq!(
+		meta,
+		(KeyspaceId::HIGHEST_DATA + 1..=highest_meta).collect::<Vec<u8>>(),
+		"meta ids must run without a gap right after the data block"
+	);
+	assert_eq!(highest_meta, KeyspaceId::NODE_COUNTER.0, "the node counter must close the meta block");
 	assert!(data.iter().all(|id| KeyspaceId(*id).is_data()));
 	assert!(meta.iter().all(|id| !KeyspaceId(*id).is_data()));
 }
@@ -774,5 +779,24 @@ fn every_state_keyspace_owns_one_mask_bit_and_no_queue_owns_any() {
 	for spec in OPERATOR_QUEUES {
 		assert_eq!(KeyspaceMask::of([spec.id]).bits(), 0, "{} must not own a mask bit", spec.name);
 		assert!(!KeyspaceMask::all().holds(spec.id), "{} must not be held by the full mask", spec.name);
+	}
+}
+
+#[test]
+fn the_data_windowed_and_full_masks_each_cover_one_run_of_a_group() {
+	// A keyspace id placed outside its block splits a mask into two ranges, or drops out of the mask entirely.
+	let state = || KEYSPACES.iter().map(|spec| spec.id).filter(|id| !id.is_operator_queue());
+	let windowed = state().filter(|id| guest_may_address(OperatorClass::Windowed, *id)).collect::<Vec<_>>();
+	let data = state().filter(KeyspaceId::is_data).collect::<Vec<_>>();
+	let all = state().collect::<Vec<_>>();
+	for (name, mask, expected) in [
+		("data", KeyspaceMask::data(), data),
+		("windowed", KeyspaceMask::windowed(), windowed),
+		("all", KeyspaceMask::all(), all),
+	] {
+		let mut expected = expected;
+		expected.sort_unstable();
+		assert_eq!(mask.held(), expected, "the {name} mask must hold exactly its keyspaces");
+		assert_eq!(ranges_of(&[GroupId::FIRST_NON_ROOT], mask).len(), 1, "the {name} mask must be one run");
 	}
 }

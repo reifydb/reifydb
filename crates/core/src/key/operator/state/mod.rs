@@ -36,93 +36,93 @@ impl KeyspaceId {
 
 	pub const HIGHEST_OPERATOR_QUEUE: u8 = 0xE8;
 
-	pub const NODE_COUNTER: Self = Self(0xFF);
+	pub const NODE_COUNTER: Self = Self(0x25);
 
-	pub const SOURCE_WATERMARK: Self = Self(0xFE);
+	pub const SOURCE_WATERMARK: Self = Self(0x24);
 
 	pub const OPERATOR_QUEUE_TIMER_WHEEL: Self = Self(0xE8);
 
-	pub const JOIN_ROW_MAPPING: Self = Self(0xFD);
+	pub const JOIN_ROW_MAPPING: Self = Self(0x23);
 
-	pub const GROUP_ROW_MAPPING: Self = Self(0xFC);
+	pub const GROUP_ROW_MAPPING: Self = Self(0x22);
 
-	pub const GUEST_ROW_MAPPING: Self = Self(0xFB);
+	pub const GUEST_ROW_MAPPING: Self = Self(0x21);
 
 	pub const ACCUMULATOR: Self = Self(0x00);
 
-	pub const EMIT: Self = Self(0x01);
+	pub const EMIT: Self = Self(0x17);
 
 	pub const OPERATOR_QUEUE_ROLLING_AGE_OUT: Self = Self(0xE0);
 
-	pub const ROW_INDEX: Self = Self(0x02);
+	pub const ROW_INDEX: Self = Self(0x18);
 
-	pub const SESSION: Self = Self(0x03);
+	pub const SESSION: Self = Self(0x19);
 
-	pub const ROLLING_META: Self = Self(0x04);
+	pub const ROLLING_META: Self = Self(0x1A);
 
-	pub const ENGINE_META: Self = Self(0x05);
+	pub const ENGINE_META: Self = Self(0x1B);
 
-	pub const DISTINCT_ENTRY: Self = Self(0x06);
+	pub const DISTINCT_ENTRY: Self = Self(0x01);
 
-	pub const EXTREMUM: Self = Self(0x07);
+	pub const EXTREMUM: Self = Self(0x02);
 
-	pub const JOIN_LEFT: Self = Self(0x08);
+	pub const JOIN_LEFT: Self = Self(0x03);
 
-	pub const JOIN_RIGHT: Self = Self(0x09);
+	pub const JOIN_RIGHT: Self = Self(0x04);
 
-	pub const JOIN_SCHEMA: Self = Self(0x0A);
+	pub const JOIN_SCHEMA: Self = Self(0x05);
 
-	pub const RINGBUFFER_FORWARD: Self = Self(0x0B);
+	pub const RINGBUFFER_FORWARD: Self = Self(0x06);
 
-	pub const RINGBUFFER_ENTRY: Self = Self(0x0C);
+	pub const RINGBUFFER_ENTRY: Self = Self(0x07);
 
-	pub const GATE_VISIBILITY: Self = Self(0x0D);
+	pub const GATE_VISIBILITY: Self = Self(0x08);
 
-	pub const DISTINCT_LAYOUT: Self = Self(0x0E);
+	pub const DISTINCT_LAYOUT: Self = Self(0x09);
 
-	pub const WINDOW_CELL: Self = Self(0x0F);
+	pub const WINDOW_CELL: Self = Self(0x0A);
 
-	pub const SEAL_LEDGER: Self = Self(0x10);
+	pub const SEAL_LEDGER: Self = Self(0x1C);
 
-	pub const JOIN_PUBLISHED: Self = Self(0x11);
+	pub const JOIN_PUBLISHED: Self = Self(0x0B);
 
-	pub const JOIN_PIN: Self = Self(0x12);
+	pub const JOIN_PIN: Self = Self(0x0C);
 
-	pub const RINGBUFFER_META: Self = Self(0x13);
+	pub const RINGBUFFER_META: Self = Self(0x0D);
 
 	pub const OPERATOR_QUEUE_FORGET_PASS: Self = Self(0xE1);
 
-	pub const JOIN_ROW_FORGET: Self = Self(0x14);
+	pub const JOIN_ROW_FORGET: Self = Self(0x0E);
 
-	pub const GUEST_ACCUMULATOR: Self = Self(0x15);
+	pub const GUEST_ACCUMULATOR: Self = Self(0x1D);
 
 	pub const OPERATOR_QUEUE_TUMBLING_SEAL: Self = Self(0xE2);
 
-	pub const PARTITIONED_RINGBUFFER_ENTRY: Self = Self(0x16);
+	pub const PARTITIONED_RINGBUFFER_ENTRY: Self = Self(0x0F);
 
-	pub const GUEST_WINDOW_CELL: Self = Self(0x17);
+	pub const GUEST_WINDOW_CELL: Self = Self(0x1E);
 
-	pub const PARTITIONED_RINGBUFFER_META: Self = Self(0x18);
+	pub const PARTITIONED_RINGBUFFER_META: Self = Self(0x10);
 
-	pub const CUSTOM_UNMANAGED: Self = Self(0x19);
+	pub const CUSTOM_UNMANAGED: Self = Self(0x11);
 
 	pub const OPERATOR_QUEUE_JOIN_FORGET_DUE: Self = Self(0xE3);
 
-	pub const CUSTOM_MANAGED: Self = Self(0x1A);
+	pub const CUSTOM_MANAGED: Self = Self(0x12);
 
 	pub const OPERATOR_QUEUE_CUSTOM_MANAGED_DUE: Self = Self(0xE4);
 
-	pub const CUSTOM_MANAGED_LATEST: Self = Self(0x1B);
+	pub const CUSTOM_MANAGED_LATEST: Self = Self(0x13);
 
-	pub const LOOKUP_READ: Self = Self(0x1C);
+	pub const LOOKUP_READ: Self = Self(0x14);
 
-	pub const SESSION_MEMBER: Self = Self(0x1D);
+	pub const SESSION_MEMBER: Self = Self(0x1F);
 
-	pub const ROLLING_PANE: Self = Self(0x1E);
+	pub const ROLLING_PANE: Self = Self(0x20);
 
-	pub const TAKE_ROW: Self = Self(0x1F);
+	pub const TAKE_ROW: Self = Self(0x15);
 
-	pub const RINGBUFFER_NEXT_ROW: Self = Self(0x20);
+	pub const RINGBUFFER_NEXT_ROW: Self = Self(0x16);
 
 	pub const OPERATOR_QUEUE_ROW_TTL_ENTRY: Self = Self(0xE5);
 
