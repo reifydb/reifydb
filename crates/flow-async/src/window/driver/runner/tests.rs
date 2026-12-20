@@ -46,7 +46,7 @@ use reifydb_core::{
 		timer::{StateStore, TimerKind},
 	},
 };
-use reifydb_store_operator::actor::resident_flush::flush_now;
+use reifydb_store_operator::api::Flush;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::ValueError,
@@ -430,7 +430,7 @@ fn pages_for_a_seal_burst(windows: u32) -> u64 {
 	let mut seed = test_engine.flow_txn().deferred();
 	engine.reindex_windows(&mut TxnHostContext::new(&mut seed, OperatorId(1)), &entries).expect("reindex");
 	persist(&test_engine.inner().operator_state(), &seed.take_pending());
-	flush_now(test_engine.inner().operator_state().resident());
+	test_engine.inner().operator_state().flush_all();
 
 	let mut txn = test_engine.flow_txn().deferred();
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(1));

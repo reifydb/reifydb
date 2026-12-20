@@ -17,14 +17,14 @@ use crate::{
 	error::StoreOperatorError,
 	persistent::Page as PersistentPage,
 	store::{
-		StandardOperatorStore,
+		layers::StateLayers,
 		state::{STATE_LAST_PAGE, StateLastIter, buffered_rows},
 	},
 	types::Scan,
 };
 
 pub(crate) struct GroupBuffer<'a> {
-	store: &'a StandardOperatorStore,
+	layers: &'a StateLayers<'a>,
 	operator: OperatorId,
 	groups: &'a [GroupId],
 	next: usize,
@@ -40,14 +40,14 @@ pub(crate) struct GroupBuffer<'a> {
 
 impl<'a> GroupBuffer<'a> {
 	pub(crate) fn new(
-		store: &'a StandardOperatorStore,
+		layers: &'a StateLayers<'a>,
 		operator: OperatorId,
 		groups: &'a [GroupId],
 		target: usize,
 		keyspaces: KeyspaceMask,
 	) -> Self {
 		Self {
-			store,
+			layers,
 			operator,
 			groups,
 			next: 0,
@@ -78,11 +78,12 @@ impl<'a> GroupBuffer<'a> {
 
 	fn fill(&mut self) {
 		record_page_request();
-		let page = self.store.resident.state_page_shadowed(
+		let page = self.layers.page(
 			self.operator,
 			self.lower.as_ref(),
 			self.end.as_ref(),
 			self.target,
+			Scan::Forward,
 		);
 		self.dropped |= page.dropped;
 		record_memory_rows_read(buffered_rows(&page.items) as u64);
@@ -128,12 +129,22 @@ impl Iterator for StateLastIter<'_> {
 		loop {
 			if self.buffer_index == self.buffer.len() && !self.buffer_done {
 				record_page_request();
-				let page = self.store.resident.state_last_page_shadowed(
+				let page = self.layers.page(
 					self.operator,
 					self.start.as_ref(),
 					self.buffer_end.as_ref(),
 					STATE_LAST_PAGE,
+					Scan::Backward,
 				);
+				if self.stored_epoch.is_some_and(|epoch| epoch != self.layers.settle_epoch()) {
+					self.stored.clear();
+					self.stored_index = 0;
+					self.stored_end = match &self.last {
+						Some(key) => Bound::Excluded(key.clone()),
+						None => self.end.clone(),
+					};
+					self.stored_done = page.dropped;
+				}
 				self.buffer = page.items;
 				self.buffer_index = 0;
 				self.buffer_done = buffered_rows(&self.buffer) < STATE_LAST_PAGE;
@@ -143,7 +154,12 @@ impl Iterator for StateLastIter<'_> {
 			}
 			if self.stored_index == self.stored.len() && !self.stored_done {
 				record_page_request();
-				let batch = match self.store.persistent.ranges_batch(
+				let Some(disk) = self.layers.disk else {
+					self.stored_done = true;
+					continue;
+				};
+				self.stored_epoch = Some(self.layers.settle_epoch());
+				let batch = match disk.persistent.ranges_batch(
 					self.operator,
 					slice::from_ref(&EncodedKeyRange::new(
 						self.start.clone(),
@@ -170,39 +186,37 @@ impl Iterator for StateLastIter<'_> {
 
 			let buffered = self.buffer.get(self.buffer_index).cloned();
 			let stored = self.stored.get(self.stored_index).cloned();
-			match (buffered, stored) {
+			let consumed = match (buffered, stored) {
 				(None, None) => return None,
 				(Some((key, entry)), None) => {
 					self.buffer_index += 1;
-					if let Some(row) = entry {
-						return Some(Ok((key.into_encoded(), row)));
-					}
+					(key.into_encoded(), entry)
 				}
 				(None, Some((key, row))) => {
 					self.stored_index += 1;
-					return Some(Ok((key, row)));
+					(key, Some(row))
 				}
 				(Some((buffer_key, entry)), Some((stored_key, stored_row))) => {
 					match buffer_key.as_encoded().cmp(&stored_key) {
 						Ordering::Greater => {
 							self.buffer_index += 1;
-							if let Some(row) = entry {
-								return Some(Ok((buffer_key.into_encoded(), row)));
-							}
+							(buffer_key.into_encoded(), entry)
 						}
 						Ordering::Less => {
 							self.stored_index += 1;
-							return Some(Ok((stored_key, stored_row)));
+							(stored_key, Some(stored_row))
 						}
 						Ordering::Equal => {
 							self.buffer_index += 1;
 							self.stored_index += 1;
-							if let Some(row) = entry {
-								return Some(Ok((buffer_key.into_encoded(), row)));
-							}
+							(buffer_key.into_encoded(), entry)
 						}
 					}
 				}
+			};
+			self.last = Some(consumed.0.clone());
+			if let (key, Some(row)) = consumed {
+				return Some(Ok((key, row)));
 			}
 		}
 	}

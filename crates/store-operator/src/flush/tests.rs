@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	panic::{AssertUnwindSafe, catch_unwind},
+	sync::Arc,
+};
+
+use reifydb_core::interface::{catalog::flow::OperatorId, store::WalFloorCheckpoint};
+use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_wal::lsn::Lsn;
+
+use crate::{
+	actor::{Waker, flush::FlushMessage},
+	api::{Flush, StateRead, StateWrite},
+	config::{BufferLimits, OperatorPersistentConfig},
+	flush::FlushProbe,
+	hooks::{Continue, FlushHooks, NoFaults},
+	persistent::Fetch,
+	store::{
+		buffered_disk::BufferedDiskOperatorStore,
+		tests::buffered_disk::{buffered_disk, insert, row, state},
+	},
+};
+
+const OP: OperatorId = OperatorId(31);
+
+#[derive(Default)]
+struct RecordingFloor {
+	durable: Mutex<Vec<Lsn>>,
+	saved: Mutex<Vec<Lsn>>,
+}
+
+impl WalFloorCheckpoint for RecordingFloor {
+	fn make_durable(&self, through: Lsn) -> Result<(), ValueError> {
+		self.durable.lock().push(through);
+		Ok(())
+	}
+
+	fn saved_through(&self, through: Lsn) -> Result<(), ValueError> {
+		self.saved.lock().push(through);
+		Ok(())
+	}
+
+	fn durable_head(&self) -> Result<Option<Lsn>, ValueError> {
+		Ok(None)
+	}
+
+	fn appended_head(&self) -> Result<Option<Lsn>, ValueError> {
+		Ok(None)
+	}
+}
+
+fn floored(hooks: FlushProbe, floor: &Arc<RecordingFloor>) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	let checkpoint: Arc<dyn WalFloorCheckpoint> = floor.clone();
+	buffered_disk(BufferLimits::default(), hooks, move |tier| {
+		OperatorPersistentConfig::opened_with_checkpoint(tier, checkpoint)
+	})
+}
+
+struct CrashAfterApply {
+	at: Lsn,
+}
+
+impl FlushHooks for CrashAfterApply {
+	fn on_apply(&self, through: Option<Lsn>) -> Continue {
+		match through == Some(self.at) {
+			true => Continue::Crash,
+			false => Continue::Yes,
+		}
+	}
+}
+
+#[test]
+fn a_crash_after_apply_never_moves_the_commit_log_floor() {
+	// The floor may move only after a flush is saved; moving it on a crash would let the log drop commits replay
+	// still needs.
+	let floor = Arc::new(RecordingFloor::default());
+	let hooks = FlushProbe::Testing(Arc::new(CrashAfterApply {
+		at: Lsn::new(5),
+	}));
+	let (store, _guard) = floored(hooks, &floor);
+	store.apply_batch_with_checkpoints(&[insert(OP, 1, "one")], &[], &[], &[], Some(Lsn::new(4))).unwrap();
+	store.flush_all();
+	assert_eq!(*floor.saved.lock(), vec![Lsn::new(4)], "precondition: the first flush saves through 4");
+	store.apply_batch_with_checkpoints(&[insert(OP, 2, "two")], &[], &[], &[], Some(Lsn::new(5))).unwrap();
+
+	let crashed = catch_unwind(AssertUnwindSafe(|| store.flush_all()));
+
+	assert!(crashed.is_err(), "a crash hook must stop the flush like a process crash");
+	assert_eq!(
+		*floor.durable.lock(),
+		vec![Lsn::new(4), Lsn::new(5)],
+		"the log must be made durable before the apply"
+	);
+	assert_eq!(
+		*floor.saved.lock(),
+		vec![Lsn::new(4)],
+		"the commit log floor moved past a flush that crashed before saving"
+	);
+	assert_eq!(
+		*store.flush.last_saved.lock(),
+		Some(Lsn::new(4)),
+		"last saved moved past a flush that crashed before saving"
+	);
+	assert_eq!(store.persistent.get(OP, &[state(2)]).unwrap(), vec![Some(row("two"))], "the apply itself landed");
+}
+
+#[test]
+fn a_no_faults_probe_flushes_exactly_like_no_probe() {
+	// The probe must be inert without faults, otherwise every hooked test measures a different flush than
+	// production runs.
+	let plain_floor = Arc::new(RecordingFloor::default());
+	let hooked_floor = Arc::new(RecordingFloor::default());
+	let (plain, _plain_guard) = floored(FlushProbe::Off, &plain_floor);
+	let (hooked, _hooked_guard) = floored(FlushProbe::Testing(Arc::new(NoFaults)), &hooked_floor);
+
+	for store in [&plain, &hooked] {
+		store.apply_batch_with_checkpoints(&[insert(OP, 1, "one")], &[], &[], &[], Some(Lsn::new(5))).unwrap();
+		store.flush_all();
+		store.apply_batch_with_checkpoints(&[insert(OP, 2, "two")], &[], &[], &[], Some(Lsn::new(6))).unwrap();
+		store.flush_all();
+	}
+
+	assert_eq!(*hooked_floor.saved.lock(), *plain_floor.saved.lock());
+	assert_eq!(*hooked_floor.saved.lock(), vec![Lsn::new(5), Lsn::new(6)]);
+	assert_eq!(hooked.saved_lsn().unwrap(), plain.saved_lsn().unwrap());
+	let keys = [state(1), state(2)];
+	assert_eq!(hooked.state_get(OP, &keys).unwrap(), plain.state_get(OP, &keys).unwrap());
+	assert_eq!(hooked.persistent.get(OP, &keys).unwrap(), vec![Some(row("one")), Some(row("two"))]);
+}
+
+#[test]
+fn crossing_the_dirty_limit_wakes_the_flusher_once_until_the_flush_settles() {
+	// One wake per crossing: a wake per write floods the flush mailbox, no wake leaves the buffer growing
+	// unbounded.
+	let limits = BufferLimits {
+		dirty_bytes: ByteSize::from_mib(64),
+		dirty_entries: 2,
+	};
+	let (store, _guard) = buffered_disk(limits, FlushProbe::Off, OperatorPersistentConfig::opened);
+	let (waker, seen) = Waker::recording();
+	store.flush.attach_flusher(waker);
+	let pressure = |seen: &Mutex<Vec<FlushMessage>>| {
+		seen.lock().iter().filter(|message| matches!(message, FlushMessage::Pressure)).count()
+	};
+
+	store.apply_batch_with_checkpoints(&[insert(OP, 1, "a"), insert(OP, 2, "b")], &[], &[], &[], None).unwrap();
+	assert_eq!(pressure(&seen), 0, "a buffer at its limit is not over it");
+
+	store.apply_batch_with_checkpoints(&[insert(OP, 3, "c")], &[], &[], &[], None).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(OP, 4, "d")], &[], &[], &[], None).unwrap();
+	assert_eq!(pressure(&seen), 1, "every write past the limit woke the flusher again");
+
+	store.flush_all();
+	store.apply_batch_with_checkpoints(
+		&[insert(OP, 5, "e"), insert(OP, 6, "f"), insert(OP, 7, "g")],
+		&[],
+		&[],
+		&[],
+		None,
+	)
+	.unwrap();
+	assert_eq!(pressure(&seen), 2, "a settled flush must re-arm the wake for the next crossing");
+}

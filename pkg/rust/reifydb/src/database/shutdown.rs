@@ -10,7 +10,7 @@ use reifydb_runtime::{
 	shutdown::{Shutdown, ShutdownErrors},
 };
 use reifydb_store_multi::MultiStore;
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::Flush, store::OperatorStore};
 use reifydb_store_single::SingleStore;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_value::{error::ValueError, value::duration::Duration};

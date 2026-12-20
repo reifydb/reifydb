@@ -19,6 +19,7 @@ use reifydb_core::{
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
+use reifydb_store_operator::api::StateRead;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
@@ -115,7 +116,7 @@ impl<T: FlowTransaction> OperatorQueueAccess for TxnHostContext<'_, T> {
 
 impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 	fn state_forgets_groups(&self) -> bool {
-		self.txn.operator_store().persistent().forgets_groups()
+		self.txn.operator_store().forgets_groups()
 	}
 
 	fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError> {

@@ -3,7 +3,7 @@
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 pub mod sqlite;
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 pub mod testing;
 mod tier;
 
@@ -30,10 +30,9 @@ use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::persistent::{
-	sqlite::SqlitePersistent,
-	testing::{PersistentHooks, TestingPersistent},
-};
+use crate::persistent::sqlite::SqlitePersistent;
+#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
+use crate::persistent::testing::{PersistentHooks, TestingPersistent};
 use crate::{
 	error::StoreOperatorError,
 	types::{FlushBatch, OperatorBatch, Scan},
@@ -41,15 +40,14 @@ use crate::{
 
 #[derive(Clone)]
 pub enum PersistentTier {
-	Absent,
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+	#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 	Testing(TestingPersistent),
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	Sqlite(SqlitePersistent),
 }
 
 impl PersistentTier {
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+	#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn testing(hooks: Arc<dyn PersistentHooks>) -> Self {
 		PersistentTier::Testing(TestingPersistent::new(hooks))
 	}
@@ -69,49 +67,51 @@ impl PersistentTier {
 	pub fn sqlite_storage(&self) -> Option<&SqlitePersistent> {
 		match self {
 			PersistentTier::Sqlite(storage) => Some(storage),
+			#[cfg(any(test, feature = "testing"))]
 			_ => None,
 		}
 	}
 
 	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(None),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => testing.durable().tier().saved_lsn(),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.saved_lsn(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	#[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(unused_variables))]
 	pub fn load_operator_queues(&self, each: &mut dyn FnMut(OperatorId, KeyspaceId, &[u8], EncodedPodRow)) {
 		match self {
-			PersistentTier::Absent => {}
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => testing.durable().tier().load_operator_queues(each),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.load_operator_queues(each),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	pub fn page_cache_metrics(&self) -> Option<PageCacheMetrics> {
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		if let PersistentTier::Testing(testing) = self {
-			return testing.durable().tier().page_cache_metrics();
+		match self {
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Testing(testing) => testing.durable().tier().page_cache_metrics(),
+			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Sqlite(storage) => Some(storage.page_cache_metrics()),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		if let PersistentTier::Sqlite(storage) = self {
-			return Some(storage.page_cache_metrics());
-		}
-		None
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn set_checkpoint_threshold(&self, frames: u32) {
 		match self {
+			#[cfg(any(test, feature = "testing"))]
 			PersistentTier::Testing(testing) => testing.durable().tier().set_checkpoint_threshold(frames),
 			PersistentTier::Sqlite(storage) => storage.set_checkpoint_threshold(frames),
-			PersistentTier::Absent => {}
 		}
 	}
 
@@ -124,17 +124,16 @@ impl Shutdown for PersistentTier {
 		match self {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.shutdown(),
-			_ => Ok(()),
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
+			PersistentTier::Testing(_) => Ok(()),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
 
 pub trait Persistent: Clone + Send + Sync + 'static {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>>;
-
-	fn is_absent(&self) -> bool {
-		false
-	}
 }
 
 pub trait Fetch: Persistent {

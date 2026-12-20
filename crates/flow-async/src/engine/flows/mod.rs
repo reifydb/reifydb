@@ -8,6 +8,7 @@ use reifydb_core::{
 		object::ObjectId,
 	},
 };
+use reifydb_store_operator::api::StateWrite;
 use reifydb_value::reifydb_assertions;
 
 use crate::engine::FlowEngineInner;

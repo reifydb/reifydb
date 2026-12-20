@@ -3,6 +3,7 @@
 
 use reifydb::testing::db::TestDb;
 use reifydb_core::key::operator::{keyspace::KEYSPACES, state::KeyspaceId};
+use reifydb_store_operator::api::StateRead;
 
 pub fn keyspace_keys(db: &TestDb, keyspace: &str) -> u64 {
 	// An unknown name must panic, otherwise a typo would count zero keys and read as "all freed".

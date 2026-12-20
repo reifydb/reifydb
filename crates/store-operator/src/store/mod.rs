@@ -1,263 +1,77 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-mod checkpoint;
+pub mod buffered_disk;
+mod collectors;
+pub(crate) mod layers;
+pub mod memory_only;
 mod pager;
 pub mod pin;
 pub mod state;
 pub mod walk;
 
-use std::{ops::Deref, sync::Arc};
+use std::sync::Arc;
 
-use reifydb_core::metrics::{collect::MetricsCollector, sample::MetricsSample};
-use reifydb_runtime::{
-	actor::{mailbox::ActorRef, system::ActorSystem},
-	context::clock::Clock,
-	shutdown::Shutdown,
+use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_core::{
+	common::CommitVersion,
+	interface::{
+		catalog::flow::{FlowId, OperatorId},
+		operator::FlowCheckpoint,
+		store::{RowLimit, WalkStep},
+	},
+	key::{
+		bound::TaggedKeyBoundRange,
+		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	},
+	metrics::collect::MetricsCollector,
 };
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_runtime::shutdown::Shutdown;
 use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	actor::{
-		Waker,
-		resident_flush::{FlushMessage, PendingFlush, begin_flush_pending, flush_now},
-	},
-	config::OperatorStoreConfig,
+	actor::flush::PendingFlush,
+	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
+	config::{BufferedDiskConfig, MemoryOnlyConfig},
 	error::StoreOperatorError,
-	operator_queue::metrics::OperatorQueueCollector,
-	persistent::{Persistent, PersistentTier},
-	resident::{OperatorCommitGuard, Resident},
-	store::pin::CheckpointPins,
-};
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::{
-	actor::{resident_evict::ResidentEvictActor, resident_flush::ResidentFlushActor},
-	config::OperatorPersistentConfig,
+	flush::{OperatorBufferMetrics, OperatorCommitGuard},
+	operator_queue::{OperatorQueueStore, map::OperatorQueue},
+	store::{
+		buffered_disk::BufferedDiskOperatorStore, layers::StateLayers, memory_only::MemoryOnlyOperatorStore,
+		pin::CheckpointPin, state::StateLastIter, walk::Walk,
+	},
+	types::{OperatorBatch, OperatorWrite},
 };
 
 #[repr(u8)]
 #[derive(Clone)]
 pub enum OperatorStore {
-	Standard(StandardOperatorStore) = 0,
-}
-
-#[derive(Clone)]
-pub struct StandardOperatorStore(Arc<StandardOperatorStoreInner>);
-
-pub struct StandardOperatorStoreInner {
-	pub(crate) resident: Resident,
-	pub(crate) persistent: PersistentTier,
-	pub(crate) pins: CheckpointPins,
-	pub(crate) flush: Option<ActorRef<FlushMessage>>,
-	#[cfg(test)]
-	pub(crate) checkpoint_interlock: tests::CheckpointSlot,
-	#[cfg(test)]
-	pub(crate) write_interlock: tests::CheckpointSlot,
-}
-
-impl Deref for StandardOperatorStore {
-	type Target = StandardOperatorStoreInner;
-
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-
-impl StandardOperatorStore {
-	pub fn new(config: OperatorStoreConfig) -> Self {
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		let flush_interval = config.resident.flush_interval;
-		let resident = config.resident.storage;
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		let spawner = config.spawner;
-
-		if let Some(persistent) = config.persistent.as_ref() {
-			resident.operator_queues().load(&persistent.storage);
-		}
-
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		let (persistent, flush) = {
-			if let Some(persistent) = config.persistent.as_ref() {
-				resident.attach_sinks(persistent.storage.clone(), persistent.checkpoint.clone());
-			}
-			let flush = config
-				.persistent
-				.as_ref()
-				.map(|_| ResidentFlushActor::spawn(&spawner, resident.clone(), flush_interval));
-			if config.persistent.is_some() {
-				resident.attach_evictor(Waker::Spawned(ResidentEvictActor::spawn(
-					&spawner,
-					resident.clone(),
-				)));
-			}
-			(
-				config.persistent
-					.map(|persistent| persistent.storage)
-					.unwrap_or(PersistentTier::Absent),
-				flush,
-			)
-		};
-
-		#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
-		let (persistent, flush): (PersistentTier, Option<ActorRef<FlushMessage>>) = (
-			config.persistent.map(|persistent| persistent.storage).unwrap_or(PersistentTier::Absent),
-			None,
-		);
-
-		if let Some(flush) = flush.as_ref() {
-			resident.attach_flusher(Waker::Spawned(flush.clone()));
-		}
-		Self(Arc::new(StandardOperatorStoreInner {
-			resident,
-			persistent,
-			pins: CheckpointPins::new(),
-			flush,
-			#[cfg(test)]
-			checkpoint_interlock: tests::CheckpointSlot::new(),
-			#[cfg(test)]
-			write_interlock: tests::CheckpointSlot::new(),
-		}))
-	}
-
-	pub fn resident(&self) -> &Resident {
-		&self.resident
-	}
-
-	pub fn begin_commit(&self) -> OperatorCommitGuard {
-		self.resident.begin_commit()
-	}
-
-	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
-		self.persistent.saved_lsn()
-	}
-
-	pub fn persistent(&self) -> &PersistentTier {
-		&self.persistent
-	}
-
-	pub fn begin_flush_pending(&self) -> PendingFlush {
-		match &self.flush {
-			Some(actor) => begin_flush_pending(actor),
-			None => PendingFlush::Decided(true),
-		}
-	}
-
-	pub fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {
-		self.persistent.page_cache_metrics()
-	}
-
-	pub fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
-		let mut collectors = Persistent::metrics_collectors(&self.persistent);
-		collectors.push(Arc::new(CheckpointCollector(self.clone())));
-		collectors.push(Arc::new(OperatorQueueCollector(self.clone())));
-		collectors
-	}
-}
-
-struct CheckpointCollector(StandardOperatorStore);
-
-impl MetricsCollector for CheckpointCollector {
-	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		let flows = self
-			.0
-			.checkpoint_list()
-			.unwrap_or_else(|err| panic!("flow checkpoints could not be listed for metrics: {err}"));
-		let oldest = flows
-			.iter()
-			.filter_map(|flow| {
-				let checkpoint = self.0.checkpoint_get(*flow).unwrap_or_else(|err| {
-					panic!("flow {} checkpoint could not be read for metrics: {err}", flow.0)
-				});
-				checkpoint.map(|checkpoint| (*flow, checkpoint))
-			})
-			.min_by_key(|(_, checkpoint)| checkpoint.lsn);
-		out.push(MetricsSample::count("operator_checkpoints", "flows", flows.len() as u64));
-		if let Some((flow, checkpoint)) = oldest {
-			out.push(MetricsSample::count("operator_checkpoints", "oldest_flow", flow.0));
-			out.push(MetricsSample::count("operator_checkpoints", "oldest_lsn", checkpoint.lsn.as_u64()));
-			out.push(MetricsSample::version(
-				"operator_checkpoints",
-				"oldest_version",
-				checkpoint.version.0,
-			));
-		}
-	}
-}
-
-impl Shutdown for StandardOperatorStore {
-	fn shutdown(&self) -> Result<(), ValueError> {
-		if self.persistent.is_absent() {
-			return Ok(());
-		}
-		flush_now(&self.resident);
-		self.persistent.shutdown()
-	}
+	BufferedDisk(BufferedDiskOperatorStore) = 0,
+	MemoryOnly(MemoryOnlyOperatorStore) = 1,
 }
 
 impl OperatorStore {
-	pub fn standard(config: OperatorStoreConfig) -> Self {
-		OperatorStore::Standard(StandardOperatorStore::new(config))
+	pub fn buffered_disk(config: BufferedDiskConfig) -> Self {
+		OperatorStore::BufferedDisk(BufferedDiskOperatorStore::new(config))
 	}
 
-	pub fn testing_memory() -> Self {
-		let clock = Clock::testing();
-		let actor_system = ActorSystem::testing(clock);
-		let spawner = actor_system.spawner();
-		Self::standard(OperatorStoreConfig::memory(spawner))
+	pub fn memory_only(config: MemoryOnlyConfig) -> Self {
+		OperatorStore::MemoryOnly(MemoryOnlyOperatorStore::new(config))
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn testing_memory_with_persistent_sqlite() -> (Self, SqliteTempPathGuard) {
-		let clock = Clock::testing();
-		let actor_system = ActorSystem::testing(clock);
-		let spawner = actor_system.spawner();
-		let (persistent, guard) = OperatorPersistentConfig::sqlite_in_memory();
-		(Self::standard(OperatorStoreConfig::sqlite(persistent, spawner)), guard)
-	}
-
-	pub fn resident(&self) -> &Resident {
+	pub(crate) fn layers(&self) -> StateLayers<'_> {
 		match self {
-			OperatorStore::Standard(store) => store.resident(),
+			OperatorStore::BufferedDisk(store) => store.layers(),
+			OperatorStore::MemoryOnly(store) => store.layers(),
 		}
 	}
 
-	pub fn begin_commit(&self) -> OperatorCommitGuard {
+	pub(crate) fn operator_queues(&self) -> &OperatorQueueStore {
 		match self {
-			OperatorStore::Standard(store) => store.begin_commit(),
-		}
-	}
-
-	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
-		match self {
-			OperatorStore::Standard(store) => store.saved_lsn(),
-		}
-	}
-
-	pub fn persistent(&self) -> &PersistentTier {
-		match self {
-			OperatorStore::Standard(store) => store.persistent(),
-		}
-	}
-
-	pub fn begin_flush_pending(&self) -> PendingFlush {
-		match self {
-			OperatorStore::Standard(store) => store.begin_flush_pending(),
-		}
-	}
-
-	pub fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {
-		match self {
-			OperatorStore::Standard(store) => store.persistent_page_cache_metrics(),
-		}
-	}
-
-	pub fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
-		match self {
-			OperatorStore::Standard(store) => store.metrics_collectors(),
+			OperatorStore::BufferedDisk(store) => store.flush.operator_queues(),
+			OperatorStore::MemoryOnly(store) => &store.operator_queues,
 		}
 	}
 }
@@ -265,7 +79,244 @@ impl OperatorStore {
 impl Shutdown for OperatorStore {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		match self {
-			OperatorStore::Standard(store) => store.shutdown(),
+			OperatorStore::BufferedDisk(store) => store.shutdown(),
+			OperatorStore::MemoryOnly(store) => store.shutdown(),
+		}
+	}
+}
+
+impl StateRead for OperatorStore {
+	fn state_get(
+		&self,
+		operator: OperatorId,
+		keys: &[GroupStateKey],
+	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::state_get(store, operator, keys),
+			OperatorStore::MemoryOnly(store) => StateRead::state_get(store, operator, keys),
+		}
+	}
+
+	fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::state_exists(store, probes),
+			OperatorStore::MemoryOnly(store) => StateRead::state_exists(store, probes),
+		}
+	}
+
+	fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::pages(store, range, rows),
+			OperatorStore::MemoryOnly(store) => StateRead::pages(store, range, rows),
+		}
+	}
+
+	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::walk(store, range, step),
+			OperatorStore::MemoryOnly(store) => StateRead::walk(store, range, step),
+		}
+	}
+
+	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::state_last_iter(store, range),
+			OperatorStore::MemoryOnly(store) => StateRead::state_last_iter(store, range),
+		}
+	}
+
+	fn group_pages(
+		&self,
+		operator: OperatorId,
+		groups: &[GroupId],
+		rows: RowLimit,
+		keyspaces: KeyspaceMask,
+	) -> Result<OperatorBatch, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => {
+				StateRead::group_pages(store, operator, groups, rows, keyspaces)
+			}
+			OperatorStore::MemoryOnly(store) => {
+				StateRead::group_pages(store, operator, groups, rows, keyspaces)
+			}
+		}
+	}
+
+	fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::stored_operators(store),
+			OperatorStore::MemoryOnly(store) => StateRead::stored_operators(store),
+		}
+	}
+
+	fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
+		match self {
+			OperatorStore::BufferedDisk(store) => {
+				StateRead::operator_queue_snapshot(store, operator, queue)
+			}
+			OperatorStore::MemoryOnly(store) => StateRead::operator_queue_snapshot(store, operator, queue),
+		}
+	}
+
+	fn operator_queue_has_wheel(&self, operator: OperatorId) -> bool {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::operator_queue_has_wheel(store, operator),
+			OperatorStore::MemoryOnly(store) => StateRead::operator_queue_has_wheel(store, operator),
+		}
+	}
+
+	fn forgets_groups(&self) -> bool {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateRead::forgets_groups(store),
+			OperatorStore::MemoryOnly(store) => StateRead::forgets_groups(store),
+		}
+	}
+}
+
+impl StateWrite for OperatorStore {
+	fn begin_commit(&self) -> OperatorCommitGuard {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateWrite::begin_commit(store),
+			OperatorStore::MemoryOnly(store) => StateWrite::begin_commit(store),
+		}
+	}
+
+	fn apply_batch_with_checkpoints(
+		&self,
+		writes: &[OperatorWrite],
+		checkpoints: &[(FlowId, FlowCheckpoint)],
+		checkpoint_deletes: &[FlowId],
+		forgets: &[(OperatorId, GroupId)],
+		lsn: Option<Lsn>,
+	) -> Result<(), StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateWrite::apply_batch_with_checkpoints(
+				store,
+				writes,
+				checkpoints,
+				checkpoint_deletes,
+				forgets,
+				lsn,
+			),
+			OperatorStore::MemoryOnly(store) => StateWrite::apply_batch_with_checkpoints(
+				store,
+				writes,
+				checkpoints,
+				checkpoint_deletes,
+				forgets,
+				lsn,
+			),
+		}
+	}
+
+	fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => StateWrite::drop_operator(store, operator),
+			OperatorStore::MemoryOnly(store) => StateWrite::drop_operator(store, operator),
+		}
+	}
+}
+
+impl Checkpoints for OperatorStore {
+	fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::checkpoint_set(store, flow, checkpoint),
+			OperatorStore::MemoryOnly(store) => Checkpoints::checkpoint_set(store, flow, checkpoint),
+		}
+	}
+
+	fn check_checkpoints(&self, checkpoints: &[(FlowId, FlowCheckpoint)]) -> Result<(), StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::check_checkpoints(store, checkpoints),
+			OperatorStore::MemoryOnly(store) => Checkpoints::check_checkpoints(store, checkpoints),
+		}
+	}
+
+	fn checkpoint_remove(&self, flow: FlowId) -> Result<(), StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::checkpoint_remove(store, flow),
+			OperatorStore::MemoryOnly(store) => Checkpoints::checkpoint_remove(store, flow),
+		}
+	}
+
+	fn checkpoint_get(&self, flow: FlowId) -> Result<Option<FlowCheckpoint>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::checkpoint_get(store, flow),
+			OperatorStore::MemoryOnly(store) => Checkpoints::checkpoint_get(store, flow),
+		}
+	}
+
+	fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::lowest_checkpoint(store),
+			OperatorStore::MemoryOnly(store) => Checkpoints::lowest_checkpoint(store),
+		}
+	}
+
+	fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::lowest_checkpoint_lsn(store),
+			OperatorStore::MemoryOnly(store) => Checkpoints::lowest_checkpoint_lsn(store),
+		}
+	}
+
+	fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::checkpoint_list(store),
+			OperatorStore::MemoryOnly(store) => Checkpoints::checkpoint_list(store),
+		}
+	}
+
+	fn checkpoint_pin(&self, version: CommitVersion) -> CheckpointPin {
+		match self {
+			OperatorStore::BufferedDisk(store) => Checkpoints::checkpoint_pin(store, version),
+			OperatorStore::MemoryOnly(store) => Checkpoints::checkpoint_pin(store, version),
+		}
+	}
+}
+
+impl Flush for OperatorStore {
+	fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Flush::saved_lsn(store),
+			OperatorStore::MemoryOnly(store) => Flush::saved_lsn(store),
+		}
+	}
+
+	fn flush_all(&self) {
+		match self {
+			OperatorStore::BufferedDisk(store) => Flush::flush_all(store),
+			OperatorStore::MemoryOnly(store) => Flush::flush_all(store),
+		}
+	}
+
+	fn begin_flush_pending(&self) -> PendingFlush {
+		match self {
+			OperatorStore::BufferedDisk(store) => Flush::begin_flush_pending(store),
+			OperatorStore::MemoryOnly(store) => Flush::begin_flush_pending(store),
+		}
+	}
+}
+
+impl Metrics for OperatorStore {
+	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Metrics::metrics_collectors(store),
+			OperatorStore::MemoryOnly(store) => Metrics::metrics_collectors(store),
+		}
+	}
+
+	fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {
+		match self {
+			OperatorStore::BufferedDisk(store) => Metrics::persistent_page_cache_metrics(store),
+			OperatorStore::MemoryOnly(store) => Metrics::persistent_page_cache_metrics(store),
+		}
+	}
+
+	fn buffer_metrics(&self) -> OperatorBufferMetrics {
+		match self {
+			OperatorStore::BufferedDisk(store) => Metrics::buffer_metrics(store),
+			OperatorStore::MemoryOnly(store) => Metrics::buffer_metrics(store),
 		}
 	}
 }

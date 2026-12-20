@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod buffered_disk;
+mod memory_only;
 mod operator_queue;
 mod pin;
 mod walk;
@@ -40,22 +42,20 @@ use reifydb_core::{
 	},
 	metrics::scan::{PageRequests, StoredRowsRead},
 };
-use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	actor::resident_flush::flush_now,
-	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
+	api::{Checkpoints, Flush, StateRead, StateWrite},
+	config::{BufferLimits, OperatorPersistentConfig},
+	flush::FlushProbe,
 	persistent::{
 		Page, PersistentTier,
-		sqlite::SqlitePersistent,
 		testing::{PersistentHooks, ReadOutcome},
 	},
-	resident::{Resident, ResidentLimits},
-	store::StandardOperatorStore,
+	store::{buffered_disk::BufferedDiskOperatorStore, tests::buffered_disk::buffered_disk},
 	types::{OperatorWrite, Scan},
 };
 
@@ -67,25 +67,16 @@ const KEYSPACE: KeyspaceId = KeyspaceId::JOIN_LEFT;
 const SWEEP_BUDGET: u64 = 1024;
 const FORGET_KEYSPACE: KeyspaceId = KeyspaceId::JOIN_ROW_FORGET;
 
-fn store_fixture() -> (StandardOperatorStore, SqliteTempPathGuard) {
-	store_fixture_with(ResidentConfig::default())
+fn store_fixture() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	store_fixture_with(BufferLimits::default())
 }
 
-fn store_fixture_with(resident: ResidentConfig) -> (StandardOperatorStore, SqliteTempPathGuard) {
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::testing(clock);
-	let spawner = actor_system.spawner();
-	let (storage, guard) = SqlitePersistent::in_memory();
-	let store = StandardOperatorStore::new(OperatorStoreConfig {
-		resident,
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::Sqlite(storage))),
-		spawner,
-	});
-	(store, guard)
+fn store_fixture_with(limits: BufferLimits) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	buffered_disk(limits, FlushProbe::Off, OperatorPersistentConfig::opened)
 }
 
-fn flush(store: &StandardOperatorStore) {
-	flush_now(&store.resident);
+fn flush(store: &BufferedDiskOperatorStore) {
+	store.flush_all();
 }
 
 fn flush_once_interlock() -> CheckpointInterlock {
@@ -133,7 +124,7 @@ fn remove(suffix: u8) -> OperatorWrite {
 	}
 }
 
-fn last(store: &StandardOperatorStore) -> Option<(u8, String)> {
+fn last(store: &BufferedDiskOperatorStore) -> Option<(u8, String)> {
 	store.state_last_iter(all())
 		.next()
 		.map(|entry| entry.unwrap())
@@ -156,7 +147,7 @@ fn sweep_insert(group: GroupId, keyspace: KeyspaceId, suffix: u64, value: &str) 
 	}
 }
 
-fn seed_groups(store: &StandardOperatorStore, groups: &[GroupId]) {
+fn seed_groups(store: &BufferedDiskOperatorStore, groups: &[GroupId]) {
 	let mut writes = Vec::new();
 	for group in groups {
 		for keyspace in [KeyspaceId::JOIN_LEFT, KeyspaceId::JOIN_RIGHT] {
@@ -174,7 +165,7 @@ fn encoded_order(groups: &[GroupId]) -> Vec<GroupId> {
 	ordered
 }
 
-fn per_group_pages(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(GroupStateKey, String)> {
+fn per_group_pages(store: &BufferedDiskOperatorStore, groups: &[GroupId]) -> Vec<(GroupStateKey, String)> {
 	let mut out = Vec::new();
 	for group in encoded_order(groups) {
 		out.extend(store
@@ -187,7 +178,7 @@ fn per_group_pages(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(Gr
 	out
 }
 
-fn group_page(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(GroupStateKey, String)> {
+fn group_page(store: &BufferedDiskOperatorStore, groups: &[GroupId]) -> Vec<(GroupStateKey, String)> {
 	store.group_pages(OP, groups, RowLimit::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()), KeyspaceMask::all())
 		.unwrap()
 		.items
@@ -249,13 +240,7 @@ fn a_group_page_hides_a_buffered_tombstone_over_a_durable_row() {
 #[test]
 fn a_group_page_finds_rows_in_every_keyspace_an_operator_wrote_before_and_after_a_flush() {
 	// The caller's mask is the only keyspace filter, so a mask lost on the way to sqlite must drop flushed rows.
-	let (store, _guard) = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_bytes(1),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
-	});
+	let (store, _guard) = store_fixture();
 	let groups = [sweep_group(11), sweep_group(22)];
 	let keyspaces =
 		[KeyspaceId::JOIN_LEFT, KeyspaceId::JOIN_RIGHT, KeyspaceId::JOIN_ROW_FORGET, KeyspaceId::ACCUMULATOR];
@@ -276,13 +261,12 @@ fn a_group_page_finds_rows_in_every_keyspace_an_operator_wrote_before_and_after_
 			keys
 		})
 		.collect();
-	let keys_of = |store: &StandardOperatorStore| -> Vec<EncodedKey> {
+	let keys_of = |store: &BufferedDiskOperatorStore| -> Vec<EncodedKey> {
 		group_page(store, &groups).into_iter().map(|(key, _)| key.into_encoded()).collect()
 	};
 
 	assert_eq!(keys_of(&store), expected, "every keyspace is read while its rows are still buffered");
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 	let stored: Vec<KeyspaceId> = stored_keys(&store).into_iter().map(|(keyspace, _)| keyspace).collect();
 	let mut written = keyspaces.to_vec();
 	written.sort();
@@ -322,45 +306,63 @@ fn a_group_page_reports_more_work_when_the_budget_cuts_the_set_short() {
 }
 
 struct FlushAfterFirstPage {
-	resident: OnceLock<Resident>,
-	fired: AtomicBool,
+	store: OnceLock<BufferedDiskOperatorStore>,
+	flusher: Mutex<Option<JoinHandle<()>>>,
+	settled_inside: AtomicBool,
+}
+
+impl FlushAfterFirstPage {
+	fn new() -> Arc<Self> {
+		Arc::new(Self {
+			store: OnceLock::new(),
+			flusher: Mutex::new(None),
+			settled_inside: AtomicBool::new(false),
+		})
+	}
+
+	fn arm(&self, store: &BufferedDiskOperatorStore) {
+		let _ = self.store.set(store.clone());
+	}
+
+	fn settled_inside_the_read(&self) -> bool {
+		self.flusher.lock().unwrap().take().expect("the flush must start inside the read").join().unwrap();
+		self.settled_inside.load(Ordering::SeqCst)
+	}
 }
 
 impl PersistentHooks for FlushAfterFirstPage {
 	fn on_page(&self, _operator: OperatorId, _len: usize) -> ReadOutcome {
-		if let Some(resident) = self.resident.get()
-			&& !self.fired.swap(true, Ordering::SeqCst)
+		let mut flusher = self.flusher.lock().unwrap();
+		if let Some(store) = self.store.get()
+			&& flusher.is_none()
 		{
-			flush_now(resident);
-			while resident.evict_to_capacity().0 > 0 {}
+			let store = store.clone();
+			let (done, finished) = channel();
+			*flusher = Some(spawn(move || {
+				store.flush_all();
+				let _ = done.send(());
+			}));
+			let settled = finished.recv_timeout(Duration::from_millis(200)).is_ok();
+			self.settled_inside.store(settled, Ordering::SeqCst);
 		}
 		ReadOutcome::Clean
 	}
 }
 
+fn hooked_store(hooks: Arc<dyn PersistentHooks>) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	buffered_disk(BufferLimits::default(), FlushProbe::Off, |_| {
+		OperatorPersistentConfig::opened(PersistentTier::testing(hooks))
+	})
+}
+
 #[test]
 fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages() {
-	let hook = Arc::new(FlushAfterFirstPage {
-		resident: OnceLock::new(),
-		fired: AtomicBool::new(false),
-	});
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::testing(clock);
-	let store = StandardOperatorStore::new(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(ResidentLimits {
-				budget: ByteSize::from_bytes(1),
-				..ResidentLimits::default()
-			}),
-			..ResidentConfig::default()
-		},
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		spawner: actor_system.spawner(),
-	});
+	// A flush settling between two sqlite pages drops buffered rows the next page cannot see yet.
+	let hook = FlushAfterFirstPage::new();
+	let (store, _guard) = hooked_store(hook.clone());
 	let groups = [sweep_group(11), sweep_group(22), sweep_group(33), sweep_group(44)];
 	seed_groups(&store, &groups);
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 	let doomed: Vec<OperatorWrite> = per_group_pages(&store, &groups)
 		.into_iter()
 		.take(2)
@@ -372,15 +374,16 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 	store.apply_batch_with_checkpoints(&doomed, &[], &[], &[], Some(next_lsn())).unwrap();
 	let expected = per_group_pages(&store, &groups);
 	assert_eq!(expected.len(), 14, "four groups of four rows less the two buffered deletes");
-	let _ = hook.resident.set(store.resident.clone());
+	hook.arm(&store);
 
 	let batch = store
 		.group_pages(OP, &groups, RowLimit::new(NonZeroU64::new(4).unwrap()), KeyspaceMask::all())
 		.unwrap();
 
-	assert!(hook.fired.load(Ordering::SeqCst), "the flush must land inside the read, otherwise nothing is raced");
+	assert!(!hook.settled_inside_the_read(), "a flush settled while a group page was mid-read");
 	assert!(batch.has_more, "four of fourteen rows must leave more work");
 	assert_eq!(batch.items.into_iter().map(|(key, value)| (key, body(&value))).collect::<Vec<_>>(), expected[..4]);
+	assert_eq!(group_page(&store, &groups), expected, "the settled flush must leave the same rows readable");
 }
 
 #[test]
@@ -515,7 +518,7 @@ fn forget_remove(suffix: u64) -> OperatorWrite {
 	}
 }
 
-fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
+fn tombstone_wall(store: &BufferedDiskOperatorStore, dead: u64) {
 	let armed: Vec<OperatorWrite> =
 		(0..dead).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
 	store.apply_batch_with_checkpoints(&armed, &[], &[], &[], Some(next_lsn())).unwrap();
@@ -525,7 +528,7 @@ fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
 	store.apply_batch_with_checkpoints(&freed, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
-fn probe(store: &StandardOperatorStore, batch_size: u64) -> (u64, usize) {
+fn probe(store: &BufferedDiskOperatorStore, batch_size: u64) -> (u64, usize) {
 	let before = PageRequests::sample();
 	let size = NonZeroU64::new(batch_size).unwrap();
 	let batch = store.pages(forget_range(), RowLimit::new(size)).unwrap();
@@ -535,15 +538,9 @@ fn probe(store: &StandardOperatorStore, batch_size: u64) -> (u64, usize) {
 #[test]
 fn an_emptiness_probe_crosses_a_tombstone_wall_in_pages_not_in_handfuls() {
 	let dead = 4096;
-	let (store, _guard) = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_mib(16),
-			entries: dead * 2,
-			tombstones: dead * 2,
-			dirty_budget: ByteSize::from_mib(16),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
+	let (store, _guard) = store_fixture_with(BufferLimits {
+		dirty_bytes: ByteSize::from_mib(16),
+		dirty_entries: dead * 2,
 	});
 	tombstone_wall(&store, dead);
 
@@ -560,7 +557,7 @@ fn an_emptiness_probe_crosses_a_tombstone_wall_in_pages_not_in_handfuls() {
 	assert!(pages_at_max < 32, "a full page must cross the wall in a handful of requests, not {pages_at_max}");
 }
 
-fn lookup(store: &StandardOperatorStore, step: u64) -> (u64, u64, usize) {
+fn lookup(store: &BufferedDiskOperatorStore, step: u64) -> (u64, u64, usize) {
 	let step = WalkStep::new(NonZeroU64::new(step).unwrap());
 	let pages = PageRequests::sample();
 	let rows = StoredRowsRead::sample();
@@ -585,15 +582,9 @@ fn a_lookup_for_one_row_never_reads_a_page_of_live_stored_rows() {
 #[test]
 fn a_wider_walk_step_crosses_a_tombstone_wall_in_fewer_requests_for_the_same_lookup() {
 	let dead = 4096;
-	let (store, _guard) = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_mib(16),
-			entries: dead * 2,
-			tombstones: dead * 2,
-			dirty_budget: ByteSize::from_mib(16),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
+	let (store, _guard) = store_fixture_with(BufferLimits {
+		dirty_bytes: ByteSize::from_mib(16),
+		dirty_entries: dead * 2,
 	});
 	tombstone_wall(&store, dead);
 
@@ -614,22 +605,15 @@ fn a_range_read_that_drains_the_stored_layer_never_asks_it_again() {
 	let batch = store.pages(all(), RowLimit::new(NonZeroU64::new(8).unwrap())).unwrap();
 
 	assert_eq!(batch.items.len(), 1, "the one stored row must be read");
-	assert_eq!(before.since(), 2, "one resident page and one stored page must answer a range holding one row");
+	assert_eq!(before.since(), 2, "one buffer page and one stored page must answer a range holding one row");
 }
 
 #[test]
 fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
-	let (store, _guard) = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_bytes(1),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
-	});
+	let (store, _guard) = store_fixture();
 	let stored: Vec<OperatorWrite> = (1..=6).map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
 
@@ -646,7 +630,7 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	}
 }
 
-fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey>)> {
+fn stored_keys(store: &BufferedDiskOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey>)> {
 	// Groups every durable key of the operator by keyspace, so a stray row in any table shows up in the compare.
 	let stored = Page::ranges_batch(&store.persistent, OP, &[EncodedKeyRange::all()], None, 1_024, Scan::Forward)
 		.unwrap();
@@ -707,6 +691,30 @@ fn a_forget_replayed_after_its_flush_leaves_the_disk_as_one_forget_does() {
 }
 
 #[test]
+fn a_last_read_keeps_every_buffered_row_when_a_flush_settles_between_its_refills() {
+	// A flush that moves buffered rows to sqlite after the sqlite page was read must not hide them from the next
+	// refill.
+	let (store, _guard) = store_fixture_with(BufferLimits {
+		dirty_bytes: ByteSize::from_mib(16),
+		dirty_entries: 1_000_000,
+	});
+	let flushed: Vec<OperatorWrite> = (0..=9).map(|suffix| insert(suffix, "flushed")).collect();
+	store.apply_batch_with_checkpoints(&flushed, &[], &[], &[], Some(next_lsn())).unwrap();
+	flush(&store);
+	let buffered: Vec<OperatorWrite> = (10..=139).map(|suffix| insert(suffix, "buffered")).collect();
+	store.apply_batch_with_checkpoints(&buffered, &[], &[], &[], Some(next_lsn())).unwrap();
+
+	let mut iter = store.state_last_iter(all());
+	let first = iter.next().expect("the range holds rows").unwrap();
+	flush(&store);
+	let rest: Vec<u8> = iter.map(|entry| entry.unwrap().0).map(|key| key.as_slice()[key.len() - 1]).collect();
+
+	assert_eq!(first.0.as_slice()[first.0.len() - 1], 139, "the greatest buffered key leads the read");
+	let expected: Vec<u8> = (0..=138).rev().collect();
+	assert_eq!(rest, expected, "rows the flush moved to sqlite went missing from the rest of the read");
+}
+
+#[test]
 fn a_flush_landing_inside_a_write_loses_none_of_its_removals() {
 	let (store, _guard) = store_fixture();
 	let rows: Vec<OperatorWrite> = (0..8).map(|suffix| insert(suffix, "v")).collect();
@@ -721,10 +729,10 @@ fn a_flush_landing_inside_a_write_loses_none_of_its_removals() {
 	let flusher: Arc<Mutex<Option<JoinHandle<()>>>> = Arc::default();
 	let handle = Arc::clone(&flusher);
 	store.attach_write_interlock(Box::new(move |store| {
-		let resident = store.resident.clone();
+		let store = store.clone();
 		let (done, finished) = channel();
 		*handle.lock().unwrap() = Some(spawn(move || {
-			flush_now(&resident);
+			store.flush_all();
 			let _ = done.send(());
 		}));
 		let _ = finished.recv_timeout(Duration::from_secs(2));
@@ -790,10 +798,10 @@ fn a_flush_waits_for_the_commit_that_is_still_applying() {
 	{
 		let (handle, overtook) = (Arc::clone(&flusher), Arc::clone(&overtook));
 		store.attach_write_interlock(Box::new(move |store| {
-			let resident = store.resident.clone();
+			let store = store.clone();
 			let (done, finished) = channel();
 			*handle.lock().unwrap() = Some(spawn(move || {
-				flush_now(&resident);
+				store.flush_all();
 				let _ = done.send(());
 			}));
 			let finished = finished.recv_timeout(Duration::from_secs(1)).is_ok();
@@ -815,11 +823,11 @@ pub(crate) fn next_lsn() -> Lsn {
 
 /// Entered between the two tier reads of a checkpoint merge, so a test can land a whole flush at the
 /// one instant an entry is leaving the buffer and has not yet landed in the persistent tier.
-pub(crate) type CheckpointInterlock = Box<dyn Fn(&StandardOperatorStore) + Send + Sync>;
+pub(crate) type CheckpointInterlock = Box<dyn Fn(&BufferedDiskOperatorStore) + Send + Sync>;
 
 pub(crate) type CheckpointSlot = OnceLock<CheckpointInterlock>;
 
-impl StandardOperatorStore {
+impl BufferedDiskOperatorStore {
 	pub(crate) fn attach_checkpoint_interlock(&self, interlock: CheckpointInterlock) {
 		let _ = self.checkpoint_interlock.set(interlock);
 	}

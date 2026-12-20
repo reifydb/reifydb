@@ -9,13 +9,12 @@ use reifydb_store_multi::{
 	store::MultiPersistentProbeMetrics,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::{resident::OperatorResidentStateMetrics, store::OperatorStore};
+use reifydb_store_operator::{api::Metrics, flush::OperatorBufferMetrics, store::OperatorStore};
 use reifydb_store_single::{
 	SingleStore,
 	store::SinglePersistentProbeMetrics,
 	tier::{commit::buffer::SingleCommitMetrics, persistent::SinglePageCacheMetrics},
 };
-use reifydb_value::byte_size::ByteSize;
 
 #[derive(Clone)]
 pub struct StoreReader {
@@ -69,12 +68,8 @@ impl StoreReader {
 		self.single.persistent_probe_metrics()
 	}
 
-	pub fn operator_resident(&self) -> OperatorResidentStateMetrics {
-		self.operator.resident().metrics()
-	}
-
-	pub fn operator_resident_budget(&self) -> ByteSize {
-		self.operator.resident().budget()
+	pub fn operator_buffer(&self) -> OperatorBufferMetrics {
+		self.operator.buffer_metrics()
 	}
 
 	pub fn operator_persistent(&self) -> Option<PageCacheMetrics> {

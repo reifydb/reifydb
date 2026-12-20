@@ -12,6 +12,7 @@ use reifydb_core::{
 	retry::RetryStrategy,
 };
 use reifydb_runtime::actor::{context::Context, mailbox::SendError};
+use reifydb_store_operator::api::{Checkpoints, StateWrite};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 use reifydb_wal::lsn::Lsn;

@@ -11,7 +11,7 @@ use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig
 use reifydb_store::coverage::plan::gap_guard::GapGuard;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::resident::ResidentLimits;
+use reifydb_store_operator::config::BufferLimits;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -34,9 +34,8 @@ const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::MultiRangeBufferShards,
 	ConfigKey::MultiWalAutocheckpoint,
 	ConfigKey::OperatorWalAutocheckpoint,
-	ConfigKey::OperatorResidentBytes,
-	ConfigKey::OperatorDirtyBytes,
-	ConfigKey::OperatorResidentFlushEvery,
+	ConfigKey::OperatorBufferBytes,
+	ConfigKey::OperatorBufferFlushEvery,
 	ConfigKey::SingleFlushEvery,
 	ConfigKey::MultiFlushSliceBytes,
 ];
@@ -47,7 +46,7 @@ pub(crate) struct StartupConfig {
 	pub multi_range: Option<MultiRangeConfig>,
 	pub multi_wal_autocheckpoint: u32,
 	pub operator_wal_autocheckpoint: u32,
-	pub operator_resident: ResidentLimits,
+	pub operator_buffer: BufferLimits,
 	pub operator_flush_interval: Duration,
 	pub single_flush_interval: Duration,
 }
@@ -155,12 +154,11 @@ pub(crate) fn resolve_startup_configs(
 		multi_range,
 		multi_wal_autocheckpoint: uint64(ConfigKey::MultiWalAutocheckpoint) as u32,
 		operator_wal_autocheckpoint: uint64(ConfigKey::OperatorWalAutocheckpoint) as u32,
-		operator_resident: ResidentLimits {
-			budget: ByteSize::from_bytes(uint64(ConfigKey::OperatorResidentBytes)),
-			dirty_budget: ByteSize::from_bytes(uint64(ConfigKey::OperatorDirtyBytes)),
-			..ResidentLimits::default()
+		operator_buffer: BufferLimits {
+			dirty_bytes: ByteSize::from_bytes(uint64(ConfigKey::OperatorBufferBytes)),
+			..BufferLimits::default()
 		},
-		operator_flush_interval: duration(ConfigKey::OperatorResidentFlushEvery),
+		operator_flush_interval: duration(ConfigKey::OperatorBufferFlushEvery),
 		single_flush_interval: duration(ConfigKey::SingleFlushEvery),
 	})
 }

@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use reifydb_core::actors::pending::Pending;
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_wal::lsn::Lsn;
 
 use super::operator_section;

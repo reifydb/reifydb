@@ -37,6 +37,7 @@ use reifydb_flow_async::{
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

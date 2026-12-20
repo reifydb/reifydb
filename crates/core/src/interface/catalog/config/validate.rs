@@ -136,21 +136,14 @@ impl ConfigKey {
 				}
 				_ => Ok(()),
 			},
-			ConfigKey::OperatorResidentBytes => match value {
+			ConfigKey::OperatorBufferBytes => match value {
 				Value::Uint64(n) if *n > 0 => Ok(()),
-				Value::Uint64(_) => {
-					Err("OPERATOR_RESIDENT_BYTES must be greater than zero".to_string())
-				}
+				Value::Uint64(_) => Err("OPERATOR_BUFFER_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
-			ConfigKey::OperatorDirtyBytes => match value {
-				Value::Uint64(n) if *n > 0 => Ok(()),
-				Value::Uint64(_) => Err("OPERATOR_DIRTY_BYTES must be greater than zero".to_string()),
-				_ => Ok(()),
-			},
-			ConfigKey::OperatorResidentFlushEvery => match value {
+			ConfigKey::OperatorBufferFlushEvery => match value {
 				Value::Duration(d) if d.is_positive() => Ok(()),
-				Value::Duration(_) => Err("OPERATOR_RESIDENT_FLUSH_EVERY must be greater than zero".to_string()),
+				Value::Duration(_) => Err("OPERATOR_BUFFER_FLUSH_EVERY must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorWalAutocheckpoint => match value {

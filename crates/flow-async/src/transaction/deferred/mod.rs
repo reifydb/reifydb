@@ -23,7 +23,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors,
 	multi::{RangeScope, transaction::read::MultiReadTransaction},

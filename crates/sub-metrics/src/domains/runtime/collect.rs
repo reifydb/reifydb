@@ -8,7 +8,7 @@ use reifydb_core::metrics::{registry::MetricsRegistry, sample::MetricsSample};
 use reifydb_engine::engine::StandardEngine;
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::memory::global_memory_used;
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::Metrics, store::OperatorStore};
 use reifydb_value::byte_size::ByteSize;
 
 use crate::domains::proc::{process_status, read::ProcessStatus};
@@ -33,7 +33,7 @@ pub fn collect_memory(c: &Collectors) -> Vec<MetricsSample> {
 	push_allocator_samples(&mut out, &jemalloc, &alloc);
 	push_subsystem_samples(c, &mut out);
 	push_operator_rollup(c, &mut out);
-	push_operator_resident(c, &mut out);
+	push_operator_buffer(c, &mut out);
 	push_sqlite_samples(&mut out);
 	let named_heap = out.iter().filter_map(|sample| sample.reading.heap_bytes()).sum::<u64>();
 	push_derived_samples(&mut out, named_heap, &proc_mem, &jemalloc, &alloc);
@@ -95,22 +95,17 @@ fn push_operator_rollup(c: &Collectors, out: &mut Vec<MetricsSample>) {
 }
 
 #[inline]
-fn push_operator_resident(c: &Collectors, out: &mut Vec<MetricsSample>) {
+fn push_operator_buffer(c: &Collectors, out: &mut Vec<MetricsSample>) {
 	let Some(store) = c.engine.ioc().try_resolve::<OperatorStore>() else {
 		return;
 	};
-	let resident = store.resident();
-	let metrics = resident.metrics();
-	out.push(MetricsSample::heap("operator_resident", "backlog_bytes", metrics.backlog));
-	out.push(MetricsSample::bytes("operator_resident", "budget_bytes", resident.budget()));
-	out.push(MetricsSample::bytes("operator_resident", "released_bytes", metrics.released));
-	out.push(MetricsSample::count("operator_resident", "evicted", metrics.evicted));
-	out.push(MetricsSample::count("operator_resident", "persisted", metrics.persisted));
-	out.push(MetricsSample::count("operator_resident", "reclaimed", metrics.reclaimed));
-	out.push(MetricsSample::count("operator_resident", "wakes", metrics.wakes));
-	out.push(MetricsSample::count("operator_resident", "tick_wakes", metrics.tick_wakes));
-	out.push(MetricsSample::count("operator_resident", "evict_wakes", metrics.evict_wakes));
-	out.push(MetricsSample::count("operator_resident", "slices", metrics.slices));
+	let metrics = store.buffer_metrics();
+	out.push(MetricsSample::heap("operator_buffer", "backlog_bytes", metrics.backlog));
+	out.push(MetricsSample::bytes("operator_buffer", "released_bytes", metrics.released));
+	out.push(MetricsSample::count("operator_buffer", "persisted", metrics.persisted));
+	out.push(MetricsSample::count("operator_buffer", "wakes", metrics.wakes));
+	out.push(MetricsSample::count("operator_buffer", "tick_wakes", metrics.tick_wakes));
+	out.push(MetricsSample::count("operator_buffer", "slices", metrics.slices));
 }
 
 #[inline]

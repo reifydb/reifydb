@@ -50,7 +50,7 @@ use reifydb_store_multi::{
 	MultiStore, MultiStoreVersion,
 	config::{CommitStoreConfig, MultiStoreConfig},
 };
-use reifydb_store_operator::{OperatorStoreVersion, store::OperatorStore};
+use reifydb_store_operator::{OperatorStoreVersion, config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_store_single::{SingleStore, SingleStoreVersion};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_flow::{builder::FlowConfig, subsystem::FlowSubsystem};
@@ -103,7 +103,7 @@ impl WasmDB {
 			clock: clock.clone(),
 		});
 		let single_store = SingleStore::testing_memory();
-		let operator_store = OperatorStore::testing_memory();
+		let operator_store = OperatorStore::memory_only(MemoryOnlyConfig {});
 
 		let wal = memory_wal(clock.clone()).map_err(|e| JsError::from_error(&e))?;
 		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());

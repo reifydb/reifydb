@@ -45,7 +45,7 @@ use reifydb_rql::RqlVersion;
 use reifydb_rql_frontend::RqlFrontendVersion;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_store_multi::MultiStoreVersion;
-use reifydb_store_operator::OperatorStoreVersion;
+use reifydb_store_operator::{OperatorStoreVersion, api::Metrics};
 use reifydb_store_single::SingleStoreVersion;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 use reifydb_sub_lifecycle::factory::LifecycleSubsystemFactory;

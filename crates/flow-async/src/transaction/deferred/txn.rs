@@ -28,6 +28,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Range, Resolve};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
+use reifydb_store_operator::api::StateRead;
 use reifydb_transaction::{
 	interceptor::dictionary_row::DictionaryRowInterceptor,
 	multi::{RangeScope, transaction::read::MultiReadTransaction},

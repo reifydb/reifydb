@@ -31,7 +31,7 @@ use reifydb_core::{
 		timer::sweep_order,
 	},
 };
-use reifydb_store_operator::store::state::StateLastIter;
+use reifydb_store_operator::{api::StateRead, store::state::StateLastIter};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};

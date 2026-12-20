@@ -20,7 +20,11 @@ use reifydb_core::{
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
 use reifydb_runtime::{actor::system::ActorHandle, context::clock::Instant};
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_store_operator::{
+	api::{Checkpoints, StateWrite},
+	store::OperatorStore,
+	types::classify_slice,
+};
 use reifydb_transaction::commit::{Committed, DeferredFlowCommit};
 use reifydb_value::error::ValueError;
 use tracing::instrument;

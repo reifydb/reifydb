@@ -13,7 +13,12 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::context::clock::Clock;
-use reifydb_store_operator::{resident::Resident, types::OperatorWrite};
+use reifydb_store_operator::{
+	api::{StateRead, StateWrite},
+	config::MemoryOnlyConfig,
+	store::OperatorStore,
+	types::OperatorWrite,
+};
 
 const OPERATOR: OperatorId = OperatorId(1);
 const KEYSPACES_DEFAULT: [usize; 3] = [1, 8, 32];
@@ -45,16 +50,25 @@ fn inserts(keys: &[GroupStateKey]) -> Vec<OperatorWrite> {
 		.collect()
 }
 
-fn seeded(keys: &[GroupStateKey]) -> Resident {
-	let resident = Resident::new();
-	resident.apply_batch_with_checkpoints(&inserts(keys), &[], &[], &[], None);
-	assert_eq!(resident.resident_entries(), keys.len(), "every seeded key must hold its own row");
-	resident
+fn held(store: &OperatorStore, keys: &[GroupStateKey]) -> usize {
+	let probes: Vec<(OperatorId, GroupStateKey)> = keys.iter().map(|key| (OPERATOR, key.clone())).collect();
+	store.state_exists(&probes).expect("a memory only probe answers").into_iter().filter(|held| *held).count()
+}
+
+fn apply(store: &OperatorStore, writes: &[OperatorWrite]) {
+	store.apply_batch_with_checkpoints(writes, &[], &[], &[], None).expect("a memory only write lands");
+}
+
+fn seeded(keys: &[GroupStateKey]) -> OperatorStore {
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	apply(&store, &inserts(keys));
+	assert_eq!(held(&store, keys), keys.len(), "every seeded key must hold its own row");
+	store
 }
 
 fn measure_replace(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u64) {
 	let keys = keys(keyspaces, writes);
-	let resident = seeded(&keys);
+	let store = seeded(&keys);
 	let batch: Vec<OperatorWrite> = keys
 		.iter()
 		.take(writes)
@@ -68,7 +82,7 @@ fn measure_replace(report: &mut BenchReport, keyspaces: usize, writes: usize, ba
 	let started = Clock::Real.instant();
 	for _ in 0..batches {
 		let applied = Clock::Real.instant();
-		resident.apply_batch_with_checkpoints(black_box(&batch), &[], &[], &[], None);
+		apply(&store, black_box(&batch));
 		histogram.record(applied.elapsed().as_nanos() as u64).expect("latency is within bounds");
 	}
 	report.record(
@@ -81,7 +95,7 @@ fn measure_replace(report: &mut BenchReport, keyspaces: usize, writes: usize, ba
 
 fn measure_churn(report: &mut BenchReport, keyspaces: usize, writes: usize, batches: u64) {
 	let keys = keys(keyspaces, writes);
-	let resident = seeded(&keys);
+	let store = seeded(&keys);
 	let removes: Vec<OperatorWrite> = keys
 		.iter()
 		.take(writes)
@@ -91,9 +105,9 @@ fn measure_churn(report: &mut BenchReport, keyspaces: usize, writes: usize, batc
 		})
 		.collect();
 	let inserts = inserts(&keys[..writes]);
-	resident.apply_batch_with_checkpoints(&removes, &[], &[], &[], None);
-	assert_eq!(resident.resident_entries(), keys.len() - writes, "a remove that leaves its row measures no churn");
-	resident.apply_batch_with_checkpoints(&inserts, &[], &[], &[], None);
+	apply(&store, &removes);
+	assert_eq!(held(&store, &keys), keys.len() - writes, "a remove that leaves its row measures no churn");
+	apply(&store, &inserts);
 	let mut histogram = latency_histogram();
 	let started = Clock::Real.instant();
 	for batch in 0..batches {
@@ -102,7 +116,7 @@ fn measure_churn(report: &mut BenchReport, keyspaces: usize, writes: usize, batc
 			_ => &inserts,
 		};
 		let applied = Clock::Real.instant();
-		resident.apply_batch_with_checkpoints(black_box(writes), &[], &[], &[], None);
+		apply(&store, black_box(writes));
 		histogram.record(applied.elapsed().as_nanos() as u64).expect("latency is within bounds");
 	}
 	report.record(

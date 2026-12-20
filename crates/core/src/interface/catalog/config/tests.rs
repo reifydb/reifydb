@@ -91,7 +91,7 @@ fn test_query_memory_limit_requires_restart_and_optional() {
 #[test]
 fn test_all_contains_every_compact_key_and_has_expected_len() {
 	let all = ConfigKey::all();
-	assert_eq!(all.len(), 62);
+	assert_eq!(all.len(), 61);
 	assert!(all.contains(&ConfigKey::FlowLookupTrackerEntries));
 	assert!(all.contains(&ConfigKey::FlowLookupCacheEntries));
 	assert!(all.contains(&ConfigKey::MetricsSnapshotTtl));
@@ -103,16 +103,15 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 	assert!(all.contains(&ConfigKey::ExpireMaxBatchesPerTick));
 	assert!(all.contains(&ConfigKey::MultiFlushInterval));
 	assert!(all.contains(&ConfigKey::MultiWalAutocheckpoint));
-	assert!(all.contains(&ConfigKey::OperatorResidentBytes));
-	assert!(all.contains(&ConfigKey::OperatorDirtyBytes));
-	assert!(all.contains(&ConfigKey::OperatorResidentFlushEvery));
+	assert!(all.contains(&ConfigKey::OperatorBufferBytes));
+	assert!(all.contains(&ConfigKey::OperatorBufferFlushEvery));
 	assert!(all.contains(&ConfigKey::OperatorWalAutocheckpoint));
 	assert!(all.contains(&ConfigKey::SingleFlushEvery));
 	assert!(all.contains(&ConfigKey::EphemeralSubscriptionWaitTimeout));
 	assert!(all.contains(&ConfigKey::FlowJoinProbeBlockSize));
 	assert!(all.contains(&ConfigKey::MinHistoryHorizon));
 	assert!(all.contains(&ConfigKey::FlowLoadBatchBytes));
-	assert!(all.contains(&ConfigKey::OperatorDirtyBytes));
+	assert!(all.contains(&ConfigKey::OperatorBufferBytes));
 	assert!(all.contains(&ConfigKey::MultiPointBufferShards));
 	assert!(all.contains(&ConfigKey::MultiRangeBufferShards));
 	assert!(all.contains(&ConfigKey::CommitQueueBytes));
@@ -536,31 +535,31 @@ fn test_historical_gc_interval_rejects_zero() {
 
 #[test]
 fn test_operator_flush_budget_bytes_metadata() {
-	assert_eq!(ConfigKey::OperatorResidentBytes.production_value(), Value::Uint64(128 * 1024 * 1024));
-	assert_eq!(ConfigKey::OperatorResidentBytes.expected_types(), &[ValueType::Uint64]);
-	assert!(!ConfigKey::OperatorResidentBytes.is_optional());
+	assert_eq!(ConfigKey::OperatorBufferBytes.production_value(), Value::Uint64(128 * 1024 * 1024));
+	assert_eq!(ConfigKey::OperatorBufferBytes.expected_types(), &[ValueType::Uint64]);
+	assert!(!ConfigKey::OperatorBufferBytes.is_optional());
 	assert!(
-		ConfigKey::OperatorResidentBytes.requires_restart(),
-		"the budget sizes a MemoryBudget built once with the commit tier; declaring it live would \
+		ConfigKey::OperatorBufferBytes.requires_restart(),
+		"the limit is read once into the buffer limits at boot; declaring it live would \
 		 promise a rewrite that no running store can adopt"
 	);
 }
 
 #[test]
 fn test_operator_flush_budget_bytes_rejects_zero() {
-	match ConfigKey::OperatorResidentBytes.accept(Value::Uint64(0)).unwrap_err() {
+	match ConfigKey::OperatorBufferBytes.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"), "unexpected reason: {reason}");
 		}
 		other => panic!("expected InvalidValue, got {other:?}"),
 	}
-	assert_eq!(ConfigKey::OperatorResidentBytes.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
+	assert_eq!(ConfigKey::OperatorBufferBytes.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
 }
 
 #[test]
 fn test_operator_flush_budget_bytes_round_trips_through_display_and_from_str() {
-	assert_eq!("OPERATOR_RESIDENT_BYTES".parse::<ConfigKey>().unwrap(), ConfigKey::OperatorResidentBytes);
-	assert_eq!(format!("{}", ConfigKey::OperatorResidentBytes), "OPERATOR_RESIDENT_BYTES");
+	assert_eq!("OPERATOR_BUFFER_BYTES".parse::<ConfigKey>().unwrap(), ConfigKey::OperatorBufferBytes);
+	assert_eq!(format!("{}", ConfigKey::OperatorBufferBytes), "OPERATOR_BUFFER_BYTES");
 }
 
 #[test]

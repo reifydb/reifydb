@@ -28,6 +28,7 @@ use reifydb_runtime::{
 	fatal::FatalConfig,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_operator::api::StateRead;
 use reifydb_test_harness::engine::AsEngine;
 use reifydb_transaction::wal::WalCommitLog;
 use reifydb_value::{

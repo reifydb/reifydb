@@ -28,7 +28,7 @@ use reifydb_runtime::{
 	},
 	sleep::{ClockSleeper, Sleep, Sleeper},
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_test_harness::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::interceptor::factory::InterceptorFactory;
 use reifydb_value::{
@@ -72,7 +72,7 @@ fn engine_with(sleeper: Arc<dyn Sleeper>) -> (StandardEngine, TestAdminTransacti
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 			routines,
 			block_encodings: BlockEncodings::empty(),
-			ioc: IocContainer::new().register(OperatorStore::testing_memory()),
+			ioc: IocContainer::new().register(OperatorStore::memory_only(MemoryOnlyConfig {})),
 			auth_registry: Arc::new(AuthenticationRegistry::default()),
 			sleeper,
 			#[cfg(not(reifydb_single_threaded))]

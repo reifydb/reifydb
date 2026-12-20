@@ -40,7 +40,7 @@ use reifydb_runtime::{
 	shutdown::Shutdown,
 	sync::waiter::WaiterHandle,
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
@@ -50,7 +50,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{
 	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
 };
-use crate::{control::supervisor::orphan::remove_orphan_checkpoints, progress::tracker::FlowPositionTracker};
+use crate::{
+	commit::tests::sqlite_store, control::supervisor::orphan::remove_orphan_checkpoints,
+	progress::tracker::FlowPositionTracker,
+};
 
 fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
@@ -89,7 +92,7 @@ impl Actor for StopRecorder {
 
 #[test]
 fn a_flow_stopped_for_a_reform_keeps_its_start_lsn_in_the_log_floor_until_it_checkpoints() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	let flow = FlowId(7);
 	let start_lsns = BTreeMap::from([(flow, Lsn::new(100))]);
 
@@ -101,7 +104,7 @@ fn a_flow_stopped_for_a_reform_keeps_its_start_lsn_in_the_log_floor_until_it_che
 
 #[test]
 fn a_first_checkpoint_landing_between_the_log_floor_reads_never_lets_the_log_floor_pass_it() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	let flow = FlowId(7);
 	let landing = store.clone();
 	LOG_FLOOR_INTERLOCK.with(|slot| {
@@ -133,7 +136,7 @@ fn a_first_checkpoint_landing_between_the_log_floor_reads_never_lets_the_log_flo
 
 #[test]
 fn a_flow_with_a_checkpoint_resumes_from_it_and_one_without_has_none_so_it_backfills() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	store.checkpoint_set(FlowId(1), checkpoint_at(77)).unwrap();
 
 	assert_eq!(
@@ -152,7 +155,7 @@ fn a_flow_with_a_checkpoint_resumes_from_it_and_one_without_has_none_so_it_backf
 
 #[test]
 fn a_checkpoint_stored_at_zero_counts_as_none_so_the_flow_backfills() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	store.checkpoint_set(FlowId(1), checkpoint_at(0)).unwrap();
 
 	assert_eq!(
@@ -165,7 +168,7 @@ fn a_checkpoint_stored_at_zero_counts_as_none_so_the_flow_backfills() {
 #[test]
 #[should_panic(expected = "checkpoint unreadable at bootstrap")]
 fn a_checkpoint_that_cannot_be_read_at_bootstrap_stops_instead_of_being_taken_as_absent() {
-	let (store, _guard) = OperatorStore::testing_memory_with_persistent_sqlite();
+	let (store, _guard) = sqlite_store(&ActorSystem::testing(Clock::testing()).spawner());
 	store.shutdown().unwrap();
 
 	stored_checkpoint(&store, FlowId(1));
@@ -173,7 +176,7 @@ fn a_checkpoint_that_cannot_be_read_at_bootstrap_stops_instead_of_being_taken_as
 
 #[test]
 fn an_unreadable_checkpoint_list_fails_the_removal_instead_of_removing_nothing() {
-	let (store, _guard) = OperatorStore::testing_memory_with_persistent_sqlite();
+	let (store, _guard) = sqlite_store(&ActorSystem::testing(Clock::testing()).spawner());
 	store.checkpoint_set(FlowId(2), checkpoint_at(20)).unwrap();
 	store.shutdown().unwrap();
 
@@ -185,7 +188,7 @@ fn an_unreadable_checkpoint_list_fails_the_removal_instead_of_removing_nothing()
 
 #[test]
 fn bootstrap_removes_a_checkpoint_whose_flow_the_catalog_no_longer_lists() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	store.checkpoint_set(FlowId(1), checkpoint_at(10)).unwrap();
 	store.checkpoint_set(FlowId(2), checkpoint_at(20)).unwrap();
 
@@ -206,7 +209,7 @@ fn bootstrap_removes_a_checkpoint_whose_flow_the_catalog_no_longer_lists() {
 
 #[test]
 fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	store.checkpoint_set(FlowId(1), checkpoint_at(10)).unwrap();
 
 	let actor_system = ActorSystem::testing(Clock::testing());
@@ -238,7 +241,7 @@ fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
 
 #[test]
 fn a_dropped_flow_loses_its_checkpoint_even_when_this_process_holds_no_actor_for_it() {
-	let store = OperatorStore::testing_memory();
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
 	store.checkpoint_set(FlowId(1), checkpoint_at(10)).unwrap();
 	let mut flows = BTreeMap::new();
 

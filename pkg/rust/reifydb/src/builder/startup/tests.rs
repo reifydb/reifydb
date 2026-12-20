@@ -22,9 +22,9 @@ fn the_flush_interval_resolves_from_the_catalog() {
 	let buffer = CommitStore::new();
 
 	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &[]).unwrap();
-	assert_eq!(resolved.operator_flush_interval, default::store::OPERATOR_RESIDENT_FLUSH_EVERY_TESTING);
+	assert_eq!(resolved.operator_flush_interval, default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING);
 
-	let shortened = [(ConfigKey::OperatorResidentFlushEvery, Value::duration_seconds(5))];
+	let shortened = [(ConfigKey::OperatorBufferFlushEvery, Value::duration_seconds(5))];
 	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &shortened).unwrap();
 	assert_eq!(resolved.operator_flush_interval, Duration::from_seconds_const(5));
 }

@@ -4,8 +4,8 @@
 use std::{
 	num::NonZeroU64,
 	sync::{
-		Arc, OnceLock,
-		atomic::{AtomicBool, AtomicU64, Ordering},
+		Arc,
+		atomic::{AtomicU64, Ordering},
 	},
 };
 
@@ -18,23 +18,20 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
-use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
+use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::byte_size::ByteSize;
 
 use super::{
-	FORGET_KEYSPACE, FlushAfterFirstPage, OP, all, flush, forget_group, forget_range, group_page, insert, key,
-	per_group_pages, remove, seed_groups, store_fixture, store_fixture_with, sweep_group, sweep_insert,
-	tombstone_wall,
+	FORGET_KEYSPACE, FlushAfterFirstPage, OP, all, flush, forget_group, forget_range, group_page, hooked_store,
+	insert, key, per_group_pages, remove, seed_groups, store_fixture, store_fixture_with, sweep_group,
+	sweep_insert, tombstone_wall,
 };
 use crate::{
-	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
+	api::{StateRead, StateWrite},
+	config::BufferLimits,
 	error::StoreOperatorError,
-	persistent::{
-		PersistentTier,
-		testing::{PersistentHooks, ReadOutcome},
-	},
-	resident::{Resident, ResidentLimits},
-	store::{StandardOperatorStore, tests::next_lsn},
+	persistent::testing::{PersistentHooks, ReadOutcome},
+	store::{buffered_disk::BufferedDiskOperatorStore, tests::next_lsn},
 	types::OperatorWrite,
 };
 
@@ -46,7 +43,7 @@ fn limit(rows: u64) -> RowLimit {
 	RowLimit::new(NonZeroU64::new(rows).unwrap())
 }
 
-fn walked(store: &StandardOperatorStore, entries: u64) -> Vec<EncodedKey> {
+fn walked(store: &BufferedDiskOperatorStore, entries: u64) -> Vec<EncodedKey> {
 	store.walk(all(), step(entries)).map(|item| item.unwrap().0.into_encoded()).collect()
 }
 
@@ -54,22 +51,16 @@ fn keys(suffixes: impl IntoIterator<Item = u8>) -> Vec<EncodedKey> {
 	suffixes.into_iter().map(key).collect()
 }
 
-fn wall_fixture(dead: u64) -> (StandardOperatorStore, reifydb_sqlite::SqliteTempPathGuard) {
-	let fixture = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_mib(16),
-			entries: dead * 2,
-			tombstones: dead * 2,
-			dirty_budget: ByteSize::from_mib(16),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
+fn wall_fixture(dead: u64) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	let fixture = store_fixture_with(BufferLimits {
+		dirty_bytes: ByteSize::from_mib(16),
+		dirty_entries: dead * 2,
 	});
 	tombstone_wall(&fixture.0, dead);
 	fixture
 }
 
-fn mixed(store: &StandardOperatorStore) {
+fn mixed(store: &BufferedDiskOperatorStore) {
 	// Rows 1..=9 stored, 2 and 5 and 9 deleted in memory, 10..=12 only in memory.
 	let stored: Vec<OperatorWrite> = (1..=9).map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
@@ -159,32 +150,18 @@ fn a_walk_over_many_live_rows_grows_its_fetch_to_the_step() {
 #[test]
 fn a_walk_keeps_every_row_when_a_flush_lands_between_its_refills() {
 	// Rows kept from before a flush can bring back a row the flush deleted, or skip one it moved.
-	let hook = Arc::new(FlushAfterFirstPage {
-		resident: OnceLock::new(),
-		fired: AtomicBool::new(false),
-	});
-	let store = StandardOperatorStore::new(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(ResidentLimits {
-				budget: ByteSize::from_bytes(1),
-				..ResidentLimits::default()
-			}),
-			..ResidentConfig::default()
-		},
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		spawner: ActorSystem::testing(Clock::testing()).spawner(),
-	});
+	let hook = FlushAfterFirstPage::new();
+	let (store, _guard) = hooked_store(hook.clone());
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
-	let _ = hook.resident.set(store.resident.clone());
+	hook.arm(&store);
 
 	let rows = walked(&store, 2);
 
-	assert!(hook.fired.load(Ordering::SeqCst), "the flush must land inside the walk, otherwise nothing is raced");
+	assert!(!hook.settled_inside_the_read(), "a flush settled while a walk refill was mid-merge");
 	assert_eq!(rows, keys(3..=8), "the walk must return each surviving row once, in order");
 }
 
@@ -236,43 +213,29 @@ fn a_page_answers_with_the_first_rows_of_the_walk() {
 #[test]
 fn a_page_keeps_every_row_when_a_flush_lands_between_its_stored_fetches() {
 	// A flush that deletes a stored row mid page must not let the page count that row or lose its neighbour.
-	let hook = Arc::new(FlushAfterFirstPage {
-		resident: OnceLock::new(),
-		fired: AtomicBool::new(false),
-	});
-	let store = StandardOperatorStore::new(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(ResidentLimits {
-				budget: ByteSize::from_bytes(1),
-				..ResidentLimits::default()
-			}),
-			..ResidentConfig::default()
-		},
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook.clone()))),
-		spawner: ActorSystem::testing(Clock::testing()).spawner(),
-	});
+	let hook = FlushAfterFirstPage::new();
+	let (store, _guard) = hooked_store(hook.clone());
 	let stored: Vec<OperatorWrite> = (1..=8).map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 	let hidden: Vec<OperatorWrite> = [1, 2].into_iter().map(|suffix| remove(suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], &[], Some(next_lsn())).unwrap();
-	let _ = hook.resident.set(store.resident.clone());
+	hook.arm(&store);
 
 	let page = store.pages(all(), limit(2)).unwrap();
 
-	assert!(hook.fired.load(Ordering::SeqCst), "the flush must land inside the page, otherwise nothing is raced");
+	assert!(!hook.settled_inside_the_read(), "a flush settled while a page was mid-merge");
 	let got: Vec<EncodedKey> = page.items.into_iter().map(|(key, _)| key.into_encoded()).collect();
 	assert_eq!(got, keys(3..=4), "the page must hold the first two surviving rows");
 	assert!(page.has_more, "four more rows survive behind the page");
 }
 
-fn group_rows(store: &StandardOperatorStore, groups: &[GroupId], rows: u64) -> (Vec<EncodedKey>, bool) {
+fn group_rows(store: &BufferedDiskOperatorStore, groups: &[GroupId], rows: u64) -> (Vec<EncodedKey>, bool) {
 	let page = store.group_pages(OP, groups, limit(rows), KeyspaceMask::all()).unwrap();
 	(page.items.into_iter().map(|(key, _)| key.into_encoded()).collect(), page.has_more)
 }
 
-fn hide(store: &StandardOperatorStore, doomed: &[GroupStateKey]) {
+fn hide(store: &BufferedDiskOperatorStore, doomed: &[GroupStateKey]) {
 	let removes: Vec<OperatorWrite> = doomed
 		.iter()
 		.map(|key| OperatorWrite::Remove {
@@ -319,38 +282,16 @@ fn a_group_page_read_never_reads_a_stored_row_again_behind_a_dead_run() {
 	assert!(stored.since() <= 12, "twelve stored rows exist, so the read must not fetch {}", stored.since());
 }
 
-fn evicting_store(hooks: Arc<dyn PersistentHooks>) -> StandardOperatorStore {
-	StandardOperatorStore::new(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(ResidentLimits {
-				budget: ByteSize::from_bytes(1),
-				..ResidentLimits::default()
-			}),
-			..ResidentConfig::default()
-		},
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hooks))),
-		spawner: ActorSystem::testing(Clock::testing()).spawner(),
-	})
-}
-
-fn stored_only(store: &StandardOperatorStore, suffixes: impl IntoIterator<Item = u8>) {
+fn stored_only(store: &BufferedDiskOperatorStore, suffixes: impl IntoIterator<Item = u8>) {
 	let stored: Vec<OperatorWrite> = suffixes.into_iter().map(|suffix| insert(suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 }
 
-fn stored_groups_fixture() -> (StandardOperatorStore, reifydb_sqlite::SqliteTempPathGuard) {
-	let fixture = store_fixture_with(ResidentConfig {
-		storage: Resident::with_limits(ResidentLimits {
-			budget: ByteSize::from_bytes(1),
-			..ResidentLimits::default()
-		}),
-		..ResidentConfig::default()
-	});
+fn stored_groups_fixture() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+	let fixture = store_fixture();
 	seed_groups(&fixture.0, &[sweep_group(11), sweep_group(22), sweep_group(33)]);
 	flush(&fixture.0);
-	while fixture.0.resident.evict_to_capacity().0 > 0 {}
 	fixture
 }
 
@@ -375,7 +316,7 @@ fn a_walk_hands_out_a_stored_read_error_once_and_then_ends() {
 	let hook = Arc::new(FailAfterFirstPage {
 		pages: AtomicU64::new(0),
 	});
-	let store = evicting_store(hook.clone());
+	let (store, _guard) = hooked_store(hook.clone());
 	stored_only(&store, 1..=8);
 	hook.pages.store(0, Ordering::SeqCst);
 
@@ -415,7 +356,6 @@ fn a_walk_over_a_range_read_before_hides_a_row_deleted_and_flushed_since() {
 	let gone = remove(4);
 	store.apply_batch_with_checkpoints(&[gone, insert(10, "fresh")], &[], &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	while store.resident.evict_to_capacity().0 > 0 {}
 
 	for entries in [1, 2, 3, 1024] {
 		assert_eq!(

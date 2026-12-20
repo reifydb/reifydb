@@ -21,6 +21,7 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::actor::context::Context;
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_value::byte_size::ByteSize;
 use tracing::debug;
 

@@ -8,78 +8,15 @@ use std::collections::BTreeMap;
 #[cfg(reifydb_assertions)]
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-	},
-	key::operator::state::{KeyspaceId, group::GroupId},
-};
-use reifydb_value::reifydb_assertions;
-use reifydb_wal::lsn::Lsn;
-use tracing::{instrument, warn};
+use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
 
-use crate::{
-	error::StoreOperatorError,
-	store::{StandardOperatorStore, state::operator_queue_target},
-	types::{DropMarker, OperatorWrite},
-};
+use crate::{operator_queue::OperatorQueueStore, store::state::operator_queue_target, types::OperatorWrite};
 #[cfg(reifydb_assertions)]
-use crate::{store::state::verify_group_scope, types::BufferedState};
+use crate::{store::layers::StateLayers, types::BufferedState};
 
-impl StandardOperatorStore {
-	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes, forgets), fields(write_count = writes.len(), checkpoint_count = checkpoints.len(), forget_count = forgets.len()))]
-	pub fn apply_batch_with_checkpoints(
-		&self,
-		writes: &[OperatorWrite],
-		checkpoints: &[(FlowId, FlowCheckpoint)],
-		checkpoint_deletes: &[FlowId],
-		forgets: &[(OperatorId, GroupId)],
-		lsn: Option<Lsn>,
-	) -> Result<(), StoreOperatorError> {
-		reifydb_assertions! {
-			self.verify_classification(writes);
-			verify_group_scope(writes);
-		}
-		let (state, queued) = split_operator_queue_writes(writes);
-		{
-			let _applying = self.resident.apply_guard();
-			self.check_checkpoints(checkpoints)?;
-			self.resident.apply_batch_with_checkpoints(
-				&state,
-				checkpoints,
-				checkpoint_deletes,
-				forgets,
-				lsn,
-			);
-			self.apply_operator_queue_writes(&queued);
-			#[cfg(test)]
-			self.write_interlock();
-		}
-		Ok(())
-	}
-
-	fn apply_operator_queue_writes(&self, writes: &[OperatorQueueWrite<'_>]) {
-		let queues = self.resident.operator_queues();
-		for write in writes {
-			match write.post {
-				Some(post) => queues.push(write.operator, write.queue, write.key, post.clone()),
-				None => {
-					queues.remove(write.operator, write.queue, write.key);
-				}
-			}
-		}
-	}
-
-	#[instrument(name = "store::operator::drop_operator", level = "debug", skip(self), fields(operator = operator.0))]
-	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
-		self.resident.operator_queues().drop_operator(operator);
-		self.resident.record_drop(DropMarker::OperatorState(operator));
-		Ok(())
-	}
-
-	#[cfg(reifydb_assertions)]
-	fn verify_classification(&self, writes: &[OperatorWrite]) {
+#[cfg(reifydb_assertions)]
+impl StateLayers<'_> {
+	pub(crate) fn verify_classification(&self, writes: &[OperatorWrite]) {
 		let mut overlay: BTreeMap<(OperatorId, EncodedKey), bool> = BTreeMap::new();
 		for write in writes {
 			let (operator, key, claimed, exists) = match write {
@@ -103,10 +40,7 @@ impl StandardOperatorStore {
 				let observed = match overlay.get(&slot) {
 					Some(pending) => *pending,
 					None => match operator_queue_target(key) {
-						Some((queue, suffix)) => self
-							.resident
-							.operator_queues()
-							.contains(operator, queue, suffix),
+						Some((queue, suffix)) => self.queues.contains(operator, queue, suffix),
 						None => self.layered_pre_image(operator, key.as_encoded()).is_some(),
 					},
 				};
@@ -122,26 +56,38 @@ impl StandardOperatorStore {
 		}
 	}
 
-	#[cfg(reifydb_assertions)]
 	fn layered_pre_image(&self, operator: OperatorId, key: &EncodedKey) -> Option<EncodedPodRow> {
-		match self.resident.lookup_state(operator, key) {
-			BufferedState::Row(row) => Some(row),
-			BufferedState::Tombstone | BufferedState::Dropped => None,
-			BufferedState::Absent => self
+		match self.lookup(operator, &[key]).pop() {
+			Some(BufferedState::Row(row)) => Some(row),
+			Some(BufferedState::Tombstone | BufferedState::Dropped) => None,
+			Some(BufferedState::Absent) | None => self
 				.durable_get(operator, key)
 				.expect("operator durable read failed while verifying write classification"),
 		}
 	}
 }
 
-struct OperatorQueueWrite<'a> {
+pub(crate) struct OperatorQueueWrite<'a> {
 	operator: OperatorId,
 	queue: KeyspaceId,
 	key: &'a [u8],
 	post: Option<&'a EncodedPodRow>,
 }
 
-fn split_operator_queue_writes(writes: &[OperatorWrite]) -> (Cow<'_, [OperatorWrite]>, Vec<OperatorQueueWrite<'_>>) {
+pub(crate) fn apply_operator_queue_writes(queues: &OperatorQueueStore, writes: &[OperatorQueueWrite<'_>]) {
+	for write in writes {
+		match write.post {
+			Some(post) => queues.push(write.operator, write.queue, write.key, post.clone()),
+			None => {
+				queues.remove(write.operator, write.queue, write.key);
+			}
+		}
+	}
+}
+
+pub(crate) fn split_operator_queue_writes(
+	writes: &[OperatorWrite],
+) -> (Cow<'_, [OperatorWrite]>, Vec<OperatorQueueWrite<'_>>) {
 	let mut queued = Vec::new();
 	let mut state = Vec::new();
 	for write in writes {

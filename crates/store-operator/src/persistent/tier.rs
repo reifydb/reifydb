@@ -29,16 +29,13 @@ use crate::{
 impl Persistent for PersistentTier {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		match self {
-			PersistentTier::Absent => Vec::new(),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Persistent::metrics_collectors(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.metrics_collectors(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
-	}
-
-	fn is_absent(&self) -> bool {
-		matches!(self, Self::Absent)
 	}
 }
 
@@ -50,14 +47,15 @@ impl Fetch for PersistentTier {
 		keys: &[Q],
 	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(vec![None; keys.len()]),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Fetch::get(testing, operator, keys),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
 				let refs: Vec<&EncodedKey> = keys.iter().map(|key| key.borrow().as_encoded()).collect();
 				storage.get(operator, &refs)
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
@@ -73,11 +71,12 @@ impl Page for PersistentTier {
 		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(OperatorBatch::empty()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Page::ranges_batch(testing, operator, ranges, after, limit, scan),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.ranges_batch(operator, ranges, after, limit, scan),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
@@ -90,14 +89,15 @@ impl Measure for PersistentTier {
 		keys: &[Q],
 	) -> Result<Vec<bool>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(vec![false; keys.len()]),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Measure::state_exists(testing, operator, keys),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
 				let refs: Vec<&EncodedKey> = keys.iter().map(|key| key.borrow().as_encoded()).collect();
 				storage.state_exists(operator, &refs)
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
@@ -106,11 +106,12 @@ impl Measure for PersistentTier {
 impl Enumerate for PersistentTier {
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(Vec::new()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Enumerate::operators(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.occupied_operators(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
@@ -119,18 +120,18 @@ impl Enumerate for PersistentTier {
 impl Checkpoint for PersistentTier {
 	fn checkpoint_get(&self, flow: FlowId) -> Result<Option<FlowCheckpoint>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(None),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::checkpoint_get(testing, flow),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.checkpoint_get(flow),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::checkpoint_set(testing, flow, checkpoint),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
@@ -139,13 +140,14 @@ impl Checkpoint for PersistentTier {
 				storage.flush_batch(&batch);
 				Ok(())
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn checkpoint_remove(&self, flow: FlowId) -> Result<(), StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::checkpoint_remove(testing, flow),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
@@ -154,43 +156,48 @@ impl Checkpoint for PersistentTier {
 				storage.flush_batch(&batch);
 				Ok(())
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(None),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::lowest_checkpoint(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.lowest_checkpoint(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(None),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::lowest_checkpoint_lsn(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.lowest_checkpoint_lsn(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(Vec::new()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Checkpoint::checkpoint_list(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => storage.checkpoint_list(),
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }
 
 impl PersistentTier {
 	pub fn forgets_groups(&self) -> bool {
-		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+		#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 		if let PersistentTier::Testing(testing) = self {
 			return testing.durable().tier().forgets_groups();
 		}
@@ -206,21 +213,21 @@ impl PersistentTier {
 impl Apply for PersistentTier {
 	fn apply(&self, batch: &FlushBatch) -> Result<(), StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Apply::apply(testing, batch),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
 				storage.flush_batch(batch);
 				Ok(())
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 
 	fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
 		match self {
-			PersistentTier::Absent => Ok(()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+			#[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Testing(testing) => Apply::drop_operator(testing, operator),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			PersistentTier::Sqlite(storage) => {
@@ -229,6 +236,8 @@ impl Apply for PersistentTier {
 				storage.flush_batch(&batch);
 				Ok(())
 			}
+			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+			_ => match *self {},
 		}
 	}
 }

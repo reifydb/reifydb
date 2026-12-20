@@ -19,7 +19,10 @@ use reifydb_core::{
 		tag::KeyTag,
 	},
 };
-use reifydb_store_operator::store::{OperatorStore, walk::Walk};
+use reifydb_store_operator::{
+	api::StateRead,
+	store::{OperatorStore, walk::Walk},
+};
 use reifydb_value::error::ValueError;
 use vec::IntoIter;
 

@@ -55,6 +55,7 @@ pub mod source_watermark;
 pub mod state;
 pub mod substrate;
 
+use reifydb_store_operator::api::StateRead;
 use reifydb_value::error::ValueError;
 
 use crate::{

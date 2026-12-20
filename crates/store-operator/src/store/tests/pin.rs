@@ -5,18 +5,21 @@ use reifydb_core::common::CommitVersion;
 use reifydb_runtime::sync::mutex::Mutex;
 
 use super::{FLOW_A, FLOW_B, flush, store_fixture};
-use crate::store::{OperatorStore, StandardOperatorStore};
+use crate::{
+	api::Checkpoints,
+	store::{OperatorStore, buffered_disk::BufferedDiskOperatorStore},
+};
 
 fn lowest_checkpoint(store: &OperatorStore) -> Option<CommitVersion> {
 	store.lowest_checkpoint().unwrap()
 }
 
-fn durable_and_buffered(store: &StandardOperatorStore, durable: u64, buffered: u64) {
+fn durable_and_buffered(store: &BufferedDiskOperatorStore, durable: u64, buffered: u64) {
 	store.checkpoint_set(FLOW_A, checkpoint_at(durable)).unwrap();
 	flush(store);
 	store.checkpoint_set(FLOW_B, checkpoint_at(buffered)).unwrap();
 	assert_eq!(
-		store.resident.lowest_checkpoint(),
+		store.flush.lowest_checkpoint(),
 		Some(CommitVersion(buffered)),
 		"precondition: only flow B may still sit in the buffer, flow A must have been flushed"
 	);
@@ -28,7 +31,7 @@ fn the_lowest_checkpoint_is_the_lowest_of_the_pins_the_buffered_and_the_durable_
 	for (durable, buffered, pinned, want) in [(100, 80, 50, 50), (100, 50, 80, 50), (50, 100, 80, 50)] {
 		let (standard, _guard) = store_fixture();
 		durable_and_buffered(&standard, durable, buffered);
-		let store = OperatorStore::Standard(standard);
+		let store = OperatorStore::BufferedDisk(standard);
 		let pin = store.checkpoint_pin(CommitVersion(pinned));
 		assert_eq!(
 			lowest_checkpoint(&store),
@@ -49,7 +52,7 @@ fn a_pin_above_every_checkpoint_never_raises_the_lowest_checkpoint() {
 	// A pin that replaced the lowest checkpoint instead of joining it would let gc pass a lagging flow.
 	let (standard, _guard) = store_fixture();
 	durable_and_buffered(&standard, 100, 80);
-	let store = OperatorStore::Standard(standard);
+	let store = OperatorStore::BufferedDisk(standard);
 	let pin = store.checkpoint_pin(CommitVersion(200));
 	assert_eq!(
 		lowest_checkpoint(&store),
@@ -68,7 +71,7 @@ fn a_pin_above_every_checkpoint_never_raises_the_lowest_checkpoint() {
 fn a_pin_sets_the_lowest_checkpoint_when_no_flow_has_a_checkpoint_yet() {
 	// A new flow's first backfill has no checkpoint anywhere, so without its pin nothing holds the commit log at V.
 	let (standard, _guard) = store_fixture();
-	let store = OperatorStore::Standard(standard);
+	let store = OperatorStore::BufferedDisk(standard);
 	assert_eq!(
 		lowest_checkpoint(&store),
 		None,
@@ -85,7 +88,7 @@ fn dropping_the_lower_of_two_pins_hands_the_lowest_checkpoint_to_the_higher_one(
 	// A drop that cleared every pin, or kept the dropped one, frees or holds versions another backfill needs.
 	let (standard, _guard) = store_fixture();
 	durable_and_buffered(&standard, 100, 90);
-	let store = OperatorStore::Standard(standard);
+	let store = OperatorStore::BufferedDisk(standard);
 	let low = store.checkpoint_pin(CommitVersion(30));
 	let high = store.checkpoint_pin(CommitVersion(40));
 	assert_eq!(lowest_checkpoint(&store), Some(CommitVersion(30)), "the lower pin must set the lowest checkpoint");
@@ -107,7 +110,7 @@ fn dropping_the_lower_of_two_pins_hands_the_lowest_checkpoint_to_the_higher_one(
 fn dropping_the_higher_of_two_pins_keeps_the_lower_one() {
 	// A drop that removed the lowest pin instead of its own would release a backfill still in flight.
 	let (standard, _guard) = store_fixture();
-	let store = OperatorStore::Standard(standard);
+	let store = OperatorStore::BufferedDisk(standard);
 	let low = store.checkpoint_pin(CommitVersion(30));
 	let high = store.checkpoint_pin(CommitVersion(40));
 	drop(high);
@@ -124,7 +127,7 @@ fn dropping_the_higher_of_two_pins_keeps_the_lower_one() {
 fn two_pins_at_one_version_hold_the_lowest_checkpoint_until_both_are_dropped() {
 	// Pins keyed by version would let the first drop release a second backfill running at the same V.
 	let (standard, _guard) = store_fixture();
-	let store = OperatorStore::Standard(standard);
+	let store = OperatorStore::BufferedDisk(standard);
 	let first = store.checkpoint_pin(CommitVersion(30));
 	let second = store.checkpoint_pin(CommitVersion(30));
 	drop(first);
@@ -142,8 +145,8 @@ fn a_pin_taken_through_one_handle_holds_the_lowest_checkpoint_read_through_anoth
 	// The flow actor pins on its own clone of the store; a pin kept per clone never reaches the commit log floor
 	// reader.
 	let (standard, _guard) = store_fixture();
-	let reader = OperatorStore::Standard(standard.clone());
-	let actor = OperatorStore::Standard(standard.clone());
+	let reader = OperatorStore::BufferedDisk(standard.clone());
+	let actor = OperatorStore::BufferedDisk(standard.clone());
 	let through_enum = actor.checkpoint_pin(CommitVersion(20));
 	assert_eq!(
 		lowest_checkpoint(&reader),
@@ -171,7 +174,7 @@ fn a_pin_released_mid_merge_right_after_its_checkpoint_is_buffered_still_holds_t
 	let (standard, _guard) = store_fixture();
 	standard.checkpoint_set(FLOW_B, checkpoint_at(100)).unwrap();
 	flush(&standard);
-	let store = OperatorStore::Standard(standard.clone());
+	let store = OperatorStore::BufferedDisk(standard.clone());
 	let pin = Mutex::new(Some(store.checkpoint_pin(CommitVersion(50))));
 	standard.attach_checkpoint_interlock(Box::new(move |store| {
 		if let Some(pin) = pin.lock().take() {

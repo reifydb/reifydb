@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	key::operator::state::GroupStateKey,
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::error::ValueError;
 use tracing::instrument;

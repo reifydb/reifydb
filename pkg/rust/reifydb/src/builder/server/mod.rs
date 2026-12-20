@@ -22,7 +22,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::resident::ResidentLimits;
+use reifydb_store_operator::config::BufferLimits;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(all(feature = "sub_console", not(reifydb_single_threaded)))]
 use reifydb_sub_console::{config::ConsoleConfigurator, factory::ConsoleSubsystemFactory};
@@ -60,7 +60,7 @@ type PoolConfigSources = (
 	Option<MultiPointConfig>,
 	Option<MultiRangeConfig>,
 	u32,
-	ResidentLimits,
+	BufferLimits,
 	Duration,
 	Duration,
 	CommitWal,
@@ -93,7 +93,7 @@ fn pool_config_from_sources<E: Engine>(
 		resolved.multi_point,
 		resolved.multi_range,
 		resolved.operator_wal_autocheckpoint,
-		resolved.operator_resident,
+		resolved.operator_buffer,
 		resolved.operator_flush_interval,
 		resolved.single_flush_interval,
 		wal,

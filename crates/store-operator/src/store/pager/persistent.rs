@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::flow::OperatorId;
 
 use crate::{
 	error::StoreOperatorError,
-	persistent::{Page as PersistentPage, Persistent, PersistentTier},
+	persistent::{Page as PersistentPage, PersistentTier},
 	store::pager::{Page, PageSource, decoded},
 	types::Scan,
 };
@@ -28,17 +28,13 @@ impl<'a> PersistentPager<'a> {
 			persistent,
 			lower: range.start.clone(),
 			end: range.end.clone(),
-			exhausted: persistent.is_absent(),
+			exhausted: false,
 		}
 	}
 }
 
 impl PageSource for PersistentPager<'_> {
 	fn next_page(&mut self, limit: u64) -> Result<Page, StoreOperatorError> {
-		if self.persistent.is_absent() {
-			self.exhausted = true;
-			return Ok(Vec::new());
-		}
 		let batch = self.persistent.ranges_batch(
 			self.operator,
 			slice::from_ref(&EncodedKeyRange::new(self.lower.clone(), self.end.clone())),

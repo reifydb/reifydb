@@ -86,26 +86,18 @@ impl ConfigKey {
 				 I/O; lower values keep the WAL small at the cost of more frequent checkpoints. Read once \
 				 at boot; changing it requires a restart."
 			}
-			ConfigKey::OperatorResidentBytes => {
-				"Byte ceiling on resident operator state. Eviction returns clean state to this limit \
-				 once it is exceeded. Dirty state is never evicted, so a tier holding mostly unwritten \
-				 state stays above the limit until a flush turns it clean; OPERATOR_DIRTY_BYTES bounds \
-				 that. No single operator may hold more than this divided by min(live operators, 16). Read once at boot; \
-				 changing it requires a restart."
-			}
-			ConfigKey::OperatorDirtyBytes => {
-				"Byte ceiling on unwritten operator state. A flush is triggered once dirty resident state \
-				 exceeds this, which bounds both how much memory dirty state may hold and how much one \
-				 drain has to write. It defaults to the resident budget, so the flush interval is the \
-				 normal trigger and this stays a backstop for a workload that dirties state faster than \
-				 the interval anticipates. Read once at boot; changing it requires a restart."
-			}
-			ConfigKey::OperatorResidentFlushEvery => {
-				"How often the operator-state flush actor drains dirty resident state into the operator \
-				 store's SQLite tier. Operator state stays resident after a flush and is freed \
-				 separately by eviction, so memory pressure alone can leave state unflushed \
-				 indefinitely, which holds the durable checkpoint back and with it the commit log floor. \
+			ConfigKey::OperatorBufferBytes => {
+				"Byte ceiling on unwritten operator state. A flush is triggered once the operator write \
+				 buffer holds more than this, which bounds both how much memory buffered state may hold \
+				 and how much one drain has to write. The flush interval is the normal trigger and this \
+				 stays a backstop for a workload that writes state faster than the interval anticipates. \
 				 Read once at boot; changing it requires a restart."
+			}
+			ConfigKey::OperatorBufferFlushEvery => {
+				"How often the operator-state flush actor drains the operator write buffer into the \
+				 operator store's SQLite tier. Buffered state is freed once its flush settles, and until \
+				 then it holds the durable checkpoint back and with it the commit log floor. Read once at \
+				 boot; changing it requires a restart."
 			}
 			ConfigKey::OperatorWalAutocheckpoint => {
 				"WAL frame threshold for the operator store's SQLite tier: sets the SQLite \

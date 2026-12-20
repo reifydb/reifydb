@@ -13,7 +13,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorSpawner};
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	error::TransactionError,

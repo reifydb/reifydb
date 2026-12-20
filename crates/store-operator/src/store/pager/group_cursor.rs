@@ -9,14 +9,14 @@ use reifydb_core::{
 
 use crate::{
 	error::StoreOperatorError,
-	persistent::{Page as PersistentPage, Persistent, PersistentTier},
+	persistent::{Page as PersistentPage, PersistentTier},
 	store::pager::{Page, PageSource, decoded},
 	types::Scan,
 };
 
 pub(crate) struct GroupCursorPager<'a> {
 	operator: OperatorId,
-	persistent: &'a PersistentTier,
+	persistent: Option<&'a PersistentTier>,
 	ranges: Vec<EncodedKeyRange>,
 	exhausted: bool,
 	cursor: Option<EncodedKey>,
@@ -25,7 +25,7 @@ pub(crate) struct GroupCursorPager<'a> {
 impl<'a> GroupCursorPager<'a> {
 	pub(crate) fn new(
 		operator: OperatorId,
-		persistent: &'a PersistentTier,
+		persistent: Option<&'a PersistentTier>,
 		groups: &[GroupId],
 		mask: KeyspaceMask,
 		dropped: bool,
@@ -34,7 +34,7 @@ impl<'a> GroupCursorPager<'a> {
 		Self {
 			operator,
 			persistent,
-			exhausted: dropped || persistent.is_absent() || ranges.is_empty(),
+			exhausted: dropped || persistent.is_none() || ranges.is_empty(),
 			ranges,
 			cursor: None,
 		}
@@ -43,10 +43,10 @@ impl<'a> GroupCursorPager<'a> {
 
 impl PageSource for GroupCursorPager<'_> {
 	fn next_page(&mut self, limit: u64) -> Result<Page, StoreOperatorError> {
-		if self.exhausted {
+		let Some(persistent) = self.persistent.filter(|_| !self.exhausted) else {
 			return Ok(Vec::new());
-		}
-		let batch = self.persistent.ranges_batch(
+		};
+		let batch = persistent.ranges_batch(
 			self.operator,
 			&self.ranges,
 			self.cursor.as_ref(),

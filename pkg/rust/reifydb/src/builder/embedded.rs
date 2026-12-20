@@ -23,7 +23,7 @@ use reifydb_runtime::{
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
-use reifydb_store_operator::{persistent::PersistentTier, resident::ResidentLimits};
+use reifydb_store_operator::config::BufferLimits;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_flow::builder::FlowConfigurator;
@@ -45,7 +45,7 @@ type PoolConfigSources = (
 	Option<MultiPointConfig>,
 	Option<MultiRangeConfig>,
 	u32,
-	ResidentLimits,
+	BufferLimits,
 	Duration,
 	Duration,
 	CommitWal,
@@ -79,7 +79,7 @@ fn pool_config_from_sources<E: Engine>(
 		resolved.multi_point,
 		resolved.multi_range,
 		resolved.operator_wal_autocheckpoint,
-		resolved.operator_resident,
+		resolved.operator_buffer,
 		resolved.operator_flush_interval,
 		resolved.single_flush_interval,
 		wal,
@@ -124,7 +124,6 @@ pub struct EmbeddedBuilder<E: Engine> {
 	bootstrap_configs: Vec<(ConfigKey, Value)>,
 	fast_shutdown: bool,
 	lifecycle: bool,
-	operator_persistent: Option<PersistentTier>,
 	wal_fs: Option<(Fs, PathBuf)>,
 }
 
@@ -153,7 +152,6 @@ impl<E: Engine> EmbeddedBuilder<E> {
 			bootstrap_configs: Vec::new(),
 			fast_shutdown: false,
 			lifecycle: true,
-			operator_persistent: None,
 			wal_fs: None,
 		}
 	}
@@ -171,11 +169,6 @@ impl<E: Engine> EmbeddedBuilder<E> {
 	#[cfg(feature = "testing")]
 	pub fn with_wal_fs(mut self, fs: Fs, dir: impl Into<PathBuf>) -> Self {
 		self.wal_fs = Some((fs, dir.into()));
-		self
-	}
-
-	pub fn with_operator_persistent(mut self, persistent: PersistentTier) -> Self {
-		self.operator_persistent = Some(persistent);
 		self
 	}
 
@@ -306,7 +299,7 @@ impl<E: Engine> EmbeddedBuilder<E> {
 			multi_point_buffer,
 			multi_range_buffer,
 			operator_wal_autocheckpoint,
-			operator_resident,
+			operator_buffer,
 			operator_flush_interval,
 			single_flush_interval,
 			wal,
@@ -338,10 +331,9 @@ impl<E: Engine> EmbeddedBuilder<E> {
 				multi_point_buffer,
 				multi_range_buffer,
 				operator_wal_autocheckpoint,
-				operator_resident,
+				operator_buffer,
 				operator_flush_interval,
 				single_flush_interval,
-				self.operator_persistent,
 				&wal,
 				wal_config.mode != WalMode::Off,
 				&clock,

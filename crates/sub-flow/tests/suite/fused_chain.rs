@@ -30,6 +30,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_value::{
 	config::ExtensionParams,
 	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},

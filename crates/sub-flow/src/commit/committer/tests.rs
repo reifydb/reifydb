@@ -43,11 +43,10 @@ use reifydb_runtime::{
 };
 use reifydb_store_multi::testing::MultiStoreHooks;
 use reifydb_store_operator::{
-	actor::resident_flush::flush_now,
-	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
+	api::{Flush, Metrics, StateRead},
+	config::OperatorPersistentConfig,
 	error::StoreOperatorError,
 	persistent::{PersistentTier, testing::PersistentHooks},
-	resident::{Resident, ResidentLimits},
 	types::OperatorWrite,
 };
 use reifydb_test_harness::engine::TestEngine;
@@ -62,7 +61,10 @@ use reifydb_value::{
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
-use crate::commit::{committer::pending::apply_pending_writes, tests::next_lsn};
+use crate::commit::{
+	committer::pending::apply_pending_writes,
+	tests::{buffered_store, next_lsn},
+};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -1051,19 +1053,10 @@ fn a_slice_whose_state_sizing_fails_fails_alone_and_the_rest_of_its_group_commit
 	let engine = te.inner().clone();
 	let failing = OperatorId(9);
 	let healthy = OperatorId(10);
-	let store = OperatorStore::standard(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(ResidentLimits {
-				budget: ByteSize::from_bytes(1),
-				..ResidentLimits::default()
-			}),
-			..ResidentConfig::default()
-		},
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(Arc::new(FailingSizing(
-			failing,
-		))))),
-		..OperatorStoreConfig::memory(engine.spawner())
-	});
+	let store = buffered_store(
+		&engine.spawner(),
+		OperatorPersistentConfig::opened(PersistentTier::testing(Arc::new(FailingSizing(failing)))),
+	);
 	let inner = state_inner(b"k");
 	let before = EncodedPodRow::new(&[0; 4]);
 	store.apply_batch_with_checkpoints(
@@ -1085,11 +1078,10 @@ fn a_slice_whose_state_sizing_fails_fails_alone_and_the_rest_of_its_group_commit
 		Some(next_lsn()),
 	)
 	.unwrap();
-	flush_now(store.resident());
-	store.resident().evict_to_capacity();
+	store.flush_all();
 	assert_eq!(
-		store.resident().resident_entries(),
-		0,
+		store.buffer_metrics().backlog,
+		ByteSize::ZERO,
 		"precondition: a buffered row is sized from the buffer and never reaches the faulting tier"
 	);
 
@@ -1327,14 +1319,14 @@ fn the_operator_store_is_applied_with_the_lsn_of_the_record() {
 	let engine = te.inner().clone();
 	let wal_floor = Arc::new(RecordingWalFloor::default());
 	let (storage, _guard) = PersistentTier::sqlite_in_memory();
-	let store = OperatorStore::standard(OperatorStoreConfig::sqlite(
+	let store = buffered_store(
+		&engine.spawner(),
 		OperatorPersistentConfig::opened_with_checkpoint(storage, wal_floor.clone()),
-		engine.spawner(),
-	));
+	);
 	let committer = plain_committer(&engine, store.clone());
 
 	commit_direct(&committer, state_slice(&[(OperatorId(5), &state_inner(b"m"), 3)])).expect("the slice commits");
-	flush_now(store.resident());
+	store.flush_all();
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "one record carries the slice: {records:?}");
@@ -1375,10 +1367,10 @@ fn the_operator_guard_is_taken_before_the_section_reaches_the_log() {
 		heads: Mutex::new(Vec::new()),
 	});
 	let (storage, _guard) = PersistentTier::sqlite_in_memory();
-	let store = OperatorStore::standard(OperatorStoreConfig::sqlite(
+	let store = buffered_store(
+		&engine.spawner(),
 		OperatorPersistentConfig::opened_with_checkpoint(storage, wal_floor.clone()),
-		engine.spawner(),
-	));
+	);
 	let committer = plain_committer(&engine, store);
 
 	commit_direct(&committer, state_slice(&[(OperatorId(5), &state_inner(b"g"), 3)])).expect("the slice commits");

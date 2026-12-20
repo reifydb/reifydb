@@ -82,20 +82,14 @@ pub mod store {
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES: u64 = 50_000;
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING: u64 = 64;
 
-	pub const OPERATOR_RESIDENT_BUDGET: ByteSize = ByteSize::from_mib(128);
-	pub const OPERATOR_RESIDENT_BUDGET_TESTING: ByteSize = ByteSize::from_kib(64);
+	pub const OPERATOR_BUFFER_ENTRIES: u64 = 1_000_000;
+	pub const OPERATOR_BUFFER_ENTRIES_TESTING: u64 = 640;
 
-	pub const OPERATOR_RESIDENT_ENTRIES: u64 = 1_000_000;
-	pub const OPERATOR_RESIDENT_ENTRIES_TESTING: u64 = 640;
+	pub const OPERATOR_BUFFER_BYTES: ByteSize = ByteSize::from_mib(128);
+	pub const OPERATOR_BUFFER_BYTES_TESTING: ByteSize = ByteSize::from_kib(64);
 
-	pub const OPERATOR_RESIDENT_TOMBSTONES: u64 = 128_000;
-	pub const OPERATOR_RESIDENT_TOMBSTONES_TESTING: u64 = 640;
-
-	pub const OPERATOR_DIRTY_BUDGET: ByteSize = ByteSize::from_mib(128);
-	pub const OPERATOR_DIRTY_BUDGET_TESTING: ByteSize = ByteSize::from_kib(64);
-
-	pub const OPERATOR_RESIDENT_FLUSH_EVERY: Duration = Duration::from_seconds_const(300);
-	pub const OPERATOR_RESIDENT_FLUSH_EVERY_TESTING: Duration = Duration::from_seconds_const(60);
+	pub const OPERATOR_BUFFER_FLUSH_EVERY: Duration = Duration::from_seconds_const(300);
+	pub const OPERATOR_BUFFER_FLUSH_EVERY_TESTING: Duration = Duration::from_seconds_const(60);
 	pub const SINGLE_FLUSH_EVERY: Duration = Duration::from_seconds_const(5);
 	pub const SINGLE_FLUSH_EVERY_TESTING: Duration = Duration::from_seconds_const(5);
 	pub const COMMIT_LOG_CHECKPOINT_INTERVAL: Duration = Duration::from_seconds_const(1);

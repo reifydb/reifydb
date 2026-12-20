@@ -12,6 +12,7 @@ use reifydb::{
 	testing::db::{TestDb, await_value},
 	value::value::duration::Duration,
 };
+use reifydb_store_operator::api::StateRead;
 
 mod append;
 mod join_inner;

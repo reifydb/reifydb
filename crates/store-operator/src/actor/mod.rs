@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod resident_evict;
-pub mod resident_flush;
+pub mod flush;
 
 use std::sync::Arc;
 

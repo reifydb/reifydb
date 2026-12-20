@@ -3,6 +3,7 @@
 
 use reifydb::{Database, EmbeddedBuilder, Engine, Params, SqliteConfig, WalMode, embedded};
 use reifydb_codec::frame::Frame;
+use reifydb_store_operator::store::OperatorStore;
 use reifydb_testing::tempdir::temp_dir;
 
 fn shared<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
@@ -27,6 +28,28 @@ fn the_memory_chain_opens_and_round_trips_a_write() {
 	let db = shared(embedded::memory()).build().expect("memory database must build");
 	seed(&db);
 	assert_eq!(rows(&db), 2, "the memory database must return both inserted rows");
+}
+
+#[test]
+fn the_memory_chain_keeps_operator_state_memory_only_and_the_sqlite_chain_buffers_to_disk() {
+	// The engine alone must pick the variant, otherwise a memory database could open an operator tier it never
+	// cleans up.
+	let memory = shared(embedded::memory()).build().expect("memory database must build");
+	assert!(
+		matches!(memory.engine().operator_state(), OperatorStore::MemoryOnly(_)),
+		"the memory chain must build a memory only operator store"
+	);
+	temp_dir(|path| {
+		let db = shared(embedded::sqlite(SqliteConfig::new(path.join("db"))))
+			.build()
+			.expect("sqlite database must build");
+		assert!(
+			matches!(db.engine().operator_state(), OperatorStore::BufferedDisk(_)),
+			"the sqlite chain must build a buffered disk operator store"
+		);
+		Ok(())
+	})
+	.expect("temp dir must succeed");
 }
 
 #[test]

@@ -9,12 +9,15 @@
 use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod actor;
-pub mod bound;
+pub mod api;
+mod buffer;
 pub mod config;
 pub mod error;
+pub mod flush;
+#[cfg(any(test, feature = "testing"))]
+pub mod hooks;
 pub mod operator_queue;
 pub mod persistent;
-pub mod resident;
 pub mod store;
 pub mod types;
 

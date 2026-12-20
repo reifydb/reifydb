@@ -3,13 +3,11 @@
 
 use std::sync::Arc;
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_runtime::{
 	actor::{
 		context::Context,
 		mailbox::ActorRef,
-		system::ActorConfig,
+		system::{ActorConfig, ActorSpawner},
 		timers::TimerHandle,
 		traits::{Actor, Directive},
 	},
@@ -18,7 +16,7 @@ use reifydb_runtime::{
 use reifydb_value::value::duration::Duration;
 use tracing::debug;
 
-use crate::resident::Resident;
+use crate::{api::Flush, store::buffered_disk::BufferedDiskOperatorStore};
 
 const FLUSH_PENDING_TIMEOUT: Duration = Duration::from_seconds_const(5);
 
@@ -32,27 +30,30 @@ pub enum FlushMessage {
 	},
 }
 
-pub struct ResidentFlushActor {
-	buffer: Resident,
+pub struct FlushActor {
+	store: BufferedDiskOperatorStore,
 	interval: Duration,
 }
 
-impl ResidentFlushActor {
-	pub fn new(buffer: Resident, interval: Duration) -> Self {
+impl FlushActor {
+	pub fn new(store: BufferedDiskOperatorStore, interval: Duration) -> Self {
 		Self {
-			buffer,
+			store,
 			interval,
 		}
 	}
 
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn spawn(spawner: &ActorSpawner, buffer: Resident, interval: Duration) -> ActorRef<FlushMessage> {
-		let actor = Self::new(buffer, interval);
+	pub fn spawn(
+		spawner: &ActorSpawner,
+		store: BufferedDiskOperatorStore,
+		interval: Duration,
+	) -> ActorRef<FlushMessage> {
+		let actor = Self::new(store, interval);
 		spawner.spawn_storage("operator-persistent-flush", actor).actor_ref().clone()
 	}
 
 	fn drain(&self) {
-		flush_now(&self.buffer);
+		self.store.flush_all();
 	}
 
 	fn arm(&self, ctx: &Context<FlushMessage>) -> TimerHandle {
@@ -65,10 +66,6 @@ impl ResidentFlushActor {
 		}
 		*state = Some(self.arm(ctx));
 	}
-}
-
-pub fn flush_now(buffer: &Resident) {
-	buffer.flush_all();
 }
 
 pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
@@ -98,7 +95,7 @@ impl PendingFlush {
 	}
 }
 
-impl Actor for ResidentFlushActor {
+impl Actor for FlushActor {
 	type State = Option<TimerHandle>;
 	type Message = FlushMessage;
 
@@ -120,12 +117,12 @@ impl Actor for ResidentFlushActor {
 		}
 		match msg {
 			FlushMessage::Pressure => {
-				self.buffer.flush_once();
+				self.store.flush_once();
 				self.rearm(state, ctx);
 			}
 			FlushMessage::Tick => {
-				self.buffer.note_tick();
-				self.buffer.flush_once();
+				self.store.flush.note_tick();
+				self.store.flush_once();
 				self.rearm(state, ctx);
 			}
 			FlushMessage::Shutdown => {

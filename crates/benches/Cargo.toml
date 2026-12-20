@@ -68,10 +68,6 @@ name = "columns"
 harness = false
 
 [[bench]]
-name = "keyspace_bucket"
-harness = false
-
-[[bench]]
 name = "wal"
 harness = false
 

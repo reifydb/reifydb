@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{suffix_fits, suffix_width_of},
-		state::GroupStateKey,
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 	metrics::scan::record_stored_rows_read,
 };
@@ -20,7 +20,6 @@ use rusqlite::{Connection, params_from_iter, types::Value};
 use tracing::instrument;
 
 use crate::{
-	bound::parts,
 	error::StoreOperatorError,
 	persistent::sqlite::{SqlitePersistent, sql::key_bound},
 	types::{OperatorBatch, Scan},
@@ -31,6 +30,10 @@ const READ_CHUNK: usize = 100;
 const GET_COLUMNS: &str = r#""key", "row""#;
 
 const EXISTS_COLUMNS: &str = r#""key", x''"#;
+
+fn parts(key: &EncodedKey) -> (GroupId, KeyspaceId, &[u8]) {
+	OperatorStateKey::decode_inner(key.as_slice()).expect("an operator state key must name a group and a keyspace")
+}
 
 impl SqlitePersistent {
 	#[instrument(name = "store::operator::persistent::sqlite::state_exists", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]

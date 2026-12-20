@@ -8,7 +8,7 @@ use reifydb_catalog::{bootstrap::bootstrap_root_namespaces, cache::CatalogCache,
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	common::CommitVersion,
-	default::wal::SEGMENT_BYTES,
+	default::{self, wal::SEGMENT_BYTES},
 	event::{EventBus, transaction::PostCommitEvent},
 	interface::catalog::config::ConfigKey,
 	util::ioc::IocContainer,
@@ -29,7 +29,12 @@ use reifydb_runtime::{
 	version_epoch::VersionEpoch,
 };
 use reifydb_store_multi::MultiStore;
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{
+	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	flush::FlushProbe,
+	persistent::PersistentTier,
+	store::OperatorStore,
+};
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::{
 	interceptor::factory::InterceptorFactory,
@@ -79,7 +84,14 @@ impl TestEngineBuilder {
 		let eventbus = EventBus::new(&spawner);
 		let multi_store = MultiStore::testing_memory();
 		let single_store = SingleStore::testing_memory();
-		let (operator_store, operator_guard) = OperatorStore::testing_memory_with_persistent_sqlite();
+		let (operator_tier, operator_guard) = PersistentTier::sqlite_in_memory();
+		let operator_store = OperatorStore::buffered_disk(BufferedDiskConfig {
+			buffer: BufferLimits::default(),
+			flush_interval: default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING,
+			persistent: OperatorPersistentConfig::opened(operator_tier),
+			spawner: spawner.clone(),
+			hooks: FlushProbe::Off,
+		});
 		let wal_config =
 			self.wal.map_or_else(WalConfigurator::new, |configurator| configurator(WalConfigurator::new()))
 				.configure();

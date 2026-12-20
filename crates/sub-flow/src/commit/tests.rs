@@ -5,13 +5,37 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use reifydb_core::actors::pending::Pending;
 use reifydb_flow_async::transaction::substrate::operator_section;
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_runtime::actor::system::ActorSpawner;
+use reifydb_store_operator::{
+	api::StateWrite,
+	config::{BufferLimits, BufferedDiskConfig, OperatorPersistentConfig},
+	flush::FlushProbe,
+	persistent::PersistentTier,
+	store::OperatorStore,
+	types::classify_slice,
+};
+use reifydb_value::value::duration::Duration;
 use reifydb_wal::lsn::Lsn;
 
 static LSN: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn next_lsn() -> Lsn {
 	Lsn::new(LSN.fetch_add(1, Ordering::Relaxed) + 1)
+}
+
+pub(crate) fn buffered_store(spawner: &ActorSpawner, persistent: OperatorPersistentConfig) -> OperatorStore {
+	OperatorStore::buffered_disk(BufferedDiskConfig {
+		buffer: BufferLimits::default(),
+		flush_interval: Duration::from_seconds_const(300),
+		persistent,
+		spawner: spawner.clone(),
+		hooks: FlushProbe::Off,
+	})
+}
+
+pub(crate) fn sqlite_store(spawner: &ActorSpawner) -> (OperatorStore, impl Sized + use<>) {
+	let (tier, guard) = PersistentTier::sqlite_in_memory();
+	(buffered_store(spawner, OperatorPersistentConfig::opened(tier)), guard)
 }
 
 pub(crate) fn persist(store: &OperatorStore, pending: &Pending) {

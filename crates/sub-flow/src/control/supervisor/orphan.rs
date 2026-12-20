@@ -17,7 +17,11 @@ use reifydb_core::{
 	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
-use reifydb_store_operator::{error::StoreOperatorError, store::OperatorStore};
+use reifydb_store_operator::{
+	api::{Checkpoints, StateRead, StateWrite},
+	error::StoreOperatorError,
+	store::OperatorStore,
+};
 use reifydb_transaction::{multi::RangeScope, transaction::command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 

@@ -6,8 +6,6 @@ use std::{collections::BTreeMap, sync::Arc};
 use reifydb_core::common::CommitVersion;
 use reifydb_runtime::sync::mutex::Mutex;
 
-use crate::store::{OperatorStore, StandardOperatorStore};
-
 #[derive(Default)]
 struct Pins {
 	next: u64,
@@ -26,7 +24,7 @@ impl CheckpointPins {
 		self.0.lock().versions.values().min().copied()
 	}
 
-	fn pin(&self, version: CommitVersion) -> CheckpointPin {
+	pub(crate) fn pin(&self, version: CommitVersion) -> CheckpointPin {
 		let mut pins = self.0.lock();
 		let id = pins.next;
 		pins.next += 1;
@@ -46,19 +44,5 @@ pub struct CheckpointPin {
 impl Drop for CheckpointPin {
 	fn drop(&mut self) {
 		self.pins.0.lock().versions.remove(&self.id);
-	}
-}
-
-impl StandardOperatorStore {
-	pub fn checkpoint_pin(&self, version: CommitVersion) -> CheckpointPin {
-		self.pins.pin(version)
-	}
-}
-
-impl OperatorStore {
-	pub fn checkpoint_pin(&self, version: CommitVersion) -> CheckpointPin {
-		match self {
-			OperatorStore::Standard(store) => store.checkpoint_pin(version),
-		}
 	}
 }

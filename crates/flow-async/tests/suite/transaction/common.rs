@@ -13,7 +13,7 @@ use reifydb_flow_async::transaction::{
 	substrate::{FlowSubstrate, operator_section},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
 use reifydb_value::value::identity::IdentityId;

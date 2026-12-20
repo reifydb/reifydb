@@ -12,6 +12,7 @@ use reifydb_core::{
 	interface::commit::{CommitEntry, Loaded},
 };
 use reifydb_runtime::actor::context::Context;
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::lsn::Lsn;
 

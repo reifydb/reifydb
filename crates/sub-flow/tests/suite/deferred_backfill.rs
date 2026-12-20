@@ -47,6 +47,7 @@ use reifydb_sdk::{
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
+use reifydb_store_operator::api::{Checkpoints, StateWrite};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::{Diagnostic, ValueError},

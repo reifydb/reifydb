@@ -47,7 +47,7 @@ use reifydb_sdk::flow::operator::MountedOperator;
 use reifydb_sdk::flow::operator::OperatorMetadata;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_sdk::flow::operator::mount::mount;
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::{forget_pass::StateFootprint, subject::Subject};
 use reifydb_testing_sdk::{laid::assert_change_declared_optional, output::single_change};

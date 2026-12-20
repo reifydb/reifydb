@@ -22,8 +22,8 @@ use tracing::instrument;
 
 use crate::{
 	error::StoreOperatorError,
-	store::{OperatorStore, StandardOperatorStore, state::buffered_rows},
-	types::OperatorBatch,
+	store::{OperatorStore, layers::StateLayers, state::buffered_rows},
+	types::{OperatorBatch, Scan},
 };
 
 const WALK_START: usize = 2;
@@ -64,7 +64,7 @@ struct Merged {
 }
 
 pub struct Walk {
-	store: StandardOperatorStore,
+	store: OperatorStore,
 	operator: OperatorId,
 	range: EncodedKeyRange,
 	fetch: Fetch,
@@ -84,7 +84,8 @@ impl Iterator for Walk {
 				return None;
 			}
 			let rows = self.fetch.size;
-			let merged = match self.store.merge(self.operator, &self.range, rows, &mut self.fetch) {
+			let merged = match self.store.layers().merge(self.operator, &self.range, rows, &mut self.fetch)
+			{
 				Ok(merged) => merged,
 				Err(error) => {
 					self.exhausted = true;
@@ -101,11 +102,11 @@ impl Iterator for Walk {
 	}
 }
 
-impl StandardOperatorStore {
-	pub fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
+impl Walk {
+	pub(crate) fn new(store: OperatorStore, range: TaggedKeyBoundRange, step: WalkStep) -> Self {
 		let (operator, range) = inner_range(&range).expect(NOT_OPERATOR_STATE);
 		Walk {
-			store: self.clone(),
+			store,
 			operator,
 			range,
 			fetch: Fetch::growing(usize::try_from(step.entries()).unwrap_or(usize::MAX)),
@@ -113,9 +114,15 @@ impl StandardOperatorStore {
 			exhausted: false,
 		}
 	}
+}
 
+impl StateLayers<'_> {
 	#[instrument(name = "store::operator::pages", level = "trace", skip(self, range), fields(rows = rows.rows()))]
-	pub fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
+	pub(crate) fn pages(
+		&self,
+		range: TaggedKeyBoundRange,
+		rows: RowLimit,
+	) -> Result<OperatorBatch, StoreOperatorError> {
 		let (operator, range) = inner_range(&range).expect(NOT_OPERATOR_STATE);
 		let limit = usize::try_from(rows.rows()).unwrap_or(usize::MAX);
 		let wanted = limit.saturating_add(1);
@@ -137,14 +144,11 @@ impl StandardOperatorStore {
 		rows: usize,
 		fetch: &mut Fetch,
 	) -> Result<Merged, StoreOperatorError> {
+		let _settle = self.read_guard();
 		let mut buffer_lower = range.start.clone();
 		record_page_request();
-		let snapshot = self.resident.state_page_shadowed(
-			operator,
-			buffer_lower.as_ref(),
-			range.end.as_ref(),
-			fetch.size,
-		);
+		let snapshot =
+			self.page(operator, buffer_lower.as_ref(), range.end.as_ref(), fetch.size, Scan::Forward);
 		let mut buffered = snapshot.items;
 		record_memory_rows_read(buffered_rows(&buffered) as u64);
 		let mut buffer_exhausted = buffered_rows(&buffered) < fetch.size;
@@ -162,11 +166,12 @@ impl StandardOperatorStore {
 		while items.len() < rows {
 			if buffer_index == buffered.len() && !buffer_exhausted {
 				record_page_request();
-				let next = self.resident.state_page_shadowed(
+				let next = self.page(
 					operator,
 					buffer_lower.as_ref(),
 					range.end.as_ref(),
 					fetch.size,
+					Scan::Forward,
 				);
 				record_memory_rows_read(buffered_rows(&next.items) as u64);
 				buffer_exhausted = buffered_rows(&next.items) < fetch.size;
@@ -223,19 +228,5 @@ impl StandardOperatorStore {
 			last,
 			drained,
 		})
-	}
-}
-
-impl OperatorStore {
-	pub fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
-		match self {
-			OperatorStore::Standard(store) => store.walk(range, step),
-		}
-	}
-
-	pub fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
-		match self {
-			OperatorStore::Standard(store) => store.pages(range, rows),
-		}
 	}
 }

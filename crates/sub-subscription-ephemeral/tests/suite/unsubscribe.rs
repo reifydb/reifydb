@@ -14,6 +14,7 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, OperatorStateKey},
 };
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_store_operator::api::StateRead;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
 fn ephemeral_subscription_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscriptionId {

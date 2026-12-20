@@ -16,7 +16,7 @@ use reifydb_store_multi::{
 	MultiStore,
 	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
 };
-use reifydb_store_operator::{persistent::PersistentTier, resident::ResidentLimits, store::OperatorStore};
+use reifydb_store_operator::{config::BufferLimits, store::OperatorStore};
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::{
 	single::SingleTransaction,
@@ -32,9 +32,9 @@ mod sealed {
 	#[cfg(all(feature = "column", reifydb_target = "host"))]
 	use super::PathBuf;
 	use super::{
-		ActorSpawner, Clock, CommitStore, CommitWal, Duration, EventBus, MultiPersistentTier, MultiPointConfig,
-		MultiRangeConfig, MultiStore, OperatorStore, PersistentTier, ResidentLimits, SingleStore,
-		SingleTransaction, WalConfig,
+		ActorSpawner, BufferLimits, Clock, CommitStore, CommitWal, Duration, EventBus, MultiPersistentTier,
+		MultiPointConfig, MultiRangeConfig, MultiStore, OperatorStore, SingleStore, SingleTransaction,
+		WalConfig,
 	};
 
 	pub trait Sealed {
@@ -48,10 +48,9 @@ mod sealed {
 			multi_point: Option<MultiPointConfig>,
 			multi_range: Option<MultiRangeConfig>,
 			operator_wal_autocheckpoint: u32,
-			operator_resident: ResidentLimits,
+			operator_buffer: BufferLimits,
 			operator_flush_interval: Duration,
 			single_flush_interval: Duration,
-			operator_persistent: Option<PersistentTier>,
 			wal: &CommitWal,
 			wal_enabled: bool,
 			clock: &Clock,
@@ -89,10 +88,9 @@ impl sealed::Sealed for Sqlite {
 		multi_point: Option<MultiPointConfig>,
 		multi_range: Option<MultiRangeConfig>,
 		operator_wal_autocheckpoint: u32,
-		operator_resident: ResidentLimits,
+		operator_buffer: BufferLimits,
 		operator_flush_interval: Duration,
 		single_flush_interval: Duration,
-		operator_persistent: Option<PersistentTier>,
 		wal: &CommitWal,
 		wal_enabled: bool,
 		clock: &Clock,
@@ -104,10 +102,9 @@ impl sealed::Sealed for Sqlite {
 			multi_point,
 			multi_range,
 			operator_wal_autocheckpoint,
-			operator_resident,
+			operator_buffer,
 			operator_flush_interval,
 			single_flush_interval,
-			operator_persistent,
 			self.0.clone(),
 			wal,
 			wal_enabled,
@@ -155,25 +152,15 @@ impl sealed::Sealed for Memory {
 		_multi_point: Option<MultiPointConfig>,
 		_multi_range: Option<MultiRangeConfig>,
 		_operator_wal_autocheckpoint: u32,
-		operator_resident: ResidentLimits,
-		operator_flush_interval: Duration,
+		_operator_buffer: BufferLimits,
+		_operator_flush_interval: Duration,
 		_single_flush_interval: Duration,
-		operator_persistent: Option<PersistentTier>,
 		wal: &CommitWal,
 		wal_enabled: bool,
 		clock: &Clock,
 		spawner: &ActorSpawner,
 	) -> (MultiStore, SingleStore, OperatorStore, SingleTransaction, EventBus) {
-		create_memory_store_with(
-			multi_commit_store,
-			operator_resident,
-			operator_flush_interval,
-			operator_persistent,
-			wal,
-			wal_enabled,
-			clock,
-			spawner,
-		)
+		create_memory_store_with(multi_commit_store, wal, wal_enabled, clock, spawner)
 	}
 
 	fn refuse_leftover_wal(&self) {}

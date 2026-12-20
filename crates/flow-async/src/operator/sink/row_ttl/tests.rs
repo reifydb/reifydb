@@ -22,7 +22,7 @@ use reifydb_core::{
 	state::typed::SuffixBytes,
 };
 use reifydb_flow::operator::sink::RowWrite;
-use reifydb_store_operator::actor::resident_flush::flush_now;
+use reifydb_store_operator::api::Flush;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{util::cowvec::CowVec, value::identity::IdentityId};
 
@@ -727,7 +727,7 @@ fn a_fire_beside_many_moved_rows_cuts_one_row_and_keeps_one_entry_per_moved_row(
 	}
 	track(&mut ttl, &mut update, writes);
 	commit(&engine, &mut update);
-	flush_now(engine.inner().operator_state().resident());
+	engine.inner().operator_state().flush_all();
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");

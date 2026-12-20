@@ -54,7 +54,10 @@ use reifydb_runtime::{
 	context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext},
 	sync::waiter::WaiterHandle,
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{
+	api::{Checkpoints, StateRead},
+	store::OperatorStore,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
@@ -70,7 +73,7 @@ use crate::{
 		backfill::Piece,
 		committer::{Committer, CommitterActor, CommitterHandle},
 		quiescence::FlowMaterialization,
-		tests::persist,
+		tests::{persist, sqlite_store},
 	},
 	control::actor::spans::WaitSpans,
 	discovery::routing,
@@ -1499,7 +1502,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 		.is_ok());
 	assert!(stopped.wait_timeout(seconds(10)), "the first actor must stop before the restart");
 
-	let (restarted_store, _restarted_guard) = OperatorStore::testing_memory_with_persistent_sqlite();
+	let (restarted_store, _restarted_guard) = sqlite_store(&h.engine.spawner());
 	let substrate2 = FlowSubstrate::with_dictionary(
 		h.engine.dictionary_allocators(),
 		restarted_store,

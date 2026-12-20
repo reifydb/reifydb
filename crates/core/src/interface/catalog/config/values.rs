@@ -29,9 +29,8 @@ impl ConfigKey {
 			ConfigKey::MultiFlushInterval,
 			ConfigKey::MultiFlushSliceBytes,
 			ConfigKey::MultiWalAutocheckpoint,
-			ConfigKey::OperatorResidentBytes,
-			ConfigKey::OperatorDirtyBytes,
-			ConfigKey::OperatorResidentFlushEvery,
+			ConfigKey::OperatorBufferBytes,
+			ConfigKey::OperatorBufferFlushEvery,
 			ConfigKey::OperatorWalAutocheckpoint,
 			ConfigKey::SingleFlushEvery,
 			ConfigKey::FlowTick,
@@ -120,14 +119,11 @@ impl ConfigKey {
 			ConfigKey::MultiWalAutocheckpoint => {
 				Value::Uint64(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES)
 			}
-			ConfigKey::OperatorResidentBytes => {
-				Value::Uint64(default::store::OPERATOR_RESIDENT_BUDGET.as_bytes())
+			ConfigKey::OperatorBufferBytes => {
+				Value::Uint64(default::store::OPERATOR_BUFFER_BYTES.as_bytes())
 			}
-			ConfigKey::OperatorDirtyBytes => {
-				Value::Uint64(default::store::OPERATOR_DIRTY_BUDGET.as_bytes())
-			}
-			ConfigKey::OperatorResidentFlushEvery => {
-				Value::Duration(default::store::OPERATOR_RESIDENT_FLUSH_EVERY)
+			ConfigKey::OperatorBufferFlushEvery => {
+				Value::Duration(default::store::OPERATOR_BUFFER_FLUSH_EVERY)
 			}
 			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint64(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES)
@@ -237,14 +233,11 @@ impl ConfigKey {
 			ConfigKey::MultiWalAutocheckpoint => {
 				Value::Uint64(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING)
 			}
-			ConfigKey::OperatorResidentBytes => {
-				Value::Uint64(default::store::OPERATOR_RESIDENT_BUDGET_TESTING.as_bytes())
+			ConfigKey::OperatorBufferBytes => {
+				Value::Uint64(default::store::OPERATOR_BUFFER_BYTES_TESTING.as_bytes())
 			}
-			ConfigKey::OperatorDirtyBytes => {
-				Value::Uint64(default::store::OPERATOR_DIRTY_BUDGET_TESTING.as_bytes())
-			}
-			ConfigKey::OperatorResidentFlushEvery => {
-				Value::Duration(default::store::OPERATOR_RESIDENT_FLUSH_EVERY_TESTING)
+			ConfigKey::OperatorBufferFlushEvery => {
+				Value::Duration(default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING)
 			}
 			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint64(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES_TESTING)

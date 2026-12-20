@@ -30,7 +30,11 @@ use reifydb_store_log::{
 	segment::{Scan, Stop},
 };
 use reifydb_store_multi::store::multi::classify_deltas;
-use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
+use reifydb_store_operator::{
+	api::{StateRead, StateWrite},
+	store::OperatorStore,
+	types::classify_slice,
+};
 use reifydb_store_single::SingleStore;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, reifydb_assertions, util::cowvec::CowVec};
 use reifydb_wal::{

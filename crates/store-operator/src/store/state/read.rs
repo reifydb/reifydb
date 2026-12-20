@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::{catalog::flow::OperatorId, store::RowLimit},
 	key::{
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask, range::inner_range},
+		operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask, range::inner_range},
 	},
 	metrics::scan::{record_dead_entries, record_page_request},
 };
@@ -23,35 +23,29 @@ use tracing::{Span, field::Empty, instrument, warn};
 
 use crate::{
 	error::StoreOperatorError,
-	operator_queue::map::OperatorQueue,
-	persistent::{Enumerate, Fetch, Measure, Persistent},
+	persistent::{Enumerate, Fetch, Measure},
 	store::{
-		StandardOperatorStore,
+		layers::StateLayers,
 		pager::{ExhaustedPager, PageSource, group_cursor::GroupCursorPager, persistent::PersistentPager},
 		state::{
 			PresenceProbe, STATE_LAST_PAGE, StateLastIter, buffered_rows, last::GroupBuffer,
 			operator_queue_target,
 		},
 	},
-	types::{BufferedState, OperatorBatch},
+	types::{BufferedState, OperatorBatch, Scan},
 };
 
-impl StandardOperatorStore {
-	pub fn operator_queue_snapshot(&self, operator: OperatorId, queue: KeyspaceId) -> OperatorQueue {
-		self.resident.operator_queues().snapshot(operator, queue)
-	}
-
-	pub fn operator_queue_has_wheel(&self, operator: OperatorId) -> bool {
-		self.resident.operator_queues().has_wheel(operator)
-	}
-
+impl StateLayers<'_> {
 	#[instrument(name = "store::operator::state_exists", level = "trace", skip(self, probes), fields(probe_count = probes.len()))]
-	pub fn state_exists(&self, probes: &[(OperatorId, GroupStateKey)]) -> Result<Vec<bool>, StoreOperatorError> {
+	pub(crate) fn state_exists(
+		&self,
+		probes: &[(OperatorId, GroupStateKey)],
+	) -> Result<Vec<bool>, StoreOperatorError> {
 		let mut existed: Vec<bool> = Vec::with_capacity(probes.len());
 		let mut residual: HashMap<OperatorId, (Vec<usize>, Vec<&GroupStateKey>)> = HashMap::new();
 		for (index, (operator, key)) in probes.iter().enumerate() {
 			if let Some((queue, suffix)) = operator_queue_target(key) {
-				existed.push(self.resident.operator_queues().contains(*operator, queue, suffix));
+				existed.push(self.queues.contains(*operator, queue, suffix));
 				continue;
 			}
 			match self.resolve_presence(*operator, key.as_encoded()) {
@@ -64,11 +58,11 @@ impl StandardOperatorStore {
 				}
 			}
 		}
-		if self.persistent.is_absent() {
+		let Some(disk) = &self.disk else {
 			return Ok(existed);
-		}
+		};
 		for (operator, (indexes, keys)) in residual {
-			for (index, exists) in indexes.into_iter().zip(self.persistent.state_exists(operator, &keys)?) {
+			for (index, exists) in indexes.into_iter().zip(disk.persistent.state_exists(operator, &keys)?) {
 				existed[index] = exists;
 			}
 		}
@@ -76,19 +70,19 @@ impl StandardOperatorStore {
 	}
 
 	fn resolve_presence(&self, operator: OperatorId, key: &EncodedKey) -> PresenceProbe {
-		match self.resident.lookup_state(operator, key) {
-			BufferedState::Row(_) => return PresenceProbe::Known(true),
-			BufferedState::Tombstone | BufferedState::Dropped => return PresenceProbe::Known(false),
-			BufferedState::Absent => {}
+		match self.lookup(operator, &[key]).pop() {
+			Some(BufferedState::Row(_)) => return PresenceProbe::Known(true),
+			Some(BufferedState::Tombstone | BufferedState::Dropped) => return PresenceProbe::Known(false),
+			Some(BufferedState::Absent) | None => {}
 		}
-		if self.persistent.is_absent() {
-			return PresenceProbe::Known(false);
+		match self.disk {
+			Some(_) => PresenceProbe::Persistent,
+			None => PresenceProbe::Known(false),
 		}
-		PresenceProbe::Persistent
 	}
 
 	#[instrument(name = "store::operator::state_get", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
-	pub fn state_get(
+	pub(crate) fn state_get(
 		&self,
 		operator: OperatorId,
 		keys: &[GroupStateKey],
@@ -104,7 +98,7 @@ impl StandardOperatorStore {
 
 		let mut found: Vec<Option<EncodedPodRow>> = Vec::with_capacity(unique.len());
 		let mut misses: Vec<usize> = Vec::new();
-		for (index, state) in self.resident.lookup_states(operator, &encoded).into_iter().enumerate() {
+		for (index, state) in self.lookup(operator, &encoded).into_iter().enumerate() {
 			match state {
 				BufferedState::Row(row) => found.push(Some(row)),
 				BufferedState::Tombstone | BufferedState::Dropped => found.push(None),
@@ -115,9 +109,9 @@ impl StandardOperatorStore {
 			}
 		}
 
-		if !misses.is_empty() && !self.persistent.is_absent() {
+		if let Some(disk) = self.disk.as_ref().filter(|_| !misses.is_empty()) {
 			let fetch: Vec<&GroupStateKey> = misses.iter().map(|index| unique[*index]).collect();
-			for (index, row) in misses.into_iter().zip(self.persistent.get(operator, &fetch)?) {
+			for (index, row) in misses.into_iter().zip(disk.persistent.get(operator, &fetch)?) {
 				found[index] = row;
 			}
 		}
@@ -140,11 +134,14 @@ impl StandardOperatorStore {
 		operator: OperatorId,
 		key: &EncodedKey,
 	) -> Result<Option<EncodedPodRow>, StoreOperatorError> {
-		Ok(self.persistent.get(operator, &[GroupStateKey::bound_unchecked(key.clone())])?.pop().flatten())
+		let Some(disk) = &self.disk else {
+			return Ok(None);
+		};
+		Ok(disk.persistent.get(operator, &[GroupStateKey::bound_unchecked(key.clone())])?.pop().flatten())
 	}
 
 	#[instrument(name = "store::operator::group_pages", level = "trace", skip(self, groups), fields(operator = operator.0, group_count = groups.len(), rows = rows.rows()))]
-	pub fn group_pages(
+	pub(crate) fn group_pages(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
@@ -157,9 +154,11 @@ impl StandardOperatorStore {
 		ordered.sort_by_key(|group| Reverse(*group.as_bytes()));
 		ordered.dedup();
 
+		let _settle = self.read_guard();
 		let mut buffer = GroupBuffer::new(self, operator, &ordered, target, keyspaces);
 		buffer.peek();
-		let mut source = GroupCursorPager::new(operator, &self.persistent, &ordered, keyspaces, buffer.dropped);
+		let persistent = self.disk.as_ref().map(|disk| disk.persistent);
+		let mut source = GroupCursorPager::new(operator, persistent, &ordered, keyspaces, buffer.dropped);
 
 		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
 		let mut page: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
@@ -214,40 +213,40 @@ impl StandardOperatorStore {
 	}
 
 	#[instrument(name = "store::operator::stored_operators", level = "debug", skip(self))]
-	pub fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
-		let mut operators = self.resident.shared().operators();
-		operators.extend(self.resident.operator_queues().operators());
-		operators.extend(self.persistent.operators()?);
+	pub(crate) fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
+		let mut operators = self.buffer.operators();
+		operators.extend(self.queues.operators());
+		if let Some(disk) = &self.disk {
+			operators.extend(disk.persistent.operators()?);
+		}
 		operators.sort_unstable();
 		operators.dedup();
 		Ok(operators)
 	}
 
-	pub(crate) fn page_source<'a>(
-		&'a self,
+	pub(crate) fn page_source(
+		&self,
 		operator: OperatorId,
 		range: &EncodedKeyRange,
 		dropped: bool,
-	) -> Box<dyn PageSource + 'a> {
-		if dropped {
-			return Box::new(ExhaustedPager);
+	) -> Box<dyn PageSource + '_> {
+		match (&self.disk, dropped) {
+			(Some(disk), false) => Box::new(PersistentPager::new(operator, disk.persistent, range)),
+			_ => Box::new(ExhaustedPager),
 		}
-		Box::new(PersistentPager::new(operator, &self.persistent, range))
 	}
+}
 
+impl<'a> StateLayers<'a> {
 	#[instrument(name = "store::operator::state_last_iter", level = "trace", skip(self, range), fields(operator = Empty))]
-	pub fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_> {
+	pub(crate) fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'a> {
 		let (operator, range) =
 			inner_range(&range).expect("an operator store range must address operator state");
 		Span::current().record("operator", operator.0);
 		record_page_request();
-		let first = self.resident.state_last_page_shadowed(
-			operator,
-			range.start.as_ref(),
-			range.end.as_ref(),
-			STATE_LAST_PAGE,
-		);
-		let stored_done = first.dropped || self.persistent.is_absent();
+		let first =
+			self.page(operator, range.start.as_ref(), range.end.as_ref(), STATE_LAST_PAGE, Scan::Backward);
+		let stored_done = first.dropped || self.disk.is_none();
 		let buffer_done = buffered_rows(&first.items) < STATE_LAST_PAGE;
 		let mut buffer_end = range.end.clone();
 		if let Some((key, _)) = first.items.last() {
@@ -255,9 +254,12 @@ impl StandardOperatorStore {
 		}
 
 		StateLastIter {
-			store: self,
+			layers: *self,
 			operator,
 			start: range.start,
+			end: range.end.clone(),
+			last: None,
+			stored_epoch: None,
 			buffer: first.items,
 			buffer_index: 0,
 			buffer_end,

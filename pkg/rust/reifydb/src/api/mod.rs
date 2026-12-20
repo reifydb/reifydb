@@ -21,9 +21,10 @@ use reifydb_store_multi::{
 	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
 };
 use reifydb_store_operator::{
-	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
+	api::Flush,
+	config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig, OperatorPersistentConfig},
+	flush::FlushProbe,
 	persistent::PersistentTier,
-	resident::{Resident, ResidentLimits},
 	store::OperatorStore,
 };
 use reifydb_store_single::{
@@ -115,9 +116,6 @@ pub(crate) fn commit_wal<E: Engine>(
 
 pub(crate) fn create_memory_store_with(
 	multi_commit_store: CommitStore,
-	operator_resident: ResidentLimits,
-	operator_flush_interval: Duration,
-	operator_persistent: Option<PersistentTier>,
 	wal: &CommitWal,
 	wal_enabled: bool,
 	clock: &Clock,
@@ -145,17 +143,7 @@ pub(crate) fn create_memory_store_with(
 		clock: Clock::Real,
 	});
 
-	let operator_store = match operator_persistent {
-		None => OperatorStore::standard(OperatorStoreConfig::memory(spawner.clone())),
-		Some(persistent) => OperatorStore::standard(OperatorStoreConfig {
-			resident: ResidentConfig {
-				storage: Resident::with_limits(operator_resident),
-				flush_interval: operator_flush_interval,
-			},
-			persistent: Some(OperatorPersistentConfig::opened(persistent)),
-			..OperatorStoreConfig::memory(spawner.clone())
-		}),
-	};
+	let operator_store = OperatorStore::memory_only(MemoryOnlyConfig {});
 
 	let saved_lsn = single_store
 		.saved_lsn()
@@ -177,10 +165,9 @@ pub(crate) fn create_sqlite_store_with(
 	multi_point: Option<MultiPointConfig>,
 	multi_range: Option<MultiRangeConfig>,
 	operator_wal_autocheckpoint: u32,
-	operator_resident: ResidentLimits,
+	operator_buffer: BufferLimits,
 	operator_flush_interval: Duration,
 	single_flush_interval: Duration,
-	operator_persistent: Option<PersistentTier>,
 	config: SqliteConfig,
 	wal: &CommitWal,
 	wal_enabled: bool,
@@ -219,28 +206,21 @@ pub(crate) fn create_sqlite_store_with(
 		DbPath::Memory(p) => DbPath::Memory(p.with_extension("").join("operator.db")),
 		DbPath::Tmpfs(p) => DbPath::Tmpfs(p.with_extension("").join("operator.db")),
 	};
-	let operator_persistent = operator_persistent.unwrap_or_else(|| {
-		let sqlite = PersistentTier::sqlite(SqliteConfig {
-			path: operator_path,
-			wal_autocheckpoint: None,
-			..config.clone()
-		});
-		sqlite.set_checkpoint_threshold(operator_wal_autocheckpoint);
-		sqlite
+	let operator_persistent = PersistentTier::sqlite(SqliteConfig {
+		path: operator_path,
+		wal_autocheckpoint: None,
+		..config.clone()
 	});
-	let operator_persistent = match operator_persistent {
-		PersistentTier::Sqlite(_) => OperatorPersistentConfig::opened_with_checkpoint(
+	operator_persistent.set_checkpoint_threshold(operator_wal_autocheckpoint);
+	let operator_store = OperatorStore::buffered_disk(BufferedDiskConfig {
+		buffer: operator_buffer,
+		flush_interval: operator_flush_interval,
+		persistent: OperatorPersistentConfig::opened_with_checkpoint(
 			operator_persistent,
 			floor_checkpoint(wal, CheckpointedStore::Operator),
 		),
-		storage => OperatorPersistentConfig::opened(storage),
-	};
-	let operator_store = OperatorStore::standard(OperatorStoreConfig {
-		resident: ResidentConfig {
-			storage: Resident::with_limits(operator_resident),
-			flush_interval: operator_flush_interval,
-		},
-		..OperatorStoreConfig::sqlite(operator_persistent, spawner.clone())
+		spawner: spawner.clone(),
+		hooks: FlushProbe::Off,
 	});
 
 	let saved_lsn = single_store

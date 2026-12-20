@@ -33,7 +33,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, transaction::TransactionContext};
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
@@ -78,7 +78,7 @@ impl TestFlowTransaction {
 			catalog: Catalog::testing(),
 			substrate: FlowSubstrate::with_dictionary(
 				dictionary,
-				OperatorStore::testing_memory(),
+				OperatorStore::memory_only(MemoryOnlyConfig {}),
 				WriteTracker::detached(),
 			),
 			pending: Pending::new(),

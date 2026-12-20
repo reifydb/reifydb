@@ -52,6 +52,7 @@ use reifydb_runtime::{
 	context::clock::Clock,
 };
 use reifydb_store_operator::{
+	api::Checkpoints,
 	error::StoreOperatorError,
 	store::{OperatorStore, pin::CheckpointPin},
 };

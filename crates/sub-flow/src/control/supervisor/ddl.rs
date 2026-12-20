@@ -16,6 +16,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::actor::context::Context;
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::value::identity::IdentityId;
 use reifydb_wal::lsn::Lsn;

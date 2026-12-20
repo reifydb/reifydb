@@ -28,6 +28,7 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	error::StoreOperatorError,
+	hooks::{Continue, NoFaults},
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
 	types::{FlushBatch, OperatorBatch, Scan},
 };
@@ -46,12 +47,6 @@ pub enum ReadOutcome {
 	Absent,
 	Short(usize),
 	Err(StoreOperatorError),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Continue {
-	Yes,
-	Crash,
 }
 
 pub trait PersistentHooks: Send + Sync {
@@ -93,8 +88,6 @@ pub trait PersistentHooks: Send + Sync {
 		Continue::Yes
 	}
 }
-
-pub struct NoFaults;
 
 impl PersistentHooks for NoFaults {}
 

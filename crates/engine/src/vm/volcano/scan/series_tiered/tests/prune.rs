@@ -21,7 +21,7 @@ use reifydb_store_column::{
 	block::BlockData, compress::Compressor, device::BlockFileKey, native::NativeColumn, stats::build_column_stats,
 	store::ColumnStore,
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_test_harness::{
 	block_encoding::{DELTA, DeltaEncoding},
 	engine::{TestAdminTransaction, create_test_admin_transaction},
@@ -82,7 +82,7 @@ pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore, Tes
 			routines,
 			block_encodings: encodings,
 			ioc: IocContainer::new()
-				.register(OperatorStore::testing_memory())
+				.register(OperatorStore::memory_only(MemoryOnlyConfig {}))
 				.register(Arc::new(store.clone())),
 			auth_registry: Arc::new(AuthenticationRegistry::default()),
 			sleeper: Arc::new(ClockSleeper::new(Clock::Real)),

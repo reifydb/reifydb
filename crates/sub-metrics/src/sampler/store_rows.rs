@@ -6,7 +6,7 @@ use reifydb_store_multi::{
 	store::MultiObjectSize,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::{api::Metrics, store::OperatorStore};
 use reifydb_store_single::SingleStore;
 use reifydb_value::value::{Value, value_type::ValueType};
 

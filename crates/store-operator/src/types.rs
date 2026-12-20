@@ -63,6 +63,42 @@ pub enum OperatorWrite {
 	},
 }
 
+impl OperatorWrite {
+	pub fn operator(&self) -> OperatorId {
+		match self {
+			OperatorWrite::Insert {
+				operator,
+				..
+			}
+			| OperatorWrite::Replace {
+				operator,
+				..
+			}
+			| OperatorWrite::Remove {
+				operator,
+				..
+			} => *operator,
+		}
+	}
+
+	pub fn key(&self) -> &GroupStateKey {
+		match self {
+			OperatorWrite::Insert {
+				key,
+				..
+			}
+			| OperatorWrite::Replace {
+				key,
+				..
+			}
+			| OperatorWrite::Remove {
+				key,
+				..
+			} => key,
+		}
+	}
+}
+
 pub fn classify_slice(slice: &OperatorSlice, existed: &[bool]) -> Vec<OperatorWrite> {
 	assert_eq!(
 		slice.writes.len(),

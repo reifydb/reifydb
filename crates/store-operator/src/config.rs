@@ -3,31 +3,46 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_core::{default, interface::store::WalFloorCheckpoint};
 use reifydb_runtime::actor::system::ActorSpawner;
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_value::value::duration::Duration;
+use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
-use crate::{
-	persistent::PersistentTier,
-	resident::{FLUSH_INTERVAL, Resident},
-};
+use crate::{flush::FlushProbe, persistent::PersistentTier};
 
-#[derive(Debug, Clone)]
-pub struct ResidentConfig {
-	pub storage: Resident,
-	pub flush_interval: Duration,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BufferLimits {
+	pub dirty_bytes: ByteSize,
+	pub dirty_entries: u64,
 }
 
-impl Default for ResidentConfig {
+impl Default for BufferLimits {
 	fn default() -> Self {
 		Self {
-			storage: Resident::default(),
-			flush_interval: FLUSH_INTERVAL,
+			dirty_bytes: if default::TESTING {
+				default::store::OPERATOR_BUFFER_BYTES_TESTING
+			} else {
+				default::store::OPERATOR_BUFFER_BYTES
+			},
+			dirty_entries: if default::TESTING {
+				default::store::OPERATOR_BUFFER_ENTRIES_TESTING
+			} else {
+				default::store::OPERATOR_BUFFER_ENTRIES
+			},
 		}
 	}
 }
+
+#[derive(Clone)]
+pub struct BufferedDiskConfig {
+	pub buffer: BufferLimits,
+	pub flush_interval: Duration,
+	pub persistent: OperatorPersistentConfig,
+	pub spawner: ActorSpawner,
+	pub hooks: FlushProbe,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MemoryOnlyConfig {}
 
 #[derive(Clone)]
 pub struct OperatorPersistentConfig {
@@ -47,38 +62,6 @@ impl OperatorPersistentConfig {
 		Self {
 			storage,
 			checkpoint: Some(checkpoint),
-		}
-	}
-
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn sqlite_in_memory() -> (Self, SqliteTempPathGuard) {
-		let (storage, guard) = PersistentTier::sqlite_in_memory();
-		(Self::opened(storage), guard)
-	}
-}
-
-#[derive(Clone)]
-pub struct OperatorStoreConfig {
-	pub resident: ResidentConfig,
-	pub persistent: Option<OperatorPersistentConfig>,
-	pub spawner: ActorSpawner,
-}
-
-impl OperatorStoreConfig {
-	pub fn memory(spawner: ActorSpawner) -> Self {
-		Self {
-			resident: ResidentConfig::default(),
-			persistent: None,
-			spawner,
-		}
-	}
-
-	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-	pub fn sqlite(persistent: OperatorPersistentConfig, spawner: ActorSpawner) -> Self {
-		Self {
-			resident: ResidentConfig::default(),
-			persistent: Some(persistent),
-			spawner,
 		}
 	}
 }

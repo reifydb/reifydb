@@ -13,18 +13,19 @@ use reifydb_core::{
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 };
-use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::suffix_bytes;
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
-use super::{OP, flush, group, key, next_lsn, row, store_fixture, stored_keys};
+use super::{OP, flush, group, hooked_store, key, next_lsn, row, store_fixture, stored_keys};
 use crate::{
-	config::{OperatorPersistentConfig, OperatorStoreConfig},
+	api::{Flush, StateRead, StateWrite},
+	config::{BufferLimits, OperatorPersistentConfig},
 	error::StoreOperatorError,
-	persistent::{PersistentTier, sqlite::SqlitePersistent, testing::PersistentHooks},
-	store::StandardOperatorStore,
+	flush::FlushProbe,
+	persistent::testing::PersistentHooks,
+	store::{buffered_disk::BufferedDiskOperatorStore, tests::buffered_disk::buffered_disk},
 	types::{BufferedState, OperatorWrite},
 };
 
@@ -65,11 +66,11 @@ fn queue_remove(operator: OperatorId, queue: KeyspaceId, seed: u64) -> OperatorW
 	}
 }
 
-fn apply(store: &StandardOperatorStore, writes: &[OperatorWrite]) {
+fn apply(store: &BufferedDiskOperatorStore, writes: &[OperatorWrite]) {
 	store.apply_batch_with_checkpoints(writes, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
-fn replay(store: &StandardOperatorStore, slice: &[(OperatorId, GroupStateKey, Option<&str>)]) {
+fn replay(store: &BufferedDiskOperatorStore, slice: &[(OperatorId, GroupStateKey, Option<&str>)]) {
 	// Mirrors the boot replay: classify each write against what the store answers right now.
 	let probes: Vec<(OperatorId, GroupStateKey)> =
 		slice.iter().map(|(operator, key, _)| (*operator, key.clone())).collect();
@@ -107,8 +108,8 @@ fn replay(store: &StandardOperatorStore, slice: &[(OperatorId, GroupStateKey, Op
 	apply(store, &writes);
 }
 
-fn queued(store: &StandardOperatorStore, operator: OperatorId, queue: KeyspaceId, seed: u64) -> Option<String> {
-	store.resident
+fn queued(store: &BufferedDiskOperatorStore, operator: OperatorId, queue: KeyspaceId, seed: u64) -> Option<String> {
+	store.flush
 		.operator_queues()
 		.snapshot(operator, queue)
 		.get(&suffix(queue, seed))
@@ -141,7 +142,7 @@ fn a_mixed_batch_puts_queue_keys_only_in_the_queue_store() {
 
 	assert_eq!(queued(&store, OP, TTL, 3).as_deref(), Some("due"));
 	let queue = queue_key(TTL, 3);
-	assert_eq!(store.resident.lookup_state(OP, queue.as_encoded()), BufferedState::Absent);
+	assert_eq!(store.buffer.lookup(OP, &[queue.as_encoded()]).pop().unwrap(), BufferedState::Absent);
 	let found = store.state_get(OP, &[state, meta]).unwrap();
 	assert_eq!(found, vec![Some(row("state")), Some(row("meta"))]);
 
@@ -173,20 +174,11 @@ impl WalFloorCheckpoint for SilentFloor {
 	}
 }
 
-fn floored_store() -> (StandardOperatorStore, SqliteTempPathGuard) {
+fn floored_store() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
 	// Without a commit log floor attached the flush never writes a saved lsn, so applied would be invisible.
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::testing(clock);
-	let (storage, guard) = SqlitePersistent::in_memory();
-	let store = StandardOperatorStore::new(OperatorStoreConfig {
-		resident: Default::default(),
-		persistent: Some(OperatorPersistentConfig::opened_with_checkpoint(
-			PersistentTier::Sqlite(storage),
-			Arc::new(SilentFloor),
-		)),
-		spawner: actor_system.spawner(),
-	});
-	(store, guard)
+	buffered_disk(BufferLimits::default(), FlushProbe::Off, |tier| {
+		OperatorPersistentConfig::opened_with_checkpoint(tier, Arc::new(SilentFloor))
+	})
 }
 
 #[test]
@@ -214,17 +206,17 @@ fn replaying_the_same_queue_slice_twice_leaves_the_same_queue() {
 		(OP, queue_key(AGE_OUT, 5), Some("five")),
 	];
 	replay(&store, &slice);
-	let ttl = store.resident.operator_queues().snapshot(OP, TTL);
-	let age_out = store.resident.operator_queues().snapshot(OP, AGE_OUT);
+	let ttl = store.flush.operator_queues().snapshot(OP, TTL);
+	let age_out = store.flush.operator_queues().snapshot(OP, AGE_OUT);
 
 	replay(&store, &slice);
 
-	let again = store.resident.operator_queues().snapshot(OP, TTL);
+	let again = store.flush.operator_queues().snapshot(OP, TTL);
 	assert_eq!((again.entries(), again.bytes()), (ttl.entries(), ttl.bytes()));
 	assert_eq!((again.entries(), again.bytes()), (1, ttl.bytes()));
 	assert_eq!(queued(&store, OP, TTL, 1), None);
 	assert_eq!(queued(&store, OP, TTL, 2).as_deref(), Some("two"));
-	let age_again = store.resident.operator_queues().snapshot(OP, AGE_OUT);
+	let age_again = store.flush.operator_queues().snapshot(OP, AGE_OUT);
 	assert_eq!((age_again.entries(), age_again.bytes()), (age_out.entries(), age_out.bytes()));
 }
 
@@ -233,16 +225,16 @@ fn removing_an_absent_queue_key_is_a_no_op() {
 	// A replayed remove of a key the snapshot never held must neither fail nor touch the live entries.
 	let (store, _guard) = store_fixture();
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
-	assert!(store.resident.operator_queues().snapshot(OP, TTL).is_empty());
+	assert!(store.flush.operator_queues().snapshot(OP, TTL).is_empty());
 
 	apply(&store, &[queue_insert(OP, TTL, 1, "one")]);
 	flush(&store);
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
 
-	let queue = store.resident.operator_queues().snapshot(OP, TTL);
+	let queue = store.flush.operator_queues().snapshot(OP, TTL);
 	assert_eq!(queue.entries(), 1);
 	assert_eq!(queued(&store, OP, TTL, 1).as_deref(), Some("one"));
-	assert!(!store.resident.operator_queues().pending(), "an absent remove must not mark the queue for flush");
+	assert!(!store.flush.operator_queues().pending(), "an absent remove must not mark the queue for flush");
 }
 
 #[test]
@@ -260,8 +252,8 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 
 	store.drop_operator(OP).unwrap();
 
-	assert!(store.resident.operator_queues().snapshot(OP, TTL).is_empty());
-	assert!(store.resident.operator_queues().snapshot(OP, AGE_OUT).is_empty());
+	assert!(store.flush.operator_queues().snapshot(OP, TTL).is_empty());
+	assert!(store.flush.operator_queues().snapshot(OP, AGE_OUT).is_empty());
 	assert_eq!(queued(&store, OTHER, TTL, 1).as_deref(), Some("other"));
 	let probes = [(OP, queue_key(TTL, 1)), (OP, queue_key(AGE_OUT, 2)), (OTHER, queue_key(TTL, 1))];
 	assert_eq!(store.state_exists(&probes).unwrap(), vec![false, false, true]);
@@ -308,23 +300,13 @@ impl PersistentHooks for CountedMeasure {
 	}
 }
 
-fn counted_store(hook: Arc<CountedMeasure>) -> StandardOperatorStore {
-	let clock = Clock::testing();
-	let actor_system = ActorSystem::testing(clock);
-	StandardOperatorStore::new(OperatorStoreConfig {
-		resident: Default::default(),
-		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hook))),
-		spawner: actor_system.spawner(),
-	})
-}
-
 #[test]
 fn existence_of_queue_keys_is_answered_by_the_queue_store_without_a_persistent_read() {
 	// A queue probe that falls to sqlite is the boundary spike source; a wrong answer misclassifies the write.
 	let hook = Arc::new(CountedMeasure {
 		calls: AtomicU64::new(0),
 	});
-	let store = counted_store(hook.clone());
+	let (store, _guard) = hooked_store(hook.clone());
 	apply(&store, &[queue_insert(OP, TTL, 1, "one"), queue_insert(OP, TTL, 2, "two")]);
 	apply(&store, &[queue_remove(OP, TTL, 2)]);
 	flush(&store);

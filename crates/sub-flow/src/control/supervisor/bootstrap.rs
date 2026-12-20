@@ -20,6 +20,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::transaction::output_watermark::Published;
 use reifydb_runtime::{actor::context::Context, context::transaction::TransactionContext};
+use reifydb_store_operator::api::Checkpoints;
 use reifydb_transaction::{
 	multi::lease::VersionLeaseGuard,
 	transaction::Transaction,
