@@ -107,10 +107,6 @@ impl BucketMap {
 			.expect("a keyspace id must map to exactly one key type")
 	}
 
-	pub fn buckets(&self) -> impl Iterator<Item = (&(OperatorId, KeyspaceId), &dyn Bucket)> {
-		self.buckets.iter().map(|(address, bucket)| (address, bucket.as_ref()))
-	}
-
 	pub fn keyspaces_of(&self, operator: OperatorId) -> KeyspaceIds {
 		let mut ids: KeyspaceIds =
 			self.buckets.keys().filter(|(id, _)| *id == operator).map(|(_, keyspace)| *keyspace).collect();

@@ -1,29 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::{KEYSPACES, KeyspaceVisitor, dispatch},
-		state::{KeyspaceId, OperatorStateKey},
-		traits::Keyspace,
-	},
+	key::operator::state::{GroupStateKey, group::GroupId, range::group_inner_range},
 };
-use rusqlite::{Transaction, TransactionBehavior, params};
+use reifydb_sqlite::batch::values_placeholders;
+use rusqlite::{Transaction, TransactionBehavior, params, params_from_iter, types::Value};
 use tracing::instrument;
 
 use crate::{
 	persistent::sqlite::{
 		SqlitePersistent, operator_queue,
-		registry::TableRegistry,
-		route,
-		sample::sample_changes,
-		sql::{CHECKPOINT_REMOVE_SQL, CHECKPOINT_SET_SQL, SAVED_LSN_SET_SQL},
-		typed,
+		sql::{CHECKPOINT_REMOVE_SQL, CHECKPOINT_SET_SQL, SAVED_LSN_SET_SQL, STATE_DROP_SQL, key_bound},
 	},
-	resident::bucket::{Bucket, BucketMap, write::StandardBucket},
 	types::{DropMarker, FlushBatch, StagedWrite},
 };
+
+const WRITE_CHUNK: usize = 100;
 
 impl SqlitePersistent {
 	#[instrument(name = "store::operator::persistent::sqlite::flush_batch", level = "debug", skip(self, batch), fields(
@@ -42,26 +38,20 @@ impl SqlitePersistent {
 		for marker in &batch.drops {
 			match marker {
 				DropMarker::OperatorState(operator) => {
-					route::drop_operator(
-						&transaction,
-						*operator,
-						self.inner.tables.mask(*operator),
-					);
+					transaction
+						.prepare_cached(STATE_DROP_SQL)
+						.expect("operator state drop could not be prepared")
+						.execute(params![operator.0 as i64])
+						.expect("operator state drop failed");
 					operator_queue::drop_operator(&transaction, *operator);
 				}
 			}
 		}
 
-		let created = write_state(&state_of(batch), &transaction, &self.inner.tables);
+		write_state(&transaction, &batch.writes);
 
 		for (operator, group) in &batch.forgotten {
-			let mut mask = self.inner.tables.mask(*operator).held();
-			for (made, keyspace) in &created {
-				if made == operator && !mask.contains(keyspace) {
-					mask.push(*keyspace);
-				}
-			}
-			route::forget_group(&transaction, *operator, *group, &mask);
+			forget_group(&transaction, *operator, *group);
 		}
 
 		operator_queue::write(&transaction, &batch.operator_queues);
@@ -95,96 +85,57 @@ impl SqlitePersistent {
 				});
 		}
 
-		let mut changes = sample_changes(&self.inner.samples.lock(), batch);
-		let listed = self
-			.inner
-			.samples
-			.lock()
-			.save(&transaction, &mut changes)
-			.expect("operator size sample could not be saved");
-
 		transaction.commit().expect("operator state flush could not commit");
-		self.inner.samples.lock().apply(changes, listed);
-		self.inner.tables.add(&created);
 	}
 }
 
-fn state_of(batch: &FlushBatch) -> BucketMap {
-	let mut state = BucketMap::default();
-	for (operator, key, write) in &batch.writes {
-		let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())
-			.expect("a staged operator state key must decode as one");
-		let post = match write {
-			StagedWrite::Set(row) => Some(row.clone()),
-			StagedWrite::Remove => None,
-		};
-		state.record_bytes(*operator, keyspace, group, suffix, post);
+fn write_state(txn: &Transaction, writes: &[(OperatorId, GroupStateKey, StagedWrite)]) {
+	let mut last: BTreeMap<(OperatorId, &[u8]), &StagedWrite> = BTreeMap::new();
+	for (operator, key, write) in writes {
+		last.insert((*operator, key.as_slice()), write);
 	}
-	state
-}
-
-fn write_state(state: &BucketMap, txn: &Transaction, tables: &TableRegistry) -> Vec<(OperatorId, KeyspaceId)> {
-	let mut created = Vec::new();
-	for ((operator, keyspace), bucket) in state.buckets() {
-		let made = dispatch(
-			*keyspace,
-			Write {
-				bucket,
-				txn,
-				tables,
-			},
-		)
-		.expect("a bucketed keyspace must be in the catalogue");
-		if made {
-			created.push((*operator, *keyspace));
+	let mut sets: Vec<[Value; 3]> = Vec::new();
+	let mut removes: Vec<[Value; 2]> = Vec::new();
+	for ((operator, key), write) in last {
+		let operator = Value::Integer(operator.0 as i64);
+		let key = Value::Blob(key.to_vec());
+		match write {
+			StagedWrite::Set(row) => sets.push([operator, key, Value::Blob(row.as_slice().to_vec())]),
+			StagedWrite::Remove => removes.push([operator, key]),
 		}
 	}
-	created
-}
-
-struct Write<'a> {
-	bucket: &'a dyn Bucket,
-	txn: &'a Transaction<'a>,
-	tables: &'a TableRegistry,
-}
-
-impl KeyspaceVisitor for Write<'_> {
-	type Output = bool;
-
-	fn visit<K: Keyspace>(self) -> Self::Output {
-		let bucket = self
-			.bucket
-			.as_any()
-			.downcast_ref::<StandardBucket<K>>()
-			.expect("a keyspace id must map to exactly one key type");
-		let operator = bucket.operator();
-		let mut sets: Vec<(K::GroupedKey, Vec<u8>)> = Vec::new();
-		let mut removes: Vec<K::GroupedKey> = Vec::new();
-		for (group, suffix, entry) in bucket.entries() {
-			let key = K::join(group, suffix.clone());
-			match &entry.post {
-				Some(row) => sets.push((key, row.as_slice().to_vec())),
-				None => removes.push(key),
-			}
-		}
-		let exists = self.tables.mask(operator).holds(K::ID);
-		if !exists && sets.is_empty() {
-			return false;
-		}
-		if !exists {
-			let spec = KEYSPACES
-				.iter()
-				.find(|spec| spec.id == K::ID)
-				.expect("a bucketed keyspace must be in the catalogue");
-			self.txn.execute_batch(&typed::create_table(spec, operator))
-				.expect("operator state table could not be created");
-		}
-		typed::set_chunked::<K>(self.txn, operator, &sets);
-		if exists {
-			typed::remove_chunked::<K>(self.txn, operator, &removes);
-		}
-		!exists
+	for chunk in sets.chunks(WRITE_CHUNK) {
+		let sql = format!(
+			r#"INSERT INTO "operator_state" ("operator", "key", "row") VALUES {}
+	   ON CONFLICT ("operator", "key") DO UPDATE SET "row" = excluded."row""#,
+			values_placeholders(chunk.len(), 3)
+		);
+		txn.prepare_cached(&sql)
+			.expect("operator state write could not be prepared")
+			.execute(params_from_iter(chunk.iter().flatten()))
+			.expect("operator state write failed");
 	}
+	for chunk in removes.chunks(WRITE_CHUNK) {
+		let sql = format!(
+			r#"DELETE FROM "operator_state" WHERE ("operator", "key") IN (VALUES {})"#,
+			values_placeholders(chunk.len(), 2)
+		);
+		txn.prepare_cached(&sql)
+			.expect("operator state delete could not be prepared")
+			.execute(params_from_iter(chunk.iter().flatten()))
+			.expect("operator state delete failed");
+	}
+}
+
+fn forget_group(txn: &Transaction, operator: OperatorId, group: GroupId) {
+	let range = group_inner_range(group);
+	let mut params = vec![Value::Integer(operator.0 as i64)];
+	let lower = key_bound(&range.start, ">=", ">", &mut params);
+	let upper = key_bound(&range.end, "<=", "<", &mut params);
+	txn.prepare_cached(&format!(r#"DELETE FROM "operator_state" WHERE "operator" = ?1{lower}{upper}"#))
+		.expect("operator state group forget could not be prepared")
+		.execute(params_from_iter(params))
+		.expect("operator state group forget failed");
 }
 
 #[cfg(test)]

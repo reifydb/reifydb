@@ -56,7 +56,7 @@ use crate::{
 	},
 	resident::{Resident, ResidentLimits},
 	store::StandardOperatorStore,
-	types::OperatorWrite,
+	types::{OperatorWrite, Scan},
 };
 
 const FLOW_A: FlowId = FlowId(1);
@@ -648,8 +648,8 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 
 fn stored_keys(store: &StandardOperatorStore) -> Vec<(KeyspaceId, Vec<EncodedKey>)> {
 	// Groups every durable key of the operator by keyspace, so a stray row in any table shows up in the compare.
-	let stored =
-		Page::range_batch(&store.persistent, OP, EncodedKeyRange::all(), 1_024, KeyspaceMask::all()).unwrap();
+	let stored = Page::ranges_batch(&store.persistent, OP, &[EncodedKeyRange::all()], None, 1_024, Scan::Forward)
+		.unwrap();
 	assert!(!stored.has_more, "the durable scan must fit one batch, otherwise the compare misses rows");
 	let mut by_keyspace: BTreeMap<KeyspaceId, Vec<EncodedKey>> = BTreeMap::new();
 	for (key, _) in stored.items {

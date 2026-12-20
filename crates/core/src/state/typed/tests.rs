@@ -12,13 +12,14 @@ use crate::key::{
 	operator::{
 		keyspace::{
 			due::{CustomManagedLatest, CustomManagedLatestKey, RollingAgeOutKey, TumblingSealSuffix},
+			extremum::{Extremum, ExtremumSuffix},
 			join::{JoinLeft, JoinRight},
 			row_ttl::PartitionedRowTtlEntryKey,
 		},
 		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		traits::Keyspace,
 	},
-	typed::direction::{Asc, Desc},
+	typed::direction::{Asc, Desc, KeyBytes, KeyScalar},
 };
 
 #[test]
@@ -282,5 +283,51 @@ fn a_fixed_width_prefix_pads_exactly_as_the_byte_fill_does() {
 				RollingAgeOutKey::from_suffix_bytes(&padded)
 			);
 		}
+	}
+}
+
+#[test]
+fn the_bytes_suffix_encoding_sorts_like_its_raw_bytes() {
+	// Operator state is ranged by encoded bytes, so an escape of 00 / FF or a terminator that sorts unlike memcmp
+	// misorders Extremum.
+	let raw: Vec<Vec<u8>> = vec![
+		vec![],
+		vec![0x00],
+		vec![0x00, 0x00],
+		vec![0x00, 0xFF],
+		vec![0x00, 0xFF, 0x00],
+		vec![0x01],
+		vec![0x01, 0x00],
+		vec![0x01, 0x00, 0x00],
+		vec![0x01, 0x01],
+		vec![0x01, 0xFF],
+		vec![0x7F, 0xFF, 0xFF],
+		vec![0x80],
+		vec![0xFE],
+		vec![0xFE, 0x00],
+		vec![0xFE, 0xFF],
+	];
+	let group = GroupId::hashed(Hash128(7));
+	let encode = |value: &KeyBytes| {
+		typed_key::<Extremum>(
+			group,
+			&ExtremumSuffix {
+				slot: Asc(1),
+				value: Asc(value.clone()),
+			},
+		)
+		.as_slice()
+		.to_vec()
+	};
+	let mut values: Vec<KeyBytes> =
+		raw.iter().map(|bytes| KeyBytes::new(bytes.clone()).expect("a value not leading with FF")).collect();
+	values.push(KeyBytes::MAX);
+	let mut typed_order = values.clone();
+	typed_order.sort();
+	let mut byte_order = values.clone();
+	byte_order.sort_by_key(|value| encode(value));
+	assert_eq!(byte_order, typed_order, "memcmp of the encoded keys must order Bytes values like the typed order");
+	for pair in typed_order.windows(2) {
+		assert!(encode(&pair[0]) < encode(&pair[1]), "distinct values must encode strictly apart: {pair:?}");
 	}
 }

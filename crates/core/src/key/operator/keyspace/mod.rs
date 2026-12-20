@@ -59,7 +59,6 @@ use crate::{
 pub struct KeyspaceSpec {
 	pub name: &'static str,
 	pub id: KeyspaceId,
-	pub columns: &'static [KeyColumn],
 }
 
 pub const fn columns_width(columns: &[KeyColumn]) -> usize {
@@ -111,7 +110,6 @@ macro_rules! catalogue {
 			$(KeyspaceSpec {
 				name: <$keyspace as Keyspace>::NAME,
 				id: <$keyspace as Keyspace>::ID,
-				columns: <<$keyspace as Keyspace>::GroupedKey as KeyLayout>::COLUMNS,
 			}),*
 		];
 

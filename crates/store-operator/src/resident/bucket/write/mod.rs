@@ -167,10 +167,6 @@ impl<K: Keyspace> StandardBucket<K> {
 		self.generations().staged(entry)
 	}
 
-	pub fn operator(&self) -> OperatorId {
-		self.operator
-	}
-
 	fn suffix_bytes() -> ByteSize {
 		ByteSize::from_bytes(size_of::<K::Suffix>() as u64)
 	}

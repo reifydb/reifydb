@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, ops::Bound};
+use std::{cmp::Ordering, ops::Bound, slice};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
@@ -20,6 +20,7 @@ use crate::{
 		StandardOperatorStore,
 		state::{STATE_LAST_PAGE, StateLastIter, buffered_rows},
 	},
+	types::Scan,
 };
 
 pub(crate) struct GroupBuffer<'a> {
@@ -142,11 +143,15 @@ impl Iterator for StateLastIter<'_> {
 			}
 			if self.stored_index == self.stored.len() && !self.stored_done {
 				record_page_request();
-				let batch = match self.store.persistent.last_batch(
+				let batch = match self.store.persistent.ranges_batch(
 					self.operator,
-					EncodedKeyRange::new(self.start.clone(), self.stored_end.clone()),
+					slice::from_ref(&EncodedKeyRange::new(
+						self.start.clone(),
+						self.stored_end.clone(),
+					)),
+					None,
 					STATE_LAST_PAGE as u64,
-					KeyspaceMask::all(),
+					Scan::Backward,
 				) {
 					Ok(batch) => batch,
 					Err(error) => {

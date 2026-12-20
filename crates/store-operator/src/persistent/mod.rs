@@ -19,7 +19,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::{GroupStateKey, KeyspaceId},
 	metrics::collect::MetricsCollector,
 };
 use reifydb_runtime::shutdown::Shutdown;
@@ -36,7 +36,7 @@ use crate::persistent::{
 };
 use crate::{
 	error::StoreOperatorError,
-	types::{FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch, Scan},
 };
 
 #[derive(Clone)]
@@ -146,29 +146,13 @@ pub trait Fetch: Persistent {
 }
 
 pub trait Page: Persistent {
-	fn range_batch(
+	fn ranges_batch(
 		&self,
 		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError>;
-
-	fn last_batch(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError>;
-
-	fn group_page_after(
-		&self,
-		operator: OperatorId,
-		groups: &[GroupId],
+		ranges: &[EncodedKeyRange],
 		after: Option<&EncodedKey>,
-		batch: u64,
-		mask: KeyspaceMask,
+		limit: u64,
+		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError>;
 }
 

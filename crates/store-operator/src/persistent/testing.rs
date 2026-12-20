@@ -20,7 +20,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::GroupStateKey,
 	metrics::collect::MetricsCollector,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
@@ -29,7 +29,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch, Scan},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,35 +135,15 @@ impl Fetch for TestingSqlite {
 }
 
 impl Page for TestingSqlite {
-	fn range_batch(
+	fn ranges_batch(
 		&self,
 		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		Page::range_batch(&self.tier, operator, range, batch, occupied)
-	}
-
-	fn last_batch(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		Page::last_batch(&self.tier, operator, range, batch, occupied)
-	}
-
-	fn group_page_after(
-		&self,
-		operator: OperatorId,
-		groups: &[GroupId],
+		ranges: &[EncodedKeyRange],
 		after: Option<&EncodedKey>,
-		batch: u64,
-		mask: KeyspaceMask,
+		limit: u64,
+		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		Page::group_page_after(&self.tier, operator, groups, after, batch, mask)
+		Page::ranges_batch(&self.tier, operator, ranges, after, limit, scan)
 	}
 }
 
@@ -299,42 +279,16 @@ impl Fetch for TestingPersistent {
 }
 
 impl Page for TestingPersistent {
-	fn range_batch(
+	fn ranges_batch(
 		&self,
 		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		self.call();
-		let page = self.0.durable.range_batch(operator, range, batch, occupied)?;
-		let outcome = self.0.hooks.on_page(operator, page.items.len());
-		shorten(page, outcome)
-	}
-
-	fn last_batch(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		self.call();
-		let page = self.0.durable.last_batch(operator, range, batch, occupied)?;
-		let outcome = self.0.hooks.on_page(operator, page.items.len());
-		shorten(page, outcome)
-	}
-
-	fn group_page_after(
-		&self,
-		operator: OperatorId,
-		groups: &[GroupId],
+		ranges: &[EncodedKeyRange],
 		after: Option<&EncodedKey>,
-		batch: u64,
-		mask: KeyspaceMask,
+		limit: u64,
+		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		self.call();
-		let page = self.0.durable.group_page_after(operator, groups, after, batch, mask)?;
+		let page = self.0.durable.ranges_batch(operator, ranges, after, limit, scan)?;
 		let outcome = self.0.hooks.on_page(operator, page.items.len());
 		shorten(page, outcome)
 	}

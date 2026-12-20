@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::{Bound, RangeBounds};
+use std::{cmp::Reverse, collections::HashMap, ops::Bound};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
@@ -9,17 +9,28 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask, range::group_inner_range},
+	key::operator::{
+		keyspace::{suffix_fits, suffix_width_of},
+		state::GroupStateKey,
+	},
 	metrics::scan::record_stored_rows_read,
 };
 use reifydb_value::util::cowvec::CowVec;
+use rusqlite::{Connection, params_from_iter, types::Value};
 use tracing::instrument;
 
 use crate::{
+	bound::parts,
 	error::StoreOperatorError,
-	persistent::sqlite::{SqlitePersistent, route},
-	types::OperatorBatch,
+	persistent::sqlite::{SqlitePersistent, sql::key_bound},
+	types::{OperatorBatch, Scan},
 };
+
+const READ_CHUNK: usize = 100;
+
+const GET_COLUMNS: &str = r#""key", "row""#;
+
+const EXISTS_COLUMNS: &str = r#""key", x''"#;
 
 impl SqlitePersistent {
 	#[instrument(name = "store::operator::persistent::sqlite::state_exists", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
@@ -31,12 +42,12 @@ impl SqlitePersistent {
 		if keys.is_empty() || !self.state_written() {
 			return Ok(vec![false; keys.len()]);
 		}
-		let tables = self.inner.tables.mask(operator);
+		check_widths(operator, keys)?;
 		let guard = self.read_conn();
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		route::read::exists_many(conn, operator, tables, keys)
+		Ok(lookup(conn, EXISTS_COLUMNS, operator, keys)?.into_iter().map(|found| found.is_some()).collect())
 	}
 
 	#[instrument(name = "store::operator::persistent::sqlite::get", level = "trace", skip(self, keys), fields(operator = operator.0, key_count = keys.len()))]
@@ -48,136 +59,165 @@ impl SqlitePersistent {
 		if keys.is_empty() || !self.state_written() {
 			return Ok(vec![None; keys.len()]);
 		}
-		let tables = self.inner.tables.mask(operator);
+		check_widths(operator, keys)?;
 		let guard = self.read_conn();
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		Ok(route::read::get(conn, operator, tables, keys)?
-			.into_iter()
-			.map(|bytes| bytes.map(decode_row))
-			.collect())
+		Ok(lookup(conn, GET_COLUMNS, operator, keys)?.into_iter().map(|found| found.map(decode_row)).collect())
 	}
 
-	#[instrument(name = "store::operator::persistent::sqlite::range_batch", level = "trace", skip(self, range), fields(operator = operator.0, batch_size = batch_size))]
-	pub fn range_batch(
+	#[instrument(name = "store::operator::persistent::sqlite::ranges_batch", level = "trace", skip(self, ranges, after), fields(operator = operator.0, range_count = ranges.len(), limit = limit))]
+	pub fn ranges_batch(
 		&self,
 		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch_size: u64,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		self.page(operator, range, batch_size, false)
-	}
-
-	#[instrument(name = "store::operator::persistent::sqlite::last_batch", level = "trace", skip(self, range), fields(operator = operator.0, batch_size = batch_size))]
-	pub fn last_batch(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch_size: u64,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		self.page(operator, range, batch_size, true)
-	}
-
-	#[instrument(name = "store::operator::persistent::sqlite::group_page", level = "trace", skip(self, groups, after), fields(operator = operator.0, group_count = groups.len(), batch_size = batch_size))]
-	pub fn group_page_after(
-		&self,
-		operator: OperatorId,
-		groups: &[GroupId],
+		ranges: &[EncodedKeyRange],
 		after: Option<&EncodedKey>,
-		batch_size: u64,
-		mask: KeyspaceMask,
+		limit: u64,
+		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		if groups.is_empty() || !self.state_written() {
+		if ranges.is_empty() || !self.state_written() {
 			return Ok(OperatorBatch::empty());
 		}
-		let tables = self.inner.tables.mask(operator);
 		let guard = self.read_conn();
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		let mask = mask.intersect(tables.keyspaces());
-		let fetch = batch_size.saturating_add(1);
-		let rows = match after {
-			None => route::bounded::bounded_in(
-				conn,
-				operator,
-				groups,
-				&EncodedKeyRange::all(),
-				fetch,
-				false,
-				mask,
-			),
-			Some(after) => {
-				let mut later = Vec::new();
-				let mut rows = Vec::new();
-				for group in groups {
-					let range = group_inner_range(*group);
-					if range.contains(after) {
-						let rest = EncodedKeyRange::new(
-							Bound::Excluded(after.clone()),
-							Bound::Unbounded,
-						);
-						rows = route::bounded::bounded_in(
-							conn,
-							operator,
-							&[*group],
-							&rest,
-							fetch,
-							false,
-							mask,
-						);
-					} else if matches!(&range.start, Bound::Included(start) | Bound::Excluded(start) if start > after)
-					{
-						later.push(*group);
-					}
-				}
-				rows.extend(route::bounded::bounded_in(
-					conn,
-					operator,
-					&later,
-					&EncodedKeyRange::all(),
-					fetch,
-					false,
-					mask,
-				));
-				rows.sort_by(|left, right| left.0.as_slice().cmp(right.0.as_slice()));
-				rows.truncate(limit_of(fetch));
-				rows
+		let fetch = limit_of(limit.saturating_add(1));
+		let mut ordered: Vec<&EncodedKeyRange> = ranges.iter().collect();
+		match scan {
+			Scan::Forward => {
+				ordered.sort_by(|left, right| lower_rank(&left.start).cmp(&lower_rank(&right.start)))
 			}
-		};
-		record_stored_rows_read(rows.len() as u64);
-		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
-			.into_iter()
-			.map(|(key, bytes)| (GroupStateKey::bound_unchecked(key), decode_row(bytes)))
-			.collect();
-		Ok(into_batch(items, batch_size))
-	}
-
-	fn page(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch_size: u64,
-		reverse: bool,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		if !self.state_written() {
-			return Ok(OperatorBatch::empty());
+			Scan::Backward => ordered.sort_by_key(|range| Reverse(upper_rank(&range.end))),
 		}
-		let tables = self.inner.tables.mask(operator);
-		let guard = self.read_conn();
-		let Some(conn) = guard.as_ref() else {
-			return Err(StoreOperatorError::Closed);
-		};
-		let rows =
-			route::bounded::bounded(conn, operator, tables, &range, batch_size.saturating_add(1), reverse);
+		let mut cursor = after.cloned();
+		let mut rows: Vec<(EncodedKey, Vec<u8>)> = Vec::new();
+		for range in ordered {
+			if rows.len() >= fetch {
+				break;
+			}
+			let page = scan_range(conn, operator, range, cursor.as_ref(), fetch - rows.len(), scan)?;
+			if let Some((key, _)) = page.last() {
+				cursor = Some(key.clone());
+			}
+			rows.extend(page);
+		}
 		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()
 			.map(|(key, bytes)| (GroupStateKey::bound_unchecked(key), decode_row(bytes)))
 			.collect();
-		Ok(into_batch(items, batch_size))
+		Ok(into_batch(items, limit))
 	}
+}
+
+fn lower_rank(bound: &Bound<EncodedKey>) -> (Option<&[u8]>, bool) {
+	match bound {
+		Bound::Unbounded => (None, false),
+		Bound::Included(key) => (Some(key.as_slice()), false),
+		Bound::Excluded(key) => (Some(key.as_slice()), true),
+	}
+}
+
+fn upper_rank(bound: &Bound<EncodedKey>) -> (bool, Option<&[u8]>, bool) {
+	match bound {
+		Bound::Unbounded => (true, None, false),
+		Bound::Included(key) => (false, Some(key.as_slice()), true),
+		Bound::Excluded(key) => (false, Some(key.as_slice()), false),
+	}
+}
+
+fn past(bound: &Bound<EncodedKey>, cursor: Option<&EncodedKey>, scan: Scan) -> Bound<EncodedKey> {
+	let Some(cursor) = cursor else {
+		return bound.clone();
+	};
+	match (bound, scan) {
+		(Bound::Included(key) | Bound::Excluded(key), Scan::Forward) if key > cursor => bound.clone(),
+		(Bound::Included(key) | Bound::Excluded(key), Scan::Backward) if key < cursor => bound.clone(),
+		_ => Bound::Excluded(cursor.clone()),
+	}
+}
+
+fn scan_range(
+	conn: &Connection,
+	operator: OperatorId,
+	range: &EncodedKeyRange,
+	cursor: Option<&EncodedKey>,
+	limit: usize,
+	scan: Scan,
+) -> Result<Vec<(EncodedKey, Vec<u8>)>, StoreOperatorError> {
+	let (start, end, order) = match scan {
+		Scan::Forward => (past(&range.start, cursor, scan), range.end.clone(), "ASC"),
+		Scan::Backward => (range.start.clone(), past(&range.end, cursor, scan), "DESC"),
+	};
+	let mut params = vec![Value::Integer(operator.0 as i64)];
+	let lower = key_bound(&start, ">=", ">", &mut params);
+	let upper = key_bound(&end, "<=", "<", &mut params);
+	params.push(Value::Integer(i64::try_from(limit).unwrap_or(i64::MAX)));
+	let sql = format!(
+		r#"SELECT "key", "row" FROM "operator_state" WHERE "operator" = ?1{lower}{upper} ORDER BY "key" {order} LIMIT ?{}"#,
+		params.len()
+	);
+	let mut stmt = conn.prepare_cached(&sql)?;
+	let rows = stmt
+		.query_map(params_from_iter(params), |row| {
+			Ok((EncodedKey::new(row.get::<_, Vec<u8>>(0)?), row.get::<_, Vec<u8>>(1)?))
+		})?
+		.collect::<Result<_, _>>()?;
+	Ok(rows)
+}
+
+fn lookup(
+	conn: &Connection,
+	columns: &str,
+	operator: OperatorId,
+	keys: &[&EncodedKey],
+) -> Result<Vec<Option<Vec<u8>>>, StoreOperatorError> {
+	let mut wanted: HashMap<&[u8], Vec<usize>> = HashMap::with_capacity(keys.len());
+	for (index, key) in keys.iter().enumerate() {
+		wanted.entry(key.as_slice()).or_default().push(index);
+	}
+	let distinct: Vec<&[u8]> = wanted.keys().copied().collect();
+	let mut answers = vec![None; keys.len()];
+	for chunk in distinct.chunks(READ_CHUNK) {
+		let slots = (2..chunk.len() + 2).map(|at| format!("?{at}")).collect::<Vec<_>>().join(", ");
+		let sql = format!(
+			r#"SELECT {columns} FROM "operator_state" WHERE "operator" = ?1 AND "key" IN ({slots})"#
+		);
+		let mut params = Vec::with_capacity(chunk.len() + 1);
+		params.push(Value::Integer(operator.0 as i64));
+		params.extend(chunk.iter().map(|key| Value::Blob(key.to_vec())));
+		let mut stmt = conn.prepare_cached(&sql)?;
+		let mut rows = stmt.query(params_from_iter(params))?;
+		while let Some(row) = rows.next()? {
+			let key: Vec<u8> = row.get(0)?;
+			let payload: Vec<u8> = row.get(1)?;
+			if let Some(indices) = wanted.get(key.as_slice()) {
+				for index in indices {
+					answers[*index] = Some(payload.clone());
+				}
+			}
+		}
+	}
+	Ok(answers)
+}
+
+fn check_widths(operator: OperatorId, keys: &[&EncodedKey]) -> Result<(), StoreOperatorError> {
+	for key in keys {
+		let (_, keyspace, suffix) = parts(key);
+		if let Some(expected) = suffix_width_of(keyspace)
+			&& suffix_fits(keyspace, suffix.len()) == Some(false)
+		{
+			return Err(StoreOperatorError::SuffixWidth {
+				operator,
+				keyspace,
+				expected,
+				found: suffix.len(),
+			});
+		}
+	}
+	Ok(())
 }
 
 fn limit_of(batch: u64) -> usize {

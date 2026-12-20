@@ -6,13 +6,9 @@ mod enumerate;
 mod flush;
 pub mod metrics;
 pub(crate) mod operator_queue;
-mod registry;
-mod route;
-mod sample;
 pub mod schema;
 pub mod sql;
 mod state;
-pub mod typed;
 
 use std::sync::{
 	Arc,
@@ -26,12 +22,12 @@ use reifydb_runtime::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::sqlite::{OpenMessages, open, pool::ReadPool, sample::Samples};
+use reifydb_store::sqlite::{OpenMessages, open, pool::ReadPool};
 use reifydb_value::error::ValueError;
 use rusqlite::Connection;
 use tracing::instrument;
 
-use crate::persistent::sqlite::{registry::TableRegistry, sample::OperatorSample, schema::ensure_schema};
+use crate::persistent::sqlite::{schema::ensure_schema, sql::STATE_ANY_SQL};
 
 const OPEN_MESSAGES: OpenMessages = OpenMessages {
 	connect: "operator state database could not be opened",
@@ -52,11 +48,9 @@ pub struct SqlitePersistent {
 pub(crate) struct StoreInner {
 	conn: Mutex<Option<Connection>>,
 	readers: ReadPool,
-	tables: TableRegistry,
 	cache_hits: AtomicU64,
 	cache_misses: AtomicU64,
 	state_written: AtomicBool,
-	samples: Mutex<Samples<OperatorSample>>,
 }
 
 impl SqlitePersistent {
@@ -78,17 +72,15 @@ impl SqlitePersistent {
 
 	fn with_connections(conn: Connection, readers: ReadPool) -> Self {
 		ensure_schema(&conn);
-		let tables = TableRegistry::load(&conn);
-		let state_written = !tables.is_empty();
-		let samples = Samples::load(&conn);
+		let state_written = conn
+			.query_row(STATE_ANY_SQL, [], |row| row.get(0))
+			.expect("operator state rows could not be counted at open");
 		let inner = Arc::new(StoreInner {
 			conn: Mutex::new(Some(conn)),
 			readers,
-			tables,
 			cache_hits: AtomicU64::new(0),
 			cache_misses: AtomicU64::new(0),
 			state_written: AtomicBool::new(state_written),
-			samples: Mutex::new(samples),
 		});
 		Self {
 			collector: metrics::page_cache_collector(inner.clone()),
@@ -109,10 +101,6 @@ impl SqlitePersistent {
 
 	fn mark_state_written(&self) {
 		self.inner.state_written.store(true, Ordering::Release);
-	}
-
-	pub fn estimated_rows(&self) -> u64 {
-		self.inner.samples.lock().estimates().map(|((), rows, _)| rows.as_u64()).sum()
 	}
 
 	pub fn set_checkpoint_threshold(&self, frames: u32) {

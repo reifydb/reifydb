@@ -13,7 +13,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
+	key::operator::state::GroupStateKey,
 	metrics::collect::MetricsCollector,
 };
 use reifydb_wal::lsn::Lsn;
@@ -23,7 +23,7 @@ use crate::types::DropMarker;
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{FlushBatch, OperatorBatch},
+	types::{FlushBatch, OperatorBatch, Scan},
 };
 
 impl Persistent for PersistentTier {
@@ -64,52 +64,20 @@ impl Fetch for PersistentTier {
 
 #[cfg_attr(not(all(feature = "sqlite", not(target_arch = "wasm32"))), allow(unused_variables))]
 impl Page for PersistentTier {
-	fn range_batch(
+	fn ranges_batch(
 		&self,
 		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(OperatorBatch::empty()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Testing(testing) => Page::range_batch(testing, operator, range, batch, occupied),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.range_batch(operator, range, batch),
-		}
-	}
-
-	fn last_batch(
-		&self,
-		operator: OperatorId,
-		range: EncodedKeyRange,
-		batch: u64,
-		occupied: KeyspaceMask,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		match self {
-			PersistentTier::Absent => Ok(OperatorBatch::empty()),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Testing(testing) => Page::last_batch(testing, operator, range, batch, occupied),
-			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.last_batch(operator, range, batch),
-		}
-	}
-
-	fn group_page_after(
-		&self,
-		operator: OperatorId,
-		groups: &[GroupId],
+		ranges: &[EncodedKeyRange],
 		after: Option<&EncodedKey>,
-		batch: u64,
-		mask: KeyspaceMask,
+		limit: u64,
+		scan: Scan,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
 			PersistentTier::Absent => Ok(OperatorBatch::empty()),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Testing(testing) => Page::group_page_after(testing, operator, groups, after, batch, mask),
+			PersistentTier::Testing(testing) => Page::ranges_batch(testing, operator, ranges, after, limit, scan),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			PersistentTier::Sqlite(storage) => storage.group_page_after(operator, groups, after, batch, mask),
+			PersistentTier::Sqlite(storage) => storage.ranges_batch(operator, ranges, after, limit, scan),
 		}
 	}
 }

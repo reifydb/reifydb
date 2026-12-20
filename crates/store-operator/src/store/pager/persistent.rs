@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound;
+use std::{ops::Bound, slice};
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::mask::KeyspaceMask};
+use reifydb_core::interface::catalog::flow::OperatorId;
 
 use crate::{
 	error::StoreOperatorError,
 	persistent::{Page as PersistentPage, Persistent, PersistentTier},
 	store::pager::{Page, PageSource, decoded},
+	types::Scan,
 };
 
 pub(crate) struct PersistentPager<'a> {
@@ -38,11 +39,12 @@ impl PageSource for PersistentPager<'_> {
 			self.exhausted = true;
 			return Ok(Vec::new());
 		}
-		let batch = self.persistent.range_batch(
+		let batch = self.persistent.ranges_batch(
 			self.operator,
-			EncodedKeyRange::new(self.lower.clone(), self.end.clone()),
+			slice::from_ref(&EncodedKeyRange::new(self.lower.clone(), self.end.clone())),
+			None,
 			limit,
-			KeyspaceMask::all(),
+			Scan::Forward,
 		)?;
 		self.exhausted = !batch.has_more || batch.items.is_empty();
 		if let Some((key, _)) = batch.items.last() {

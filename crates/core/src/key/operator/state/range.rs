@@ -19,7 +19,7 @@ use crate::{
 			keyspace::root::{CustomManagedSuffix, CustomUnmanagedSuffix, NodeCounter, NodeCounterKey},
 			state::{
 				GroupStateKey, KeyspaceId, ManagedKey, OperatorStateKey, UnmanagedKey, group::GroupId,
-				group_inner_prefix,
+				group_inner_prefix, mask::KeyspaceMask,
 			},
 		},
 		tag::KeyTag,
@@ -44,6 +44,27 @@ pub fn group_inner_range(group: GroupId) -> EncodedKeyRange {
 
 pub fn keyspace_inner_range(group: GroupId, keyspace: KeyspaceId) -> EncodedKeyRange {
 	EncodedKeyRange::prefix(&keyspace_inner_prefix(group, keyspace))
+}
+
+pub fn ranges_of(groups: &[GroupId], mask: KeyspaceMask) -> Vec<EncodedKeyRange> {
+	let mut ordered = groups.to_vec();
+	ordered.sort_by_key(|group| group_inner_prefix(*group));
+	ordered.dedup();
+	let mut keyspaces = mask.held();
+	keyspaces.reverse();
+	let mut ranges = Vec::new();
+	for group in ordered {
+		for run in keyspaces.chunk_by(|high, low| high.0 == low.0 + 1) {
+			let (Some(first), Some(last)) = (run.first(), run.last()) else {
+				continue;
+			};
+			ranges.push(EncodedKeyRange::new(
+				keyspace_inner_range(group, *first).start,
+				keyspace_inner_range(group, *last).end,
+			));
+		}
+	}
+	ranges
 }
 
 pub type KeyspaceInnerRangeSplit = (GroupId, KeyspaceId, Bound<Vec<u8>>, Bound<Vec<u8>>);

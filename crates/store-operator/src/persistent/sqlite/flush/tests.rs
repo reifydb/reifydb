@@ -3,72 +3,64 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_core::{
-	interface::catalog::flow::OperatorId,
-	key::{
-		operator::{
-			keyspace::{
-				due::{CustomManagedLatest, CustomManagedLatestKey},
-				join::{JoinLeft, JoinRight},
-			},
-			state::group::GroupId,
-			traits::Keyspace,
-		},
-		typed::direction::{Asc, Desc},
-	},
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_runtime::shutdown::Shutdown;
-use reifydb_sqlite::SqliteConfig;
-use reifydb_value::{
-	util::{cowvec::CowVec, hash::Hash128},
-	value::row_number::RowNumber,
-};
+use reifydb_core::key::operator::state::GroupStateKey;
+use reifydb_value::util::cowvec::CowVec;
 
 use crate::{
 	persistent::sqlite::{
 		SqlitePersistent,
-		tests::{encode, get, occupied_keyspaces, open, remove_one, scan, set_one, with_conn},
-		typed::table_of,
+		tests::{
+			NEIGHBOUR, OP, extremum, flush, get, group, keys, latest, left, open, remove, right, row, scan,
+			set, with_conn,
+		},
 	},
 	types::{DropMarker, FlushBatch, StagedWrite},
 };
 
-const OP: OperatorId = OperatorId(1);
-
-fn row(body: &str) -> EncodedPodRow {
-	EncodedPodRow::new(body.as_bytes())
+fn encoded(keys: impl IntoIterator<Item = GroupStateKey>) -> Vec<EncodedKey> {
+	let mut keys: Vec<EncodedKey> = keys.into_iter().map(GroupStateKey::into_encoded).collect();
+	keys.sort();
+	keys
 }
 
-fn suffix(n: u64) -> Asc<RowNumber> {
-	Asc(RowNumber(n))
+fn seed_three_groups() -> SqlitePersistent {
+	let store = open();
+	let mut writes = Vec::new();
+	for g in [group(7), group(9)] {
+		for key in [left(g, 1), left(g, 2), right(g, 1), extremum(g, b"x")] {
+			writes.push((OP, key.clone(), StagedWrite::Set(row("op"))));
+			writes.push((NEIGHBOUR, key, StagedWrite::Set(row("neighbour"))));
+		}
+	}
+	writes.push((OP, latest(group(7)), StagedWrite::Set(row("root"))));
+	flush(&store, writes);
+	store
 }
 
 #[test]
-fn a_flush_writes_every_group_into_the_keyspaces_own_table() {
+fn a_flush_writes_every_group_of_the_batch() {
 	let store = open();
-
-	let mut batch = FlushBatch::default();
-	let seven = encode::<JoinLeft>(&JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1)));
-	let nine = encode::<JoinLeft>(&JoinLeft::join(GroupId::hashed(Hash128(9)), suffix(2)));
-	batch.writes.push((OP, seven, StagedWrite::Set(row("seven"))));
-	batch.writes.push((OP, nine, StagedWrite::Set(row("nine"))));
-	store.flush_batch(&batch);
-
-	let rows = scan::<JoinLeft>(&store, OP);
-	assert_eq!(rows.len(), 2, "every group in the bucket must reach the table, not just the first");
+	flush(
+		&store,
+		vec![
+			(OP, left(group(7), 1), StagedWrite::Set(row("seven"))),
+			(OP, left(group(9), 2), StagedWrite::Set(row("nine"))),
+		],
+	);
+	assert_eq!(scan(&store, OP).len(), 2, "every group in the batch must reach the table, not just the first");
 }
 
 #[test]
 fn a_flushed_tombstone_deletes_the_row_rather_than_storing_a_none() {
 	let store = open();
-	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
-
-	set_one::<JoinLeft>(&store, OP, &key, b"live");
-	remove_one::<JoinLeft>(&store, OP, &key);
-
+	set(&store, OP, &left(group(7), 1), "live");
+	remove(&store, OP, &left(group(7), 1));
 	assert!(
-		scan::<JoinLeft>(&store, OP).is_empty(),
+		scan(&store, OP).is_empty(),
 		"a removal must delete the durable row; leaving it behind resurrects state the operator deleted"
 	);
 }
@@ -76,11 +68,9 @@ fn a_flushed_tombstone_deletes_the_row_rather_than_storing_a_none() {
 #[test]
 fn a_flushed_row_survives_the_round_trip_through_its_payload() {
 	let store = open();
-	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
+	set(&store, OP, &left(group(7), 1), "payload");
 
-	set_one::<JoinLeft>(&store, OP, &key, b"payload");
-
-	let stored = get::<JoinLeft>(&store, OP, &key).expect("the row");
+	let stored = get(&store, OP, &left(group(7), 1)).expect("the row");
 	let restored = EncodedPodRow::from(EncodedBytes(CowVec::new(stored)));
 	assert_eq!(
 		String::from_utf8(restored.body().to_vec()).expect("utf8"),
@@ -90,207 +80,103 @@ fn a_flushed_row_survives_the_round_trip_through_its_payload() {
 }
 
 #[test]
-fn a_drop_empties_the_operators_tables_and_a_later_write_reuses_them() {
-	let store = open();
-	let neighbour = OperatorId(2);
-	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
-	set_one::<JoinLeft>(&store, OP, &key, b"before");
-	set_one::<JoinLeft>(&store, neighbour, &key, b"neighbour");
+fn a_drop_removes_every_row_of_the_operator_and_none_of_another() {
+	// One shared table holds every operator, so a drop keyed wrongly wipes a neighbour or leaves rows behind.
+	let store = seed_three_groups();
+	let neighbour_before = keys(&store, NEIGHBOUR);
+	assert_eq!(keys(&store, OP).len(), 9, "precondition: the operator holds rows in several groups and keyspaces");
+
 	let mut batch = FlushBatch::default();
 	batch.drops.push(DropMarker::OperatorState(OP));
 	store.flush_batch(&batch);
-	assert!(scan::<JoinLeft>(&store, OP).is_empty());
-	assert!(occupied_keyspaces(&store, OP).is_empty());
-	assert_eq!(get::<JoinLeft>(&store, neighbour, &key).as_deref(), Some(b"neighbour".as_slice()));
-	set_one::<JoinLeft>(&store, OP, &key, b"after");
-	assert_eq!(get::<JoinLeft>(&store, OP, &key).as_deref(), Some(b"after".as_slice()));
+
+	assert!(keys(&store, OP).is_empty(), "every row of the dropped operator must be gone");
+	assert_eq!(keys(&store, NEIGHBOUR), neighbour_before, "the neighbour must keep every row");
+	assert_eq!(store.occupied_operators().unwrap(), vec![NEIGHBOUR]);
+	set(&store, OP, &left(group(7), 1), "after");
+	assert_eq!(get(&store, OP, &left(group(7), 1)).as_deref(), Some(row("after").as_slice()));
 }
 
-fn group(n: u128) -> GroupId {
-	GroupId::hashed(Hash128(n))
+#[test]
+fn a_drop_runs_before_the_writes_of_its_own_flush() {
+	// Applied after the writes, the drop would erase the operator's first rows of its new life.
+	let store = open();
+	for n in 0..5 {
+		set(&store, OP, &left(group(7), n), "old");
+	}
+	let mut batch = FlushBatch::default();
+	batch.drops.push(DropMarker::OperatorState(OP));
+	batch.writes.push((OP, left(group(7), 1), StagedWrite::Set(row("new"))));
+	store.flush_batch(&batch);
+
+	assert_eq!(keys(&store, OP), encoded([left(group(7), 1)]));
+	assert_eq!(get(&store, OP, &left(group(7), 1)).as_deref(), Some(row("new").as_slice()));
 }
 
 #[test]
 fn a_forget_pass_deletes_the_group_from_every_keyspace_and_nothing_else() {
-	let store = open();
-	let neighbour = OperatorId(2);
-	let left = JoinLeft::join(group(7), suffix(1));
-	let right = JoinRight::join(group(7), suffix(1));
-	let other_group = JoinLeft::join(group(9), suffix(1));
-	set_one::<JoinLeft>(&store, OP, &left, b"gone");
-	set_one::<JoinRight>(&store, OP, &right, b"gone");
-	set_one::<JoinLeft>(&store, OP, &other_group, b"keep");
-	set_one::<JoinLeft>(&store, neighbour, &left, b"keep");
+	// The forget is one prefix delete; a wrong prefix leaves rows of a keyspace behind or reaches the next group.
+	let store = seed_three_groups();
+	let neighbour_before = keys(&store, NEIGHBOUR);
 
 	let mut batch = FlushBatch::default();
 	batch.forgotten.push((OP, group(7)));
 	store.flush_batch(&batch);
 
-	assert!(get::<JoinLeft>(&store, OP, &left).is_none());
-	assert!(get::<JoinRight>(&store, OP, &right).is_none());
-	assert!(get::<JoinLeft>(&store, OP, &other_group).is_some(), "another group must stay");
-	assert!(get::<JoinLeft>(&store, neighbour, &left).is_some(), "another operator must stay");
+	let survivors = encoded([
+		left(group(9), 1),
+		left(group(9), 2),
+		right(group(9), 1),
+		extremum(group(9), b"x"),
+		latest(group(7)),
+	]);
+	assert_eq!(keys(&store, OP), survivors, "exactly the forgotten group's rows go, root rows naming it stay");
+	assert_eq!(keys(&store, NEIGHBOUR), neighbour_before, "another operator's copy of the group must stay");
 }
 
 #[test]
 fn a_row_written_in_the_same_flush_as_its_forget_pass_does_not_survive() {
 	let store = open();
-	let key = JoinLeft::join(group(7), suffix(1));
 	let mut batch = FlushBatch::default();
-	batch.writes.push((OP, encode::<JoinLeft>(&key), StagedWrite::Set(row("late"))));
+	batch.writes.push((OP, left(group(7), 1), StagedWrite::Set(row("late"))));
 	batch.forgotten.push((OP, group(7)));
 
 	store.flush_batch(&batch);
 
-	assert!(get::<JoinLeft>(&store, OP, &key).is_none());
+	assert!(get(&store, OP, &left(group(7), 1)).is_none());
 }
 
 #[test]
-fn a_forget_pass_of_a_group_with_no_table_is_harmless() {
+fn a_forget_pass_of_a_group_with_no_rows_is_harmless() {
 	let store = open();
+	set(&store, OP, &left(group(9), 1), "kept");
 	let mut batch = FlushBatch::default();
 	batch.forgotten.push((OP, group(7)));
 
 	store.flush_batch(&batch);
 
-	assert!(scan::<JoinLeft>(&store, OP).is_empty());
+	assert_eq!(keys(&store, OP), encoded([left(group(9), 1)]));
 }
 
 #[test]
 fn a_crash_inside_the_flush_rolls_back_the_writes_and_the_forget_pass_together() {
 	let store = open();
-	let doomed = JoinLeft::join(group(7), suffix(1));
-	let written_late = JoinLeft::join(group(9), suffix(1));
-	set_one::<JoinLeft>(&store, OP, &doomed, b"data");
+	let doomed = left(group(7), 1);
+	let written_late = left(group(9), 1);
+	set(&store, OP, &doomed, "data");
 	with_conn(&store, |conn| {
-		conn.execute_batch(&format!(
-			r#"CREATE TRIGGER crash BEFORE DELETE ON "{}" BEGIN SELECT RAISE(ABORT, 'crash'); END;"#,
-			table_of(JoinLeft::NAME, OP)
-		))
+		conn.execute_batch(
+			r#"CREATE TRIGGER crash BEFORE DELETE ON "operator_state" BEGIN SELECT RAISE(ABORT, 'crash'); END;"#,
+		)
 		.unwrap();
 	});
 	let mut batch = FlushBatch::default();
-	batch.writes.push((OP, encode::<JoinLeft>(&written_late), StagedWrite::Set(row("new"))));
+	batch.writes.push((OP, written_late.clone(), StagedWrite::Set(row("new"))));
 	batch.forgotten.push((OP, group(7)));
 
 	let crashed = catch_unwind(AssertUnwindSafe(|| store.flush_batch(&batch)));
 
 	assert!(crashed.is_err(), "precondition: the trigger must fail the flush, or this proves nothing");
-	assert!(get::<JoinLeft>(&store, OP, &doomed).is_some(), "the group must be back after the rollback");
-	assert!(
-		get::<JoinLeft>(&store, OP, &written_late).is_none(),
-		"the write must not land without the forget pass"
-	);
-}
-
-fn forget(store: &SqlitePersistent, groups: impl IntoIterator<Item = u128>) {
-	let mut batch = FlushBatch::default();
-	batch.forgotten.extend(groups.into_iter().map(|n| (OP, group(n))));
-	store.flush_batch(&batch);
-}
-
-#[test]
-fn a_forgotten_group_leaves_the_row_count_with_every_row_sqlite_deletes_for_it() {
-	// Latest rows sit under the root group, so matching that group must miss them and never lower the count.
-	let store = open();
-	for n in [7, 9] {
-		set_one::<JoinLeft>(&store, OP, &JoinLeft::join(group(n), suffix(1)), b"row");
-		set_one::<CustomManagedLatest>(
-			&store,
-			OP,
-			&CustomManagedLatestKey {
-				group: Desc(group(n)),
-			},
-			b"latest",
-		);
-	}
-	set_one::<JoinLeft>(&store, OperatorId(2), &JoinLeft::join(group(7), suffix(1)), b"neighbour");
-	assert_eq!(store.estimated_rows(), 5);
-
-	forget(&store, [7]);
-
-	let left = scan::<JoinLeft>(&store, OP).len()
-		+ scan::<CustomManagedLatest>(&store, OP).len()
-		+ scan::<JoinLeft>(&store, OperatorId(2)).len();
-	assert_eq!(left, 3, "precondition: sqlite deletes both rows of the group");
-	assert_eq!(store.estimated_rows(), 3);
-}
-
-#[test]
-fn a_dropped_operator_leaves_the_row_count_and_its_later_writes_enter_it() {
-	// The drop runs before the writes of the same flush, so counting it after them must lose the new row.
-	let store = open();
-	for n in 0..5 {
-		set_one::<JoinLeft>(&store, OP, &JoinLeft::join(group(7), suffix(n)), b"old");
-	}
-	set_one::<JoinLeft>(&store, OperatorId(2), &JoinLeft::join(group(7), suffix(1)), b"neighbour");
-
-	let mut batch = FlushBatch::default();
-	batch.drops.push(DropMarker::OperatorState(OP));
-	let key = encode::<JoinLeft>(&JoinLeft::join(group(7), suffix(1)));
-	batch.writes.push((OP, key, StagedWrite::Set(row("new"))));
-	store.flush_batch(&batch);
-
-	assert_eq!(scan::<JoinLeft>(&store, OP).len(), 1, "precondition: only the new row is stored");
-	assert_eq!(store.estimated_rows(), 2);
-}
-
-#[test]
-fn a_row_written_and_forgotten_in_one_flush_is_never_counted() {
-	let store = open();
-	let mut batch = FlushBatch::default();
-	let key = encode::<JoinLeft>(&JoinLeft::join(group(7), suffix(1)));
-	batch.writes.push((OP, key, StagedWrite::Set(row("late"))));
-	batch.forgotten.push((OP, group(7)));
-
-	store.flush_batch(&batch);
-
-	assert_eq!(store.estimated_rows(), 0, "a forget applied before the writes must count a row that is gone");
-}
-
-#[test]
-fn a_flush_that_cannot_save_its_row_count_keeps_neither_the_rows_nor_the_count() {
-	// Saved in another transaction the count must drift from the rows after a crash, without any error.
-	let (config, _guard) = SqliteConfig::in_memory();
-	let store = SqlitePersistent::new(config.clone());
-	set_one::<JoinLeft>(&store, OP, &JoinLeft::join(group(7), suffix(1)), b"kept");
-	with_conn(&store, |conn| {
-		conn.execute_batch(
-			r#"CREATE TRIGGER crash BEFORE INSERT ON "state_size_sample" BEGIN SELECT RAISE(ABORT, 'crash'); END;"#,
-		)
-		.unwrap();
-	});
-
-	let lost = JoinLeft::join(group(7), suffix(2));
-	let crashed = catch_unwind(AssertUnwindSafe(|| set_one::<JoinLeft>(&store, OP, &lost, b"lost")));
-
-	assert!(crashed.is_err(), "precondition: the trigger must fail the flush");
-	assert_eq!(scan::<JoinLeft>(&store, OP).len(), 1);
-	assert_eq!(store.estimated_rows(), 1);
-	store.shutdown().unwrap();
-	assert_eq!(SqlitePersistent::new(config).estimated_rows(), 1);
-}
-
-#[test]
-fn forgetting_half_the_groups_halves_a_sampled_row_count_across_a_restart() {
-	// Past the sample size the count is scaled up, so one entry kept for a forgotten group must count many times.
-	let (config, _guard) = SqliteConfig::in_memory();
-	let store = SqlitePersistent::new(config.clone());
-	let mut batch = FlushBatch::default();
-	for n in 0..200u128 {
-		for at in 0..100 {
-			let key = encode::<JoinLeft>(&JoinLeft::join(group(n), suffix(at)));
-			batch.writes.push((OP, key, StagedWrite::Set(row("row"))));
-		}
-	}
-	store.flush_batch(&batch);
-	let before = store.estimated_rows();
-	assert!((18_000..=22_000).contains(&before), "20000 rows are stored, {before} are estimated");
-
-	forget(&store, 0..100);
-
-	let after = store.estimated_rows();
-	assert!((9_000..=11_000).contains(&after), "10000 rows are stored, {after} are estimated");
-	store.shutdown().unwrap();
-	assert_eq!(SqlitePersistent::new(config).estimated_rows(), after, "a restart must not change the count");
+	assert!(get(&store, OP, &doomed).is_some(), "the group must be back after the rollback");
+	assert!(get(&store, OP, &written_late).is_none(), "the write must not land without the forget pass");
 }
