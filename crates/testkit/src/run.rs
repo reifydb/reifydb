@@ -2,7 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::env;
+#[cfg(reifydb_dst)]
+use std::panic::resume_unwind;
 
+#[cfg(reifydb_dst)]
+use reifydb_runtime::actor::system::dst::StepResult;
 use reifydb_runtime::{RuntimeConfig, actor::system::ActorSystem};
 #[cfg(not(reifydb_dst))]
 use reifydb_runtime::{context::clock::Clock, sync::waiter::WaiterHandle};
@@ -13,6 +17,8 @@ use crate::seed::{Seeds, resolve};
 const WAIT_LIMIT: Duration = Duration::from_seconds_const(5);
 #[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(1);
+#[cfg(reifydb_dst)]
+const STEP_LIMIT: u64 = 1_000_000;
 
 pub fn each_seed(name: &str, body: impl Fn(Seeds)) {
 	for index in 0..iterations() {
@@ -54,6 +60,33 @@ pub fn await_until<T>(_system: &ActorSystem, what: &str, mut probe: impl FnMut()
 			panic!("{what}: not true within {} seconds", WAIT_LIMIT.to_std().as_secs());
 		}
 		pause.wait_timeout(POLL_EVERY);
+	}
+}
+
+#[cfg(reifydb_dst)]
+pub fn step_until<T>(system: &ActorSystem, what: &str, mut probe: impl FnMut() -> Option<T>) -> T {
+	let mut steps = 0;
+	loop {
+		if let Some(value) = probe() {
+			return value;
+		}
+		if steps >= STEP_LIMIT {
+			panic!("{what}: not true within {STEP_LIMIT} steps");
+		}
+		steps += 1;
+		match system.step() {
+			StepResult::Processed {
+				..
+			}
+			| StepResult::Stopped {
+				..
+			} => {}
+			StepResult::Panicked {
+				payload,
+				..
+			} => resume_unwind(payload),
+			StepResult::Idle => panic!("{what}: not true once every actor was idle"),
+		}
 	}
 }
 

@@ -47,6 +47,9 @@ struct DstActorCell<A: Actor> {
 
 impl<A: Actor> DstProcessable for DstActorCell<A> {
 	fn process_one(&self) -> Option<Directive> {
+		if self.ctx.is_cancelled() {
+			return Some(Directive::Stop);
+		}
 		let msg = self.queue.borrow_mut().pop_front()?;
 		let mut state_ref = self.state.borrow_mut();
 		if let Some(ref mut state) = *state_ref {

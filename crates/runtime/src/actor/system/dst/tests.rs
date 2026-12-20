@@ -491,3 +491,61 @@ fn test_seeded_order_picks_among_child_scopes() {
 	}
 	assert_eq!(firsts.len(), 2, "16 schedule seeds always ran the same child scope first: {firsts:?}");
 }
+
+#[test]
+fn a_cancelled_actor_handles_no_further_message() {
+	// The host loop stops a cancelled actor before its next message; handling it here lets shutdown finish cut-off
+	// work.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_signal(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	for msg in ["a", "b", "c"] {
+		handle.actor_ref.send(msg.into()).unwrap();
+	}
+	assert!(matches!(system.step(), StepResult::Processed { .. }));
+	system.cancellation_token().cancel();
+	assert!(matches!(system.step(), StepResult::Stopped { .. }), "a cancelled actor must stop on its next turn");
+	assert_eq!(*log.lock(), vec!["a".to_string()], "no message may run after the cancel");
+}
+
+#[test]
+fn a_scope_shutdown_stops_its_actors_before_their_queued_messages() {
+	// A subsystem stops through its scope; running the queue first is how a half-built backfill finished under DST.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let scope = system.scope();
+	let handle = scope.spawn_signal(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	for msg in ["a", "b", "c"] {
+		handle.actor_ref.send(msg.into()).unwrap();
+	}
+	scope.shutdown();
+	assert!(log.lock().is_empty(), "queued messages ran after the scope was shut down: {:?}", log.lock());
+	assert!(!handle.actor_ref.is_alive(), "the scope shutdown must leave its actor stopped");
+}
+
+#[test]
+fn a_scope_shutdown_leaves_the_parent_actors_running() {
+	// Checking the wrong token stops every actor at the first subsystem shutdown, not just that subsystem's.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let parent = system.spawn_signal(
+		"parent",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	system.scope().shutdown();
+	parent.actor_ref.send("still running".into()).unwrap();
+	system.run_until_idle();
+	assert_eq!(*log.lock(), vec!["still running".to_string()]);
+}
