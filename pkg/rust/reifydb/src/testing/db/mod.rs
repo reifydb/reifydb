@@ -436,7 +436,7 @@ pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -
 pub fn await_flows_caught_up(db: &Database, timeout: impl Into<ValueDuration>) -> Result<bool, ValueError> {
 	let progress = db.progress();
 	let target = progress.tx().current()?;
-	progress.reader().wait_for_flow_caught_up(target, timeout.into())
+	progress.reader().advance_until_flow_caught_up(target, POLL_STEP, timeout.into())
 }
 
 pub struct TempDbPath {

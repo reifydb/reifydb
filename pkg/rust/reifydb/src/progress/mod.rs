@@ -22,6 +22,7 @@ use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::Database;
 
+#[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(2);
 
 pub struct Progress<'a> {
@@ -149,80 +150,118 @@ impl ReaderProgress<'_> {
 	/// `RuntimeConfig::seeded(..)` gets a stopped `MockClock`, and a deadline derived from it can
 	/// never be reached, turning a position that never arrives into a permanent hang instead of
 	/// a bounded `false`.
-	#[cfg(not(reifydb_dst))]
 	pub fn wait_for_ephemeral_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
-		if self.ephemeral_subscription() >= version {
-			return true;
-		}
-		let deadline = self.clock.instant() + timeout.to_std();
-		loop {
-			if self.ephemeral_subscription() >= version {
-				return true;
-			}
-			if self.clock.instant() >= deadline {
-				return self.ephemeral_subscription() >= version;
-			}
-			thread::sleep(POLL_EVERY.to_std());
-		}
+		self.await_until(timeout, |reader| Ok(reader.ephemeral_subscription() >= version))
+			.expect("the subscription probe never errs")
 	}
 
 	/// Waits for every deferred flow to have materialized output covering `version`, returning
 	/// whether they got there. Wall-clock `timeout`, for the reason given on
 	/// [`Self::wait_for_ephemeral_subscription`].
-	#[cfg(not(reifydb_dst))]
 	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
 		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
-		let deadline = self.clock.instant() + timeout.to_std();
-		loop {
+		self.await_until(timeout, |reader| {
 			if let Some(caught_up) = &caught_up {
 				caught_up.ensure_healthy()?;
 			}
-			if self.flow_caught_up() >= version {
+			Ok(reader.flow_caught_up() >= version)
+		})
+	}
+
+	pub fn advance_until_ephemeral_subscription(
+		&self,
+		version: CommitVersion,
+		step: Duration,
+		timeout: Duration,
+	) -> bool {
+		self.advance_until(step, timeout, |reader| Ok(reader.ephemeral_subscription() >= version))
+			.expect("the subscription probe never errs")
+	}
+
+	pub fn advance_until_flow_caught_up(
+		&self,
+		version: CommitVersion,
+		step: Duration,
+		timeout: Duration,
+	) -> Result<bool, ValueError> {
+		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
+		self.advance_until(step, timeout, |reader| {
+			if let Some(caught_up) = &caught_up {
+				caught_up.ensure_healthy()?;
+			}
+			Ok(reader.flow_caught_up() >= version)
+		})
+	}
+
+	#[cfg(not(reifydb_dst))]
+	pub fn await_until(
+		&self,
+		timeout: Duration,
+		mut probe: impl FnMut(&Self) -> Result<bool, ValueError>,
+	) -> Result<bool, ValueError> {
+		let deadline = self.clock.instant() + timeout.to_std();
+		loop {
+			if probe(self)? {
 				return Ok(true);
 			}
 			if self.clock.instant() >= deadline {
-				return Ok(self.flow_caught_up() >= version);
+				return probe(self);
 			}
 			thread::sleep(POLL_EVERY.to_std());
 		}
 	}
 
 	#[cfg(reifydb_dst)]
-	pub fn wait_for_ephemeral_subscription(&self, version: CommitVersion, timeout: Duration) -> bool {
-		for _ in 0..timeout.to_std().as_nanos() / POLL_EVERY.to_std().as_nanos() {
-			if self.ephemeral_subscription() >= version {
-				return true;
-			}
-			drive(self.db);
+	pub fn await_until(
+		&self,
+		timeout: Duration,
+		mut probe: impl FnMut(&Self) -> Result<bool, ValueError>,
+	) -> Result<bool, ValueError> {
+		if probe(self)? {
+			return Ok(true);
 		}
-		self.ephemeral_subscription() >= version
+		if timeout.to_std().is_zero() {
+			return Ok(false);
+		}
+		self.db.spawner().system().run_until_idle_or_panic();
+		probe(self)
+	}
+
+	#[cfg(not(reifydb_dst))]
+	pub fn advance_until(
+		&self,
+		_step: Duration,
+		timeout: Duration,
+		probe: impl FnMut(&Self) -> Result<bool, ValueError>,
+	) -> Result<bool, ValueError> {
+		self.await_until(timeout, probe)
 	}
 
 	#[cfg(reifydb_dst)]
-	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
-		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
-		for _ in 0..timeout.to_std().as_nanos() / POLL_EVERY.to_std().as_nanos() {
-			if let Some(caught_up) = &caught_up {
-				caught_up.ensure_healthy()?;
-			}
-			if self.flow_caught_up() >= version {
+	pub fn advance_until(
+		&self,
+		step: Duration,
+		timeout: Duration,
+		mut probe: impl FnMut(&Self) -> Result<bool, ValueError>,
+	) -> Result<bool, ValueError> {
+		let system = self.db.spawner().system();
+		let start = system.clock().now().to_nanos();
+		let budget =
+			i64::try_from(timeout.to_std().as_nanos()).expect("a wait timeout fits in i64 nanoseconds");
+		loop {
+			if probe(self)? {
 				return Ok(true);
 			}
-			drive(self.db);
+			system.run_until_idle_or_panic();
+			if probe(self)? {
+				return Ok(true);
+			}
+			if system.clock().now().to_nanos() - start >= budget {
+				return Ok(false);
+			}
+			system.advance_time(step);
 		}
-		if let Some(caught_up) = &caught_up {
-			caught_up.ensure_healthy()?;
-		}
-		Ok(self.flow_caught_up() >= version)
 	}
-}
-
-#[cfg(reifydb_dst)]
-fn drive(db: &Database) {
-	let system = db.spawner().system();
-	system.run_until_idle_or_panic();
-	system.advance_time(POLL_EVERY);
-	system.run_until_idle_or_panic();
 }
 
 pub struct FlowPositions<'a> {
