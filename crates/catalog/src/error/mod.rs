@@ -256,8 +256,9 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
-	#[error("namespace `system::subscription::queue` is reserved for durable subscription queues")]
-	DurableSubscriptionQueueNamespace {
+	#[error("namespace `{namespace}` is reserved for the engine")]
+	SystemNamespaceReserved {
+		namespace: String,
 		fragment: Fragment,
 	},
 

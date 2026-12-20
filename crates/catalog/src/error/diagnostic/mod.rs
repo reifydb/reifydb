@@ -43,9 +43,8 @@ use crate::error::{
 			ephemeral_procedure_id_collision, migration_hash_mismatch, migration_no_rollback_body,
 		},
 		view::{
-			durable_subscription_queue_namespace, durable_subscription_queue_view,
-			namespace_has_windowed_view_group_member, windowed_view_group_member,
-			windowed_view_group_namespace_not_empty,
+			durable_subscription_queue_view, namespace_has_windowed_view_group_member,
+			system_namespace_reserved, windowed_view_group_member, windowed_view_group_namespace_not_empty,
 		},
 	},
 };
@@ -193,9 +192,10 @@ impl IntoDiagnostic for CatalogError {
 				subscription,
 				fragment,
 			} => durable_subscription_queue_view(view, subscription, fragment),
-			CatalogError::DurableSubscriptionQueueNamespace {
+			CatalogError::SystemNamespaceReserved {
+				namespace,
 				fragment,
-			} => durable_subscription_queue_namespace(fragment),
+			} => system_namespace_reserved(namespace, fragment),
 			CatalogError::NamespaceHasWindowedViewGroupMember {
 				namespace,
 				group,

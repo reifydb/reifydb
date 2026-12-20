@@ -97,7 +97,10 @@ fn policy_target_type_for_scan(source: &ResolvedObject) -> PolicyTargetType {
 
 #[inline]
 fn policy_matches_scan(policy: &Policy, target_type: PolicyTargetType, target_ns: &str, target_obj: &str) -> bool {
-	policy.enabled && policy.target_type == target_type && scope_matches(policy, target_ns, target_obj)
+	policy.enabled
+		&& policy.target_type == target_type
+		&& scope_matches(policy, target_ns, target_obj)
+		&& !(policy.target_namespace.is_none() && (target_ns == "system" || target_ns.starts_with("system::")))
 }
 
 #[inline]

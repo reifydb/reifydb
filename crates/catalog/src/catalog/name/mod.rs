@@ -49,8 +49,12 @@ impl Catalog {
 			namespace,
 			name,
 		} = target;
-		if !allowed.subscription_queue_namespace {
-			self.reject_subscription_queue_namespace(namespace, name)?;
+		if namespace == NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE {
+			if !allowed.subscription_queue_namespace {
+				self.reject_subscription_queue_namespace(namespace, name)?;
+			}
+		} else if !txn.identity().is_system() {
+			self.reject_system_namespace(txn, namespace, name)?;
 		}
 		let text = name.text();
 		let Some(existing) = self.find_name_holder(txn, namespace, text, creating, allowed)? else {
@@ -72,7 +76,28 @@ impl Catalog {
 		name: &Fragment,
 	) -> Result<(), ValueError> {
 		if namespace == NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE {
-			return Err(CatalogError::DurableSubscriptionQueueNamespace {
+			return Err(CatalogError::SystemNamespaceReserved {
+				namespace: "system::subscription::queue".to_string(),
+				fragment: name.clone(),
+			}
+			.into());
+		}
+		Ok(())
+	}
+
+	pub fn reject_system_namespace(
+		&self,
+		txn: &mut Transaction<'_>,
+		namespace: NamespaceId,
+		name: &Fragment,
+	) -> Result<(), ValueError> {
+		let Some(target) = self.find_namespace(txn, namespace)? else {
+			return Ok(());
+		};
+		let full = target.name();
+		if full == "system" || full.starts_with("system::") {
+			return Err(CatalogError::SystemNamespaceReserved {
+				namespace: full.to_string(),
 				fragment: name.clone(),
 			}
 			.into());

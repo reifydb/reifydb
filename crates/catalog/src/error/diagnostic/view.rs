@@ -35,23 +35,6 @@ pub(crate) fn durable_subscription_queue_view(view: String, subscription: String
 	}
 }
 
-pub(crate) fn durable_subscription_queue_namespace(fragment: Fragment) -> Diagnostic {
-	Diagnostic {
-		code: "CA_144".to_string(),
-		rql: None,
-		message: "namespace 'system::subscription::queue' is reserved for durable subscription queues"
-			.to_string(),
-		fragment,
-		label: Some("reserved namespace".to_string()),
-		help: Some("objects here are created by `create durable subscription`; choose a different namespace"
-			.to_string()),
-		column: None,
-		notes: vec![],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
 pub(crate) fn namespace_has_windowed_view_group_member(
 	namespace: String,
 	group: String,
@@ -87,6 +70,21 @@ pub(crate) fn windowed_view_group_namespace_not_empty(
 		fragment,
 		label: Some("the group's namespace is not empty".to_string()),
 		help: Some(format!("drop {holds} `{namespace}::{name}` first, then drop the group")),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn system_namespace_reserved(namespace: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_149".to_string(),
+		rql: None,
+		message: format!("namespace '{}' is reserved for the engine", namespace),
+		fragment,
+		label: Some("reserved namespace".to_string()),
+		help: Some("objects under `system` are created by the engine; choose a different namespace".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,

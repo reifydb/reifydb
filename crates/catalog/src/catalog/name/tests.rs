@@ -413,8 +413,8 @@ fn the_subscription_queue_namespace_refuses_a_name_without_the_durable_allowance
 			NameKind::Table,
 		)
 		.expect_err("a plain create in the queue namespace must be refused");
-	assert_eq!(err.code, "CA_144", "{}", err.message);
-	assert_eq!(err.message, "namespace 'system::subscription::queue' is reserved for durable subscription queues");
+	assert_eq!(err.code, "CA_149", "{}", err.message);
+	assert_eq!(err.message, "namespace 'system::subscription::queue' is reserved for the engine");
 }
 
 #[test]
@@ -436,5 +436,5 @@ fn a_relationship_in_the_subscription_queue_namespace_is_refused() {
 			},
 		)
 		.expect_err("a relationship in the queue namespace must be refused");
-	assert_eq!(err.code, "CA_144", "{}", err.message);
+	assert_eq!(err.code, "CA_149", "{}", err.message);
 }

@@ -269,16 +269,15 @@ fn only_the_durable_ddl_creates_in_the_queue_namespace() {
 		"create durable subscription system::subscription::queue::feed { id: int32 } as { from test::src }",
 	] {
 		let error = refused(&t, rql);
-		assert_eq!(error.code, "CA_144", "{rql}: {}", error.message);
+		assert_eq!(error.code, "CA_149", "{rql}: {}", error.message);
 		assert_eq!(
-			error.message,
-			"namespace 'system::subscription::queue' is reserved for durable subscription queues",
+			error.message, "namespace 'system::subscription::queue' is reserved for the engine",
 			"{rql}"
 		);
 		assert_eq!(error.label.as_deref(), Some("reserved namespace"), "{rql}");
 		assert_eq!(
 			error.help.as_deref(),
-			Some("objects here are created by `create durable subscription`; choose a different namespace"),
+			Some("objects under `system` are created by the engine; choose a different namespace"),
 			"{rql}"
 		);
 	}
