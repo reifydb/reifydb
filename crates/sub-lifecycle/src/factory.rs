@@ -52,9 +52,14 @@ use crate::{
 
 const NO_FLUSH_ENGINE: &str = "store has no flush engine";
 
+#[cfg(not(reifydb_dst))]
 const RUN_ALL_TIMEOUT: Duration = Duration::from_seconds_const(30);
 
-fn wait_all(actor_refs: &[ActorRef<LifecycleMessage>], message: fn(Arc<WaiterHandle>) -> LifecycleMessage) {
+fn wait_all(
+	spawner: &ActorSpawner,
+	actor_refs: &[ActorRef<LifecycleMessage>],
+	message: fn(Arc<WaiterHandle>) -> LifecycleMessage,
+) {
 	let waiters: Vec<Arc<WaiterHandle>> = actor_refs
 		.iter()
 		.filter_map(|actor_ref| {
@@ -62,6 +67,11 @@ fn wait_all(actor_refs: &[ActorRef<LifecycleMessage>], message: fn(Arc<WaiterHan
 			actor_ref.send_blocking(message(waiter.clone())).ok().map(|_| waiter)
 		})
 		.collect();
+	await_answers(spawner, waiters);
+}
+
+#[cfg(not(reifydb_dst))]
+fn await_answers(_spawner: &ActorSpawner, waiters: Vec<Arc<WaiterHandle>>) {
 	for waiter in waiters {
 		assert!(
 			waiter.wait_timeout(RUN_ALL_TIMEOUT),
@@ -70,14 +80,25 @@ fn wait_all(actor_refs: &[ActorRef<LifecycleMessage>], message: fn(Arc<WaiterHan
 	}
 }
 
-fn run_all(actor_refs: &[ActorRef<LifecycleMessage>]) {
-	wait_all(actor_refs, |waiter| LifecycleMessage::RunToExhaustion {
+#[cfg(reifydb_dst)]
+fn await_answers(spawner: &ActorSpawner, waiters: Vec<Arc<WaiterHandle>>) {
+	spawner.system().run_until_idle_or_panic();
+	for waiter in waiters {
+		assert!(
+			waiter.wait_timeout(Duration::from_seconds_const(0)),
+			"a lifecycle task did not answer once every actor was idle"
+		);
+	}
+}
+
+fn run_all(spawner: &ActorSpawner, actor_refs: &[ActorRef<LifecycleMessage>]) {
+	wait_all(spawner, actor_refs, |waiter| LifecycleMessage::RunToExhaustion {
 		waiter,
 	});
 }
 
-fn settle(actor_refs: &[ActorRef<LifecycleMessage>]) {
-	wait_all(actor_refs, |waiter| LifecycleMessage::Settle {
+fn settle(spawner: &ActorSpawner, actor_refs: &[ActorRef<LifecycleMessage>]) {
+	wait_all(spawner, actor_refs, |waiter| LifecycleMessage::Settle {
 		waiter,
 	});
 }
@@ -218,9 +239,11 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 		let actor_refs: Vec<ActorRef<LifecycleMessage>> =
 			handles.iter().map(|handle| handle.actor_ref().clone()).collect();
 		let settle_refs = actor_refs.clone();
+		let run_spawner = spawner.clone();
+		let settle_spawner = spawner.clone();
 		ioc.register_service::<LifecycleTrigger>(LifecycleTrigger::new(
-			move || run_all(&actor_refs),
-			move || settle(&settle_refs),
+			move || run_all(&run_spawner, &actor_refs),
+			move || settle(&settle_spawner, &settle_refs),
 		));
 
 		Ok(Box::new(LifecycleSubsystem::new(handles, task_names, coverage, plane, engine, watermarks)))
