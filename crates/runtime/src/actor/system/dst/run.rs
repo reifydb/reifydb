@@ -101,8 +101,11 @@ impl ActorSystem {
 
 			match next_deadline {
 				Some(deadline) if deadline <= target_nanos => {
-					self.inner.mock_clock.set_nanos(deadline);
-					fire_due_timers(&self.inner.timer_heap, deadline);
+					let now_nanos = u64::try_from(self.inner.mock_clock.now().to_nanos())
+						.expect("mock clock is never before the Unix epoch");
+					let at = deadline.max(now_nanos);
+					self.inner.mock_clock.set_nanos(at);
+					fire_due_timers(&self.inner.timer_heap, at);
 				}
 				_ => break,
 			}

@@ -162,7 +162,7 @@ pub(crate) fn fire_due_timers(heap: &DstTimerHeap, now_nanos: u64) -> usize {
 				fired += 1;
 
 				if continue_repeating && !entry.cancelled.load(Ordering::SeqCst) {
-					let next_deadline = entry.deadline_nanos + interval_nanos;
+					let next_deadline = now_nanos + interval_nanos;
 					heap.borrow_mut().push(DstTimerEntry {
 						id: next_timer_id(),
 						deadline_nanos: next_deadline,

@@ -9,6 +9,8 @@ use crate::{
 	sync::mutex::Mutex,
 };
 
+const HOUR_NANOS: u64 = 3_600_000_000_000;
+
 struct CounterActor;
 
 #[derive(Debug)]
@@ -228,6 +230,84 @@ fn test_timer_repeat() {
 	system.run_until_idle();
 
 	assert_eq!(log.lock().len(), 3);
+}
+
+#[test]
+fn a_clock_jump_fires_a_repeat_timer_once_not_once_per_missed_interval() {
+	// Replaying every missed interval after a jump floods the mailbox without bound.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_signal(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+	ctx.schedule_repeat(Duration::from_milliseconds(100).unwrap(), "tick".to_string());
+
+	system.mock_clock().set_nanos(HOUR_NANOS);
+	system.advance_time(Duration::from_milliseconds(1).unwrap());
+	system.run_until_idle();
+
+	assert_eq!(log.lock().len(), 1);
+}
+
+#[test]
+fn advancing_time_never_moves_the_clock_backwards() {
+	// A tick that sees a time before the jump means the clock was rewound to a stale deadline.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_signal(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+	let clock = system.mock_clock().clone();
+	ctx.schedule_repeat_fn(Duration::from_milliseconds(100).unwrap(), move || clock.now().to_nanos().to_string());
+
+	system.mock_clock().set_nanos(HOUR_NANOS);
+	system.advance_time(Duration::from_milliseconds(250).unwrap());
+	system.run_until_idle();
+
+	let seen: Vec<u64> = log.lock().iter().map(|nanos| nanos.parse().unwrap()).collect();
+	assert!(!seen.is_empty(), "the repeat timer must fire after the jump");
+	assert!(
+		seen.iter().all(|&nanos| nanos >= HOUR_NANOS),
+		"a tick saw a time before the jump: {:?}",
+		&seen[..seen.len().min(5)]
+	);
+	assert_eq!(u64::try_from(system.mock_clock().now().to_nanos()).unwrap(), HOUR_NANOS + 250_000_000);
+}
+
+#[test]
+fn after_a_clock_jump_the_repeat_timer_counts_from_the_new_time() {
+	// Counting from the stale deadline would fire early or in bursts after the jump.
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_signal(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+	ctx.schedule_repeat(Duration::from_milliseconds(100).unwrap(), "tick".to_string());
+
+	system.mock_clock().set_nanos(HOUR_NANOS);
+	system.advance_time(Duration::from_milliseconds(1).unwrap());
+	system.run_until_idle();
+	assert_eq!(log.lock().len(), 1, "one tick at the jump");
+
+	system.advance_time(Duration::from_milliseconds(98).unwrap());
+	system.run_until_idle();
+	assert_eq!(log.lock().len(), 1, "no tick before a full interval after the jump");
+
+	system.advance_time(Duration::from_milliseconds(1).unwrap());
+	system.run_until_idle();
+	assert_eq!(log.lock().len(), 2, "the next tick lands one interval after the jump");
 }
 
 #[test]
