@@ -194,7 +194,7 @@ impl FlowSubsystem {
 		Self::register_position_sampler(ioc, &engine, &object_tracker, &flow_tracker, &materialization);
 		Self::register_unit_sampler(ioc, &flow_tracker);
 		Self::register_tick_sampler(ioc, &flow_tracker);
-		Self::register_wake_trigger(ioc, &flow_tracker);
+		Self::register_wake_trigger(ioc, &flow_tracker, &spawner);
 
 		let poisoned_engine = engine.clone();
 		let stalled_health = health.clone();
@@ -297,12 +297,16 @@ impl FlowSubsystem {
 	}
 
 	#[inline]
-	fn register_wake_trigger(ioc: &IocContainer, flow_tracker: &FlowPositionTracker) {
+	fn register_wake_trigger(ioc: &IocContainer, flow_tracker: &FlowPositionTracker, spawner: &ActorSpawner) {
 		let wake_tracker = flow_tracker.clone();
 		let tick_tracker = flow_tracker.clone();
+		let tick_spawner = spawner.clone();
 		ioc.register_service::<FlowWakeTrigger>(FlowWakeTrigger::new(
 			move || wake_tracker.wake_flows_now(wake_tracker.registered_flows()),
-			move || tick_tracker.tick_flows_now(tick_tracker.registered_flows()),
+			move || {
+				tick_tracker.tick_flows_now(tick_tracker.registered_flows());
+				run_ticks(&tick_spawner);
+			},
 		));
 	}
 
@@ -432,6 +436,14 @@ impl Drop for FlowSubsystem {
 
 pub(crate) fn committer_shards(flow_threads: u16) -> usize {
 	(flow_threads / 2).max(1) as usize
+}
+
+#[cfg(not(reifydb_dst))]
+fn run_ticks(_spawner: &ActorSpawner) {}
+
+#[cfg(reifydb_dst)]
+fn run_ticks(spawner: &ActorSpawner) {
+	spawner.system().run_until_idle_or_panic();
 }
 
 #[cfg(test)]
