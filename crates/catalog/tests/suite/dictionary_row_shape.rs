@@ -54,7 +54,7 @@ fn an_optional_dictionary_column_has_an_optional_row_shape() {
 		],
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	};
 
 	let shape = catalog.get_or_create_table_shape(&mut Transaction::Admin(&mut txn), &table).unwrap();

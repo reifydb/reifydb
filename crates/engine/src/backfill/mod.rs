@@ -124,7 +124,7 @@ impl BackfillCursor {
 		&mut self,
 		tx: Transaction<'_>,
 		batch_size: NonZeroU64,
-	) -> Result<Option<(Change, RowLayout)>, ValueError> {
+	) -> Result<Option<(Vec<Change>, RowLayout)>, ValueError> {
 		let services = Arc::clone(&self.services);
 		match replace(&mut self.parked, Parked::Plain(None)) {
 			Parked::Plain(opened) => {

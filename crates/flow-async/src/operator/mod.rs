@@ -79,8 +79,7 @@ pub mod take;
 pub mod window;
 
 #[cfg(feature = "runtime")]
-pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 4] =
-	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
+pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 2] = [SystemColumn::RowNumbers, SystemColumn::Time];
 
 #[cfg(feature = "runtime")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

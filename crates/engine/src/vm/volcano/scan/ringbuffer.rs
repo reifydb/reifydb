@@ -5,7 +5,6 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
-	common::TimeSource,
 	interface::{
 		catalog::{column::Column, ringbuffer::PartitionedMetadata, storage::StorageId, view::View},
 		resolved::{buffer::ResolvedRingBuffer, view::ResolvedView},
@@ -134,7 +133,7 @@ pub struct RingBufferScan {
 fn ring_system_columns(ringbuffer: &ResolvedRingBuffer) -> Vec<SystemColumn> {
 	let def = ringbuffer.def();
 	let partitioned = !def.partition_by.is_empty();
-	source_system_columns(partitioned, def.time != TimeSource::None, false, true)
+	source_system_columns(partitioned, false, true)
 }
 
 fn ring_source(ringbuffer: &ResolvedRingBuffer, partition: Option<Partition>) -> RingSource {
@@ -186,7 +185,7 @@ impl RingBufferScan {
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
 		let source = view_source(&view, partition)?;
-		let system_columns = source_system_columns(!view.def().partition_by().is_empty(), true, false, true);
+		let system_columns = source_system_columns(!view.def().partition_by().is_empty(), false, true);
 		Self::over(source, system_columns, true, context, rx)
 	}
 

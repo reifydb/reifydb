@@ -110,7 +110,7 @@ impl ViewScanNode {
 		guard_view_read(&view, rx, &context.services)?;
 		let partitioned =
 			!view.def().partition_by().is_empty() && view.def().storage_kind() != ViewStorageKind::Queue;
-		let system_columns = source_system_columns(partitioned, true, false, false);
+		let system_columns = source_system_columns(partitioned, false, false);
 		let dictionaries = find_dictionaries(view.columns(), &context, rx)?;
 		let mut entries = stored_entries(view.columns(), 0, stored_reads(view.columns(), dictionaries))?;
 		entries.extend(system_entries(&system_columns));

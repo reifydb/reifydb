@@ -85,10 +85,6 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 
 		result.push(ResponseFrame {
 			op: frame.op.map(DiffType::as_u8),
-			row_numbers: Vec::new(),
-			created_at: Vec::new(),
-			updated_at: Vec::new(),
-			time: Vec::new(),
 			columns,
 		});
 	}

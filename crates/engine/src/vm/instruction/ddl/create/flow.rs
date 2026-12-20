@@ -6,11 +6,7 @@ use reifydb_catalog::{
 	vtable::system::operator_libary::OperatorLibrary,
 };
 use reifydb_core::{
-	common::TimeDomain,
-	error::diagnostic::flow::{
-		flow_transactional_not_supported, flow_transactional_reads_deferred_view,
-		operator::flow_row_ttl_requires_time,
-	},
+	error::diagnostic::flow::{flow_transactional_not_supported, flow_transactional_reads_deferred_view},
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::{
 		flow::OperatorId,
@@ -20,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_flow::{
 	compiler::compile_flow,
-	time_domain::{check_join_drop_requirements, check_window_time_requirements, source_time_domain},
+	time_domain::{check_join_drop_requirements, check_window_time_requirements},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::stack::SymbolTable;
@@ -71,32 +67,14 @@ pub(crate) fn create_deferred_view_flow(
 	view: &View,
 	mut plan: QueryPlan,
 	ioc: &IocContainer,
-	row_ttl: bool,
 ) -> Result<(), ValueError> {
 	prepare_flow_plan(operators, symbols, &mut plan)?;
 	let flow_id = catalog.next_flow_id(txn)?;
 	let sink = Some(view);
 	let dag = compile_flow(catalog, routines, txn, plan, sink, flow_id)?;
 	check_flow_dag(catalog, operators, txn, &dag, ioc)?;
-	if row_ttl {
-		check_row_ttl_time(catalog, txn, view, &dag)?;
-	}
 	let flow = build_deferred_flow(view);
 	catalog.create_flow(txn, flow, dag)?;
-	Ok(())
-}
-
-fn check_row_ttl_time(
-	catalog: &Catalog,
-	transaction: &mut AdminTransaction,
-	view: &View,
-	dag: &FlowDag,
-) -> Result<(), ValueError> {
-	if matches!(view, View::Table(_) | View::Series(_))
-		&& source_time_domain(catalog, &mut Transaction::Admin(transaction), dag)? == TimeDomain::None
-	{
-		return Err(error!(flow_row_ttl_requires_time(view.name())));
-	}
 	Ok(())
 }
 

@@ -51,19 +51,7 @@ fn unwrapped(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], arri
 	RowTime::new(object, time, shape)
 		.inserted(row, at_nanos(arrival_nanos))
 		.expect("resolution must succeed")
-		.expect("a timed object must produce a #time")
 		.to_nanos()
-}
-
-#[test]
-fn a_time_less_object_stamps_no_time_at_all() {
-	let shape = shape();
-
-	let resolved = RowTime::new("tokens", &TimeSource::None, &shape)
-		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
-		.expect("resolution must succeed");
-
-	assert_eq!(resolved, None, "a time-less object must withhold #time rather than borrow the wall clock");
 }
 
 #[test]
@@ -171,22 +159,9 @@ fn a_none_populator_fails_the_write() {
 
 fn unwrapped_update(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], previous_time_nanos: i64) -> i64 {
 	RowTime::new(object, time, shape)
-		.updated(row, Some(at_nanos(previous_time_nanos)))
+		.updated(row, at_nanos(previous_time_nanos))
 		.expect("resolution must succeed")
-		.expect("a timed object must keep a #time across an update")
 		.to_nanos()
-}
-
-#[test]
-fn a_time_less_update_stays_time_less() {
-	let shape = shape();
-
-	assert_eq!(
-		RowTime::new("tokens", &TimeSource::None, &shape)
-			.updated(&encoded_bytes(&shape, CORRECTED_TIME), None)
-			.unwrap(),
-		None
-	);
 }
 
 #[test]
@@ -241,7 +216,7 @@ fn an_unusable_populator_fails_the_update_instead_of_keeping_the_previous_time()
 		ts: "no_such_column".to_string(),
 	};
 	let err = RowTime::new("trades", &absent, &shape)
-		.updated(&encoded_bytes(&shape, CORRECTED_TIME), Some(at_nanos(BLOCK_TIME)))
+		.updated(&encoded_bytes(&shape, CORRECTED_TIME), at_nanos(BLOCK_TIME))
 		.expect_err("an absent populator must not resolve on update");
 	assert_eq!(err.diagnostic().code, "TIME_001");
 
@@ -249,7 +224,7 @@ fn an_unusable_populator_fails_the_update_instead_of_keeping_the_previous_time()
 	shape.set_value(&mut none_row, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
 	shape.set_none(&mut none_row, 1);
 	let err = RowTime::new("trades", &event(), &shape)
-		.updated(&none_row, Some(at_nanos(BLOCK_TIME)))
+		.updated(&none_row, at_nanos(BLOCK_TIME))
 		.expect_err("a none populator must not resolve on update");
 	assert_eq!(err.diagnostic().code, "TIME_002");
 }
@@ -273,10 +248,10 @@ fn the_update_resolution_does_not_depend_on_the_object_kind() {
 	}
 }
 
-type Outcome = std::result::Result<Option<i64>, (String, String)>;
+type Outcome = std::result::Result<i64, (String, String)>;
 
-fn outcome(result: Result<Option<DateTime>, ValueError>) -> Outcome {
-	result.map(|time| time.map(|time| time.to_nanos())).map_err(|err| {
+fn outcome(result: Result<DateTime, ValueError>) -> Outcome {
+	result.map(|time| time.to_nanos()).map_err(|err| {
 		let diagnostic = err.diagnostic();
 		(diagnostic.code, diagnostic.message)
 	})
@@ -334,11 +309,7 @@ fn the_row_resolver_answers_every_populator_case() {
 		];
 		assert_eq!(
 			row_outcomes("trades", &event(), &shape, &rows),
-			vec![
-				Ok(Some(BLOCK_TIME)),
-				Err(("TIME_002".to_string(), none_text.to_string())),
-				Ok(Some(CORRECTED_TIME))
-			],
+			vec![Ok(BLOCK_TIME), Err(("TIME_002".to_string(), none_text.to_string())), Ok(CORRECTED_TIME)],
 			"{family:?}"
 		);
 		let absent = row_outcomes(
@@ -350,8 +321,7 @@ fn the_row_resolver_answers_every_populator_case() {
 			&rows,
 		);
 		assert!(absent.iter().all(|o| matches!(o, Err((code, _)) if code == "TIME_001")), "{absent:?}");
-		assert_eq!(row_outcomes("audit", &TimeSource::Processing, &shape, &rows), vec![Ok(Some(ARRIVAL)); 3]);
-		assert_eq!(row_outcomes("tokens", &TimeSource::None, &shape, &rows), vec![Ok(None); 3]);
+		assert_eq!(row_outcomes("audit", &TimeSource::Processing, &shape, &rows), vec![Ok(ARRIVAL); 3]);
 	}
 
 	let declared_before_key = RowShape::new(
@@ -369,10 +339,7 @@ fn the_row_resolver_answers_every_populator_case() {
 	let at = TimeSource::Event {
 		ts: "at".to_string(),
 	};
-	assert_eq!(
-		row_outcomes("prices", &at, &declared_before_key, &rows),
-		vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))]
-	);
+	assert_eq!(row_outcomes("prices", &at, &declared_before_key, &rows), vec![Ok(BLOCK_TIME), Ok(CORRECTED_TIME)]);
 
 	let key_is_populator = RowShape::new(
 		RowFamily::Series,
@@ -382,10 +349,7 @@ fn the_row_resolver_answers_every_populator_case() {
 	let ts = TimeSource::Event {
 		ts: "ts".to_string(),
 	};
-	assert_eq!(
-		row_outcomes("prices", &ts, &key_is_populator, &rows),
-		vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))]
-	);
+	assert_eq!(row_outcomes("prices", &ts, &key_is_populator, &rows), vec![Ok(BLOCK_TIME), Ok(CORRECTED_TIME)]);
 
 	let dictionary = RowShape::new(
 		RowFamily::Table,

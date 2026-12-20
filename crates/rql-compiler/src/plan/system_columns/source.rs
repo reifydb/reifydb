@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	common::TimeSource,
-	interface::{
-		catalog::view::ViewStorageKind,
-		resolved::{
-			buffer::{ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
-			object::ResolvedObject,
-			table::ResolvedTable,
-			view::ResolvedView,
-		},
+use reifydb_core::interface::{
+	catalog::view::ViewStorageKind,
+	resolved::{
+		buffer::{ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
+		object::ResolvedObject,
+		table::ResolvedTable,
+		view::ResolvedView,
 	},
 };
 use reifydb_rql_plan::nodes::InlineDataNode;
@@ -77,7 +74,6 @@ impl Source<'_> {
 					table.name(),
 					column,
 					def.partition_by.is_empty(),
-					&def.time,
 				)
 			}
 			Source::View(view) => {
@@ -101,7 +97,6 @@ impl Source<'_> {
 					ringbuffer.name(),
 					column,
 					def.partition_by.is_empty(),
-					&def.time,
 				)
 			}
 			Source::Series(series) => {
@@ -112,21 +107,13 @@ impl Source<'_> {
 					series.name(),
 					column,
 					def.partition_by.is_empty(),
-					&def.time,
 				)
 			}
 			Source::Queue(queue) => {
 				if matches!(column, SystemColumn::Partitions | SystemColumn::CommitVersion) {
 					return Some(format!("queues have no {column}"));
 				}
-				object_lacks(
-					"queue",
-					queue.namespace().name(),
-					queue.name(),
-					column,
-					false,
-					&queue.def().time,
-				)
+				object_lacks("queue", queue.namespace().name(), queue.name(), column, false)
 			}
 			Source::Dictionary => Some(format!("dictionaries have no {column}")),
 			Source::InlineData(_) => Some(format!("inline data has no {column}")),
@@ -134,20 +121,10 @@ impl Source<'_> {
 	}
 }
 
-fn object_lacks(
-	kind: &str,
-	namespace: &str,
-	name: &str,
-	column: SystemColumn,
-	unpartitioned: bool,
-	time: &TimeSource,
-) -> Option<String> {
+fn object_lacks(kind: &str, namespace: &str, name: &str, column: SystemColumn, unpartitioned: bool) -> Option<String> {
 	match column {
 		SystemColumn::Partitions if unpartitioned => {
 			Some(format!("{kind} {namespace}::{name} is not partitioned, so it has no {column}"))
-		}
-		SystemColumn::Time if *time == TimeSource::None => {
-			Some(format!("{kind} {namespace}::{name} has no time source, so it has no {column}"))
 		}
 		_ => None,
 	}

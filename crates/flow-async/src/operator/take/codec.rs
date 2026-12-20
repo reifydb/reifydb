@@ -51,8 +51,8 @@ impl TakeInput {
 		row_numbers_of(&self.layout, &self.rows)
 	}
 
-	pub(crate) fn created(&self) -> Vec<Option<DateTime>> {
-		let slot = system_slot(&self.layout, SystemColumn::CreatedAt);
+	pub(crate) fn times(&self) -> Vec<Option<DateTime>> {
+		let slot = system_slot(&self.layout, SystemColumn::Time);
 		self.rows.iter().map(|row| datetime_at(row, slot)).collect()
 	}
 }
@@ -73,8 +73,6 @@ pub(crate) fn row_shape_for(cache: &mut Option<(Vec<(String, TypeSpec)>, RowShap
 }
 
 pub(crate) fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Result<Vec<EncodedBytes>, ValueError> {
-	let created = system_slot(&input.layout, SystemColumn::CreatedAt);
-	let updated = system_slot(&input.layout, SystemColumn::UpdatedAt);
 	let time = system_slot(&input.layout, SystemColumn::Time);
 	input.rows
 		.iter()
@@ -84,25 +82,14 @@ pub(crate) fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Result<Ve
 				input.columns.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
 			shape.set_values(&mut body, &values)?;
-			let Some(created_at) = datetime_at(row, created) else {
+			let Some(time) = datetime_at(row, time) else {
 				return internal_err!(
 					"row {:?} reached take without a {}",
 					row_number,
-					SystemColumn::CreatedAt.name()
+					SystemColumn::Time.name()
 				);
 			};
-			let Some(updated_at) = datetime_at(row, updated) else {
-				return internal_err!(
-					"row {:?} reached take without a {}",
-					row_number,
-					SystemColumn::UpdatedAt.name()
-				);
-			};
-			let mut envelope = EnvelopeBuilder::new().created_at(created_at).updated_at(updated_at);
-			if let Some(time) = datetime_at(row, time) {
-				envelope = envelope.time(time);
-			}
-			Ok(envelope.build(body.freeze().as_slice()).into_bytes())
+			Ok(EnvelopeBuilder::new().time(time).build(body.freeze().as_slice()).into_bytes())
 		})
 		.collect()
 }
@@ -121,17 +108,9 @@ pub(crate) fn decode_take_row(
 		.map(|column| {
 			Ok(match SystemColumn::from_name(&column.name) {
 				Some(SystemColumn::RowNumbers) => Value::Uint64(row_number.0),
-				Some(SystemColumn::CreatedAt) => match envelope.created_at() {
-					Some(at) => Value::DateTime(at),
-					None => return internal_err!("a stored take row carries no {}", column.name),
-				},
-				Some(SystemColumn::UpdatedAt) => match envelope.updated_at() {
-					Some(at) => Value::DateTime(at),
-					None => return internal_err!("a stored take row carries no {}", column.name),
-				},
 				Some(SystemColumn::Time) => match envelope.time() {
 					Some(time) => Value::DateTime(time),
-					None => none_of(column),
+					None => return internal_err!("a stored take row carries no {}", column.name),
 				},
 				Some(_) => none_of(column),
 				None => match shape.fields().iter().position(|field| field.name == column.name) {

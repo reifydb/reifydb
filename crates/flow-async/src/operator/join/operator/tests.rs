@@ -1359,7 +1359,8 @@ fn a_row_exactly_at_the_first_admitted_instant_is_kept_and_one_nanosecond_earlie
 }
 
 #[test]
-fn a_row_without_a_time_is_never_dropped_as_sealed() {
+fn a_row_without_a_time_is_an_error_naming_the_operator_that_sent_it() {
+	// A join row without #time must fail loud and blame its sender, never pass through as unsealed.
 	let engine = TestEngine::new();
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
@@ -1390,21 +1391,22 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 		],
 	);
 
-	let out = apply_left(&mut op, &mut txn, Diff::insert(mixed));
+	let change = Change::from_flow(
+		OperatorId(1_001),
+		ChangeVersion::from(CommitVersion(100)),
+		vec![Diff::insert(mixed)],
+		DateTime::default(),
+	);
+	let operator = op.operator;
+	let err = op
+		.apply(&mut TxnHostContext::new(&mut txn, operator), change)
+		.expect_err("a join input row without #time must be refused");
 
-	let [
-		Diff::Insert {
-			post,
-			..
-		},
-	] = out.as_slice()
-	else {
-		panic!("exactly one insert must reach the output, got {out:?}");
-	};
-	assert_eq!(
-		row_values(&output(&op), post, "k"),
-		vec![Value::Int32(7)],
-		"only the untimed row survives beside a sealed one"
+	assert_eq!(err.code, "FLOW_103", "expected FLOW_103, got {:?}: {}", err.code, err.message);
+	assert!(
+		err.message.contains("operator 1001") && err.message.contains("row 1 "),
+		"the error must name the sending operator and the untimed row: {}",
+		err.message
 	);
 }
 

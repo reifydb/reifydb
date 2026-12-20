@@ -4,7 +4,7 @@
 //! What take owes its consumer: the `limit` live rows with the newest creation stamp, carrying their
 //! current content.
 //!
-//! "Newest" is the `created_at` the row carries, not an arrival order anyone assigns, and it is the
+//! "Newest" is the `#time` the row carries, not an arrival order anyone assigns, and it is the
 //! part worth being careful about. An update rewrites content and leaves the stamp alone, so it does
 //! NOT make a row newer - which is why `Model::update` is overridden here rather than left to default
 //! to retract-then-admit. An update split into a remove and an insert, which the driver does
@@ -46,7 +46,7 @@ impl TakeOracle {
 	}
 
 	fn kept(&self) -> Vec<&TakeRow> {
-		// The operator keys on (created_at, row), so a shared stamp must never be broken by map order.
+		// The operator keys on (#time, row), so a shared stamp must never be broken by map order.
 		let mut ordered: Vec<&TakeRow> = self.live.values().collect();
 		ordered.sort_by_key(|row| Reverse((row.tick, row.number)));
 		ordered.truncate(self.limit);

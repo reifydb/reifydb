@@ -7,17 +7,10 @@ use serde_json::Value as JsonValue;
 use crate::json::wire_type::WireColumnType;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResponseFrame {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub op: Option<u8>,
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub row_numbers: Vec<u64>,
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub created_at: Vec<String>,
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub updated_at: Vec<String>,
-	#[serde(default, skip_serializing_if = "Vec::is_empty")]
-	pub time: Vec<String>,
 	pub columns: Vec<ResponseColumn>,
 }
 

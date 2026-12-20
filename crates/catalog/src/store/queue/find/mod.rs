@@ -48,7 +48,7 @@ impl CatalogStore {
 			done,
 			retry,
 			deduplicate: decode_deduplicate(&bytes),
-			time: decode_queue_time(&bytes),
+			time: decode_queue_time(&bytes)?,
 		}))
 	}
 

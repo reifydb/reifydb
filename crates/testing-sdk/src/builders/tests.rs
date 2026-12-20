@@ -8,7 +8,10 @@ use super::{helpers::*, *};
 
 #[test]
 fn test_row_builder() {
-	let row = TestRowBuilder::new(42).add_value(Value::Int64(10i64)).add_value(Value::Utf8("test".into())).build();
+	let row = TestRowBuilder::new(42, DateTime::default())
+		.add_value(Value::Int64(10i64))
+		.add_value(Value::Utf8("test".into()))
+		.build();
 
 	assert_eq!(row.number, RowNumber(42));
 	assert_eq!(row.shape.field_count(), 2);
@@ -29,7 +32,7 @@ fn test_flow_change_builder() {
 
 #[test]
 fn test_helpers() {
-	let row = int_row(1, 42);
+	let row = int_row(1, 42, DateTime::default());
 	assert_eq!(row.number, RowNumber(1));
 
 	let change = insert_change(row.clone());

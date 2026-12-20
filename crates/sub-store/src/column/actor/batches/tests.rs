@@ -4,10 +4,13 @@
 use std::ops::Range;
 
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
-use reifydb_core::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
-	series::{Series, SeriesEncoding, SeriesKey},
+use reifydb_core::{
+	common::TimeSource,
+	interface::catalog::{
+		column::{Column, ColumnIndex},
+		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		series::{Series, SeriesEncoding, SeriesKey},
+	},
 };
 use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
 use reifydb_extension::block_encoding::{
@@ -147,7 +150,7 @@ fn series(key: &str, tagged: bool, encoding: Option<(&str, Vec<(String, Value)>)
 		},
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 		encoding: encoding.map(|(name, config)| SeriesEncoding {
 			name: name.into(),
 			config: serialize_encoding_config(&config),
@@ -165,7 +168,7 @@ fn schema(series: &Series) -> Vec<(String, ValueType)> {
 		schema.push(("tag".to_string(), ValueType::Uint8));
 	}
 	schema.push(("value".to_string(), ValueType::Int64));
-	schema.extend(system_column_schema(&series.time, false));
+	schema.extend(system_column_schema(false));
 	schema
 }
 
@@ -173,7 +176,7 @@ fn cells(name: &str, keys: &[i64], values: &[i64]) -> Vec<Value> {
 	let rows = keys.len();
 	match SystemColumn::from_name(name) {
 		Some(SystemColumn::RowNumbers) => (1..=rows as u64).map(Value::Uint64).collect(),
-		Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => {
+		Some(SystemColumn::Time) => {
 			vec![Value::DateTime(DateTime::default()); rows]
 		}
 		Some(SystemColumn::CommitVersion) => vec![Value::Uint64(7); rows],

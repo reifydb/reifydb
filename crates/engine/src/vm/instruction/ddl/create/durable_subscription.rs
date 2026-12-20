@@ -89,7 +89,7 @@ pub(crate) fn create_durable_subscription(
 			deduplicate: None,
 			done: plan.done,
 			retry: plan.retry,
-			time: TimeSource::None,
+			time: TimeSource::Processing,
 		},
 		allowed,
 	)?;

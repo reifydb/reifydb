@@ -35,7 +35,7 @@ use reifydb_runtime::context::{
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::{layout_of, rows_of};
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -179,7 +179,7 @@ fn a_visible_output_watermark_arrives_only_for_the_operators_of_the_reading_flow
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert_eq!(
@@ -203,7 +203,7 @@ fn a_output_watermark_stamped_at_the_readers_own_version_yields_no_arrival() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(10),
-		&[OperatorId(3), OperatorId(4)]
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)]
 	)
 	.0
 	.is_empty());
@@ -213,7 +213,7 @@ fn a_output_watermark_stamped_at_the_readers_own_version_yields_no_arrival() {
 			&output_watermarks,
 			FlowId(1),
 			CommitVersion(11),
-			&[OperatorId(3), OperatorId(4)]
+			&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)]
 		)
 		.0,
 		vec![SourceArrival {
@@ -235,7 +235,7 @@ fn a_table_source_no_flow_publishes_for_yields_no_arrival() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert!(arrivals.is_empty());
@@ -255,7 +255,7 @@ fn an_unpublished_view_is_reported_when_a_sibling_source_is_already_visible() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert_eq!(silent, vec![stuck]);
@@ -270,8 +270,13 @@ fn an_unpublished_view_read_only_by_an_uncounted_source_is_never_reported() {
 	let output_watermarks = OutputWatermarks::default();
 	output_watermarks.publish(live, at_millis(9_000), CommitVersion(10));
 
-	let (_, silent) =
-		published_arrivals(&sources, &output_watermarks, FlowId(1), CommitVersion(20), &[OperatorId(4)]);
+	let (_, silent) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[(OperatorId(4), TimeDomain::Event)],
+	);
 
 	assert!(silent.is_empty(), "an uncounted reader's view must not be named; found {silent:?}");
 }
@@ -289,7 +294,7 @@ fn an_unpublished_view_is_not_reported_while_no_source_is_visible_yet() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert!(arrivals.is_empty());
@@ -312,7 +317,7 @@ fn a_withheld_sibling_does_not_count_as_visible_and_keeps_the_report_silent() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert!(arrivals.is_empty(), "an output watermark stamped at the reader's own version must not fold");
@@ -333,7 +338,7 @@ fn an_unpublished_table_is_never_reported_even_beside_a_visible_source() {
 		&output_watermarks,
 		FlowId(1),
 		CommitVersion(20),
-		&[OperatorId(3), OperatorId(4)],
+		&[(OperatorId(3), TimeDomain::Event), (OperatorId(4), TimeDomain::Event)],
 	);
 
 	assert!(silent.is_empty());
@@ -358,12 +363,14 @@ fn process_version_folds_a_published_output_watermark_into_the_source_watermark(
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(
 		SOURCE,
-		OperatorDef::SourceView {
-			view: ViewId(9),
+		OperatorDef::SourceTable {
+			table: TableId(9),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.sources.insert(object, vec![(FlowId(1), SOURCE)]);
 	inner.add_sink(FlowId(2), OperatorId(4), object);
 	inner.substrate.output_watermarks.publish(object, at_millis(30_000), CommitVersion(1));
@@ -423,14 +430,33 @@ fn lookup_engine(engine: &TestEngine) -> FlowEngineInner {
 	)
 }
 
+fn deferred_view(engine: &TestEngine) -> ViewId {
+	engine.admin("CREATE NAMESPACE s");
+	engine.admin("CREATE TABLE s::t { k: int32 }");
+	engine.admin("CREATE DEFERRED VIEW s::v { k: int32 } AS { FROM s::t }");
+	let mut query = engine.begin_query(IdentityId::system()).unwrap();
+	let catalog = engine.catalog();
+	let namespace = catalog
+		.find_namespace_by_name(&mut Transaction::Query(&mut query), "s")
+		.expect("the namespace lookup must succeed")
+		.expect("the namespace must exist");
+	catalog.find_view_by_name(&mut Transaction::Query(&mut query), namespace.id(), "v")
+		.expect("the view lookup must succeed")
+		.expect("the view must exist")
+		.id()
+}
+
 #[test]
 fn a_lookup_on_a_deferred_view_holds_the_flow_watermark_at_the_views_output_watermark() {
+	// The lookup is added before registration, as add_core does, so its view's domain is resolved from the catalog.
 	let engine = TestEngine::new();
 	let mut inner = lookup_engine(&engine);
-	let view = ObjectId::View(ViewId(9));
-	let flow = lookup_flow(LookupObject::View(ViewId(9)));
-	inner.register_flow_dag(flow.clone());
+	let view_id = deferred_view(&engine);
+	let view = ObjectId::View(view_id);
+	let flow = lookup_flow(LookupObject::View(view_id));
 	inner.add_lookup_source(FlowId(1), OperatorId(2), view);
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.add_sink(FlowId(2), OperatorId(4), view);
 	inner.substrate.output_watermarks.publish(view, at_millis(30_000), CommitVersion(1));
 
@@ -439,7 +465,10 @@ fn a_lookup_on_a_deferred_view_holds_the_flow_watermark_at_the_views_output_wate
 	let topo = flow.topological_order();
 	inner.process_version(&mut txn, &flow, FlowId(1), ChangeVersion::from(CommitVersion(5)), vec![], topo).unwrap();
 
-	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE, OperatorId(2)]);
+	assert_eq!(
+		inner.flow_watermark_sources(&flow).into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
+		vec![SOURCE, OperatorId(2)]
+	);
 	assert_eq!(
 		SourceWatermarks::source_watermark(OperatorId(2), &mut txn).unwrap(),
 		at_millis(30_000),
@@ -454,26 +483,40 @@ fn a_lookup_on_a_deferred_view_holds_the_flow_watermark_at_the_views_output_wate
 
 #[test]
 fn a_lookup_on_a_table_never_holds_the_flow_watermark() {
+	// A table lookup registers no lookup source, so only the left table source holds the watermark.
 	let engine = TestEngine::new();
-	let inner = lookup_engine(&engine);
+	let mut inner = lookup_engine(&engine);
 	let flow = lookup_flow(LookupObject::Table(TableId(4)));
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
-	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE]);
+	assert_eq!(inner.flow_watermark_sources(&flow).into_iter().map(|(id, _)| id).collect::<Vec<_>>(), vec![SOURCE]);
 }
 
 #[test]
 fn dropping_a_lookup_flow_unregisters_its_flow_watermark_source() {
+	// Removing the flow must drop every watermark source it registered, the lookup's included.
 	let engine = TestEngine::new();
 	let mut inner = lookup_engine(&engine);
-	let view = ObjectId::View(ViewId(9));
-	let flow = lookup_flow(LookupObject::View(ViewId(9)));
-	inner.register_flow_dag(flow.clone());
+	let view_id = deferred_view(&engine);
+	let view = ObjectId::View(view_id);
+	let flow = lookup_flow(LookupObject::View(view_id));
 	inner.add_lookup_source(FlowId(1), OperatorId(2), view);
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
+	assert_eq!(
+		inner.flow_watermark_sources(&flow).into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
+		vec![SOURCE, OperatorId(2)],
+		"both sources must be registered, or their removal below proves nothing"
+	);
 
 	inner.remove_flow(FlowId(1));
 
 	assert!(inner.lookup_sources.is_empty());
-	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE]);
+	assert_eq!(
+		inner.flow_watermark_sources(&flow).into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
+		Vec::<OperatorId>::new()
+	);
 }
 
 #[test]
@@ -496,11 +539,12 @@ fn process_version_folds_an_assertion_into_the_output_watermark() {
 		SOURCE,
 		OperatorDef::SourceSeries {
 			series: SeriesId(9),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.sources.insert(ObjectId::Series(SeriesId(9)), vec![(FlowId(1), SOURCE)]);
 
 	let mut txn = deferred(&engine);
@@ -530,7 +574,7 @@ fn an_assertion_advances_a_source_that_produced_no_rows_in_the_commit() {
 	let asserted = BTreeMap::from([(9u64, at_millis(30_000))]);
 
 	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
-	capture_flow_watermark(&mut txn, &[SOURCE], &arrivals).unwrap();
+	capture_flow_watermark(&mut txn, &[(SOURCE, TimeDomain::Event)], &arrivals).unwrap();
 
 	assert_eq!(
 		SourceWatermarks::source_watermark(SOURCE, &mut txn).unwrap(),
@@ -546,7 +590,7 @@ fn a_versions_own_rows_do_not_move_the_flow_watermark_the_operators_gate_against
 
 	capture_flow_watermark(
 		&mut txn,
-		&[SOURCE],
+		&[(SOURCE, TimeDomain::Event)],
 		&[SourceArrival {
 			source: SOURCE,
 			at: at_millis(5_000),
@@ -555,7 +599,7 @@ fn a_versions_own_rows_do_not_move_the_flow_watermark_the_operators_gate_against
 	.unwrap();
 	capture_flow_watermark(
 		&mut txn,
-		&[SOURCE],
+		&[(SOURCE, TimeDomain::Event)],
 		&[SourceArrival {
 			source: SOURCE,
 			at: at_millis(20_000),
@@ -640,15 +684,16 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(
 		left,
-		OperatorDef::SourceView {
-			view: ViewId(9),
+		OperatorDef::SourceTable {
+			table: TableId(9),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	builder.add_node(FlowNode::new(
 		right,
 		OperatorDef::SourceTable {
 			table: TableId(3),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(
@@ -669,7 +714,8 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 	builder.add_edge(FlowEdge::new(1u64, FlowId(1), left, paired)).unwrap();
 	builder.add_edge(FlowEdge::new(2u64, FlowId(1), right, paired)).unwrap();
 	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), left)]);
 	inner.sources.insert(ObjectId::Table(TableId(3)), vec![(FlowId(1), right)]);
 	let (left_op, _) = recorder(left, InputOrder::Declared);
@@ -817,8 +863,9 @@ fn run_split_on(node: OperatorDef, operator: BoxedHostOperator) -> (Result<(), V
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(
 		source,
-		OperatorDef::SourceView {
-			view: ViewId(9),
+		OperatorDef::SourceTable {
+			table: TableId(9),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	builder.add_node(FlowNode::new(split, node));
@@ -834,7 +881,8 @@ fn run_split_on(node: OperatorDef, operator: BoxedHostOperator) -> (Result<(), V
 	builder.add_edge(FlowEdge::new(2u64, FlowId(1), split, first)).unwrap();
 	builder.add_edge(FlowEdge::new(3u64, FlowId(1), split, second)).unwrap();
 	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), source)]);
 	let (source_op, _) = recorder(source, InputOrder::Declared);
 	let (first_op, first_calls) = recorder(first, InputOrder::Declared);

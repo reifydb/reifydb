@@ -40,7 +40,7 @@ impl CatalogStore {
 			columns: Self::list_columns(rx, id)?,
 			primary_key: Self::find_primary_key(rx, id)?,
 			partition_by,
-			time: decode_table_time(&bytes),
+			time: decode_table_time(&bytes)?,
 		}))
 	}
 

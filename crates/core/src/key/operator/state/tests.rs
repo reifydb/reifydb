@@ -9,7 +9,7 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber},
 };
 
-use super::{EncodedKey, KeySerializer, KeyspaceId, OperatorStateKey, group_inner_prefix};
+use super::{EncodedKey, KeySerializer, KeyspaceId, OperatorStateKey, group_inner_prefix, is_source_watermark};
 use crate::{
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
@@ -799,4 +799,19 @@ fn the_data_windowed_and_full_masks_each_cover_one_run_of_a_group() {
 		assert_eq!(mask.held(), expected, "the {name} mask must hold exactly its keyspaces");
 		assert_eq!(ranges_of(&[GroupId::FIRST_NON_ROOT], mask).len(), 1, "the {name} mask must be one run");
 	}
+}
+
+#[test]
+fn is_source_watermark_accepts_only_the_source_watermark_keyspace() {
+	// The slice skip ignores these keys, so a false match would let a real state write skip its commit.
+	let watermark = OperatorStateKey::encoded(OperatorId(1), GroupId::ROOT, KeyspaceId::SOURCE_WATERMARK, []);
+	let counter = OperatorStateKey::encoded(OperatorId(1), GroupId::ROOT, KeyspaceId::NODE_COUNTER, []);
+	let seal = OperatorStateKey::encoded(OperatorId(1), GroupId::ROOT, KeyspaceId::SEAL_LEDGER, [7]);
+	assert!(is_source_watermark(&watermark), "the source watermark slot must be recognised");
+	assert!(!is_source_watermark(&counter), "the keyspace next to it belongs to the operator's own state");
+	assert!(!is_source_watermark(&seal), "a data keyspace of the same operator is real state");
+	assert!(
+		!is_source_watermark(&EncodedKey::new(b"row".to_vec())),
+		"a key outside operator state is never a watermark"
+	);
 }

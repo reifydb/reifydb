@@ -86,8 +86,6 @@ impl RowBase {
 		let bytes: &[u8] = &self.bytes;
 		match (carried, value) {
 			(false, _) => Value::none_of(value.value_type()),
-			(true, RowHeader::CreatedAt) => Value::DateTime(self.shape.created_at(bytes)),
-			(true, RowHeader::UpdatedAt) => Value::DateTime(self.shape.updated_at(bytes)),
 			(true, RowHeader::Time) => match self.shape.time(bytes) {
 				Some(time) => Value::DateTime(time),
 				None => Value::none_of(value.value_type()),

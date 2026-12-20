@@ -181,6 +181,7 @@ use std::{
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	common::CommitVersion,
+	interface::catalog::{id::object::TableId, object::ObjectId},
 	key::operator::{
 		keyspace::{due::CustomManagedDueKey, timer::TimerWheelKey},
 		state::{
@@ -942,6 +943,15 @@ fn rows(keys: &[i32], times: &[Option<i64>]) -> Vec<Row> {
 	rows_of(&layout, rows)
 }
 
+fn version() -> ChangeVersion {
+	ChangeVersion::from(CommitVersion(7))
+}
+
+fn try_apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, change: Change) -> Result<(), ValueError> {
+	let mut host = TxnHostContext::with_forget(txn, OP, op.forget());
+	op.apply(&mut host, change).map(|_| ())
+}
+
 fn apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, diffs: Vec<Diff>) {
 	let mut host = TxnHostContext::with_forget(txn, OP, op.forget());
 	let change = Change::from_flow(OperatorId(1_000), ChangeVersion::from(CommitVersion(7)), diffs, at_millis(0));
@@ -1042,22 +1052,81 @@ fn a_zero_drop_drops_every_late_row_and_keeps_the_watermark_instant() {
 	let mut txn = seal_txn(&engine, 30_000);
 	let (mut op, seen) = recorder(drop_span(0));
 
-	apply(&mut op, &mut txn, vec![Diff::insert(rows(&[1, 2, 3], &[Some(29_999), Some(30_000), None]))]);
+	apply(&mut op, &mut txn, vec![Diff::insert(rows(&[1, 2], &[Some(29_999), Some(30_000)]))]);
 
-	assert_eq!(keys_seen(&seen), vec![2, 3]);
+	assert_eq!(keys_seen(&seen), vec![2]);
 	assert_eq!(op.sealed_inserts.total(), 1);
 }
 
 #[test]
-fn a_mixed_batch_keeps_rows_inside_the_seal_and_rows_without_a_time() {
+fn an_untimed_row_from_an_operator_is_an_error_naming_that_operator_and_the_row() {
+	// An untimed input row must fail loud and blame its sender, never be kept as if it were inside the seal.
 	let engine = TestEngine::new();
 	let mut txn = seal_txn(&engine, 30_000);
 	let (mut op, seen) = recorder(drop_span(10));
+	let diffs = vec![Diff::insert(rows(&[1, 2, 3], &[Some(5_000), Some(25_000), None]))];
 
-	apply(&mut op, &mut txn, vec![Diff::insert(rows(&[1, 2, 3], &[Some(5_000), Some(25_000), None]))]);
+	let err = try_apply(&mut op, &mut txn, Change::from_flow(OperatorId(1_000), version(), diffs, at_millis(0)))
+		.expect_err("an untimed input row must be refused");
 
-	assert_eq!(keys_seen(&seen), vec![2, 3]);
-	assert_eq!(op.sealed_inserts.total(), 1);
+	assert_eq!(err.code, "FLOW_103", "expected FLOW_103, got {:?}: {}", err.code, err.message);
+	assert!(
+		err.message.contains("operator 1000") && err.message.contains("row 3 "),
+		"the error must name the sender and the untimed row: {}",
+		err.message
+	);
+	assert!(seen.lock().unwrap().diffs.is_empty(), "no row may reach the inner operator once one is refused");
+}
+
+#[test]
+fn an_untimed_row_from_a_source_is_an_internal_error_naming_the_source() {
+	// A stored row always carries #time, so an untimed one from a source is a storage bug, not an operator bug.
+	let engine = TestEngine::new();
+	let mut txn = seal_txn(&engine, 30_000);
+	let (mut op, _) = recorder(drop_span(10));
+	let diffs = vec![Diff::insert(rows(&[1], &[None]))];
+	let source = ObjectId::Table(TableId(9));
+
+	let err = try_apply(&mut op, &mut txn, Change::from_object(source, version(), diffs, at_millis(0)))
+		.expect_err("an untimed source row must be refused");
+
+	assert_eq!(err.code, "INTERNAL_ERROR", "got {:?}: {}", err.code, err.message);
+	assert!(err.message.contains(&format!("{source:?}")), "the error must name the source: {}", err.message);
+}
+
+#[test]
+fn a_batch_without_a_time_column_is_an_error_naming_the_sender() {
+	// Without this a batch that lost its #time column entirely would pass the seal unchecked.
+	let engine = TestEngine::new();
+	let mut txn = seal_txn(&engine, 30_000);
+	let layout = layout_of(&[
+		("k", TypeSpec::bare(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+	]);
+	let inner = Recorder {
+		seen: Arc::new(Mutex::new(Seen::default())),
+	};
+	let mut op = ApplyOperator::new(None, OP, Box::new(inner), &drop_span(10))
+		.unwrap()
+		.with_input_layout(Some(layout.clone()));
+	let timeless = rows_of(
+		&layout,
+		vec![vec![("k", Value::Int32(4)), (SystemColumn::RowNumbers.name(), Value::Uint64(4))]],
+	);
+
+	let err = try_apply(
+		&mut op,
+		&mut txn,
+		Change::from_flow(OperatorId(1_000), version(), vec![Diff::insert(timeless)], at_millis(0)),
+	)
+	.expect_err("a batch without #time must be refused");
+
+	assert_eq!(err.code, "FLOW_103", "expected FLOW_103, got {:?}: {}", err.code, err.message);
+	assert!(
+		err.message.contains("operator 1000") && err.message.contains("row 4 "),
+		"the error must name the sender and the first row: {}",
+		err.message
+	);
 }
 
 #[test]

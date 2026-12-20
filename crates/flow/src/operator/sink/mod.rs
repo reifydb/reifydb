@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, SourceRowBuilder, read_created_at, read_storage_time},
+		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, SourceRowBuilder, read_storage_time},
 		layout::RowLayout,
 		shape::{RowFamily, RowShape},
 		view::{Row, RowSlot},
@@ -129,13 +129,6 @@ impl SinkRows {
 				})),
 			})
 			.collect()
-	}
-
-	pub fn set_created_at(&mut self, created: &[DateTime]) {
-		let index = stamp_index(SystemColumn::CreatedAt);
-		for (stamps, at) in self.stamps.iter_mut().zip(created) {
-			stamps[index] = Value::DateTime(*at);
-		}
 	}
 
 	pub fn set_row_numbers(&mut self, rows: &[RowNumber]) {
@@ -339,7 +332,6 @@ pub fn encode_rows(
 	columns: &[CatalogColumn],
 	stored: &[Vec<Value>],
 	rows: &SinkRows,
-	created: Option<&[DateTime]>,
 ) -> Result<Vec<EncodedBytes>, ValueError> {
 	let picks = shape
 		.field_names()
@@ -354,7 +346,6 @@ pub fn encode_rows(
 		picks: &picks,
 		stored,
 		rows,
-		created,
 	};
 	match shape.family() {
 		RowFamily::Table => encode.all(|| shape.allocate_table()),
@@ -372,7 +363,6 @@ struct Encode<'a> {
 	picks: &'a [usize],
 	stored: &'a [Vec<Value>],
 	rows: &'a SinkRows,
-	created: Option<&'a [DateTime]>,
 }
 
 impl Encode<'_> {
@@ -385,37 +375,23 @@ impl Encode<'_> {
 				for (index, &pick) in self.picks.iter().enumerate() {
 					self.shape.set_value(&mut encoded, index, &values[pick])?;
 				}
-				let created_at = match self.created {
-					Some(created) => created.get(row_idx).copied(),
-					None => self.rows.datetime(row_idx, SystemColumn::CreatedAt),
-				}
-				.ok_or_else(|| {
+				let time = self.rows.datetime(row_idx, SystemColumn::Time).ok_or_else(|| {
 					ValueError::from(FlowSinkError::MissingSystemColumn {
-						column: "created_at",
+						column: "time",
 						row_idx,
 					})
 				})?;
-				let updated_at =
-					self.rows.datetime(row_idx, SystemColumn::UpdatedAt).ok_or_else(|| {
-						ValueError::from(FlowSinkError::MissingSystemColumn {
-							column: "updated_at",
-							row_idx,
-						})
-					})?;
-				encoded.set_timestamps(created_at, updated_at);
-				if let Some(time) = self.rows.datetime(row_idx, SystemColumn::Time) {
-					encoded.set_time(time);
-				}
+				encoded.set_time(time);
 				Ok(encoded.freeze_bytes())
 			})
 			.collect()
 	}
 }
 
-pub fn stored_created_at<T: FlowGet + ?Sized>(
+pub fn stored_presence<T: FlowGet + ?Sized>(
 	txn: &mut T,
 	rows: &[(EncodedKey, Option<EncodedKey>)],
-) -> Result<Vec<Option<DateTime>>, ValueError> {
+) -> Result<Vec<bool>, ValueError> {
 	if rows.is_empty() {
 		return Ok(Vec::new());
 	}
@@ -426,16 +402,12 @@ pub fn stored_created_at<T: FlowGet + ?Sized>(
 			reads.push(pre.clone());
 		}
 	}
-	let mut stored = txn.get(&reads)?.into_iter().map(|row| {
-		row.filter(|row| row.len() >= SHAPE_HEADER_SIZE)
-			.map(|row| read_created_at(&row))
-			.filter(|c| !c.is_epoch())
-	});
+	let mut stored = txn.get(&reads)?.into_iter().map(|row| row.is_some_and(|row| row.len() >= SHAPE_HEADER_SIZE));
 	Ok(rows.iter()
 		.map(|(_, pre)| {
-			let post = stored.next().flatten();
-			let pre = pre.as_ref().and_then(|_| stored.next().flatten());
-			post.or(pre)
+			let post = stored.next().unwrap_or(false);
+			let pre = pre.is_some() && stored.next().unwrap_or(false);
+			post || pre
 		})
 		.collect())
 }

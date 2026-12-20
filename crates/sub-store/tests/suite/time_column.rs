@@ -106,8 +106,7 @@ fn a_timed_series_block_carries_time_and_an_undeclared_one_runs_on_processing() 
 		)
 		.unwrap_or_else(|| panic!("two buckets of test::{name} did not materialize within 5 seconds"));
 
-		let expected_schema: &[&str] =
-			&["k", "at", "value", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"];
+		let expected_schema: &[&str] = &["k", "at", "value", "#rownum", "#time", "#commit_version"];
 		let mut keys = BTreeSet::new();
 		for data in blocks {
 			assert_eq!(schema_names(&data), expected_schema, "test::{name}");

@@ -113,7 +113,7 @@ fn enqueue(t: &TestEngine, queue: &Queue) {
 	shape.set_value(&mut encoded, 0, &Value::Int32(1)).expect("test row value must encode");
 	shape.set_value(&mut encoded, 1, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()))
 		.expect("test row value must encode");
-	encoded.set_timestamps(DateTime::from_nanos(1), DateTime::from_nanos(1));
+	encoded.set_time(DateTime::from_nanos(1));
 	admin.insert_queue(
 		queue,
 		&[QueueInsertRow {

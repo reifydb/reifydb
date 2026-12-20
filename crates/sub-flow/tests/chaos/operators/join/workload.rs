@@ -93,8 +93,6 @@ pub fn schema(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
 	columns.extend([
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	layout_of(&columns)
@@ -117,8 +115,6 @@ fn columns_of(rows: &[&JoinRow]) -> Vec<Row> {
 				),
 				(spec[2].0, Value::Int64(row.value)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(row.number.0)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(row.at())),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(row.at())),
 				(SystemColumn::Time.name(), Value::DateTime(row.at())),
 			]
 		})

@@ -47,7 +47,6 @@ pub struct RowTtl {
 
 pub struct TimerOutcome {
 	pub output: Option<OperatorOutput>,
-	pub rows: Vec<RowNumber>,
 	pub emptied: Option<Partition>,
 }
 
@@ -124,7 +123,6 @@ impl RowTtl {
 		let Some(cut) = self.due_cut(txn, timer)? else {
 			return Ok(TimerOutcome {
 				output: None,
-				rows: Vec::new(),
 				emptied: None,
 			});
 		};
@@ -143,7 +141,6 @@ impl RowTtl {
 		}
 		Ok(TimerOutcome {
 			output: any.then(|| OperatorOutput::all(Diffs::new(), timer.due)),
-			rows: cut.rows,
 			emptied: cut.partition.filter(|_| cut.emptied),
 		})
 	}

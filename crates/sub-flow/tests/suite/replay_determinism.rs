@@ -418,8 +418,6 @@ mod join {
 		let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
 		columns.extend([
 			(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-			(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-			(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 			(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 		]);
 		layout_of(&columns)
@@ -448,8 +446,6 @@ mod join {
 		let mut row: Vec<(&str, Value)> = shape.iter().map(|(name, _)| *name).zip(values).collect();
 		row.extend([
 			(SystemColumn::RowNumbers.name(), Value::Uint64(spec.rn)),
-			(SystemColumn::CreatedAt.name(), Value::DateTime(time)),
-			(SystemColumn::UpdatedAt.name(), Value::DateTime(time)),
 			(SystemColumn::Time.name(), Value::DateTime(time)),
 		]);
 		let layout = side_layout(shape);

@@ -61,7 +61,7 @@ impl BlockReader {
 }
 
 fn materialize(data: &BlockData, start: usize, end: usize, session: &VortexSession) -> Result<Vec<Row>, ValueError> {
-	for required in [SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt] {
+	for required in [SystemColumn::RowNumbers, SystemColumn::Time] {
 		if !data.schema.iter().any(|(name, _, _)| name == required.name()) {
 			return Err(StoreColumnError::ColumnNotInSchema {
 				operation: "read",

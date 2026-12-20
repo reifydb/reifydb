@@ -164,7 +164,7 @@ impl SinkQueueViewOperator {
 		let dict_encoded =
 			dictionary_encode_view_columns(txn, &self.columns, &items.values, &mut self.known_ids)?;
 		let source = dict_encoded.as_deref().unwrap_or(&items.values);
-		let encoded = encode_rows(&self.shape, &self.columns, source, &items, None)?;
+		let encoded = encode_rows(&self.shape, &self.columns, source, &items)?;
 		if !self.partition_layout.indices().is_empty() {
 			let partitions = partition_rows(txn, &self.partition_layout, source)?;
 			resolve_partitions_flow(

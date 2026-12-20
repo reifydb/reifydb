@@ -85,7 +85,7 @@ fn a_store_whose_completeness_table_predates_the_primary_key_refuses_to_start() 
 				],
 				primary_key_columns: None,
 				partition_by: vec![],
-				time: TimeSource::None,
+				time: TimeSource::Processing,
 			},
 			&ColumnId::SOURCE_COMPLETENESS_COLUMNS,
 		)

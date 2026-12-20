@@ -94,14 +94,9 @@ fn system_columns(rows: usize) -> Vec<Column> {
 			values(1..=rows as u64, Value::Uint64),
 		),
 		named_column(
-			SystemColumn::CreatedAt.name(),
+			SystemColumn::Time.name(),
 			ValueType::DateTime,
 			vec![Value::DateTime(DateTime::from_nanos(1)); rows],
-		),
-		named_column(
-			SystemColumn::UpdatedAt.name(),
-			ValueType::DateTime,
-			vec![Value::DateTime(DateTime::from_nanos(2)); rows],
 		),
 	]
 }

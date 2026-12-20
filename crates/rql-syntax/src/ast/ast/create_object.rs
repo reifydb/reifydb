@@ -82,7 +82,6 @@ pub struct AstSeriesEncoding {
 pub enum AstTimeDeclaration {
 	#[default]
 	Undeclared,
-	None(Fragment),
 	Event {
 		keyword: Fragment,
 		column: Fragment,

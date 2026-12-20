@@ -111,7 +111,7 @@ fn table(name: &str, columns: Vec<Column>) -> Table {
 		columns,
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	}
 }
 
@@ -134,11 +134,11 @@ fn table_with_plain_and_constrained_columns() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::orders { id: int32, name: utf8(50), note: option(utf8) };"
+		"CREATE TABLE sales::orders { id: int32, name: utf8(50), note: option(utf8) } WITH { time: processing };"
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), true).unwrap(),
-		"CREATE TABLE IF NOT EXISTS sales::orders { id: int32, name: utf8(50), note: option(utf8) };"
+		"CREATE TABLE IF NOT EXISTS sales::orders { id: int32, name: utf8(50), note: option(utf8) } WITH { time: processing };"
 	);
 }
 
@@ -158,7 +158,7 @@ fn table_with_dictionary_column_via_constraint() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } };"
+		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } } WITH { time: processing };"
 	);
 }
 
@@ -168,7 +168,7 @@ fn table_with_dictionary_column_via_dictionary_id_field() {
 	col.dictionary_id = Some(DictionaryId(DICT));
 	assert_eq!(
 		render_table(&table("t", vec![col]), None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } };"
+		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } } WITH { time: processing };"
 	);
 }
 
@@ -177,7 +177,7 @@ fn table_with_sumtype_column() {
 	let t = table("t", vec![column(0, "state", TypeConstraint::sumtype(SumTypeId(SUM)))]);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { state: sales::status };"
+		"CREATE TABLE sales::t { state: sales::status } WITH { time: processing };"
 	);
 }
 
@@ -194,11 +194,11 @@ fn ring_buffer_with_partition_by() {
 		capacity: 1000,
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("region")],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	};
 	assert_eq!(
 		render_ringbuffer(&rb, None, &resolver()).unwrap(),
-		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } } };"
+		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } }, time: processing };"
 	);
 }
 
@@ -215,7 +215,7 @@ fn a_dictionary_partition_column_renders_with_its_key_form() {
 
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::swaps { mint: utf8 with { dictionary: sales::tokens }, day: int32, pool: utf8 with { dictionary: sales::tokens } } WITH { partition: { by: { dictionary::value(mint), day, dictionary::id(pool) } } };"
+		"CREATE TABLE sales::swaps { mint: utf8 with { dictionary: sales::tokens }, day: int32, pool: utf8 with { dictionary: sales::tokens } } WITH { partition: { by: { dictionary::value(mint), day, dictionary::id(pool) } }, time: processing };"
 	);
 }
 
@@ -236,12 +236,12 @@ fn series_datetime_key_with_precision_and_tag() {
 		},
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 		encoding: None,
 	};
 	assert_eq!(
 		render_series(&series, None, None, &resolver()).unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, tag: sales::status, precision: millisecond };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, tag: sales::status, precision: millisecond, time: processing };"
 	);
 }
 
@@ -261,12 +261,12 @@ fn series_integer_key_has_no_precision() {
 		},
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 		encoding: None,
 	};
 	assert_eq!(
 		render_series(&series, None, None, &resolver()).unwrap(),
-		"CREATE SERIES sales::seq { k: int64, value: int32 } WITH { key: k };"
+		"CREATE SERIES sales::seq { k: int64, value: int32 } WITH { key: k, time: processing };"
 	);
 }
 
@@ -360,7 +360,7 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 		},
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 		encoding: Some(SeriesEncoding {
 			name: "delta".to_string(),
 			config: vec![],
@@ -372,7 +372,7 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 	];
 	assert_eq!(
 		render_series(&series, None, Some(&config), &resolver()).unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond, column: { encoding: { delta: { column: value, base: first } } } };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond, time: processing, column: { encoding: { delta: { column: value, base: first } } } };"
 	);
 }
 
@@ -458,7 +458,7 @@ fn enum_unit_column_collapses_tag_to_logical() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { id: int32, state: sales::status };"
+		"CREATE TABLE sales::t { id: int32, state: sales::status } WITH { time: processing };"
 	);
 }
 
@@ -480,7 +480,7 @@ fn enum_structured_column_absorbs_field_columns() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { id: int32, shape: sales::shape };"
+		"CREATE TABLE sales::t { id: int32, shape: sales::shape } WITH { time: processing };"
 	);
 }
 
@@ -521,7 +521,7 @@ fn queue_with_all_options() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind } }, fifo: { ordered_by: id }, retention: { done: 7d }, retry: { attempts: 9, backoff: 30s } };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind } }, time: processing, fifo: { ordered_by: id }, retention: { done: 7d }, retry: { attempts: 9, backoff: 30s } };"
 	);
 }
 
@@ -533,7 +533,21 @@ fn queue_with_only_defaults_still_renders_the_dispatch_block() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { fifo: {} };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { time: processing, fifo: {} };"
+	);
+}
+
+#[test]
+fn queue_with_event_time_renders_its_time_column() {
+	// Without time in the export a re-imported queue silently falls back to processing time.
+	let mut q = queue(QueueDone::default(), QueueRetry::default(), &[], None);
+	q.time = TimeSource::Event {
+		ts: "id".to_string(),
+	};
+
+	assert_eq!(
+		render_queue(&q, &resolver()).unwrap(),
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { time: event(id), fifo: {} };"
 	);
 }
 
@@ -544,7 +558,7 @@ fn queue_renders_every_partition_column_in_order() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind, id } }, fifo: {} };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind, id } }, time: processing, fifo: {} };"
 	);
 }
 
@@ -588,11 +602,11 @@ fn table_with_visible_ttl_eviction() {
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver_with_visible_ttl(StorageId::Table(t.id)), false)
 			.unwrap(),
-		"CREATE TABLE sales::orders { id: int32 } WITH { row: { ttl: 1h }, eviction: { ttl: visible } };"
+		"CREATE TABLE sales::orders { id: int32 } WITH { time: processing, row: { ttl: 1h }, eviction: { ttl: visible } };"
 	);
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver(), false).unwrap(),
-		"CREATE TABLE sales::orders { id: int32 } WITH { row: { ttl: 1h } };",
+		"CREATE TABLE sales::orders { id: int32 } WITH { time: processing, row: { ttl: 1h } };",
 		"the silent default must never be printed"
 	);
 }

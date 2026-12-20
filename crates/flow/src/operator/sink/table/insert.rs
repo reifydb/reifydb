@@ -3,11 +3,7 @@
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{
-		bytes::{EncodedBytes, read_created_at},
-		layout::RowLayout,
-		view::Row,
-	},
+	row::{bytes::EncodedBytes, layout::RowLayout, view::Row},
 };
 use reifydb_core::interface::{catalog::column::view_layout, change::Diff};
 use reifydb_value::error::ValueError;
@@ -18,7 +14,6 @@ use crate::{
 		RowWrite, RowWrites, encode_rows, sink_rows,
 		table::{
 			TableSink,
-			created_at::remember_created_at,
 			dictionary::{dictionary_encode_view_columns, value_sort_runs},
 		},
 	},
@@ -55,7 +50,7 @@ impl TableSink {
 		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
 		let row_numbers = rows.row_numbers()?;
 		let mut runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows.values)?.into_iter();
-		let encoded = encode_rows(&self.shape, self.view.columns(), source, &rows, None)?;
+		let encoded = encode_rows(&self.shape, self.view.columns(), source, &rows)?;
 		let partitions = self.resolved_partitions(txn, source)?;
 
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
@@ -64,7 +59,6 @@ impl TableSink {
 			if self.tracks_rows {
 				writes.changes.push(RowWrite::of(partition, row_number, key.clone(), &encoded, None));
 			}
-			remember_created_at(&mut self.created_at, row_number, read_created_at(&encoded));
 			keys.push(key);
 			encoded_bytes_list.push(encoded);
 		}

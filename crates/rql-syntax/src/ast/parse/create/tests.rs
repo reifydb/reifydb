@@ -1363,7 +1363,6 @@ fn declared_in(source: &str) -> Result<String, ValueError> {
 	};
 	Ok(match decl {
 		AstTimeDeclaration::Undeclared => "undeclared".to_string(),
-		AstTimeDeclaration::None(_) => "none".to_string(),
 		AstTimeDeclaration::Processing(_) => "processing".to_string(),
 		AstTimeDeclaration::Event {
 			column,
@@ -1394,8 +1393,9 @@ fn the_processing_value_parses_through_the_same_key() {
 }
 
 #[test]
-fn the_none_value_parses_through_the_same_key() {
-	assert_eq!(declared(r#"create table ns::token { a: int32 } with { time: none }"#), "none");
+fn the_none_value_is_rejected() {
+	// Every object carries #time, so a time: none declaration must fail at parse rather than read as undeclared.
+	rejected(r#"create table ns::token { a: int32 } with { time: none }"#);
 }
 
 #[test]
@@ -1412,7 +1412,6 @@ fn event_without_a_column_does_not_parse() {
 #[test]
 fn a_column_may_not_be_attached_to_none_or_processing() {
 	rejected(r#"create table ns::t { a: int32 } with { time: processing(at) }"#);
-	rejected(r#"create table ns::t { a: int32 } with { time: none(at) }"#);
 }
 
 #[test]

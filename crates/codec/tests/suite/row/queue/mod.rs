@@ -22,13 +22,13 @@ fn shape() -> RowShape {
 fn the_queue_header_is_the_source_header_plus_one_instant() {
 	// Any other width silently reinterprets every field offset in every stored queue row.
 	assert_eq!(QUEUE_HEADER_SIZE, SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE);
-	assert_eq!(QUEUE_HEADER_SIZE, 41);
+	assert_eq!(QUEUE_HEADER_SIZE, 25);
 	assert_eq!(shape().header_size(), QUEUE_HEADER_SIZE);
 }
 
 #[test]
 fn the_bitvec_starts_after_not_before_so_fields_do_not_alias_the_instant() {
-	// At a 33-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
+	// At a 17-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
 	let shape = shape();
 
 	assert_eq!(shape.data_offset(), QUEUE_HEADER_SIZE + shape.bitvec_size());
@@ -103,7 +103,6 @@ fn thawing_a_frozen_row_reschedules_it_without_disturbing_the_rest_of_the_header
 	// not_before shares its flags byte with the event time, so a retry clearing the wrong bit would lose that time.
 	let shape = shape();
 	let mut row = shape.allocate_queue();
-	row.set_timestamps(DateTime::from_millis(1), DateTime::from_millis(1));
 	row.set_time(DateTime::from_millis(500));
 	row.set_not_before(DateTime::from_millis(1_000));
 	shape.set::<i32>(&mut row, 0, 7);
@@ -116,8 +115,6 @@ fn thawing_a_frozen_row_reschedules_it_without_disturbing_the_rest_of_the_header
 	let refrozen = thawed.freeze();
 
 	assert_eq!(refrozen.not_before(), Some(DateTime::from_millis(2_000)));
-	assert_eq!(refrozen.created_at(), DateTime::from_millis(1));
-	assert_eq!(refrozen.updated_at(), DateTime::from_millis(1));
 	assert_eq!(
 		shape.time(refrozen.as_slice()),
 		Some(DateTime::from_millis(500)),

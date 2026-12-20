@@ -24,7 +24,7 @@ fn round_trip(time: &TimeSource) -> TimeSource {
 	let shape = shape();
 	let mut row = shape.allocate_catalog();
 	write_time_source(&shape, &mut row, DOMAIN, TS, time);
-	read_time_source(&shape, &row, DOMAIN, TS)
+	read_time_source(&shape, &row, DOMAIN, TS, "table 1").unwrap()
 }
 
 #[test]
@@ -40,34 +40,28 @@ fn an_event_source_round_trips_its_populator() {
 }
 
 #[test]
-fn none_and_processing_are_distinguishable_despite_sharing_an_absent_populator() {
-	assert_eq!(round_trip(&TimeSource::None), TimeSource::None);
-	assert_eq!(round_trip(&TimeSource::Processing), TimeSource::Processing);
-	assert_ne!(round_trip(&TimeSource::None), round_trip(&TimeSource::Processing));
-}
-
-#[test]
-fn an_unwritten_domain_reads_as_none() {
+fn an_unwritten_domain_is_a_decode_error() {
+	// A silent Processing default would hide corrupt catalog data.
 	let shape = shape();
 	let row = shape.allocate_catalog();
 
-	assert_eq!(read_time_source(&shape, &row, DOMAIN, TS), TimeSource::None);
+	assert!(read_time_source(&shape, &row, DOMAIN, TS, "table 1").is_err());
 }
 
 #[test]
-fn an_event_domain_naming_no_column_degrades_to_none() {
+fn an_event_domain_naming_no_column_is_a_decode_error() {
+	// Event time without a ts column must fail loud, never degrade to another domain.
 	let shape = shape();
 	let mut row = shape.allocate_catalog();
 	shape.set::<u8>(&mut row, DOMAIN, TimeDomain::Event.to_u8());
 	shape.set_none(&mut row, TS);
 
-	assert_eq!(read_time_source(&shape, &row, DOMAIN, TS), TimeSource::None);
+	assert!(read_time_source(&shape, &row, DOMAIN, TS, "table 1").is_err());
 }
 
 #[test]
 fn the_domain_always_agrees_with_the_populator() {
 	for time in [
-		TimeSource::None,
 		TimeSource::Processing,
 		TimeSource::Event {
 			ts: "at".to_string(),

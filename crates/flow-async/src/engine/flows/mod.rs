@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
+	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
@@ -9,12 +10,13 @@ use reifydb_core::{
 	},
 };
 use reifydb_store_operator::api::StateWrite;
-use reifydb_value::reifydb_assertions;
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{error::ValueError, reifydb_assertions};
 
 use crate::engine::FlowEngineInner;
 
 impl FlowEngineInner {
-	pub fn register_flow_dag(&mut self, flow: FlowDag) {
+	pub fn register_flow_dag(&mut self, txn: &mut Transaction<'_>, flow: FlowDag) -> Result<(), ValueError> {
 		reifydb_assertions! {
 			assert!(
 				self.flows.values().all(|registered| registered.ephemeral == flow.ephemeral),
@@ -22,8 +24,10 @@ impl FlowEngineInner {
 				 under the same flow and operator id, and dropping one takes the other's state"
 			);
 		}
+		self.record_source_domains(txn, &flow)?;
 		self.analyzer.add(flow.clone());
 		self.flows.insert(flow.id, flow);
+		Ok(())
 	}
 
 	pub fn add_source(&mut self, flow: FlowId, operator: OperatorId, object: ObjectId) {
@@ -44,30 +48,11 @@ impl FlowEngineInner {
 		}
 	}
 
-	pub fn flow_watermark_sources(&self, flow: &FlowDag) -> Vec<OperatorId> {
-		let lookups: Vec<OperatorId> = self
-			.lookup_sources
-			.values()
-			.flatten()
-			.filter(|(registered, _)| *registered == flow.id)
-			.map(|(_, operator)| *operator)
-			.collect();
-		let sources: Vec<OperatorId> = flow
-			.topological_order()
+	pub fn flow_watermark_sources(&self, flow: &FlowDag) -> Vec<(OperatorId, TimeDomain)> {
+		flow.topological_order()
 			.iter()
-			.copied()
-			.filter(|id| {
-				lookups.contains(id)
-					|| flow.get_operator(id).is_some_and(|operator| operator.ty.declares_time())
-			})
-			.collect();
-		let timed: Vec<OperatorId> =
-			sources.iter().copied().filter(|id| !self.untimed_sources.contains(&(flow.id, *id))).collect();
-		if timed.is_empty() {
-			sources
-		} else {
-			timed
-		}
+			.filter_map(|id| self.source_domains.get(&(flow.id, *id)).map(|domain| (*id, *domain)))
+			.collect()
 	}
 
 	pub fn add_sink(&mut self, flow: FlowId, operator: OperatorId, sink: ObjectId) {
@@ -91,9 +76,9 @@ impl FlowEngineInner {
 		self.flows.clear();
 		self.sources.clear();
 		self.lookup_sources.clear();
+		self.source_domains.clear();
 		self.sinks.clear();
 		self.sinks_by_flow.clear();
-		self.untimed_sources.clear();
 		self.analyzer.clear();
 	}
 
@@ -126,6 +111,7 @@ impl FlowEngineInner {
 			}
 		}
 
+		self.source_domains.retain(|(fid, _), _| *fid != flow_id);
 		for entries in self.sources.values_mut() {
 			entries.retain(|(fid, _)| *fid != flow_id);
 		}
@@ -141,7 +127,6 @@ impl FlowEngineInner {
 		}
 		self.sinks.retain(|_, v| !v.is_empty());
 		self.sinks_by_flow.remove(&flow_id);
-		self.untimed_sources.retain(|(fid, _)| *fid != flow_id);
 
 		self.flows.remove(&flow_id);
 

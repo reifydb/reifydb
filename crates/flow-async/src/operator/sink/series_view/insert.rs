@@ -53,7 +53,7 @@ impl SinkSeriesViewOperator {
 		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
 		let row_numbers = rows.row_numbers()?;
 		let series_keys = self.series_keys(view, layout, &rows);
-		let encoded = encode_rows(shape, view.columns(), source, &rows, None)?;
+		let encoded = encode_rows(shape, view.columns(), source, &rows)?;
 		let series_keys = self.checked_series_keys(&series_keys)?;
 		let partitions = self.resolved_partitions(txn, object_id, source)?;
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {

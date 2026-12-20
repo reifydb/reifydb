@@ -71,7 +71,6 @@ impl DurableSink for SinkTableViewOperator {
 		timer: Timer,
 	) -> Result<Option<OperatorOutput>, ValueError> {
 		let outcome = self.row_ttl.on_timer(txn, &timer)?;
-		self.sink.forget_rows(&outcome.rows);
 		if let Some(partition) = outcome.emptied {
 			self.sink.forget_partition(txn, partition)?;
 		}

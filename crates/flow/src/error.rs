@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::flow::{
-	flow_append_lane_mismatch, flow_extern_unsupported_on_wasm, flow_missing_input_edge, flow_operator_input_arity,
-	flow_parent_operator_not_found, flow_unknown_diff_origin, flow_unknown_operator, flow_unsupported_operator,
-	sink::{
-		flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found, flow_sink_missing_series_key,
-		flow_sink_missing_system_column, flow_sink_missing_system_column_in_batch,
-		flow_sink_not_a_source_family,
+use reifydb_core::{
+	error::diagnostic::flow::{
+		flow_append_lane_mismatch, flow_extern_unsupported_on_wasm, flow_missing_input_edge,
+		flow_operator_input_arity, flow_parent_operator_not_found, flow_unknown_diff_origin,
+		flow_unknown_operator, flow_unsupported_operator,
+		operator::flow_operator_row_without_time,
+		sink::{
+			flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found,
+			flow_sink_missing_series_key, flow_sink_missing_system_column,
+			flow_sink_missing_system_column_in_batch, flow_sink_not_a_source_family,
+		},
 	},
+	interface::catalog::flow::OperatorId,
 };
-use reifydb_value::error::{Diagnostic, IntoDiagnostic, ValueError};
+use reifydb_value::{
+	error::{Diagnostic, IntoDiagnostic, ValueError},
+	value::row_number::RowNumber,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum FlowGraphError {
@@ -164,6 +172,32 @@ impl IntoDiagnostic for FlowSinkError {
 
 impl From<FlowSinkError> for ValueError {
 	fn from(err: FlowSinkError) -> Self {
+		ValueError(Box::new(err.into_diagnostic()))
+	}
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FlowOperatorError {
+	#[error("operator {operator} emitted row {row} without #time")]
+	RowWithoutTime {
+		operator: OperatorId,
+		row: RowNumber,
+	},
+}
+
+impl IntoDiagnostic for FlowOperatorError {
+	fn into_diagnostic(self) -> Diagnostic {
+		match self {
+			FlowOperatorError::RowWithoutTime {
+				operator,
+				row,
+			} => flow_operator_row_without_time(operator, row),
+		}
+	}
+}
+
+impl From<FlowOperatorError> for ValueError {
+	fn from(err: FlowOperatorError) -> Self {
 		ValueError(Box::new(err.into_diagnostic()))
 	}
 }

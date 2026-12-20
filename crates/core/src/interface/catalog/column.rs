@@ -133,14 +133,6 @@ pub fn source_layout(
 				stamp += 1;
 				slot
 			}
-			SystemColumn::CreatedAt => RowSlot::Header {
-				base: 0,
-				value: RowHeader::CreatedAt,
-			},
-			SystemColumn::UpdatedAt => RowSlot::Header {
-				base: 0,
-				value: RowHeader::UpdatedAt,
-			},
 			SystemColumn::Time => RowSlot::Header {
 				base: 0,
 				value: RowHeader::Time,

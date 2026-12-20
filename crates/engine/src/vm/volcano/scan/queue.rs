@@ -5,7 +5,6 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
-	common::TimeSource,
 	interface::{resolved::buffer::ResolvedQueue, store::MultiVersionRow},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, row::RowKeyRange},
 };
@@ -40,7 +39,7 @@ impl QueueScan {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let system_columns = source_system_columns(false, queue.def().time != TimeSource::None, false, false);
+		let system_columns = source_system_columns(false, false, false);
 		let dictionaries = find_dictionaries(queue.columns(), &context, rx)?;
 		let mut entries = stored_entries(queue.columns(), 0, stored_reads(queue.columns(), dictionaries))?;
 		entries.extend(system_entries(&system_columns));

@@ -32,7 +32,7 @@ const KEYWORD_SET = new Set(RQL_KEYWORDS.map((entry) => entry.toLowerCase()));
 const LITERAL_SET = new Set(RQL_LITERALS.map((entry) => entry.toLowerCase()));
 const TYPE_SET = new Set(RQL_TYPES.map((entry) => entry.toLowerCase()));
 
-const SYSTEM_COLUMN = /#(?:rownum|created_at|updated_at)\b/y;
+const SYSTEM_COLUMN = /#(?:rownum|partition|time|commit_version|sequence)\b/y;
 const COMMENT = /#.*/y;
 const NAMESPACE_HEAD = /[a-zA-Z_][\w$]*(?=\s*::)/y;
 const NAMESPACE_SEPARATOR = /::/y;

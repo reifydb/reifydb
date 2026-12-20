@@ -50,8 +50,6 @@ fn stamp_value(column: SystemColumn, envelope: &Envelope) -> Value {
 		SystemColumn::Partitions => {
 			envelope.partition().map(|partition| Value::Blob(Blob::from(partition.as_bytes().to_vec())))
 		}
-		SystemColumn::CreatedAt => envelope.created_at().map(Value::DateTime),
-		SystemColumn::UpdatedAt => envelope.updated_at().map(Value::DateTime),
 		SystemColumn::Time => envelope.time().map(Value::DateTime),
 		SystemColumn::CommitVersion => envelope.commit_version().map(Value::Uint64),
 		SystemColumn::RowNumbers | SystemColumn::Sequence => None,
@@ -75,30 +73,20 @@ pub(crate) fn decode_run(
 		envelopes.push(Envelope::try_view(EncodedPodRow::view(bytes))?);
 	}
 	let stamps: Vec<SystemColumn> = match store.side() {
-		JoinSide::Left => [
-			SystemColumn::Partitions,
-			SystemColumn::CreatedAt,
-			SystemColumn::UpdatedAt,
-			SystemColumn::Time,
-			SystemColumn::CommitVersion,
-		]
-		.into_iter()
-		.filter(|column| {
-			let stamped = envelopes
-				.iter()
-				.filter(|envelope| !matches!(stamp_value(*column, envelope), Value::None { .. }))
-				.count();
-			assert_all_or_none(*column, stamped, envelopes.len());
-			stamped > 0
-		})
-		.collect(),
-		JoinSide::Right => {
-			let mut stamps = vec![SystemColumn::CreatedAt, SystemColumn::UpdatedAt];
-			if envelopes.iter().any(|envelope| envelope.time().is_some()) {
-				stamps.push(SystemColumn::Time);
-			}
-			stamps
-		}
+		JoinSide::Left => [SystemColumn::Partitions, SystemColumn::Time, SystemColumn::CommitVersion]
+			.into_iter()
+			.filter(|column| {
+				let stamped = envelopes
+					.iter()
+					.filter(|envelope| {
+						!matches!(stamp_value(*column, envelope), Value::None { .. })
+					})
+					.count();
+				assert_all_or_none(*column, stamped, envelopes.len());
+				stamped > 0
+			})
+			.collect(),
+		JoinSide::Right => vec![SystemColumn::Time],
 	};
 	let layout = RowLayout::overlay(
 		shape.fields()
@@ -107,7 +95,6 @@ pub(crate) fn decode_run(
 			.chain([system_field(SystemColumn::RowNumbers)])
 			.chain(stamps.iter().map(|column| system_field(*column))),
 	)?;
-	let side = store.side();
 	let rows: Arc<[Row]> = envelopes
 		.iter()
 		.zip(ids)
@@ -129,20 +116,7 @@ pub(crate) fn decode_run(
 					)
 				})
 				.chain([Value::Uint64(id.value())])
-				.chain(stamps.iter().map(|column| match (side, column) {
-					(JoinSide::Right, SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => {
-						Value::DateTime(
-							envelope.time()
-								.or_else(|| envelope.created_at())
-								.unwrap_or_else(|| {
-									panic!(
-										"a right join row has neither #time nor #created_at"
-									)
-								}),
-						)
-					}
-					_ => stamp_value(*column, envelope),
-				}))
+				.chain(stamps.iter().map(|column| stamp_value(*column, envelope)))
 				.collect();
 			Row::new(SmallVec::new(), values)
 		})

@@ -115,23 +115,6 @@ fn an_operator_field_starts_after_the_time_header() {
 }
 
 #[test]
-#[should_panic(expected = "operator rows carry no created_at")]
-fn reading_created_at_off_an_operator_row_panics() {
-	// The storage layout puts created_at at an offset this header does not have, so reading it is garbage.
-	let shape = timed_shape();
-	let encoded = shape.allocate_operator();
-	let _ = shape.created_at(&encoded);
-}
-
-#[test]
-#[should_panic(expected = "operator rows carry no updated_at")]
-fn reading_updated_at_off_an_operator_row_panics() {
-	let shape = timed_shape();
-	let encoded = shape.allocate_operator();
-	let _ = shape.updated_at(&encoded);
-}
-
-#[test]
 #[should_panic(expected = "allocate_operator on a shape of another family")]
 fn allocating_an_operator_row_from_a_pod_shape_panics() {
 	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("v", ValueType::Int32)]);
@@ -141,6 +124,6 @@ fn allocating_an_operator_row_from_a_pod_shape_panics() {
 #[test]
 #[should_panic(expected = "allocate_operator on a shape of another family")]
 fn test_a_shape_of_another_family_cannot_allocate_an_operator_row() {
-	// A table shape stamps a fingerprint over bytes 0..8, which is exactly where operator keeps created_at.
+	// A table shape stamps a fingerprint over bytes 0..8, which is exactly where operator keeps #time.
 	RowShape::new(RowFamily::Table, vec![RowShapeField::of("state", ValueType::Blob)]).allocate_operator();
 }

@@ -333,10 +333,6 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_time_declaration(&mut self) -> Result<AstTimeDeclaration, ValueError> {
-		if let Some(token) = self.consume_if(TokenKind::Literal(Literal::None))? {
-			return Ok(AstTimeDeclaration::None(self.tokens.fragment(&token)));
-		}
-
 		let keyword = self.consume_identifier()?;
 
 		match self.tokens.text(&keyword).to_ascii_lowercase().as_str() {

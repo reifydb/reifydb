@@ -65,6 +65,6 @@ fn convert_queue<K>(multi: MultiVersionRow<K>) -> Result<Queue, ValueError> {
 			backoff: queue::get_retry_backoff(&bytes),
 		},
 		deduplicate: decode_deduplicate(&bytes),
-		time: decode_queue_time(&bytes),
+		time: decode_queue_time(&bytes)?,
 	})
 }

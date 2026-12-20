@@ -392,8 +392,6 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		("k", TypeSpec::bare(ValueType::Utf8)),
 		("v", TypeSpec::bare(ValueType::Int32)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let mut sink = TableSink::new(OperatorId(OP + 1), view, "ns::view".to_string(), RuntimeContext::testing(0, 1))
@@ -405,8 +403,6 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 			("k", Value::Utf8("a".to_string())),
 			("v", Value::Int32(5)),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-			(SystemColumn::CreatedAt.name(), stamp.clone()),
-			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
 	);

@@ -36,7 +36,7 @@ impl CatalogStore {
 					let partition_by_str =
 						table::get_partition_by(EncodedCatalogRow::view(&entry.bytes));
 					let partition_by: Vec<PartitionColumn> = decode_partition_by(partition_by_str)?;
-					let time = decode_table_time(EncodedCatalogRow::view(&entry.bytes));
+					let time = decode_table_time(EncodedCatalogRow::view(&entry.bytes))?;
 					table_ids.push((table_id, namespace_id, name, partition_by, time));
 				}
 			}

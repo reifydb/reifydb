@@ -59,8 +59,6 @@ fn side_layout(spec: &[(&str, TypeSpec)]) -> RowLayout {
 	let mut columns: Vec<(&str, TypeSpec)> = spec.to_vec();
 	columns.extend([
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	layout_of(&columns)
@@ -89,8 +87,6 @@ fn row(spec: &[(&str, TypeSpec); 3], number: u64, key: i32, value: i64) -> Vec<R
 		(spec[1].0, Value::Int32(key)),
 		(spec[2].0, Value::Int64(value)),
 		(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
-		(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
-		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 		(SystemColumn::Time.name(), Value::DateTime(at)),
 	];
 	let layout = side_layout(spec);

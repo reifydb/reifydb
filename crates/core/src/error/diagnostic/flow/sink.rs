@@ -41,8 +41,7 @@ pub fn flow_sink_not_a_source_family(family: &str) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_047",
 		format!("a view sink cannot encode a row of the {} family", family),
-		"Only the table, series and ring buffer families reserve the created_at, updated_at and #time \
-		 slots a view sink stamps. This indicates the sink was built over the wrong shape.",
+		"Only the table, series and ring buffer families reserve the #time slot a view sink stamps. This indicates the sink was built over the wrong shape.",
 	)
 }
 

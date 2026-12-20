@@ -85,7 +85,7 @@ fn a_sliding_window_stamps_time_with_its_start_not_its_index() {
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 7, ts: "2026-01-01T00:01:10Z" }]"#);
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::w | map { g, #time }");
+	let frames = query_internal(&db, "FROM app::w | sort { #time }");
 	let mut stamped: Vec<String> = timed_rows(&frames).into_iter().map(|row| row.time.to_string()).collect();
 	stamped.sort();
 
@@ -143,7 +143,7 @@ fn a_sliding_window_seals_size_plus_drop_after_its_start() {
 		 because their starts are 30s apart and the flow watermark landed between their seal instants"
 	);
 
-	let open = query_internal(&db, "FROM app::w FILTER { total == 107 } | map { g, #time }");
+	let open = query_internal(&db, "FROM app::w FILTER { total == 107 } | sort { #time }");
 	let mut stamped: Vec<String> = timed_rows(&open).into_iter().map(|row| row.time.to_string()).collect();
 	stamped.sort();
 	assert_eq!(

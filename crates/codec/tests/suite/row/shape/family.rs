@@ -4,7 +4,7 @@
 use reifydb_codec::row::{
 	bytes::{
 		CATALOG_HEADER_SIZE, QUEUE_ATTEMPT_HEADER_SIZE, QUEUE_DEDUPLICATION_HEADER_SIZE, QUEUE_HEADER_SIZE,
-		RINGBUFFER_HEADER_SIZE, SHAPE_HEADER_SIZE, write_storage_time, write_timestamps,
+		RINGBUFFER_HEADER_SIZE, SHAPE_HEADER_SIZE, write_storage_time,
 	},
 	operator::{OPERATOR_HEADER_SIZE, write_time},
 	pod::POD_HEADER_SIZE,
@@ -27,7 +27,7 @@ fn fields() -> Vec<RowShapeField> {
 
 #[test]
 fn a_catalog_shape_starts_its_bitvec_directly_after_the_fingerprint() {
-	// A catalog row never reads created_at/updated_at/time/flags, so those 25 bytes must never be reserved.
+	// A catalog row never reads time/flags, so those 9 bytes must never be reserved.
 	let shape = RowShape::new(RowFamily::Catalog, fields());
 
 	assert_eq!(shape.header_size(), CATALOG_HEADER_SIZE);
@@ -42,11 +42,11 @@ fn a_catalog_shape_starts_its_bitvec_directly_after_the_fingerprint() {
 
 #[test]
 fn a_table_shape_keeps_the_full_source_row_header() {
-	// Storage rows still carry created_at/updated_at/time/flags; shrinking this reinterprets every stored row.
+	// Storage rows still carry time/flags; shrinking this reinterprets every stored row.
 	let shape = RowShape::new(RowFamily::Table, fields());
 
 	assert_eq!(shape.header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape.header_size(), 33);
+	assert_eq!(shape.header_size(), 17);
 	assert_eq!(shape.fields()[0].offset as usize, SHAPE_HEADER_SIZE + shape.bitvec_size());
 }
 
@@ -56,12 +56,12 @@ fn the_catalog_family_saves_exactly_the_dead_header_bytes_on_every_row() {
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
-	assert_eq!(table.total_static_size() - catalog.total_static_size(), 25);
+	assert_eq!(table.total_static_size() - catalog.total_static_size(), 9);
 }
 
 #[test]
 fn the_family_participates_in_the_fingerprint_so_two_layouts_cannot_collide() {
-	// The fingerprint is the shape registry's only key, so a shared one would read a catalog row at offset 33.
+	// The fingerprint is the shape registry's only key, so a shared one would read a catalog row at offset 17.
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
@@ -134,7 +134,7 @@ fn every_family_tag_keeps_the_byte_it_was_assigned_and_round_trips_through_from_
 
 #[test]
 fn a_catalog_row_reads_back_the_values_it_wrote() {
-	// A shape allocating an 8-byte header but probing the bitvec at 33 would read a field byte as a validity bit.
+	// A shape allocating an 8-byte header but probing the bitvec at 17 would read a field byte as a validity bit.
 	let shape = RowShape::new(RowFamily::Catalog, fields());
 	let mut row = shape.allocate_catalog();
 
@@ -171,19 +171,18 @@ fn the_nine_header_widths_are_the_widths_every_stored_row_was_written_under() {
 	assert_eq!(RowFamily::Pod.header_size(), 0, "a pod row is payload from offset zero");
 	assert_eq!(RowFamily::Catalog.header_size(), 8, "a catalog header is the fingerprint and nothing else");
 	assert_eq!(RowFamily::Operator.header_size(), 8, "the operator row is nothing but the instant it belongs to");
-	assert_eq!(RowFamily::Table.header_size(), 33);
-	assert_eq!(RowFamily::Series.header_size(), 33);
-	assert_eq!(RowFamily::RingBuffer.header_size(), 41, "the source header plus #sequence");
-	assert_eq!(RowFamily::Queue.header_size(), 41, "the source header plus not_before");
-	assert_eq!(RowFamily::QueueAttempt.header_size(), 43, "the source header plus outcome, lost and finished_at");
-	assert_eq!(RowFamily::QueueDeduplication.header_size(), 49, "the source header plus row_number and expires_at");
+	assert_eq!(RowFamily::Table.header_size(), 17);
+	assert_eq!(RowFamily::Series.header_size(), 17);
+	assert_eq!(RowFamily::RingBuffer.header_size(), 25, "the source header plus #sequence");
+	assert_eq!(RowFamily::Queue.header_size(), 25, "the source header plus not_before");
+	assert_eq!(RowFamily::QueueAttempt.header_size(), 27, "the source header plus outcome, lost and finished_at");
+	assert_eq!(RowFamily::QueueDeduplication.header_size(), 33, "the source header plus row_number and expires_at");
 }
 
 #[test]
 fn the_stamped_families_read_time_from_one_shared_offset() {
 	// Queue, attempt and deduplication widen the header after #time, so their reads must not shift with it.
 	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
-	write_timestamps(&mut row, DateTime::from_millis(11), DateTime::from_millis(22));
 	write_storage_time(&mut row, DateTime::from_millis(33));
 
 	for family in SOURCE_FAMILIES {
@@ -193,9 +192,8 @@ fn the_stamped_families_read_time_from_one_shared_offset() {
 
 #[test]
 fn a_stamped_row_without_its_time_flag_has_no_time() {
-	// Without the flag the slot is unset, so reading it would age a time: none row from the epoch.
-	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
-	write_timestamps(&mut row, DateTime::from_millis(11), DateTime::from_millis(22));
+	// Without the flag the slot is unset, so reading it would age the row from the epoch.
+	let row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
 
 	for family in SOURCE_FAMILIES {
 		assert_eq!(family.time(&row), None, "{family:?} read a #time the row never had");

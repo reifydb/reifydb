@@ -204,6 +204,7 @@ pub fn render_queue(queue: &Queue, resolver: &NameResolver) -> Result<String, Ex
 			declare_partition_by(&queue.partition_by, &queue.columns)
 		));
 	}
+	options.extend(render_time(&queue.time));
 	options.push(render_queue_dispatch(&queue.dispatch));
 	if let Some(deduplicate) = &queue.deduplicate {
 		let by = deduplicate.by.join(", ");
@@ -314,7 +315,6 @@ fn push_time_and_row(with: &mut String, time: &TimeSource, row: Option<&RowSetti
 
 fn render_time(time: &TimeSource) -> Option<String> {
 	match time {
-		TimeSource::None => None,
 		TimeSource::Processing => Some("time: processing".to_string()),
 		TimeSource::Event {
 			ts,

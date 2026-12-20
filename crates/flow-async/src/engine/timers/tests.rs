@@ -10,7 +10,7 @@ use reifydb_core::common::SourceVersion;
 use reifydb_core::interface::change::Diff;
 use reifydb_core::{
 	commit::tracker::WriteTracker,
-	common::{ChangeVersion, CommitVersion},
+	common::{ChangeVersion, CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
@@ -18,7 +18,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::object::ViewId,
+			id::object::{TableId, ViewId},
 		},
 		change::Change,
 		flow::OperatorCapability,
@@ -27,9 +27,11 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,
+	value::identity::IdentityId,
 };
 
 #[cfg(reifydb_assertions)]
@@ -113,8 +115,9 @@ fn dag() -> FlowDag {
 	let mut builder = FlowDag::builder(FLOW);
 	builder.add_node(FlowNode::new(
 		OPERATOR,
-		OperatorDef::SourceView {
-			view: ViewId(1),
+		OperatorDef::SourceTable {
+			table: TableId(1),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	builder.build()
@@ -150,7 +153,8 @@ fn dispatch_burst(count: usize, kind: TimerKind) {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
@@ -195,7 +199,8 @@ fn dispatch_forget_burst(count: usize) {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
@@ -263,7 +268,8 @@ fn dispatch_event_forget_burst(count: usize, cap: usize) {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
@@ -327,7 +333,8 @@ fn dispatch_seal_slice_burst(count: usize) {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
@@ -427,13 +434,15 @@ fn dispatch_with(timers: &[(OperatorId, Timer)], probe: impl Fn(OperatorId) -> B
 	for (id, view) in [(OPERATOR, 1), (OTHER, 2)] {
 		builder.add_node(FlowNode::new(
 			id,
-			OperatorDef::SourceView {
-				view: ViewId(view),
+			OperatorDef::SourceTable {
+				table: TableId(view),
+				time_domain: TimeDomain::Event,
 			},
 		));
 	}
 	let flow = builder.build();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	for id in [OPERATOR, OTHER] {
@@ -574,7 +583,8 @@ fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
-	inner.register_flow_dag(flow.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
 	let mut seed = engine.flow_txn().deferred();
 	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
@@ -623,12 +633,14 @@ fn recording_flow(
 	let mut builder = FlowDag::builder(flow);
 	builder.add_node(FlowNode::new(
 		operator,
-		OperatorDef::SourceView {
-			view: ViewId(operator.0),
+		OperatorDef::SourceTable {
+			table: TableId(operator.0),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	let dag = builder.build();
-	inner.register_flow_dag(dag.clone());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), dag.clone()).unwrap();
 	let fired: Fired = Arc::default();
 	inner.insert_operator(
 		flow,
@@ -730,7 +742,8 @@ impl LookupVersions for NoVersions {
 #[cfg(reifydb_assertions)]
 fn with_lookup_floor(engine: &TestEngine, lookup_floor: u64) -> (FlowEngineInner, DeferredTransaction) {
 	let mut inner = engine_inner(engine);
-	inner.register_flow_dag(FlowDag::builder(FLOW).build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), FlowDag::builder(FLOW).build()).unwrap();
 	let mut txn = engine.flow_txn().deferred();
 	txn.lookup = Some(LookupContext {
 		versions: Arc::new(NoVersions),

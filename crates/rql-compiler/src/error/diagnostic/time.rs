@@ -41,37 +41,6 @@ pub(crate) fn time_populator_not_date_time(column: String, found: ValueType, fra
 	}
 }
 
-pub(crate) fn row_ttl_without_time_domain(fragment: Fragment) -> Diagnostic {
-	Diagnostic {
-		code: "TIME_005".to_string(),
-		rql: None,
-		message: "an object without a time domain must not declare a row ttl".to_string(),
-		column: None,
-		fragment,
-		label: Some("row ttl on a time-less object".to_string()),
-		help: Some("declare `time: event(<column>)` or `time: processing`, or drop the row ttl".to_string()),
-		notes: vec!["an undeclared object is `time: none`, which carries no #time at all".to_string()],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
-pub(crate) fn series_without_time(fragment: Fragment) -> Diagnostic {
-	Diagnostic {
-		code: "TIME_007".to_string(),
-		rql: None,
-		message: "a series must carry time".to_string(),
-		column: None,
-		fragment,
-		label: Some("a series cannot be time-less".to_string()),
-		help: Some("declare `time: event(<column>)` or `time: processing`, or leave `time` out for processing"
-			.to_string()),
-		notes: vec!["a series without time is a table; create a table instead".to_string()],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
 pub(crate) fn time_populator_dictionary(column: String, fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 			code: "TIME_006".to_string(),

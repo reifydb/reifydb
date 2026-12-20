@@ -12,7 +12,7 @@ use reifydb_core::{interface::catalog::ringbuffer::PartitionedMetadata, internal
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::vm::volcano::scan::ringbuffer::{RingSource, head_cursor};
@@ -26,7 +26,7 @@ struct MergeHead {
 	buffer: VecDeque<(RowNumber, EncodedBytes)>,
 }
 
-type MergeOrder = (DateTime, Option<Partition>, u64);
+type MergeOrder = u64;
 
 pub(crate) type RingRow = (Option<Partition>, RowNumber, EncodedBytes);
 
@@ -84,7 +84,7 @@ impl OldestFirstMerge {
 		}
 		if let Some((_, bytes)) = head.buffer.front() {
 			let row = EncodedRingBufferRow::view(bytes);
-			self.queue.push(Reverse(((row.created_at(), head.partition.clone(), row.sequence()), index)));
+			self.queue.push(Reverse((row.sequence(), index)));
 		}
 		Ok(())
 	}

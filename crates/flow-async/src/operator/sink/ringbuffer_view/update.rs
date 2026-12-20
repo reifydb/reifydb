@@ -32,7 +32,7 @@ use reifydb_flow::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
@@ -116,20 +116,12 @@ impl SinkRingBufferViewOperator {
 			stored_at.push((partition, storage_rn));
 		}
 		let stored = txn.get(&keys)?;
-		let mut created: Vec<_> = (0..coerced_post.len())
-			.map_while(|row_idx| coerced_post.datetime(row_idx, SystemColumn::CreatedAt))
-			.collect();
 		let mut sequences: Vec<u64> = Vec::with_capacity(applied.len());
-		for (&row_idx, row) in applied.iter().zip(&stored) {
+		for row in &stored {
 			let row = row.as_ref().map(EncodedRingBufferRow::view);
-			if let (Some(stamp), Some(slot)) =
-				(row.map(|row| row.created_at()).filter(|c| !c.is_epoch()), created.get_mut(row_idx))
-			{
-				*slot = stamp;
-			}
 			sequences.push(row.map_or(0, |row| row.sequence()));
 		}
-		let encoded = encode_rows(&self.shape, view.columns(), source_post, &coerced_post, Some(&created))?;
+		let encoded = encode_rows(&self.shape, view.columns(), source_post, &coerced_post)?;
 		let rows: Vec<EncodedBytes> = applied
 			.iter()
 			.zip(sequences)

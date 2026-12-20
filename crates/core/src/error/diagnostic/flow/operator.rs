@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::Diagnostic, value::duration::Duration};
+use reifydb_value::{
+	error::Diagnostic,
+	value::{duration::Duration, row_number::RowNumber},
+};
 
-use crate::error::diagnostic::flow::flow_diagnostic;
+use crate::{error::diagnostic::flow::flow_diagnostic, interface::catalog::flow::OperatorId};
+
 pub fn flow_operator_with_slots_span(key: &str, count: u64) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_063",
@@ -176,16 +180,6 @@ pub fn flow_managed_operator_requires_event_time(flow: &str, operator: &str) -> 
 	)
 }
 
-pub fn flow_row_ttl_requires_time(view: &str) -> Diagnostic {
-	flow_diagnostic(
-		"FLOW_098",
-		format!("view {view} declares a row ttl but its sources supply no time"),
-		"a view row is cut once the flow watermark passes its #time plus the ttl, so its source must declare a \
-		 time. Declare `with { time: processing }` or `with { time: event(<column>) }` on the source object this \
-		 view reads, or remove the row ttl.",
-	)
-}
-
 pub fn flow_seal_shorter_below(
 	flow: &str,
 	lower: &str,
@@ -223,5 +217,14 @@ pub fn flow_operator_declaration_mismatch(message: String) -> Diagnostic {
 		message,
 		"The operator's declared input or output columns do not match the columns it receives or emits. Make the \
 		 operator declaration match the view, or change the view to match the operator.",
+	)
+}
+
+pub fn flow_operator_row_without_time(operator: OperatorId, row: RowNumber) -> Diagnostic {
+	flow_diagnostic(
+		"FLOW_103",
+		format!("operator {operator} emitted row {row} without #time"),
+		"Every row a flow carries needs a #time. A custom operator must keep the #time of its input rows or \
+		 set one on every row it emits.",
 	)
 }

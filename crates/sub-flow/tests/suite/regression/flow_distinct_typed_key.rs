@@ -53,8 +53,6 @@ fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers
 		user.iter().map(|(name, ty)| (*name, TypeSpec::bare(ty.clone()))).collect();
 	spec.extend([
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let cells = rows
@@ -64,8 +62,6 @@ fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers
 			let mut cells: Vec<(&str, Value)> = user.iter().map(|(name, _)| *name).zip(values).collect();
 			cells.extend([
 				(SystemColumn::RowNumbers.name(), Value::Uint64(*number)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 				(SystemColumn::Time.name(), Value::DateTime(at)),
 			]);
 			cells
@@ -101,8 +97,11 @@ fn none_typed(name: &str, value_type: ValueType, len: usize) -> (String, FieldTy
 	column(name, value_type, vec![Value::none(); len])
 }
 
-fn schema(column: (String, FieldType, Vec<Value>)) -> RowLayout {
-	RowLayout::overlay([(column.0, column.1)]).unwrap()
+fn schema(user: (String, FieldType, Vec<Value>)) -> RowLayout {
+	// A join side always carries #rownum and #time, so the entry check must find them before the key is hashed.
+	let number = column(SystemColumn::RowNumbers.name(), ValueType::Uint64, Vec::new());
+	let time = column(SystemColumn::Time.name(), ValueType::DateTime, Vec::new());
+	RowLayout::overlay([(user.0, user.1), (number.0, number.1), (time.0, time.1)]).unwrap()
 }
 
 fn utf8(value: &str) -> Value {
@@ -371,8 +370,6 @@ fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: Date
 		ValueType::Uint64,
 		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
 	));
-	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
-	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
 	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
 	typed_rows(columns).expect("user and system columns form rows")
 }

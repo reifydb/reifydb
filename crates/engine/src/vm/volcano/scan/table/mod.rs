@@ -7,7 +7,6 @@ use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
-	common::TimeSource,
 	interface::{
 		catalog::{dictionary::Dictionary, storage::StorageId},
 		resolved::table::ResolvedTable,
@@ -173,7 +172,7 @@ impl TableScanNode {
 }
 
 fn table_system_columns(table: &ResolvedTable) -> Vec<SystemColumn> {
-	source_system_columns(!table.def().partition_by.is_empty(), table.def().time != TimeSource::None, true, false)
+	source_system_columns(!table.def().partition_by.is_empty(), true, false)
 }
 
 fn first_resume(table: &ResolvedTable) -> Resume {

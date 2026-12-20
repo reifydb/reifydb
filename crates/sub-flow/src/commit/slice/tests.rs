@@ -126,7 +126,7 @@ fn completeness_batch(objects: &[u64]) -> Arc<[Row]> {
 		.iter()
 		.enumerate()
 		.fold(TestChangeBuilder::new(), |builder, (index, o)| {
-			builder.insert(TestRowBuilder::new(index as u64 + 1)
+			builder.insert(TestRowBuilder::new(index as u64 + 1, DateTime::default())
 				.with_shape(shape.clone())
 				.with_values(vec![Value::Uint64(*o), Value::DateTime(DateTime::default())])
 				.build())
@@ -231,7 +231,10 @@ use reifydb_core::{
 		commit::FlowWal,
 		flow::OperatorCapability,
 	},
-	key::tag::KeyTag,
+	key::{
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
+		tag::KeyTag,
+	},
 	marker::{LatencyReader, Marker, MarkerEntry, MarkerSink},
 	state::timer::TimerKind,
 	util::ioc::IocContainer,
@@ -429,7 +432,8 @@ fn a_quiet_flow_still_holds_a_output_watermark_from_state_restored_before_any_ch
 		},
 	));
 	builder.add_edge(FlowEdge::new(1, builder.id(), OperatorId(1), OperatorId(3))).unwrap();
-	flow_engine.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	flow_engine.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	flow_engine.add_sink(flow, OperatorId(3), ObjectId::View(ViewId(3)));
 
 	let mut seed = seeding_txn(&engine, &flow_engine, version);
@@ -965,6 +969,88 @@ fn a_step_whose_operators_emit_nothing_skips_the_commit_until_the_checkpoint_is_
 	assert_eq!(view_row_count(&te, "FROM app::v"), 0);
 }
 
+#[test]
+fn a_watermark_advanced_in_a_skipped_step_is_committed_with_the_next_producing_step() {
+	// A watermark-only step skips its commit, so the advance must ride along with the next commit or it is lost.
+	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+	te.admin("CREATE NAMESPACE app");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin(
+		"CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t FILTER { val > 100 } MAP { id, val } }",
+	);
+	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}]");
+	let filtered = te.inner().done_until();
+	let (flow_id, mut flow_engine, source_objects) = one_view_flow(&te);
+	let engine = te.inner().clone();
+	let source = {
+		let mut query = engine.begin_query(IdentityId::system()).expect("query");
+		let dag =
+			engine.catalog().get_flow_dag(&mut Transaction::Query(&mut query), flow_id).expect("load flow");
+		*dag.topological_order().first().expect("the flow has a source")
+	};
+	let watermark = OperatorStateKey::encoded(source, GroupId::ROOT, KeyspaceId::SOURCE_WATERMARK, []);
+	let computer = SliceComputer::new(engine.clone());
+	let far = SliceConfig {
+		checkpoint_lag: 10_000,
+	};
+	let cursor_at = |cursor| SliceCursor {
+		flow_id,
+		source_objects: &source_objects,
+		completeness_objects: None,
+		cursor,
+		lsn: Lsn::new(0),
+		released: (CommitVersion(0), Lsn::new(0)),
+		durable_cursor: CommitVersion(0),
+		fold_shape: FoldShape::PerSource,
+	};
+
+	let mut cursor = CommitVersion(0);
+	let mut skipped = false;
+	for _ in 0..400 {
+		if cursor >= filtered {
+			break;
+		}
+		match pull_step(&engine, &computer, &mut flow_engine, cursor_at(cursor), &far) {
+			Some(SliceStep::Skip {
+				advance_to,
+				..
+			}) => {
+				flow_engine.accept_source_watermarks(false);
+				skipped = true;
+				cursor = advance_to;
+			}
+			Some(SliceStep::Commit {
+				slice,
+				..
+			}) => panic!("a watermark-only step must skip, but committed {} writes", slice.combined.len()),
+			None => sleep(Duration::from_milliseconds_const(5).to_std()),
+		}
+	}
+	assert!(skipped, "the filtered insert must have been skipped, or the carry below proves nothing");
+
+	te.command("INSERT app::t [{id: 3, val: 500}]");
+	for _ in 0..400 {
+		match pull_step(&engine, &computer, &mut flow_engine, cursor_at(cursor), &far) {
+			Some(SliceStep::Commit {
+				slice,
+				..
+			}) => {
+				assert!(
+					slice.combined.contains_key(&watermark),
+					"the producing commit must carry the source watermark the skipped step advanced"
+				);
+				return;
+			}
+			Some(SliceStep::Skip {
+				advance_to,
+				..
+			}) => cursor = advance_to,
+			None => sleep(Duration::from_milliseconds_const(5).to_std()),
+		}
+	}
+	panic!("the passing insert never produced a commit");
+}
+
 fn one_view_flow(te: &TestEngine) -> (FlowId, FlowEngineInner, BTreeSet<ObjectId>) {
 	let engine = te.inner().clone();
 	let mut query = engine.begin_query(IdentityId::system()).expect("query");
@@ -1293,8 +1379,9 @@ fn producer_fed_flow(engine: &StandardEngine) -> (FlowId, FlowEngineInner) {
 	let mut builder = FlowDag::builder(flow);
 	builder.add_node(FlowNode::new(
 		OperatorId(1),
-		OperatorDef::SourceView {
-			view: ViewId(9),
+		OperatorDef::SourceTable {
+			table: TableId(9),
+			time_domain: TimeDomain::Event,
 		},
 	));
 	builder.add_node(FlowNode::new(
@@ -1304,7 +1391,8 @@ fn producer_fed_flow(engine: &StandardEngine) -> (FlowId, FlowEngineInner) {
 		},
 	));
 	builder.add_edge(FlowEdge::new(1, builder.id(), OperatorId(1), OperatorId(3))).unwrap();
-	flow_engine.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	flow_engine.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	flow_engine.add_source(flow, OperatorId(1), PRODUCER);
 	flow_engine.add_sink(flow, OperatorId(3), ObjectId::View(ViewId(3)));
 	(flow, flow_engine)

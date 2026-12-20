@@ -47,7 +47,7 @@ impl CatalogStore {
 						ringbuffer::get_partition_by(EncodedCatalogRow::view(&entry.bytes));
 					let partition_by = decode_partition_by(partition_by_str)?;
 
-					let time = decode_ringbuffer_time(EncodedCatalogRow::view(&entry.bytes));
+					let time = decode_ringbuffer_time(EncodedCatalogRow::view(&entry.bytes))?;
 
 					ringbuffer_data.push((
 						ringbuffer_id,

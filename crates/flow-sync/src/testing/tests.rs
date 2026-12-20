@@ -100,7 +100,7 @@ fn trades() -> Table {
 		columns: Vec::new(),
 		primary_key: None,
 		partition_by: Vec::new(),
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	}
 }
 

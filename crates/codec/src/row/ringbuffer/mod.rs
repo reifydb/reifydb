@@ -8,9 +8,8 @@ use reifydb_value::value::datetime::DateTime;
 use crate::row::{
 	bytes::{
 		EncodedBytes, EncodedRowBuilder, RINGBUFFER_HEADER_SIZE, RowBuilder, SourceRowBuilder,
-		internal::Internal, read_created_at, read_defined_at, read_fingerprint, read_sequence,
-		read_storage_time, read_updated_at, write_fingerprint, write_sequence, write_storage_time,
-		write_timestamps,
+		internal::Internal, read_defined_at, read_fingerprint, read_sequence, read_storage_time,
+		write_fingerprint, write_sequence, write_storage_time,
 	},
 	shape::fingerprint::RowShapeFingerprint,
 };
@@ -41,16 +40,6 @@ impl EncodedRingBufferRow {
 	#[inline]
 	pub fn fingerprint(&self) -> RowShapeFingerprint {
 		read_fingerprint(&self.0)
-	}
-
-	#[inline]
-	pub fn created_at(&self) -> DateTime {
-		read_created_at(&self.0)
-	}
-
-	#[inline]
-	pub fn updated_at(&self) -> DateTime {
-		read_updated_at(&self.0)
 	}
 
 	#[inline]
@@ -104,20 +93,6 @@ impl EncodedRingBufferRowBuilder {
 	}
 
 	#[inline]
-	pub fn created_at(&self) -> DateTime {
-		read_created_at(self.as_slice())
-	}
-
-	#[inline]
-	pub fn updated_at(&self) -> DateTime {
-		read_updated_at(self.as_slice())
-	}
-
-	pub fn set_timestamps(&mut self, created_at: DateTime, updated_at: DateTime) {
-		write_timestamps(self.as_mut_slice(), created_at, updated_at);
-	}
-
-	#[inline]
 	pub fn time(&self) -> Option<DateTime> {
 		read_storage_time(self.as_slice())
 	}
@@ -150,10 +125,6 @@ impl EncodedRingBufferRowBuilder {
 }
 
 impl SourceRowBuilder for EncodedRingBufferRowBuilder {
-	fn set_timestamps(&mut self, created_at: DateTime, updated_at: DateTime) {
-		EncodedRingBufferRowBuilder::set_timestamps(self, created_at, updated_at);
-	}
-
 	fn set_time(&mut self, time: DateTime) {
 		EncodedRingBufferRowBuilder::set_time(self, time);
 	}

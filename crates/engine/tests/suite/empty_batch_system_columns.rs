@@ -12,11 +12,11 @@ fn empty_table() -> TestEngine {
 }
 
 #[test]
-fn sort_by_created_at_over_an_empty_table_returns_no_rows() {
-	// A zero-length system array still covers the batch, so created_at must resolve rather than report not-found.
+fn sort_by_time_over_an_empty_table_returns_no_rows() {
+	// A zero-length system array still covers the batch, so #time must resolve rather than report not-found.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | sort {created_at:DESC}");
+	let frames = t.query("FROM test::rows | sort {#time:DESC}");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
 }
@@ -36,7 +36,7 @@ fn sort_take_fusion_over_an_empty_table_returns_no_rows() {
 	// Sort-take fusion must return no rows over an empty table, never fail on its system columns.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | sort {created_at:DESC, rownum:DESC} | take 5");
+	let frames = t.query("FROM test::rows | sort {#time:DESC, rownum:DESC} | take 5");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
 }
@@ -52,24 +52,24 @@ fn filter_on_a_system_column_over_an_empty_table_returns_no_rows() {
 }
 
 #[test]
-fn sort_by_created_at_still_resolves_when_rows_are_present() {
+fn sort_by_time_still_resolves_when_rows_are_present() {
 	// The empty-batch fix must not change which rows a populated system-column sort returns.
 	let t = empty_table();
 	t.command("INSERT test::rows [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}, {id: 3, kind: 'c'}]");
 
-	let frames = t.query("FROM test::rows | sort {created_at:DESC, rownum:DESC}");
+	let frames = t.query("FROM test::rows | sort {#time:DESC, rownum:DESC}");
 
 	assert_eq!(TestEngine::row_count(&frames), 3);
 }
 
 #[test]
-fn sort_by_created_at_over_an_aggregate_reports_not_found() {
+fn sort_by_time_over_an_aggregate_reports_not_found() {
 	// An aggregate emits rows without stamps, so a zero-length array no longer covers the batch and must stay
 	// unresolvable.
 	let t = empty_table();
 	t.command("INSERT test::rows [{id: 1, kind: 'a'}, {id: 2, kind: 'a'}, {id: 3, kind: 'b'}]");
 
-	let err = t.query_err("FROM test::rows | aggregate {n: math::count(id)} by {kind} | sort {created_at:DESC}");
+	let err = t.query_err("FROM test::rows | aggregate {n: math::count(id)} by {kind} | sort {#time:DESC}");
 
 	assert!(err.contains("QUERY_001"), "expected column-not-found, got {err}");
 }

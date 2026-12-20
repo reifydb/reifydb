@@ -49,14 +49,6 @@ fn assert_rownum_without_other_unnamed_system_columns(t: &TestEngine, rql: &str)
 	let internal = query_internal(t, rql);
 	let full = only_frame(&internal);
 	assert!(
-		!system_values(&full, SystemColumn::CreatedAt).is_empty(),
-		"`{rql}` must build #created_at inside, or its absence below proves nothing"
-	);
-	assert!(
-		!system_values(&full, SystemColumn::UpdatedAt).is_empty(),
-		"`{rql}` must build #updated_at inside, or its absence below proves nothing"
-	);
-	assert!(
 		!system_values(&full, SystemColumn::Time).is_empty(),
 		"`{rql}` must build #time inside, or its absence below proves nothing"
 	);
@@ -74,14 +66,6 @@ fn assert_rownum_without_other_unnamed_system_columns(t: &TestEngine, rql: &str)
 	assert_eq!(ids(frame), vec![2, 1], "the edge must keep the scan's rows in the scan's order, newest first");
 	assert_eq!(row_numbers(&frame), &[RowNumber(2), RowNumber(1)], "`{rql}` must carry #rownum, named or not");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
-	assert!(
-		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
-		"`{rql}` never names #created_at, so it must not carry it"
-	);
-	assert!(
-		system_values(&frame, SystemColumn::UpdatedAt).is_empty(),
-		"`{rql}` never names #updated_at, so it must not carry it"
-	);
 	assert!(
 		system_values(&frame, SystemColumn::Time).is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
@@ -111,13 +95,7 @@ fn a_map_carries_rownum_but_no_other_unnamed_system_column() {
 	let rql = "FROM test::s | map { id }";
 	let internal = query_internal(&t, rql);
 	let full = only_frame(&internal);
-	for column in [
-		SystemColumn::CreatedAt,
-		SystemColumn::UpdatedAt,
-		SystemColumn::Time,
-		SystemColumn::Partitions,
-		SystemColumn::CommitVersion,
-	] {
+	for column in [SystemColumn::Time, SystemColumn::Partitions, SystemColumn::CommitVersion] {
 		assert!(
 			system_values(&full, column).is_empty(),
 			"`{rql}` never names {column}, so the map must not forward it"
@@ -140,14 +118,6 @@ fn returning_a_plain_column_carries_the_written_rows_rownum() {
 	assert_eq!(row_numbers(&frame), &[RowNumber(3)], "`{rql}` must carry the written row's #rownum");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
 	assert!(
-		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
-		"`{rql}` never names #created_at, so it must not carry it"
-	);
-	assert!(
-		system_values(&frame, SystemColumn::UpdatedAt).is_empty(),
-		"`{rql}` never names #updated_at, so it must not carry it"
-	);
-	assert!(
 		system_values(&frame, SystemColumn::Time).is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
 	);
@@ -163,14 +133,6 @@ fn returning_an_expression_carries_the_updated_rows_rownum() {
 	assert_eq!(ids(frame), vec![2], "returning must still answer with the updated row");
 	assert_eq!(row_numbers(&frame), &[RowNumber(2)], "`{rql}` must carry the updated row's #rownum");
 	assert!(frame.to_string().contains("#rownum"), "`{rql}` must print its #rownum column:\n{frame}");
-	assert!(
-		system_values(&frame, SystemColumn::CreatedAt).is_empty(),
-		"`{rql}` never names #created_at, so it must not carry it"
-	);
-	assert!(
-		system_values(&frame, SystemColumn::UpdatedAt).is_empty(),
-		"`{rql}` never names #updated_at, so it must not carry it"
-	);
 	assert!(
 		system_values(&frame, SystemColumn::Time).is_empty(),
 		"`{rql}` never names #time, so it must not carry it"
@@ -304,4 +266,96 @@ fn row_numbers(frame: &Frame) -> Vec<RowNumber> {
 			other => panic!("a row number must be a uint64, got {other:?}"),
 		})
 		.collect()
+}
+
+#[test]
+fn a_map_that_projects_a_system_column_sends_it_once() {
+	// The map's own `time` column is the projection; forwarding #time beside it sends the same value twice.
+	let t = stamped();
+	let frames = t.query("FROM test::s | map { #time, id }");
+	let frame = only_frame(&frames);
+	assert!(frame.layout.position("time").is_some(), "the map must output its own `time` column:\n{frame}");
+	assert!(
+		system_values(frame, SystemColumn::Time).is_empty(),
+		"the map already outputs the time, so #time must not ride along:\n{frame}"
+	);
+	assert_eq!(ids(frame), vec![2, 1], "the map must keep the scan's rows");
+}
+
+#[test]
+fn a_map_that_renames_a_system_column_sends_only_the_new_name() {
+	// A reference inside a map is consumed by the projection, so an alias must not leave #time behind.
+	let t = stamped();
+	let frames = t.query("FROM test::s | map { at: #time, id }");
+	let frame = only_frame(&frames);
+	assert!(frame.layout.position("at").is_some(), "the map must output its alias:\n{frame}");
+	assert!(
+		system_values(frame, SystemColumn::Time).is_empty(),
+		"the alias consumed #time, so it must not ride along:\n{frame}"
+	);
+}
+
+#[test]
+fn a_system_column_used_below_a_map_stops_at_the_map() {
+	// The map decides the output; a sort below it must not push #time past a map that does not list it.
+	let t = stamped();
+	let frames = t.query("FROM test::s | sort { #time } | map { id }");
+	let frame = only_frame(&frames);
+	assert!(
+		system_values(frame, SystemColumn::Time).is_empty(),
+		"the map lists only id, so #time must stop there:\n{frame}"
+	);
+	assert_eq!(row_numbers(frame).len(), 2, "#rownum is always sent, map or not");
+}
+
+#[test]
+fn a_map_that_projects_rownum_still_sends_rownum() {
+	// #rownum is always sent; consuming it in a map must never drop the row address.
+	let t = stamped();
+	let frames = t.query("FROM test::s | map { #rownum, id }");
+	let frame = only_frame(&frames);
+	assert_eq!(
+		row_numbers(frame),
+		&[RowNumber(2), RowNumber(1)],
+		"#rownum must survive a map that projects it:\n{frame}"
+	);
+}
+
+#[test]
+fn a_system_column_named_without_a_map_is_still_sent() {
+	// Without a map the query's output is the scan's, so a sort that names #time keeps sending it.
+	let t = stamped();
+	let frames = t.query("FROM test::s | sort { #time }");
+	let frame = only_frame(&frames);
+	assert_eq!(
+		system_values(frame, SystemColumn::Time).len(),
+		2,
+		"a named #time with no map must reach the client:\n{frame}"
+	);
+}
+
+#[test]
+fn a_patch_that_reads_a_system_column_does_not_send_it() {
+	// A patch assignment consumes the reference like a map does, so #time must not ride along beside it.
+	let t = stamped();
+	let frames = t.query("FROM test::s | patch { at: #time }");
+	let frame = only_frame(&frames);
+	assert!(frame.layout.position("at").is_some(), "the patch must add its column:\n{frame}");
+	assert!(
+		system_values(frame, SystemColumn::Time).is_empty(),
+		"the patch consumed #time, so it must not ride along:\n{frame}"
+	);
+}
+
+#[test]
+fn an_extend_that_reads_a_system_column_does_not_send_it() {
+	// An extend expression consumes the reference like a map does, so #time must not ride along beside it.
+	let t = stamped();
+	let frames = t.query("FROM test::s | extend { at: #time }");
+	let frame = only_frame(&frames);
+	assert!(frame.layout.position("at").is_some(), "the extend must add its column:\n{frame}");
+	assert!(
+		system_values(frame, SystemColumn::Time).is_empty(),
+		"the extend consumed #time, so it must not ride along:\n{frame}"
+	);
 }

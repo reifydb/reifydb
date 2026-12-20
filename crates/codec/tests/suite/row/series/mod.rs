@@ -19,22 +19,18 @@ fn shape() -> RowShape {
 fn the_series_header_is_the_full_source_header() {
 	// The queue family sits 8 bytes wider, so borrowing its constant shifts every field offset.
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape().header_size(), 33);
+	assert_eq!(shape().header_size(), 17);
 }
 
 #[test]
 fn the_typed_view_reads_the_stamps_the_builder_wrote() {
-	// The stamps are adjacent 8-byte slots, so swapped offsets round trip undetected unless the values differ.
 	let shape = shape();
 	let mut row = shape.allocate_series();
-	row.set_timestamps(DateTime::from_millis(111), DateTime::from_millis(222));
 	row.set_time(DateTime::from_millis(333));
 
 	let frozen = row.freeze_bytes();
 	let typed = EncodedSeriesRow::view(&frozen);
 
-	assert_eq!(typed.created_at(), DateTime::from_millis(111));
-	assert_eq!(typed.updated_at(), DateTime::from_millis(222));
 	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
 	assert_eq!(typed.fingerprint(), shape.fingerprint());
 }
@@ -89,7 +85,6 @@ fn thawing_a_row_refreshes_updated_at_without_re_stamping_the_event_instant() {
 	// The event time is the series key, so an update that re-stamped or unflagged it would relocate the row.
 	let shape = shape();
 	let mut row = shape.allocate_series();
-	row.set_timestamps(DateTime::from_millis(1), DateTime::from_millis(1));
 	row.set_time(DateTime::from_millis(1_700_000_000_000));
 	shape.set::<i64>(&mut row, 0, 1_700_000_000_000);
 	shape.set::<i32>(&mut row, 1, 42);
@@ -97,13 +92,10 @@ fn thawing_a_row_refreshes_updated_at_without_re_stamping_the_event_instant() {
 
 	let mut thawed = frozen.thaw();
 	assert_eq!(thawed.time(), Some(DateTime::from_millis(1_700_000_000_000)), "the flag bit must survive a thaw");
-	thawed.set_timestamps(DateTime::from_millis(1), DateTime::from_millis(2));
 	shape.set::<i32>(&mut thawed, 1, 43);
 	let refrozen = thawed.freeze();
 
 	assert_eq!(refrozen.time(), Some(DateTime::from_millis(1_700_000_000_000)));
-	assert_eq!(refrozen.created_at(), DateTime::from_millis(1));
-	assert_eq!(refrozen.updated_at(), DateTime::from_millis(2));
 	assert_eq!(shape.get::<i64>(refrozen.as_slice(), 0), 1_700_000_000_000, "the key column must not move");
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 43);
 }

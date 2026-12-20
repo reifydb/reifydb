@@ -39,16 +39,6 @@ fn assert_frame_eq(idx: usize, a: &Frame, b: &Frame) {
 	for (i, (ra, rb)) in a_row_numbers.iter().zip(b_row_numbers).enumerate() {
 		assert_eq!(ra, rb, "frame[{idx}]: row_number[{i}] mismatch");
 	}
-	assert_eq!(
-		system_column(&a_columns, SystemColumn::CreatedAt).len(),
-		system_column(&b_columns, SystemColumn::CreatedAt).len(),
-		"frame[{idx}]: created_at length mismatch"
-	);
-	assert_eq!(
-		system_column(&a_columns, SystemColumn::UpdatedAt).len(),
-		system_column(&b_columns, SystemColumn::UpdatedAt).len(),
-		"frame[{idx}]: updated_at length mismatch"
-	);
 	assert_eq!(a_columns.len(), b_columns.len(), "frame[{idx}]: column count mismatch");
 	for ((name_a, ca), (name_b, cb)) in a_columns.iter().zip(&b_columns) {
 		assert_eq!(name_a, name_b, "frame[{idx}]: column name mismatch");

@@ -58,7 +58,7 @@ use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,
 	error::ValueError,
-	value::{constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
+	value::{constraint::TypeConstraint, value_type::ValueType},
 };
 use tracing::{Span, error, field, instrument};
 
@@ -212,7 +212,6 @@ impl HostOperator for ExternCOperatorHandle {
 		let extern_c_input = EXTERN_C_MARSHAL_ARENA
 			.with(|cell| marshal_input(unsafe { &mut *cell.get() }, &change, shapes))?;
 
-		let at = host.batch_time();
 		let output_shape = self.output_buffer();
 		let mut host_ctx = ExternCHostContext::new(host, self.class);
 		let mut extern_c_ctx =
@@ -237,7 +236,7 @@ impl HostOperator for ExternCOperatorHandle {
 			.into());
 		}
 
-		let diffs = self.drain_emitted_diffs(at)?;
+		let diffs = self.drain_emitted_diffs()?;
 		Span::current().record("output_diff_count", diffs.diff_count());
 		Ok(OperatorOutput::targeted(diffs, change.changed_at))
 	}
@@ -250,7 +249,6 @@ impl HostOperator for ExternCOperatorHandle {
 		self.resolve_shapes(host)?;
 		let key = timer.key.as_ref();
 
-		let at = host.batch_time();
 		let output_shape = self.output_buffer();
 		let mut host_ctx = ExternCHostContext::new(host, self.class);
 		let mut extern_c_ctx =
@@ -285,7 +283,7 @@ impl HostOperator for ExternCOperatorHandle {
 			.into());
 		}
 
-		let diffs = self.drain_emitted_diffs(at)?;
+		let diffs = self.drain_emitted_diffs()?;
 		Span::current().record("output_diff_count", diffs.diff_count());
 		if diffs.is_empty() {
 			return Ok(None);
@@ -373,7 +371,7 @@ impl ExternCOperatorHandle {
 		self.output.as_ref().map_or(ExternCBuffer::empty(), OutputShape::buffer)
 	}
 
-	fn drain_emitted_diffs(&self, at: DateTime) -> Result<TargetedDiffs, ValueError> {
+	fn drain_emitted_diffs(&self) -> Result<TargetedDiffs, ValueError> {
 		let emitted = self.builder_registry.drain();
 		if emitted.is_empty() {
 			return Ok(TargetedDiffs::All(Diffs::new()));
@@ -399,7 +397,7 @@ impl ExternCOperatorHandle {
 					}
 				},
 			};
-			list.push(emitted_diff(output, diff, at)?);
+			list.push(emitted_diff(output, diff)?);
 		}
 		diffs.take(self.operator_id)
 	}
@@ -432,10 +430,10 @@ impl ExternCOperatorHandle {
 	}
 }
 
-fn emitted_diff(output: &OutputShape, diff: EmittedDiff, at: DateTime) -> Result<Diff, ValueError> {
+fn emitted_diff(output: &OutputShape, diff: EmittedDiff) -> Result<Diff, ValueError> {
 	let side = |rows: Option<EmittedRows>| -> Result<Vec<Row>, ValueError> {
 		match rows {
-			Some(rows) => output.rows(&rows, at),
+			Some(rows) => output.rows(&rows),
 			None => Ok(Vec::new()),
 		}
 	};

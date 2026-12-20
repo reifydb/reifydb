@@ -220,7 +220,7 @@ impl Db {
 				&self.executor.services().runtime_context,
 			)
 			.unwrap();
-			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink, None).unwrap();
+			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink).unwrap();
 			for (number, bytes) in row_numbers(batch).into_iter().zip(encoded) {
 				txn.set(vec![(RowKey::new(storage, number).into(), bytes)]).unwrap();
 				kept.insert(number);
@@ -270,8 +270,6 @@ impl Db {
 struct Row {
 	number: RowNumber,
 	values: Vec<Value>,
-	created: DateTime,
-	updated: DateTime,
 	time: Option<DateTime>,
 }
 
@@ -340,15 +338,12 @@ fn rows_of(batch: &Frame) -> Vec<Row> {
 			.unwrap_or_else(|| panic!("the batch has no {} column", system.name()))
 			.slot
 	};
-	let (number, created, updated) =
-		(slot(SystemColumn::RowNumbers), slot(SystemColumn::CreatedAt), slot(SystemColumn::UpdatedAt));
+	let number = slot(SystemColumn::RowNumbers);
 	rows.iter()
 		.enumerate()
 		.map(|(index, row)| Row {
 			number: row_number(row.value(number)),
 			values: layout.user_columns().map(|column| row.value(column.slot)).collect(),
-			created: datetime(row.value(created)),
-			updated: datetime(row.value(updated)),
 			time: times.as_ref().and_then(|times| times[index]),
 		})
 		.collect()
@@ -368,8 +363,8 @@ fn datetime(value: Value) -> DateTime {
 	}
 }
 
-fn updated_stamps(batch: &Frame) -> Vec<DateTime> {
-	row_values(&batch.layout, &batch.rows, SystemColumn::UpdatedAt.name()).into_iter().map(datetime).collect()
+fn row_times(batch: &Frame) -> Vec<DateTime> {
+	row_values(&batch.layout, &batch.rows, SystemColumn::Time.name()).into_iter().map(datetime).collect()
 }
 
 fn row_numbers(batch: &Frame) -> Vec<RowNumber> {
@@ -490,8 +485,12 @@ fn assert_matches_from(
 			columns, expected_names,
 			"a snapshot chunk must carry the same columns as `from`, minus {dropped:?}"
 		);
-		let newest = *updated_stamps(post).iter().max().unwrap();
-		assert_eq!(change.changed_at, newest, "changed_at must be the newest #updated_at of its chunk");
+		for time in row_times(post) {
+			assert_eq!(
+				change.changed_at, time,
+				"a snapshot change must be one #time run stamped with that #time"
+			);
+		}
 	}
 	let rows = snapshot_rows(changes);
 	let numbers: BTreeSet<RowNumber> = rows.iter().map(|row| row.number).collect();
@@ -512,6 +511,7 @@ fn table_with_history(db: &Db) {
 		"UPDATE ns::t { v: 51 } FILTER { id == 5 }",
 		"DELETE ns::t FILTER { id == 6 }",
 	]);
+	db.commit(&["INSERT ns::t [{ id: 8, v: 80 }]"]);
 }
 
 fn six_rows(db: &Db) -> CommitVersion {
@@ -539,29 +539,23 @@ fn a_table_backfill_at_v_equals_from_at_v_after_inserts_updates_and_deletes() {
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[t], 2);
 	let from = db.from(&mut Transaction::Query(&mut q), "ns::t");
 	let rows = assert_matches_from(&changes, t, v, &from, &DROPPED);
-	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 21), (4, 40), (5, 51), (7, 70)]));
-	for row in &rows {
-		let touched = row.values[0] == Value::Int32(2) || row.values[0] == Value::Int32(5);
-		assert_eq!(
-			row.updated > row.created,
-			touched,
-			"#updated_at must stay the row's own last write time, row {:?}",
-			row.values
-		);
+	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 21), (4, 40), (5, 51), (7, 70), (8, 80)]));
+	let time_of = |id: i32| rows.iter().find(|row| row.values[0] == Value::Int32(id)).unwrap().time;
+	for id in [2, 4, 5] {
+		assert_eq!(time_of(id), time_of(1), "an updated row must keep its insert #time, id {id}");
 	}
-	assert_eq!(chunk_sizes(&changes), vec![2, 2, 1]);
+	assert!(time_of(7) > time_of(1), "the later insert must carry a later #time, else no batch mixes two runs");
+	let sizes = chunk_sizes(&changes);
+	assert!(sizes.iter().all(|&rows| rows <= 2), "a run must stay within its batch of 2, got {sizes:?}");
 	assert!(
-		changes.iter().any(|change| {
-			let stamps = updated_stamps(post(change));
-			stamps.iter().min() != stamps.iter().max()
-		}),
-		"the fixture must give some chunk mixed #updated_at, else the changed_at check proves nothing"
+		changes.len() > 3,
+		"some batch of 2 must hold two #time runs, else the run cut proves nothing, got {sizes:?}"
 	);
 }
 
 #[test]
 fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
-	// #time must come from the stored row (event column or first insert), never from #updated_at or the scan clock.
+	// #time must come from the stored row (event column or first insert), never from the update or the scan clock.
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
@@ -590,13 +584,13 @@ fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
 		assert_eq!(row.time, Some(at), "event time #time must equal the at column");
 	}
 	assert_eq!(processing_rows.len(), 3);
+	assert!(processing_rows[0].time.is_some(), "a processing time row must carry #time");
 	for row in &processing_rows {
-		assert_eq!(row.time, Some(row.created), "processing time #time must stay the insert time");
+		assert_eq!(
+			row.time, processing_rows[0].time,
+			"processing time #time must stay the insert time across the update"
+		);
 	}
-	assert!(
-		processing_rows.iter().any(|row| row.time != Some(row.updated)),
-		"the fixture must update a row, else #time and #updated_at cannot be told apart"
-	);
 }
 
 #[test]
@@ -672,7 +666,7 @@ fn a_ringbuffer_backfill_equals_from_after_eviction_updates_and_deletes() {
 	let from = db.from(&mut Transaction::Query(&mut q), "ns::rb");
 	assert_matches_from(&changes, rb, v, &from, &DROPPED);
 	assert_eq!(user_values(&changes), pairs(&[(2, 21), (4, 40), (5, 50), (6, 60), (7, 70)]));
-	assert_eq!(chunk_sizes(&changes), vec![2, 2, 1]);
+	assert_eq!(chunk_sizes(&changes), vec![1, 1, 2, 1]);
 }
 
 #[test]

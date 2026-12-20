@@ -138,7 +138,7 @@ const LEGACY_FRAME_KEYS = ['row_numbers', 'created_at', 'updated_at', 'time'];
 export function framesFromWire(frames: any[]): any[] {
     return frames.map(frame => {
         for (const key of LEGACY_FRAME_KEYS) {
-            if (Array.isArray(frame?.[key]) && frame[key].length > 0) {
+            if (frame && typeof frame === 'object' && key in frame) {
                 throw new Error(`frame key ${key} is not supported, system columns travel as # columns`);
             }
         }

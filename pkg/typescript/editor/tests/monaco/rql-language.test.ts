@@ -147,7 +147,7 @@ describe('RQL Monarch tokenization', () => {
             expect(tokens[0].type).toBe('comment.rql');
         });
 
-        it.each(['#rownum', '#created_at', '#updated_at'])
+        it.each(['#rownum', '#partition', '#time', '#commit_version', '#sequence'])
         ('%s is tokenized as a system column, not a comment', (col) => {
             const tokens = tokenizeLine(lexer, col);
             expect(tokens[0].type).toBe('variable.predefined.rql');
@@ -165,8 +165,8 @@ describe('RQL Monarch tokenization', () => {
             expect(tokens[0].type).toBe('comment.rql');
         });
 
-        it('#created_at_foo is NOT a system column (falls back to comment)', () => {
-            const tokens = tokenizeLine(lexer, '#created_at_foo');
+        it('#time_foo is NOT a system column (falls back to comment)', () => {
+            const tokens = tokenizeLine(lexer, '#time_foo');
             expect(tokens[0].type).toBe('comment.rql');
         });
 

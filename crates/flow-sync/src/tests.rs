@@ -118,12 +118,11 @@ fn positions_layout() -> RowLayout {
 		("sym", TypeSpec::bare(ValueType::Utf8)),
 		("qty", TypeSpec::bare(ValueType::Int64)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
 
-fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) -> Vec<Row> {
+fn positions(rows: &[(u64, &str, i64)], time: DateTime) -> Vec<Row> {
 	let rows = rows
 		.iter()
 		.map(|(row, sym, qty)| {
@@ -131,8 +130,7 @@ fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) ->
 				("sym", Value::Utf8(sym.to_string())),
 				("qty", Value::Int64(*qty)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(created)),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(updated)),
+				(SystemColumn::Time.name(), Value::DateTime(time)),
 			]
 		})
 		.collect();
@@ -140,7 +138,7 @@ fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) ->
 }
 
 fn inserted(rows: &[(u64, &str, i64)]) -> Vec<Row> {
-	positions(rows, at_millis(10), at_millis(20))
+	positions(rows, at_millis(10))
 }
 
 fn change(diffs: Vec<Diff>) -> Change {
@@ -223,7 +221,7 @@ fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_u
 	let storage = view.storage_id();
 	let mut sink = sink(&view);
 	let pre = inserted(&[(1, "sol", 10)]);
-	let post = positions(&[(1, "sol", 30)], at_millis(77), at_millis(88));
+	let post = positions(&[(1, "sol", 30)], at_millis(77));
 	let pre_key = sorted_view_key(
 		storage,
 		sort_runs(&mut txn, &view, &by_qty(), &pre).unwrap().into_iter().next(),
@@ -243,8 +241,7 @@ fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_u
 	assert_eq!(txn.rows.len(), 1);
 	assert_eq!(stored(&txn, &view, &post_key), vec![utf8("sol"), Value::Int64(30)]);
 	let row = EncodedTableRow::from(txn.rows[&post_key].clone());
-	assert_eq!(row.created_at(), at_millis(10));
-	assert_eq!(row.updated_at(), at_millis(88));
+	assert_eq!(row.time(), Some(at_millis(77)), "the view row must store the post row's #time, not the stored one");
 	assert_eq!(txn.emitted.len(), 2);
 	let (
 		emitted_view,

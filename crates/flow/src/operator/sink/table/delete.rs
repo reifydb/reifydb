@@ -6,20 +6,15 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::interface::{catalog::column::view_layout, change::Diff};
-use reifydb_value::{
-	error::ValueError,
-	value::{datetime::DateTime, system_columns::SystemColumn},
-};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
-	error::FlowSinkError,
 	operator::sink::{
 		partition::partition_rows,
-		sink_rows, stored_created_at,
+		sink_rows,
 		table::{
 			TableSink,
-			created_at::cached_created_at,
 			dictionary::{dictionary_lookup_view_columns, value_sort_runs},
 		},
 	},
@@ -59,43 +54,15 @@ impl TableSink {
 		} else {
 			None
 		};
-		let mut cached: Vec<Option<DateTime>> = Vec::with_capacity(row_count);
-		let mut reads: Vec<(EncodedKey, Option<EncodedKey>)> = Vec::new();
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
-			let key = self.row_address(partition, row_number).encoded(runs.next());
-			let hit = cached_created_at(&self.created_at, row_number);
-			self.created_at.remove(&row_number);
-			if hit.is_none() {
-				reads.push((key.clone(), None));
-			}
-			cached.push(hit);
-			keys.push(key);
-		}
-		let mut stored = stored_created_at(txn, &reads)?.into_iter();
-
-		let mut created: Vec<DateTime> = Vec::with_capacity(row_count);
-		for (row_idx, hit) in cached.into_iter().enumerate() {
-			let prior = match hit {
-				Some(hit) => Some(hit),
-				None => stored.next().flatten(),
-			};
-			let Some(stamp) = prior.or_else(|| rows.datetime(row_idx, SystemColumn::CreatedAt)) else {
-				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
-					column: "created_at",
-					row_idx,
-				}));
-			};
-			created.push(stamp);
+			keys.push(self.row_address(partition, row_number).encoded(runs.next()));
 		}
 
 		FlowTableWriter::new(txn).delete(keys)?;
 
-		let mut rows = rows.with_values(dict_encoded);
+		let rows = rows.with_values(dict_encoded);
 		let view = &self.view;
-		txn.emit(view.id(), rows.len(), |_| {
-			rows.set_created_at(&created);
-			Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
-		})
+		txn.emit(view.id(), rows.len(), |_| Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?))))
 	}
 }

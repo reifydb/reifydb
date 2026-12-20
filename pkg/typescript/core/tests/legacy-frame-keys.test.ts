@@ -13,9 +13,10 @@ describe('framesFromWire rejects the legacy frame keys', () => {
             .toThrow(`frame key ${key} is not supported, system columns travel as # columns`);
     });
 
-    it.each(['row_numbers', 'created_at', 'updated_at', 'time'])('accepts an empty %s', (key) => {
-        // an empty array carries nothing, so it must not fail a frame that Rust accepts
-        expect(() => framesFromWire([{ columns: COLUMNS, [key]: [] }])).not.toThrow();
+    it.each(['row_numbers', 'created_at', 'updated_at', 'time'])('rejects an empty %s', (key) => {
+        // Rust refuses the key whatever it holds, so an empty one must fail here too
+        expect(() => framesFromWire([{ columns: COLUMNS, [key]: [] }]))
+            .toThrow(`frame key ${key} is not supported, system columns travel as # columns`);
     });
 });
 

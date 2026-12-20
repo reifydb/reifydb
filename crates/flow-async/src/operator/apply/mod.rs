@@ -11,7 +11,7 @@ use reifydb_core::{
 	common::WindowKind,
 	interface::{
 		catalog::flow::OperatorId,
-		change::{Change, Diff, Diffs},
+		change::{Change, ChangeOrigin, Diff, Diffs},
 		flow::OperatorCapability,
 	},
 	internal_err, internal_error,
@@ -20,7 +20,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, WithSpan},
 	state::{operator_queue::DueOperatorQueue, timer::TimerKind},
 };
-use reifydb_flow::operator::source::map_sides;
+use reifydb_flow::error::FlowOperatorError;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
@@ -30,11 +30,11 @@ use reifydb_value::{
 		datetime::DateTime,
 		dictionary::DictionaryId,
 		duration::Duration,
+		row_number::RowNumber,
 		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
 	},
 };
-use smallvec::SmallVec;
 
 use crate::{
 	operator::{
@@ -121,9 +121,10 @@ impl ApplyOperator {
 			return internal_err!("operator {} drops sealed rows without an input layout", self.operator.0);
 		};
 		let first_admitted = first_admitted(host, seal)?;
+		let origin = change.origin.clone();
 		let mut kept = Vec::with_capacity(change.diffs.len());
 		for diff in change.diffs.drain(..) {
-			if let Some(diff) = self.drop_sealed_diff(layout, first_admitted, diff)? {
+			if let Some(diff) = self.drop_sealed_diff(layout, first_admitted, &origin, diff)? {
 				kept.push(diff);
 			}
 		}
@@ -138,8 +139,10 @@ impl ApplyOperator {
 		&self,
 		layout: &RowLayout,
 		first_admitted: DateTime,
+		origin: &ChangeOrigin,
 		diff: Diff,
 	) -> Result<Option<Diff>, ValueError> {
+		let sender = diff.origin().cloned().unwrap_or_else(|| origin.clone());
 		let (timed, drops) = match &diff {
 			Diff::Insert {
 				post,
@@ -154,7 +157,7 @@ impl ApplyOperator {
 				..
 			} => (pre, &self.sealed_removes),
 		};
-		let kept = kept_rows(layout, timed, first_admitted)?;
+		let kept = kept_rows(layout, timed, first_admitted, &sender)?;
 		let dropped = timed.len() - kept.len();
 		if dropped == 0 {
 			return Ok(Some(diff));
@@ -187,11 +190,31 @@ impl ApplyOperator {
 		}))
 	}
 
-	fn stamped(&self, diffs: Diffs, at: DateTime) -> Result<Diffs, ValueError> {
+	fn require_time(&self, diffs: Diffs) -> Result<Diffs, ValueError> {
 		let Some(layout) = self.output_layout()? else {
 			return Ok(diffs);
 		};
-		diffs.into_iter().map(|diff| map_sides(diff, |rows| stamp_created(&layout, rows, at))).collect()
+		for diff in &diffs {
+			match diff {
+				Diff::Insert {
+					post,
+					..
+				} => refuse_untimed(&layout, post, self.operator)?,
+				Diff::Update {
+					pre,
+					post,
+					..
+				} => {
+					refuse_untimed(&layout, pre, self.operator)?;
+					refuse_untimed(&layout, post, self.operator)?;
+				}
+				Diff::Remove {
+					pre,
+					..
+				} => refuse_untimed(&layout, pre, self.operator)?,
+			}
+		}
+		Ok(diffs)
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -230,10 +253,7 @@ impl HostOperator for ApplyOperator {
 			return Ok(OperatorOutput::all(Vec::new(), changed_at));
 		};
 		let out = self.inner.apply(host, change)?;
-		Ok(OperatorOutput::targeted(
-			out.diffs.try_map(|diffs| self.stamped(diffs, changed_at))?,
-			out.changed_at,
-		))
+		Ok(OperatorOutput::targeted(out.diffs.try_map(|diffs| self.require_time(diffs))?, out.changed_at))
 	}
 
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
@@ -242,11 +262,10 @@ impl HostOperator for ApplyOperator {
 			fire_forget_pass(host, timer.due)?;
 			return Ok(None);
 		}
-		let due = timer.due;
 		let out = self.inner.on_timer(host, timer)?;
 		out.map(|output| {
 			Ok(OperatorOutput::targeted(
-				output.diffs.try_map(|diffs| self.stamped(diffs, due))?,
+				output.diffs.try_map(|diffs| self.require_time(diffs))?,
 				output.changed_at,
 			))
 		})
@@ -269,7 +288,38 @@ impl HostOperator for ApplyOperator {
 	}
 }
 
-fn kept_rows(layout: &RowLayout, rows: &[Row], first_admitted: DateTime) -> Result<Vec<usize>, ValueError> {
+fn refuse_untimed(layout: &RowLayout, rows: &[Row], operator: OperatorId) -> Result<(), ValueError> {
+	if rows.is_empty() {
+		return Ok(());
+	}
+	let read = rows_layout(layout, rows)?;
+	let slot = |column: SystemColumn| {
+		read.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
+	};
+	let (time, number) = (slot(SystemColumn::Time), slot(SystemColumn::RowNumbers));
+	for row in rows {
+		if matches!(time.map(|slot| row.value(slot)), Some(Value::DateTime(_))) {
+			continue;
+		}
+		let row = match number.map(|slot| row.value(slot)) {
+			Some(Value::Uint64(number)) => RowNumber(number),
+			other => return internal_err!("an apply output row carries no row number: {:?}", other),
+		};
+		return Err(FlowOperatorError::RowWithoutTime {
+			operator,
+			row,
+		}
+		.into());
+	}
+	Ok(())
+}
+
+fn kept_rows(
+	layout: &RowLayout,
+	rows: &[Row],
+	first_admitted: DateTime,
+	sender: &ChangeOrigin,
+) -> Result<Vec<usize>, ValueError> {
 	let layout = rows_layout(layout, rows)?;
 	let Some(slot) = layout
 		.columns()
@@ -277,36 +327,42 @@ fn kept_rows(layout: &RowLayout, rows: &[Row], first_admitted: DateTime) -> Resu
 		.find(|column| column.name == SystemColumn::Time.name())
 		.map(|column| column.slot)
 	else {
-		return Ok((0..rows.len()).collect());
+		return match rows.is_empty() {
+			true => Ok(Vec::new()),
+			false => Err(untimed(&layout, rows, 0, sender)),
+		};
 	};
-	Ok(rows.iter()
-		.enumerate()
-		.filter(|(_, row)| match row.value(slot) {
-			Value::DateTime(at) => at >= first_admitted,
-			_ => true,
-		})
-		.map(|(index, _)| index)
-		.collect())
+	let mut kept = Vec::with_capacity(rows.len());
+	for (index, row) in rows.iter().enumerate() {
+		match row.value(slot) {
+			Value::DateTime(at) if at >= first_admitted => kept.push(index),
+			Value::DateTime(_) => {}
+			_ => return Err(untimed(&layout, rows, index, sender)),
+		}
+	}
+	Ok(kept)
 }
 
-fn stamp_created(layout: &RowLayout, rows: &[Row], at: DateTime) -> Result<Vec<Row>, ValueError> {
-	let layout = rows_layout(layout, rows)?;
-	let stamps: Vec<usize> = [SystemColumn::CreatedAt, SystemColumn::UpdatedAt]
+fn untimed(layout: &RowLayout, rows: &[Row], index: usize, sender: &ChangeOrigin) -> ValueError {
+	let number = layout
+		.columns()
 		.iter()
-		.filter_map(|stamp| layout.position(stamp.name()))
-		.collect();
-	if stamps.is_empty() {
-		return Ok(rows.to_vec());
+		.find(|column| column.name == SystemColumn::RowNumbers.name())
+		.map(|column| rows[index].value(column.slot));
+	let row = match number {
+		Some(Value::Uint64(number)) => RowNumber(number),
+		other => return internal_error!("an apply input row carries no row number: {:?}", other),
+	};
+	match sender {
+		ChangeOrigin::Flow(operator) => FlowOperatorError::RowWithoutTime {
+			operator: *operator,
+			row,
+		}
+		.into(),
+		ChangeOrigin::Object(source) => {
+			internal_error!("source {:?} delivered row {} without #time", source, row)
+		}
 	}
-	Ok(rows.iter()
-		.map(|row| {
-			let mut values = layout.values(row);
-			for &index in &stamps {
-				values[index] = Value::DateTime(at);
-			}
-			Row::new(SmallVec::new(), values)
-		})
-		.collect())
 }
 
 pub fn declared_layout<'a>(

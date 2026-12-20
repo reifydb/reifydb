@@ -55,10 +55,10 @@ fn time_is_sortable() {
 #[test]
 fn the_other_system_columns_remain_reachable() {
 	let db = seeded_db();
-	let frames = db.query("FROM st::t | MAP { #rownum, #created_at, #updated_at, #time }");
+	let frames = db.query("FROM st::t | MAP { #rownum, #time }");
 	let frame = frames.first().expect("no frame");
 
-	for name in ["rownum", "created_at", "updated_at", "time"] {
+	for name in ["rownum", "time"] {
 		let col = frame_column(&frame, name)
 			.expect("the column reads")
 			.unwrap_or_else(|| panic!("{name} missing"));

@@ -12,19 +12,15 @@ use crate::value::{datetime::DateTime, row_number::RowNumber, value_type::ValueT
 pub enum SystemColumn {
 	RowNumbers,
 	Partitions,
-	CreatedAt,
-	UpdatedAt,
 	Time,
 	CommitVersion,
 	Sequence,
 }
 
 impl SystemColumn {
-	pub const ALL: [SystemColumn; 7] = [
+	pub const ALL: [SystemColumn; 5] = [
 		SystemColumn::RowNumbers,
 		SystemColumn::Partitions,
-		SystemColumn::CreatedAt,
-		SystemColumn::UpdatedAt,
 		SystemColumn::Time,
 		SystemColumn::CommitVersion,
 		SystemColumn::Sequence,
@@ -34,8 +30,6 @@ impl SystemColumn {
 		match self {
 			SystemColumn::RowNumbers => "#rownum",
 			SystemColumn::Partitions => "#partition",
-			SystemColumn::CreatedAt => "#created_at",
-			SystemColumn::UpdatedAt => "#updated_at",
 			SystemColumn::Time => "#time",
 			SystemColumn::CommitVersion => "#commit_version",
 			SystemColumn::Sequence => "#sequence",
@@ -46,8 +40,6 @@ impl SystemColumn {
 		match self {
 			SystemColumn::RowNumbers => ValueType::Uint64,
 			SystemColumn::Partitions => ValueType::Blob,
-			SystemColumn::CreatedAt => ValueType::DateTime,
-			SystemColumn::UpdatedAt => ValueType::DateTime,
 			SystemColumn::Time => ValueType::DateTime,
 			SystemColumn::CommitVersion => ValueType::Uint64,
 			SystemColumn::Sequence => ValueType::Uint64,

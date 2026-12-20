@@ -43,7 +43,7 @@ fn series() -> Series {
 		},
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 		encoding: None,
 	}
 }

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 mod clear;
-mod runs;
 
 use std::{
 	collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
@@ -44,7 +43,6 @@ use reifydb_transaction::{
 };
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use reifydb_wal::lsn::Lsn;
-use runs::time_runs;
 use rustc_hash::FxHashSet;
 
 use crate::{
@@ -401,9 +399,11 @@ fn next_batch(
 			}
 		};
 		match open.cursor.next(Transaction::Query(&mut open.query), batch_size)? {
-			Some((mut change, layout)) => {
-				change.version = ChangeVersion::from(snapshot.version);
-				return Ok(Some(time_runs(change, &layout)?));
+			Some((mut changes, _)) => {
+				for change in &mut changes {
+					change.version = ChangeVersion::from(snapshot.version);
+				}
+				return Ok(Some(changes));
 			}
 			None => progress.open = None,
 		}

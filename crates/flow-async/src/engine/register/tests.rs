@@ -77,7 +77,7 @@ fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_err
 		SOURCE,
 		OperatorDef::SourceTable {
 			table: table.id,
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(
@@ -176,7 +176,7 @@ fn lookup_flow(left: TableId, right: LookupObject, key: &str) -> FlowDag {
 		SOURCE,
 		OperatorDef::SourceTable {
 			table: left,
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(
@@ -351,14 +351,14 @@ fn a_lookup_with_two_inputs_fails_registration_instead_of_reading_the_second_as_
 		SOURCE,
 		OperatorDef::SourceTable {
 			table: left,
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(
 		SECOND_SOURCE,
 		OperatorDef::SourceTable {
 			table: right,
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(

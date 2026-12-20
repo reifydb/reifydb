@@ -6,9 +6,7 @@ use reifydb_testing_flow::rows::typed_columns;
 use reifydb_value::value::value_type::ValueType;
 
 fn fixture(ty: &str) -> String {
-	format!(
-		r#"[{{"columns":[{{"name":"val","type":{ty},"payload":["1"]}}],"row_numbers":[],"created_at":[],"updated_at":[]}}]"#
-	)
+	format!(r#"[{{"columns":[{{"name":"val","type":{ty},"payload":["1"]}}]}}]"#)
 }
 
 #[test]

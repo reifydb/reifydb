@@ -144,13 +144,11 @@ fn series_block_system_columns_match_row_metadata() {
 			rn != RowNumber(0) && rn != RowNumber(i as u64),
 			"row {i}: row_number {rn:?} looks synthetic (0 or sequential index); expected a real series sequence",
 		);
-		let created = datetime(&layout, row, SystemColumn::CreatedAt);
+		let time = datetime(&layout, row, SystemColumn::Time);
 		assert!(
-			created != DateTime::default(),
-			"row {i}: created_at is DateTime::default() - expected real wall-clock from the row header",
+			time != DateTime::default(),
+			"row {i}: #time is DateTime::default() - expected real wall-clock from the row header",
 		);
-		let updated = datetime(&layout, row, SystemColumn::UpdatedAt);
-		assert_eq!(updated, created, "row {i}: insert-only row should have updated_at == created_at");
 	}
 
 	db.stop();

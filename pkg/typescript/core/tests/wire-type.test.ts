@@ -106,6 +106,6 @@ describe('framesFromWire', () => {
     });
 
     it('leaves a frame without columns untouched rather than throwing', () => {
-        expect(framesFromWire([{row_numbers: []}])).toEqual([{row_numbers: []}]);
+        expect(framesFromWire([{op: 1}])).toEqual([{op: 1}]);
     });
 });

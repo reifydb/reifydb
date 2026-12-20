@@ -1787,8 +1787,6 @@ impl HostOperator for Ring {
 		let layout = layout_of(&[
 			("id", TypeSpec::bare(ValueType::Int32)),
 			(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-			(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-			(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 			(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 		]);
 		let rows = rows_of(
@@ -1796,8 +1794,6 @@ impl HostOperator for Ring {
 			vec![vec![
 				("id", Value::Int32(1)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(timer.due)),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(timer.due)),
 				(SystemColumn::Time.name(), Value::DateTime(timer.due)),
 			]],
 		);

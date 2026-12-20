@@ -109,8 +109,6 @@ fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (R
 		.collect();
 	for (system, value_type, value) in [
 		(SystemColumn::RowNumbers, ValueType::Uint64, Value::Uint64(1)),
-		(SystemColumn::CreatedAt, ValueType::DateTime, stamp.clone()),
-		(SystemColumn::UpdatedAt, ValueType::DateTime, stamp.clone()),
 		(SystemColumn::Time, ValueType::DateTime, stamp.clone()),
 	] {
 		fields.push((system.name().to_string(), typed(value_type)));
@@ -442,8 +440,6 @@ fn region_layout() -> RowLayout {
 	layout_of(&[
 		("region", TypeSpec::bare(ValueType::Utf8)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -456,8 +452,6 @@ fn region_row(region: &str, row: u64, time: i64) -> Vec<Row> {
 		vec![vec![
 			("region", Value::Utf8(region.to_string())),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(row)),
-			(SystemColumn::CreatedAt.name(), stamp.clone()),
-			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
 	)

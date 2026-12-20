@@ -13,9 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::row::shape::fingerprint::RowShapeFingerprint;
 
 const FINGERPRINT_SIZE: usize = 8;
-const CREATED_AT_OFFSET: usize = FINGERPRINT_SIZE;
-const UPDATED_AT_OFFSET: usize = CREATED_AT_OFFSET + DateTime::ENCODED_SIZE;
-const TIME_OFFSET: usize = UPDATED_AT_OFFSET + DateTime::ENCODED_SIZE;
+const TIME_OFFSET: usize = FINGERPRINT_SIZE;
 const FLAGS_OFFSET: usize = TIME_OFFSET + DateTime::ENCODED_SIZE;
 
 pub const SHAPE_HEADER_SIZE: usize = FLAGS_OFFSET + 1;
@@ -175,8 +173,6 @@ impl<T: internal::Internal> RowBuilder for T {
 }
 
 pub trait SourceRowBuilder: RowBuilder + Sized {
-	fn set_timestamps(&mut self, created_at: DateTime, updated_at: DateTime);
-
 	fn set_time(&mut self, time: DateTime);
 }
 
@@ -191,12 +187,6 @@ impl Deref for EncodedRowBuilder {
 #[inline]
 pub fn write_fingerprint(buf: &mut [u8], fingerprint: RowShapeFingerprint) {
 	buf[0..FINGERPRINT_SIZE].copy_from_slice(&fingerprint.to_le_bytes());
-}
-
-#[inline]
-pub fn write_timestamps(buf: &mut [u8], created_at: DateTime, updated_at: DateTime) {
-	buf[CREATED_AT_OFFSET..CREATED_AT_OFFSET + DateTime::ENCODED_SIZE].copy_from_slice(&created_at.to_le_bytes());
-	buf[UPDATED_AT_OFFSET..UPDATED_AT_OFFSET + DateTime::ENCODED_SIZE].copy_from_slice(&updated_at.to_le_bytes());
 }
 
 #[inline]
@@ -289,16 +279,6 @@ fn read_time(buf: &[u8]) -> Option<DateTime> {
 #[inline]
 pub fn read_storage_time(buf: &[u8]) -> Option<DateTime> {
 	read_time(buf)
-}
-
-#[inline]
-pub fn read_created_at(buf: &[u8]) -> DateTime {
-	read_stamp(buf, CREATED_AT_OFFSET)
-}
-
-#[inline]
-pub fn read_updated_at(buf: &[u8]) -> DateTime {
-	read_stamp(buf, UPDATED_AT_OFFSET)
 }
 
 #[inline]

@@ -87,10 +87,7 @@ fn series_materialization_populates_block_store() {
 		assert!(!data.is_empty());
 
 		let schema_names: Vec<&str> = data.schema.iter().map(|(n, _, _)| n.as_str()).collect();
-		assert_eq!(
-			schema_names,
-			vec!["k", "value", "#rownum", "#created_at", "#updated_at", "#time", "#commit_version"]
-		);
+		assert_eq!(schema_names, vec!["k", "value", "#rownum", "#time", "#commit_version"]);
 
 		let layout = data.layout().expect("block layout");
 		let mut reader = BlockReader::new(Arc::clone(data), 100, block_store.session().clone());

@@ -5,7 +5,7 @@ use std::{cmp::Ordering, slice::from_ref};
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
-	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff,
+	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff, internal_err,
 	key::operator::state::group::GroupId, row::JoinPick, sort::SortDirection,
 };
 use reifydb_value::{
@@ -33,21 +33,6 @@ fn system_values(columns: &SideRows, column: SystemColumn) -> Option<Vec<Value>>
 	Some(columns.rows().iter().map(|row| row.value(slot)).collect())
 }
 
-fn instant_values(columns: &SideRows) -> Option<Vec<Value>> {
-	let time = columns.times();
-	let created: Vec<Value> = system_values(columns, SystemColumn::CreatedAt).unwrap_or_default();
-	(0..columns.num_rows())
-		.map(|idx| match time.get(idx).copied().flatten() {
-			Some(at) => Some(Value::DateTime(at)),
-			None => match created.get(idx) {
-				Some(Value::DateTime(at)) => Some(Value::DateTime(*at)),
-				Some(other) => panic!("join #created_at holds {other:?}, not a datetime"),
-				None => None,
-			},
-		})
-		.collect()
-}
-
 fn full_system_column(columns: &SideRows, name: &str) -> Option<Vec<Value>> {
 	let bare = name.strip_prefix('#').unwrap_or(name);
 	let column = SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)?;
@@ -63,10 +48,7 @@ fn ordering_values(columns: &SideRows, pick_column: &Fragment) -> Result<Vec<Val
 		return Ok(values);
 	}
 	if name == TIME_COLUMN_NAME {
-		if let Some(values) = instant_values(columns) {
-			return Ok(values);
-		}
-		return Ok(columns.row_numbers()?.iter().map(|number| Value::Uint64(number.value())).collect());
+		return internal_err!("a join row reached the latest pick without #time");
 	}
 	Err(error!(join_pick_column_not_found(pick_column.clone(), "the right side")))
 }

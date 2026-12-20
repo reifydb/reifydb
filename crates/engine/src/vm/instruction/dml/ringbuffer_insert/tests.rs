@@ -100,7 +100,7 @@ fn test_drive_with_negative_zero_panics() {
 		capacity: 1,
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	};
 	let target = RingBufferTarget {
 		namespace: &namespace,

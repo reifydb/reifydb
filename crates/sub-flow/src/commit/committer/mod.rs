@@ -16,6 +16,7 @@ use reifydb_core::{
 		catalog::{flow::FlowId, id::buffer::QueueId},
 		operator::{FlowCheckpoint, OperatorSlice},
 	},
+	key::operator::state::is_source_watermark,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
@@ -120,7 +121,7 @@ impl FlowSlice {
 }
 
 pub(crate) fn produced_output(pending: &Pending, emitted: bool) -> bool {
-	!pending.is_empty() || emitted
+	!pending.is_empty_except(is_source_watermark) || emitted
 }
 
 #[derive(Clone)]

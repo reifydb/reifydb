@@ -308,10 +308,7 @@ fn test_series_update_returning_decodes_dictionary_column() {
 
 #[test]
 fn test_series_update_returning_reports_the_stored_row() {
-	// The series update path evaluates RETURNING against the input pipeline columns
-	// instead of the row it wrote, so anything the write stamps on the stored row -
-	// here the update timestamp - never reaches the caller. RETURNING must describe
-	// the row that is now in the series, exactly as the table path does.
+	// RETURNING must describe the stored row's #time, otherwise the series path reports the input pipeline instead.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
@@ -319,16 +316,16 @@ fn test_series_update_returning_reports_the_stored_row() {
 
 	t.mock_clock().advance_millis(5_000);
 
-	let frames = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, #updated_at }");
+	let frames = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, #time }");
 	let returned: Vec<_> = frames[0].rows().collect();
 	assert_eq!(returned.len(), 1);
-	let returned_updated_at = returned[0].get::<DateTime>("updated_at").unwrap().unwrap();
+	let returned_time = returned[0].get::<DateTime>("time").unwrap().unwrap();
 
-	let frames = t.query("FROM test::s | map { ts, #updated_at }");
+	let frames = t.query("FROM test::s | map { ts, #time }");
 	let stored: Vec<_> = frames[0].rows().collect();
-	let stored_updated_at = stored[0].get::<DateTime>("updated_at").unwrap().unwrap();
+	let stored_time = stored[0].get::<DateTime>("time").unwrap().unwrap();
 
-	assert_eq!(returned_updated_at, stored_updated_at);
+	assert_eq!(returned_time, stored_time);
 }
 
 #[test]
@@ -342,15 +339,15 @@ fn test_table_update_returning_reports_the_stored_row() {
 
 	t.mock_clock().advance_millis(5_000);
 
-	let frames = t.command("UPDATE test::t { val: 99 } FILTER { id == 1 } RETURNING { id, #updated_at }");
+	let frames = t.command("UPDATE test::t { val: 99 } FILTER { id == 1 } RETURNING { id, #time }");
 	let returned: Vec<_> = frames[0].rows().collect();
-	let returned_updated_at = returned[0].get::<DateTime>("updated_at").unwrap().unwrap();
+	let returned_time = returned[0].get::<DateTime>("time").unwrap().unwrap();
 
-	let frames = t.query("FROM test::t | map { id, #updated_at }");
+	let frames = t.query("FROM test::t | map { id, #time }");
 	let stored: Vec<_> = frames[0].rows().collect();
-	let stored_updated_at = stored[0].get::<DateTime>("updated_at").unwrap().unwrap();
+	let stored_time = stored[0].get::<DateTime>("time").unwrap().unwrap();
 
-	assert_eq!(returned_updated_at, stored_updated_at);
+	assert_eq!(returned_time, stored_time);
 }
 
 #[test]

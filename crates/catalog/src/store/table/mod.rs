@@ -12,9 +12,16 @@ pub mod set_pk;
 pub(crate) mod shape;
 
 use reifydb_core::common::TimeSource;
+use reifydb_value::error::ValueError;
 
 use crate::store::{table::shape::table, time_source::read_time_source};
 
-pub(crate) fn decode_table_time(bytes: &EncodedCatalogRow) -> TimeSource {
-	read_time_source(&table::SHAPE, bytes.as_slice(), table::TIME_DOMAIN, table::TS)
+pub(crate) fn decode_table_time(bytes: &EncodedCatalogRow) -> Result<TimeSource, ValueError> {
+	read_time_source(
+		&table::SHAPE,
+		bytes.as_slice(),
+		table::TIME_DOMAIN,
+		table::TS,
+		format_args!("table {}", table::get_id(bytes)),
+	)
 }

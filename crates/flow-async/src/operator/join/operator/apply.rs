@@ -32,7 +32,7 @@ impl JoinOperator {
 		let keys = self.compute_join_keys(post, side)?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
-		let mut rows = JoinRows::new(post, side, host.batch_time());
+		let mut rows = JoinRows::new(post, side);
 
 		for key_hash in &order {
 			let indices = &groups[key_hash];
@@ -72,8 +72,8 @@ impl JoinOperator {
 		let post_keys = self.compute_join_keys(post, side)?;
 		let (pre_order, pre_groups, pre_undefined) = group_by_key(&pre_keys);
 		let (post_order, post_groups, post_undefined) = group_by_key(&post_keys);
-		let mut pre_rows = JoinRows::new(pre, side, host.batch_time());
-		let mut post_rows = JoinRows::new(post, side, host.batch_time());
+		let mut pre_rows = JoinRows::new(pre, side);
+		let mut post_rows = JoinRows::new(post, side);
 
 		let mut replaces = Vec::new();
 		for key_hash in &pre_order {
@@ -158,7 +158,7 @@ impl JoinOperator {
 		let keys = self.compute_join_keys(pre, side)?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
-		let mut rows = JoinRows::new(pre, side, host.batch_time());
+		let mut rows = JoinRows::new(pre, side);
 
 		for key_hash in &order {
 			let indices = &groups[key_hash];
@@ -203,7 +203,7 @@ impl JoinOperator {
 			Some(_) => post.times(),
 			None => Vec::new(),
 		};
-		let mut rows = JoinRows::new(post, side, host.batch_time());
+		let mut rows = JoinRows::new(post, side);
 		let pre_numbers = pre.row_numbers()?;
 		let post_numbers = post.row_numbers()?;
 		let mut seen = HashSet::with_capacity(row_count * 2);

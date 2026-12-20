@@ -17,13 +17,13 @@ const STATE: &[&str] = &[
 ];
 
 const EMITTED: &[&str] = &[
-	"[Insert { post: [Row { bases: [], overlay: [Int32(1), Int128(10), Int64(1), Uint64(1), DateTime(DateTime { nanos: 10000000 }), DateTime(DateTime { nanos: 10000000 }), DateTime(DateTime { nanos: 0 })] }, Row { bases: [], overlay: [Int32(2), Int128(5), Int64(1), Uint64(2), DateTime(DateTime { nanos: 10000000 }), DateTime(DateTime { nanos: 10000000 }), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
-	"[Update { pre: [Row { bases: [], overlay: [Int32(1), Int128(10), Int64(1), Uint64(1), DateTime(DateTime { nanos: 20000000 }), DateTime(DateTime { nanos: 20000000 }), DateTime(DateTime { nanos: 0 })] }], post: [Row { bases: [], overlay: [Int32(1), Int128(12), Int64(1), Uint64(1), DateTime(DateTime { nanos: 20000000 }), DateTime(DateTime { nanos: 20000000 }), DateTime(DateTime { nanos: 0 })] }], origin: None }]",
-	"[Remove { pre: [Row { bases: [], overlay: [Int32(2), Int128(5), Int64(1), Uint64(2), DateTime(DateTime { nanos: 30000000 }), DateTime(DateTime { nanos: 30000000 }), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
-	"[Insert { post: [Row { bases: [], overlay: [Int32(2), Int128(7), Int64(1), Uint64(3), DateTime(DateTime { nanos: 40000000 }), DateTime(DateTime { nanos: 40000000 }), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
+	"[Insert { post: [Row { bases: [], overlay: [Int32(1), Int128(10), Int64(1), Uint64(1), DateTime(DateTime { nanos: 0 })] }, Row { bases: [], overlay: [Int32(2), Int128(5), Int64(1), Uint64(2), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
+	"[Update { pre: [Row { bases: [], overlay: [Int32(1), Int128(10), Int64(1), Uint64(1), DateTime(DateTime { nanos: 0 })] }], post: [Row { bases: [], overlay: [Int32(1), Int128(12), Int64(1), Uint64(1), DateTime(DateTime { nanos: 0 })] }], origin: None }]",
+	"[Remove { pre: [Row { bases: [], overlay: [Int32(2), Int128(5), Int64(1), Uint64(2), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
+	"[Insert { post: [Row { bases: [], overlay: [Int32(2), Int128(7), Int64(1), Uint64(3), DateTime(DateTime { nanos: 1000000000 })] }], origin: None }]",
 	"[]",
 	"[]",
-	"[Insert { post: [Row { bases: [], overlay: [Int32(1), Int128(1), Int64(1), Uint64(4), DateTime(DateTime { nanos: 70000000 }), DateTime(DateTime { nanos: 70000000 }), DateTime(DateTime { nanos: 70000000000 })] }], origin: None }]",
+	"[Insert { post: [Row { bases: [], overlay: [Int32(1), Int128(1), Int64(1), Uint64(4), DateTime(DateTime { nanos: 70000000000 })] }], origin: None }]",
 ];
 
 #[test]

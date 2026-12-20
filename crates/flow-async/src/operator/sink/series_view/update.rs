@@ -13,7 +13,7 @@ use reifydb_flow::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
-		sink_rows, stored_created_at,
+		sink_rows, stored_presence,
 		table::dictionary::{
 			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
 			dictionary_lookup_view_columns,
@@ -22,10 +22,7 @@ use reifydb_flow::{
 	txn::Emit,
 	writer::series::FlowSeriesWriter,
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{datetime::DateTime, system_columns::SystemColumn},
-};
+use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 use tracing::instrument;
 
 use crate::{operator::sink::series_view::SinkSeriesViewOperator, transaction::deferred::DeferredTransaction};
@@ -111,22 +108,16 @@ impl SinkSeriesViewOperator {
 			pre_keys.push(pre_key);
 			post_keys.push(post_key);
 		}
-		let reads: Vec<(EncodedKey, Option<EncodedKey>)> = pre_keys
-			.iter()
-			.zip(&post_keys)
-			.map(|(pre_key, post_key)| (post_key.clone(), (pre_key != post_key).then(|| pre_key.clone())))
-			.collect();
-		let stored = stored_created_at(txn, &reads)?;
-		let present: Vec<bool> = stored.iter().map(Option::is_some).collect();
-		let mut created: Vec<DateTime> = Vec::with_capacity(rows_post.len());
-		for (row_idx, stored) in stored.into_iter().enumerate() {
-			match stored.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) {
-				Some(at) => created.push(at),
-				None => break,
-			}
-		}
-		let encoded = encode_rows(shape, view.columns(), source_post, &rows_post, Some(&created))?;
+		let encoded = encode_rows(shape, view.columns(), source_post, &rows_post)?;
 		if self.row_ttl.is_some() {
+			let reads: Vec<(EncodedKey, Option<EncodedKey>)> = pre_keys
+				.iter()
+				.zip(&post_keys)
+				.map(|(pre_key, post_key)| {
+					(post_key.clone(), (pre_key != post_key).then(|| pre_key.clone()))
+				})
+				.collect();
+			let present = stored_presence(txn, &reads)?;
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
 				let partition = post_partitions.map(|rows| rows[row_idx].clone());

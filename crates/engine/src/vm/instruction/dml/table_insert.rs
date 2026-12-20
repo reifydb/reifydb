@@ -373,10 +373,7 @@ impl InsertInput<'_> {
 		for index in 0..cast.len() {
 			let mut row = shape.allocate_table();
 			cast.write(shape, index, &mut row)?;
-			row.set_timestamps(now, now);
-			if let Some(time) = times.inserted(&row, now)? {
-				row.set_time(time);
-			}
+			row.set_time(times.inserted(&row, now)?);
 			encoded.rows.push(row);
 		}
 		Ok(encoded)

@@ -10,7 +10,7 @@
 //!
 //! ## Why the stamp is a clock and not the row number
 //!
-//! Take orders by `created_at`, so the corpus has to stamp its rows the way the engine does: minted
+//! Take orders by `#time`, so the corpus has to stamp its rows the way the engine does: minted
 //! at insert, untouched by an update, minted again when a row number is removed and inserted back.
 //! A stamp derived from the row number would replay the original one on that re-admission, which
 //! claims a fresh incarnation is as old as the one it replaced.

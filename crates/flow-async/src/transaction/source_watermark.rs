@@ -4,6 +4,7 @@
 use std::slice::from_ref;
 
 use reifydb_core::{
+	common::TimeDomain,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 };
@@ -54,37 +55,50 @@ impl SourceWatermarks {
 		Ok(DateTime::from_millis(raw(source, txn)?))
 	}
 
-	pub fn flow_watermark(sources: &[OperatorId], txn: &mut impl FlowTransaction) -> Result<DateTime, ValueError> {
+	pub fn flow_watermark(
+		sources: &[(OperatorId, TimeDomain)],
+		txn: &mut impl FlowTransaction,
+	) -> Result<DateTime, ValueError> {
 		reifydb_assertions! {
 			assert!(
 				!sources.is_empty(),
-				"a flow watermark was read with no sources; the min-merge over nothing would \
+				"a flow watermark was read with no sources; the merge over nothing would \
 				 pin the watermark at zero and hold every window open, so the caller failed \
 				 to wire the flow's source list"
 			);
 		}
-		let mut merged: Option<i64> = None;
-		let mut per_source: Vec<(OperatorId, i64)> = Vec::with_capacity(sources.len());
-		for source in sources {
+		let mut processing: Option<i64> = None;
+		let mut event: Option<i64> = None;
+		let mut per_source: Vec<(OperatorId, TimeDomain, i64)> = Vec::with_capacity(sources.len());
+		for (source, domain) in sources {
 			let value = raw(*source, txn)?;
-			per_source.push((*source, value));
-			merged = Some(match merged {
-				Some(current) => current.min(value),
-				None => value,
-			});
+			per_source.push((*source, *domain, value));
+			match domain {
+				TimeDomain::Processing => {
+					processing = Some(processing.map_or(value, |current| current.max(value)))
+				}
+				TimeDomain::Event => event = Some(event.map_or(value, |current| current.min(value))),
+			}
 		}
-		let merged = merged.unwrap_or(0);
-		if merged == 0 && per_source.iter().any(|(_, value)| *value > 0) {
+		let merged = match (processing, event) {
+			(Some(processing), Some(event)) => processing.min(event),
+			(Some(only), None) | (None, Some(only)) => only,
+			(None, None) => 0,
+		};
+		if merged == 0 && per_source.iter().any(|(_, _, value)| *value > 0) {
 			let pinning: Vec<u64> = per_source
 				.iter()
-				.filter(|(_, value)| *value == 0)
-				.map(|(source, _)| source.0)
+				.filter(|(_, domain, value)| {
+					*value == 0 && (*domain == TimeDomain::Event || processing == Some(0))
+				})
+				.map(|(source, _, _)| source.0)
 				.collect();
 			info!(
 				sources = sources.len(),
 				pinned_by = ?pinning,
-				"flow watermark merged to the epoch while other sources have advanced; the min-merge \
-				 holds every window open until each listed source reports, so no window can seal"
+				"flow watermark merged to the epoch while other sources have advanced; event sources take \
+				 the min and processing sources the max, so the listed sources hold every window open until \
+				 they report"
 			);
 		}
 		Ok(DateTime::from_millis(merged))

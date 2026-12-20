@@ -30,8 +30,6 @@ fn assert_frame_eq(a: &Frame, b: &Frame) {
 	for (i, (ra, rb)) in rows_a.iter().zip(rows_b).enumerate() {
 		assert_eq!(*ra, rb, "row_number mismatch at {}", i);
 	}
-	assert_eq!(system_values(a, SystemColumn::CreatedAt).len(), system_values(b, SystemColumn::CreatedAt).len());
-	assert_eq!(system_values(a, SystemColumn::UpdatedAt).len(), system_values(b, SystemColumn::UpdatedAt).len());
 	assert_eq!(system_values(a, SystemColumn::Time).len(), system_values(b, SystemColumn::Time).len());
 	let (columns_a, columns_b) = (columns(a), columns(b));
 	assert_eq!(columns_a.len(), columns_b.len());
@@ -77,10 +75,6 @@ fn frame_with_metadata() {
 		SystemColumn::RowNumbers,
 		vec![Value::Uint64(1), Value::Uint64(2), Value::Uint64(3)],
 	);
-	let frame =
-		with_system(frame, SystemColumn::CreatedAt, datetimes(&[1_000_000_000, 2_000_000_000, 3_000_000_000]));
-	let frame =
-		with_system(frame, SystemColumn::UpdatedAt, datetimes(&[4_000_000_000, 5_000_000_000, 6_000_000_000]));
 	let frame = with_system(frame, SystemColumn::Time, datetimes(&[7_000_000_000, 8_000_000_000, 9_000_000_000]));
 	round_trip(frame);
 }
@@ -202,8 +196,6 @@ fn metadata_combinations() {
 	round_trip(frame1);
 
 	let frame2 = frame_of(vec![("v", data(ValueType::Int32, vec![10].into_iter().map(Value::Int32)))]);
-	let frame2 = with_system(frame2, SystemColumn::CreatedAt, datetimes(&[100]));
-	let frame2 = with_system(frame2, SystemColumn::UpdatedAt, datetimes(&[200]));
 	let frame2 = with_system(frame2, SystemColumn::Time, datetimes(&[300]));
 	round_trip(frame2);
 }

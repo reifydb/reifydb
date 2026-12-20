@@ -445,7 +445,6 @@ fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, po
 					shape.set_none(&mut row, index);
 				}
 			}
-			row.set_timestamps(old.created_at(), old.updated_at());
 			if let Some(time) = old.time() {
 				row.set_time(time);
 			}

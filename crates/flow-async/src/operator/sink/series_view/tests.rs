@@ -97,8 +97,6 @@ fn input_layout() -> RowLayout {
 	layout_of(&[
 		("k", TypeSpec::bare(ValueType::Int32)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -111,8 +109,6 @@ fn one_row(key: i32) -> Vec<Row> {
 		vec![vec![
 			("k", Value::Int32(key)),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-			(SystemColumn::CreatedAt.name(), stamp.clone()),
-			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
 	)
@@ -123,18 +119,13 @@ fn change(diff: Diff) -> Change {
 }
 
 #[test]
-fn a_series_view_write_makes_only_the_reads_it_has_always_made() {
+fn a_series_view_without_a_row_ttl_makes_no_reads_on_any_write() {
+	// A read here means presence is looked up for a view that has no row TTL to keep.
 	let engine = TestEngine::new();
 	let mut sink = sink();
 	for (diff, expected) in [
 		(Diff::insert(one_row(1)), StorageCounts::default()),
-		(
-			Diff::update(one_row(1), one_row(2)),
-			StorageCounts {
-				get_many_calls: 1,
-				..StorageCounts::default()
-			},
-		),
+		(Diff::update(one_row(1), one_row(2)), StorageCounts::default()),
 		(Diff::remove(one_row(2)), StorageCounts::default()),
 	] {
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
@@ -212,8 +203,6 @@ fn region_layout() -> RowLayout {
 		("region", TypeSpec::bare(ValueType::Utf8)),
 		("k", TypeSpec::bare(ValueType::Int32)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -227,8 +216,6 @@ fn region_row(region: &str, key: i32, row: u64, time: i64) -> Vec<Row> {
 			("region", Value::Utf8(region.to_string())),
 			("k", Value::Int32(key)),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(row)),
-			(SystemColumn::CreatedAt.name(), stamp.clone()),
-			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
 	)
@@ -314,8 +301,6 @@ fn sym_layout() -> RowLayout {
 		("k", TypeSpec::bare(ValueType::Int32)),
 		("sym", TypeSpec::bare(ValueType::Utf8)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -328,8 +313,6 @@ fn sym_row(sym: &str, time: i64) -> Vec<Row> {
 			("k", Value::Int32(1)),
 			("sym", Value::Utf8(sym.to_string())),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-			(SystemColumn::CreatedAt.name(), stamp.clone()),
-			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
 	)
@@ -354,10 +337,10 @@ fn a_capturing_series_view_gets_the_emitted_rows_of_every_diff_kind() {
 	assert_eq!(
 		rendered_emits(sink.view.def(), &emitted),
 		vec![
-			"insert k=1 sym=1 #rownum=1 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
-			"update pre k=1 sym=1 #rownum=1 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
-			"update post k=1 sym=2 #rownum=1 #created_at=1970-01-01T00:00:00.000005000Z #updated_at=1970-01-01T00:00:00.000005000Z #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
-			"remove k=1 sym=2 #rownum=1 #created_at=1970-01-01T00:00:00.000005000Z #updated_at=1970-01-01T00:00:00.000005000Z #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
+			"insert k=1 sym=1 #rownum=1 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"update pre k=1 sym=1 #rownum=1 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"update post k=1 sym=2 #rownum=1 #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
+			"remove k=1 sym=2 #rownum=1 #time=1970-01-01T00:00:00.000005000Z #commit_version=none",
 		]
 	);
 }

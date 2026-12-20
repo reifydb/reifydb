@@ -82,8 +82,6 @@ pub enum RowSlot {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowHeader {
-	CreatedAt,
-	UpdatedAt,
 	Time,
 	Sequence,
 }
@@ -91,15 +89,13 @@ pub enum RowHeader {
 impl RowHeader {
 	fn value_type(self) -> ValueType {
 		match self {
-			RowHeader::CreatedAt | RowHeader::UpdatedAt | RowHeader::Time => ValueType::DateTime,
+			RowHeader::Time => ValueType::DateTime,
 			RowHeader::Sequence => ValueType::Uint64,
 		}
 	}
 
 	fn system_column(self) -> SystemColumn {
 		match self {
-			RowHeader::CreatedAt => SystemColumn::CreatedAt,
-			RowHeader::UpdatedAt => SystemColumn::UpdatedAt,
 			RowHeader::Time => SystemColumn::Time,
 			RowHeader::Sequence => SystemColumn::Sequence,
 		}

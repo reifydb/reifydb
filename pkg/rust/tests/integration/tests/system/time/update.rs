@@ -30,7 +30,6 @@ fn an_update_on_a_processing_time_object_carries_time_forward() {
 	db.command("INSERT st::t [{ id: 1, n: 10 }]");
 
 	let before = single(&db, "FROM st::t | MAP { #time }", "time");
-	let created_before = single(&db, "FROM st::t | MAP { #created_at }", "created_at");
 
 	db.command("UPDATE st::t { n: 20 } FILTER { id == 1 }");
 
@@ -39,11 +38,6 @@ fn an_update_on_a_processing_time_object_carries_time_forward() {
 		single(&db, "FROM st::t | MAP { #time }", "time"),
 		before,
 		"#time records when the event arrived; rewriting a row in place is not a new arrival"
-	);
-	assert_eq!(
-		single(&db, "FROM st::t | MAP { #created_at }", "created_at"),
-		created_before,
-		"created_at must still be preserved across the update"
 	);
 }
 

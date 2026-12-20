@@ -62,8 +62,6 @@ fn keyed_layout() -> RowLayout {
 	layout_of(&[
 		("k", TypeSpec::bare(ValueType::Int64)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -75,8 +73,6 @@ fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> Vec<Row> {
 		vec![vec![
 			("k", Value::Int64(value)),
 			(SystemColumn::RowNumbers.name(), Value::Uint64(row_num)),
-			(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
-			(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
 			(SystemColumn::Time.name(), Value::DateTime(changed_at)),
 		]],
 	)
@@ -268,8 +264,6 @@ fn any_layout() -> RowLayout {
 	layout_of(&[
 		("k", TypeSpec::optional(ValueType::Any)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -283,8 +277,6 @@ fn any_change(values: Vec<(Value, u64)>, remove: bool) -> Change {
 				vec![
 					("k", value),
 					(SystemColumn::RowNumbers.name(), Value::Uint64(row_num)),
-					(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
-					(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
 					(SystemColumn::Time.name(), Value::DateTime(changed_at)),
 				]
 			})

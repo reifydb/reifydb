@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{
-	bytes::RowBuilder,
-	shape::{RowFamily, RowShape, RowShapeField},
-	table::EncodedTableRow,
-};
+use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_core::interface::change::Change;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_sdk::builders::{TestChangeBuilder, TestRowBuilder};
@@ -22,15 +18,10 @@ pub fn shape() -> RowShape {
 }
 
 pub fn row(number: RowNumber, group: i32, value: i64, at: DateTime) -> Row {
-	let mut row = TestRowBuilder::new(number)
+	TestRowBuilder::new(number, at)
 		.with_shape(shape())
 		.with_values(vec![Value::Int32(group), Value::Int64(value)])
-		.build();
-	let mut builder = EncodedTableRow::from(row.encoded).thaw();
-	builder.set_timestamps(at, at);
-	builder.set_time(at);
-	row.encoded = builder.freeze_bytes();
-	row
+		.build()
 }
 
 pub fn insert(rows: Vec<Row>) -> Change {

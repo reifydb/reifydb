@@ -236,7 +236,7 @@ impl Dag {
 			id,
 			OperatorDef::SourceTable {
 				table: TableId(id),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 		)
 	}

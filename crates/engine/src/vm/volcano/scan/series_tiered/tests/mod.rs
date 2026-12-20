@@ -143,8 +143,6 @@ fn seal(engine: &StandardEngine, store: &ColumnStore, series: &Series, keys: (u6
 		column("k", ValueType::Uint64, (keys.0..keys.1).rev().map(Value::Uint64)),
 		column("value", ValueType::Int64, (keys.0..keys.1).rev().map(|key| Value::Int64(key as i64 * 10))),
 		column(SystemColumn::RowNumbers.name(), ValueType::Uint64, (keys.0..keys.1).rev().map(Value::Uint64)),
-		column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamp()),
-		column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamp()),
 		column(SystemColumn::Time.name(), ValueType::DateTime, stamp()),
 		column(
 			SystemColumn::CommitVersion.name(),

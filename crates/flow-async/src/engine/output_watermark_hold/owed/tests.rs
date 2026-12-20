@@ -143,7 +143,7 @@ fn held_children(node: BoxedHostOperator, children: &[OperatorId], owed_key: Opt
 	let owed = OwedTimers {
 		flow_watermark: Some(at_millis(WATERMARK_MS)),
 	};
-	let computed = output_watermarks(&mut txn, &flow, &operators, flow.topological_order(), &[], &owed)
+	let computed = output_watermarks(&mut txn, &flow, &operators, flow.topological_order(), &[], &[], &owed)
 		.expect("the output watermarks compute");
 	children.iter().map(|child| computed[child]).collect()
 }

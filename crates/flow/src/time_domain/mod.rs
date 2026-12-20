@@ -60,10 +60,6 @@ fn declared_source_domain(
 			_ => continue,
 		};
 
-		if declared == TimeDomain::None {
-			continue;
-		}
-
 		resolved = match resolved {
 			None | Some(TimeDomain::Event) => Some(declared),
 			Some(weaker) => Some(weaker),
@@ -72,7 +68,7 @@ fn declared_source_domain(
 
 	path.remove(&flow.id);
 
-	Ok(resolved.unwrap_or(TimeDomain::None))
+	Ok(resolved.unwrap_or(TimeDomain::Processing))
 }
 
 fn view_flow_dag(catalog: &Catalog, txn: &mut Transaction<'_>, view: ViewId) -> Result<FlowDag, ValueError> {
@@ -104,6 +100,10 @@ fn upstream_view_domain(
 	let dag = view_flow_dag(catalog, txn, view)?;
 
 	declared_source_domain(catalog, txn, &dag, path)
+}
+
+pub fn view_time_domain(catalog: &Catalog, txn: &mut Transaction<'_>, view: ViewId) -> Result<TimeDomain, ValueError> {
+	upstream_view_domain(catalog, txn, view, &mut HashSet::new())
 }
 
 pub fn source_time_domain(
@@ -188,10 +188,6 @@ pub fn check_join_drop_requirements(
 
 	if timed_inputs.is_empty() {
 		return Ok(());
-	}
-
-	if source_time_domain(catalog, txn, flow)? != TimeDomain::Event {
-		return Err(ValueError(Box::new(flow_join_drop_requires_event_time(&flow_name))));
 	}
 
 	for input in timed_inputs {

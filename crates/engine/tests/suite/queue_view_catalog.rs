@@ -215,7 +215,7 @@ fn write_item(t: &TestEngine, queue: &Queue, row: u64, track: bool) -> EncodedBy
 	shape.set_value(&mut encoded, 1, &Value::Utf8("a".to_string())).expect("test row value must encode");
 	shape.set_value(&mut encoded, 2, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()))
 		.expect("test row value must encode");
-	encoded.set_timestamps(DateTime::from_nanos(1), DateTime::from_nanos(1));
+	encoded.set_time(DateTime::from_nanos(1));
 	let bytes = encoded.freeze_bytes();
 	if track {
 		let placement = placement_of(

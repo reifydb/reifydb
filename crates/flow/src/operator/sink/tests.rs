@@ -18,14 +18,12 @@ fn single_field_shape() -> RowShape {
 	RowShape::new(RowFamily::Table, vec![RowShapeField::of("n".to_string(), ValueType::Int32)])
 }
 
-fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, time: i64) -> (RowLayout, Vec<Row>) {
+fn rows_with_stamps(stamps: &[SystemColumn], time: i64) -> (RowLayout, Vec<Row>) {
 	let mut columns = vec![("n", TypeSpec::bare(ValueType::Int32))];
 	columns.extend(stamps.iter().map(|stamp| (stamp.name(), TypeSpec::bare(stamp.ty()))));
 	let layout = layout_of(&columns);
 	let values = [
 		(SystemColumn::RowNumbers, Value::Uint64(1)),
-		(SystemColumn::CreatedAt, Value::DateTime(DateTime::from_nanos(created_at))),
-		(SystemColumn::UpdatedAt, Value::DateTime(DateTime::from_nanos(updated_at))),
 		(SystemColumn::Time, Value::DateTime(DateTime::from_nanos(time))),
 	];
 	let mut row = vec![("n", Value::Int32(7))];
@@ -37,23 +35,18 @@ fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, t
 	(layout, rows)
 }
 
-fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Vec<EncodedBytes> {
+fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Result<Vec<EncodedBytes>, ValueError> {
 	let columns = [target("n", ValueType::Int32)];
 	let sink = sink_rows(&mut None, "ns::v", layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
-	encode_rows(shape, &columns, &sink.values, &sink, None).unwrap()
+	encode_rows(shape, &columns, &sink.values, &sink)
 }
 
 #[test]
 fn a_sink_row_carries_the_time_of_the_row_it_was_built_from() {
 	let shape = single_field_shape();
-	let (layout, rows) = rows_with_stamps(
-		&[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time],
-		100,
-		200,
-		300,
-	);
+	let (layout, rows) = rows_with_stamps(&[SystemColumn::RowNumbers, SystemColumn::Time], 300);
 
-	let [encoded] = <[_; 1]>::try_from(encoded(&shape, &layout, &rows)).unwrap();
+	let [encoded] = <[_; 1]>::try_from(encoded(&shape, &layout, &rows).unwrap()).unwrap();
 	let encoded = EncodedTableRow::view(&encoded);
 
 	assert_eq!(
@@ -61,26 +54,18 @@ fn a_sink_row_carries_the_time_of_the_row_it_was_built_from() {
 		Some(DateTime::from_nanos(300)),
 		"#time must come from the source row's own sidecar"
 	);
-	assert_eq!(encoded.created_at(), DateTime::from_nanos(100));
-	assert_eq!(encoded.updated_at(), DateTime::from_nanos(200));
 }
 
 #[test]
 fn a_sink_row_without_a_time_sidecar_is_written_without_one() {
+	// A stored row must always carry #time, so the sink must fail loud rather than write a timeless row.
 	let shape = single_field_shape();
-	let (layout, rows) = rows_with_stamps(
-		&[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt],
-		100,
-		200,
-		300,
-	);
+	let (layout, rows) = rows_with_stamps(&[SystemColumn::RowNumbers], 300);
 
-	let [encoded] = <[_; 1]>::try_from(encoded(&shape, &layout, &rows)).unwrap();
-	let encoded = EncodedTableRow::view(&encoded);
+	let err = encoded(&shape, &layout, &rows).err().expect("a row without #time must not be written");
 
-	assert_eq!(encoded.time(), None, "the sink row must carry no #time");
-	assert_eq!(encoded.created_at(), DateTime::from_nanos(100), "the wall stamps are still required");
-	assert_eq!(encoded.updated_at(), DateTime::from_nanos(200));
+	assert_eq!(err.0.code, "FLOW_036", "{err:?}");
+	assert!(err.0.message.contains("'time'"), "{}", err.0.message);
 }
 
 fn target(name: &str, ty: ValueType) -> CatalogColumn {

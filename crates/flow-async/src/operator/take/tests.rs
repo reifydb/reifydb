@@ -34,7 +34,7 @@ fn stamped_layout(stamps: &[SystemColumn]) -> RowLayout {
 }
 
 fn row_layout() -> RowLayout {
-	stamped_layout(&[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time])
+	stamped_layout(&[SystemColumn::Time])
 }
 
 fn stamped(n: i32, rn: u64, stamps: Vec<(SystemColumn, DateTime)>) -> Vec<Row> {
@@ -48,15 +48,11 @@ fn stamped(n: i32, rn: u64, stamps: Vec<(SystemColumn, DateTime)>) -> Vec<Row> {
 
 fn row(n: i32, rn: u64, born_nanos: i64) -> Vec<Row> {
 	let at = DateTime::from_nanos(born_nanos);
-	stamped(n, rn, vec![(SystemColumn::CreatedAt, at), (SystemColumn::UpdatedAt, at), (SystemColumn::Time, at)])
+	stamped(n, rn, vec![(SystemColumn::Time, at)])
 }
 
-fn stamped_row(rn: u64, created: i64, updated: i64, time: Option<i64>) -> (RowLayout, Vec<Row>) {
-	let mut stamps = vec![
-		(SystemColumn::CreatedAt, DateTime::from_nanos(created)),
-		(SystemColumn::UpdatedAt, DateTime::from_nanos(updated)),
-	];
-	stamps.extend(time.map(|time| (SystemColumn::Time, DateTime::from_nanos(time))));
+fn stamped_row(rn: u64, time: Option<i64>) -> (RowLayout, Vec<Row>) {
+	let stamps: Vec<_> = time.map(|time| (SystemColumn::Time, DateTime::from_nanos(time))).into_iter().collect();
 	let layout = stamped_layout(&stamps.iter().map(|(column, _)| *column).collect::<Vec<_>>());
 	(layout, stamped(rn as i32, rn, stamps))
 }
@@ -149,47 +145,37 @@ fn a_newest_first_feed_never_evicts_a_row_it_just_admitted() {
 
 #[test]
 fn every_stamp_survives_the_take_row_round_trip_unchanged() {
-	let (layout, input) = take_input(stamped_row(7, 1_000, 2_000, Some(3_000)));
+	let (layout, input) = take_input(stamped_row(7, Some(3_000)));
 	let shape = row_shape_for(&mut None, &input);
 	let encoded = encode_take_rows(&shape, &input).unwrap().remove(0);
 	let decoded = [decode_take_row(&shape, &layout, RowNumber(7), &encoded).unwrap()];
 
 	let read = |column: SystemColumn| row_values(&layout, &decoded, column.name());
-	assert_eq!(read(SystemColumn::CreatedAt), vec![Value::DateTime(DateTime::from_nanos(1_000))]);
-	assert_eq!(read(SystemColumn::UpdatedAt), vec![Value::DateTime(DateTime::from_nanos(2_000))]);
 	assert_eq!(read(SystemColumn::Time), vec![Value::DateTime(DateTime::from_nanos(3_000))]);
 	assert_eq!(read(SystemColumn::RowNumbers), vec![Value::Uint64(7)]);
 	assert_eq!(row_values(&layout, &decoded, "n")[0], Value::Int32(7));
 }
 
 #[test]
-fn a_row_without_a_time_round_trips_with_time_absent_and_both_stamps_present() {
-	let (_, input) = take_input(stamped_row(9, 4_000, 5_000, None));
+fn a_row_without_a_time_is_refused_by_the_take_encoder() {
+	// Take ranks rows by #time, so a timeless row must fail loud rather than be stored with an invented instant.
+	let (_, input) = take_input(stamped_row(9, None));
 	let shape = row_shape_for(&mut None, &input);
-	let encoded = encode_take_rows(&shape, &input).unwrap().remove(0);
-	let read_through = row_layout();
-	let decoded = [decode_take_row(&shape, &read_through, RowNumber(9), &encoded).unwrap()];
+	let message = encode_take_rows(&shape, &input)
+		.expect_err("a row without #time must not be encoded")
+		.diagnostic()
+		.message;
 
-	let read = |column: SystemColumn| row_values(&read_through, &decoded, column.name());
-	let time = read(SystemColumn::Time);
-	assert!(
-		matches!(time[..], [Value::None { .. }]),
-		"a source row with no #time must not gain one, got {:?}",
-		time
-	);
-	assert_eq!(read(SystemColumn::CreatedAt), vec![Value::DateTime(DateTime::from_nanos(4_000))]);
-	assert_eq!(read(SystemColumn::UpdatedAt), vec![Value::DateTime(DateTime::from_nanos(5_000))]);
+	assert!(message.contains(SystemColumn::Time.name()), "the refusal must name #time, got {message}");
 }
 
 #[test]
-fn the_take_envelope_header_is_twenty_five_bytes_with_a_time_and_seventeen_without() {
-	let (_, timed) = take_input(stamped_row(1, 1_000, 2_000, Some(3_000)));
-	let (_, timeless) = take_input(stamped_row(2, 1_000, 2_000, None));
+fn the_take_envelope_header_is_nine_bytes() {
+	// Exactly the flags byte plus one instant; a wider header means a dropped stamp came back.
+	let (_, timed) = take_input(stamped_row(1, Some(3_000)));
 	let timed_bytes = encode_take_rows(&row_shape_for(&mut None, &timed), &timed).unwrap().remove(0);
-	let timeless_bytes = encode_take_rows(&row_shape_for(&mut None, &timeless), &timeless).unwrap().remove(0);
 
-	assert_eq!(Envelope::try_view(EncodedPodRow::view(&timed_bytes)).unwrap().header_size(), 25);
-	assert_eq!(Envelope::try_view(EncodedPodRow::view(&timeless_bytes)).unwrap().header_size(), 17);
+	assert_eq!(Envelope::try_view(EncodedPodRow::view(&timed_bytes)).unwrap().header_size(), 9);
 }
 
 #[test]
@@ -211,14 +197,6 @@ fn an_evicted_row_reaches_the_subscriber_with_its_stamps_intact() {
 		panic!("admitting a newer row into a full window must evict the oldest one");
 	};
 	let layout = row_layout();
-	assert_eq!(
-		row_values(&layout, pre, SystemColumn::CreatedAt.name()),
-		vec![Value::DateTime(DateTime::from_nanos(1_000))]
-	);
-	assert_eq!(
-		row_values(&layout, pre, SystemColumn::UpdatedAt.name()),
-		vec![Value::DateTime(DateTime::from_nanos(1_000))]
-	);
 	assert_eq!(
 		row_values(&layout, pre, SystemColumn::Time.name()),
 		vec![Value::DateTime(DateTime::from_nanos(1_000))]

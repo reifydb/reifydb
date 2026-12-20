@@ -8,8 +8,8 @@ use reifydb_value::value::datetime::DateTime;
 use crate::row::{
 	bytes::{
 		EncodedBytes, EncodedRowBuilder, QUEUE_HEADER_SIZE, RowBuilder, SourceRowBuilder, internal::Internal,
-		read_created_at, read_defined_at, read_fingerprint, read_not_before, read_updated_at,
-		write_fingerprint, write_not_before, write_storage_time, write_timestamps,
+		read_defined_at, read_fingerprint, read_not_before, write_fingerprint, write_not_before,
+		write_storage_time,
 	},
 	shape::fingerprint::RowShapeFingerprint,
 };
@@ -40,16 +40,6 @@ impl EncodedQueueRow {
 	#[inline]
 	pub fn fingerprint(&self) -> RowShapeFingerprint {
 		read_fingerprint(&self.0)
-	}
-
-	#[inline]
-	pub fn created_at(&self) -> DateTime {
-		read_created_at(&self.0)
-	}
-
-	#[inline]
-	pub fn updated_at(&self) -> DateTime {
-		read_updated_at(&self.0)
 	}
 
 	#[inline]
@@ -97,20 +87,6 @@ impl EncodedQueueRowBuilder {
 		write_fingerprint(self.as_mut_slice(), fingerprint);
 	}
 
-	#[inline]
-	pub fn created_at(&self) -> DateTime {
-		read_created_at(self.as_slice())
-	}
-
-	#[inline]
-	pub fn updated_at(&self) -> DateTime {
-		read_updated_at(self.as_slice())
-	}
-
-	pub fn set_timestamps(&mut self, created_at: DateTime, updated_at: DateTime) {
-		write_timestamps(self.as_mut_slice(), created_at, updated_at);
-	}
-
 	pub fn set_time(&mut self, time: DateTime) {
 		write_storage_time(self.as_mut_slice(), time);
 	}
@@ -139,10 +115,6 @@ impl EncodedQueueRowBuilder {
 }
 
 impl SourceRowBuilder for EncodedQueueRowBuilder {
-	fn set_timestamps(&mut self, created_at: DateTime, updated_at: DateTime) {
-		EncodedQueueRowBuilder::set_timestamps(self, created_at, updated_at);
-	}
-
 	fn set_time(&mut self, time: DateTime) {
 		EncodedQueueRowBuilder::set_time(self, time);
 	}

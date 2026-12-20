@@ -96,7 +96,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 		deduplicate: None,
 		done: QueueDone::default(),
 		retry: QueueRetry::default(),
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	};
 	let namespace = Namespace::Local {
 		id: NamespaceId(1),
@@ -126,8 +126,6 @@ fn input_layout() -> RowLayout {
 		("id", TypeSpec::bare(ValueType::Int32)),
 		("tenant", TypeSpec::bare(ValueType::Utf8)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -143,8 +141,6 @@ fn rows(cells: &[(i32, &str)]) -> Vec<Row> {
 				("id", Value::Int32(*id)),
 				("tenant", Value::Utf8(tenant.to_string())),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(100 + n as u64)),
-				(SystemColumn::CreatedAt.name(), stamp.clone()),
-				(SystemColumn::UpdatedAt.name(), stamp.clone()),
 				(SystemColumn::Time.name(), stamp.clone()),
 			]
 		})
@@ -156,8 +152,6 @@ fn layout_without_row_numbers() -> RowLayout {
 	layout_of(&[
 		("id", TypeSpec::bare(ValueType::Int32)),
 		("tenant", TypeSpec::bare(ValueType::Utf8)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -171,8 +165,6 @@ fn rows_without_row_numbers(cells: &[(i32, &str)]) -> Vec<Row> {
 			vec![
 				("id", Value::Int32(*id)),
 				("tenant", Value::Utf8(tenant.to_string())),
-				(SystemColumn::CreatedAt.name(), stamp.clone()),
-				(SystemColumn::UpdatedAt.name(), stamp.clone()),
 				(SystemColumn::Time.name(), stamp.clone()),
 			]
 		})
@@ -491,10 +483,10 @@ fn a_capturing_queue_view_gets_the_emitted_item_of_every_change_kind() {
 	assert_eq!(
 		rendered_emits(sink.view.def(), &emitted),
 		vec![
-			"insert id=1 tenant=a change=insert #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
-			"insert id=2 tenant=b change=insert #rownum=101 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
-			"insert id=1 tenant=c change=update #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
-			"insert id=2 tenant=b change=remove #rownum=100 #created_at=1970-01-01T00:00:00.000001000Z #updated_at=1970-01-01T00:00:00.000001000Z #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=1 tenant=a change=insert #rownum=100 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=2 tenant=b change=insert #rownum=101 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=1 tenant=c change=update #rownum=100 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
+			"insert id=2 tenant=b change=remove #rownum=100 #time=1970-01-01T00:00:00.000001000Z #commit_version=none",
 		]
 	);
 }

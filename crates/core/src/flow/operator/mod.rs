@@ -150,24 +150,13 @@ impl OperatorDef {
 	}
 
 	pub fn declares_time(&self) -> bool {
-		match self {
-			OperatorDef::SourceTable {
-				time_domain,
-				..
-			}
-			| OperatorDef::SourceRingBuffer {
-				time_domain,
-				..
-			}
-			| OperatorDef::SourceSeries {
-				time_domain,
-				..
-			} => *time_domain != TimeDomain::None,
-			OperatorDef::SourceView {
-				..
-			} => true,
-			_ => false,
-		}
+		matches!(
+			self,
+			OperatorDef::SourceTable { .. }
+				| OperatorDef::SourceRingBuffer { .. }
+				| OperatorDef::SourceSeries { .. }
+				| OperatorDef::SourceView { .. }
+		)
 	}
 
 	pub fn ticks(&self) -> bool {

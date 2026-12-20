@@ -16,9 +16,9 @@ export const rqlLanguageDefinition: languages.IMonarchLanguage = {
 
   tokenizer: {
     root: [
-      // System columns (#rownum, #created_at, #updated_at) — must precede
+      // System columns (#rownum, #partition, #time, #commit_version, #sequence) — must precede
       // the comment rule so they aren't swallowed as line comments.
-      [/#(?:rownum|created_at|updated_at)\b/, 'variable.predefined'],
+      [/#(?:rownum|partition|time|commit_version|sequence)\b/, 'variable.predefined'],
 
       // Comments
       [/#.*/, 'comment'],

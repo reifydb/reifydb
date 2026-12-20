@@ -211,8 +211,6 @@ fn stamped_columns() -> Vec<(&'static str, TypeSpec)> {
 	vec![
 		("n", TypeSpec::bare(ValueType::Int32)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]
 }
@@ -221,8 +219,6 @@ fn stamped_values(n: i32, rn: u64, at: DateTime) -> Vec<(&'static str, Value)> {
 	vec![
 		("n", Value::Int32(n)),
 		(SystemColumn::RowNumbers.name(), Value::Uint64(rn)),
-		(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
-		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 		(SystemColumn::Time.name(), Value::DateTime(at)),
 	]
 }
@@ -1242,8 +1238,6 @@ fn sym_layout() -> RowLayout {
 		("n", TypeSpec::bare(ValueType::Int32)),
 		("sym", TypeSpec::bare(ValueType::Utf8)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	])
 }
@@ -1258,8 +1252,6 @@ fn sym_rows(rows: &[(u64, &str)], time: i64) -> Vec<Row> {
 					("n", Value::Int32(rn as i32)),
 					("sym", Value::Utf8(sym.to_string())),
 					(SystemColumn::RowNumbers.name(), Value::Uint64(rn)),
-					(SystemColumn::CreatedAt.name(), at.clone()),
-					(SystemColumn::UpdatedAt.name(), at.clone()),
 					(SystemColumn::Time.name(), at.clone()),
 				]
 			})
@@ -1291,13 +1283,13 @@ fn a_capturing_ringbuffer_view_gets_the_emitted_rows_of_every_diff_kind_and_of_i
 	assert_eq!(
 		rendered_emits(&view, &emitted),
 		vec![
-			"insert n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
-			"insert n=2 sym=2 #rownum=2 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
-			"remove n=1 sym=1 #rownum=1 #created_at=1970-01-01T00:16:40.000000000Z #updated_at=1970-01-01T00:16:40.000000000Z #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=1",
-			"insert n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
-			"update pre n=3 sym=3 #rownum=3 #created_at=1970-01-01T00:16:40.000000001Z #updated_at=1970-01-01T00:16:40.000000001Z #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
-			"update post n=3 sym=4 #rownum=3 #created_at=1970-01-01T00:16:40.000000002Z #updated_at=1970-01-01T00:16:40.000000002Z #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
-			"remove n=3 sym=4 #rownum=3 #created_at=1970-01-01T00:16:40.000000002Z #updated_at=1970-01-01T00:16:40.000000002Z #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
+			"insert n=1 sym=1 #rownum=1 #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
+			"insert n=2 sym=2 #rownum=2 #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=none",
+			"remove n=1 sym=1 #rownum=1 #time=1970-01-01T00:16:40.000000000Z #commit_version=none #sequence=1",
+			"insert n=3 sym=3 #rownum=3 #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
+			"update pre n=3 sym=3 #rownum=3 #time=1970-01-01T00:16:40.000000001Z #commit_version=none #sequence=none",
+			"update post n=3 sym=4 #rownum=3 #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
+			"remove n=3 sym=4 #rownum=3 #time=1970-01-01T00:16:40.000000002Z #commit_version=none #sequence=none",
 		]
 	);
 }

@@ -36,8 +36,6 @@ impl HeapSize for DistinctLayout {
 #[derive(Debug, Clone)]
 pub(crate) struct SerializedRow {
 	number: RowNumber,
-	created_at: DateTime,
-	updated_at: DateTime,
 	time: DateTime,
 	width: u32,
 
@@ -72,16 +70,14 @@ impl DistinctLayout {
 		&self,
 		number: RowNumber,
 		values: &[Value],
-		stamps: [Option<DateTime>; 3],
+		time: Option<DateTime>,
 	) -> Result<SerializedRow, ValueError> {
 		let shape = self.shape(values.len());
 		let mut body = shape.allocate_pod();
 		shape.set_values(&mut body, values)?;
-		let [created_at, updated_at, time] = stamps.map(Option::unwrap_or_default);
+		let time = time.unwrap_or_default();
 		Ok(SerializedRow {
 			number,
-			created_at,
-			updated_at,
 			time,
 			width: values.len() as u32,
 			body: body.freeze().as_slice().to_vec(),
@@ -139,8 +135,8 @@ impl DistinctLayout {
 }
 
 impl SerializedRow {
-	pub(crate) fn stamps(&self) -> [Value; 3] {
-		[Value::DateTime(self.created_at), Value::DateTime(self.updated_at), Value::DateTime(self.time)]
+	pub(crate) fn time(&self) -> Value {
+		Value::DateTime(self.time)
 	}
 }
 

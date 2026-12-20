@@ -17,6 +17,7 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
+	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
@@ -49,7 +50,6 @@ pub struct FlowEngineInner {
 	pub(crate) lookup_sources: BTreeMap<ObjectId, Vec<(FlowId, OperatorId)>>,
 	pub(crate) sinks: BTreeMap<ObjectId, Vec<(FlowId, OperatorId)>>,
 	pub(crate) sinks_by_flow: BTreeMap<FlowId, Vec<(ObjectId, OperatorId)>>,
-	pub(crate) untimed_sources: BTreeSet<(FlowId, OperatorId)>,
 	pub(crate) analyzer: FlowGraphAnalyzer,
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) operator_provider: Arc<dyn OperatorProvider>,
@@ -57,6 +57,7 @@ pub struct FlowEngineInner {
 	pub(crate) operator_metrics: OperatorMetricsRegistry,
 	pub(crate) source_watermarks: HashMap<OperatorId, i64>,
 	pub(crate) dirty_source_watermarks: BTreeSet<OperatorId>,
+	pub(crate) source_domains: BTreeMap<(FlowId, OperatorId), TimeDomain>,
 	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
 }
 
@@ -85,7 +86,6 @@ impl FlowEngineInner {
 			lookup_sources: BTreeMap::new(),
 			sinks: BTreeMap::new(),
 			sinks_by_flow: BTreeMap::new(),
-			untimed_sources: BTreeSet::new(),
 			analyzer: FlowGraphAnalyzer::new(),
 			runtime_context,
 			operator_provider,
@@ -93,6 +93,7 @@ impl FlowEngineInner {
 			operator_metrics,
 			source_watermarks: HashMap::new(),
 			dirty_source_watermarks: BTreeSet::new(),
+			source_domains: BTreeMap::new(),
 			staged_source_watermarks: HashMap::new(),
 		}
 	}

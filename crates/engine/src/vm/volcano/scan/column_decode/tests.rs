@@ -131,8 +131,7 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 	}
 	let system = [
 		(SystemColumn::RowNumbers, (1..=rows as u64).map(Value::Uint64).collect::<Vec<_>>()),
-		(SystemColumn::CreatedAt, vec![Value::DateTime(DateTime::default()); rows]),
-		(SystemColumn::UpdatedAt, vec![Value::DateTime(DateTime::default()); rows]),
+		(SystemColumn::Time, vec![Value::DateTime(DateTime::default()); rows]),
 		(SystemColumn::CommitVersion, vec![Value::Uint64(7); rows]),
 	];
 	for (column, values) in system {
@@ -207,8 +206,7 @@ fn system_columns_rejoin_in_order() {
 			("ts", ValueType::Int64),
 			("value", ValueType::Int64),
 			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+			(SystemColumn::Time.name(), ValueType::DateTime),
 			(SystemColumn::CommitVersion.name(), ValueType::Uint64),
 		]
 	);

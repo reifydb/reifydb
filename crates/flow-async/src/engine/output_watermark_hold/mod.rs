@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_core::{
+	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
@@ -67,7 +68,7 @@ impl FlowEngineInner {
 		let owed = OwedTimers {
 			flow_watermark,
 		};
-		let output_watermarks = output_watermarks(txn, flow, &self.operators, topo, &lookups, &owed)?;
+		let output_watermarks = output_watermarks(txn, flow, &self.operators, topo, &lookups, &sources, &owed)?;
 
 		let mut held: OutputWatermarkHolds = Vec::with_capacity(sinks.len());
 		for (object, operator_id) in sinks.iter().copied() {
@@ -92,9 +93,11 @@ fn output_watermarks<T: FlowTransaction>(
 	operators: &BTreeMap<(FlowId, OperatorId), BoxedHostOperator>,
 	topo: &[OperatorId],
 	lookups: &[OperatorId],
+	domains: &[(OperatorId, TimeDomain)],
 	owed: &OwedTimers,
 ) -> Result<BTreeMap<OperatorId, DateTime>, ValueError> {
 	let mut computed: BTreeMap<OperatorId, DateTime> = BTreeMap::new();
+	let mut domain_of: BTreeMap<OperatorId, TimeDomain> = domains.iter().copied().collect();
 	let mut per_child: BTreeMap<(OperatorId, OperatorId), DateTime> = BTreeMap::new();
 
 	for operator_id in topo {
@@ -105,7 +108,7 @@ fn output_watermarks<T: FlowTransaction>(
 		let input = if node.ty.declares_time() {
 			Some(SourceWatermarks::source_watermark(*operator_id, txn)?)
 		} else {
-			let mut merged: Option<DateTime> = None;
+			let mut merge = DomainMerge::default();
 			for source in &node.inputs {
 				let Some(output_watermark) = per_child
 					.get(&(*source, *operator_id))
@@ -114,14 +117,21 @@ fn output_watermarks<T: FlowTransaction>(
 				else {
 					continue;
 				};
-				merged = Some(merged
-					.map_or(output_watermark, |current: DateTime| current.min(output_watermark)));
+				merge.add(
+					domain_of.get(source).copied().unwrap_or(TimeDomain::Event),
+					output_watermark,
+				);
 			}
 			if lookups.contains(operator_id) {
 				let right = SourceWatermarks::source_watermark(*operator_id, txn)?;
-				merged = Some(merged.map_or(right, |current: DateTime| current.min(right)));
+				let right_domain = domains
+					.iter()
+					.find(|(source, _)| source == operator_id)
+					.map_or(TimeDomain::Event, |(_, domain)| *domain);
+				merge.add(right_domain, right);
 			}
-			merged
+			domain_of.insert(*operator_id, merge.domain());
+			merge.merged()
 		};
 
 		let Some(uncapped) = input else {
@@ -145,6 +155,40 @@ fn output_watermarks<T: FlowTransaction>(
 	}
 
 	Ok(computed)
+}
+
+#[derive(Default)]
+struct DomainMerge {
+	processing: Option<DateTime>,
+	event: Option<DateTime>,
+}
+
+impl DomainMerge {
+	fn add(&mut self, domain: TimeDomain, watermark: DateTime) {
+		match domain {
+			TimeDomain::Processing => {
+				self.processing =
+					Some(self.processing.map_or(watermark, |current| current.max(watermark)))
+			}
+			TimeDomain::Event => {
+				self.event = Some(self.event.map_or(watermark, |current| current.min(watermark)))
+			}
+		}
+	}
+
+	fn merged(&self) -> Option<DateTime> {
+		match (self.processing, self.event) {
+			(Some(processing), Some(event)) => Some(processing.min(event)),
+			(only, None) | (None, only) => only,
+		}
+	}
+
+	fn domain(&self) -> TimeDomain {
+		match self.event {
+			Some(_) => TimeDomain::Event,
+			None => TimeDomain::Processing,
+		}
+	}
 }
 
 #[cfg(test)]

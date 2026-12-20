@@ -159,44 +159,14 @@ fn a_processing_source_is_not_upgraded_by_an_event_source_discovered_later() {
 }
 
 #[test]
-fn a_source_declaring_no_time_is_skipped_rather_than_vetoing_the_flow() {
-	let mut txn = create_test_admin_transaction();
-
-	let domain = Harness::new()
-		.node(table(1, TimeDomain::Event))
-		.node(table(2, TimeDomain::None))
-		.node(sink(3))
-		.edge(1, 3)
-		.edge(2, 3)
-		.domain(&mut txn);
-
-	assert_eq!(domain, TimeDomain::Event);
-}
-
-#[test]
-fn a_flow_whose_every_source_declares_no_time_resolves_to_none() {
-	let mut txn = create_test_admin_transaction();
-
-	let domain = Harness::new()
-		.node(table(1, TimeDomain::None))
-		.node(table(2, TimeDomain::None))
-		.node(sink(3))
-		.edge(1, 3)
-		.edge(2, 3)
-		.domain(&mut txn);
-
-	assert_eq!(domain, TimeDomain::None);
-}
-
-#[test]
-fn a_view_source_over_a_time_less_flow_supplies_no_time_either() {
+fn a_view_source_over_a_processing_flow_supplies_processing_time() {
 	let mut txn = create_test_admin_transaction();
 	create_namespace(&mut txn, "test");
-	let quiet = upstream(&mut txn, "quiet", vec![source_table(TimeDomain::None)]);
+	let quiet = upstream(&mut txn, "quiet", vec![source_table(TimeDomain::Processing)]);
 
 	let domain = Harness::new().node(view_source(1, quiet)).node(sink(2)).edge(1, 2).domain(&mut txn);
 
-	assert_eq!(domain, TimeDomain::None);
+	assert_eq!(domain, TimeDomain::Processing);
 }
 
 #[test]
@@ -365,7 +335,7 @@ fn a_lookup_without_forget_does_not_demand_event_time() {
 fn a_lookup_forget_fed_by_a_time_less_source_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
-		.node(table(1, TimeDomain::None))
+		.node(table(1, TimeDomain::Processing))
 		.node(table(2, TimeDomain::Event))
 		.node(join(3, None, None))
 		.node(lookup(4, Some(Duration::from_seconds(10).unwrap())))
@@ -384,7 +354,7 @@ fn a_lookup_forget_fed_by_a_time_less_source_is_rejected_with_flow_049() {
 fn a_join_forget_on_a_side_fed_by_a_time_less_source_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
-		.node(table(1, TimeDomain::None))
+		.node(table(1, TimeDomain::Processing))
 		.node(table(2, TimeDomain::Event))
 		.node(join(3, Some(Duration::from_seconds(10).unwrap()), None))
 		.node(sink(4))
@@ -419,7 +389,7 @@ fn a_drop_alone_on_a_time_less_side_is_rejected_with_flow_049() {
 		},
 	);
 	let harness = Harness::new()
-		.node(table(1, TimeDomain::None))
+		.node(table(1, TimeDomain::Processing))
 		.node(table(2, TimeDomain::Event))
 		.node(drop_only_join)
 		.node(sink(4))
@@ -436,7 +406,7 @@ fn a_drop_alone_on_a_time_less_side_is_rejected_with_flow_049() {
 fn a_join_forget_on_an_event_side_is_accepted_beside_a_time_less_side() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
-		.node(table(1, TimeDomain::None))
+		.node(table(1, TimeDomain::Processing))
 		.node(table(2, TimeDomain::Event))
 		.node(join(3, None, Some(Duration::from_seconds(10).unwrap())))
 		.node(sink(4))
@@ -451,7 +421,11 @@ fn a_join_forget_on_an_event_side_is_accepted_beside_a_time_less_side() {
 fn a_lookup_forget_over_a_view_of_a_time_less_flow_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	create_namespace(&mut txn, "test");
-	let mixed = upstream(&mut txn, "mixed", vec![source_table(TimeDomain::None), source_table(TimeDomain::Event)]);
+	let mixed = upstream(
+		&mut txn,
+		"mixed",
+		vec![source_table(TimeDomain::Processing), source_table(TimeDomain::Event)],
+	);
 	let harness = Harness::new()
 		.node(view_source(1, mixed))
 		.node(lookup(2, Some(Duration::from_seconds(10).unwrap())))

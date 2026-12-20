@@ -10,9 +10,16 @@ pub mod list;
 pub(crate) mod shape;
 
 use reifydb_core::common::TimeSource;
+use reifydb_value::error::ValueError;
 
 use crate::store::{queue::shape::queue, time_source::read_time_source};
 
-pub(crate) fn decode_queue_time(bytes: &EncodedCatalogRow) -> TimeSource {
-	read_time_source(&queue::SHAPE, bytes.as_slice(), queue::TIME_DOMAIN, queue::TS)
+pub(crate) fn decode_queue_time(bytes: &EncodedCatalogRow) -> Result<TimeSource, ValueError> {
+	read_time_source(
+		&queue::SHAPE,
+		bytes.as_slice(),
+		queue::TIME_DOMAIN,
+		queue::TS,
+		format_args!("queue {}", queue::get_id(bytes)),
+	)
 }

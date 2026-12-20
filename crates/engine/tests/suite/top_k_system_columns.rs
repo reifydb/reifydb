@@ -28,13 +28,13 @@ fn sort_by_a_system_column_survives_fusion_with_take() {
 }
 
 #[test]
-fn top_k_orders_by_created_at_when_it_is_the_sort_key() {
+fn top_k_orders_by_time_when_it_is_the_sort_key() {
 	// Without system-column resolution the top-k node reports the key as an unknown column and the query fails.
 	let t = seeded();
 
-	let frames = t.query("FROM test::rows | sort {created_at:DESC, rownum:DESC} | take 2");
+	let frames = t.query("FROM test::rows | sort {#time:DESC, rownum:DESC} | take 2");
 
-	assert_eq!(ids(&frames), vec![5, 4], "tied created_at must fall back to the highest row numbers");
+	assert_eq!(ids(&frames), vec![5, 4], "tied #time must fall back to the highest row numbers");
 }
 
 #[test]

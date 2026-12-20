@@ -66,10 +66,10 @@ fn a_scalar_cell_that_does_not_parse_is_a_decode_error_not_a_default_value() {
 
 #[test]
 fn a_system_timestamp_that_does_not_parse_is_a_decode_error_not_a_dropped_entry() {
-	// Dropping one created_at entry shifts every later timestamp onto the wrong row.
+	// Dropping one #time entry shifts every later timestamp onto the wrong row.
 	let layout = RowLayout::overlay([
 		("a".to_string(), ValueType::Int32.into()),
-		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime.into()),
+		(SystemColumn::Time.name().to_string(), ValueType::DateTime.into()),
 	])
 	.unwrap();
 	let frame = Frame {

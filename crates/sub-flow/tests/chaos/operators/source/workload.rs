@@ -86,9 +86,7 @@ impl SourceWorkload {
 					match column {
 						SystemColumn::RowNumbers | SystemColumn::Partitions => {}
 						SystemColumn::CommitVersion => values.push(Value::Uint64(0)),
-						SystemColumn::CreatedAt
-						| SystemColumn::UpdatedAt
-						| SystemColumn::Time
+						SystemColumn::Time
 							if self.family.system_columns().contains(&column) =>
 						{
 							values.push(at.clone())

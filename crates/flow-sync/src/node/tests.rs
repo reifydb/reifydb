@@ -80,7 +80,7 @@ fn trades_table() -> Table {
 		],
 		primary_key: None,
 		partition_by: Vec::new(),
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	}
 }
 
@@ -94,8 +94,6 @@ fn trades(rows: &[(u64, i64, DictionaryEntryId)]) -> Vec<Row> {
 				("qty", Value::Int64(*qty)),
 				("symbol", entry.to_value(TypeRef::UTF8)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
 				(SystemColumn::Time.name(), Value::DateTime(at_millis(30))),
 			]
 		})

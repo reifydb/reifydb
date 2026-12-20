@@ -138,8 +138,7 @@ fn stamp(i: usize) -> DateTime {
 fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 	let schema = vec![
 		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false),
-		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
-		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
+		(SystemColumn::Time.name().to_string(), ValueType::DateTime, false),
 		("id".to_string(), ValueType::Int64, false),
 		("g".to_string(), ValueType::Int32, false),
 		("v".to_string(), ValueType::Float64, false),
@@ -149,9 +148,8 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 	let mut per_column: Vec<Option<ColumnChunks>> = vec![None; schema.len()];
 	for start in (0..rows).step_by(CHUNK_ROWS) {
 		let chunk = start..(start + CHUNK_ROWS).min(rows);
-		let parts: [Vec<Value>; 8] = [
+		let parts: [Vec<Value>; 7] = [
 			chunk.clone().map(|i| Value::Uint64(i as u64 + 1)).collect(),
-			chunk.clone().map(|i| Value::DateTime(stamp(i))).collect(),
 			chunk.clone().map(|i| Value::DateTime(stamp(i))).collect(),
 			chunk.clone().map(|i| Value::Int64(i as i64)).collect(),
 			chunk.clone().map(|i| Value::Int32(group(i))).collect(),

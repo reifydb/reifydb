@@ -71,7 +71,7 @@ fn memory_txn() -> TestingTx {
 			columns: columns(),
 			primary_key: None,
 			partition_by: Vec::new(),
-			time: TimeSource::None,
+			time: TimeSource::Processing,
 		},
 	);
 	txn.namespaces.insert(
@@ -134,7 +134,7 @@ fn runtime_context() -> RuntimeContext {
 fn source_table() -> OperatorDef {
 	OperatorDef::SourceTable {
 		table: TABLE,
-		time_domain: TimeDomain::None,
+		time_domain: TimeDomain::Processing,
 	}
 }
 
@@ -153,8 +153,6 @@ fn rows(rows: &[(u64, i64)]) -> Vec<Row> {
 			vec![
 				("v", Value::Int64(*v)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
 				(SystemColumn::Time.name(), Value::DateTime(at_millis(30))),
 			]
 		})

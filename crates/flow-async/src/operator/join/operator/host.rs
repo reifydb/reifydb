@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::operation::natural_join_no_shared_column,
 	interface::{
@@ -13,13 +13,14 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	state::timer::TimerKind,
 };
-use reifydb_flow::error::FlowGraphError;
+use reifydb_flow::error::{FlowGraphError, FlowOperatorError};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::{datetime::DateTime, duration::Duration, system_columns::SystemColumn},
+	value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn},
 };
 
 use crate::{
@@ -33,7 +34,7 @@ use crate::{
 			state::{JoinSide, JoinState},
 		},
 		state::seal::ledger::{FiredAt, SealLedger},
-		take::enum_columns,
+		take::{enum_columns, system_slot},
 	},
 	timer::Timer,
 };
@@ -130,6 +131,7 @@ impl JoinOperator {
 					origin: None,
 				})
 			})?;
+			self.require_time(side, &diff_origin, &diff)?;
 			let replaces = coalesces
 				&& side == JoinSide::Right && matches!(diff, Diff::Remove { .. })
 				&& diffs.peek().is_some_and(|next| {
@@ -227,5 +229,58 @@ impl JoinOperator {
 		}
 
 		Ok(OperatorOutput::all(result, change.changed_at))
+	}
+
+	fn require_time(&self, side: JoinSide, origin: &ChangeOrigin, diff: &Diff) -> Result<(), ValueError> {
+		let ChangeOrigin::Flow(operator) = origin else {
+			return internal_err!("join {} received a diff that no flow operator emitted", self.operator.0);
+		};
+		let layout = match side {
+			JoinSide::Left => self.left_layout.as_ref(),
+			JoinSide::Right => self.right_layout.as_ref(),
+		};
+		let Some(layout) = layout else {
+			return internal_err!("join {} has no input layout for its {:?} side", self.operator.0, side);
+		};
+		let sides: [&[Row]; 2] = match diff {
+			Diff::Insert {
+				post,
+				..
+			} => [post, &[]],
+			Diff::Update {
+				pre,
+				post,
+				..
+			} => [pre, post],
+			Diff::Remove {
+				pre,
+				..
+			} => [pre, &[]],
+		};
+		for rows in sides.into_iter().filter(|rows| !rows.is_empty()) {
+			let read = rows_layout(layout, rows)?;
+			let time = system_slot(&read, SystemColumn::Time);
+			let number = system_slot(&read, SystemColumn::RowNumbers);
+			for row in rows {
+				if matches!(time.map(|slot| row.value(slot)), Some(Value::DateTime(_))) {
+					continue;
+				}
+				let row = match number.map(|slot| row.value(slot)) {
+					Some(Value::Uint64(number)) => RowNumber(number),
+					other => {
+						return internal_err!(
+							"a join input row carries no row number: {:?}",
+							other
+						);
+					}
+				};
+				return Err(FlowOperatorError::RowWithoutTime {
+					operator: *operator,
+					row,
+				}
+				.into());
+			}
+		}
+		Ok(())
 	}
 }

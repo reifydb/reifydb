@@ -6,7 +6,7 @@ mod sink;
 mod source;
 mod transform;
 
-use std::{collections::BTreeSet, mem, sync::Arc};
+use std::{mem, sync::Arc};
 
 use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
 use reifydb_core::{
@@ -16,7 +16,6 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
-		id::object::ViewId,
 		object::ObjectId,
 	},
 	internal_err,
@@ -25,7 +24,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::source::decoded_layout,
-	time_domain::{check_join_drop_requirements, check_window_time_requirements},
+	time_domain::{check_join_drop_requirements, check_window_time_requirements, view_time_domain},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions};
@@ -92,7 +91,7 @@ impl FlowEngineInner {
 			added.push(*operator_id);
 		}
 
-		self.mark_untimed_view_sources(txn, &flow)?;
+		self.record_source_domains(txn, &flow)?;
 
 		self.analyzer.add(flow.clone());
 		self.flows.insert(flow.id, flow.clone());
@@ -100,32 +99,56 @@ impl FlowEngineInner {
 		Ok(())
 	}
 
-	fn mark_untimed_view_sources(&mut self, txn: &mut Transaction<'_>, flow: &FlowDag) -> Result<(), ValueError> {
-		let mut reads: Vec<(OperatorId, ViewId)> = flow
-			.get_operator_ids()
-			.filter_map(|id| match flow.get_operator(&id).map(|node| &node.ty) {
-				Some(OperatorDef::SourceView {
+	pub(crate) fn record_source_domains(
+		&mut self,
+		txn: &mut Transaction<'_>,
+		flow: &FlowDag,
+	) -> Result<(), ValueError> {
+		for id in flow.get_operator_ids() {
+			let Some(node) = flow.get_operator(&id) else {
+				continue;
+			};
+			let domain = match &node.ty {
+				OperatorDef::SourceTable {
+					time_domain,
+					..
+				}
+				| OperatorDef::SourceRingBuffer {
+					time_domain,
+					..
+				}
+				| OperatorDef::SourceSeries {
+					time_domain,
+					..
+				} => *time_domain,
+				OperatorDef::SourceView {
 					view,
-				}) => Some((id, *view)),
-				_ => None,
-			})
-			.collect();
-		for (object, registrations) in &self.lookup_sources {
-			if let ObjectId::View(view) = object {
-				reads.extend(registrations
+				} => view_time_domain(&self.catalog, &mut txn.reborrow(), *view)?,
+				_ => continue,
+			};
+			self.source_domains.insert((flow.id, id), domain);
+		}
+		let lookups: Vec<(OperatorId, ObjectId)> = self
+			.lookup_sources
+			.iter()
+			.flat_map(|(object, registrations)| {
+				registrations
 					.iter()
 					.filter(|(registered, _)| *registered == flow.id)
-					.map(|(_, operator)| (*operator, *view)));
-			}
-		}
-		if reads.is_empty() {
-			return Ok(());
-		}
-		let dags = self.catalog.list_flow_dags_asc(&mut txn.reborrow())?;
-		for (operator, view) in reads {
-			if !view_is_timed(view, &dags, &mut BTreeSet::new()) {
-				self.untimed_sources.insert((flow.id, operator));
-			}
+					.map(|(_, operator)| (*operator, *object))
+			})
+			.collect();
+		for (operator, object) in lookups {
+			let ObjectId::View(view) = object else {
+				return internal_err!(
+					"lookup source {} of flow {} reads {:?}, not a view",
+					operator.0,
+					flow.id.0,
+					object
+				);
+			};
+			let domain = view_time_domain(&self.catalog, &mut txn.reborrow(), view)?;
+			self.source_domains.insert((flow.id, operator), domain);
 		}
 		Ok(())
 	}
@@ -378,34 +401,6 @@ impl FlowEngineInner {
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Some(RowLayout::new(columns)))
 	}
-}
-
-fn view_is_timed(view: ViewId, dags: &[FlowDag], visited: &mut BTreeSet<ViewId>) -> bool {
-	if !visited.insert(view) {
-		return false;
-	}
-	let producers: Vec<&FlowDag> = dags.iter().filter(|dag| produces(dag, view)).collect();
-	if producers.is_empty() {
-		return true;
-	}
-	producers.into_iter().any(|dag| {
-		dag.get_operator_ids().filter_map(|id| dag.get_operator(&id)).any(|node| match &node.ty {
-			OperatorDef::SourceView {
-				view: upstream,
-			} => view_is_timed(*upstream, dags, visited),
-			ty => ty.declares_time(),
-		})
-	})
-}
-
-fn produces(dag: &FlowDag, view: ViewId) -> bool {
-	dag.get_operator_ids().filter_map(|id| dag.get_operator(&id)).any(|node| {
-		matches!(
-			&node.ty,
-			OperatorDef::SinkTableView { view: sink } | OperatorDef::SinkRingBufferView { view: sink, .. } | OperatorDef::SinkSeriesView { view: sink, .. } | OperatorDef::SinkQueueView { view: sink }
-				if *sink == view
-		)
-	})
 }
 
 #[cfg(test)]

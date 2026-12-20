@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use reifydb_codec::row::{
 	layout::RowLayout,
@@ -23,7 +23,7 @@ use reifydb_core::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{Value, partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
@@ -36,7 +36,6 @@ use crate::{
 	writer::table::TableRowAddress,
 };
 
-mod created_at;
 mod delete;
 pub mod dictionary;
 mod insert;
@@ -53,7 +52,6 @@ pub struct TableSink {
 	verified_partitions: HashSet<Partition>,
 	known_ids: KnownIds,
 	plan: Option<SinkPlan>,
-	created_at: HashMap<RowNumber, DateTime>,
 	tracks_rows: bool,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -76,7 +74,6 @@ impl TableSink {
 			verified_partitions: HashSet::new(),
 			known_ids: KnownIds::default(),
 			plan: None,
-			created_at: HashMap::new(),
 			tracks_rows: false,
 			runtime_context,
 			input_layout: None,
@@ -111,12 +108,6 @@ impl TableSink {
 		partition: Partition,
 	) -> Result<(), ValueError> {
 		forget_partition(txn, ObjectId::from(self.storage), partition, &mut self.verified_partitions)
-	}
-
-	pub fn forget_rows(&mut self, rows: &[RowNumber]) {
-		for row in rows {
-			self.created_at.remove(row);
-		}
 	}
 
 	pub fn apply<T: FlowStorageTransaction + Emit + Intern>(

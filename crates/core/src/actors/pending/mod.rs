@@ -227,6 +227,14 @@ impl Pending {
 			.all(|layer| layer.state.is_empty() && layer.entries.is_empty() && layer.forgets.is_empty())
 	}
 
+	pub fn is_empty_except(&self, ignored: impl Fn(&EncodedKey) -> bool) -> bool {
+		self.layers().all(|layer| {
+			layer.forgets.is_empty()
+				&& layer.state.keys().all(&ignored)
+				&& layer.entries.iter().all(|(key, _)| ignored(key))
+		})
+	}
+
 	pub fn len(&self) -> usize {
 		self.layers().map(|layer| layer.state.len() + layer.entries.len()).sum()
 	}

@@ -30,7 +30,7 @@ fn queue() -> Queue {
 		deduplicate: None,
 		done: QueueDone::default(),
 		retry: QueueRetry::default(),
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	}
 }
 

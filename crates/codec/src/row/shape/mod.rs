@@ -21,8 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use super::bytes::{
 	CATALOG_HEADER_SIZE, QUEUE_ATTEMPT_HEADER_SIZE, QUEUE_DEDUPLICATION_HEADER_SIZE, QUEUE_HEADER_SIZE,
-	RINGBUFFER_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE, read_created_at, read_defined_at, read_sequence,
-	read_storage_time, read_updated_at,
+	RINGBUFFER_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE, read_defined_at, read_sequence, read_storage_time,
 };
 use crate::row::{
 	operator::{OPERATOR_HEADER_SIZE, read_time as read_operator_time},
@@ -61,17 +60,12 @@ impl RowFamily {
 
 	pub const fn system_columns(self) -> &'static [SystemColumn] {
 		match self {
-			RowFamily::RingBuffer => &[
-				SystemColumn::CreatedAt,
-				SystemColumn::UpdatedAt,
-				SystemColumn::Time,
-				SystemColumn::Sequence,
-			],
+			RowFamily::RingBuffer => &[SystemColumn::Time, SystemColumn::Sequence],
 			RowFamily::Table
 			| RowFamily::Series
 			| RowFamily::Queue
 			| RowFamily::QueueAttempt
-			| RowFamily::QueueDeduplication => &[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time],
+			| RowFamily::QueueDeduplication => &[SystemColumn::Time],
 			RowFamily::Operator => &[SystemColumn::Time],
 			RowFamily::Pod | RowFamily::Catalog => &[],
 		}
@@ -280,26 +274,10 @@ impl RowShape {
 	}
 
 	#[inline]
-	pub fn created_at(&self, row: &[u8]) -> DateTime {
-		match self.family.system_columns().contains(&SystemColumn::CreatedAt) {
-			true => read_created_at(row),
-			false => panic!("{} rows carry no created_at", format!("{:?}", self.family).to_lowercase()),
-		}
-	}
-
-	#[inline]
 	pub fn sequence(&self, row: &[u8]) -> u64 {
 		match self.family.system_columns().contains(&SystemColumn::Sequence) {
 			true => read_sequence(row),
 			false => panic!("{} rows carry no sequence", format!("{:?}", self.family).to_lowercase()),
-		}
-	}
-
-	#[inline]
-	pub fn updated_at(&self, row: &[u8]) -> DateTime {
-		match self.family.system_columns().contains(&SystemColumn::UpdatedAt) {
-			true => read_updated_at(row),
-			false => panic!("{} rows carry no updated_at", format!("{:?}", self.family).to_lowercase()),
 		}
 	}
 

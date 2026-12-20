@@ -65,7 +65,7 @@ pub(crate) fn create_deferred_view(
 					deduplicate: None,
 					done: done.clone(),
 					retry: retry.clone(),
-					time: TimeSource::None,
+					time: TimeSource::Processing,
 				},
 			)?;
 			ViewStorage::Queue {
@@ -111,7 +111,6 @@ pub(crate) fn create_deferred_view(
 		&result,
 		*plan.as_clause,
 		&services.ioc,
-		plan.ttl.is_some(),
 	)?;
 
 	result_rows(

@@ -14,9 +14,16 @@ pub(crate) mod shape;
 pub mod update;
 
 use reifydb_core::common::TimeSource;
+use reifydb_value::error::ValueError;
 
 use crate::store::{ringbuffer::shape::ringbuffer, time_source::read_time_source};
 
-pub(crate) fn decode_ringbuffer_time(bytes: &EncodedCatalogRow) -> TimeSource {
-	read_time_source(&ringbuffer::SHAPE, bytes.as_slice(), ringbuffer::TIME_DOMAIN, ringbuffer::TS)
+pub(crate) fn decode_ringbuffer_time(bytes: &EncodedCatalogRow) -> Result<TimeSource, ValueError> {
+	read_time_source(
+		&ringbuffer::SHAPE,
+		bytes.as_slice(),
+		ringbuffer::TIME_DOMAIN,
+		ringbuffer::TS,
+		format_args!("ringbuffer {}", ringbuffer::get_id(bytes)),
+	)
 }

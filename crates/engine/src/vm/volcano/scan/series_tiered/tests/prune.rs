@@ -122,8 +122,6 @@ fn chain_columns(keys: (u64, u64)) -> Vec<NativeColumn> {
 		column("block_time", ValueType::DateTime, newest().map(|key| Value::DateTime(at(key)))),
 		column("value", ValueType::Int64, newest().map(|key| Value::Int64(key as i64 * 10))),
 		column(SystemColumn::RowNumbers.name(), ValueType::Uint64, newest().map(Value::Uint64)),
-		column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamp()),
-		column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamp()),
 		column(SystemColumn::Time.name(), ValueType::DateTime, stamp()),
 		column(SystemColumn::CommitVersion.name(), ValueType::Uint64, newest().map(|_| Value::Uint64(1))),
 	]

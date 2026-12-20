@@ -17,7 +17,6 @@ pub(crate) struct RowTime<'a> {
 }
 
 enum Source<'a> {
-	None,
 	Processing,
 	Event {
 		ts: &'a str,
@@ -28,7 +27,6 @@ enum Source<'a> {
 impl<'a> RowTime<'a> {
 	pub(crate) fn new(object: &'a str, time: &'a TimeSource, shape: &'a RowShape) -> Self {
 		let source = match time {
-			TimeSource::None => Source::None,
 			TimeSource::Processing => Source::Processing,
 			TimeSource::Event {
 				ts,
@@ -44,22 +42,16 @@ impl<'a> RowTime<'a> {
 		}
 	}
 
-	pub(crate) fn inserted(&self, row: &[u8], arrival: DateTime) -> Result<Option<DateTime>, ValueError> {
-		let time = Some(arrival);
-		self.stamped(row, time)
+	pub(crate) fn inserted(&self, row: &[u8], arrival: DateTime) -> Result<DateTime, ValueError> {
+		self.stamped(row, arrival)
 	}
 
-	pub(crate) fn updated(
-		&self,
-		row: &[u8],
-		previous_time: Option<DateTime>,
-	) -> Result<Option<DateTime>, ValueError> {
-		self.stamped(row, previous_time)
+	pub(crate) fn updated(&self, row: &[u8], previous: DateTime) -> Result<DateTime, ValueError> {
+		self.stamped(row, previous)
 	}
 
-	fn stamped(&self, row: &[u8], processing_time: Option<DateTime>) -> Result<Option<DateTime>, ValueError> {
+	fn stamped(&self, row: &[u8], processing_time: DateTime) -> Result<DateTime, ValueError> {
 		match &self.source {
-			Source::None => Ok(None),
 			Source::Processing => Ok(processing_time),
 			Source::Event {
 				ts,
@@ -68,14 +60,14 @@ impl<'a> RowTime<'a> {
 		}
 	}
 
-	fn populated(&self, ts: &str, field: Option<usize>, row: &[u8]) -> Result<Option<DateTime>, ValueError> {
+	fn populated(&self, ts: &str, field: Option<usize>, row: &[u8]) -> Result<DateTime, ValueError> {
 		let field = field.ok_or_else(|| EngineError::TimePopulatorMissing {
 			object: self.object.to_string(),
 			column: ts.to_string(),
 		})?;
 		let shape = self.shape;
 		if shape.fields()[field].constraint.get_type() == ValueType::DateTime && shape.is_defined(row, field) {
-			return Ok(Some(shape.get::<DateTime>(row, field)));
+			return Ok(shape.get::<DateTime>(row, field));
 		}
 		Err(EngineError::TimePopulatorNotDateTime {
 			object: self.object.to_string(),

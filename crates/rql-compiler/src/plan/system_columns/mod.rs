@@ -67,6 +67,16 @@ impl Found {
 		}
 	}
 
+	fn without_named(mut self) -> Self {
+		self.named.clear();
+		self
+	}
+
+	fn without_consumed(mut self, consumed: &[SystemColumn]) -> Self {
+		self.named.retain(|column| !consumed.contains(column));
+		self
+	}
+
 	fn merge(mut self, other: Found) -> Self {
 		self.named.extend(other.named);
 		self.unmet.extend(other.unmet);
@@ -131,17 +141,37 @@ impl Scope {
 		self.references.iter().map(|reference| reference.column).collect()
 	}
 
-	fn forward(&self) -> Vec<SystemColumn> {
+	fn projection_forward(&self) -> Vec<SystemColumn> {
 		let columns = self.columns();
 		SystemColumn::ALL
 			.into_iter()
 			.filter(|column| {
 				*column == SystemColumn::RowNumbers
 					|| columns.contains(column) || self.kept.contains(column)
-					|| self.named.contains(column)
 			})
 			.collect()
 	}
+
+	fn forward_without(&self, consumed: &[SystemColumn]) -> Vec<SystemColumn> {
+		let columns = self.columns();
+		SystemColumn::ALL
+			.into_iter()
+			.filter(|column| {
+				*column == SystemColumn::RowNumbers
+					|| ((columns.contains(column)
+						|| self.kept.contains(column) || self.named.contains(column))
+						&& !consumed.contains(column))
+			})
+			.collect()
+	}
+}
+
+fn consumed(expressions: &[Expression]) -> Vec<SystemColumn> {
+	references(expressions)
+		.into_iter()
+		.map(|reference| reference.column)
+		.filter(|column| *column != SystemColumn::RowNumbers)
+		.collect()
 }
 
 fn system_column(name: &str) -> Option<SystemColumn> {
@@ -227,17 +257,21 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 		PhysicalPlan::Assert(node) => optional(&mut node.input, scope.with(references(&node.conditions))),
 		PhysicalPlan::Map(node) => {
 			let scope = scope.supplied_by(&node.map);
-			node.forward = scope.forward();
-			optional(&mut node.input, scope.with(references(&node.map)))
+			node.forward = scope.projection_forward();
+			Ok(optional(&mut node.input, scope.with(references(&node.map)))?.without_named())
 		}
 		PhysicalPlan::Scalar(ScalarNode::Expression(_)) => Ok(Found::default()),
 		PhysicalPlan::Extend(node) => {
-			optional(&mut node.input, scope.supplied_by(&node.extend).with(references(&node.extend)))
+			let consumed = consumed(&node.extend);
+			let scope = scope.supplied_by(&node.extend).with(references(&node.extend));
+			Ok(optional(&mut node.input, scope)?.without_consumed(&consumed))
 		}
 		PhysicalPlan::Patch(node) => {
+			let consumed = consumed(&node.assignments);
 			let scope = scope.supplied_by(&node.assignments);
-			node.forward = scope.forward();
-			optional(&mut node.input, scope.with(references(&node.assignments)))
+			node.forward = scope.forward_without(&consumed);
+			Ok(optional(&mut node.input, scope.with(references(&node.assignments)))?
+				.without_consumed(&consumed))
 		}
 		PhysicalPlan::Apply(node) => optional(&mut node.input, scope.with(references(&node.params))),
 		PhysicalPlan::Aggregate(node) => {

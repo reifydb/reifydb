@@ -85,7 +85,6 @@ impl Compiler {
 		let time = resolve_declared_source_time(
 			&TimeDeclaration::from(&ast.time_declaration),
 			columns.iter().map(|c| (c.name.text(), c.constraint.get_type(), c.dictionary_id.is_some())),
-			None,
 		)?;
 
 		Ok(LogicalPlan::CreateQueue(CreateQueueNode {

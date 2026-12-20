@@ -59,17 +59,15 @@ pub(crate) fn build_shape(host: &mut dyn HostContext, rows: &SideRows) -> Result
 pub(crate) struct JoinRows {
 	rows: SideRows,
 	side: JoinSide,
-	batch_time: DateTime,
 	encoded: Option<EncodedRows>,
 	held: HashMap<RowNumber, bool>,
 }
 
 impl JoinRows {
-	pub(crate) fn new(rows: &SideRows, side: JoinSide, batch_time: DateTime) -> Self {
+	pub(crate) fn new(rows: &SideRows, side: JoinSide) -> Self {
 		Self {
 			rows: rows.clone(),
 			side,
-			batch_time,
 			encoded: None,
 			held: HashMap::new(),
 		}
@@ -90,7 +88,7 @@ impl JoinRows {
 				let shape = build_shape(host, &self.rows)?;
 				store.set_row_shape(host, &shape)?;
 				let numbers = self.rows.row_numbers()?.to_vec();
-				let rows = encode_rows(&shape, &self.rows, self.side, self.batch_time)?;
+				let rows = encode_rows(&shape, &self.rows, self.side)?;
 				EncodedRows {
 					numbers,
 					rows,
@@ -105,15 +103,13 @@ impl JoinRows {
 		let times = taken.times();
 		let numbers = taken.row_numbers()?;
 		let user: Vec<_> = taken.layout().user_columns().cloned().collect();
-		let instant = FieldType::from(SystemColumn::CreatedAt.ty());
 		let layout = RowLayout::overlay(
 			user.iter().map(|column| (column.name.clone(), column.field_type.clone())).chain([
 				(
 					SystemColumn::RowNumbers.name().to_string(),
 					FieldType::from(SystemColumn::RowNumbers.ty()),
 				),
-				(SystemColumn::CreatedAt.name().to_string(), instant.clone()),
-				(SystemColumn::UpdatedAt.name().to_string(), instant),
+				(SystemColumn::Time.name().to_string(), FieldType::from(SystemColumn::Time.ty())),
 			]),
 		)?;
 		let rows: Arc<[Row]> = taken
@@ -121,16 +117,17 @@ impl JoinRows {
 			.iter()
 			.enumerate()
 			.map(|(at, row)| {
-				let at_time =
-					Value::DateTime(times.get(at).copied().flatten().unwrap_or(self.batch_time));
+				let Some(time) = times.get(at).copied().flatten() else {
+					return internal_err!("a join row reached the store without #time");
+				};
 				let values: SmallVec<_> = user
 					.iter()
 					.map(|column| row.value(column.slot))
-					.chain([Value::Uint64(numbers[at].value()), at_time.clone(), at_time])
+					.chain([Value::Uint64(numbers[at].value()), Value::DateTime(time)])
 					.collect();
-				Row::new(SmallVec::new(), values)
+				Ok(Row::new(SmallVec::new(), values))
 			})
-			.collect();
+			.collect::<Result<_, ValueError>>()?;
 		SideRows::new(&layout, rows)
 	}
 }
@@ -150,12 +147,7 @@ impl EncodedRows {
 	}
 }
 
-fn encode_rows(
-	shape: &RowShape,
-	rows: &SideRows,
-	side: JoinSide,
-	batch_time: DateTime,
-) -> Result<Vec<EncodedPodRow>, ValueError> {
+fn encode_rows(shape: &RowShape, rows: &SideRows, side: JoinSide) -> Result<Vec<EncodedPodRow>, ValueError> {
 	let slots: Vec<_> = rows.layout().user_columns().map(|column| column.slot).collect();
 	let stamps = Stamps::of(rows, side)?;
 	let base = EnvelopeBuilder::new().fingerprint(shape.fingerprint());
@@ -165,15 +157,13 @@ fn encode_rows(
 			let values: Vec<Value> = slots.iter().map(|slot| stored_value(row.value(*slot))).collect();
 			let mut body = shape.allocate_pod();
 			shape.set_values(&mut body, &values)?;
-			Ok(stamps.stamp(base.clone(), row, batch_time)?.build(body.freeze().as_slice()))
+			Ok(stamps.stamp(base.clone(), row)?.build(body.freeze().as_slice()))
 		})
 		.collect()
 }
 
 enum Stamps {
 	Left {
-		created_at: Option<RowSlot>,
-		updated_at: Option<RowSlot>,
 		time: Option<RowSlot>,
 		commit_version: Option<RowSlot>,
 		partition: Option<RowSlot>,
@@ -188,18 +178,12 @@ impl Stamps {
 		let layout = rows.layout();
 		Ok(match side {
 			JoinSide::Left => {
-				for column in [
-					SystemColumn::CreatedAt,
-					SystemColumn::UpdatedAt,
-					SystemColumn::Time,
-					SystemColumn::CommitVersion,
-					SystemColumn::Partitions,
-				] {
+				for column in
+					[SystemColumn::Time, SystemColumn::CommitVersion, SystemColumn::Partitions]
+				{
 					refuse_partial_stamps(rows, column)?;
 				}
 				Stamps::Left {
-					created_at: system_slot(layout, SystemColumn::CreatedAt),
-					updated_at: system_slot(layout, SystemColumn::UpdatedAt),
 					time: system_slot(layout, SystemColumn::Time),
 					commit_version: system_slot(layout, SystemColumn::CommitVersion),
 					partition: system_slot(layout, SystemColumn::Partitions),
@@ -211,26 +195,13 @@ impl Stamps {
 		})
 	}
 
-	fn stamp(
-		&self,
-		mut envelope: EnvelopeBuilder,
-		row: &Row,
-		batch_time: DateTime,
-	) -> Result<EnvelopeBuilder, ValueError> {
+	fn stamp(&self, mut envelope: EnvelopeBuilder, row: &Row) -> Result<EnvelopeBuilder, ValueError> {
 		match self {
 			Stamps::Left {
-				created_at,
-				updated_at,
 				time,
 				commit_version,
 				partition,
 			} => {
-				if let Some(created_at) = datetime_at(row, *created_at)? {
-					envelope = envelope.created_at(created_at);
-				}
-				if let Some(updated_at) = datetime_at(row, *updated_at)? {
-					envelope = envelope.updated_at(updated_at);
-				}
 				if let Some(time) = datetime_at(row, *time)? {
 					envelope = envelope.time(time);
 				}
@@ -274,7 +245,7 @@ impl Stamps {
 				time,
 			} => Ok(match datetime_at(row, *time)? {
 				Some(time) => envelope.time(time),
-				None => envelope.created_at(batch_time),
+				None => return internal_err!("a join row reached the store without #time"),
 			}),
 		}
 	}

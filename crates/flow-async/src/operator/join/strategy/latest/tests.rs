@@ -15,8 +15,6 @@ fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> SideRows {
 	let mut columns = vec![
 		("v", TypeSpec::bare(ValueType::Int64)),
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	];
 	if sequences.is_some() {
@@ -30,8 +28,6 @@ fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> SideRows {
 			let mut row = vec![
 				("v", Value::Int64(v)),
 				(SystemColumn::RowNumbers.name(), Value::Uint64(row_numbers[index])),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(changed_at)),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
 				(SystemColumn::Time.name(), Value::DateTime(changed_at)),
 			];
 			if let Some(sequences) = sequences {

@@ -57,16 +57,6 @@ fn assert_frame_eq(a: &Frame, b: &Frame) {
 	for (i, (ra, rb)) in rows_a.iter().zip(rows_b).enumerate() {
 		assert_eq!(*ra, rb, "row_number mismatch at {}", i);
 	}
-	let (created_a, created_b) = (timestamps(a, SystemColumn::CreatedAt), timestamps(b, SystemColumn::CreatedAt));
-	assert_eq!(created_a.len(), created_b.len(), "created_at length mismatch");
-	for (i, (ca, cb)) in created_a.iter().zip(created_b).enumerate() {
-		assert_eq!(ca.to_nanos(), cb.to_nanos(), "created_at mismatch at {}", i);
-	}
-	let (updated_a, updated_b) = (timestamps(a, SystemColumn::UpdatedAt), timestamps(b, SystemColumn::UpdatedAt));
-	assert_eq!(updated_a.len(), updated_b.len(), "updated_at length mismatch");
-	for (i, (ua, ub)) in updated_a.iter().zip(updated_b).enumerate() {
-		assert_eq!(ua.to_nanos(), ub.to_nanos(), "updated_at mismatch at {}", i);
-	}
 	let (time_a, time_b) = (timestamps(a, SystemColumn::Time), timestamps(b, SystemColumn::Time));
 	assert_eq!(time_a.len(), time_b.len(), "time length mismatch");
 	for (i, (ta, tb)) in time_a.iter().zip(time_b).enumerate() {
@@ -125,8 +115,6 @@ fn frame_with_metadata(name: &str, values: Vec<i32>) -> Frame {
 		SystemColumn::RowNumbers,
 		row_number_array((0..n).map(|i| (i as u64) + 1).collect()),
 	);
-	let frame = with_system(frame, SystemColumn::CreatedAt, datetimes((0..n).map(|i| (i as i64) * 1_000_000)));
-	let frame = with_system(frame, SystemColumn::UpdatedAt, datetimes((0..n).map(|i| (i as i64) * 2_000_000)));
 	with_system(frame, SystemColumn::Time, datetimes((0..n).map(|i| (i as i64) * 3_000_000)))
 }
 
@@ -168,9 +156,9 @@ fn two_frames_only_row_numbers() {
 }
 
 #[test]
-fn two_frames_only_created_at() {
-	let frame1 = with_system(frame_int32("v", vec![1, 2]), SystemColumn::CreatedAt, datetimes([100, 200]));
-	let frame2 = with_system(frame_int32("w", vec![3]), SystemColumn::CreatedAt, datetimes([300]));
+fn two_frames_only_time() {
+	let frame1 = with_system(frame_int32("v", vec![1, 2]), SystemColumn::Time, datetimes([100, 200]));
+	let frame2 = with_system(frame_int32("w", vec![3]), SystemColumn::Time, datetimes([300]));
 	round_trip_multi(vec![frame1, frame2]);
 }
 
@@ -183,10 +171,6 @@ fn frame_with_only_metadata_take_one_then_aggregate() {
 		("close_usd", int32(vec![86])),
 	]);
 	let sort_take_frame = with_system(sort_take_frame, SystemColumn::RowNumbers, row_number_array(vec![42]));
-	let sort_take_frame =
-		with_system(sort_take_frame, SystemColumn::CreatedAt, datetimes([1_777_056_096_000_000_000i64]));
-	let sort_take_frame =
-		with_system(sort_take_frame, SystemColumn::UpdatedAt, datetimes([1_777_056_096_000_000_000i64]));
 	let sort_take_frame =
 		with_system(sort_take_frame, SystemColumn::Time, datetimes([1_777_056_096_000_000_000i64]));
 	let aggregate_frame = frame_of(vec![

@@ -193,16 +193,6 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
-	#[error("an object without a time domain must not declare a row ttl")]
-	RowTtlWithoutTimeDomain {
-		fragment: Fragment,
-	},
-
-	#[error("a series must carry time")]
-	SeriesWithoutTime {
-		fragment: Fragment,
-	},
-
 	#[error("event-time column `{column}` cannot use a dictionary")]
 	TimePopulatorDictionary {
 		column: String,

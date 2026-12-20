@@ -82,7 +82,7 @@ fn convert_series<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>)
 		key,
 		primary_key,
 		partition_by,
-		time: decode_series_time(&bytes),
+		time: decode_series_time(&bytes)?,
 		encoding: decode_series_encoding(&bytes)?,
 	})
 }

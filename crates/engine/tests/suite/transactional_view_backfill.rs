@@ -145,7 +145,7 @@ fn rows(frames: &[Frame]) -> Vec<String> {
 }
 
 fn stamps(frames: &[Frame]) -> Vec<String> {
-	cells(frames, |name| matches!(name, "#rownum" | "#created_at" | "#updated_at" | "#time"))
+	cells(frames, |name| matches!(name, "#rownum" | "#time"))
 }
 
 fn ids(frames: &[Frame]) -> Vec<i32> {
@@ -416,12 +416,6 @@ fn keeps_the_row_stamps(table: &str) {
 	let copy = t.query("FROM bf::copy");
 	assert_eq!(rows(&copy), rows(&source), "a late view must hold the source rows at the create");
 	assert_eq!(stamps(&copy), stamps(&source), "a late view must keep each row's stored stamps");
-}
-
-#[test]
-fn a_late_view_over_a_table_without_time_keeps_the_row_stamps() {
-	// Stamping backfilled rows with the create time instead of the stored created_at and updated_at must fail here.
-	keeps_the_row_stamps("bf::src");
 }
 
 #[test]

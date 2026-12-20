@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::row::view::{RowBase, RowSlot};
 use reifydb_core::{
-	common::{ChangeVersion, CommitVersion, SourceVersion},
+	common::{ChangeVersion, CommitVersion, SourceVersion, TimeDomain},
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
@@ -281,7 +281,7 @@ fn published_arrivals(
 	output_watermarks: &OutputWatermarks,
 	flow_id: FlowId,
 	version: CommitVersion,
-	counted: &[OperatorId],
+	counted: &[(OperatorId, TimeDomain)],
 ) -> (SourceArrivals, Vec<ObjectId>) {
 	let mut out = Vec::new();
 	let mut silent = Vec::new();
@@ -303,7 +303,9 @@ fn published_arrivals(
 			}
 			PublishedWatermark::Unpublished
 				if matches!(object, ObjectId::View(_))
-					&& readers.iter().any(|reader| counted.contains(reader)) =>
+					&& readers
+						.iter()
+						.any(|reader| counted.iter().any(|(source, _)| source == reader)) =>
 			{
 				silent.push(*object)
 			}
@@ -384,7 +386,7 @@ fn advance_source_watermarks<T: FlowTransaction>(txn: &mut T, arrivals: &[Source
 
 fn capture_flow_watermark<T: FlowTransaction>(
 	txn: &mut T,
-	sources: &[OperatorId],
+	sources: &[(OperatorId, TimeDomain)],
 	arrivals: &[SourceArrival],
 ) -> Result<(), ValueError> {
 	if !sources.is_empty() {

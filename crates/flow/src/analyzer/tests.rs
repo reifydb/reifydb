@@ -42,7 +42,7 @@ fn test_analyze_single_flow_with_table_source() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -96,7 +96,7 @@ fn test_analyze_flow_with_multiple_sources_and_sinks() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(500),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SourceView {
 				view: ViewId(600),
@@ -136,7 +136,7 @@ fn test_get_sources() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SourceView {
 				view: ViewId(200),
@@ -162,7 +162,7 @@ fn test_get_sinks() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -189,7 +189,7 @@ fn test_calculate_dependency_graph_simple() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -236,7 +236,7 @@ fn test_calculate_dependency_graph_complex() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -249,7 +249,7 @@ fn test_calculate_dependency_graph_complex() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(101),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(201),
@@ -323,7 +323,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -336,7 +336,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(201),
@@ -349,7 +349,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(101),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(202),
@@ -382,7 +382,7 @@ fn test_upstream_closure_chain() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -419,7 +419,7 @@ fn test_upstream_closure_diamond() {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(200),
@@ -551,7 +551,7 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(100),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
 				view: ViewId(500),
@@ -563,7 +563,7 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 		vec![
 			OperatorDef::SourceTable {
 				table: TableId(200),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 			lookup(LookupObject::Table(TableId(300))),
 			lookup(LookupObject::View(ViewId(500))),
@@ -671,7 +671,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 			"source table",
 			OperatorDef::SourceTable {
 				table: TableId(1),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 		),
 		(
@@ -684,7 +684,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 			"source ring buffer",
 			OperatorDef::SourceRingBuffer {
 				ringbuffer: RingBufferId(3),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 		),
 		(
@@ -991,7 +991,7 @@ fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 		OperatorId(1),
 		OperatorDef::SourceTable {
 			table: TableId(1),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
 	builder.add_node(FlowNode::new(

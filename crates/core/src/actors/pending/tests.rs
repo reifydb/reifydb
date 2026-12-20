@@ -558,3 +558,25 @@ fn a_pending_holding_only_forgets_is_not_empty() {
 
 	assert!(!pending.is_empty());
 }
+
+#[test]
+fn is_empty_except_ignores_only_the_ignored_keys() {
+	// A watermark-only pending must count as empty for the skip, while any other write or forget must not.
+	let watermark = make_key("wm");
+	let ignored = |key: &EncodedKey| *key == watermark;
+	let mut pending = Pending::new();
+	assert!(pending.is_empty_except(ignored), "an empty pending is empty under any filter");
+
+	pending.insert(vec![make_key("wm")], vec![make_value("1")]);
+	assert!(pending.is_empty_except(ignored), "a pending holding only ignored keys must count as empty");
+	assert!(!pending.is_empty(), "the ignored write is still there for the commit that carries it");
+
+	pending.push_layer();
+	pending.insert(vec![make_key("row")], vec![make_value("2")]);
+	assert!(!pending.is_empty_except(ignored), "a real write in an upper layer must force a commit");
+
+	let mut forgetting = Pending::new();
+	forgetting.insert(vec![make_key("wm")], vec![make_value("1")]);
+	forgetting.forget_at_flush(OperatorId(3), &[forgotten(1)]);
+	assert!(!forgetting.is_empty_except(ignored), "a forget must force a commit even beside ignored keys");
+}

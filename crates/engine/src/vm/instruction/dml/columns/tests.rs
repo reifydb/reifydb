@@ -415,7 +415,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 				columns,
 				primary_key_columns: None,
 				partition_by: vec![],
-				time: TimeSource::None,
+				time: TimeSource::Processing,
 			},
 		)
 		.unwrap();

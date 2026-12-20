@@ -303,10 +303,7 @@ impl QueueInput<'_> {
 			if let Some(instant) = earliest {
 				row.set_not_before(*instant);
 			}
-			row.set_timestamps(now, now);
-			if let Some(time) = times.inserted(&row, now)? {
-				row.set_time(time);
-			}
+			row.set_time(times.inserted(&row, now)?);
 			encoded.push(row.freeze_bytes());
 		}
 		Ok(encoded)

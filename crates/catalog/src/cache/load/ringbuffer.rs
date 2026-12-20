@@ -70,7 +70,7 @@ fn convert_ringbuffer<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryK
 		capacity,
 		primary_key,
 		partition_by,
-		time: decode_ringbuffer_time(&bytes),
+		time: decode_ringbuffer_time(&bytes)?,
 	})
 }
 

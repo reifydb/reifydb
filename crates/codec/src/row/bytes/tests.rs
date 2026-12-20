@@ -8,10 +8,7 @@ use reifydb_value::{
 };
 
 use crate::row::{
-	bytes::{
-		CREATED_AT_OFFSET, FINGERPRINT_SIZE, FLAGS_OFFSET, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE,
-		TIME_OFFSET, UPDATED_AT_OFFSET,
-	},
+	bytes::{FINGERPRINT_SIZE, FLAGS_OFFSET, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE, TIME_OFFSET},
 	shape::{RowFamily, RowShape, RowShapeField},
 };
 
@@ -23,45 +20,21 @@ fn shape(field_count: usize) -> RowShape {
 }
 
 #[test]
-fn time_round_trips_independently_of_created_at_and_updated_at() {
+fn time_survives_a_verbatim_rewrite_that_refreshes_updated_at() {
 	let shape = shape(1);
 	let mut row = shape.allocate_table();
-
-	row.set_timestamps(at_nanos(11), at_nanos(22));
-	row.set_time(at_nanos(33));
-
-	assert_eq!(shape.created_at(&row), at_nanos(11));
-	assert_eq!(shape.updated_at(&row), at_nanos(22));
-	assert_eq!(shape.time(&row), Some(at_nanos(33)));
-
-	row.set_time(at_nanos(44));
-	assert_eq!(shape.created_at(&row), at_nanos(11), "writing #time must not disturb created_at");
-	assert_eq!(shape.updated_at(&row), at_nanos(22), "writing #time must not disturb updated_at");
-	assert_eq!(shape.time(&row), Some(at_nanos(44)));
-
-	row.set_timestamps(at_nanos(55), at_nanos(66));
-	assert_eq!(shape.time(&row), Some(at_nanos(44)), "writing the wall stamps must not disturb #time");
-}
-
-#[test]
-fn time_survives_a_verbatim_rewrite_that_refreshes_updated_at() {
-	let mut row = shape(1).allocate_table();
-	row.set_timestamps(at_nanos(7), at_nanos(7));
+	shape.set::<u64>(&mut row, 0, 7u64);
 	row.set_time(at_nanos(1_000));
 
-	let created_at = row.created_at();
-	row.set_timestamps(created_at, at_nanos(99));
+	shape.set::<u64>(&mut row, 0, 99u64);
 
-	assert_eq!(row.created_at(), at_nanos(7));
-	assert_eq!(row.updated_at(), at_nanos(99), "the rewrite refreshes updated_at");
+	assert_eq!(shape.get::<u64>(&row, 0), 99, "the rewrite replaces the field");
 	assert_eq!(row.time(), Some(at_nanos(1_000)), "#time is propagated, never re-stamped locally");
 }
 
 #[test]
 fn the_header_slots_end_before_the_bitvec_begins() {
-	assert_eq!(CREATED_AT_OFFSET, FINGERPRINT_SIZE, "the first stamp starts where the fingerprint ends");
-	assert_eq!(UPDATED_AT_OFFSET, CREATED_AT_OFFSET + DateTime::ENCODED_SIZE);
-	assert_eq!(TIME_OFFSET, UPDATED_AT_OFFSET + DateTime::ENCODED_SIZE);
+	assert_eq!(TIME_OFFSET, FINGERPRINT_SIZE, "the time slot starts where the fingerprint ends");
 	assert_eq!(
 		FLAGS_OFFSET,
 		TIME_OFFSET + DateTime::ENCODED_SIZE,
@@ -75,15 +48,12 @@ fn the_header_slots_end_before_the_bitvec_begins() {
 	for i in 0..9 {
 		shape.set::<u64>(&mut row, i, (i as u64 + 1) * 1_000);
 	}
-	row.set_timestamps(at_nanos(1), at_nanos(2));
 	row.set_time(DateTime::MAX);
 
 	for i in 0..9 {
 		assert_eq!(shape.get::<u64>(&row, i), (i as u64 + 1) * 1_000, "field {i} misread");
 		assert!(row.is_defined(i), "field {i} lost its definedness bit to a header write");
 	}
-	assert_eq!(row.created_at(), at_nanos(1));
-	assert_eq!(row.updated_at(), at_nanos(2));
 	assert_eq!(row.time(), Some(DateTime::MAX));
 }
 
@@ -95,9 +65,8 @@ fn a_row_that_was_never_stamped_carries_no_time() {
 	assert_eq!(shape.time(&row), None, "a freshly allocated row carries no #time");
 
 	shape.set::<u64>(&mut row, 0, 7u64);
-	row.set_timestamps(at_nanos(1), at_nanos(2));
 
-	assert_eq!(shape.time(&row), None, "writing fields and wall stamps must not conjure a #time");
+	assert_eq!(shape.time(&row), None, "writing fields must not conjure a #time");
 	assert_eq!(shape.time(row.clone().freeze().as_slice()), None, "absence must survive the freeze");
 }
 
@@ -120,7 +89,6 @@ fn stamping_time_leaves_every_other_flag_bit_clear() {
 	row.set_time(at_nanos(5));
 	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "set_time must touch only its own bit");
 
-	row.set_timestamps(at_nanos(1), at_nanos(2));
 	row.set_fingerprint(shape.fingerprint());
 	shape.set::<u64>(&mut row, 3, 42u64);
 	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "no other header or field write may reach the flags byte");

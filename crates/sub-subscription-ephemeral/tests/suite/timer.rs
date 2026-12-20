@@ -10,7 +10,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	commit::tracker::WriteTracker,
-	common::CommitVersion,
+	common::{CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
@@ -18,7 +18,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::object::ViewId,
+			id::object::TableId,
 		},
 		change::Change,
 		flow::OperatorCapability,
@@ -37,7 +37,12 @@ use reifydb_flow_async::{
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{error::ValueError, factory::time::at_millis, value::datetime::DateTime};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{
+	error::ValueError,
+	factory::time::at_millis,
+	value::{datetime::DateTime, identity::IdentityId},
+};
 
 const FLOW: FlowId = FlowId(1);
 const OPERATOR: OperatorId = OperatorId(1);
@@ -103,11 +108,13 @@ fn engine_inner(engine: &TestEngine, fired: Fired) -> FlowEngineInner {
 	let mut builder = FlowDag::builder(FLOW);
 	builder.add_node(FlowNode::new(
 		OPERATOR,
-		OperatorDef::SourceView {
-			view: ViewId(1),
+		OperatorDef::SourceTable {
+			table: TableId(1),
+			time_domain: TimeDomain::Event,
 		},
 	));
-	inner.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	inner.insert_operator(
 		FLOW,
 		OPERATOR,

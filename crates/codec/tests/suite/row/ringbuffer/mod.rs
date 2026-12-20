@@ -20,7 +20,7 @@ fn the_ringbuffer_header_is_the_source_header_plus_the_sequence() {
 	// Borrowing the plain source width would read the #sequence bytes as the bitvec and shift every field.
 	assert_eq!(shape().header_size(), RINGBUFFER_HEADER_SIZE);
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE + 8);
-	assert_eq!(shape().header_size(), 41);
+	assert_eq!(shape().header_size(), 25);
 }
 
 #[test]
@@ -28,7 +28,6 @@ fn the_sequence_round_trips_and_leaves_the_stamps_and_fields_alone() {
 	// The sequence slot sits between the flags byte and the bitvec, so a wrong offset clobbers a stamp or a field.
 	let shape = shape();
 	let mut row = shape.allocate_ringbuffer();
-	row.set_timestamps(DateTime::from_millis(111), DateTime::from_millis(222));
 	row.set_time(DateTime::from_millis(333));
 	shape.set::<i32>(&mut row, 0, 7);
 	shape.set::<i32>(&mut row, 1, -7);
@@ -39,8 +38,6 @@ fn the_sequence_round_trips_and_leaves_the_stamps_and_fields_alone() {
 
 	assert_eq!(typed.sequence(), u64::MAX - 1);
 	assert_eq!(shape.sequence(&frozen), u64::MAX - 1);
-	assert_eq!(typed.created_at(), DateTime::from_millis(111));
-	assert_eq!(typed.updated_at(), DateTime::from_millis(222));
 	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
 	assert_eq!(shape.get::<i32>(&frozen, 0), 7);
 	assert_eq!(shape.get::<i32>(&frozen, 1), -7);
@@ -48,36 +45,15 @@ fn the_sequence_round_trips_and_leaves_the_stamps_and_fields_alone() {
 
 #[test]
 fn the_typed_view_reads_the_stamps_the_builder_wrote() {
-	// The stamps are adjacent 8-byte slots, so swapped offsets round trip undetected unless the values differ.
 	let shape = shape();
 	let mut row = shape.allocate_ringbuffer();
-	row.set_timestamps(DateTime::from_millis(111), DateTime::from_millis(222));
 	row.set_time(DateTime::from_millis(333));
 
 	let frozen = row.freeze_bytes();
 	let typed = EncodedRingBufferRow::view(&frozen);
 
-	assert_eq!(typed.created_at(), DateTime::from_millis(111));
-	assert_eq!(typed.updated_at(), DateTime::from_millis(222));
 	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
 	assert_eq!(typed.fingerprint(), shape.fingerprint());
-}
-
-#[test]
-fn a_row_rewrite_moves_updated_at_and_never_created_at() {
-	// An update rewrites a row in place, so one shared stamp would make an updated row look new.
-	let shape = shape();
-	let mut row = shape.allocate_ringbuffer();
-	row.set_timestamps(DateTime::from_millis(10), DateTime::from_millis(10));
-
-	let created_at = row.created_at();
-	row.set_timestamps(created_at, DateTime::from_millis(99));
-
-	let frozen = row.freeze_bytes();
-	let typed = EncodedRingBufferRow::view(&frozen);
-
-	assert_eq!(typed.created_at(), DateTime::from_millis(10));
-	assert_eq!(typed.updated_at(), DateTime::from_millis(99));
 }
 
 #[test]
@@ -113,22 +89,19 @@ fn the_body_begins_where_the_bitvec_begins() {
 
 #[test]
 fn thawing_a_stored_row_moves_updated_at_and_leaves_created_at_alone() {
-	// An update rewrites a row in place, so one shared stamp would make an updated row look new.
+	// An update rewrites a row in place, so a re-stamped #time would make an updated row look new.
 	let shape = shape();
 	let mut row = shape.allocate_ringbuffer();
-	row.set_timestamps(DateTime::from_millis(10), DateTime::from_millis(10));
+	row.set_time(DateTime::from_millis(10));
 	shape.set::<i32>(&mut row, 0, 1);
 	shape.set::<i32>(&mut row, 1, 2);
 	let frozen = row.freeze();
 
 	let mut thawed = frozen.thaw();
-	let created_at = thawed.created_at();
-	thawed.set_timestamps(created_at, DateTime::from_millis(99));
 	shape.set::<i32>(&mut thawed, 1, 3);
 	let refrozen = thawed.freeze();
 
-	assert_eq!(refrozen.created_at(), DateTime::from_millis(10));
-	assert_eq!(refrozen.updated_at(), DateTime::from_millis(99));
+	assert_eq!(refrozen.time(), Some(DateTime::from_millis(10)));
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 0), 1, "an untouched column must survive the rewrite");
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 3);
 	assert_eq!(refrozen.fingerprint(), shape.fingerprint());

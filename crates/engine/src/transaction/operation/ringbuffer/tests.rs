@@ -32,7 +32,7 @@ fn ringbuffer() -> RingBuffer {
 		capacity: 2,
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	}
 }
 
@@ -203,7 +203,7 @@ fn released_row_numbers_are_never_handed_out_again_across_sessions() {
 		capacity,
 		primary_key: None,
 		partition_by: vec![],
-		time: TimeSource::None,
+		time: TimeSource::Processing,
 	};
 	let executor = Executor::testing();
 	let catalog = &executor.catalog;

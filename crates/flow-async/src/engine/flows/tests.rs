@@ -26,9 +26,10 @@ use reifydb_flow::operator::source::SourceOperator;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_store_operator::{api::StateRead, store::OperatorStore, types::OperatorWrite};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	util::hash::Hash128,
-	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
+	value::{datetime::DateTime, duration::Duration, identity::IdentityId, row_number::RowNumber},
 };
 
 use super::*;
@@ -102,10 +103,11 @@ fn removing_a_flow_drops_its_operators_state() {
 		operator,
 		OperatorDef::SourceSeries {
 			series: SeriesId(1),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
-	inner.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	inner.insert_operator(
 		FlowId(1),
 		operator,
@@ -158,10 +160,11 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 		operator,
 		OperatorDef::SourceSeries {
 			series: SeriesId(1),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
-	inner.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	inner.insert_operator(
 		FlowId(1),
 		operator,
@@ -251,10 +254,11 @@ fn removing_one_flow_spares_another_flows_operator_of_the_same_id() {
 			operator,
 			OperatorDef::SourceSeries {
 				series: SeriesId(1),
-				time_domain: TimeDomain::None,
+				time_domain: TimeDomain::Processing,
 			},
 		));
-		inner.register_flow_dag(builder.build());
+		let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+		inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 		inner.insert_operator(
 			flow_id,
 			operator,
@@ -307,10 +311,11 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 		operator,
 		OperatorDef::SourceSeries {
 			series: SeriesId(1),
-			time_domain: TimeDomain::None,
+			time_domain: TimeDomain::Processing,
 		},
 	));
-	inner.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 	inner.insert_operator(
 		FlowId(1),
 		operator,
@@ -369,7 +374,8 @@ fn removing_a_flow_drops_the_state_under_every_member_state_id() {
 			},
 		},
 	));
-	inner.register_flow_dag(builder.build());
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 
 	let store = inner.substrate.operators.clone().expect("the test substrate carries an operator store");
 	let key = GroupStateKey::from(unmanaged_key(b"k").expect("a fixture name must fit the keyspace's id width"));

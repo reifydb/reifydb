@@ -79,12 +79,14 @@ fn a_decode_error_names_the_column_row_type_and_a_truncated_cell() {
 }
 
 #[test]
-fn a_system_timestamp_key_is_rejected_by_name() {
-	// A user column may be called created_at, so the error must name the system column unambiguously.
-	let mut json = one_column(json!({"id": "Int32"}), vec!["7".to_string()]);
-	json[0]["updated_at"] = json!(["not a datetime"]);
+fn an_unknown_frame_key_is_rejected_by_name() {
+	// A frame key the decoder does not know must fail loud, never be dropped as if it carried nothing.
+	for key in ["created_at", "updated_at", "row_numbers", "time"] {
+		let mut json = one_column(json!({"id": "Int32"}), vec!["7".to_string()]);
+		json[0][key] = json!([]);
 
-	let error = decode(json).unwrap_err();
+		let error = decode(json).unwrap_err();
 
-	assert!(error.contains("frame key updated_at is not supported, system columns travel as # columns"), "{error}");
+		assert!(error.contains(&format!("unknown field `{key}`")), "{error}");
+	}
 }

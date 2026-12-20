@@ -96,7 +96,6 @@ fn header_row(time: bool) -> Row {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
 	let mut builder = shape.allocate_ringbuffer();
 	shape.set_values(&mut builder, &[Value::Int32(7)]).expect("test row value must encode");
-	builder.set_timestamps(at_nanos(11), at_nanos(22));
 	if time {
 		builder.set_time(at_nanos(33));
 	}
@@ -109,22 +108,6 @@ fn header(value: RowHeader) -> RowSlot {
 		base: 0,
 		value,
 	}
-}
-
-#[test]
-fn header_slot_reads_created_at_from_the_row_header() {
-	// Reading created_at from the wrong header field, or from a stamp, gives every scan a wrong #created_at.
-	let row = header_row(true);
-	assert_eq!(row.datetime(header(RowHeader::CreatedAt)), Some(at_nanos(11)));
-	assert_eq!(row.value(header(RowHeader::CreatedAt)), Value::DateTime(at_nanos(11)));
-}
-
-#[test]
-fn header_slot_reads_updated_at_from_the_row_header() {
-	// Swapping created_at and updated_at in the header read shows the creation time as the last update.
-	let row = header_row(true);
-	assert_eq!(row.datetime(header(RowHeader::UpdatedAt)), Some(at_nanos(22)));
-	assert_eq!(row.value(header(RowHeader::UpdatedAt)), Value::DateTime(at_nanos(22)));
 }
 
 #[test]

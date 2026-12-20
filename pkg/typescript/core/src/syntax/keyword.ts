@@ -125,4 +125,4 @@ export const RQL_OPERATORS: readonly string[] = [
     '~=', '&&', '||', '??',
 ];
 
-export const RQL_SYSTEM_COLUMNS: readonly string[] = ['rownum', 'created_at', 'updated_at'];
+export const RQL_SYSTEM_COLUMNS: readonly string[] = ['rownum', 'partition', 'time', 'commit_version', 'sequence'];

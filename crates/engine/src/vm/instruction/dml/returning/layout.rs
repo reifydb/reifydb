@@ -95,13 +95,8 @@ pub(crate) fn system_columns(posts: &[Image]) -> Result<Vec<SystemColumn>, Value
 	let Some(first) = posts.first() else {
 		return Ok(Vec::new());
 	};
-	let mut system = vec![SystemColumn::RowNumbers];
 	let carried = first.shape.family().system_columns();
-	for column in [SystemColumn::CreatedAt, SystemColumn::UpdatedAt] {
-		if carried.contains(&column) {
-			system.push(column);
-		}
-	}
+	let mut system = vec![SystemColumn::RowNumbers];
 	let stamped = posts.iter().filter(|post| post.shape.time(&post.bytes).is_some()).count();
 	match stamped {
 		0 => {}
@@ -182,8 +177,6 @@ fn build_stored_columns(fields: &[ImageField], overlays: &mut OverlaySlots) -> R
 
 pub(crate) fn header_slot(column: SystemColumn) -> Option<RowSlot> {
 	let value = match column {
-		SystemColumn::CreatedAt => RowHeader::CreatedAt,
-		SystemColumn::UpdatedAt => RowHeader::UpdatedAt,
 		SystemColumn::Time => RowHeader::Time,
 		_ => return None,
 	};

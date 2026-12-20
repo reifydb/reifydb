@@ -62,7 +62,7 @@ fn convert_table<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) 
 
 	let partition_by_str = table::get_partition_by(&bytes);
 	let partition_by = decode_partition_by(partition_by_str)?;
-	let time = decode_table_time(&bytes);
+	let time = decode_table_time(&bytes)?;
 	Ok(Table {
 		id,
 		name,

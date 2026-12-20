@@ -185,7 +185,6 @@ impl WindowSize {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TimeDomain {
-	None,
 	Event,
 	Processing,
 }
@@ -193,23 +192,21 @@ pub enum TimeDomain {
 impl TimeDomain {
 	pub fn to_u8(self) -> u8 {
 		match self {
-			TimeDomain::None => 0,
 			TimeDomain::Event => 1,
 			TimeDomain::Processing => 2,
 		}
 	}
 
-	pub fn from_u8(value: u8) -> Self {
+	pub fn from_u8(value: u8) -> Option<Self> {
 		match value {
-			1 => TimeDomain::Event,
-			2 => TimeDomain::Processing,
-			_ => TimeDomain::None,
+			1 => Some(TimeDomain::Event),
+			2 => Some(TimeDomain::Processing),
+			_ => None,
 		}
 	}
 
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			TimeDomain::None => "none",
 			TimeDomain::Event => "event",
 			TimeDomain::Processing => "processing",
 		}
@@ -371,7 +368,6 @@ impl WindowRequirements {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TimeSource {
-	None,
 	Event {
 		ts: String,
 	},
@@ -381,7 +377,6 @@ pub enum TimeSource {
 impl TimeSource {
 	pub fn domain(&self) -> TimeDomain {
 		match self {
-			TimeSource::None => TimeDomain::None,
 			TimeSource::Event {
 				..
 			} => TimeDomain::Event,
@@ -394,7 +389,7 @@ impl TimeSource {
 			TimeSource::Event {
 				ts,
 			} => Some(ts.as_str()),
-			TimeSource::None | TimeSource::Processing => None,
+			TimeSource::Processing => None,
 		}
 	}
 }

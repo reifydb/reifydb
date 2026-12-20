@@ -59,7 +59,7 @@ impl CatalogStore {
 			key,
 			primary_key: Self::find_primary_key(rx, id)?,
 			partition_by,
-			time: decode_series_time(&bytes),
+			time: decode_series_time(&bytes)?,
 			encoding: decode_series_encoding(&bytes)?,
 		}))
 	}

@@ -58,11 +58,11 @@ impl OutputShape {
 		}
 	}
 
-	pub(crate) fn rows(&self, rows: &EmittedRows, at: DateTime) -> Result<Vec<Row>, ValueError> {
-		(0..rows.len()).map(|index| self.row(rows, index, at)).collect()
+	pub(crate) fn rows(&self, rows: &EmittedRows) -> Result<Vec<Row>, ValueError> {
+		(0..rows.len()).map(|index| self.row(rows, index)).collect()
 	}
 
-	fn row(&self, rows: &EmittedRows, index: usize, at: DateTime) -> Result<Row, ValueError> {
+	fn row(&self, rows: &EmittedRows, index: usize) -> Result<Row, ValueError> {
 		let bytes = rows.row(index);
 		check_row(&self.shape, bytes)?;
 		let values = self
@@ -71,7 +71,6 @@ impl OutputShape {
 			.iter()
 			.map(|column| match SystemColumn::from_name(&column.name) {
 				Some(SystemColumn::RowNumbers) => Value::Uint64(rows.row_numbers[index]),
-				Some(SystemColumn::CreatedAt | SystemColumn::UpdatedAt) => Value::DateTime(at),
 				Some(SystemColumn::Time) => Value::DateTime(DateTime::from_nanos(rows.times[index])),
 				Some(_) => Value::none_of(column.field_type.value_type.clone()),
 				None => match self.shape.find_field_index(&column.name) {

@@ -189,7 +189,7 @@ fn a_backfill_over_existing_rows_commits_them_and_advances_the_materialized_thro
 fn a_lookup_right_input_is_not_fed_at_backfill_and_a_left_input_is() {
 	let source = || OperatorDef::SourceTable {
 		table: TableId(1),
-		time_domain: TimeDomain::None,
+		time_domain: TimeDomain::Processing,
 	};
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(LEFT_SOURCE, source()));

@@ -27,7 +27,7 @@ use crate::{
 		},
 		reserved::reject_reserved_column_name,
 		syntax,
-		time_domain::{TimeDeclaration, resolve_declared_series_time},
+		time_domain::{TimeDeclaration, resolve_declared_source_time},
 	},
 };
 
@@ -181,9 +181,6 @@ impl Compiler {
 			&ast.partition_by,
 		)?;
 
-		let row_ttl =
-			ast.settings.as_ref().and_then(|s| s.ttl.as_ref()).map(|t| t.duration.fragment.to_owned());
-
 		let (ttl, persistent, ttl_eviction) = match ast.settings {
 			Some(settings) => (
 				settings.ttl.map(Self::compile_ttl).transpose()?,
@@ -193,10 +190,9 @@ impl Compiler {
 			None => (None, true, EvictionVisibility::Silent),
 		};
 
-		let time = resolve_declared_series_time(
+		let time = resolve_declared_source_time(
 			&TimeDeclaration::from(&ast.time_declaration),
 			columns.iter().map(|c| (c.name.text(), c.constraint.get_type(), c.dictionary_id.is_some())),
-			row_ttl,
 		)?;
 
 		Ok(LogicalPlan::CreateSeries(CreateSeriesNode {

@@ -33,7 +33,7 @@ impl TakePlan {
 		}
 		let schema = row_shape_for(shapes, &post);
 		let row_numbers = post.row_numbers()?;
-		let created = post.created();
+		let times = post.times();
 		let encoded = encode_take_rows(&schema, &post)?;
 		let mut output = Output::new(schema, Arc::clone(&post.rows), Arc::clone(&post.rows));
 		let mut fresh: Vec<(RowNumber, usize, usize)> = Vec::new();
@@ -57,7 +57,7 @@ impl TakePlan {
 			pending.insert(row_number, fresh.len());
 			fresh.push((row_number, row_idx, 1));
 		}
-		self.admit_batch(state, rows, fresh, &created, &encoded, &mut output)?;
+		self.admit_batch(state, rows, fresh, &times, &encoded, &mut output)?;
 		Ok(Some(output))
 	}
 
@@ -77,7 +77,7 @@ impl TakePlan {
 		}
 		let schema = row_shape_for(shapes, &post);
 		let row_numbers = post.row_numbers()?;
-		let created = post.created();
+		let times = post.times();
 		let encoded = encode_take_rows(&schema, &post)?;
 		let mut output = Output::new(schema, pre.rows, Arc::clone(&post.rows));
 		let mut updated: Vec<(RowNumber, usize)> = Vec::new();
@@ -106,7 +106,7 @@ impl TakePlan {
 			pending.insert(row_number, fresh.len());
 			fresh.push((row_number, row_idx, 1));
 		}
-		self.admit_batch(state, rows, fresh, &created, &encoded, &mut output)?;
+		self.admit_batch(state, rows, fresh, &times, &encoded, &mut output)?;
 
 		for (row_number, row_idx) in updated {
 			output.input(Kind::Update, row_number, row_idx);

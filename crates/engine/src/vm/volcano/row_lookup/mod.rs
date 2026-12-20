@@ -7,7 +7,6 @@ pub(crate) mod range;
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	common::TimeSource,
 	interface::{
 		catalog::{column::Column, dictionary::Dictionary, storage::StorageId, view::ViewStorageKind},
 		resolved::object::ResolvedObject,
@@ -118,18 +117,11 @@ fn get_object_id(source: &ResolvedObject) -> Result<StorageId, ValueError> {
 
 fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 	match source {
-		ResolvedObject::Table(table) => {
-			source_system_columns(false, table.def().time != TimeSource::None, true, false)
+		ResolvedObject::Table(_) => source_system_columns(false, true, false),
+		ResolvedObject::View(view) => {
+			source_system_columns(false, false, view.def().storage_kind() == ViewStorageKind::RingBuffer)
 		}
-		ResolvedObject::View(view) => source_system_columns(
-			false,
-			true,
-			false,
-			view.def().storage_kind() == ViewStorageKind::RingBuffer,
-		),
-		ResolvedObject::RingBuffer(rb) => {
-			source_system_columns(false, rb.def().time != TimeSource::None, false, true)
-		}
+		ResolvedObject::RingBuffer(_) => source_system_columns(false, false, true),
 		_ => Vec::new(),
 	}
 }

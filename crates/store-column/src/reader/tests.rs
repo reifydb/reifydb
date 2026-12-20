@@ -48,13 +48,9 @@ fn system_chunked(rows: usize) -> Vec<((String, ValueType, bool), ColumnChunks)>
 	let row_numbers: Vec<Value> = (0..rows as u64).map(Value::Uint64).collect();
 	let ts = vec![Value::DateTime(DateTime::default()); rows];
 	let row_number_chunk = single(ValueType::Uint64, row_numbers);
-	let created_chunk = single(ValueType::DateTime, ts.clone());
-	let updated_chunk = single(ValueType::DateTime, ts.clone());
 	let time_chunk = single(ValueType::DateTime, ts);
 	vec![
 		((SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false), row_number_chunk),
-		((SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false), created_chunk),
-		((SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false), updated_chunk),
 		((SystemColumn::Time.name().to_string(), ValueType::DateTime, false), time_chunk),
 	]
 }

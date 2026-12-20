@@ -351,9 +351,6 @@ pub(crate) fn enforce_write_policies(
 }
 
 pub(crate) fn stamp<B: SourceRowBuilder>(row: &mut B, times: &RowTime<'_>, now: DateTime) -> Result<(), ValueError> {
-	row.set_timestamps(now, now);
-	if let Some(time) = times.inserted(row.as_slice(), now)? {
-		row.set_time(time);
-	}
+	row.set_time(times.inserted(row.as_slice(), now)?);
 	Ok(())
 }

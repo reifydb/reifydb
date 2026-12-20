@@ -187,7 +187,7 @@ impl LookupOperator {
 		if held.is_empty() {
 			return Ok(());
 		}
-		let mut left = JoinRows::new(rows, JoinSide::Left, host.batch_time());
+		let mut left = JoinRows::new(rows, JoinSide::Left);
 		let encoded = left.encoded(host, &self.left_store)?;
 		let rows = held
 			.into_iter()

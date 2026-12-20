@@ -7,7 +7,6 @@ use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 #[cfg(feature = "column")]
 use reifydb_core::value::stats::ColumnBound;
 use reifydb_core::{
-	common::TimeSource,
 	interface::{
 		catalog::{series::Series, storage::StorageId},
 		resolved::buffer::ResolvedSeries,
@@ -67,7 +66,7 @@ pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> R
 }
 
 fn series_system_columns(def: &Series) -> Vec<SystemColumn> {
-	source_system_columns(!def.partition_by.is_empty(), def.time != TimeSource::None, false, false)
+	source_system_columns(!def.partition_by.is_empty(), false, false)
 }
 
 fn bind_stored_rows(def: &Series, system_columns: &[SystemColumn]) -> Result<StoredRows, ValueError> {

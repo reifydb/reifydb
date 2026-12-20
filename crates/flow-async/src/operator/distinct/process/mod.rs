@@ -40,9 +40,6 @@ use crate::operator::{
 
 mod apply;
 
-const CARRIED_SYSTEM_COLUMNS: [SystemColumn; 3] =
-	[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
-
 fn ensure_distinct_keyable(name: &str, ty: &ValueType) -> Result<(), ValueError> {
 	if !ty.is_scalar() {
 		return Err(error!(distinct_key_unkeyable(Fragment::internal(name), ty.clone())));
@@ -123,19 +120,18 @@ impl<'a> Side<'a> {
 		layout: &DistinctLayout,
 		numbers: &[RowNumber],
 	) -> Result<Vec<SerializedRow>, ValueError> {
-		let stamps: Vec<Option<RowSlot>> =
-			CARRIED_SYSTEM_COLUMNS.iter().map(|column| system_slot(&self.layout, *column)).collect();
+		let time_slot = system_slot(&self.layout, SystemColumn::Time);
 		self.rows
 			.iter()
 			.zip(numbers)
 			.map(|(row, number)| {
 				let values: Vec<Value> =
 					self.stored.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
-				let times = [0, 1, 2].map(|at| match stamps[at].map(|slot| row.value(slot)) {
+				let time = match time_slot.map(|slot| row.value(slot)) {
 					Some(Value::DateTime(at)) => Some(at),
 					_ => None,
-				});
-				layout.encode(*number, &values, times)
+				};
+				layout.encode(*number, &values, time)
 			})
 			.collect()
 	}
@@ -161,15 +157,13 @@ impl<'a> Side<'a> {
 
 fn emit_stored(layout: &DistinctLayout, output: &RowLayout, row: &SerializedRow, number: RowNumber) -> Row {
 	let values = layout.decode(row);
-	let [created_at, updated_at, time] = row.stamps();
+	let time = row.time();
 	Row::new(
 		Default::default(),
 		output.columns()
 			.iter()
 			.map(|column| match SystemColumn::from_name(&column.name) {
 				Some(SystemColumn::RowNumbers) => Value::Uint64(number.0),
-				Some(SystemColumn::CreatedAt) => created_at.clone(),
-				Some(SystemColumn::UpdatedAt) => updated_at.clone(),
 				Some(SystemColumn::Time) => time.clone(),
 				Some(_) => none_of(column),
 				None => match layout.position(&column.name) {

@@ -332,8 +332,6 @@ pub(crate) fn find_dictionaries(
 pub(crate) fn system_entries(system: &[SystemColumn]) -> Vec<ScanEntry> {
 	system.iter()
 		.map(|column| match column {
-			SystemColumn::CreatedAt => ScanEntry::Header(*column, RowHeader::CreatedAt),
-			SystemColumn::UpdatedAt => ScanEntry::Header(*column, RowHeader::UpdatedAt),
 			SystemColumn::Time => ScanEntry::Header(*column, RowHeader::Time),
 			SystemColumn::Sequence => ScanEntry::Header(*column, RowHeader::Sequence),
 			SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion => {
@@ -360,10 +358,7 @@ pub(crate) fn system_stamps(
 				Some(version) => stamps.push(Value::Uint64(version)),
 				None => return Err(internal_error!("a scan listed #commit_version without one")),
 			},
-			SystemColumn::CreatedAt
-			| SystemColumn::UpdatedAt
-			| SystemColumn::Time
-			| SystemColumn::Sequence => {}
+			SystemColumn::Time | SystemColumn::Sequence => {}
 		}
 	}
 	Ok(stamps)

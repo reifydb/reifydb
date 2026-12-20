@@ -71,7 +71,7 @@ pub fn bootstrap_completeness(
 				],
 				primary_key_columns: Some(vec!["object_id".to_string()]),
 				partition_by: vec![],
-				time: TimeSource::None,
+				time: TimeSource::Processing,
 			},
 			&ColumnId::SOURCE_COMPLETENESS_COLUMNS,
 		)?;

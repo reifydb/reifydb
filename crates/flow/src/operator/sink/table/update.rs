@@ -5,28 +5,20 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{column::view_layout, object::ObjectId},
-		change::Diff,
-	},
-	internal_err,
+use reifydb_core::interface::{
+	catalog::{column::view_layout, object::ObjectId},
+	change::Diff,
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{datetime::DateTime, system_columns::SystemColumn},
-};
+use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 use tracing::instrument;
 
 use crate::{
-	error::FlowSinkError,
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
-		sink_rows, stored_created_at,
+		sink_rows, stored_presence,
 		table::{
 			TableSink,
-			created_at::{cached_created_at, remember_created_at},
 			dictionary::{
 				dictionary_encode_view_columns, dictionary_lookup_partition_columns,
 				dictionary_lookup_view_columns, value_sort_runs,
@@ -117,52 +109,22 @@ impl TableSink {
 			));
 		}
 
-		let mut reads: Vec<(EncodedKey, Option<EncodedKey>)> = Vec::new();
-		let mut read_slots: Vec<Option<usize>> = Vec::with_capacity(row_count);
-		for (row_idx, (pre_key, post_key)) in keys.iter().enumerate() {
-			if cached_created_at(&self.created_at, post_row_numbers[row_idx]).is_some() {
-				read_slots.push(None);
-				continue;
-			}
-			read_slots.push(Some(reads.len()));
-			let pre = (pre_key.as_slice() != post_key.as_slice()).then(|| pre_key.clone());
-			reads.push((post_key.clone(), pre));
-		}
-		let stored = stored_created_at(txn, &reads)?;
+		let present = if self.tracks_rows {
+			let reads: Vec<(EncodedKey, Option<EncodedKey>)> = keys
+				.iter()
+				.map(|(pre_key, post_key)| {
+					(
+						post_key.clone(),
+						(pre_key.as_slice() != post_key.as_slice()).then(|| pre_key.clone()),
+					)
+				})
+				.collect();
+			stored_presence(txn, &reads)?
+		} else {
+			Vec::new()
+		};
 
-		let mut created: Vec<DateTime> = Vec::with_capacity(row_count);
-		let mut present: Vec<bool> = Vec::with_capacity(row_count);
-		for row_idx in 0..row_count {
-			let post_row_number = post_row_numbers[row_idx];
-			let prior = match cached_created_at(&self.created_at, post_row_number) {
-				Some(cached) => Some(cached),
-				None => {
-					let Some(slot) = read_slots[row_idx] else {
-						return internal_err!(
-							"view row {} lost its cached created_at without a stored read",
-							post_row_number.0
-						);
-					};
-					stored[slot]
-				}
-			};
-			present.push(prior.is_some());
-			let Some(stamp) = prior.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) else {
-				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
-					column: "created_at",
-					row_idx,
-				}));
-			};
-			remember_created_at(&mut self.created_at, post_row_number, stamp);
-			created.push(stamp);
-		}
-		for (pre_row_number, post_row_number) in pre_row_numbers.iter().zip(&post_row_numbers) {
-			if pre_row_number != post_row_number {
-				self.created_at.remove(pre_row_number);
-			}
-		}
-
-		let encoded = encode_rows(&self.shape, self.view.columns(), source_post, &rows_post, Some(&created))?;
+		let encoded = encode_rows(&self.shape, self.view.columns(), source_post, &rows_post)?;
 		if self.tracks_rows {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, ((pre_key, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
@@ -188,10 +150,8 @@ impl TableSink {
 		let (view, known_ids) = (&self.view, &mut self.known_ids);
 		txn.emit(view.id(), rows_post.len(), |txn| {
 			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values, known_ids)?;
-			let mut rows_pre = rows_pre.with_values(ids_pre);
-			let mut rows_post = rows_post.with_values(dict_post);
-			rows_pre.set_created_at(&created);
-			rows_post.set_created_at(&created);
+			let rows_pre = rows_pre.with_values(ids_pre);
+			let rows_post = rows_post.with_values(dict_post);
 			let emit = view_layout(view)?;
 			Ok(Diff::update(
 				rows_pre.emitted(view.columns(), &emit),

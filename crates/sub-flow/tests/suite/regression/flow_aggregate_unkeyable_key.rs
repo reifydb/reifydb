@@ -133,8 +133,6 @@ fn stamped(user: Vec<(String, FieldType, Vec<Value>)>, numbers: &[u64], at: Date
 		ValueType::Uint64,
 		numbers.iter().map(|number| Value::Uint64(*number)).collect(),
 	));
-	columns.push(column(SystemColumn::CreatedAt.name(), ValueType::DateTime, stamps.clone()));
-	columns.push(column(SystemColumn::UpdatedAt.name(), ValueType::DateTime, stamps.clone()));
 	columns.push(column(SystemColumn::Time.name(), ValueType::DateTime, stamps));
 	typed_rows(columns).expect("user and system columns form rows")
 }

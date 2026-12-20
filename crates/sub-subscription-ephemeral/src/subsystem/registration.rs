@@ -73,7 +73,7 @@ pub(crate) fn register_ephemeral_flow(
 			}
 		}
 	}
-	engine.register_flow_dag(flow);
+	engine.register_flow_dag(txn, flow)?;
 	Ok(())
 }
 

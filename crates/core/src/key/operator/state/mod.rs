@@ -281,6 +281,14 @@ impl OperatorStateKey {
 	}
 }
 
+pub fn is_source_watermark(key: &EncodedKey) -> bool {
+	OperatorStateKey::decode_operator(key)
+		.and_then(|(_, inner)| {
+			OperatorStateKey::decode_inner(inner.as_slice()).map(|(_, keyspace, _)| keyspace)
+		})
+		.is_some_and(|keyspace| keyspace == KeyspaceId::SOURCE_WATERMARK)
+}
+
 fn group_inner_prefix(group: GroupId) -> Vec<u8> {
 	let mut serializer = KeySerializer::with_capacity(GroupId::WIDTH);
 	serializer.extend_fixed(*group.as_bytes());

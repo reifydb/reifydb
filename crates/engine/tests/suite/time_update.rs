@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-// Every update caller must hand the resolver the row's previous `#time`, not the arrival clock it
-// already holds for `updated_at`. Reaching for the wrong local is invisible to the resolver's own
-// tests and re-dates every updated row to now, so it is pinned here against a clock that moves.
-
 use reifydb_codec::frame::Frame;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_flow::rows::row_values;
@@ -50,31 +46,27 @@ fn only_time(t: &TestEngine, rql: &str) -> DateTime {
 	time[0]
 }
 
-fn only_updated_at(t: &TestEngine, rql: &str) -> DateTime {
-	let frames = query_internal(t, rql);
-	let updated_at = datetimes(&frames[0], SystemColumn::UpdatedAt);
-	assert_eq!(updated_at.len(), 1, "expected exactly one row from `{rql}`");
-	updated_at[0]
-}
-
 #[test]
 fn a_processing_time_update_keeps_the_arrival_time_while_updated_at_moves() {
-	// The clock advances a year between insert and update so the two stamps cannot coincide;
-	// that is what makes a caller passing the arrival clock visible.
+	// The clock advances a year before the update, otherwise a caller passing the arrival clock stays invisible.
 	let t = engine();
 	t.admin("CREATE TABLE test::audit { id: int32, note: utf8 } WITH { time: processing }");
 	t.command(r#"INSERT test::audit [{ id: 1, note: "before" }]"#);
 
 	let inserted_time = only_time(&t, "FROM test::audit");
-	let inserted_updated_at = only_updated_at(&t, "FROM test::audit");
 
 	t.mock_clock().advance_secs(365 * 24 * 60 * 60);
 	t.command(r#"UPDATE test::audit { note: "after" } FILTER { id == 1 }"#);
+	t.command(r#"INSERT test::audit [{ id: 2, note: "later" }]"#);
 
-	assert_eq!(only_time(&t, "FROM test::audit"), inserted_time, "#time must not move on a processing-time update");
+	assert_eq!(
+		only_time(&t, "FROM test::audit | filter { id == 1 }"),
+		inserted_time,
+		"#time must not move on a processing-time update"
+	);
 	assert!(
-		only_updated_at(&t, "FROM test::audit") > inserted_updated_at,
-		"updated_at must move, or the clock never advanced and this test proves nothing"
+		only_time(&t, "FROM test::audit | filter { id == 2 }") > inserted_time,
+		"a later insert must carry a later #time, or the clock never advanced and this test proves nothing"
 	);
 }
 

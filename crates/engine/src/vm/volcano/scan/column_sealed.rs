@@ -10,7 +10,6 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
-	common::TimeSource,
 	error::diagnostic::internal::internal,
 	interface::catalog::{column_block::ColumnBlock, series::Series, storage::StorageId},
 	key::{
@@ -45,9 +44,7 @@ pub(crate) struct SealedSeriesRows {
 	tag: Option<RowSlot>,
 	data: Vec<RowSlot>,
 	row_number: RowSlot,
-	created_at: RowSlot,
-	updated_at: RowSlot,
-	time: Option<RowSlot>,
+	time: RowSlot,
 	partition: Option<RowSlot>,
 }
 
@@ -74,12 +71,7 @@ impl SealedSeriesRows {
 		};
 		let data = def.data_columns().map(|column| slot(&column.name)).collect::<Result<Vec<_>, _>>()?;
 		let row_number = slot(SystemColumn::RowNumbers.name())?;
-		let created_at = slot(SystemColumn::CreatedAt.name())?;
-		let updated_at = slot(SystemColumn::UpdatedAt.name())?;
-		let time = match def.time {
-			TimeSource::None => None,
-			_ => Some(slot(SystemColumn::Time.name())?),
-		};
+		let time = slot(SystemColumn::Time.name())?;
 		let partition = if def.partition_by.is_empty() {
 			None
 		} else {
@@ -91,8 +83,6 @@ impl SealedSeriesRows {
 			tag,
 			data,
 			row_number,
-			created_at,
-			updated_at,
 			time,
 			partition,
 		})
@@ -148,50 +138,20 @@ impl SealedSeriesRows {
 	}
 
 	fn encode_row(&self, def: &Series, row: &Row) -> Result<EncodedBytes, ValueError> {
-		let stamps = self.read_stamps(def, row)?;
-		let bytes = self.build_row(row, stamps)?;
+		let time = required_stamp(def, row, self.time)?;
+		let bytes = self.build_row(row, time)?;
 		Ok(bytes)
 	}
 
-	fn read_stamps(&self, def: &Series, row: &Row) -> Result<RowStamps, ValueError> {
-		let created_at = required_stamp(def, row, self.created_at)?;
-		let updated_at = required_stamp(def, row, self.updated_at)?;
-		let time = self.read_time(def, row)?;
-		let stamps = RowStamps {
-			created_at,
-			updated_at,
-			time,
-		};
-		Ok(stamps)
-	}
-
-	fn read_time(&self, def: &Series, row: &Row) -> Result<Option<DateTime>, ValueError> {
-		let Some(slot) = self.time else {
-			return Ok(None);
-		};
-		let time = required_stamp(def, row, slot)?;
-		let time = Some(time);
-		Ok(time)
-	}
-
-	fn build_row(&self, row: &Row, stamps: RowStamps) -> Result<EncodedBytes, ValueError> {
+	fn build_row(&self, row: &Row, time: DateTime) -> Result<EncodedBytes, ValueError> {
 		let mut values = Vec::with_capacity(1 + self.data.len());
 		values.push(row.value(self.key));
 		values.extend(self.data.iter().map(|slot| row.value(*slot)));
 		let mut builder = self.shape.allocate_series();
 		self.shape.set_values(&mut builder, &values)?;
-		builder.set_timestamps(stamps.created_at, stamps.updated_at);
-		if let Some(time) = stamps.time {
-			builder.set_time(time);
-		}
+		builder.set_time(time);
 		Ok(EncodedBytes::from(builder.freeze()))
 	}
-}
-
-struct RowStamps {
-	created_at: DateTime,
-	updated_at: DateTime,
-	time: Option<DateTime>,
 }
 
 fn required_stamp(def: &Series, row: &Row, slot: RowSlot) -> Result<DateTime, ValueError> {

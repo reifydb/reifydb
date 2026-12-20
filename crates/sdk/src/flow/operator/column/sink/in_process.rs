@@ -36,8 +36,7 @@ use crate::{
 	},
 };
 
-pub const EMIT_SYSTEM_COLUMNS: [SystemColumn; 4] =
-	[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
+pub const EMIT_SYSTEM_COLUMNS: [SystemColumn; 2] = [SystemColumn::RowNumbers, SystemColumn::Time];
 
 pub struct InProcessRowSink {
 	columns: &'static [(&'static str, ValueKind, bool)],

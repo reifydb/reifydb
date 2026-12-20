@@ -25,14 +25,6 @@ fn row_number(i: usize) -> u64 {
 	i as u64 * 3 + 1
 }
 
-fn created_at(i: usize) -> DateTime {
-	DateTime::from_nanos(1_700_000_000_000_000_000 + i as i64 * 1_000)
-}
-
-fn updated_at(i: usize) -> DateTime {
-	DateTime::from_nanos(1_700_000_000_000_000_000 + i as i64 * 1_000 + 500)
-}
-
 fn time(i: usize) -> DateTime {
 	DateTime::from_nanos(1_600_000_000_000_000_000 + i as i64 * 7)
 }
@@ -72,9 +64,7 @@ fn schema() -> Vec<(String, ValueType, bool)> {
 	vec![
 		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false),
 		("value".to_string(), ValueType::Int32, false),
-		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
 		("label".to_string(), ValueType::Utf8, false),
-		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
 		("maybe".to_string(), ValueType::Int32, true),
 		(SystemColumn::Time.name().to_string(), ValueType::DateTime, false),
 		(SystemColumn::CommitVersion.name().to_string(), ValueType::Uint64, false),
@@ -87,12 +77,10 @@ fn fixture(bounds: &[usize]) -> Arc<BlockData> {
 	let mut per_column: Vec<Option<ColumnChunks>> = vec![None; schema.len()];
 	for window in bounds.windows(2) {
 		let rows = window[0]..window[1];
-		let buffers: [Vec<Value>; 8] = [
+		let buffers: [Vec<Value>; 6] = [
 			rows.clone().map(|i| Value::Uint64(row_number(i))).collect(),
 			rows.clone().map(|i| Value::Int32(value(i))).collect(),
-			rows.clone().map(|i| Value::DateTime(created_at(i))).collect(),
 			rows.clone().map(|i| Value::Utf8(label(i))).collect(),
-			rows.clone().map(|i| Value::DateTime(updated_at(i))).collect(),
 			rows.clone().map(maybe).collect(),
 			rows.clone().map(|i| Value::DateTime(time(i))).collect(),
 			rows.clone().map(|i| Value::Uint64(commit_version(i))).collect(),
@@ -122,14 +110,6 @@ fn assert_batch_rows(layout: &RowLayout, batch: &[Row], start: usize, end: usize
 	assert_eq!(user, 3, "system columns must never surface as user columns");
 	let expected: Vec<Value> = rows.clone().map(|i| Value::Uint64(row_number(i))).collect();
 	assert_eq!(cells(layout, batch, SystemColumn::RowNumbers.name()), expected, "row numbers {start}..{end}");
-	assert_eq!(
-		cells(layout, batch, SystemColumn::CreatedAt.name()),
-		rows.clone().map(|i| Value::DateTime(created_at(i))).collect::<Vec<_>>()
-	);
-	assert_eq!(
-		cells(layout, batch, SystemColumn::UpdatedAt.name()),
-		rows.clone().map(|i| Value::DateTime(updated_at(i))).collect::<Vec<_>>()
-	);
 	assert_eq!(
 		cells(layout, batch, SystemColumn::Time.name()),
 		rows.clone().map(|i| Value::DateTime(time(i))).collect::<Vec<_>>()

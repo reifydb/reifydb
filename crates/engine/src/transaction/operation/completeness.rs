@@ -62,7 +62,7 @@ impl CompletenessWriter for CompletenessWriterImpl {
 		let existing = source.read_existing(tx, &encoded.entries)?;
 		let stored = source.read_stored(tx, existing)?;
 		let compared = source.compare(tx, advances, stored)?;
-		let mut writes = compared.split(encoded, now);
+		let mut writes = compared.split(encoded, now)?;
 
 		source.insert(tx, writes.inserts)?;
 		source.update(tx, &compared, &mut writes.updates)?;
@@ -99,7 +99,7 @@ struct Writes {
 }
 
 impl Compared {
-	fn split(&self, encoded: EncodedAdvances, now: DateTime) -> Writes {
+	fn split(&self, encoded: EncodedAdvances, now: DateTime) -> Result<Writes, ValueError> {
 		let mut inserts = Inserts {
 			rows: Vec::new(),
 			index_keys: Vec::new(),
@@ -111,22 +111,27 @@ impl Compared {
 		{
 			match outcome {
 				Advanced::Inserted => {
-					row.set_timestamps(now, now);
+					row.set_time(now);
 					inserts.rows.push(row);
 					inserts.index_keys.push(index_key);
 				}
 				Advanced::Forward => {
 					let pre = pres.next().expect("every forward outcome recorded its stored row");
-					row.set_timestamps(EncodedTableRow::view(pre).created_at(), now);
+					let Some(previous) = EncodedTableRow::view(pre).time() else {
+						return internal_err!(
+							"stored row of system::source::completeness has no #time"
+						);
+					};
+					row.set_time(previous);
 					updates.push(row);
 				}
 				Advanced::Backwards(_) => {}
 			}
 		}
-		Writes {
+		Ok(Writes {
 			inserts,
 			updates,
-		}
+		})
 	}
 }
 

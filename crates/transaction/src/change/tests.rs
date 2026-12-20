@@ -129,13 +129,12 @@ fn an_event_time_advance_carries_the_newest_time_of_the_write_not_its_last_row()
 }
 
 #[test]
-fn a_processing_or_time_less_object_never_advances_event_time() {
-	// Their now is the wall clock, so a pushed advance would give them a second, conflicting floor.
+fn a_processing_object_never_advances_event_time() {
+	// Its now is the wall clock, so a pushed advance would give it a second, conflicting floor.
 	let shape = RowShape::testing(RowFamily::Table, &[]);
 	let rows = [timed_row(5_000)];
 
 	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &TimeSource::Processing, &shape, &rows), None);
-	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &TimeSource::None, &shape, &rows), None);
 }
 
 #[test]

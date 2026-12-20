@@ -68,19 +68,6 @@ fn frames_from_response(response_frames: Vec<ResponseFrame>) -> Result<Vec<Frame
 }
 
 fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
-	for (key, present) in [
-		("row_numbers", !frame.row_numbers.is_empty()),
-		("created_at", !frame.created_at.is_empty()),
-		("updated_at", !frame.updated_at.is_empty()),
-		("time", !frame.time.is_empty()),
-	] {
-		if present {
-			return Err(DecodeError::InvalidData(format!(
-				"frame key {key} is not supported, system columns travel as # columns"
-			)));
-		}
-	}
-
 	let columns = frame
 		.columns
 		.into_iter()

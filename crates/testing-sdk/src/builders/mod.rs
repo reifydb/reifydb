@@ -34,22 +34,17 @@ pub struct TestRowBuilder {
 	row_number: RowNumber,
 	values: Vec<Value>,
 	shape: Option<RowShape>,
-	time: Option<DateTime>,
+	time: DateTime,
 }
 
 impl TestRowBuilder {
-	pub fn new(row_number: impl Into<RowNumber>) -> Self {
+	pub fn new(row_number: impl Into<RowNumber>, time: DateTime) -> Self {
 		Self {
 			row_number: row_number.into(),
 			values: Vec::new(),
 			shape: None,
-			time: None,
+			time,
 		}
-	}
-
-	pub fn with_time(mut self, time: DateTime) -> Self {
-		self.time = Some(time);
-		self
 	}
 
 	pub fn with_values(mut self, values: Vec<Value>) -> Self {
@@ -75,9 +70,7 @@ impl TestRowBuilder {
 
 		let mut encoded = shape.allocate_table();
 		shape.set_values(&mut encoded, &self.values).expect("test row value must encode");
-		if let Some(time) = self.time {
-			encoded.set_time(time);
-		}
+		encoded.set_time(self.time);
 
 		Row {
 			number: self.row_number,
@@ -324,20 +317,6 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 		slot,
 	};
 	columns.push(stamp(SystemColumn::RowNumbers, RowSlot::Overlay(RowOverlayIndex::try_from(0usize)?)));
-	let carried = shape.family().system_columns();
-	for (column, header) in
-		[(SystemColumn::CreatedAt, RowHeader::CreatedAt), (SystemColumn::UpdatedAt, RowHeader::UpdatedAt)]
-	{
-		if carried.contains(&column) {
-			columns.push(stamp(
-				column,
-				RowSlot::Header {
-					base: 0,
-					value: header,
-				},
-			));
-		}
-	}
 	columns.push(stamp(
 		SystemColumn::Time,
 		RowSlot::Header {
@@ -354,8 +333,8 @@ pub mod helpers {
 
 	use super::*;
 
-	pub fn int_row(row_number: impl Into<RowNumber>, value: i8) -> Row {
-		TestRowBuilder::new(row_number).with_values(vec![Value::Int64(value as i64)]).build()
+	pub fn int_row(row_number: impl Into<RowNumber>, value: i8, time: DateTime) -> Row {
+		TestRowBuilder::new(row_number, time).with_values(vec![Value::Int64(value as i64)]).build()
 	}
 
 	pub fn insert_change(row: Row) -> Change {

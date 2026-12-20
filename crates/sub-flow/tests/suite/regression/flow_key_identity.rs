@@ -44,8 +44,6 @@ fn columns(user: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<
 	let mut spec: Vec<(&str, TypeSpec)> = user.to_vec();
 	spec.extend([
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
-		(SystemColumn::CreatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
-		(SystemColumn::UpdatedAt.name(), TypeSpec::bare(ValueType::DateTime)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
 	let cells = rows
@@ -55,8 +53,6 @@ fn columns(user: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<
 			let mut cells: Vec<(&str, Value)> = user.iter().map(|(name, _)| *name).zip(values).collect();
 			cells.extend([
 				(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
-				(SystemColumn::CreatedAt.name(), Value::DateTime(at)),
-				(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 				(SystemColumn::Time.name(), Value::DateTime(at)),
 			]);
 			cells

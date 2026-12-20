@@ -59,7 +59,7 @@ impl SinkRingBufferViewOperator {
 			dictionary_encode_view_columns(txn, view.columns(), &coerced.values, &mut self.known_ids)?;
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;
-		let encoded = encode_rows(&self.shape, view.columns(), source, &coerced, None)?;
+		let encoded = encode_rows(&self.shape, view.columns(), source, &coerced)?;
 
 		let first = RingMetadata::new(&mut *txn, self.storage).reserve(&*self, source.len())?;
 		let mut placed: Vec<Placed> = Vec::with_capacity(source.len());

@@ -16,10 +16,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowEdge,
-			id::{
-				buffer::SeriesId,
-				object::{TableId, ViewId},
-			},
+			id::{buffer::SeriesId, object::ViewId},
 		},
 		change::Change,
 		flow::OperatorCapability,
@@ -36,7 +33,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{duration::Duration, identity::IdentityId},
@@ -154,16 +151,6 @@ fn source(id: u64) -> FlowNode {
 		OperatorDef::SourceSeries {
 			series: SeriesId(id),
 			time_domain: TimeDomain::Event,
-		},
-	)
-}
-
-fn untimed_source(id: u64) -> FlowNode {
-	FlowNode::new(
-		OperatorId(id),
-		OperatorDef::SourceTable {
-			table: TableId(id),
-			time_domain: TimeDomain::None,
 		},
 	)
 }
@@ -288,7 +275,8 @@ impl Harness {
 			armed,
 			..
 		} = self;
-		inner.register_flow_dag(builder.build());
+		let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+		inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 		let mut txn = deferred(&engine);
 		for advance in advances {
 			SourceWatermarks::advance(advance.source, &mut txn, advance.at).unwrap();
@@ -312,7 +300,8 @@ impl Harness {
 			builder,
 			..
 		} = self;
-		inner.register_flow_dag(builder.build());
+		let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+		inner.register_flow_dag(&mut Transaction::Query(&mut registering), builder.build()).unwrap();
 		let mut txn = deferred(&engine);
 		for advance in advances {
 			SourceWatermarks::advance(advance.source, &mut txn, advance.at).unwrap();
@@ -452,36 +441,6 @@ fn a_multi_input_operator_is_held_by_its_slowest_input() {
 		.holds(vec![advance(1, 30_000), advance(2, 10_000)]);
 
 	assert_eq!(held, vec![hold(4, 10_000)]);
-}
-
-#[test]
-fn an_untimed_source_is_excluded_from_the_merge_rather_than_pinning_it_at_the_epoch() {
-	let held = Harness::new()
-		.node(source(1))
-		.node(untimed_source(2))
-		.node(stage(3))
-		.node(sink(4))
-		.edge(1, 3)
-		.edge(2, 3)
-		.edge(3, 4)
-		.registered_sink(4, FLOW)
-		.holds(vec![advance(1, 30_000)]);
-
-	assert_eq!(held, vec![hold(4, 30_000)]);
-}
-
-#[test]
-fn a_flow_whose_every_source_is_untimed_claims_nothing() {
-	let held = Harness::new()
-		.node(untimed_source(1))
-		.node(stage(3))
-		.node(sink(4))
-		.edge(1, 3)
-		.edge(3, 4)
-		.registered_sink(4, FLOW)
-		.holds(vec![]);
-
-	assert!(held.is_empty());
 }
 
 #[test]

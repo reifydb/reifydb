@@ -124,8 +124,14 @@ impl<'a> ExtendBinder<'a> {
 		if self.binder.unbound.is_some() {
 			return unbound_column(expression);
 		}
-		let visible = RowLayout::new(self.visible.clone());
-		self.binder.bind(expression, &visible, self.context)
+		let readable = RowLayout::new(
+			self.visible
+				.iter()
+				.chain(self.input.columns().iter().filter(|column| column.name.starts_with('#')))
+				.cloned()
+				.collect(),
+		);
+		self.binder.bind(expression, &readable, self.context)
 	}
 
 	fn refuse_duplicates(&mut self, expressions: &[Expression], written: &[Fragment]) {

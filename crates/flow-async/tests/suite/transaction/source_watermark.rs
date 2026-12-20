@@ -7,6 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
+	common::TimeDomain,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
 };
@@ -78,7 +79,7 @@ fn the_flow_watermark_tracks_the_slowest_source() {
 	// source's state.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine, MockClock::from_millis(0));
-	let sources = [SOURCE_A, SOURCE_B];
+	let sources = [(SOURCE_A, TimeDomain::Event), (SOURCE_B, TimeDomain::Event)];
 
 	SourceWatermarks::advance(SOURCE_A, &mut txn, at_millis(10_000)).unwrap();
 	SourceWatermarks::advance(SOURCE_B, &mut txn, at_millis(2_000)).unwrap();
@@ -122,7 +123,7 @@ fn an_empty_source_hydrates_to_zero_not_to_now() {
 	let mut txn = deferred(&engine, MockClock::from_millis(500_000));
 
 	assert_eq!(SourceWatermarks::source_watermark(SOURCE_A, &mut txn).unwrap(), at_millis(0));
-	assert_eq!(SourceWatermarks::flow_watermark(&[SOURCE_A], &mut txn).unwrap(), at_millis(0));
+	assert_eq!(SourceWatermarks::flow_watermark(&[(SOURCE_A, TimeDomain::Event)], &mut txn).unwrap(), at_millis(0));
 }
 
 #[test]
@@ -134,7 +135,7 @@ fn the_watermark_is_the_min_merge_of_stamped_arrivals_never_the_clock() {
 	let engine = TestEngine::new();
 	let clock = MockClock::from_millis(100_000);
 	let mut txn = deferred(&engine, clock.clone());
-	let sources = [SOURCE_A, SOURCE_B];
+	let sources = [(SOURCE_A, TimeDomain::Event), (SOURCE_B, TimeDomain::Event)];
 
 	SourceWatermarks::advance(SOURCE_A, &mut txn, at_millis(10_000)).unwrap();
 	SourceWatermarks::advance(SOURCE_B, &mut txn, at_millis(5_000)).unwrap();

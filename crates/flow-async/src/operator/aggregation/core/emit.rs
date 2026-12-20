@@ -100,12 +100,13 @@ impl Aggregation {
 			.zip(outputs)
 			.map(|(row, outputs)| {
 				let time = row.time.unwrap_or_else(|| row.span.map_or(ts, |span| span.start.0));
-				Ok(overlay_row(row.group_values.iter().cloned().chain(outputs).chain([
-					Value::Uint64(row.row_number.0),
-					Value::DateTime(ts),
-					Value::DateTime(ts),
-					Value::DateTime(time),
-				])))
+				Ok(overlay_row(
+					row.group_values
+						.iter()
+						.cloned()
+						.chain(outputs)
+						.chain([Value::Uint64(row.row_number.0), Value::DateTime(time)]),
+				))
 			})
 			.collect()
 	}

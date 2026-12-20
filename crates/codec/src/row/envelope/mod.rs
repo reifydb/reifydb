@@ -11,17 +11,13 @@ use thiserror::Error;
 
 use crate::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::fingerprint::RowShapeFingerprint};
 
-pub const HAS_CREATED_AT: u8 = 1 << 0;
+pub const HAS_TIME: u8 = 1 << 0;
 
-pub const HAS_UPDATED_AT: u8 = 1 << 1;
+pub const HAS_FINGERPRINT: u8 = 1 << 1;
 
-pub const HAS_TIME: u8 = 1 << 2;
+pub const HAS_COMMIT_VERSION: u8 = 1 << 2;
 
-pub const HAS_FINGERPRINT: u8 = 1 << 3;
-
-pub const HAS_COMMIT_VERSION: u8 = 1 << 4;
-
-pub const HAS_PARTITION: u8 = 1 << 5;
+pub const HAS_PARTITION: u8 = 1 << 3;
 
 pub const ENVELOPE_FLAGS_SIZE: usize = 1;
 
@@ -112,16 +108,6 @@ impl Envelope {
 	}
 
 	#[inline]
-	pub fn created_at(&self) -> Option<DateTime> {
-		self.field(HAS_CREATED_AT).map(DateTime::from_le_bytes)
-	}
-
-	#[inline]
-	pub fn updated_at(&self) -> Option<DateTime> {
-		self.field(HAS_UPDATED_AT).map(DateTime::from_le_bytes)
-	}
-
-	#[inline]
 	pub fn time(&self) -> Option<DateTime> {
 		self.field(HAS_TIME).map(DateTime::from_le_bytes)
 	}
@@ -164,8 +150,6 @@ impl Envelope {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnvelopeBuilder {
-	created_at: Option<DateTime>,
-	updated_at: Option<DateTime>,
 	time: Option<DateTime>,
 	fingerprint: Option<RowShapeFingerprint>,
 	commit_version: Option<u64>,
@@ -175,16 +159,6 @@ pub struct EnvelopeBuilder {
 impl EnvelopeBuilder {
 	pub fn new() -> Self {
 		Self::default()
-	}
-
-	pub fn created_at(mut self, created_at: DateTime) -> Self {
-		self.created_at = Some(created_at);
-		self
-	}
-
-	pub fn updated_at(mut self, updated_at: DateTime) -> Self {
-		self.updated_at = Some(updated_at);
-		self
 	}
 
 	pub fn time(mut self, time: DateTime) -> Self {
@@ -209,12 +183,6 @@ impl EnvelopeBuilder {
 
 	pub fn flags(&self) -> u8 {
 		let mut flags = 0u8;
-		if self.created_at.is_some() {
-			flags |= HAS_CREATED_AT;
-		}
-		if self.updated_at.is_some() {
-			flags |= HAS_UPDATED_AT;
-		}
 		if self.time.is_some() {
 			flags |= HAS_TIME;
 		}
@@ -238,8 +206,8 @@ impl EnvelopeBuilder {
 			.map_or(0, |partition| ENVELOPE_PARTITION_LEN_SIZE + partition.as_bytes().len());
 		let mut buffer = Vec::with_capacity(fixed_size(flags) + partition_size + body.len());
 		buffer.push(flags);
-		for stamp in [self.created_at, self.updated_at, self.time].into_iter().flatten() {
-			buffer.extend_from_slice(&stamp.to_le_bytes());
+		if let Some(time) = self.time {
+			buffer.extend_from_slice(&time.to_le_bytes());
 		}
 		if let Some(fingerprint) = self.fingerprint {
 			buffer.extend_from_slice(&fingerprint.to_le_bytes());

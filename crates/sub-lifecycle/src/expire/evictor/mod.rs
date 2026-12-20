@@ -244,7 +244,7 @@ impl Evictor {
 			TimeSource::Event {
 				..
 			} => self.watermarks.get(storage.into()),
-			TimeSource::None | TimeSource::Processing => Some(now),
+			TimeSource::Processing => Some(now),
 		}
 	}
 

@@ -41,21 +41,17 @@ use codec::decode_take_row;
 #[operator_state]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, HeapSize)]
 struct RowAge {
-	created_at: DateTime,
+	time: DateTime,
 	row: RowNumber,
 }
 
 impl RowAge {
-	fn of(created_at: Option<DateTime>, row: RowNumber) -> Result<Self, ValueError> {
-		let Some(created_at) = created_at else {
-			return internal_err!(
-				"row {:?} reached take without a {}",
-				row,
-				SystemColumn::CreatedAt.name()
-			);
+	fn of(time: Option<DateTime>, row: RowNumber) -> Result<Self, ValueError> {
+		let Some(time) = time else {
+			return internal_err!("row {:?} reached take without a {}", row, SystemColumn::Time.name());
 		};
 		Ok(Self {
-			created_at,
+			time,
 			row,
 		})
 	}
