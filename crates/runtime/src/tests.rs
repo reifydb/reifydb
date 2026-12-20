@@ -50,3 +50,9 @@ fn test_shutdown_drops_runtime() {
 	drop(runtime);
 	assert!(!spawner.is_alive());
 }
+
+#[test]
+fn a_default_config_keeps_the_real_clock() {
+	// a mock default outside dst would freeze time for every production database
+	assert!(!RuntimeConfig::default().clock.is_mock(), "the real build default clock must stay real");
+}

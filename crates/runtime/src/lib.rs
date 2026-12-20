@@ -55,7 +55,10 @@ pub struct RuntimeConfig {
 impl Default for RuntimeConfig {
 	fn default() -> Self {
 		Self {
+			#[cfg(not(reifydb_dst))]
 			clock: Clock::Real,
+			#[cfg(reifydb_dst)]
+			clock: Clock::Mock(MockClock::from_millis(0)),
 			rng: context::rng::Rng::default(),
 			fatal: fatal::FatalConfig::default(),
 			schedule: None,

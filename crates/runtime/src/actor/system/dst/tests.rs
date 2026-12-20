@@ -5,6 +5,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use super::*;
 use crate::{
+	RuntimeConfig,
 	pool::{PoolConfig, Pools},
 	sync::mutex::Mutex,
 };
@@ -628,4 +629,17 @@ fn a_scope_shutdown_leaves_the_parent_actors_running() {
 	parent.actor_ref.send("still running".into()).unwrap();
 	system.run_until_idle();
 	assert_eq!(*log.lock(), vec!["still running".to_string()]);
+}
+
+#[test]
+fn a_default_config_starts_a_mock_clock_at_the_seed_zero_time() {
+	// without a mock default an unconfigured database panics the dst actor system at boot
+	let default = RuntimeConfig::default().clock;
+	assert!(default.is_mock(), "the dst default clock must be a mock clock");
+	assert_eq!(
+		default.now(),
+		RuntimeConfig::default().seeded(0).clock.now(),
+		"no clock set must start where seed zero starts"
+	);
+	ActorSystem::new(Pools::new(PoolConfig::default()), default);
 }
