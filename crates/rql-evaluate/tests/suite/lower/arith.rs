@@ -124,8 +124,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 fn text_plus_a_number_concatenates_like_the_old_path() {
 	// Plus on text is ours, not DataFusion's, so it must keep concatenating.
 	let mut recorded = Recorded::inline(&[
-		"\"\\\"a\\\" + 1\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"a1\"]",
-		"\"1 + \\\"a\\\"\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"1a\"]",
+		"\"'a' + 1\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"a1\"]",
+		"\"1 + 'a'\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"1a\"]",
 	]);
 	let env = Env::new();
 

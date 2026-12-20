@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_expression::{Expression, constant::TypeExpression, reference::ParameterExpression};
+use reifydb_rql_expression::{Expression, reference::ParameterExpression};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{
 	Value,
@@ -340,16 +340,10 @@ fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 		col("a", ValueType::Int32, vec![Value::Int32(5), Value::Int32(0), Value::Int32(20)]),
 		vec![true, false, true],
 	)]);
-	let int32 = || {
-		Expression::Type(TypeExpression {
-			fragment: frag("int32"),
-			ty: ValueType::Int32,
-			optional: false,
-			constraint: None,
-		})
-	};
-	let expression =
-		and(between(column("a"), number("2"), number("10")), call("is::type", vec![column("a"), int32()]));
+	let expression = and(
+		between(column("a"), number("2"), number("10")),
+		call("is::type", vec![column("a"), column("int32")]),
+	);
 
 	let lowered = env.lowered(&expression, input).unwrap();
 

@@ -11,14 +11,14 @@ use crate::{
 		query::AstLiteral,
 		token::AstToken,
 	},
-	print::{BinaryOp, PrefixOp, Side, error::PrintError, precedence::Precedence, quote_text},
+	print::{BinaryOp, PrefixOp, Side, error::PrintError, precedence::Precedence},
 	token::token::{Literal, TokenKind},
 };
 
 impl Printer {
 	pub(crate) fn token(&mut self, token: &AstToken) -> Result<(), PrintError> {
 		match token.kind {
-			TokenKind::Literal(Literal::Text) => self.out.push_str(&quote_text(token.fragment.text())?),
+			TokenKind::Literal(Literal::Text) => self.text(token.fragment.text())?,
 			TokenKind::Literal(Literal::Temporal) => {
 				self.out.push('@');
 				self.out.push_str(token.fragment.text());
@@ -41,7 +41,7 @@ impl Printer {
 				self.out.push('@');
 				self.out.push_str(temporal.0.text());
 			}
-			AstLiteral::Text(text) => self.out.push_str(&quote_text(text.0.text())?),
+			AstLiteral::Text(text) => self.text(text.0.text())?,
 			AstLiteral::None(_) => self.out.push_str("none"),
 		}
 		Ok(())

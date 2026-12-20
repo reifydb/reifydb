@@ -46,8 +46,8 @@ fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 	// The old path returns such a constant untouched, so casting it anyway could retype a none.
 	let mut recorded = Recorded::inline(&[
 		"\"none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
-		"\"cast(true, type)\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\"]",
-		"\"cast(none, type)\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
+		"\"cast(true, bool)\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\"]",
+		"\"cast(none, Any)\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let none_type = recorded.old(&env, &none(), rows(1)).unwrap().2[0].get_type();
@@ -77,7 +77,7 @@ fn a_failed_cast_keeps_the_old_error_code_and_fragment() {
 fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	// The target column rides inside the lowered cast, so its none policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"\"cast(a, type)\" FieldType { value_type: Int8, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"1\", \"none\"]",
+		"\"cast(a, int8)\" FieldType { value_type: Int8, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int8);
@@ -102,9 +102,9 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 fn a_cast_of_all_none_matches_the_old_path() {
 	// An all-none input skips the kernel and answers a typed none, which the declared field must match.
 	let mut recorded = Recorded::inline(&[
-		"\"cast(a, type)\" FieldType { value_type: Utf8, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
-		"\"cast(a, type)\" FieldType { value_type: Int64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
-		"\"cast(a, type)\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, utf8)\" FieldType { value_type: Utf8, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, int64)\" FieldType { value_type: Int64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
+		"\"cast(a, bool)\" FieldType { value_type: Bool, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![masked(col("a", ValueType::Int32, vec![Value::Int32(0); 3]), vec![false; 3])]);

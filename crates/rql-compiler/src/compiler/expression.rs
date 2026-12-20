@@ -267,9 +267,6 @@ impl InstructionCompiler {
 					self.emit(Instruction::PushNone);
 				}
 			}
-			Expression::Type(type_expr) => {
-				self.emit(Instruction::PushConst(Value::Type(type_expr.ty.clone())));
-			}
 			Expression::FieldAccess(fa) => match fa.object.as_ref() {
 				Expression::Variable(var) => {
 					self.emit(Instruction::FieldAccess {

@@ -505,7 +505,7 @@ fn a_none_argument_reaches_an_outer_routine_as_an_option() {
 	// meta::type reads its argument field, so a declared int32 where the kernel answers Option(int32) shows the
 	// wrong type.
 	let mut recorded = Recorded::inline(&[
-		"\"meta::type(math::mod(cast(7, type), none))\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"Option(Int32)\"]",
+		"\"meta::type(math::mod(cast(7, int32), none))\" FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"Option(Int32)\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::mod", vec![cast(number("7"), ValueType::Int32), none()])]);
@@ -521,7 +521,7 @@ fn a_none_argument_reaches_an_outer_routine_as_an_option() {
 fn an_untyped_none_first_argument_takes_the_other_arguments_type() {
 	// The kernel sees an untyped none as any and promotes to the other side, so the plan must not answer any.
 	let mut recorded = Recorded::inline(&[
-		"\"math::power(none, cast(3, type))\" FieldType { value_type: Uint64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
+		"\"math::power(none, cast(3, uint64))\" FieldType { value_type: Uint64, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("math::power", vec![none(), cast(number("3"), ValueType::Uint64)]);

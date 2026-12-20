@@ -217,7 +217,6 @@ pub(crate) fn mentions(expression: &Expression, name: &str) -> bool {
 		Expression::Constant(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_)
-		| Expression::Type(_)
 		| Expression::IsVariant(_) => false,
 		Expression::Call(e) => e.args.iter().any(|arg| mentions(arg, name)),
 		Expression::Add(e) => mentions(&e.left, name) || mentions(&e.right, name),

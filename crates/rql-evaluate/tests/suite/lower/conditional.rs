@@ -95,7 +95,7 @@ fn an_if_is_named_after_its_then_branch_whatever_the_rows_pick() {
 
 	let lowered = env.lowered(&expression, input()).unwrap();
 
-	assert_eq!(lowered.0, "\"yes\"");
+	assert_eq!(lowered.0, "'yes'");
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn a_branch_runs_only_on_the_rows_that_pick_it() {
 fn a_branch_of_another_type_errors_even_when_no_row_picks_it() {
 	// A branch type must never depend on which rows pick it, otherwise the same query fails only on some batches.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_012 \"if\" conditional branches produce different columns [\"first branch yields: [a: Int32]\", \"this branch yields: [\\\"x\\\": Utf8]\"]",
+		"RUNTIME_012 \"if\" conditional branches produce different columns [\"first branch yields: [a: Int32]\", \"this branch yields: ['x': Utf8]\"]",
 	]);
 	let env = Env::new();
 	let never = conditional(bool("true"), column("a"), vec![], Some(text("x")));

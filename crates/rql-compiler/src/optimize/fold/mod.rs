@@ -7,7 +7,7 @@ use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	compound::{IfExpression, PrefixExpression, PrefixOperator},
 	constant::ConstantExpression,
-	name::canonical_name,
+	name::display_label,
 	reference::IdentExpression,
 };
 use reifydb_value::{fragment::Fragment, value::Value};
@@ -20,13 +20,13 @@ pub fn fold(expr: &mut Expression) {
 }
 
 pub fn fold_projection(expr: &mut Expression) {
-	let original = canonical_name(expr).text().to_string();
+	let original = display_label(expr).text().to_string();
 	let was_aliased = matches!(expr, Expression::Alias(_));
 	fold(expr);
 	if was_aliased {
 		return;
 	}
-	let new_label = canonical_name(expr).text().to_string();
+	let new_label = display_label(expr).text().to_string();
 	if new_label == original {
 		return;
 	}
@@ -162,8 +162,7 @@ fn fold_children(expr: &mut Expression) {
 		| Expression::Column(_)
 		| Expression::AccessSource(_)
 		| Expression::Variable(_)
-		| Expression::Parameter(_)
-		| Expression::Type(_) => {}
+		| Expression::Parameter(_) => {}
 	}
 }
 

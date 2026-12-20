@@ -19,6 +19,7 @@ pub mod fragment;
 pub mod identifier;
 pub mod name;
 pub mod reference;
+pub mod syntax;
 mod tree_node;
 pub mod variables;
 
@@ -40,7 +41,7 @@ use crate::{
 		ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression, PrefixExpression,
 		RecordExpression, TupleExpression,
 	},
-	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression},
 	identifier::ColumnObject,
 	reference::{
 		CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
@@ -116,8 +117,6 @@ pub enum Expression {
 	In(InExpression),
 
 	Contains(ContainsExpression),
-
-	Type(TypeExpression),
 
 	Parameter(ParameterExpression),
 	Variable(VariableExpression),
@@ -301,10 +300,6 @@ impl Display for Expression {
 			}) => {
 				write!(f, "({} CONTAINS {})", value, list)
 			}
-			Expression::Type(TypeExpression {
-				fragment,
-				..
-			}) => write!(f, "{}", fragment.text()),
 			Expression::Parameter(param) => match param {
 				ParameterExpression::Ordinal {
 					fragment,

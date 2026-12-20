@@ -187,7 +187,6 @@ fn children_mut(expr: &mut Expression) -> Vec<&mut Expression> {
 		Expression::AccessSource(_)
 		| Expression::Column(_)
 		| Expression::Constant(_)
-		| Expression::Type(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_) => vec![],
 	}

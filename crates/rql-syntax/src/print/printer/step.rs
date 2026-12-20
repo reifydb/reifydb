@@ -11,7 +11,7 @@ use crate::{
 			JoinConnector,
 		},
 	},
-	print::{Side, error::PrintError, precedence::Precedence, quote_text},
+	print::{Side, error::PrintError, precedence::Precedence},
 };
 
 impl Printer {
@@ -71,7 +71,7 @@ impl Printer {
 		self.braced_step("assert", node)?;
 		if let Some(message) = &assert.message {
 			self.out.push(' ');
-			self.out.push_str(&quote_text(message.text())?);
+			self.text(message.text())?;
 		}
 		Ok(())
 	}

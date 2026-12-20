@@ -49,7 +49,6 @@ fn splice_into(expr: &mut Expression, spliced: &[(String, Expression)]) {
 		| Expression::AccessSource(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_)
-		| Expression::Type(_)
 		| Expression::IsVariant(_) => (),
 	}
 }

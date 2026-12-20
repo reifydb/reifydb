@@ -6,7 +6,6 @@ use std::{cell::RefCell, collections::VecDeque, slice::from_ref, sync::LazyLock,
 use reifydb_routine::function::{
 	blob::{b58::BlobB58, b64::BlobB64, b64url::BlobB64url, hex::BlobHex, utf8::BlobUtf8},
 	crypto::sha256::CryptoSha256,
-	flow::to_json::OperatorDefToJson,
 	identity::id::Id,
 	is::{anonymous::IsAnonymous, none::IsNone, root::IsRoot, some::IsSome, r#type::IsType},
 	json::{array::JsonArray, object::JsonObject, pretty::JsonPretty, serialize::JsonSerialize},
@@ -719,18 +718,6 @@ fn identity_routines_answer_like_the_column_form() {
 	assert_eq!(value_form(&Id::new(), IdentityId::root(), &[]), Ok(Value::IdentityId(IdentityId::root())));
 	assert_eq!(value_form(&IsRoot::new(), IdentityId::root(), &[]), Ok(Value::Bool(true)));
 	assert_eq!(value_form(&IsAnonymous::new(), IdentityId::root(), &[]), Ok(Value::Bool(false)));
-}
-
-#[test]
-fn flow_to_json_refuses_other_input_like_the_column_form() {
-	// Input that is no blob must stay an execution failure, never an empty text.
-	// Column form answers at 9e0748cb71, one per compared call in call order.
-	let _column = column_answers(&[
-		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"flow_node::to_json only supports Blob input\\\" }\")",
-	]);
-	let to_json = OperatorDefToJson::new();
-	let not_a_blob = same(&to_json, &[text("x")]).expect_err("text is not a blob");
-	assert!(not_a_blob.contains("only supports Blob input"), "{not_a_blob}");
 }
 
 fn uuids(function: &dyn Function, seed: u64, count: usize) -> Vec<Value> {

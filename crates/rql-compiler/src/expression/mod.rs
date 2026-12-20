@@ -5,7 +5,6 @@ pub(crate) mod infix;
 pub(crate) mod matching;
 
 pub mod join;
-pub mod json;
 pub mod variant;
 
 use reifydb_rql_syntax::{

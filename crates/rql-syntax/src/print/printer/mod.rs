@@ -12,12 +12,14 @@ use crate::{
 			UnresolvedObjectIdentifier,
 		},
 	},
-	print::{Side, error::PrintError, needs_parens, precedence::Precedence, quote_ident},
+	print::{Side, error::PrintError, needs_parens, precedence::Precedence, quote_ident, quote_text},
+	token::identifier::{is_identifier_char, is_identifier_start},
 };
 
 pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
+		label: false,
 	};
 	printer.statement(statement)?;
 	Ok(printer.out)
@@ -26,6 +28,16 @@ pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 pub fn print_expr(node: &Ast) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
+		label: false,
+	};
+	printer.node(node, Precedence::None, Side::Left)?;
+	Ok(printer.out)
+}
+
+pub fn print_label(node: &Ast) -> Result<String, PrintError> {
+	let mut printer = Printer {
+		out: String::new(),
+		label: true,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -33,6 +45,7 @@ pub fn print_expr(node: &Ast) -> Result<String, PrintError> {
 
 struct Printer {
 	out: String,
+	label: bool,
 }
 
 impl Printer {
@@ -239,8 +252,32 @@ impl Printer {
 	}
 
 	fn name(&mut self, name: &str) -> Result<(), PrintError> {
-		let quoted = quote_ident(name)?;
-		self.out.push_str(&quoted);
+		match quote_ident(name) {
+			Ok(quoted) => self.out.push_str(&quoted),
+			Err(PrintError::Unrepresentable {
+				..
+			}) if self.label => {
+				self.out.push('`');
+				self.out.push_str(name);
+				self.out.push('`');
+			}
+			Err(error) => return Err(error),
+		}
+		Ok(())
+	}
+
+	fn text(&mut self, text: &str) -> Result<(), PrintError> {
+		match quote_text(text) {
+			Ok(quoted) => self.out.push_str(&quoted),
+			Err(PrintError::Unrepresentable {
+				..
+			}) if self.label => {
+				self.out.push('\'');
+				self.out.push_str(text);
+				self.out.push('\'');
+			}
+			Err(error) => return Err(error),
+		}
 		Ok(())
 	}
 
@@ -257,7 +294,20 @@ impl Printer {
 	fn function_name(&mut self, function: &MaybeQualifiedFunctionIdentifier) -> Result<(), PrintError> {
 		let mut segments: Vec<&str> = function.namespaces.iter().map(|n| n.text()).collect();
 		segments.push(function.name.text());
-		self.path(&segments)
+		for (i, segment) in segments.iter().enumerate() {
+			if i == 0 {
+				self.name(segment)?;
+				continue;
+			}
+			self.out.push_str("::");
+			let mut chars = segment.chars();
+			if chars.next().is_some_and(is_identifier_start) && chars.all(is_identifier_char) {
+				self.out.push_str(segment);
+			} else {
+				self.name(segment)?;
+			}
+		}
+		Ok(())
 	}
 
 	fn object(&mut self, object: &UnresolvedObjectIdentifier) -> Result<(), PrintError> {

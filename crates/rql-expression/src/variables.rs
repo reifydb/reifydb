@@ -135,7 +135,6 @@ fn collect_variable_names(expr: &Expression, names: &mut Vec<String>) {
 		Expression::Constant(_)
 		| Expression::Column(_)
 		| Expression::AccessSource(_)
-		| Expression::Parameter(_)
-		| Expression::Type(_) => {}
+		| Expression::Parameter(_) => {}
 	}
 }

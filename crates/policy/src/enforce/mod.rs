@@ -109,9 +109,7 @@ fn reads_row(expr: &Expression) -> bool {
 		| Expression::Call(_)
 		| Expression::Map(_)
 		| Expression::Extend(_) => true,
-		Expression::Constant(_) | Expression::Type(_) | Expression::Parameter(_) | Expression::Variable(_) => {
-			false
-		}
+		Expression::Constant(_) | Expression::Parameter(_) | Expression::Variable(_) => false,
 		Expression::Alias(e) => reads_row(&e.expression),
 		Expression::Cast(e) => reads_row(&e.expression),
 		Expression::Prefix(e) => reads_row(&e.expression),

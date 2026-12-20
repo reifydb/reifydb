@@ -83,7 +83,7 @@ fn collect(expression: &Expression, found: &mut Vec<Reference>) {
 		Expression::Record(e) => e.fields.iter().for_each(|(_, inner)| collect(inner, found)),
 		Expression::IsVariant(e) => collect(&e.expression, found),
 		Expression::FieldAccess(e) => collect(&e.object, found),
-		Expression::Constant(_) | Expression::Type(_) | Expression::Parameter(_) | Expression::Variable(_) => {}
+		Expression::Constant(_) | Expression::Parameter(_) | Expression::Variable(_) => {}
 	}
 }
 

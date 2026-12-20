@@ -49,7 +49,6 @@ fn children(expr: &Expression) -> Vec<&Expression> {
 		Expression::AccessSource(_)
 		| Expression::Constant(_)
 		| Expression::Column(_)
-		| Expression::Type(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_) => vec![],
 		Expression::Alias(e) => vec![&e.expression],

@@ -28,8 +28,6 @@ reifydb-transaction = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
 postcard = { workspace = true }
 
 [dev-dependencies]

@@ -228,7 +228,6 @@ impl Binder<'_, '_> {
 			Expression::Call(call) => self.call(expression, call),
 			Expression::Variable(variable) => Ok(self.variable(variable)?),
 			Expression::Parameter(parameter) => Ok(self.parameter(parameter)?),
-			Expression::Type(ty) => Ok(constant_of(ty.fragment.text(), Value::Type(ty.ty.clone()))?),
 			Expression::FieldAccess(access) => match access.object.as_ref() {
 				Expression::Variable(variable) => {
 					let (value, field_type) =
