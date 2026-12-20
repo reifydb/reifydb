@@ -4,6 +4,7 @@
 pub mod error;
 pub mod ident;
 pub mod precedence;
+pub mod printer;
 
 use std::borrow::Cow;
 
