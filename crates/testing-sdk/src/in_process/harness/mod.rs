@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, HashMap},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	marker::PhantomData,
 	ops::{Bound, Index},
 };
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, layout::RowLayout, pod::EncodedPodRow},
+	row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
@@ -36,6 +36,7 @@ use reifydb_flow_async::{
 		FlowTransaction,
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
 	},
+	window::engine::tumbling::TumblingIndexEntry,
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -169,6 +170,20 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 				kind: wheel.kind.0,
 				key,
 			}
+		})
+		.collect()
+	}
+
+	pub fn seal_members(&mut self) -> BTreeSet<GroupId> {
+		self.txn.operator_queue_peek(
+			self.operator_id,
+			KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL,
+			Bound::Unbounded,
+			usize::MAX,
+		)
+		.into_iter()
+		.flat_map(|(_, row)| {
+			decode::<TumblingIndexEntry>(&row).expect("tumbling seal row decodes").groups().to_vec()
 		})
 		.collect()
 	}
