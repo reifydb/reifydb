@@ -284,7 +284,7 @@ fn sweep_persists_then_evicts_persistent_object_below_flush_floor() {
 }
 
 #[test]
-fn sweep_evicts_non_persistent_object_without_persisting() {
+fn sweep_keeps_the_live_row_of_a_non_persistent_object_without_persisting() {
 	let (actor, _guard) = build_engine(Arc::new(NonePersistent), Some(CommitVersion(2)));
 	let kind = EntryKind::Source(StorageId::Table(TableId(7)), EntryLayout::Row);
 	let key = ek("ephemeral");
@@ -294,9 +294,14 @@ fn sweep_evicts_non_persistent_object_without_persisting() {
 
 	actor.sweep(CommitVersion(2));
 
+	assert_eq!(
+		actor.commit.get(kind, key.as_ref(), CommitVersion(2)).value().as_deref(),
+		Some(b"v2".as_slice()),
+		"the live row of a non-persistent object has no other copy, so the sweep must keep it"
+	);
 	assert!(
-		matches!(actor.commit.get(kind, key.as_ref(), CommitVersion(2)), VersionedGetResult::NotFound),
-		"non-persistent object must still be evicted below the flush floor"
+		matches!(actor.commit.get(kind, key.as_ref(), CommitVersion(1)), VersionedGetResult::NotFound),
+		"the version v2 replaced is dead and must be dropped"
 	);
 	assert!(
 		matches!(
@@ -455,7 +460,7 @@ fn sweep_invalidates_ephemeral_object_in_read_tier() {
 	let kind = EntryKind::Source(StorageId::Table(TableId(24)), EntryLayout::Row);
 	let key = ek("k");
 
-	point.insert(kind, vec![(key.clone(), CommitVersion(2), Some(val("stale")))]);
+	write(&actor.commit, kind, &key, 1, "v1");
 	write(&actor.commit, kind, &key, 2, "v2");
 
 	actor.sweep(CommitVersion(2));

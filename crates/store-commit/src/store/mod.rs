@@ -17,16 +17,15 @@ use reifydb_runtime::sync::{Arc, map::Map};
 use reifydb_value::{byte_size::ByteSize, count::Count, reifydb_assertions, util::cowvec::CowVec};
 use tracing::{Span, field, instrument};
 
+mod collect;
+
 use crate::{
 	MultiVersionScope, RangeBatch, RangeCursor, RawEntry, TierBatch, VersionedGetResult,
 	config::Config,
-	entry::{Entry, entry_bytes},
+	entry::Entry,
 	memory::MemoryRows,
 	storage::{Read, Remove, RowTallies, Rows, Write},
 };
-
-type EvictablePersist = Vec<(EncodedKey, CommitVersion, Option<CowVec<u8>>)>;
-type EvictableDrop = Vec<(EncodedKey, CommitVersion)>;
 
 #[derive(Clone, Debug)]
 pub struct EvictedVersion {
@@ -352,56 +351,6 @@ impl<R: Remove> CommitStore<R> {
 
 		Span::current().record("total_entry_count", total_entries);
 		removed
-	}
-}
-
-impl<R: Read + Write> CommitStore<R> {
-	#[instrument(name = "store::commit::collect_evictable_below", level = "trace", skip_all, fields(table = ?table, cutoff = cutoff.0))]
-	pub fn collect_evictable_below(
-		&self,
-		table: EntryKind,
-		cutoff: CommitVersion,
-		budget: ByteSize,
-		start: Option<&EncodedKey>,
-	) -> (EvictablePersist, EvictableDrop, ByteSize, Option<EncodedKey>) {
-		let Some(entry) = self.0.entries.get(&table) else {
-			return (Vec::new(), Vec::new(), ByteSize::ZERO, None);
-		};
-		if entry.rows.stats().active_oldest.is_some_and(|oldest| oldest <= cutoff) {
-			entry.rows.close();
-			entry.rows.merge(
-				self.0.config.merge_fan_in,
-				self.0.config.merge_cap,
-				self.0.config.close_threshold,
-				0,
-			);
-		}
-
-		let budget = budget.as_bytes();
-		let mut consumed = 0u64;
-		let mut to_persist: EvictablePersist = Vec::new();
-		let mut to_drop: EvictableDrop = Vec::new();
-		let mut next = None;
-		let from = start.map_or(Bound::Unbounded, |key| Bound::Included(key.as_slice()));
-
-		entry.rows.scan_closed(from, Bound::Unbounded, cutoff, |key, versions| {
-			let Some(visible) = versions.iter().position(|(version, _)| *version <= cutoff) else {
-				return ControlFlow::Continue(());
-			};
-			if !to_persist.is_empty() && consumed >= budget {
-				next = Some(key.clone());
-				return ControlFlow::Break(());
-			}
-			let (version, value) = versions[visible];
-			to_persist.push((key.clone(), version, value.clone()));
-			for (version, value) in &versions[visible..] {
-				consumed += entry_bytes(key, value);
-				to_drop.push((key.clone(), *version));
-			}
-			ControlFlow::Continue(())
-		});
-
-		(to_persist, to_drop, ByteSize::from_bytes(consumed), next)
 	}
 }
 

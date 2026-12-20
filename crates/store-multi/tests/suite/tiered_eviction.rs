@@ -194,9 +194,9 @@ fn eviction_persists_latest_below_w_and_drops_them_from_commit_tier() {
 }
 
 #[test]
-fn persistent_false_object_is_dropped_without_persisting() {
-	// A persistent:false object is RAM-only: skipping its eviction would leave RAM unbounded, and
-	// persisting it would write data that was never meant to be durable.
+fn persistent_false_object_keeps_its_live_row_without_persisting() {
+	// A persistent:false row has no other copy and must live until its required row ttl removes it, never be
+	// persisted.
 	let (store, _guard) = store_with_persistent();
 	let kind = EntryKind::Source(STORAGE, EntryLayout::Row);
 	let k = row_key(1);
@@ -207,9 +207,14 @@ fn persistent_false_object_is_dropped_without_persisting() {
 	sweep_through_store(&store, CommitVersion(2), false);
 
 	let commit_tier = store.commit();
+	assert_eq!(
+		commit_tier.get(kind, k.encode().as_ref(), CommitVersion(2)).value().as_deref(),
+		Some(b"v2".as_slice()),
+		"the live persistent:false row must stay in the commit tier below W"
+	);
 	assert!(
-		matches!(commit_tier.get(kind, k.encode().as_ref(), CommitVersion(2)), VersionedGetResult::NotFound),
-		"a persistent:false object must still be evicted from the commit tier below W"
+		matches!(commit_tier.get(kind, k.encode().as_ref(), CommitVersion(1)), VersionedGetResult::NotFound),
+		"the version v2 replaced is dead and must be dropped"
 	);
 
 	let persistent = store.persistent().unwrap();
@@ -224,7 +229,7 @@ fn persistent_false_object_is_dropped_without_persisting() {
 		"a persistent:false object must NOT be written to the persistent tier"
 	);
 
-	assert_eq!(get(&store, &k, 2), None, "an evicted persistent:false value must read as NotFound");
+	assert_eq!(get(&store, &k, 2), Some(b"v2".to_vec()), "the live persistent:false row must stay readable");
 }
 
 #[test]

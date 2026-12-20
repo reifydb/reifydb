@@ -321,7 +321,11 @@ impl FlushEngine {
 		budget: ByteSize,
 		start: Option<&EncodedKey>,
 	) -> (EvictablePersist, EvictableDrop, ByteSize, Option<EncodedKey>) {
-		self.commit.collect_evictable_below(kind, cutoff, budget, start)
+		if self.is_persistent_object(kind) {
+			self.commit.collect_evictable_below(kind, cutoff, budget, start)
+		} else {
+			self.commit.collect_dead_versions_below(kind, cutoff, budget, start)
+		}
 	}
 
 	#[inline]
