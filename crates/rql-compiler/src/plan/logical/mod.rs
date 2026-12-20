@@ -27,38 +27,34 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use crate::{
-	plan::logical::{
-		alter::{remote_namespace::AlterRemoteNamespaceNode, table::AlterTableNode},
-		control::{AssignNode, ConditionalNode, DeclareNode, DefineClosureNode, ForNode, LoopNode, WhileNode},
-		create::node::{
-			CreateBindingNode, CreateDeferredViewNode, CreateDeferredWindowedViewGroupNode,
-			CreateDictionaryNode, CreateDurableSubscriptionNode, CreateEventNode, CreateMigrationNode,
-			CreateNamespaceNode, CreateProcedureNode, CreateQueueNode, CreateRelationshipNode,
-			CreateRemoteNamespaceNode, CreateRingBufferNode, CreateSequenceNode, CreateSeriesNode,
-			CreateSinkNode, CreateSourceNode, CreateSumTypeNode, CreateTableNode, CreateTestNode,
-			CreateTransactionalViewNode, IndexColumn, MigrateNode, PrimaryKeyColumn, RollbackMigrationNode,
-			RunTestsNode,
-		},
-		drop::node::{
-			DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode,
-			DropNamespaceNode, DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode,
-			DropSeriesNode, DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode,
-			DropViewNode, DropWindowedViewGroupNode,
-		},
-		mutate::node::{
-			DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
-			InsertRingBufferNode, InsertSeriesNode, InsertTableNode, UpdateRingBufferNode,
-			UpdateSeriesNode, UpdateTableNode,
-		},
-		returning::{ReturningNode, ReturningScanNode},
-		security::{
-			AlterAuthenticationMethodNode, AlterIdentityNode, AlterPolicyNode,
-			CreateAuthenticationMethodNode, CreateAuthenticationNode, CreateIdentityAttributeNode,
-			CreateIdentityNode, CreatePolicyNode, CreateRoleNode, DropAuthenticationMethodNode,
-			DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode,
-			DropRoleNode, GrantNode, RevokeNode,
-		},
+use crate::plan::logical::{
+	alter::{remote_namespace::AlterRemoteNamespaceNode, table::AlterTableNode},
+	control::{AssignNode, ConditionalNode, DeclareNode, DefineClosureNode, ForNode, LoopNode, WhileNode},
+	create::node::{
+		CreateBindingNode, CreateDeferredViewNode, CreateDeferredWindowedViewGroupNode, CreateDictionaryNode,
+		CreateDurableSubscriptionNode, CreateEventNode, CreateMigrationNode, CreateNamespaceNode,
+		CreateProcedureNode, CreateQueueNode, CreateRelationshipNode, CreateRemoteNamespaceNode,
+		CreateRingBufferNode, CreateSequenceNode, CreateSeriesNode, CreateSinkNode, CreateSourceNode,
+		CreateSumTypeNode, CreateTableNode, CreateTestNode, CreateTransactionalViewNode, IndexColumn,
+		MigrateNode, PrimaryKeyColumn, RollbackMigrationNode, RunTestsNode,
+	},
+	drop::node::{
+		DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode,
+		DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode,
+		DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
+		DropWindowedViewGroupNode,
+	},
+	mutate::node::{
+		DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
+		InsertRingBufferNode, InsertSeriesNode, InsertTableNode, UpdateRingBufferNode, UpdateSeriesNode,
+		UpdateTableNode,
+	},
+	returning::{ReturningNode, ReturningScanNode},
+	security::{
+		AlterAuthenticationMethodNode, AlterIdentityNode, AlterPolicyNode, CreateAuthenticationMethodNode,
+		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
+		CreateRoleNode, DropAuthenticationMethodNode, DropAuthenticationNode, DropIdentityAttributeNode,
+		DropIdentityNode, DropPolicyNode, DropRoleNode, GrantNode, RevokeNode,
 	},
 };
 

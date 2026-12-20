@@ -386,11 +386,7 @@ fn join(
 	})
 }
 
-fn returning(
-	found: Found,
-	returning: &mut Option<Box<PhysicalPlan>>,
-	scope: &Scope,
-) -> Result<Found, ValueError> {
+fn returning(found: Found, returning: &mut Option<Box<PhysicalPlan>>, scope: &Scope) -> Result<Found, ValueError> {
 	Ok(found.merge(optional(returning, scope.fresh())?))
 }
 

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
-	ast::{
-		ast::{Ast, dml::AstDelete, query::AstFrom},
-		identifier::{
-			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
-			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
-		},
+use reifydb_rql_syntax::ast::{
+	ast::{Ast, dml::AstDelete, query::AstFrom},
+	identifier::{
+		MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
+		UnresolvedObjectIdentifier,
 	},
 };
 use reifydb_transaction::transaction::Transaction;

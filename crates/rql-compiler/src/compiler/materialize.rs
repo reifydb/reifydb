@@ -80,10 +80,7 @@ pub(crate) fn materialize_query_plan_with(
 		PhysicalPlan::ReturningScan(node) => QueryPlan::ReturningScan(node),
 		PhysicalPlan::Returning(node) => QueryPlan::Returning(nodes::ReturningNode {
 			post: Box::new(materialize_query_plan(*node.post)?),
-			pre: node
-				.pre
-				.map(|pre| materialize_query_plan(*pre).map(Box::new))
-				.transpose()?,
+			pre: node.pre.map(|pre| materialize_query_plan(*pre).map(Box::new)).transpose()?,
 		}),
 		PhysicalPlan::Environment(node) => QueryPlan::Environment(node),
 		PhysicalPlan::Scalar(node) => node.into_query_plan(),

@@ -117,19 +117,12 @@ fn inject_plan(
 				.map(|branch| {
 					Ok(ElseIfBranch {
 						condition: branch.condition,
-						then_branch: inject_bodies(
-							branch.then_branch,
-							catalog,
-							tx,
-							walk,
-						)?,
+						then_branch: inject_bodies(branch.then_branch, catalog, tx, walk)?,
 					})
 				})
 				.collect::<Result<_, ValueError>>()?;
-			node.else_branch = node
-				.else_branch
-				.map(|branch| inject_bodies(branch, catalog, tx, walk))
-				.transpose()?;
+			node.else_branch =
+				node.else_branch.map(|branch| inject_bodies(branch, catalog, tx, walk)).transpose()?;
 			Ok(LogicalPlan::Conditional(node))
 		}
 		LogicalPlan::Loop(mut node) => {
