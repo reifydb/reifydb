@@ -12,7 +12,7 @@ use reifydb_core::{
 	operator_with::Emit,
 	row::JoinPick,
 };
-use reifydb_flow::context::FlowContext;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -141,6 +141,7 @@ impl JoinOperator {
 		pick: Option<JoinPick>,
 		left_forget: Option<Duration>,
 		right_forget: Option<Duration>,
+		time: JoinTime,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		let left_node = left.operator;
@@ -163,7 +164,7 @@ impl JoinOperator {
 			left_exprs,
 			right_exprs,
 			bound: RefCell::new(Vec::new()),
-			columns: JoinedRowsCache::new(alias.clone(), natural),
+			columns: JoinedRowsCache::new(alias.clone(), natural, time),
 			alias,
 			left_user_layout,
 			right_user_layout,

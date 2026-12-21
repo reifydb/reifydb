@@ -64,7 +64,10 @@ use reifydb_core::{
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
 };
-use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
+use reifydb_flow::{
+	time_domain::JoinTime,
+	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
+};
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
@@ -138,6 +141,7 @@ fn join_with(
 		pick,
 		left_forget,
 		right_forget,
+		JoinTime::Newer,
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")
@@ -1250,6 +1254,7 @@ fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 			Some(JoinPick::latest()),
 			None,
 			None,
+			JoinTime::Newer,
 			Arc::new(FlowContext::default()),
 		)
 		.expect("the join operator must build")

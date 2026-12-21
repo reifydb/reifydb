@@ -24,6 +24,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
+	time_domain::JoinTime,
 };
 use reifydb_rql_expression::{
 	Expression,
@@ -59,6 +60,7 @@ impl FlowEngineInner {
 		alias: Option<String>,
 		natural: bool,
 		with: JoinWith,
+		time: JoinTime,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		if inputs.len() != 2 {
@@ -146,6 +148,7 @@ impl FlowEngineInner {
 					with.pick,
 					forget_left,
 					forget_right,
+					time,
 					Arc::clone(ctx),
 				)?
 				.with_drop(drop_left, drop_right)

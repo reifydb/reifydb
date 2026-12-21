@@ -15,6 +15,7 @@ use reifydb_core::{
 	internal_error,
 	value::{group::common_key_type, key::extend_key},
 };
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
@@ -48,6 +49,7 @@ pub(crate) struct JoinShape {
 	right_values: Vec<(RowSlot, ValueType)>,
 	row_numbers: bool,
 	times: Option<(RowSlot, RowSlot)>,
+	time: JoinTime,
 }
 
 impl JoinShape {
@@ -57,6 +59,7 @@ impl JoinShape {
 		alias: &Option<Fragment>,
 		excluded_right: &[usize],
 		mode: JoinMode,
+		time: JoinTime,
 	) -> Result<Self, ValueError> {
 		JoinSides {
 			left,
@@ -64,6 +67,7 @@ impl JoinShape {
 			alias,
 			excluded_right,
 			mode,
+			time,
 		}
 		.bind()
 	}
@@ -124,13 +128,17 @@ impl JoinShape {
 			overlay.push(Value::Uint64(row_number));
 		}
 		if let Some((left_time, right_time)) = self.times {
-			let merged =
-				match (left.datetime(left_time), right.and_then(|right| right.datetime(right_time))) {
-					(Some(left), Some(right)) => Value::DateTime(left.max(right)),
-					(Some(left), None) => Value::DateTime(left),
-					(None, _) => Value::none_of(ValueType::DateTime),
-				};
-			overlay.push(merged);
+			let left = left.datetime(left_time);
+			let right = right.and_then(|right| right.datetime(right_time));
+			let picked = match (self.time, left, right) {
+				(JoinTime::Newer, Some(left), Some(right)) => Some(left.max(right)),
+				(JoinTime::Newer, left, _) | (JoinTime::Left, left, _) => left,
+				(JoinTime::Right, left, right) => right.or(left),
+			};
+			overlay.push(match picked {
+				Some(time) => Value::DateTime(time),
+				None => Value::none_of(ValueType::DateTime),
+			});
 		}
 		Ok(Row::new(bases, overlay))
 	}

@@ -6,6 +6,7 @@ use reifydb_codec::row::{
 	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::internal_error;
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -23,6 +24,7 @@ pub(crate) struct JoinSides<'a> {
 	pub alias: &'a Option<Fragment>,
 	pub excluded_right: &'a [usize],
 	pub mode: JoinMode,
+	pub time: JoinTime,
 }
 
 struct Extents {
@@ -66,6 +68,7 @@ impl JoinSides<'_> {
 			right_values,
 			row_numbers,
 			times,
+			time: self.time,
 		};
 		Ok(shape)
 	}

@@ -3,6 +3,9 @@
 
 use std::sync::Arc;
 
+use reifydb_catalog::catalog::Catalog;
+use reifydb_core::{common::TimeDomain, interface::resolved::object::ResolvedObject};
+use reifydb_flow::time_domain::{JoinTime, view_time_domain};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
@@ -31,6 +34,7 @@ struct JoinInputs {
 	left: Box<dyn QueryNode>,
 	right: Box<dyn QueryNode>,
 	alias: Option<Fragment>,
+	time: JoinTime,
 }
 
 pub(crate) fn compile_inner_join(
@@ -91,6 +95,7 @@ pub(crate) fn compile_natural_join(
 		inputs.alias,
 		left_name,
 		node.fragment,
+		inputs.time,
 		context,
 	)?;
 	let join = Box::new(join);
@@ -105,11 +110,97 @@ fn compile_inputs(
 ) -> Result<JoinInputs, ValueError> {
 	let source_name = extract_source_name_from_query(&plans.right);
 	let alias = plans.alias.or(source_name).or_else(|| Some(Fragment::internal("other")));
+	let catalog = &context.services.catalog;
+	let left_event = event_only(catalog, rx, &plans.left)?;
+	let right_event = event_only(catalog, rx, &plans.right)?;
+	let time = match (left_event, right_event) {
+		(true, false) => JoinTime::Left,
+		(false, true) => JoinTime::Right,
+		_ => JoinTime::Newer,
+	};
 	Ok(JoinInputs {
 		left: compile_in(*plans.left, rx, context.clone(), mode)?,
 		right: compile_in(*plans.right, rx, context.clone(), mode)?,
 		alias,
+		time,
 	})
+}
+
+fn event_only(catalog: &Catalog, rx: &mut Transaction<'_>, plan: &QueryPlan) -> Result<bool, ValueError> {
+	let both = |rx: &mut Transaction<'_>, left: &QueryPlan, right: &QueryPlan| -> Result<bool, ValueError> {
+		Ok(event_only(catalog, rx, left)? && event_only(catalog, rx, right)?)
+	};
+	let optional = |rx: &mut Transaction<'_>, input: &Option<Box<QueryPlan>>| -> Result<bool, ValueError> {
+		match input {
+			Some(input) => event_only(catalog, rx, input),
+			None => Ok(false),
+		}
+	};
+	match plan {
+		QueryPlan::TableScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
+		QueryPlan::IndexScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
+		QueryPlan::ViewScan(node) => {
+			Ok(view_time_domain(catalog, &mut rx.reborrow(), node.source.def().id())? == TimeDomain::Event)
+		}
+		QueryPlan::RingBufferScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
+		QueryPlan::SeriesScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
+		QueryPlan::QueueScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
+		QueryPlan::RowPointLookup(node) => object_event_only(catalog, rx, &node.source),
+		QueryPlan::RowListLookup(node) => object_event_only(catalog, rx, &node.source),
+		QueryPlan::RowRangeScan(node) => object_event_only(catalog, rx, &node.source),
+		QueryPlan::ReturningScan(node) => object_event_only(catalog, rx, &node.source),
+		QueryPlan::RowParameterLookup(node) => {
+			Ok(object_event_only(catalog, rx, &node.source)? && event_only(catalog, rx, &node.fallback)?)
+		}
+		QueryPlan::PartitionParameterScan(node) => event_only(catalog, rx, &node.scan),
+		QueryPlan::SeriesParameterScan(node) => event_only(catalog, rx, &node.scan),
+		QueryPlan::Aggregate(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Distinct(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Changes(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Filter(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Gate(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Take(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Sort(node) => event_only(catalog, rx, &node.input),
+		QueryPlan::Lookup(node) => event_only(catalog, rx, &node.left),
+		QueryPlan::Returning(node) => event_only(catalog, rx, &node.post),
+		QueryPlan::Assert(node) => optional(rx, &node.input),
+		QueryPlan::Map(node) => optional(rx, &node.input),
+		QueryPlan::Extend(node) => optional(rx, &node.input),
+		QueryPlan::Patch(node) => optional(rx, &node.input),
+		QueryPlan::Apply(node) => optional(rx, &node.input),
+		QueryPlan::Window(node) => optional(rx, &node.input),
+		QueryPlan::JoinInner(node) => both(rx, &node.left, &node.right),
+		QueryPlan::JoinLeft(node) => both(rx, &node.left, &node.right),
+		QueryPlan::JoinNatural(node) => both(rx, &node.left, &node.right),
+		QueryPlan::Append(node) => both(rx, &node.left, &node.right),
+		QueryPlan::RemoteScan(_)
+		| QueryPlan::TableVirtualScan(_)
+		| QueryPlan::DictionaryScan(_)
+		| QueryPlan::InlineData(_)
+		| QueryPlan::Generator(_)
+		| QueryPlan::Variable(_)
+		| QueryPlan::Environment(_)
+		| QueryPlan::RunTests(_)
+		| QueryPlan::CallFunction(_)
+		| QueryPlan::SharedInput
+		| QueryPlan::SharedWindow => Ok(false),
+	}
+}
+
+fn object_event_only(catalog: &Catalog, rx: &mut Transaction<'_>, object: &ResolvedObject) -> Result<bool, ValueError> {
+	let domain = match object {
+		ResolvedObject::Table(table) => table.def().time.domain(),
+		ResolvedObject::RingBuffer(ringbuffer) => ringbuffer.def().time.domain(),
+		ResolvedObject::Series(series) => series.def().time.domain(),
+		ResolvedObject::Queue(queue) => queue.def().time.domain(),
+		ResolvedObject::View(view) => view_time_domain(catalog, &mut rx.reborrow(), view.def().id())?,
+		ResolvedObject::DeferredView(view) => view_time_domain(catalog, &mut rx.reborrow(), view.def().id())?,
+		ResolvedObject::TransactionalView(view) => {
+			view_time_domain(catalog, &mut rx.reborrow(), view.def().id())?
+		}
+		ResolvedObject::TableVirtual(_) | ResolvedObject::Dictionary(_) => return Ok(false),
+	};
+	Ok(domain == TimeDomain::Event)
 }
 
 fn build_nested_inner(
@@ -117,7 +208,7 @@ fn build_nested_inner(
 	on: Vec<Expression>,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(NestedLoopJoinNode::new_inner(inputs.left, inputs.right, on, inputs.alias, context)?))
+	Ok(Box::new(NestedLoopJoinNode::new_inner(inputs.left, inputs.right, on, inputs.alias, inputs.time, context)?))
 }
 
 fn build_hash_inner(
@@ -125,7 +216,7 @@ fn build_hash_inner(
 	analysis: EquiJoinAnalysis,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(HashJoinNode::new_inner(inputs.left, inputs.right, analysis, inputs.alias, context)?))
+	Ok(Box::new(HashJoinNode::new_inner(inputs.left, inputs.right, analysis, inputs.alias, inputs.time, context)?))
 }
 
 fn build_nested_left(
@@ -133,7 +224,7 @@ fn build_nested_left(
 	on: Vec<Expression>,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(NestedLoopJoinNode::new_left(inputs.left, inputs.right, on, inputs.alias, context)?))
+	Ok(Box::new(NestedLoopJoinNode::new_left(inputs.left, inputs.right, on, inputs.alias, inputs.time, context)?))
 }
 
 fn build_hash_left(
@@ -141,5 +232,5 @@ fn build_hash_left(
 	analysis: EquiJoinAnalysis,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(HashJoinNode::new_left(inputs.left, inputs.right, analysis, inputs.alias, context)?))
+	Ok(Box::new(HashJoinNode::new_left(inputs.left, inputs.right, analysis, inputs.alias, inputs.time, context)?))
 }

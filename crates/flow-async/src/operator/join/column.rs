@@ -8,6 +8,7 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_core::common::JoinType;
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
@@ -104,14 +105,16 @@ struct CachedBuilder {
 pub(crate) struct JoinedRowsCache {
 	alias: Option<String>,
 	natural: bool,
+	time: JoinTime,
 	builders: RefCell<Vec<CachedBuilder>>,
 }
 
 impl JoinedRowsCache {
-	pub(crate) fn new(alias: Option<String>, natural: bool) -> Self {
+	pub(crate) fn new(alias: Option<String>, natural: bool, time: JoinTime) -> Self {
 		Self {
 			alias,
 			natural,
+			time,
 			builders: RefCell::new(Vec::new()),
 		}
 	}
@@ -128,7 +131,8 @@ impl JoinedRowsCache {
 		{
 			return Ok(cached.builder.clone());
 		}
-		let builder = Arc::new(JoinedRowsBuilder::new(&output()?, left, right, &self.alias, self.natural));
+		let builder =
+			Arc::new(JoinedRowsBuilder::new(&output()?, left, right, &self.alias, self.natural, self.time));
 		builders.push(CachedBuilder {
 			left: left.clone(),
 			right: right.cloned(),
@@ -141,6 +145,7 @@ impl JoinedRowsCache {
 pub(crate) struct JoinedRowsBuilder {
 	output: RowLayout,
 	picks: Vec<Pick>,
+	time: JoinTime,
 }
 
 impl JoinedRowsBuilder {
@@ -150,6 +155,7 @@ impl JoinedRowsBuilder {
 		right: Option<&RowLayout>,
 		alias: &Option<String>,
 		natural: bool,
+		time: JoinTime,
 	) -> Self {
 		let left_names: Vec<&str> = left.user_columns().map(|column| column.name.as_str()).collect();
 		let right_columns: Vec<_> = right.map(|right| right.user_columns().collect()).unwrap_or_default();
@@ -180,6 +186,7 @@ impl JoinedRowsBuilder {
 		Self {
 			output: output.clone(),
 			picks,
+			time,
 		}
 	}
 
@@ -334,14 +341,20 @@ impl JoinedRowsBuilder {
 								Value::DateTime(own) => Some(own),
 								_ => None,
 							};
-							match (own, right_times.get(at).copied().flatten()) {
-								(Some(own), Some(right)) => {
-									Value::DateTime(own.max(right))
-								}
-								(Some(own), None) | (None, Some(own)) => {
-									Value::DateTime(own)
-								}
-								(None, None) => none_of(column),
+							let right = right_times.get(at).copied().flatten();
+							let picked = match self.time {
+								JoinTime::Newer => match (own, right) {
+									(Some(own), Some(right)) => {
+										Some(own.max(right))
+									}
+									(own, right) => own.or(right),
+								},
+								JoinTime::Left => own.or(right),
+								JoinTime::Right => right.or(own),
+							};
+							match picked {
+								Some(time) => Value::DateTime(time),
+								None => none_of(column),
 							}
 						}
 						Pick::None => none_of(column),

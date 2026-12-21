@@ -352,7 +352,7 @@ mod join {
 		row::JoinPick,
 		value::rows::typed_column,
 	};
-	use reifydb_flow::context::FlowContext;
+	use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 	use reifydb_flow_async::operator::join::operator::{JoinOperator, JoinSideConfig};
 	use reifydb_rql_compiler::expression::parse_expression;
 	use reifydb_test_harness::engine::TestEngine;
@@ -494,6 +494,7 @@ mod join {
 			latest.then(JoinPick::latest),
 			None,
 			None,
+			JoinTime::Newer,
 			Arc::new(FlowContext::default()),
 		)
 		.expect("the join operator must build")

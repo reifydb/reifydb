@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
@@ -39,9 +40,10 @@ impl NestedLoopJoinNode {
 		right: Box<dyn QueryNode>,
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, on, alias, context, JoinMode::Inner)
+		Self::new(left, right, on, alias, time, context, JoinMode::Inner)
 	}
 
 	pub(crate) fn new_left(
@@ -49,9 +51,10 @@ impl NestedLoopJoinNode {
 		right: Box<dyn QueryNode>,
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, on, alias, context, JoinMode::Left)
+		Self::new(left, right, on, alias, time, context, JoinMode::Left)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::nested_loop::compile")]
@@ -60,10 +63,11 @@ impl NestedLoopJoinNode {
 		right: Box<dyn QueryNode>,
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
-		let shape = JoinShape::new(left.layout(), right.layout(), &alias, &[], mode)?;
+		let shape = JoinShape::new(left.layout(), right.layout(), &alias, &[], mode, time)?;
 		let eval = eval_context_from_query(&context);
 		let on = JoinCondition::new(
 			on.iter().map(|expression| RowExpr::bind(expression, shape.condition(), &eval)).collect(),

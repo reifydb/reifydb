@@ -24,7 +24,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::source::decoded_layout,
-	time_domain::{check_join_drop_requirements, check_window_time_requirements, view_time_domain},
+	time_domain::{check_join_drop_requirements, check_window_time_requirements, join_time, view_time_domain},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions};
@@ -310,19 +310,23 @@ impl FlowEngineInner {
 				alias,
 				natural,
 				with,
-			} => self.add_join(
-				txn,
-				flow_id,
-				operator_id,
-				&inputs,
-				join_type,
-				left,
-				right,
-				alias,
-				natural,
-				with,
-				ctx,
-			)?,
+			} => {
+				let time = join_time(&self.catalog, &mut txn.reborrow(), flow, operator_id)?;
+				self.add_join(
+					txn,
+					flow_id,
+					operator_id,
+					&inputs,
+					join_type,
+					left,
+					right,
+					alias,
+					natural,
+					with,
+					time,
+					ctx,
+				)?
+			}
 			OperatorDef::Distinct {
 				expressions,
 				with,

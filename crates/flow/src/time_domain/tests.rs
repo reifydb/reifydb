@@ -437,3 +437,63 @@ fn a_lookup_forget_over_a_view_of_a_mixed_time_flow_is_rejected_with_flow_049() 
 
 	assert_eq!(err.diagnostic().code, "FLOW_049");
 }
+
+fn join_time_of(left: TimeDomain, right: TimeDomain) -> JoinTime {
+	let mut txn = create_test_admin_transaction();
+	let flow = Harness::new()
+		.node(table(1, left))
+		.node(table(2, right))
+		.node(join(3, None, None))
+		.node(sink(4))
+		.edge(1, 3)
+		.edge(2, 3)
+		.edge(3, 4)
+		.builder
+		.build();
+	join_time(&Catalog::testing(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap()
+}
+
+#[test]
+fn an_event_left_side_joined_to_a_processing_right_side_keeps_the_left_time() {
+	// Otherwise every enriched event row takes wall-clock time and event windows downstream collapse.
+	assert_eq!(join_time_of(TimeDomain::Event, TimeDomain::Processing), JoinTime::Left);
+}
+
+#[test]
+fn an_event_right_side_joined_to_a_processing_left_side_keeps_the_right_time() {
+	// The event side must win whichever input it is, never the wall clock.
+	assert_eq!(join_time_of(TimeDomain::Processing, TimeDomain::Event), JoinTime::Right);
+}
+
+#[test]
+fn two_sides_of_the_same_domain_keep_the_newer_time() {
+	// D13 still holds inside one domain: a joined row is as new as its newest input.
+	assert_eq!(join_time_of(TimeDomain::Event, TimeDomain::Event), JoinTime::Newer);
+	assert_eq!(join_time_of(TimeDomain::Processing, TimeDomain::Processing), JoinTime::Newer);
+}
+
+#[test]
+fn a_side_fed_by_a_mixed_time_view_counts_as_processing() {
+	// A side with any processing source has wall-clock rows, so the pure event side must keep its time.
+	let mut txn = create_test_admin_transaction();
+	create_namespace(&mut txn, "test");
+	let mixed = upstream(
+		&mut txn,
+		"mixed",
+		vec![source_table(TimeDomain::Processing), source_table(TimeDomain::Event)],
+	);
+	let flow = Harness::new()
+		.node(view_source(1, mixed))
+		.node(table(2, TimeDomain::Event))
+		.node(join(3, None, None))
+		.node(sink(4))
+		.edge(1, 3)
+		.edge(2, 3)
+		.edge(3, 4)
+		.builder
+		.build();
+
+	let time = join_time(&Catalog::testing(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap();
+
+	assert_eq!(time, JoinTime::Right);
+}

@@ -13,7 +13,7 @@ use reifydb_core::{
 	operator_with::Emit,
 	value::rows::typed_column,
 };
-use reifydb_flow::context::FlowContext;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_flow_async::operator::{
 	HostOperator, OperatorOutput,
 	distinct::operator::DistinctOperator,
@@ -144,6 +144,7 @@ fn join(engine: &TestEngine, left_schema: RowLayout, right_schema: RowLayout) ->
 		None,
 		None,
 		None,
+		JoinTime::Newer,
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")

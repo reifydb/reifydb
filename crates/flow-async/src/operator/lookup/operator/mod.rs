@@ -20,7 +20,7 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_flow::context::FlowContext;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;
@@ -229,7 +229,7 @@ impl Output {
 impl LookupOperator {
 	pub fn new(config: LookupConfig) -> Result<Self, ValueError> {
 		let forget = LookupForget::new(config.left_forget);
-		let columns = JoinedRowsCache::new(config.alias.clone(), false);
+		let columns = JoinedRowsCache::new(config.alias.clone(), false, JoinTime::Left);
 		let left_kept = dictionary_columns(&config.left_user_layout)?.into_iter().collect();
 		let cache = RefCell::new(LookupCache::new(config.cache_entries));
 		let operator = config.operator;

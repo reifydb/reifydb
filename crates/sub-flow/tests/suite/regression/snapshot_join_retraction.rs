@@ -21,7 +21,7 @@ use reifydb_core::{
 	row::JoinPick,
 	value::rows::typed_column,
 };
-use reifydb_flow::context::FlowContext;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_flow_async::operator::{
 	HostOperator, OperatorOutput, TargetedDiffs,
 	host::TxnHostContext,
@@ -126,6 +126,7 @@ fn join(engine: &TestEngine) -> JoinOperator {
 		Some(JoinPick::latest()),
 		None,
 		None,
+		JoinTime::Newer,
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")

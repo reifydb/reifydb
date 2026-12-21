@@ -76,6 +76,7 @@ mod join_key_normalized;
 mod join_key_type_mismatch;
 mod join_natural;
 mod join_output_columns;
+mod join_time_domains;
 mod join_using_condition_fragment;
 mod join_using_unknown_key_column;
 mod list_param_insert;

@@ -5,6 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowOverlayIndex, RowSlot},
 };
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_rql_evaluate::tree::row::overlay_row;
 use reifydb_value::{
 	fragment::Fragment,
@@ -60,7 +61,8 @@ fn alias() -> Option<Fragment> {
 #[test]
 fn an_inner_join_addresses_the_right_side_after_the_left_bases_and_overlay() {
 	// Right slots not shifted past the left bases and overlay read left values under right names.
-	let shape = JoinShape::new(&left_layout(), &right_layout(), &alias(), &[], JoinMode::Inner).unwrap();
+	let shape = JoinShape::new(&left_layout(), &right_layout(), &alias(), &[], JoinMode::Inner, JoinTime::Newer)
+		.unwrap();
 	let slots: Vec<(&str, RowSlot)> =
 		shape.layout().columns().iter().map(|column| (column.name.as_str(), column.slot)).collect();
 
@@ -103,7 +105,7 @@ fn a_left_join_types_right_columns_optional_and_fills_typed_nones_when_unmatched
 	])
 	.unwrap();
 	let right = RowLayout::overlay([("name".to_string(), FieldType::from(ValueType::Utf8))]).unwrap();
-	let shape = JoinShape::new(&left, &right, &alias(), &[], JoinMode::Left).unwrap();
+	let shape = JoinShape::new(&left, &right, &alias(), &[], JoinMode::Left, JoinTime::Newer).unwrap();
 	let name = &shape.layout().columns()[1];
 
 	assert_eq!(name.name, "r_name");
@@ -132,7 +134,7 @@ fn a_joined_row_takes_the_given_row_number_not_the_left_one() {
 	])
 	.unwrap();
 	let right = RowLayout::overlay([("name".to_string(), FieldType::from(ValueType::Utf8))]).unwrap();
-	let shape = JoinShape::new(&left, &right, &alias(), &[], JoinMode::Inner).unwrap();
+	let shape = JoinShape::new(&left, &right, &alias(), &[], JoinMode::Inner, JoinTime::Newer).unwrap();
 
 	let joined = shape
 		.join(

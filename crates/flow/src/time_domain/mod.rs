@@ -199,6 +199,31 @@ pub fn check_join_drop_requirements(
 	Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinTime {
+	Newer,
+	Left,
+	Right,
+}
+
+pub fn join_time(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	flow: &FlowDag,
+	join: OperatorId,
+) -> Result<JoinTime, ValueError> {
+	let Some(node) = flow.get_operator(&join) else {
+		return Err(ValueError(Box::new(internal!("flow {} has no operator {}", flow.id.0, join.0))));
+	};
+	let left = fed_by_event_time_only(catalog, txn, flow, side_input(node, 0)?)?;
+	let right = fed_by_event_time_only(catalog, txn, flow, side_input(node, 1)?)?;
+	Ok(match (left, right) {
+		(true, false) => JoinTime::Left,
+		(false, true) => JoinTime::Right,
+		_ => JoinTime::Newer,
+	})
+}
+
 fn side_input(operator: &FlowNode, side: usize) -> Result<OperatorId, ValueError> {
 	match operator.inputs.get(side) {
 		Some(input) => Ok(*input),

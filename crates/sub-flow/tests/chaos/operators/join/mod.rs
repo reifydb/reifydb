@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb_core::{common::JoinType, operator_with::Emit, row::JoinPick};
-use reifydb_flow::context::FlowContext;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_flow_async::operator::{
 	HostOperator,
 	join::operator::{JoinOperator, JoinSideConfig},
@@ -153,6 +153,7 @@ pub fn build(
 		variant.latest.then(JoinPick::latest),
 		left_ttl,
 		right_ttl,
+		JoinTime::Newer,
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")

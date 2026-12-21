@@ -11,6 +11,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
@@ -138,9 +139,10 @@ impl HashJoinNode {
 		right: Box<dyn QueryNode>,
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, analysis, alias, context, JoinMode::Inner)
+		Self::new(left, right, analysis, alias, time, context, JoinMode::Inner)
 	}
 
 	pub(crate) fn new_left(
@@ -148,9 +150,10 @@ impl HashJoinNode {
 		right: Box<dyn QueryNode>,
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, analysis, alias, context, JoinMode::Left)
+		Self::new(left, right, analysis, alias, time, context, JoinMode::Left)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::compile")]
@@ -159,13 +162,14 @@ impl HashJoinNode {
 		right: Box<dyn QueryNode>,
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
+		time: JoinTime,
 		context: Arc<QueryContext>,
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
 		let left_layout = left.layout();
 		let right_layout = right.layout();
 		let excluded = Vec::new();
-		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode)?;
+		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode, time)?;
 		let keys = bind_keys(left_layout, right_layout, &analysis.equi_keys);
 		let (keys, unbound) = split_bound(keys);
 		let residual = bind_residual(&analysis.residual, &shape, &context);

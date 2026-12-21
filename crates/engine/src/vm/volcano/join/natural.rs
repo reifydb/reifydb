@@ -11,6 +11,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_core::{common::JoinType, error::diagnostic::operation, internal_error};
+use reifydb_flow::time_domain::JoinTime;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
@@ -115,6 +116,7 @@ impl NaturalJoinNode {
 		alias: Option<Fragment>,
 		left_name: Option<Fragment>,
 		fragment: Fragment,
+		time: JoinTime,
 		_context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
 		let mode = join_mode(join_type);
@@ -122,7 +124,7 @@ impl NaturalJoinNode {
 		let right_layout = right.layout();
 		let common = common_columns(left_layout, right_layout);
 		let excluded = list_shared_right(&common);
-		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode)?;
+		let shape = JoinShape::new(left_layout, right_layout, &alias, &excluded, mode, time)?;
 		let keys = bind_keys(left_layout, right_layout, &common, &left_name, &alias, &fragment);
 		let (keys, unbound) = split_bound(keys);
 		let node = Self {
