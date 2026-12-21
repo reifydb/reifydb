@@ -230,6 +230,19 @@ impl Catalog {
 		Ok(ident)
 	}
 
+	#[instrument(name = "catalog::identity::create_with_id", level = "info", skip(self, txn))]
+	pub fn create_identity_with_id(
+		&self,
+		txn: &mut AdminTransaction,
+		name: &str,
+		id: IdentityId,
+		kind: IdentityKind,
+	) -> Result<Identity, ValueError> {
+		let ident = CatalogStore::create_identity_with_id(txn, name, id, kind)?;
+		txn.track_identity_created(ident.clone())?;
+		Ok(ident)
+	}
+
 	#[instrument(name = "catalog::identity::rename", level = "info", skip(self, txn))]
 	pub fn rename_identity(
 		&self,
