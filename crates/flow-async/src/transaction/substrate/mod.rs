@@ -82,6 +82,7 @@ pub fn operator_section(
 		let state_key = GroupStateKey::bound_unchecked(inner);
 		match pending.pre_at(key) {
 			Some(exists) => existed.push(exists),
+			None if matches!(write, PendingWrite::Remove { .. }) => existed.push(false),
 			None => {
 				unknown_at.push(existed.len());
 				probes.push((operator, state_key.clone()));
