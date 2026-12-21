@@ -187,11 +187,16 @@ pub trait DbExt: AsDatabase {
 	}
 
 	fn await_all_flows(&self, timeout: impl Into<Duration>) {
-		await_flows(self.database(), timeout.into(), false);
+		self.try_await_all_flows(timeout).unwrap_or_else(|e| panic!("waiting for flows failed: {e}"));
+	}
+
+	fn try_await_all_flows(&self, timeout: impl Into<Duration>) -> Result<(), ValueError> {
+		await_flows(self.database(), timeout.into(), false)
 	}
 
 	fn await_all_flows_advancing(&self, timeout: impl Into<Duration>) {
-		await_flows(self.database(), timeout.into(), true);
+		await_flows(self.database(), timeout.into(), true)
+			.unwrap_or_else(|e| panic!("waiting for flows failed: {e}"));
 	}
 
 	fn await_flow_ticks(&self, timeout: impl Into<Duration>) {
@@ -300,9 +305,7 @@ pub trait DbExt: AsDatabase {
 			if got == want || wait.expired() {
 				return got;
 			}
-			if let Some(flow) = db.progress().flow() {
-				flow.wake_all();
-			}
+			kick_background_work(db);
 			wait.step();
 		}
 	}
@@ -343,31 +346,22 @@ pub trait DbExt: AsDatabase {
 
 impl<T: AsDatabase + ?Sized> DbExt for T {}
 
-fn await_flows(db: &Database, timeout: Duration, moves_time: bool) {
+fn await_flows(db: &Database, timeout: Duration, moves_time: bool) -> Result<(), ValueError> {
 	let progress = db.progress();
 	let Some(flow) = progress.flow() else {
-		return;
+		return Ok(());
 	};
 	let mut wait = Wait::new(db, timeout, moves_time);
 	loop {
-		let target =
-			progress.tx().current().unwrap_or_else(|e| panic!("reading the current version failed: {e}"));
+		let target = progress.tx().current()?;
 		let step = if wait.expired() {
 			NO_WAIT
 		} else {
 			POLL_STEP
 		};
-		let caught_up = progress
-			.reader()
-			.wait_for_flow_caught_up(target, step)
-			.unwrap_or_else(|e| panic!("waiting for flows failed: {e}"));
-		if caught_up {
-			let now = progress
-				.tx()
-				.current()
-				.unwrap_or_else(|e| panic!("reading the current version failed: {e}"));
-			if now == target {
-				return;
+		if progress.reader().wait_for_flow_caught_up(target, step)? {
+			if progress.tx().current()? == target {
+				return Ok(());
 			}
 			continue;
 		}
@@ -386,6 +380,14 @@ fn await_count_at_least(db: &Database, rql: &str, want: usize, timeout: Duration
 		if got >= want || wait.expired() {
 			return got;
 		}
+		kick_background_work(db);
 		wait.step();
+	}
+}
+
+fn kick_background_work(db: &Database) {
+	let progress = db.progress();
+	if let Some(flow) = progress.flow() {
+		flow.wake_all();
 	}
 }
