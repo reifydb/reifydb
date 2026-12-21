@@ -17,16 +17,25 @@ use tokio::{select, sync::watch};
 #[derive(Debug)]
 pub enum RemoteEphemeralSubscriptionError {
 	Connect(String),
-	EphemeralSubscribe(String),
+	Rejected(ValueError),
+	NoAck,
+}
+
+impl RemoteEphemeralSubscriptionError {
+	pub fn into_rejected(self) -> Result<ValueError, String> {
+		match self {
+			RemoteEphemeralSubscriptionError::Rejected(err) => Ok(err),
+			other => Err(other.to_string()),
+		}
+	}
 }
 
 impl fmt::Display for RemoteEphemeralSubscriptionError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
 			RemoteEphemeralSubscriptionError::Connect(e) => write!(f, "Failed to connect to remote: {}", e),
-			RemoteEphemeralSubscriptionError::EphemeralSubscribe(e) => {
-				write!(f, "Remote subscribe failed: {}", e)
-			}
+			RemoteEphemeralSubscriptionError::Rejected(e) => write!(f, "Remote subscribe failed: {}", e),
+			RemoteEphemeralSubscriptionError::NoAck => write!(f, "remote acknowledged no subscription"),
 		}
 	}
 }
@@ -58,14 +67,10 @@ pub async fn connect_remote(
 	let sub = client
 		.ephemeral_subscribe(&[EphemeralSubscribeItem::new(body, config)])
 		.await
-		.map_err(|e| RemoteEphemeralSubscriptionError::EphemeralSubscribe(e.to_string()))?
+		.map_err(RemoteEphemeralSubscriptionError::Rejected)?
 		.into_iter()
 		.next()
-		.ok_or_else(|| {
-			RemoteEphemeralSubscriptionError::EphemeralSubscribe(
-				"remote acknowledged no subscription".to_string(),
-			)
-		})?;
+		.ok_or(RemoteEphemeralSubscriptionError::NoAck)?;
 	Ok(RemoteEphemeralSubscription {
 		inner: sub,
 	})

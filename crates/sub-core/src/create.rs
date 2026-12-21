@@ -5,6 +5,7 @@ use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
+use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
@@ -23,6 +24,7 @@ pub enum CreateEphemeralSubscriptionResult {
 	Remote {
 		address: String,
 		body: String,
+		map: SourceMap,
 		token: Option<String>,
 		hydration: HydrationConfig,
 		throttle: Option<Duration>,
@@ -56,10 +58,12 @@ pub async fn create_ephemeral_subscription<H: EphemeralSubscribeHost>(
 		EphemeralSubscribeOutcome::Remote {
 			address,
 			body,
+			map,
 			token,
 		} => CreateEphemeralSubscriptionResult::Remote {
 			address,
 			body,
+			map,
 			token,
 			hydration: options.hydration,
 			throttle: options.throttle,

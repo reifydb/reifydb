@@ -12,7 +12,7 @@ use reifydb_model::interface::catalog::{
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_value::{
-	error::ValueError,
+	error::{Diagnostic, ValueError},
 	params::Params,
 	reifydb_assertions,
 	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
@@ -69,6 +69,10 @@ pub enum EphemeralSubscribeError<E> {
 		index: usize,
 		message: String,
 	},
+	RemoteRejected {
+		index: usize,
+		diagnostic: Box<Diagnostic>,
+	},
 	LeaseFailed {
 		code: &'static str,
 		message: String,
@@ -91,6 +95,10 @@ impl<E> EphemeralSubscribeError<E> {
 				..
 			}
 			| EphemeralSubscribeError::RemoteConnect {
+				index,
+				..
+			}
+			| EphemeralSubscribeError::RemoteRejected {
 				index,
 				..
 			}
@@ -306,6 +314,7 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 			Ok(CreateEphemeralSubscriptionResult::Remote {
 				address,
 				body,
+				map,
 				token: ns_token,
 				hydration,
 				throttle,
@@ -313,7 +322,7 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 			}) => {
 				let service = ctx.engine().ioc().resolve::<EphemeralSubscriptionServiceRef>()?;
 				let remote_sub = match connect_remote_ephemeral_subscription::<S, H::Error>(
-					index, address, body, ns_token, hydration, throttle, linger, format,
+					index, address, body, map, query, ns_token, hydration, throttle, linger, format,
 				)
 				.await
 				{

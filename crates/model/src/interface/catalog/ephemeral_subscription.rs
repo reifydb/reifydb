@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
@@ -59,6 +60,7 @@ pub enum EphemeralSubscribeOutcome {
 	Remote {
 		address: String,
 		body: String,
+		map: SourceMap,
 		token: Option<String>,
 	},
 }

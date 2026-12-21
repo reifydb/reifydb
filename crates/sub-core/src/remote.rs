@@ -21,6 +21,12 @@ mod disabled {
 	#[derive(Debug)]
 	pub struct RemoteEphemeralSubscriptionError;
 
+	impl RemoteEphemeralSubscriptionError {
+		pub fn into_rejected(self) -> Result<ValueError, String> {
+			Err(self.to_string())
+		}
+	}
+
 	impl fmt::Display for RemoteEphemeralSubscriptionError {
 		fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 			write!(f, "Remote subscriptions require the `remote` feature of reifydb-sub-core")

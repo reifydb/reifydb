@@ -440,6 +440,13 @@ fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError
 			message,
 			..
 		} => Status::unavailable(message),
+		EphemeralSubscribeError::RemoteRejected {
+			diagnostic,
+			..
+		} => Status::from(SubServerGrpcError::from(ExecuteError::Engine {
+			diagnostic: Arc::from(diagnostic),
+			rql: String::new(),
+		})),
 		EphemeralSubscribeError::LeaseFailed {
 			code,
 			message,

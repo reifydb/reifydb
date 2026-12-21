@@ -192,6 +192,10 @@ fn ephemeral_subscribe_error_response(request_id: &str, err: EphemeralSubscribeE
 			message,
 			..
 		} => Response::internal_error(request_id, "REMOTE_EPHEMERAL_SUBSCRIBE_FAILED", message),
+		EphemeralSubscribeError::RemoteRejected {
+			diagnostic,
+			..
+		} => Response::error(request_id, *diagnostic),
 		EphemeralSubscribeError::LeaseFailed {
 			code,
 			message,

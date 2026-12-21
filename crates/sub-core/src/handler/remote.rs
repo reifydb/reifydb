@@ -12,6 +12,9 @@ use reifydb_model::interface::catalog::{
 	ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 #[cfg(not(reifydb_single_threaded))]
+use reifydb_engine::remote::position::remap;
+use reifydb_rql_syntax::print::map::SourceMap;
+#[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::ValueError;
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::reifydb_assertions;
@@ -34,6 +37,8 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	index: usize,
 	_address: String,
 	_body: String,
+	_map: SourceMap,
+	_query: &str,
 	_ns_token: Option<String>,
 	_hydration: HydrationConfig,
 	_throttle: Option<Duration>,
@@ -53,6 +58,8 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	index: usize,
 	address: String,
 	body: String,
+	map: SourceMap,
+	query: &str,
 	ns_token: Option<String>,
 	hydration: HydrationConfig,
 	throttle: Option<Duration>,
@@ -68,12 +75,33 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 		throttle: throttle.map(ClientThrottle::new),
 		linger: linger.map(ClientLinger::new),
 	};
-	connect_remote(&address, &body, config, ns_token.as_deref(), client_format).await.map_err(|e| {
-		EphemeralSubscribeError::RemoteConnect {
-			index,
-			message: e.to_string(),
+	connect_remote(&address, &body, config, ns_token.as_deref(), client_format)
+		.await
+		.map_err(|e| rejected_or_connect(index, e.into_rejected(), &map, query))
+}
+
+#[cfg(not(reifydb_single_threaded))]
+fn rejected_or_connect<E>(
+	index: usize,
+	rejected: Result<ValueError, String>,
+	map: &SourceMap,
+	query: &str,
+) -> EphemeralSubscribeError<E> {
+	match rejected {
+		Ok(err) => {
+			let mut diagnostic = err.diagnostic();
+			remap(&mut diagnostic, map);
+			diagnostic.with_rql(query.to_string());
+			EphemeralSubscribeError::RemoteRejected {
+				index,
+				diagnostic: Box::new(diagnostic),
+			}
 		}
-	})
+		Err(message) => EphemeralSubscribeError::RemoteConnect {
+			index,
+			message,
+		},
+	}
 }
 
 #[cfg(reifydb_single_threaded)]

@@ -14,7 +14,7 @@ use reifydb_model::{
 };
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_plan::query::QueryPlan;
-use reifydb_rql_syntax::{ast::parse, print::printer::print};
+use reifydb_rql_syntax::{ast::parse, print::printer::print_mapped};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -73,9 +73,11 @@ impl Executor {
 
 		let plan = match plan {
 			QueryPlan::RemoteScan(remote) => {
+				let (body, map) = print_mapped(&remote.query)?;
 				return Ok(EphemeralSubscribeOutcome::Remote {
 					address: remote.address,
-					body: print(&remote.query)?,
+					body,
+					map,
 					token: remote.token,
 				});
 			}
