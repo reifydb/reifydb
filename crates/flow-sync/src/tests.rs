@@ -3,7 +3,12 @@
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{layout::RowLayout, shape::RowFamily, table::EncodedTableRow, view::Row},
+	row::{
+		layout::RowLayout,
+		shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+		table::EncodedTableRow,
+		view::Row,
+	},
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -110,7 +115,8 @@ fn runtime_context() -> RuntimeContext {
 }
 
 fn sink(view: &View) -> TableSink {
-	TableSink::new(OperatorId(1), view.clone(), "ns::view".to_string(), runtime_context())
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, view.columns()), RowShapeId(1));
+	TableSink::new(OperatorId(1), view.clone(), "ns::view".to_string(), shape, runtime_context())
 }
 
 fn positions_layout() -> RowLayout {

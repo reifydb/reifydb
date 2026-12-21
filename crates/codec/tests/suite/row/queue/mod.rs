@@ -4,17 +4,20 @@
 use reifydb_codec::row::{
 	bytes::{QUEUE_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE},
 	queue::EncodedQueueRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::{
 	encoding::LeBytes,
 	value::{datetime::DateTime, value_type::ValueType},
 };
 
-fn shape() -> RowShape {
-	RowShape::new(
-		RowFamily::Queue,
-		vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+fn shape() -> RegisteredRowShape {
+	RegisteredRowShape::new(
+		RowShape::new(
+			RowFamily::Queue,
+			vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+		),
+		RowShapeId(7),
 	)
 }
 
@@ -22,13 +25,13 @@ fn shape() -> RowShape {
 fn the_queue_header_is_the_source_header_plus_one_instant() {
 	// Any other width silently reinterprets every field offset in every stored queue row.
 	assert_eq!(QUEUE_HEADER_SIZE, SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE);
-	assert_eq!(QUEUE_HEADER_SIZE, 25);
+	assert_eq!(QUEUE_HEADER_SIZE, 21);
 	assert_eq!(shape().header_size(), QUEUE_HEADER_SIZE);
 }
 
 #[test]
 fn the_bitvec_starts_after_not_before_so_fields_do_not_alias_the_instant() {
-	// At a 17-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
+	// At a 13-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
 	let shape = shape();
 
 	assert_eq!(shape.data_offset(), QUEUE_HEADER_SIZE + shape.bitvec_size());
@@ -127,6 +130,10 @@ fn thawing_a_frozen_row_reschedules_it_without_disturbing_the_rest_of_the_header
 #[test]
 #[should_panic(expected = "allocate_queue on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_queue_row() {
-	// An attempt shape is two bytes wider, so its bitvec would sit inside the slot queue reads as not_before.
-	RowShape::new(RowFamily::QueueAttempt, vec![RowShapeField::of("id", ValueType::Int32)]).allocate_queue();
+	// A table header is 8 bytes narrower, so its bitvec would sit inside the slot queue reads as not_before.
+	RegisteredRowShape::new(
+		RowShape::new(RowFamily::Table, vec![RowShapeField::of("id", ValueType::Int32)]),
+		RowShapeId(7),
+	)
+	.allocate_queue();
 }

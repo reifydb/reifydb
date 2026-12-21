@@ -114,7 +114,7 @@ impl SeriesInsertWrite {
 			namespace: &self.namespace,
 			series,
 		};
-		let shape = services.catalog.get_or_create_series_shape(txn, series)?;
+		let shape = services.catalog.find_series_shape(txn, series)?;
 		let variant_tags = sumtype_variant_tags(&services.catalog, txn, &series.columns)?;
 		let pipeline = build_series_pipeline(series, &self.fragments, &self.context, &variant_tags);
 		let object = ObjectId::series(series.id);

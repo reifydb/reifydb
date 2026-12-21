@@ -6,7 +6,7 @@ pub(crate) mod encode;
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::registered::RegisteredRowShape, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
 	interface::{
@@ -66,7 +66,7 @@ pub(crate) struct QueueTarget<'a> {
 pub(crate) struct QueueInsertWrite {
 	namespace: Namespace,
 	queue: Queue,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
 	has_deduplication: bool,
@@ -93,7 +93,7 @@ pub(crate) fn prepare_insert_queue(
 	} = plan;
 
 	let (namespace, queue) = resolve_insert_queue_target(services, txn, &target)?;
-	let shape = services.catalog.get_or_create_queue_shape(txn, &queue)?;
+	let shape = services.catalog.find_queue_shape(txn, &queue)?;
 	let target_data = QueueTarget {
 		namespace: &namespace,
 		queue: &queue,

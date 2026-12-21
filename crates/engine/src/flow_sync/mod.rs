@@ -4,7 +4,10 @@
 use std::{collections::BTreeSet, num::NonZeroU64, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, shape::registered::RegisteredRowShape},
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	flow::dag::FlowDag,
@@ -232,6 +235,10 @@ impl Lookup for FlowTransaction<'_> {
 
 	fn view(&mut self, id: ViewId) -> Result<View, ValueError> {
 		self.catalog.get_view(&mut self.tx, id)
+	}
+
+	fn view_shape(&mut self, view: &View) -> Result<RegisteredRowShape, ValueError> {
+		self.catalog.find_view_shape(&mut self.tx, view)
 	}
 
 	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {

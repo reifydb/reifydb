@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{constraint::encode_type_constraint_info, row::shape::RowShape, writer::Writer};
-use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeKey};
+use reifydb_codec::{
+	constraint::encode_type_constraint_info, row::shape::registered::RegisteredRowShape, writer::Writer,
+};
+use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;
 
-use super::shape::{shape_field, shape_header};
+use super::shape::{shape_field, shape_header, shape_index};
 
 #[instrument(
 	name = "shape_store::create",
 	level = "debug",
 	skip(txn, shape),
-	fields(fingerprint = ?shape.fingerprint(), field_count = shape.field_count())
+	fields(id = %shape.id(), fingerprint = ?shape.fingerprint(), field_count = shape.field_count())
 )]
-pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RowShape) -> Result<(), ValueError> {
-	let fingerprint = shape.fingerprint();
+pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowShape) -> Result<(), ValueError> {
+	let id = shape.id();
 
 	reifydb_assertions! {
 		assert!(
@@ -26,7 +28,7 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RowShape) -> R
 		);
 	}
 	txn.set(vec![(
-		RowShapeKey::new(fingerprint).into(),
+		RowShapeKey::new(id).into(),
 		shape_header::encode(shape.family(), shape.field_count() as u16).into_bytes(),
 	)])?;
 
@@ -41,8 +43,10 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RowShape) -> R
 		shape_field::SHAPE.set::<u32>(&mut field_row, shape_field::OFFSET, field.offset);
 		shape_field::SHAPE.set::<u32>(&mut field_row, shape_field::SIZE, field.size);
 
-		txn.set(vec![(RowShapeFieldKey::new(fingerprint, idx as u16).into(), field_row.freeze().into())])?;
+		txn.set(vec![(RowShapeFieldKey::new(id, idx as u16).into(), field_row.freeze().into())])?;
 	}
+
+	txn.set(vec![(RowShapeFingerprintKey::new(shape.fingerprint()).into(), shape_index::encode(id).into_bytes())])?;
 
 	Ok(())
 }

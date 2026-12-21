@@ -5,7 +5,9 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_codec::row::{bytes::EncodedRowBuilder, shape::RowShape, table::EncodedTableRowBuilder};
+use reifydb_codec::row::{
+	bytes::EncodedRowBuilder, shape::registered::RegisteredRowShape, table::EncodedTableRowBuilder,
+};
 use reifydb_core::{
 	interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table},
 	internal_error,
@@ -35,7 +37,7 @@ struct TableInsert<'a> {
 	writer: &'a Writer<'a>,
 	namespace: &'a Namespace,
 	table: &'a Table,
-	shape: &'a RowShape,
+	shape: &'a RegisteredRowShape,
 }
 
 pub(crate) fn execute_table_insert<V: ValidationMode>(
@@ -46,7 +48,7 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 	let catalog = writer.catalog;
 	let (namespace, table) = resolve_table(catalog, txn, pending)?;
 	let mut transaction = Transaction::Command(txn);
-	let shape = catalog.get_or_create_table_shape(&mut transaction, &table)?;
+	let shape = catalog.find_table_shape(&mut transaction, &table)?;
 	let coerced = coerce_rows(&pending.rows, &table.columns, false, &table.name, &writer.coercer)?;
 	let insert = TableInsert {
 		writer,
@@ -89,12 +91,12 @@ impl TableInsert<'_> {
 				table.name
 			));
 		}
-		let fingerprint = self.shape.fingerprint();
+		let shape_id = self.shape.id();
 		let times = RowTime::new(&table.name, &table.time, self.shape);
 		let mut encoded = EncodedTableRows::default();
 		for (index, row) in rows.iter().enumerate() {
 			let mut row = EncodedTableRowBuilder::wrap(row.clone());
-			if row.fingerprint() != fingerprint {
+			if row.shape_id() != shape_id {
 				return Err(internal_error!(
 					"encoded insert into {}: row {} was built for another shape",
 					table.name,

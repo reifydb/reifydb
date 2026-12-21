@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
+use reifydb_codec::row::{
+	shape::{RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
+	table::EncodedTableRow,
+};
 use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
@@ -38,7 +41,7 @@ fn rows_with_stamps(stamps: &[SystemColumn], time: i64) -> (RowLayout, Vec<Row>)
 fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Result<Vec<EncodedBytes>, ValueError> {
 	let columns = [target("n", ValueType::Int32)];
 	let sink = sink_rows(&mut None, "ns::v", layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
-	encode_rows(shape, &columns, &sink.values, &sink)
+	encode_rows(&RegisteredRowShape::new(shape.clone(), RowShapeId(1)), &columns, &sink.values, &sink)
 }
 
 #[test]

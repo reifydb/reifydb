@@ -7,7 +7,7 @@ pub(crate) mod rows;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 	view::Row,
 };
@@ -27,24 +27,22 @@ use crate::{
 };
 
 pub(crate) fn decode_table_rows(
-	shape: &RowShape,
 	ids: &[RowNumber],
 	bytes_slice: &[EncodedBytes],
-	mut stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	mut stored_shape: impl FnMut(RowShapeId) -> Result<RowShape, ValueError>,
 ) -> Result<Vec<Row>, ValueError> {
-	let current = shape.fingerprint();
-	let mut last = shape.clone();
+	let mut last: Option<(RowShapeId, RowShape)> = None;
 	ids.iter()
 		.zip(bytes_slice)
 		.map(|(id, bytes)| {
-			let fingerprint = EncodedTableRow::view(bytes).fingerprint();
-			if last.fingerprint() != fingerprint {
-				last = match fingerprint == current {
-					true => shape.clone(),
-					false => stored_shape(fingerprint)?,
-				};
-			}
-			Ok(lifted_row(last.clone(), *id, bytes.clone(), CommitVersion(0), false))
+			let shape_id = EncodedTableRow::view(bytes).shape_id();
+			let shape = match last.take() {
+				Some((last_id, shape)) if last_id == shape_id => shape,
+				_ => stored_shape(shape_id)?,
+			};
+			let row = lifted_row(shape.clone(), *id, bytes.clone(), CommitVersion(0), false);
+			last = Some((shape_id, shape));
+			Ok(row)
 		})
 		.collect()
 }
@@ -53,11 +51,10 @@ pub(crate) fn load_stored_shape(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	table: &Table,
-	fingerprint: RowShapeFingerprint,
+	shape_id: RowShapeId,
 ) -> Result<RowShape, ValueError> {
-	catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
-		internal_error!("Row shape with fingerprint {:?} not found for table {}", fingerprint, table.name)
-	})
+	catalog.get_or_load_row_shape(shape_id, txn)?
+		.ok_or_else(|| internal_error!("Row shape with id {:?} not found for table {}", shape_id, table.name))
 }
 
 struct StoredShapes<'a> {
@@ -66,12 +63,8 @@ struct StoredShapes<'a> {
 }
 
 impl StoredShapes<'_> {
-	fn load(
-		&self,
-		transaction: &mut Transaction<'_>,
-		fingerprint: RowShapeFingerprint,
-	) -> Result<RowShape, ValueError> {
-		load_stored_shape(self.catalog, transaction, self.table, fingerprint)
+	fn load(&self, transaction: &mut Transaction<'_>, shape_id: RowShapeId) -> Result<RowShape, ValueError> {
+		load_stored_shape(self.catalog, transaction, self.table, shape_id)
 	}
 }
 
@@ -142,8 +135,8 @@ impl TableOperations for CommandTransaction {
 			catalog,
 			table,
 		};
-		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, fingerprint| {
-			shapes.load(&mut Transaction::Command(txn), fingerprint)
+		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
+			shapes.load(&mut Transaction::Command(txn), shape_id)
 		})
 	}
 
@@ -159,8 +152,8 @@ impl TableOperations for CommandTransaction {
 			catalog,
 			table,
 		};
-		remove_rows(self, table, ids, partitions, displayed, |txn, fingerprint| {
-			shapes.load(&mut Transaction::Command(txn), fingerprint)
+		remove_rows(self, table, ids, partitions, displayed, |txn, shape_id| {
+			shapes.load(&mut Transaction::Command(txn), shape_id)
 		})
 	}
 }
@@ -184,8 +177,8 @@ impl TableOperations for AdminTransaction {
 			catalog,
 			table,
 		};
-		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, fingerprint| {
-			shapes.load(&mut Transaction::Admin(txn), fingerprint)
+		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
+			shapes.load(&mut Transaction::Admin(txn), shape_id)
 		})
 	}
 
@@ -201,8 +194,8 @@ impl TableOperations for AdminTransaction {
 			catalog,
 			table,
 		};
-		remove_rows(self, table, ids, partitions, displayed, |txn, fingerprint| {
-			shapes.load(&mut Transaction::Admin(txn), fingerprint)
+		remove_rows(self, table, ids, partitions, displayed, |txn, shape_id| {
+			shapes.load(&mut Transaction::Admin(txn), shape_id)
 		})
 	}
 }

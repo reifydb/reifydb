@@ -5,11 +5,9 @@ use std::ops::Deref;
 
 use reifydb_value::value::datetime::DateTime;
 
-use crate::row::{
-	bytes::{
-		EncodedBytes, EncodedRowBuilder, QUEUE_ATTEMPT_HEADER_SIZE, RowBuilder, internal::Internal,
-		read_defined_at, read_finished_at, read_lost, read_outcome, write_finished_at, write_lost, write_outcome,
-	},
+use crate::row::bytes::{
+	EncodedBytes, EncodedRowBuilder, QUEUE_ATTEMPT_HEADER_SIZE, RowBuilder, internal::Internal, read_defined_at,
+	read_finished_at, read_lost, read_outcome, write_finished_at, write_lost, write_outcome,
 };
 
 #[repr(transparent)]

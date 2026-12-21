@@ -112,7 +112,7 @@ impl SeriesUpdateWrite {
 			namespace: &self.namespace,
 			series: &self.series,
 		};
-		let shape = services.catalog.get_or_create_series_shape(txn, &self.series)?;
+		let shape = services.catalog.find_series_shape(txn, &self.series)?;
 		let update = UpdateInput {
 			services,
 			symbols,

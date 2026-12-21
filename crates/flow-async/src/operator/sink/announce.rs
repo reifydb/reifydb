@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		bytes::{EncodedBytes, read_fingerprint},
-		shape::fingerprint::RowShapeFingerprint,
+		bytes::{EncodedBytes, read_shape_id},
+		shape::id::RowShapeId,
 	},
 };
 use reifydb_core::{
@@ -39,18 +39,18 @@ pub(crate) fn announce_removed(
 	};
 	let layout = view_layout(&definition)?;
 	let stored = txn.get(keys)?;
-	let mut by_shape: BTreeMap<RowShapeFingerprint, (Vec<RowNumber>, Vec<EncodedBytes>)> = BTreeMap::new();
+	let mut by_shape: BTreeMap<RowShapeId, (Vec<RowNumber>, Vec<EncodedBytes>)> = BTreeMap::new();
 	for (bytes, row) in stored.into_iter().zip(rows) {
 		let Some(bytes) = bytes else {
 			return internal_err!("view {view:?} row {row:?} cut by its ttl has no stored row to announce");
 		};
-		let (ids, encoded) = by_shape.entry(read_fingerprint(&bytes)).or_default();
+		let (ids, encoded) = by_shape.entry(read_shape_id(&bytes)).or_default();
 		ids.push(*row);
 		encoded.push(bytes);
 	}
-	for (fingerprint, (ids, encoded)) in by_shape {
-		let Some(shape) = txn.catalog().cache().find_row_shape(fingerprint) else {
-			return internal_err!("view {view:?} row shape {fingerprint:?} is not in the catalog cache");
+	for (shape_id, (ids, encoded)) in by_shape {
+		let Some(shape) = txn.catalog().cache().find_row_shape(shape_id) else {
+			return internal_err!("view {view:?} row shape {shape_id:?} is not in the catalog cache");
 		};
 		txn.emit(view, ids.len(), |_| Ok(Diff::remove(stored_rows(&layout, &shape, &ids, &encoded))))?;
 	}

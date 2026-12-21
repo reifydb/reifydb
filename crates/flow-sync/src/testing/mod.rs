@@ -5,7 +5,14 @@
 use std::collections::BTreeMap;
 use std::{slice, sync::Arc};
 
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+#[cfg(any(test, feature = "testing"))]
+use reifydb_codec::row::shape::id::RowShapeId;
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, shape::registered::RegisteredRowShape},
+};
+#[cfg(any(test, feature = "testing"))]
+use reifydb_core::row::row_shape_from_columns;
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
@@ -207,6 +214,10 @@ impl<T: Lookup> Lookup for TestingTxn<T> {
 		}
 	}
 
+	fn view_shape(&mut self, view: &View) -> Result<RegisteredRowShape, ValueError> {
+		self.txn.view_shape(view)
+	}
+
 	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {
 		self.txn.namespace(id)
 	}
@@ -387,6 +398,11 @@ impl Lookup for TestingTx {
 			.get(&id)
 			.unwrap_or_else(|| panic!("view {} is not in the memory transaction", id))
 			.clone())
+	}
+
+	fn view_shape(&mut self, view: &View) -> Result<RegisteredRowShape, ValueError> {
+		let shape = row_shape_from_columns(view.storage_kind().row_family(), view.columns());
+		Ok(RegisteredRowShape::new(shape, RowShapeId(view.id().0 as u32)))
 	}
 
 	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError> {

@@ -4,6 +4,7 @@
 mod discriminant;
 mod family;
 mod fingerprint;
+mod registered;
 mod values;
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};

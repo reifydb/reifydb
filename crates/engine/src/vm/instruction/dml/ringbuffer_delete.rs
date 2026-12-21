@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::registered::RegisteredRowShape, view::Row};
 use reifydb_core::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
@@ -58,7 +58,7 @@ use crate::{
 pub(crate) struct RingBufferDeleteWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	returning: Option<Box<QueryPlan>>,
 	caller: IdentityId,
 }
@@ -79,7 +79,7 @@ pub(crate) fn prepare_delete_ringbuffer(
 	} = plan;
 	let (namespace, ringbuffer) = resolve_delete_ringbuffer_target(services, txn, &target)?;
 	let resolved_source = build_delete_ringbuffer_resolved_source(&namespace, &ringbuffer);
-	let shape = services.catalog.get_or_create_ringbuffer_shape(txn, &ringbuffer)?;
+	let shape = services.catalog.find_ringbuffer_shape(txn, &ringbuffer)?;
 
 	let batch_size = services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64;
 	let context = QueryContext {

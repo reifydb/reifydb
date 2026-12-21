@@ -22,9 +22,9 @@ pub fn row_shape_fields() -> Arc<VTable> {
 			name: "fields".to_string(),
 			columns: vec![
 				Column {
-					id: SHAPE_FINGERPRINT,
-					name: "fingerprint".to_string(),
-					constraint: TypeConstraint::of(ValueType::Uint64),
+					id: SHAPE_ID,
+					name: "shape_id".to_string(),
+					constraint: TypeConstraint::of(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,

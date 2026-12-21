@@ -10,7 +10,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::{LayoutColumn, RowLayout},
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId, registered::RegisteredRowShape},
 	table::EncodedTableRow,
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
 };
@@ -70,20 +70,20 @@ pub(crate) fn table_images(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	table: &Table,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	rows: impl IntoIterator<Item = (RowNumber, EncodedBytes)>,
 ) -> Result<Vec<Image>, ValueError> {
-	let mut loaded: HashMap<RowShapeFingerprint, RowShape> = HashMap::new();
+	let mut loaded: HashMap<RowShapeId, RowShape> = HashMap::new();
 	let mut images = Vec::new();
 	for (row_number, bytes) in rows {
-		let fingerprint = EncodedTableRow::view(&bytes).fingerprint();
-		let shape = match fingerprint == shape.fingerprint() {
-			true => shape.clone(),
-			false => match loaded.get(&fingerprint) {
+		let shape_id = EncodedTableRow::view(&bytes).shape_id();
+		let shape = match shape_id == shape.id() {
+			true => shape.shape().clone(),
+			false => match loaded.get(&shape_id) {
 				Some(stored) => stored.clone(),
 				None => {
-					let stored = load_stored_shape(catalog, txn, table, fingerprint)?;
-					loaded.insert(fingerprint, stored.clone());
+					let stored = load_stored_shape(catalog, txn, table, shape_id)?;
+					loaded.insert(shape_id, stored.clone());
 					stored
 				}
 			},

@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	layout::RowLayout,
 	ringbuffer::EncodedRingBufferRow,
-	shape::RowShape,
+	shape::registered::RegisteredRowShape,
 	view::Row,
 };
 use reifydb_core::{
@@ -70,7 +70,7 @@ use crate::{
 pub(crate) struct RingBufferInsertWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
 	ring: Ring,
@@ -171,7 +171,7 @@ fn drive_ringbuffer_insert(
 	txn: &mut Transaction<'_>,
 	symbols: &SymbolTable,
 	target_data: &RingBufferTarget<'_>,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	context: &Arc<QueryContext>,
 	layout: &RowLayout,
 	input: &[Row],
@@ -212,7 +212,7 @@ struct InsertInput<'a> {
 	services: &'a Arc<Services>,
 	symbols: &'a SymbolTable,
 	target: &'a RingBufferTarget<'a>,
-	shape: &'a RowShape,
+	shape: &'a RegisteredRowShape,
 	context: &'a QueryContext,
 	fragments: &'a InputFragments,
 	layout: &'a RowLayout,
@@ -315,7 +315,7 @@ pub(crate) fn insert_ringbuffer_chunks(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	ringbuffer: &RingBuffer,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	rows: &[EncodedBytes],
 	partitions: &[Partition],
 	ring: &mut Ring,
@@ -381,7 +381,7 @@ fn finalize_ringbuffer_insert(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
 	target_data: &RingBufferTarget<'_>,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	symbols: &SymbolTable,
 	returning: &Option<Box<QueryPlan>>,
 	ring: &Ring,
@@ -418,7 +418,7 @@ fn resolve_insert_ringbuffer_target_and_shape(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
 	target: &ResolvedRingBuffer,
-) -> Result<(Namespace, RingBuffer, RowShape), ValueError> {
+) -> Result<(Namespace, RingBuffer, RegisteredRowShape), ValueError> {
 	let namespace_name = target.namespace().name();
 	let Some(namespace) = services.catalog.find_namespace_by_name(txn, namespace_name)? else {
 		return_error!(namespace_not_found(Fragment::internal(namespace_name), namespace_name));
@@ -428,7 +428,7 @@ fn resolve_insert_ringbuffer_target_and_shape(
 		let fragment = Fragment::internal(target.name());
 		return_error!(ringbuffer_not_found(fragment.clone(), namespace_name, ringbuffer_name));
 	};
-	let shape = services.catalog.get_or_create_ringbuffer_shape(txn, &ringbuffer)?;
+	let shape = services.catalog.find_ringbuffer_shape(txn, &ringbuffer)?;
 	Ok((namespace, ringbuffer, shape))
 }
 

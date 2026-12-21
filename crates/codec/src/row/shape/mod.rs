@@ -3,6 +3,8 @@
 
 mod allocate;
 pub mod fingerprint;
+pub mod id;
+pub mod registered;
 pub mod values;
 
 use std::{
@@ -61,11 +63,12 @@ impl RowFamily {
 	pub const fn system_columns(self) -> &'static [SystemColumn] {
 		match self {
 			RowFamily::RingBuffer => &[SystemColumn::Time, SystemColumn::Sequence],
-			RowFamily::Table
-			| RowFamily::Series
-			| RowFamily::Queue => &[SystemColumn::Time],
+			RowFamily::Table | RowFamily::Series | RowFamily::Queue => &[SystemColumn::Time],
 			RowFamily::Operator => &[SystemColumn::Time],
-			RowFamily::Pod | RowFamily::Catalog | RowFamily::QueueAttempt | RowFamily::QueueDeduplication => &[],
+			RowFamily::Pod
+			| RowFamily::Catalog
+			| RowFamily::QueueAttempt
+			| RowFamily::QueueDeduplication => &[],
 		}
 	}
 

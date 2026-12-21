@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_core::{
 	interface::catalog::{
 		change::{CatalogTrackQueueChangeOperations, CatalogTrackViewChangeOperations},
@@ -294,6 +295,16 @@ impl Catalog {
 		self.get_or_create_row_shape(&mut Transaction::Admin(&mut *txn), family, shape.fields().to_vec())?;
 
 		Ok(view)
+	}
+
+	pub fn find_view_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		view: &View,
+	) -> Result<RegisteredRowShape, ValueError> {
+		let family = view.storage_kind().row_family();
+		let shape = row_shape_from_columns(family, view.columns());
+		self.find_row_shape(txn, family, shape.fields().to_vec())
 	}
 
 	#[instrument(name = "catalog::view::create_transactional", level = "info", skip(self, txn, to_create))]

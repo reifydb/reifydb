@@ -22,7 +22,7 @@ use reifydb_codec::{
 	row::{
 		bytes::EncodedBytes,
 		layout::RowLayout,
-		shape::{RowFamily, RowShape},
+		shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 		view::{Row, RowBase},
 	},
 };
@@ -211,8 +211,12 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				partition_by: partition_by.clone(),
 				sort: vec![],
 			});
+			let shape = RegisteredRowShape::new(
+				row_shape_from_columns(RowFamily::Table, def.columns()),
+				RowShapeId(1),
+			);
 			SinkOp::Table(
-				TableSink::new(SINK, def, "ns::sink_table".to_string(), runtime)
+				TableSink::new(SINK, def, "ns::sink_table".to_string(), shape, runtime)
 					.with_input_layout(Some(input_layout(RowFamily::Table))),
 			)
 		}
@@ -232,8 +236,12 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				tag: None,
 				sort: vec![],
 			});
+			let shape = RegisteredRowShape::new(
+				row_shape_from_columns(RowFamily::Series, def.columns()),
+				RowShapeId(1),
+			);
 			SinkOp::Series(
-				SinkSeriesViewOperator::new(SINK, resolved(def), key, partition_by, runtime)
+				SinkSeriesViewOperator::new(SINK, resolved(def), shape, key, partition_by, runtime)
 					.with_input_layout(Some(input_layout(RowFamily::Series))),
 			)
 		}
@@ -251,9 +259,20 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				capacity,
 				sort: vec![],
 			});
+			let shape = RegisteredRowShape::new(
+				row_shape_from_columns(RowFamily::RingBuffer, def.columns()),
+				RowShapeId(1),
+			);
 			SinkOp::Ring(
-				SinkRingBufferViewOperator::new(SINK, resolved(def), capacity, partition_by, runtime)
-					.with_input_layout(Some(input_layout(RowFamily::RingBuffer))),
+				SinkRingBufferViewOperator::new(
+					SINK,
+					resolved(def),
+					shape,
+					capacity,
+					partition_by,
+					runtime,
+				)
+				.with_input_layout(Some(input_layout(RowFamily::RingBuffer))),
 			)
 		}
 	}

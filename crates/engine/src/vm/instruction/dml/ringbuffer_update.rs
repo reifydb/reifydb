@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	layout::RowLayout,
 	ringbuffer::EncodedRingBufferRow,
-	shape::RowShape,
+	shape::{RowShape, registered::RegisteredRowShape},
 	view::Row,
 };
 use reifydb_core::{
@@ -69,7 +69,7 @@ use crate::{
 pub(crate) struct RingBufferUpdateWrite {
 	namespace: Namespace,
 	ringbuffer: RingBuffer,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: QueryContext,
 	fragments: InputFragments,
 	returning: Option<Box<QueryPlan>>,
@@ -92,7 +92,7 @@ pub(crate) fn prepare_update_ringbuffer(
 	} = plan;
 	let (namespace, ringbuffer) = resolve_update_ringbuffer_target(services, txn, &target)?;
 	reject_event_time_assignment("ring buffer", &namespace, &ringbuffer.name, &ringbuffer.time, &input)?;
-	let shape = services.catalog.get_or_create_ringbuffer_shape(txn, &ringbuffer)?;
+	let shape = services.catalog.find_ringbuffer_shape(txn, &ringbuffer)?;
 	let target_data = RingBufferTarget {
 		namespace: &namespace,
 		ringbuffer: &ringbuffer,
@@ -159,7 +159,7 @@ struct UpdateInput<'a> {
 	services: &'a Arc<Services>,
 	symbols: &'a SymbolTable,
 	target: &'a RingBufferTarget<'a>,
-	shape: &'a RowShape,
+	shape: &'a RegisteredRowShape,
 	context: &'a QueryContext,
 	fragments: &'a InputFragments,
 	layout: &'a RowLayout,
@@ -195,7 +195,7 @@ impl UpdateInput<'_> {
 			&mut cast,
 			&slots,
 			&self.target.ringbuffer.columns,
-			stored.bytes.iter().map(|bytes| Some((bytes, self.shape))),
+			stored.bytes.iter().map(|bytes| Some((bytes, self.shape.shape()))),
 		)?;
 		let rows = self.encode_rows(transaction, &cast, &stored)?;
 		self.enforce_new_policies(transaction, &compiled, &stored, &rows)?;

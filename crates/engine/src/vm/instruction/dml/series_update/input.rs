@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	layout::RowLayout,
 	series::EncodedSeriesRowBuilder,
-	shape::RowShape,
+	shape::{RowShape, registered::RegisteredRowShape},
 	view::Row,
 };
 use reifydb_core::{
@@ -68,7 +68,7 @@ pub(crate) struct UpdateInput<'a> {
 	pub(crate) services: &'a Arc<Services>,
 	pub(crate) symbols: &'a SymbolTable,
 	pub(crate) target: &'a SeriesTarget<'a>,
-	pub(crate) shape: &'a RowShape,
+	pub(crate) shape: &'a RegisteredRowShape,
 	pub(crate) context: &'a QueryContext,
 	pub(crate) fragments: &'a InputFragments,
 	pub(crate) layout: &'a RowLayout,
@@ -247,7 +247,7 @@ impl UpdateInput<'_> {
 			&mut rows.cast,
 			&slots,
 			&self.target.series.columns,
-			rows.old.iter().map(|old| old.as_ref().map(|bytes| (bytes, self.shape))),
+			rows.old.iter().map(|old| old.as_ref().map(|bytes| (bytes, self.shape.shape()))),
 		)?;
 		let builders = self.build_rows(rows)?;
 		self.enforce_new_policies(transaction, compiled, rows, &builders)?;
@@ -448,7 +448,7 @@ fn intercept_post_update(
 fn track_series_update_flow_change(
 	txn: &mut Transaction<'_>,
 	series: &Series,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	updated: &UpdatedSeriesRows,
 ) {
 	let pre = lifted_rows(shape, &updated.row_numbers, &updated.pres, CommitVersion(0), true);

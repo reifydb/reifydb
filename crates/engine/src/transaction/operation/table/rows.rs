@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	shape::{RowFamily, RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowFamily, RowShape, id::RowShapeId},
 	table::EncodedTableRowBuilder,
 };
 use reifydb_core::{
@@ -245,14 +245,14 @@ impl TableRows<'_> {
 	) -> Result<(), ValueError>
 	where
 		T: TableDml,
-		S: FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+		S: FnMut(&mut T, RowShapeId) -> Result<RowShape, ValueError>,
 	{
 		let object = ObjectId::Table(self.table.id);
 		transaction.touch_flow_object(object);
 		if transaction.wants_flow_diff(object) {
 			let changed_at = transaction.transaction().context().statement.time;
-			let pres = decode_table_rows(self.shape, self.ids, versions.pres, |fingerprint| {
-				stored_shape(transaction, fingerprint)
+			let pres = decode_table_rows(self.ids, versions.pres, |shape_id| {
+				stored_shape(transaction, shape_id)
 			})?;
 			let posts = lifted_rows(self.shape, self.ids, versions.posts, CommitVersion(0), false);
 			transaction.track_flow_change(Change {
@@ -405,7 +405,7 @@ pub(crate) fn update_rows<T: TableDml>(
 	rows: &mut [EncodedTableRowBuilder],
 	key_columns: &[usize],
 	pres: &[EncodedBytes],
-	stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	stored_shape: impl FnMut(&mut T, RowShapeId) -> Result<RowShape, ValueError>,
 ) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 	assert_eq!(ids.len(), rows.len(), "ids/rows length mismatch");
 	assert_eq!(ids.len(), pres.len(), "ids/pres length mismatch");
@@ -438,7 +438,7 @@ pub(crate) fn remove_rows<T: TableDml>(
 	ids: &[RowNumber],
 	partitions: &[Partition],
 	displayed: &[EncodedBytes],
-	stored_shape: impl FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	stored_shape: impl FnMut(&mut T, RowShapeId) -> Result<RowShape, ValueError>,
 ) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 	assert_eq!(ids.len(), displayed.len(), "ids/displayed length mismatch");
 	if ids.is_empty() {

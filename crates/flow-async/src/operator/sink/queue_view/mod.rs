@@ -3,7 +3,10 @@
 
 use std::{collections::HashSet, slice};
 
-use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, queue::EncodedQueueRow, shape::RowShape, view::Row};
+use reifydb_codec::row::{
+	bytes::EncodedBytes, layout::RowLayout, queue::EncodedQueueRow, shape::registered::RegisteredRowShape,
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::PendingQueueItem,
 	interface::{
@@ -55,7 +58,7 @@ pub struct SinkQueueViewOperator {
 	operator: OperatorId,
 	view: ResolvedView,
 	queue: Queue,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	storage: StorageId,
 	user_columns: Vec<Column>,
 	columns: Vec<Column>,
@@ -74,7 +77,7 @@ impl SinkQueueViewOperator {
 		operator: OperatorId,
 		view: ResolvedView,
 		queue: Queue,
-		shape: RowShape,
+		shape: RegisteredRowShape,
 		runtime_context: RuntimeContext,
 	) -> Result<Self, ValueError> {
 		let durable = view.def().columns().iter().any(|c| c.name == QueueView::SOURCE_ROWNUM_COLUMN);

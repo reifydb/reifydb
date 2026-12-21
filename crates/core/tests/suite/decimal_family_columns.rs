@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase, RowSlot},
 };
 use reifydb_core::{internal_error, value::rows::typed_column};
@@ -29,7 +29,7 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 	let types = [ValueType::decimal(Precision::new(12), Scale::new(3))];
 	let fields = ["d"].iter().zip(&types).map(|(name, ty)| RowShapeField::of(*name, ty.clone())).collect();
 	let shape = RowShape::new(RowFamily::Table, fields);
-	let mut encoded = shape.allocate_table();
+	let mut encoded = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_values(&mut encoded, &[Value::Decimal(decimal("1.25"))]).expect("test row value must encode");
 	let layout = RowLayout::new(vec![LayoutColumn {
 		name: "d".to_string(),

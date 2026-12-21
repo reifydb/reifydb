@@ -8,7 +8,7 @@ use reifydb_catalog::{
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	pod::EncodedPodRow,
-	shape::RowShape,
+	shape::{RowShape, registered::RegisteredRowShape},
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 };
 use reifydb_core::{
@@ -132,7 +132,7 @@ struct CompletenessTable<'a> {
 	catalog: &'a Catalog,
 	table: Table,
 	primary_key: PrimaryKey,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	encoder: PrimaryKeyEncoder,
 	key_columns: Vec<usize>,
 	through: usize,
@@ -145,7 +145,7 @@ impl<'a> CompletenessTable<'a> {
 		let Some(primary_key) = get_primary_key(catalog, tx, &table)? else {
 			return internal_err!("{} has no primary key", table.name);
 		};
-		let shape = catalog.get_or_create_table_shape(tx, &table)?;
+		let shape = catalog.find_table_shape(tx, &table)?;
 		let encoder = PrimaryKeyEncoder::new(&primary_key, &table)?;
 		let key_columns = encoder.key_columns();
 		let through = column_index(&table, ColumnId::SOURCE_COMPLETENESS_COMPLETE_THROUGH)?;
@@ -257,13 +257,13 @@ impl<'a> CompletenessTable<'a> {
 					row.row_number
 				));
 			};
-			let fingerprint = EncodedTableRow::view(&pre).fingerprint();
-			let is_current = fingerprint == self.shape.fingerprint();
+			let shape_id = EncodedTableRow::view(&pre).shape_id();
+			let is_current = shape_id == self.shape.id();
 			let loaded: RowShape;
 			let pre_shape = if is_current {
-				&self.shape
+				self.shape.shape()
 			} else {
-				loaded = load_stored_shape(self.catalog, tx, &self.table, fingerprint)?;
+				loaded = load_stored_shape(self.catalog, tx, &self.table, shape_id)?;
 				&loaded
 			};
 			let previous = match pre_shape.get_value(&pre, self.through) {

@@ -10,7 +10,7 @@ use reifydb_catalog::{
 use reifydb_codec::row::{
 	bytes::{EncodedRowBuilder, RowBuilder},
 	ringbuffer::EncodedRingBufferRowBuilder,
-	shape::RowShape,
+	shape::registered::RegisteredRowShape,
 };
 use reifydb_core::{
 	interface::catalog::{
@@ -50,7 +50,7 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let catalog = writer.catalog;
 	let (namespace, ringbuffer) = resolve_ringbuffer(catalog, txn, pending)?;
 	let mut transaction = Transaction::Command(txn);
-	let shape = catalog.get_or_create_ringbuffer_shape(&mut transaction, &ringbuffer)?;
+	let shape = catalog.find_ringbuffer_shape(&mut transaction, &ringbuffer)?;
 	let coerced = coerce_rows(&pending.rows, &ringbuffer.columns, false, &ringbuffer.name, &writer.coercer)?;
 	let mut inserted = insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
 	inserted += insert_ringbuffer_encoded(writer, txn, &namespace, &ringbuffer, &shape, &pending.encoded)?;
@@ -92,7 +92,7 @@ fn insert_ringbuffer_encoded(
 	txn: &mut CommandTransaction,
 	namespace: &Namespace,
 	ringbuffer: &RingBuffer,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	rows: &[EncodedRowBuilder],
 ) -> Result<u64, ValueError> {
 	if rows.is_empty() {
@@ -114,12 +114,12 @@ fn insert_ringbuffer_encoded(
 	if has_write_policies(writer, txn, namespace, &ringbuffer.name, PolicyTargetType::RingBuffer)? {
 		return Err(internal_error!("encoded insert into {} refused: insert policies apply", ringbuffer.name));
 	}
-	let fingerprint = shape.fingerprint();
+	let shape_id = shape.id();
 	let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, shape);
 	let mut entries = Vec::with_capacity(rows.len());
 	for (index, row) in rows.iter().enumerate() {
 		let mut builder = EncodedRingBufferRowBuilder::wrap(row.clone());
-		if builder.fingerprint() != fingerprint {
+		if builder.shape_id() != shape_id {
 			return Err(internal_error!(
 				"encoded insert into {}: row {} was built for another shape",
 				ringbuffer.name,
@@ -150,7 +150,7 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	txn: &mut CommandTransaction,
 	namespace: &Namespace,
 	ringbuffer: &RingBuffer,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	coerced: CoercedRows,
 ) -> Result<u64, ValueError> {
 	if coerced.rows.is_empty() {

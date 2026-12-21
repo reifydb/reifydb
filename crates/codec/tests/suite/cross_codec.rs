@@ -10,7 +10,11 @@ use std::sync::Arc;
 use reifydb_codec::{
 	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	key::serializer::KeySerializer,
-	row::{layout::RowLayout, view::Row},
+	row::{
+		layout::RowLayout,
+		shape::{id::RowShapeId, registered::RegisteredRowShape},
+		view::Row,
+	},
 	tag::ValueKind,
 	value::encode_value,
 	writer::Writer,
@@ -87,7 +91,7 @@ fn value_codec_and_row_any_field_round_trip_identically() {
 
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::of("v", ValueType::Any)]);
 	for value in cross_codec_values() {
-		let mut row = shape.allocate_table();
+		let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 		let wrapped = Value::Any(Box::new(value.clone()));
 		shape.set_value(&mut row, 0, &wrapped).expect("test row value must encode");
 		let read = shape.get_value(&row, 0);

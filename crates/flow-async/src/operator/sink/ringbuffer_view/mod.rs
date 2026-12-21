@@ -7,11 +7,7 @@ use std::slice;
 
 use reifydb_codec::{
 	key::{encode_u64_asc, encoded::EncodedKey},
-	row::{
-		layout::RowLayout,
-		pod::EncodedPodRow,
-		shape::{RowFamily, RowShape},
-	},
+	row::{layout::RowLayout, pod::EncodedPodRow, shape::registered::RegisteredRowShape},
 };
 use reifydb_core::{
 	interface::{
@@ -38,7 +34,6 @@ use reifydb_core::{
 	},
 	partition::layout::PartitionLayout,
 	ring::{Evicted, MetadataWrite, Ring},
-	row::row_shape_from_columns,
 	state::typed::typed_key,
 };
 use reifydb_flow::{
@@ -72,7 +67,7 @@ mod update;
 pub struct SinkRingBufferViewOperator {
 	operator: OperatorId,
 	view: ResolvedView,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	storage: StorageId,
 	capacity: u64,
 	row_ttl: Option<RowTtl>,
@@ -96,13 +91,13 @@ impl SinkRingBufferViewOperator {
 	pub fn new(
 		operator: OperatorId,
 		view: ResolvedView,
+		shape: RegisteredRowShape,
 		capacity: u64,
 		partition_by: Vec<PartitionColumn>,
 		runtime_context: RuntimeContext,
 	) -> Self {
 		let partition_layout = PartitionLayout::of(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
-		let shape = row_shape_from_columns(RowFamily::RingBuffer, view.def().columns());
 		let View::RingBuffer(_) = view.def() else {
 			panic!(
 				"ring buffer view sink {:?} was built over a view that is not ring buffer backed",

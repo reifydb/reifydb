@@ -3,10 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_codec::row::{
-	layout::RowLayout,
-	shape::{RowFamily, RowShape},
-};
+use reifydb_codec::row::{layout::RowLayout, shape::registered::RegisteredRowShape};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -18,7 +15,6 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	partition::layout::PartitionLayout,
-	row::row_shape_from_columns,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -46,7 +42,7 @@ pub struct TableSink {
 	view: View,
 	object: String,
 	storage: StorageId,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	sort: Vec<ViewSortKey>,
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
@@ -58,9 +54,14 @@ pub struct TableSink {
 }
 
 impl TableSink {
-	pub fn new(operator: OperatorId, view: View, object: String, runtime_context: RuntimeContext) -> Self {
+	pub fn new(
+		operator: OperatorId,
+		view: View,
+		object: String,
+		shape: RegisteredRowShape,
+		runtime_context: RuntimeContext,
+	) -> Self {
 		let storage = view.storage_id();
-		let shape = row_shape_from_columns(RowFamily::Table, view.columns());
 		let sort = view.sort().to_vec();
 		let partition_layout = PartitionLayout::of(view.columns(), view.partition_by());
 		Self {

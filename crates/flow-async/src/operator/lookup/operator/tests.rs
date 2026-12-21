@@ -10,7 +10,12 @@ use std::{
 	},
 };
 
-use reifydb_codec::row::{bytes::read_fingerprint, layout::RowLayout, shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	bytes::read_shape_id,
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	commit::tracker::WriteTracker,
@@ -348,8 +353,11 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	);
 
 	assert_eq!(
-		read_fingerprint(&stored[0].1),
-		row_shape_from_columns(RowFamily::Table, &table.columns).fingerprint(),
+		Some(read_shape_id(&stored[0].1)),
+		engine.inner()
+			.catalog()
+			.cache()
+			.find_row_shape_id(row_shape_from_columns(RowFamily::Table, &table.columns).fingerprint()),
 		"a table row written by the engine must carry the catalog-derived shape"
 	);
 
@@ -396,8 +404,16 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
 		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
 	]);
-	let mut sink = TableSink::new(OperatorId(OP + 1), view, "ns::view".to_string(), RuntimeContext::testing(0, 1))
-		.with_input_layout(Some(input_layout.clone()));
+	let view_shape =
+		RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, &view_columns), RowShapeId(900));
+	let mut sink = TableSink::new(
+		OperatorId(OP + 1),
+		view,
+		"ns::view".to_string(),
+		view_shape.clone(),
+		RuntimeContext::testing(0, 1),
+	)
+	.with_input_layout(Some(input_layout.clone()));
 	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
 	let input = rows_of(
 		&input_layout,
@@ -432,9 +448,9 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		.unwrap();
 	assert_eq!(partition, Some(stored[0].0.clone()), "the view row must be found under the lookup's partition");
 	assert_eq!(
-		read_fingerprint(&stored[0].1),
-		row_shape_from_columns(RowFamily::Table, &view_columns).fingerprint(),
-		"a view row written by the sink must carry the catalog-derived shape"
+		read_shape_id(&stored[0].1),
+		view_shape.id(),
+		"a view row written by the sink must carry the shape it was registered with"
 	);
 }
 
@@ -1562,8 +1578,10 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	let stored = stored_partitions(&engine, storage);
 	assert_eq!(stored.len(), 2, "capacity 1 per partition keeps one row for a and one for b");
 	assert!(
-		stored.iter().all(|(_, row)| read_fingerprint(row)
-			== row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns).fingerprint()),
+		stored.iter().all(|(_, row)| Some(read_shape_id(row))
+			== engine.inner().catalog().cache().find_row_shape_id(
+				row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns).fingerprint()
+			)),
 		"a ring buffer row must carry the ring buffer family shape the lookup decodes with"
 	);
 

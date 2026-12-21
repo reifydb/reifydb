@@ -16,7 +16,7 @@ impl KeyColumn {
 			KeyColumn::VarintU128 => 17,
 			KeyColumn::AscRowNumber | KeyColumn::AscU64 => 8,
 			KeyColumn::U16 => 2,
-			KeyColumn::U32 => 4,
+			KeyColumn::U32 | KeyColumn::RowShapeId => 4,
 			KeyColumn::U64
 			| KeyColumn::RowNumber
 			| KeyColumn::TableId
@@ -95,6 +95,7 @@ impl KeyColumn {
 			KeyColumn::U8 => u("U8", format!("self.{field}")),
 			KeyColumn::U16 => u("U16", format!("self.{field}")),
 			KeyColumn::U32 => u("U32", format!("self.{field}")),
+			KeyColumn::RowShapeId => u("U32", format!("self.{field}.0")),
 			KeyColumn::U64 => u("U64", format!("self.{field}")),
 			KeyColumn::ReprU8 => u("U8", format!("self.{field} as u8")),
 			KeyColumn::RowNumber => u("U64", format!("self.{field}.0")),
@@ -172,6 +173,7 @@ impl KeyColumn {
 			KeyColumn::ReprU8 => format!("serializer.extend_u8(self.{field} as u8);"),
 			KeyColumn::U16 => format!("serializer.extend_u16(self.{field});"),
 			KeyColumn::U32 => format!("serializer.extend_u32(self.{field});"),
+			KeyColumn::RowShapeId => format!("serializer.extend_u32(self.{field}.0);"),
 			KeyColumn::U64 => format!("serializer.extend_u64(self.{field});"),
 			KeyColumn::RowNumber => format!("serializer.extend_u64(self.{field}.0);"),
 			KeyColumn::GroupId => format!("serializer.extend_fixed(*self.{field}.as_bytes());"),
@@ -244,6 +246,7 @@ impl KeyColumn {
 			KeyColumn::ReprU8 => format!("{field_type}::try_from(de.read_u8().ok()?).ok()?"),
 			KeyColumn::U16 => "de.read_u16().ok()?".to_string(),
 			KeyColumn::U32 => "de.read_u32().ok()?".to_string(),
+			KeyColumn::RowShapeId => "RowShapeId(de.read_u32().ok()?)".to_string(),
 			KeyColumn::U64 => "de.read_u64().ok()?".to_string(),
 			KeyColumn::RowNumber => "RowNumber(de.read_u64().ok()?)".to_string(),
 			KeyColumn::GroupId => "GroupId::from_bytes(de.read_fixed().ok()?)".to_string(),

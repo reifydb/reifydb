@@ -8,7 +8,7 @@ use reifydb_codec::{
 	row::{
 		bytes::{EncodedBytes, RowBuilder},
 		queue_deduplication::EncodedQueueDeduplicationRow,
-		shape::RowShape,
+		shape::registered::RegisteredRowShape,
 	},
 };
 use reifydb_core::{
@@ -161,7 +161,7 @@ pub(crate) fn project_returning(
 	txn: &mut Transaction<'_>,
 	symbols: &mut SymbolTable,
 	queue: &Queue,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	returning_plan: &QueryPlan,
 	returned: &[ReturnedRow],
 	caller: IdentityId,
@@ -182,7 +182,7 @@ pub(crate) fn project_returning(
 	run_returning(services, txn, symbols, returning_plan, images, caller, &statement)
 }
 
-fn swept_image(shape: &RowShape) -> EncodedBytes {
+fn swept_image(shape: &RegisteredRowShape) -> EncodedBytes {
 	let mut image = shape.allocate_queue();
 	image.set_time(DateTime::EPOCH);
 	image.freeze_bytes()
@@ -203,7 +203,7 @@ pub(crate) fn declared_key_indices(queue: &Queue) -> Result<Option<Vec<usize>>, 
 }
 
 pub(crate) fn declared_keys(
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	rows: &[EncodedBytes],
 	indices: &[usize],
 ) -> Result<Vec<Vec<u8>>, ValueError> {

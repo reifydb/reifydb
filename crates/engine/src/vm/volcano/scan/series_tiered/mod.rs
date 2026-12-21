@@ -6,7 +6,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 use std::{collections::VecDeque, sync::Arc};
 
 #[cfg(feature = "column")]
-use reifydb_codec::row::shape::RowShape;
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
@@ -200,7 +200,7 @@ impl TieredSeriesScanNode {
 			rows: &self.rows,
 			store: column_store(services, def)?,
 			decoder: BlockDecoder::new(services.block_encodings.clone()),
-			shape: services.catalog.get_or_create_series_shape(rx, def)?,
+			shape: services.catalog.find_series_shape(rx, def)?,
 		};
 		let mut heads = Vec::with_capacity(blocks.len());
 		for block in &blocks {
@@ -225,7 +225,7 @@ struct BlockOpener<'a> {
 	rows: &'a SeriesScanNode,
 	store: Arc<ColumnStore>,
 	decoder: BlockDecoder,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 }
 
 #[cfg(feature = "column")]

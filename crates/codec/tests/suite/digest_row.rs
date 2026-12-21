@@ -6,7 +6,10 @@ use std::{
 	slice::from_ref,
 };
 
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint};
+use reifydb_codec::row::shape::{
+	RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint, id::RowShapeId,
+	registered::RegisteredRowShape,
+};
 use reifydb_value::value::{
 	Value, constraint::TypeConstraint, digest::Digest, duration::Duration, value_type::ValueType,
 };
@@ -64,7 +67,7 @@ fn shape_of_constraints(constraints: &[TypeConstraint]) -> RowShape {
 }
 
 fn write_row(shape: &RowShape, values: &[Value]) -> Vec<u8> {
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_values(&mut row, values).expect("test row value must encode");
 	row.to_vec()
 }
@@ -145,7 +148,7 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 		Value::Digest(Box::new(second.clone())),
 		Value::Bool(true),
 	];
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_values(&mut row, &values).expect("test row value must encode");
 	let read_all = |bytes: &[u8]| (0..shape.field_count()).map(|i| shape.get_value(bytes, i)).collect::<Vec<_>>();
 	assert_eq!(read_all(&row), values);

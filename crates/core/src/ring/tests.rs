@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_codec::row::{
 	ringbuffer::EncodedRingBufferRow,
-	shape::{RowFamily, RowShape},
+	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
@@ -78,7 +78,7 @@ fn live_rows(store: &mut impl RingRead, partition: Option<Partition>) -> Vec<Row
 
 fn row(sequence: u64, time: Option<i64>) -> EncodedBytes {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
-	let mut builder = shape.allocate_ringbuffer();
+	let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer();
 	builder.set_sequence(sequence);
 	if let Some(time) = time {
 		builder.set_time(DateTime::from_millis(time));

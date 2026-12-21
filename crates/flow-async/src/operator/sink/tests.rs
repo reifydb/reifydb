@@ -3,7 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	bytes::EncodedBytes,
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	commit::tracker::WriteTracker,
@@ -23,6 +28,7 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	partition::partition_of_exact_values,
+	row::row_shape_from_columns,
 };
 use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
 use reifydb_runtime::context::{
@@ -224,10 +230,12 @@ fn dictionary_sink_of(columns: &[(&str, &Dictionary)], input: &RowLayout) -> Tab
 		partition_by: vec![],
 		sort: vec![],
 	});
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, view.columns()), RowShapeId(1));
 	TableSink::new(
 		OperatorId(1),
 		view,
 		"ns::view".to_string(),
+		shape,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(input.clone()))
@@ -428,10 +436,12 @@ fn region_view_sink() -> SinkTableViewOperator {
 		partition_by: vec![PartitionColumn::stored("region")],
 		sort: vec![],
 	});
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, view.columns()), RowShapeId(1));
 	let sink = TableSink::new(
 		OperatorId(1),
 		view,
 		"ns::view".to_string(),
+		shape,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.with_input_layout(Some(region_layout()));

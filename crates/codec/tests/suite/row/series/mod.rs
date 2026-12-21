@@ -4,14 +4,17 @@
 use reifydb_codec::row::{
 	bytes::{RowBuilder, SHAPE_HEADER_SIZE},
 	series::EncodedSeriesRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
-fn shape() -> RowShape {
-	RowShape::new(
-		RowFamily::Series,
-		vec![RowShapeField::of("key", ValueType::Int64), RowShapeField::of("value", ValueType::Int32)],
+fn shape() -> RegisteredRowShape {
+	RegisteredRowShape::new(
+		RowShape::new(
+			RowFamily::Series,
+			vec![RowShapeField::of("key", ValueType::Int64), RowShapeField::of("value", ValueType::Int32)],
+		),
+		RowShapeId(7),
 	)
 }
 
@@ -19,7 +22,7 @@ fn shape() -> RowShape {
 fn the_series_header_is_the_full_source_header() {
 	// The queue family sits 8 bytes wider, so borrowing its constant shifts every field offset.
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape().header_size(), 17);
+	assert_eq!(shape().header_size(), 13);
 }
 
 #[test]
@@ -32,7 +35,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 	let typed = EncodedSeriesRow::view(&frozen);
 
 	assert_eq!(shape.time(typed.as_slice()), Some(DateTime::from_millis(333)));
-	assert_eq!(typed.fingerprint(), shape.fingerprint());
+	assert_eq!(typed.shape_id(), shape.id());
 }
 
 #[test]
@@ -108,5 +111,9 @@ fn thawing_a_row_keeps_the_event_instant() {
 #[should_panic(expected = "allocate_series on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_series_row() {
 	// A ring buffer shape is the same width and the same layout, so no size check could ever catch this.
-	RowShape::new(RowFamily::RingBuffer, vec![RowShapeField::of("key", ValueType::Int64)]).allocate_series();
+	RegisteredRowShape::new(
+		RowShape::new(RowFamily::RingBuffer, vec![RowShapeField::of("key", ValueType::Int64)]),
+		RowShapeId(7),
+	)
+	.allocate_series();
 }

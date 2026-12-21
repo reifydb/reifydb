@@ -106,6 +106,7 @@ pub enum KeyTag {
 	Test = 0x6A,
 	NamespaceTest = 0x6B,
 	EventTimeWatermark = 0x6C,
+	RowShapeFingerprint = 0x6D,
 }
 
 impl KeyTag {
@@ -226,6 +227,7 @@ impl TryFrom<u8> for KeyTag {
 			0x6A => Ok(KeyTag::Test),
 			0x6B => Ok(KeyTag::NamespaceTest),
 			0x6C => Ok(KeyTag::EventTimeWatermark),
+			0x6D => Ok(KeyTag::RowShapeFingerprint),
 			_ => Err(de::Error::custom(format!("Invalid KeyTag value: {value:#04x}"))),
 		}
 	}

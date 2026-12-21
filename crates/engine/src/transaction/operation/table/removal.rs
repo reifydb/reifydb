@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
-	shape::{RowFamily, RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -12,7 +12,6 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	key::any::TaggedKey,
-	row::row_shape_from_columns,
 };
 use reifydb_flow::writer::table::TableWriter;
 use reifydb_transaction::interceptor::table_row::TableRowInterceptor;
@@ -62,15 +61,14 @@ impl TableRemoval<'_> {
 	pub(crate) fn track_remove_diff<T, S>(&self, transaction: &mut T, mut stored_shape: S) -> Result<(), ValueError>
 	where
 		T: TableDml,
-		S: FnMut(&mut T, RowShapeFingerprint) -> Result<RowShape, ValueError>,
+		S: FnMut(&mut T, RowShapeId) -> Result<RowShape, ValueError>,
 	{
 		let object = ObjectId::Table(self.table.id);
 		transaction.touch_flow_object(object);
 		if transaction.wants_flow_diff(object) {
-			let shape = row_shape_from_columns(RowFamily::Table, &self.table.columns);
 			let changed_at = transaction.transaction().context().statement.time;
-			let removed = decode_table_rows(&shape, self.ids, self.displayed, |fingerprint| {
-				stored_shape(transaction, fingerprint)
+			let removed = decode_table_rows(self.ids, self.displayed, |shape_id| {
+				stored_shape(transaction, shape_id)
 			})?;
 			transaction.track_flow_change(Change {
 				origin: ChangeOrigin::Object(object),

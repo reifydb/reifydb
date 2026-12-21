@@ -237,14 +237,14 @@ fn row_sequence_key_encode_decode_view() {
 	assert_eq!(key.storage, StorageId::view(0xABCD));
 }
 
-use reifydb_codec::row::shape::fingerprint::RowShapeFingerprint;
+use reifydb_codec::row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId};
 
 use crate::{
 	interface::catalog::id::{
 		buffer::{RingBufferId, SeriesId},
 		object::{TableId, ViewId},
 	},
-	key::row::meta::{RowSettingsKey, RowShapeFieldKey, RowShapeKey},
+	key::row::meta::{RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
 };
 
 #[test]
@@ -294,22 +294,41 @@ fn test_row_settings_key_roundtrip_series() {
 #[test]
 fn test_shape_key_encode_decode() {
 	let key = RowShapeKey {
-		fingerprint: RowShapeFingerprint::new(0xDEADBEEFCAFEBABE),
+		id: RowShapeId(0xDEADBEEF),
 	};
 	let encoded = key.encode();
 	let decoded = RowShapeKey::decode(&encoded).unwrap();
+	assert_eq!(decoded.id, RowShapeId(0xDEADBEEF));
+}
+
+#[test]
+fn test_shape_fingerprint_key_encode_decode() {
+	let key = RowShapeFingerprintKey {
+		fingerprint: RowShapeFingerprint::new(0xDEADBEEFCAFEBABE),
+	};
+	let encoded = key.encode();
+	let decoded = RowShapeFingerprintKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.fingerprint, RowShapeFingerprint::new(0xDEADBEEFCAFEBABE));
+}
+
+#[test]
+fn test_shape_key_and_fingerprint_key_never_share_a_keyspace() {
+	// a shared prefix would let a scan of shape headers decode index entries as shapes
+	let by_id = RowShapeKey::encoded(RowShapeId(1));
+	let by_fingerprint = RowShapeFingerprintKey::encoded(RowShapeFingerprint::new(1));
+	assert!(RowShapeKey::decode(&by_fingerprint).is_none());
+	assert!(RowShapeFingerprintKey::decode(&by_id).is_none());
 }
 
 #[test]
 fn test_shape_field_key_encode_decode() {
 	let key = RowShapeFieldKey {
-		shape_fingerprint: RowShapeFingerprint::new(0x1234567890ABCDEF),
+		shape_id: RowShapeId(0x12345678),
 		field_index: 42,
 	};
 	let encoded = key.encode();
 	let decoded = RowShapeFieldKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.shape_fingerprint, RowShapeFingerprint::new(0x1234567890ABCDEF));
+	assert_eq!(decoded.shape_id, RowShapeId(0x12345678));
 	assert_eq!(decoded.field_index, 42);
 }
 

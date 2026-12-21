@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::{RowBuilder, SHAPE_HEADER_SIZE},
-	shape::{RowFamily, RowShape},
+	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::{
 	encoding::LeBytes,
@@ -26,7 +26,7 @@ fn one_generic_path_writes_every_width_into_its_own_slot() {
 			ValueType::Uint64,
 		],
 	);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 
 	let date = Date::from_days_since_epoch(19_000).unwrap();
 	let datetime = DateTime::from_nanos(0x0102_0304_0506_0708);

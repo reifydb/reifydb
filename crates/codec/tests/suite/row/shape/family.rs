@@ -39,22 +39,22 @@ fn a_table_shape_keeps_the_full_source_row_header() {
 	let shape = RowShape::new(RowFamily::Table, fields());
 
 	assert_eq!(shape.header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape.header_size(), 17);
+	assert_eq!(shape.header_size(), 13);
 	assert_eq!(shape.fields()[0].offset as usize, SHAPE_HEADER_SIZE + shape.bitvec_size());
 }
 
 #[test]
 fn the_catalog_family_saves_exactly_the_dead_header_bytes_on_every_row() {
-	// Drift here means a family gained a header field or the catalog family stopped being fingerprint-only.
+	// Drift here means a family gained a header field or the catalog family stopped being headerless.
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
-	assert_eq!(table.total_static_size() - catalog.total_static_size(), 17);
+	assert_eq!(table.total_static_size() - catalog.total_static_size(), 13);
 }
 
 #[test]
 fn the_family_participates_in_the_fingerprint_so_two_layouts_cannot_collide() {
-	// The fingerprint is the shape registry's only key, so a shared one would read a catalog row at offset 17.
+	// The fingerprint keys the shape index, so a shared one would hand a catalog layout a table's id.
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
@@ -64,7 +64,7 @@ fn the_family_participates_in_the_fingerprint_so_two_layouts_cannot_collide() {
 
 #[test]
 fn the_source_families_never_share_a_fingerprint_for_the_same_columns() {
-	// The fingerprint is the registry's only key, so a shared one lets a series row resolve to a table's shape.
+	// The fingerprint keys the shape index, so a shared one would register a series under a table's id.
 	for (i, left) in SOURCE_FAMILIES.iter().enumerate() {
 		for right in SOURCE_FAMILIES.iter().skip(i + 1) {
 			assert_ne!(
@@ -77,7 +77,7 @@ fn the_source_families_never_share_a_fingerprint_for_the_same_columns() {
 }
 
 #[test]
-fn the_two_thirty_three_byte_source_families_lay_their_fields_out_identically() {
+fn the_two_thirteen_byte_source_families_lay_their_fields_out_identically() {
 	// Table and series differ only in type, so a header-width drift in one silently reframes its rows.
 	let table = RowShape::new(RowFamily::Table, fields());
 	let series = RowShape::new(RowFamily::Series, fields());
@@ -127,7 +127,7 @@ fn every_family_tag_keeps_the_byte_it_was_assigned_and_round_trips_through_from_
 
 #[test]
 fn a_catalog_row_reads_back_the_values_it_wrote() {
-	// A shape allocating an 8-byte header but probing the bitvec at 17 would read a field byte as a validity bit.
+	// A headerless row probed for its bitvec at 13 would read a field byte as a validity bit.
 	let shape = RowShape::new(RowFamily::Catalog, fields());
 	let mut row = shape.allocate_catalog();
 
@@ -164,10 +164,10 @@ fn the_nine_header_widths_are_the_widths_every_stored_row_was_written_under() {
 	assert_eq!(RowFamily::Pod.header_size(), 0, "a pod row is payload from offset zero");
 	assert_eq!(RowFamily::Catalog.header_size(), 0, "a catalog row has no header");
 	assert_eq!(RowFamily::Operator.header_size(), 8, "the operator row is nothing but the instant it belongs to");
-	assert_eq!(RowFamily::Table.header_size(), 17);
-	assert_eq!(RowFamily::Series.header_size(), 17);
-	assert_eq!(RowFamily::RingBuffer.header_size(), 25, "the source header plus #sequence");
-	assert_eq!(RowFamily::Queue.header_size(), 25, "the source header plus not_before");
+	assert_eq!(RowFamily::Table.header_size(), 13, "shape id, #time and flags");
+	assert_eq!(RowFamily::Series.header_size(), 13, "shape id, #time and flags");
+	assert_eq!(RowFamily::RingBuffer.header_size(), 21, "the source header plus #sequence");
+	assert_eq!(RowFamily::Queue.header_size(), 21, "the source header plus not_before");
 	assert_eq!(RowFamily::QueueAttempt.header_size(), 10, "outcome, lost and finished_at");
 	assert_eq!(RowFamily::QueueDeduplication.header_size(), 16, "row_number and expires_at");
 }

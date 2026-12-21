@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::{RowFamily, RowShape};
+use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -102,7 +102,7 @@ impl Catalog {
 		&self,
 		txn: &mut Transaction<'_>,
 		table: &Table,
-	) -> Result<RowShape, ValueError> {
+	) -> Result<RegisteredRowShape, ValueError> {
 		let fields = self.column_shape_fields(txn, &table.columns)?;
 		self.get_or_create_row_shape(txn, RowFamily::Table, fields)
 	}
@@ -383,7 +383,7 @@ impl Catalog {
 		column: TableColumnToCreate,
 		namespace_name: &str,
 	) -> Result<Table, ValueError> {
-		alter_table_with_tracking(txn, table_id, |txn, pre| {
+		let post = alter_table_with_tracking(txn, table_id, |txn, pre| {
 			let index = ColumnIndex(pre.columns.len() as u8);
 			CatalogStore::create_column(
 				txn,
@@ -401,7 +401,9 @@ impl Catalog {
 				},
 			)?;
 			Ok(())
-		})
+		})?;
+		self.get_or_create_table_shape(&mut Transaction::Admin(&mut *txn), &post)?;
+		Ok(post)
 	}
 
 	#[instrument(name = "catalog::table::drop_column", level = "info", skip(self, txn))]
@@ -428,7 +430,7 @@ impl Catalog {
 		new_name: &str,
 		namespace_name: &str,
 	) -> Result<Table, ValueError> {
-		alter_table_with_tracking(txn, table_id, |txn, pre| {
+		let post = alter_table_with_tracking(txn, table_id, |txn, pre| {
 			let column = find_column_or_error(pre, old_name, namespace_name)?;
 			if pre.columns.iter().any(|existing| existing.name == new_name) {
 				return Err(CatalogError::ColumnAlreadyExists {
@@ -442,7 +444,9 @@ impl Catalog {
 			}
 			CatalogStore::rename_column(txn, ObjectId::Table(table_id), column.id, new_name)?;
 			Ok(())
-		})
+		})?;
+		self.get_or_create_table_shape(&mut Transaction::Admin(&mut *txn), &post)?;
+		Ok(post)
 	}
 }
 

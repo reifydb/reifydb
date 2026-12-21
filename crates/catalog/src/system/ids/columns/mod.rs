@@ -313,21 +313,22 @@ pub mod shapes {
 
 	pub const FINGERPRINT: ColumnId = ColumnId(1);
 	pub const FIELD_COUNT: ColumnId = ColumnId(2);
+	pub const ID: ColumnId = ColumnId(3);
 
-	pub const ALL: [ColumnId; 2] = [FINGERPRINT, FIELD_COUNT];
+	pub const ALL: [ColumnId; 3] = [ID, FINGERPRINT, FIELD_COUNT];
 }
 
 pub mod shape_fields {
 	use reifydb_core::interface::catalog::id::column::ColumnId;
 
-	pub const SHAPE_FINGERPRINT: ColumnId = ColumnId(1);
+	pub const SHAPE_ID: ColumnId = ColumnId(10);
 	pub const FIELD_INDEX: ColumnId = ColumnId(2);
 	pub const NAME: ColumnId = ColumnId(3);
 	pub const TYPE: ColumnId = ColumnId(4);
 	pub const OFFSET: ColumnId = ColumnId(8);
 	pub const SIZE: ColumnId = ColumnId(9);
 
-	pub const ALL: [ColumnId; 6] = [SHAPE_FINGERPRINT, FIELD_INDEX, NAME, TYPE, OFFSET, SIZE];
+	pub const ALL: [ColumnId; 6] = [SHAPE_ID, FIELD_INDEX, NAME, TYPE, OFFSET, SIZE];
 }
 
 pub mod users {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
@@ -32,6 +33,8 @@ pub trait Lookup {
 	fn transactional_flows(&mut self) -> Result<Vec<FlowDag>, ValueError>;
 
 	fn view(&mut self, id: ViewId) -> Result<View, ValueError>;
+
+	fn view_shape(&mut self, view: &View) -> Result<RegisteredRowShape, ValueError>;
 
 	fn namespace(&mut self, id: NamespaceId) -> Result<Namespace, ValueError>;
 

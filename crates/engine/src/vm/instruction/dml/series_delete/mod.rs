@@ -7,9 +7,9 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	bytes::{EncodedBytes, read_fingerprint},
+	bytes::{EncodedBytes, read_shape_id},
 	layout::RowLayout,
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 	view::Row,
 };
 use reifydb_core::{
@@ -145,7 +145,7 @@ impl SeriesDeleteWrite {
 		let Some(returning_plan) = &self.returning else {
 			return delete_series_result(&target_data, count);
 		};
-		let shape = services.catalog.get_or_create_series_shape(txn, series)?;
+		let shape = services.catalog.find_series_shape(txn, series)?;
 		let posts = same_shape_images(&shape, deleted.returned);
 		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
 		let returning_context = txn.context();
@@ -465,23 +465,22 @@ fn removed_rows(
 	txn: &mut Transaction<'_>,
 	removed: SeriesRemovedRows,
 ) -> Result<Vec<Row>, ValueError> {
-	let mut shapes: HashMap<RowShapeFingerprint, RowShape> = HashMap::new();
+	let mut shapes: HashMap<RowShapeId, RowShape> = HashMap::new();
 	removed.row_numbers
 		.iter()
 		.zip(removed.pres)
 		.map(|(row_number, bytes)| {
-			let fingerprint = read_fingerprint(&bytes);
-			let shape = match shapes.get(&fingerprint) {
+			let shape_id = read_shape_id(&bytes);
+			let shape = match shapes.get(&shape_id) {
 				Some(shape) => shape.clone(),
 				None => {
-					let shape =
-						catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
-							internal_error!(
-								"row shape {:?} of a removed series row is not found",
-								fingerprint
-							)
-						})?;
-					shapes.insert(fingerprint, shape.clone());
+					let shape = catalog.get_or_load_row_shape(shape_id, txn)?.ok_or_else(|| {
+						internal_error!(
+							"row shape {:?} of a removed series row is not found",
+							shape_id
+						)
+					})?;
+					shapes.insert(shape_id, shape.clone());
 					shape
 				}
 			};

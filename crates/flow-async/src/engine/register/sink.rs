@@ -34,10 +34,12 @@ impl FlowEngineInner {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
+		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
 		let sink = TableSink::new(
 			operator_id,
 			resolved.def().clone(),
 			resolved.fully_qualified_name(),
+			shape,
 			self.runtime_context.clone(),
 		)
 		.with_input_layout(input_layout);
@@ -84,9 +86,11 @@ impl FlowEngineInner {
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
 		let partitioned = !partition_by.is_empty();
+		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
 		let mut sink = SinkRingBufferViewOperator::new(
 			operator_id,
 			resolved,
+			shape,
 			capacity,
 			partition_by,
 			self.runtime_context.clone(),
@@ -115,7 +119,7 @@ impl FlowEngineInner {
 			return internal_err!("a queue view sink resolved view {} of another storage", view.0);
 		};
 		let queue = self.catalog.get_queue(&mut txn.reborrow(), queue_view.queue)?;
-		let shape = self.catalog.get_or_create_queue_shape(&mut txn.reborrow(), &queue)?;
+		let shape = self.catalog.find_queue_shape(&mut txn.reborrow(), &queue)?;
 		self.durable_sinks.insert(
 			(flow.id, operator_id),
 			Box::new(
@@ -148,9 +152,11 @@ impl FlowEngineInner {
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
 		let row_ttl = self.row_ttl(txn, view, operator_id, !partition_by.is_empty())?;
+		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
 		let sink = SinkSeriesViewOperator::new(
 			operator_id,
 			resolved,
+			shape,
 			key.clone(),
 			partition_by,
 			self.runtime_context.clone(),

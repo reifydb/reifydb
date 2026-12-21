@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::{RowFamily, RowShape};
+use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -96,9 +96,18 @@ impl Catalog {
 		&self,
 		txn: &mut Transaction<'_>,
 		ringbuffer: &RingBuffer,
-	) -> Result<RowShape, ValueError> {
+	) -> Result<RegisteredRowShape, ValueError> {
 		let fields = self.column_shape_fields(txn, &ringbuffer.columns)?;
 		self.get_or_create_row_shape(txn, RowFamily::RingBuffer, fields)
+	}
+
+	pub fn find_ringbuffer_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		ringbuffer: &RingBuffer,
+	) -> Result<RegisteredRowShape, ValueError> {
+		let fields = self.column_shape_fields(txn, &ringbuffer.columns)?;
+		self.find_row_shape(txn, RowFamily::RingBuffer, fields)
 	}
 
 	#[instrument(name = "catalog::ringbuffer::find", level = "trace", skip(self, txn))]

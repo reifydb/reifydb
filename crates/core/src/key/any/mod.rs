@@ -42,7 +42,7 @@ use crate::key::{
 	},
 	row::{
 		RowKey,
-		meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeKey},
+		meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
 		partitioned::PartitionedRowKey,
 		sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 	},
@@ -94,6 +94,7 @@ pub enum TaggedKey {
 	FlowVersion(FlowVersionKey),
 	RowShape(RowShapeKey),
 	RowShapeField(RowShapeFieldKey),
+	RowShapeFingerprint(RowShapeFingerprintKey),
 	SumType(SumTypeKey),
 	NamespaceSumType(NamespaceSumTypeKey),
 	Handler(HandlerKey),

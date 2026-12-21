@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_value::value::{
@@ -35,7 +35,7 @@ fn image(cell: &Value) -> Image {
 				.optional_if(true),
 		)],
 	);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_value(&mut row, 0, cell).expect("test row value must encode");
 	Image {
 		row_number: RowNumber(1),

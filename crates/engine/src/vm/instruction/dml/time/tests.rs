@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	shape::{RowFamily, RowShapeField},
+	shape::{RowFamily, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::{
 	factory::time::at_nanos,
@@ -34,7 +34,7 @@ fn shape() -> RowShape {
 }
 
 fn encoded_bytes(shape: &RowShape, block_time_nanos: i64) -> EncodedBytes {
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_value(&mut row, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
 	shape.set_value(&mut row, 1, &Value::DateTime(DateTime::from_nanos(block_time_nanos)))
 		.expect("test row value must encode");
@@ -92,7 +92,7 @@ fn the_populator_is_resolved_by_name_not_by_index() {
 		],
 	);
 
-	let mut r = shape.allocate_table();
+	let mut r = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_value(&mut r, 0, &Value::DateTime(DateTime::from_nanos(BLOCK_TIME)))
 		.expect("test row value must encode");
 	shape.set_value(&mut r, 1, &Value::DateTime(DateTime::from_nanos(ARRIVAL)))
@@ -146,7 +146,7 @@ fn a_populator_that_is_not_a_datetime_fails_the_write() {
 #[test]
 fn a_none_populator_fails_the_write() {
 	let shape = shape();
-	let mut r = shape.allocate_table();
+	let mut r = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_value(&mut r, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
 	shape.set_none(&mut r, 1);
 
@@ -168,10 +168,20 @@ fn outcome(result: Result<DateTime, ValueError>) -> Outcome {
 
 fn row_of(shape: &RowShape, values: &[Value]) -> Vec<u8> {
 	match shape.family() {
-		RowFamily::Table => filled(shape, shape.allocate_table(), values),
-		RowFamily::RingBuffer => filled(shape, shape.allocate_ringbuffer(), values),
-		RowFamily::Queue => filled(shape, shape.allocate_queue(), values),
-		RowFamily::Series => filled(shape, shape.allocate_series(), values),
+		RowFamily::Table => {
+			filled(shape, RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table(), values)
+		}
+		RowFamily::RingBuffer => filled(
+			shape,
+			RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer(),
+			values,
+		),
+		RowFamily::Queue => {
+			filled(shape, RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_queue(), values)
+		}
+		RowFamily::Series => {
+			filled(shape, RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_series(), values)
+		}
 		family => panic!("no rows for {family:?}"),
 	}
 }

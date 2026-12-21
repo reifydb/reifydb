@@ -3,15 +3,18 @@
 
 use reifydb_codec::row::{
 	bytes::{RowBuilder, SHAPE_HEADER_SIZE},
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	table::EncodedTableRow,
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
-fn shape() -> RowShape {
-	RowShape::new(
-		RowFamily::Table,
-		vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+fn shape() -> RegisteredRowShape {
+	RegisteredRowShape::new(
+		RowShape::new(
+			RowFamily::Table,
+			vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+		),
+		RowShapeId(7),
 	)
 }
 
@@ -19,7 +22,7 @@ fn shape() -> RowShape {
 fn the_table_header_is_the_full_source_header() {
 	// The queue family sits 8 bytes wider, so borrowing its constant shifts every field offset.
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape().header_size(), 17);
+	assert_eq!(shape().header_size(), 13);
 }
 
 #[test]
@@ -32,7 +35,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 	let typed = EncodedTableRow::view(&frozen);
 
 	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
-	assert_eq!(typed.fingerprint(), shape.fingerprint());
+	assert_eq!(typed.shape_id(), shape.id());
 }
 
 #[test]
@@ -107,7 +110,7 @@ fn thawing_a_frozen_row_hands_back_every_byte_it_was_frozen_from() {
 	let refrozen = thawed.freeze();
 
 	assert_eq!(refrozen.time(), Some(DateTime::from_millis(333)), "an update must never re-stamp the event time");
-	assert_eq!(refrozen.fingerprint(), shape.fingerprint());
+	assert_eq!(refrozen.shape_id(), shape.id());
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 0), 7);
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 10);
 	assert_eq!(refrozen.as_slice().len(), before.len(), "a field rewrite must not resize the row");
@@ -138,6 +141,10 @@ fn thawing_one_handle_to_a_shared_row_must_not_mutate_the_other() {
 #[test]
 #[should_panic(expected = "allocate_table on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_table_row() {
-	// Series lays out byte for byte as table, so only this guard keeps the two fingerprints from being swapped.
-	RowShape::new(RowFamily::Series, vec![RowShapeField::of("id", ValueType::Int32)]).allocate_table();
+	// Series lays out byte for byte as table, so only this guard keeps a series shape out of a table row.
+	RegisteredRowShape::new(
+		RowShape::new(RowFamily::Series, vec![RowShapeField::of("id", ValueType::Int32)]),
+		RowShapeId(7),
+	)
+	.allocate_table();
 }

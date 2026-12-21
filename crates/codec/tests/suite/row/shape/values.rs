@@ -3,7 +3,7 @@
 
 use std::{f32::consts::PI, f64::consts::E};
 
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -550,7 +550,7 @@ fn test_dictionary_id_roundtrip_u32() {
 	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	let entry = DictionaryEntryId::U32(7);
 	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
 		.expect("test row value must encode");
@@ -569,7 +569,7 @@ fn test_dictionary_id_roundtrip_u16() {
 	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("category", constraint)]);
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	let entry = DictionaryEntryId::U16(500);
 	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
 		.expect("test row value must encode");
@@ -588,7 +588,7 @@ fn test_dictionary_id_roundtrip_u64() {
 	);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("tag", constraint)]);
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	let entry = DictionaryEntryId::U64(123456789);
 	shape.set_value(&mut row, 0, &Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8)))
 		.expect("test row value must encode");
@@ -610,7 +610,7 @@ fn test_dictionary_id_with_undefined() {
 		vec![RowShapeField::new("dict_col", constraint), RowShapeField::of("int_col", ValueType::Int32)],
 	);
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_value(&mut row, 0, &Value::none()).expect("test row value must encode");
 	shape.set_value(&mut row, 1, &Value::Int32(42)).expect("test row value must encode");
 
@@ -637,7 +637,7 @@ fn test_dictionary_id_mixed_with_other_types() {
 		],
 	);
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	let values = vec![
 		Value::Int32(100),
 		Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),

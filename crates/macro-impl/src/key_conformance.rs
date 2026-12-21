@@ -20,6 +20,10 @@ impl KeyColumn {
 			KeyColumn::U8 => "vec![0u8, 1u8, u8::MAX - 1, u8::MAX]".to_string(),
 			KeyColumn::U16 => "vec![0u16, 1u16, u16::MAX - 1, u16::MAX]".to_string(),
 			KeyColumn::U32 => "vec![0u32, 1u32, u32::MAX - 1, u32::MAX]".to_string(),
+			KeyColumn::RowShapeId => {
+				"vec![RowShapeId(0), RowShapeId(1), RowShapeId(u32::MAX - 1), RowShapeId(u32::MAX)]"
+					.to_string()
+			}
 			KeyColumn::U64 => "vec![0u64, 1u64, u64::MAX - 1, u64::MAX]".to_string(),
 			KeyColumn::ReprU8 => {
 				format!("{{ let mut __v = Vec::new(); for __b in 0u8..=u8::MAX {{ if let Ok(__x) = \
@@ -163,7 +167,7 @@ impl KeyColumn {
 			KeyColumn::EpochSeconds => vec![desc("$.seconds()")],
 			KeyColumn::DateTime => vec![desc("$.to_nanos()")],
 			KeyColumn::RowShapeFingerprint | KeyColumn::IndexId => vec![desc("$.as_u64()")],
-			KeyColumn::RowNumber => vec![desc("$.0")],
+			KeyColumn::RowNumber | KeyColumn::RowShapeId => vec![desc("$.0")],
 			KeyColumn::TableId
 			| KeyColumn::ColumnId
 			| KeyColumn::FlowId

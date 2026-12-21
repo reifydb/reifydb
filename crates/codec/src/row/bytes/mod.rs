@@ -10,10 +10,10 @@ use reifydb_value::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::row::shape::fingerprint::RowShapeFingerprint;
+use crate::row::shape::id::RowShapeId;
 
-const FINGERPRINT_SIZE: usize = 8;
-const TIME_OFFSET: usize = FINGERPRINT_SIZE;
+const SHAPE_ID_SIZE: usize = RowShapeId::ENCODED_SIZE;
+const TIME_OFFSET: usize = SHAPE_ID_SIZE;
 const FLAGS_OFFSET: usize = TIME_OFFSET + DateTime::ENCODED_SIZE;
 
 pub const SHAPE_HEADER_SIZE: usize = FLAGS_OFFSET + 1;
@@ -185,8 +185,8 @@ impl Deref for EncodedRowBuilder {
 }
 
 #[inline]
-pub fn write_fingerprint(buf: &mut [u8], fingerprint: RowShapeFingerprint) {
-	buf[0..FINGERPRINT_SIZE].copy_from_slice(&fingerprint.to_le_bytes());
+pub fn write_shape_id(buf: &mut [u8], id: RowShapeId) {
+	buf[0..SHAPE_ID_SIZE].copy_from_slice(&id.to_le_bytes());
 }
 
 #[inline]
@@ -261,9 +261,9 @@ pub fn read_defined_at(buf: &[u8], header_size: usize, index: usize) -> bool {
 }
 
 #[inline]
-pub fn read_fingerprint(buf: &[u8]) -> RowShapeFingerprint {
-	let bytes: [u8; FINGERPRINT_SIZE] = buf[0..FINGERPRINT_SIZE].try_into().unwrap();
-	RowShapeFingerprint::from_le_bytes(bytes)
+pub fn read_shape_id(buf: &[u8]) -> RowShapeId {
+	let bytes: [u8; SHAPE_ID_SIZE] = buf[0..SHAPE_ID_SIZE].try_into().unwrap();
+	RowShapeId::from_le_bytes(bytes)
 }
 
 #[inline]

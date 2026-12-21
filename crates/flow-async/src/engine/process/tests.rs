@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase},
 };
 use reifydb_core::{
@@ -72,7 +72,7 @@ fn completeness_rows(rows: &[(u64, DateTime)]) -> Vec<Row> {
 	rows.iter()
 		.enumerate()
 		.map(|(i, (o, at))| {
-			let mut builder = shape.allocate_table();
+			let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 			shape.set_values(&mut builder, &[Value::Uint64(*o), Value::DateTime(*at)])
 				.expect("test row value must encode");
 			Row::new(

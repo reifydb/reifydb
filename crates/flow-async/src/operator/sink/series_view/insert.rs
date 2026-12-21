@@ -3,7 +3,7 @@
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShape, view::Row},
+	row::{bytes::EncodedBytes, layout::RowLayout, shape::registered::RegisteredRowShape, view::Row},
 };
 use reifydb_core::interface::{
 	catalog::{column::view_layout, storage::StorageId, view::View},
@@ -28,7 +28,7 @@ impl SinkSeriesViewOperator {
 		&mut self,
 		txn: &mut DeferredTransaction,
 		view: &View,
-		shape: &RowShape,
+		shape: &RegisteredRowShape,
 		object_id: StorageId,
 		layout: &RowLayout,
 		post: &[Row],

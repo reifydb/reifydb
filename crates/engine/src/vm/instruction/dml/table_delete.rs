@@ -128,7 +128,7 @@ impl TableDeleteWrite {
 		let Some(returning_plan) = &self.returning else {
 			return delete_table_result(&target_data, deleted_count);
 		};
-		let shape = services.catalog.get_or_create_table_shape(txn, &self.table)?;
+		let shape = services.catalog.find_table_shape(txn, &self.table)?;
 		let posts = table_images(&services.catalog, txn, &self.table, &shape, removed)?;
 		let images = image_rows(&services.catalog, txn, &shape, &self.table.columns, posts, PreImage::Same)?;
 		let transaction_context = txn.context();

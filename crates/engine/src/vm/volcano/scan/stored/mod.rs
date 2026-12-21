@@ -4,9 +4,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use reifydb_codec::row::{
-	bytes::{EncodedBytes, read_fingerprint},
+	bytes::{EncodedBytes, read_shape_id},
 	layout::{LayoutColumn, RowLayout},
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
@@ -68,7 +68,7 @@ pub(crate) struct StoredRows {
 struct RowShapes {
 	source: String,
 	checks: Vec<StoredCheck>,
-	known: HashMap<RowShapeFingerprint, RowShape>,
+	known: HashMap<RowShapeId, RowShape>,
 }
 
 pub(crate) struct Fetched {
@@ -214,7 +214,7 @@ impl StoredRows {
 			stamps,
 		} in fetched
 		{
-			let shape = self.shapes.resolve(rx, ctx, read_fingerprint(&bytes))?;
+			let shape = self.shapes.resolve(rx, ctx, read_shape_id(&bytes))?;
 			rows.push(Row::single(RowBase::new(bytes, shape, row_number), stamps));
 		}
 		let decoded = self.decode_dictionaries(rx, ctx, &rows)?;
@@ -236,18 +236,18 @@ impl RowShapes {
 		&mut self,
 		rx: &mut Transaction<'_>,
 		ctx: &QueryContext,
-		fingerprint: RowShapeFingerprint,
+		shape_id: RowShapeId,
 	) -> Result<RowShape, ValueError> {
-		if let Some(shape) = self.known.get(&fingerprint) {
+		if let Some(shape) = self.known.get(&shape_id) {
 			return Ok(shape.clone());
 		}
-		let shape = ctx.services.catalog.get_or_load_row_shape(fingerprint, rx)?.ok_or_else(|| {
-			internal_error!("RowShape with fingerprint {:?} not found for {}", fingerprint, self.source)
+		let shape = ctx.services.catalog.get_or_load_row_shape(shape_id, rx)?.ok_or_else(|| {
+			internal_error!("RowShape with id {:?} not found for {}", shape_id, self.source)
 		})?;
 		for check in &self.checks {
 			check.verify(&shape)?;
 		}
-		self.known.insert(fingerprint, shape.clone());
+		self.known.insert(shape_id, shape.clone());
 		Ok(shape)
 	}
 }

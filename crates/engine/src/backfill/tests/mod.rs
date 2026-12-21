@@ -9,10 +9,7 @@ use std::{
 };
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
-use reifydb_codec::{
-	frame::Frame,
-	row::{layout::RowLayout, shape::RowFamily},
-};
+use reifydb_codec::{frame::Frame, row::layout::RowLayout};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	event::EventBus,
@@ -21,7 +18,6 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	key::row::RowKey,
-	row::row_shape_from_columns,
 	value::rows::typed_rows,
 };
 #[cfg(feature = "testing")]
@@ -208,7 +204,7 @@ impl Db {
 		let mut txn = self.admin();
 		let def = self.view_def(&mut Transaction::Admin(&mut txn), view);
 		let storage = def.storage_id();
-		let shape = row_shape_from_columns(RowFamily::Table, def.columns());
+		let shape = self.executor.catalog.find_view_shape(&mut Transaction::Admin(&mut txn), &def).unwrap();
 		let current = self.from(&mut Transaction::Admin(&mut txn), &format!("ns::{source}"));
 		let stale = self.from(&mut Transaction::Admin(&mut txn), &format!("ns::{view}"));
 		let mut kept = BTreeSet::new();

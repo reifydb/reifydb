@@ -11,7 +11,7 @@ use smallvec::{SmallVec, smallvec};
 
 use crate::row::{
 	bytes::RowBuilder,
-	shape::{RowFamily, RowShape},
+	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 
@@ -19,7 +19,7 @@ const OVERLAY_HEADER: usize = 16;
 
 fn base(text: &str, row_number: u64) -> RowBase {
 	let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int32, ValueType::Utf8]);
-	let mut builder = shape.allocate_table();
+	let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set_values(&mut builder, &[Value::Int32(7), Value::Utf8(text.to_string())])
 		.expect("test row value must encode");
 	RowBase::new(builder.freeze_bytes(), shape, RowNumber(row_number))
@@ -94,7 +94,7 @@ fn into_parts_returns_the_bases_and_overlay_it_was_built_from() {
 
 fn header_row(time: bool) -> Row {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
-	let mut builder = shape.allocate_ringbuffer();
+	let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer();
 	shape.set_values(&mut builder, &[Value::Int32(7)]).expect("test row value must encode");
 	if time {
 		builder.set_time(at_nanos(33));

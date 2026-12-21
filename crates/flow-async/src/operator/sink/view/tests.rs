@@ -4,7 +4,11 @@
 use std::{slice, sync::Arc};
 
 use postcard::from_bytes;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -24,6 +28,7 @@ use reifydb_core::{
 		store::SingleVersionGet,
 	},
 	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
+	row::row_shape_from_columns,
 	state::timer::TimerKind,
 };
 use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
@@ -90,10 +95,13 @@ fn test_view_def() -> View {
 }
 
 fn test_sink() -> TableSink {
+	let view = test_view_def();
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, view.columns()), RowShapeId(1));
 	TableSink::new(
 		OperatorId(1),
-		test_view_def(),
+		view,
 		"ns::view".to_string(),
+		shape,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 }
@@ -285,10 +293,13 @@ fn sym_view_def(dictionary: &Dictionary) -> View {
 }
 
 fn sym_sink(dictionary: &Dictionary) -> TableSink {
+	let view = sym_view_def(dictionary);
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Table, view.columns()), RowShapeId(1));
 	TableSink::new(
 		OperatorId(1),
-		sym_view_def(dictionary),
+		view,
 		"ns::view".to_string(),
+		shape,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 }

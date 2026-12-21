@@ -249,6 +249,7 @@ fn column_type(tokens: &[TokenTree]) -> Option<KeyColumn> {
 		"ProcedureId" => Some(KeyColumn::ProcedureId),
 		"ColumnPropertyId" => Some(KeyColumn::ColumnPropertyId),
 		"RowShapeFingerprint" => Some(KeyColumn::RowShapeFingerprint),
+		"RowShapeId" => Some(KeyColumn::RowShapeId),
 		"IndexId" => Some(KeyColumn::IndexId),
 		"RelationshipId" => Some(KeyColumn::RelationshipId),
 		"MigrationId" => Some(KeyColumn::MigrationId),

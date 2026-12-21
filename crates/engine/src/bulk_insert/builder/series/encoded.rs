@@ -61,12 +61,12 @@ impl SeriesInsert<'_> {
 				series.name
 			));
 		}
-		let fingerprint = shape.fingerprint();
+		let shape_id = shape.id();
 		let mut built = Vec::with_capacity(rows.len());
 		let mut keys = Vec::with_capacity(rows.len());
 		for (index, row) in rows.iter().enumerate() {
 			let builder = EncodedSeriesRowBuilder::wrap(row.clone());
-			if builder.fingerprint() != fingerprint {
+			if builder.shape_id() != shape_id {
 				return Err(internal_error!(
 					"encoded insert into {}: row {} was built for another shape",
 					series.name,

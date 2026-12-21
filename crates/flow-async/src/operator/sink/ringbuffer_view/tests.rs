@@ -3,7 +3,11 @@
 
 use std::ops::Bound;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -33,6 +37,7 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	partition::partition_of_exact_values,
+	row::row_shape_from_columns,
 	state::{timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_runtime::context::{
@@ -142,9 +147,14 @@ fn build_op_with(partitioned: bool, ttl: Option<Duration>, eviction: EvictionVis
 	} else {
 		Vec::new()
 	};
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::RingBuffer, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	let op = SinkRingBufferViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		100,
 		partition_by,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
@@ -812,9 +822,14 @@ fn build_capped_op(capacity: u64) -> SinkRingBufferViewOperator {
 		ResolvedNamespace::new(Fragment::internal("test"), Namespace::system()),
 		View::RingBuffer(def),
 	);
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::RingBuffer, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	SinkRingBufferViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		capacity,
 		Vec::new(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
@@ -1224,9 +1239,14 @@ fn sym_ring(dictionary: &Dictionary) -> (View, SinkRingBufferViewOperator) {
 		ResolvedNamespace::new(Fragment::internal("test"), Namespace::system()),
 		view.clone(),
 	);
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::RingBuffer, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	let op = SinkRingBufferViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		2,
 		Vec::new(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),

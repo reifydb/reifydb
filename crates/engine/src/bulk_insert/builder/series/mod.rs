@@ -9,7 +9,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape};
+use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::registered::RegisteredRowShape};
 use reifydb_core::{
 	delta::Delta,
 	interface::catalog::{
@@ -58,7 +58,7 @@ struct SeriesInsert<'a> {
 	writer: &'a Writer<'a>,
 	namespace: &'a Namespace,
 	series: &'a Series,
-	shape: &'a RowShape,
+	shape: &'a RegisteredRowShape,
 	sumtype: &'a Option<SumType>,
 }
 
@@ -76,7 +76,7 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 ) -> Result<SeriesInsertResult, ValueError> {
 	let (namespace, series) = resolve_series(writer.catalog, txn, pending)?;
 	let mut transaction = Transaction::Command(txn);
-	let shape = writer.catalog.get_or_create_series_shape(&mut transaction, &series)?;
+	let shape = writer.catalog.find_series_shape(&mut transaction, &series)?;
 	let sumtype = load_sumtype(writer.catalog, &mut transaction, &series)?;
 	let insert = SeriesInsert {
 		writer,
@@ -289,7 +289,7 @@ fn insert_series_rows(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	series: &Series,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	checked: Checked,
 	metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
 	inserted_keys: &mut HashMap<Partition, Vec<u64>>,

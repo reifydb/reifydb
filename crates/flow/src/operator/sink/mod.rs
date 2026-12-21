@@ -12,7 +12,7 @@ use reifydb_codec::{
 	row::{
 		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, SourceRowBuilder, read_storage_time},
 		layout::RowLayout,
-		shape::{RowFamily, RowShape},
+		shape::{RowFamily, RowShape, registered::RegisteredRowShape},
 		view::{Row, RowSlot},
 	},
 };
@@ -328,7 +328,7 @@ fn coerce_value(
 }
 
 pub fn encode_rows(
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	columns: &[CatalogColumn],
 	stored: &[Vec<Value>],
 	rows: &SinkRows,
@@ -342,7 +342,7 @@ pub fn encode_rows(
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	let encode = Encode {
-		shape,
+		shape: shape.shape(),
 		picks: &picks,
 		stored,
 		rows,

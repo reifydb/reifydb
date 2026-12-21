@@ -25,7 +25,7 @@ fn row(id: u64, name: &str) -> EncodedBytes {
 
 #[test]
 fn definedness_is_read_at_the_catalog_header_not_the_source_header() {
-	// Probing byte 17 on a catalog row answers from field data, never from a validity bit.
+	// Probing byte 13 on a catalog row answers from field data, never from a validity bit.
 	let shape = shape();
 	let mut builder = shape.allocate_catalog();
 	shape.set::<u64>(&mut builder, 0, 7);
@@ -85,6 +85,6 @@ fn thawing_a_frozen_row_is_the_only_way_to_rewrite_its_variable_length_field() {
 #[test]
 #[should_panic(expected = "allocate_catalog on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_catalog_row() {
-	// A table shape starts its bitvec at 17, so a catalog reader would probe byte 8 and find dead header space.
+	// A table shape starts its bitvec at 13, so a catalog reader would probe byte 0 and read the shape id as bits.
 	RowShape::new(RowFamily::Table, vec![RowShapeField::of("id", ValueType::Uint64)]).allocate_catalog();
 }

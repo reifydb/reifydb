@@ -9,7 +9,7 @@ use std::{
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	ringbuffer::EncodedRingBufferRow,
-	shape::{RowFamily, RowShape},
+	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_core::{
 	common::CommitVersion,
@@ -217,7 +217,7 @@ fn storage() -> StorageId {
 
 fn row(sequence: u64) -> EncodedBytes {
 	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
-	let mut builder = shape.allocate_ringbuffer();
+	let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer();
 	builder.set_sequence(sequence);
 	builder.freeze_bytes()
 }

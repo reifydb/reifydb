@@ -8,7 +8,11 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	bytes::RowBuilder, layout::RowLayout, shape::RowShape, table::EncodedTableRowBuilder, view::Row,
+	bytes::RowBuilder,
+	layout::RowLayout,
+	shape::{RowShape, registered::RegisteredRowShape},
+	table::EncodedTableRowBuilder,
+	view::Row,
 };
 use reifydb_core::{
 	error::diagnostic::{
@@ -69,7 +73,7 @@ pub(crate) struct TableInsertWrite {
 	target: ResolvedTable,
 	namespace: Namespace,
 	table: Table,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: Arc<QueryContext>,
 	fragments: InputFragments,
 	returning: Option<Box<QueryPlan>>,
@@ -91,7 +95,7 @@ pub(crate) fn prepare_insert_table(
 		returning,
 	} = plan;
 	let (namespace, table) = resolve_insert_table_target(services, txn, &target)?;
-	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
+	let shape = services.catalog.find_table_shape(txn, &table)?;
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
@@ -199,7 +203,7 @@ pub(crate) fn write_table_rows(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	table: &Table,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	encoded: &mut EncodedTableRows,
 	violation: &Violation<'_>,
 ) -> Result<Vec<RowNumber>, ValueError> {
@@ -288,7 +292,7 @@ struct InsertInput<'a> {
 	services: &'a Arc<Services>,
 	symbols: &'a SymbolTable,
 	target: &'a TableTarget<'a>,
-	shape: &'a RowShape,
+	shape: &'a RegisteredRowShape,
 	context: &'a QueryContext,
 	fragments: &'a InputFragments,
 	layout: &'a RowLayout,

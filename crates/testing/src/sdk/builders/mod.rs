@@ -4,7 +4,7 @@
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	layout::{LayoutColumn, RowLayout},
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row as FlowRow, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
@@ -67,7 +67,7 @@ impl TestRowBuilder {
 			None => table_values_shape(self.values.iter().map(Value::get_type)),
 		};
 
-		let mut encoded = shape.allocate_table();
+		let mut encoded = RegisteredRowShape::new(shape.clone(), RowShapeId(0)).allocate_table();
 		shape.set_values(&mut encoded, &self.values).expect("test row value must encode");
 		encoded.set_time(self.time);
 

@@ -41,6 +41,10 @@ fn every_counter_that_issued_an_id_reports_a_non_zero_value() {
 	assert!(counter(&db, "namespace") > 0, "namespace ids were issued, so its counter cannot read 0");
 	assert!(counter(&db, "source") > 0, "a table was created, so the source counter cannot read 0");
 	assert!(counter(&db, "column") > 0, "a column was created, so the column counter cannot read 0");
+	assert!(
+		counter(&db, "row_shape") > 0,
+		"a table registers its row shape, so the row shape counter cannot read 0"
+	);
 }
 
 #[test]
@@ -51,5 +55,5 @@ fn the_reported_counter_covers_every_declared_sequence() {
 	let frames = db.query("FROM system::sequences");
 	let names = column_values(frames.first().expect("system::sequences returned no frame"), "name");
 
-	assert_eq!(names.len(), 27, "every declared sequence must be listed, found {}", names.len());
+	assert_eq!(names.len(), 28, "every declared sequence must be listed, found {}", names.len());
 }

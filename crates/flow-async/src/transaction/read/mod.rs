@@ -101,6 +101,7 @@ pub fn read_from(key: &EncodedKey) -> ReadFrom {
 			KeyTag::FlowVersion => ReadFrom::Query,
 			KeyTag::RowShape => ReadFrom::Query,
 			KeyTag::RowShapeField => ReadFrom::Query,
+			KeyTag::RowShapeFingerprint => ReadFrom::Query,
 			KeyTag::SumType => ReadFrom::Query,
 			KeyTag::NamespaceSumType => ReadFrom::Query,
 			KeyTag::Handler => ReadFrom::Query,

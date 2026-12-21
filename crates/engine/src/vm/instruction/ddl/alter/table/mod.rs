@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use reifydb_catalog::{catalog::table::TableColumnToCreate, error::CatalogObjectKind};
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRow,
 };
 use reifydb_core::{
@@ -407,7 +407,7 @@ fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, po
 		})
 		.collect::<Result<Vec<usize>, ValueError>>()?;
 
-	let mut stored: HashMap<RowShapeFingerprint, RowShape> = HashMap::new();
+	let mut stored: HashMap<RowShapeId, RowShape> = HashMap::new();
 	let mut last: Option<TaggedKey> = None;
 	loop {
 		let range = if pre.partition_by.is_empty() {
@@ -426,17 +426,17 @@ fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, po
 		let mut entries = Vec::with_capacity(page.len());
 		for entry in page {
 			let old = EncodedTableRow::view(&entry.bytes);
-			let fingerprint = old.fingerprint();
-			if !stored.contains_key(&fingerprint) {
+			let shape_id = old.shape_id();
+			if !stored.contains_key(&shape_id) {
 				let loaded = load_stored_shape(
 					&services.catalog,
 					&mut Transaction::Admin(txn),
 					pre,
-					fingerprint,
+					shape_id,
 				)?;
-				stored.insert(fingerprint, loaded);
+				stored.insert(shape_id, loaded);
 			}
-			let from = &stored[&fingerprint];
+			let from = &stored[&shape_id];
 			let mut row = shape.allocate_table();
 			for (index, &source) in sources.iter().enumerate() {
 				if source < from.field_count() {

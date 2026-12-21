@@ -11,7 +11,7 @@ use reifydb_catalog::catalog::{
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	layout::RowLayout,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
 use reifydb_core::{
@@ -71,7 +71,7 @@ struct Fixture {
 	services: Arc<Services>,
 	txn: TestAdminTransaction,
 	table: Table,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: QueryContext,
 }
 
@@ -603,7 +603,7 @@ fn stored_partitions(columns: &[PartitionColumn]) -> Vec<Partition> {
 	let rows: Vec<_> = partition_rows(columns)
 		.iter()
 		.map(|values| {
-			let mut row = shape.allocate_table();
+			let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 			for (index, value) in values.iter().enumerate() {
 				shape.set_value(&mut row, index, value).expect("test row value must encode");
 			}

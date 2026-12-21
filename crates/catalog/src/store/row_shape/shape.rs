@@ -30,6 +30,26 @@ pub(crate) mod shape_header {
 	}
 }
 
+pub(crate) mod shape_index {
+	use reifydb_codec::row::{pod::EncodedPodRow, shape::id::RowShapeId};
+	use reifydb_core::return_internal_error;
+	use reifydb_value::error::ValueError;
+
+	pub(crate) fn encode(id: RowShapeId) -> EncodedPodRow {
+		EncodedPodRow::new(&id.0.to_be_bytes())
+	}
+
+	pub(crate) fn decode(row: &EncodedPodRow) -> Result<RowShapeId, ValueError> {
+		let Ok(bytes) = <[u8; 4]>::try_from(row.body()) else {
+			return_internal_error!(
+				"Row-shape fingerprint index is {} bytes wide, expected 4. This indicates a corrupt shape index.",
+				row.len()
+			)
+		};
+		Ok(RowShapeId(u32::from_be_bytes(bytes)))
+	}
+}
+
 pub(crate) mod shape_field {
 	use once_cell::sync::Lazy;
 	use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};

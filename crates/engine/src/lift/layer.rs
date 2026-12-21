@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	bytes::{EncodedBytes, read_fingerprint},
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	bytes::{EncodedBytes, read_shape_id},
+	shape::{RowShape, id::RowShapeId},
 	view::Row,
 };
 use reifydb_core::{
@@ -37,8 +37,8 @@ enum LiftedKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct BucketKey {
 	kind: LiftedKind,
-	post_shape: RowShapeFingerprint,
-	pre_shape: RowShapeFingerprint,
+	post_shape: RowShapeId,
+	pre_shape: RowShapeId,
 }
 
 pub(crate) struct LiftedRow {
@@ -149,7 +149,7 @@ impl LayerLift<'_, '_> {
 		}
 	}
 
-	fn build_insert(&mut self, post_shape: RowShapeFingerprint, bucket: &Bucket) -> Result<Diff, ValueError> {
+	fn build_insert(&mut self, post_shape: RowShapeId, bucket: &Bucket) -> Result<Diff, ValueError> {
 		let shape = self.load_shape(post_shape)?;
 		let post = self.lift_bytes(&shape, &bucket.ids, &bucket.post);
 		let diff = Diff::insert(post);
@@ -165,19 +165,16 @@ impl LayerLift<'_, '_> {
 		Ok(diff)
 	}
 
-	fn build_remove(&mut self, pre_shape: RowShapeFingerprint, bucket: &Bucket) -> Result<Diff, ValueError> {
+	fn build_remove(&mut self, pre_shape: RowShapeId, bucket: &Bucket) -> Result<Diff, ValueError> {
 		let shape = self.load_shape(pre_shape)?;
 		let pre = self.lift_bytes(&shape, &bucket.ids, &bucket.pre);
 		let diff = Diff::remove(pre);
 		Ok(diff)
 	}
 
-	fn load_shape(&mut self, fingerprint: RowShapeFingerprint) -> Result<RowShape, ValueError> {
-		self.catalog.get_or_load_row_shape(fingerprint, self.transaction)?.ok_or_else(|| {
-			internal_error!(
-				"RowShape with fingerprint {:?} not found while lifting commit changes",
-				fingerprint
-			)
+	fn load_shape(&mut self, shape_id: RowShapeId) -> Result<RowShape, ValueError> {
+		self.catalog.get_or_load_row_shape(shape_id, self.transaction)?.ok_or_else(|| {
+			internal_error!("RowShape with id {:?} not found while lifting commit changes", shape_id)
 		})
 	}
 
@@ -219,24 +216,24 @@ fn bucket_rows(rows: Vec<LiftedRow>) -> BTreeMap<BucketKey, Bucket> {
 	for row in rows {
 		let key = match (&row.pre, &row.post) {
 			(None, Some(post)) => {
-				let fingerprint = read_fingerprint(post);
+				let shape_id = read_shape_id(post);
 				BucketKey {
 					kind: LiftedKind::Insert,
-					post_shape: fingerprint,
-					pre_shape: fingerprint,
+					post_shape: shape_id,
+					pre_shape: shape_id,
 				}
 			}
 			(Some(pre), Some(post)) => BucketKey {
 				kind: LiftedKind::Update,
-				post_shape: read_fingerprint(post),
-				pre_shape: read_fingerprint(pre),
+				post_shape: read_shape_id(post),
+				pre_shape: read_shape_id(pre),
 			},
 			(Some(pre), None) => {
-				let fingerprint = read_fingerprint(pre);
+				let shape_id = read_shape_id(pre);
 				BucketKey {
 					kind: LiftedKind::Remove,
-					post_shape: fingerprint,
-					pre_shape: fingerprint,
+					post_shape: shape_id,
+					pre_shape: shape_id,
 				}
 			}
 			(None, None) => continue,

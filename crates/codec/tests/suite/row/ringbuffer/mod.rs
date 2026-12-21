@@ -4,14 +4,17 @@
 use reifydb_codec::row::{
 	bytes::{RINGBUFFER_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE},
 	ringbuffer::EncodedRingBufferRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
-fn shape() -> RowShape {
-	RowShape::new(
-		RowFamily::RingBuffer,
-		vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+fn shape() -> RegisteredRowShape {
+	RegisteredRowShape::new(
+		RowShape::new(
+			RowFamily::RingBuffer,
+			vec![RowShapeField::of("id", ValueType::Int32), RowShapeField::of("payload", ValueType::Int32)],
+		),
+		RowShapeId(7),
 	)
 }
 
@@ -20,7 +23,7 @@ fn the_ringbuffer_header_is_the_source_header_plus_the_sequence() {
 	// Borrowing the plain source width would read the #sequence bytes as the bitvec and shift every field.
 	assert_eq!(shape().header_size(), RINGBUFFER_HEADER_SIZE);
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE + 8);
-	assert_eq!(shape().header_size(), 25);
+	assert_eq!(shape().header_size(), 21);
 }
 
 #[test]
@@ -53,7 +56,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 	let typed = EncodedRingBufferRow::view(&frozen);
 
 	assert_eq!(shape.time(typed.as_slice()), Some(DateTime::from_millis(333)));
-	assert_eq!(typed.fingerprint(), shape.fingerprint());
+	assert_eq!(typed.shape_id(), shape.id());
 }
 
 #[test]
@@ -104,12 +107,16 @@ fn thawing_a_stored_row_keeps_its_time() {
 	assert_eq!(shape.time(refrozen.as_slice()), Some(DateTime::from_millis(10)));
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 0), 1, "an untouched column must survive the rewrite");
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 3);
-	assert_eq!(refrozen.fingerprint(), shape.fingerprint());
+	assert_eq!(refrozen.shape_id(), shape.id());
 }
 
 #[test]
 #[should_panic(expected = "allocate_ringbuffer on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_ringbuffer_row() {
-	// A table shape is the same width and the same layout, so the row would differ only in its fingerprint.
-	RowShape::new(RowFamily::Table, vec![RowShapeField::of("id", ValueType::Int32)]).allocate_ringbuffer();
+	// A table header is 8 bytes narrower, so a ring buffer reader would take field bytes for #sequence.
+	RegisteredRowShape::new(
+		RowShape::new(RowFamily::Table, vec![RowShapeField::of("id", ValueType::Int32)]),
+		RowShapeId(7),
+	)
+	.allocate_ringbuffer();
 }

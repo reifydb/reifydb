@@ -220,8 +220,7 @@ fn load_shape(
 	queue: &Queue,
 	row: &EncodedQueueRow,
 ) -> Result<RowShape, ValueError> {
-	let fingerprint = row.fingerprint();
-	catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
-		internal_error!("RowShape with fingerprint {:?} not found for queue {}", fingerprint, queue.name)
-	})
+	let shape_id = row.shape_id();
+	catalog.get_or_load_row_shape(shape_id, txn)?
+		.ok_or_else(|| internal_error!("RowShape with id {:?} not found for queue {}", shape_id, queue.name))
 }

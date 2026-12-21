@@ -4,7 +4,7 @@
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	layout::{LayoutColumn, RowLayout},
-	shape::{RowFamily, RowShape},
+	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase, RowSlot},
 };
 use reifydb_core::{
@@ -65,7 +65,7 @@ impl QueryNode for NegativeZeroNode {
 
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
-		let mut builder = shape.allocate_table();
+		let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 		shape.set::<f64>(&mut builder, 0, -0.0);
 		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
 		Ok(Next::Row(Row::new(smallvec![base], SmallVec::new())))
@@ -106,7 +106,8 @@ fn test_drive_with_negative_zero_panics() {
 		namespace: &namespace,
 		ringbuffer: &ringbuffer,
 	};
-	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Float64]);
+	let shape =
+		RegisteredRowShape::new(RowShape::testing(RowFamily::RingBuffer, &[ValueType::Float64]), RowShapeId(1));
 	let symbols = SymbolTable::new();
 	let context = build_insert_ringbuffer_query_context(
 		&services,

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -21,6 +25,7 @@ use reifydb_core::{
 		resolved::ResolvedNamespace,
 	},
 	key::partition::PartitionKey,
+	row::row_shape_from_columns,
 	state::timer::TimerKind,
 };
 use reifydb_flow::txn::FlowGet;
@@ -85,9 +90,14 @@ fn sink() -> SinkSeriesViewOperator {
 		ResolvedNamespace::new(Fragment::internal("n"), namespace),
 		def,
 	);
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::Series, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	SinkSeriesViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		key,
 		vec![],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
@@ -183,9 +193,14 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		ResolvedNamespace::new(Fragment::internal("n"), namespace),
 		def,
 	);
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::Series, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	SinkSeriesViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		key,
 		vec![PartitionColumn::stored("region")],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
@@ -288,9 +303,14 @@ fn sym_series(dictionary: &Dictionary) -> SinkSeriesViewOperator {
 		ResolvedNamespace::new(Fragment::internal("n"), namespace),
 		def,
 	);
+	let shape = RegisteredRowShape::new(
+		row_shape_from_columns(RowFamily::Series, resolved.def().columns()),
+		RowShapeId(1),
+	);
 	SinkSeriesViewOperator::new(
 		OperatorId(1),
 		resolved,
+		shape,
 		key,
 		vec![],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),

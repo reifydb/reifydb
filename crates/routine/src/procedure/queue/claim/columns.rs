@@ -157,11 +157,11 @@ fn push_payload(
 	};
 
 	let row = EncodedQueueRow::view(&stored.bytes);
-	let fingerprint = row.fingerprint();
-	let Some(shape) = catalog.get_or_load_row_shape(fingerprint, tx)? else {
+	let shape_id = row.shape_id();
+	let Some(shape) = catalog.get_or_load_row_shape(shape_id, tx)? else {
 		return Err(RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal(PROCEDURE),
-			reason: format!("row shape {fingerprint:?} not found for queue {}", queue.name),
+			reason: format!("row shape {shape_id:?} not found for queue {}", queue.name),
 		});
 	};
 

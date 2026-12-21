@@ -8,8 +8,8 @@ use reifydb_value::{
 };
 
 use crate::row::{
-	bytes::{FINGERPRINT_SIZE, FLAGS_OFFSET, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE, TIME_OFFSET},
-	shape::{RowFamily, RowShape, RowShapeField},
+	bytes::{FLAGS_OFFSET, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE, SHAPE_ID_SIZE, TIME_OFFSET},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 
 fn shape(field_count: usize) -> RowShape {
@@ -22,7 +22,7 @@ fn shape(field_count: usize) -> RowShape {
 #[test]
 fn time_survives_a_verbatim_rewrite() {
 	let shape = shape(1);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	shape.set::<u64>(&mut row, 0, 7u64);
 	row.set_time(at_nanos(1_000));
 
@@ -34,7 +34,7 @@ fn time_survives_a_verbatim_rewrite() {
 
 #[test]
 fn the_header_slots_end_before_the_bitvec_begins() {
-	assert_eq!(TIME_OFFSET, FINGERPRINT_SIZE, "the time slot starts where the fingerprint ends");
+	assert_eq!(TIME_OFFSET, SHAPE_ID_SIZE, "the time slot starts where the shape id ends");
 	assert_eq!(
 		FLAGS_OFFSET,
 		TIME_OFFSET + DateTime::ENCODED_SIZE,
@@ -43,7 +43,7 @@ fn the_header_slots_end_before_the_bitvec_begins() {
 	assert_eq!(SHAPE_HEADER_SIZE, FLAGS_OFFSET + 1, "the bitvec must start after the flags byte");
 
 	let shape = shape(9);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 
 	for i in 0..9 {
 		shape.set::<u64>(&mut row, i, (i as u64 + 1) * 1_000);
@@ -60,7 +60,7 @@ fn the_header_slots_end_before_the_bitvec_begins() {
 #[test]
 fn a_row_that_was_never_stamped_carries_no_time() {
 	let shape = shape(3);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 
 	assert_eq!(shape.time(&row), None, "a freshly allocated row carries no #time");
 
@@ -73,7 +73,7 @@ fn a_row_that_was_never_stamped_carries_no_time() {
 #[test]
 fn an_epoch_stamp_is_a_real_time_not_an_absence() {
 	let shape = shape(1);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	row.set_time(DateTime::EPOCH);
 
 	assert_eq!(shape.time(row.as_slice()), Some(DateTime::EPOCH));
@@ -83,14 +83,14 @@ fn an_epoch_stamp_is_a_real_time_not_an_absence() {
 #[test]
 fn stamping_time_leaves_every_other_flag_bit_clear() {
 	let shape = shape(4);
-	let mut row = shape.allocate_table();
+	// an all-ones id is the widest write the allocation makes, so any spill lands in the flags byte
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(u32::MAX)).allocate_table();
 
 	assert_eq!(row.as_slice()[FLAGS_OFFSET], 0, "allocation must leave the flags byte clear");
 
 	row.set_time(at_nanos(5));
 	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "set_time must touch only its own bit");
 
-	row.set_fingerprint(shape.fingerprint());
 	shape.set::<u64>(&mut row, 3, 42u64);
 	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "no other header or field write may reach the flags byte");
 }
@@ -98,13 +98,13 @@ fn stamping_time_leaves_every_other_flag_bit_clear() {
 #[test]
 fn the_flags_byte_is_not_the_first_bitvec_byte() {
 	let shape = shape(8);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 
 	shape.set::<u64>(&mut row, 0, 1u64);
 	assert!(row.is_defined(0));
 	assert_eq!(shape.time(row.as_slice()), None, "defining field 0 must not set HAS_TIME");
 
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	row.set_time(at_nanos(9));
 	for i in 0..8 {
 		assert!(!row.is_defined(i), "stamping #time must not define field {i}");
@@ -114,7 +114,7 @@ fn the_flags_byte_is_not_the_first_bitvec_byte() {
 #[test]
 fn time_consumes_no_definedness_bit() {
 	let shape = shape(9);
-	let mut row = shape.allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 	row.set_time(DateTime::MAX);
 
 	for i in 0..9 {
@@ -134,7 +134,7 @@ fn time_consumes_no_definedness_bit() {
 
 #[test]
 fn a_stamp_slot_holds_exactly_one_datetime_encoding() {
-	let mut row = shape(1).allocate_table();
+	let mut row = RegisteredRowShape::new(shape(1).clone(), RowShapeId(1)).allocate_table();
 	let stamp = at_nanos(0x0102_0304_0506_0708);
 	row.set_time(stamp);
 

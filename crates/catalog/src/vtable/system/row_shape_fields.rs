@@ -45,10 +45,10 @@ impl BaseVTable for SystemRowShapeFields {
 		let rows = shapes
 			.iter()
 			.flat_map(|shape| {
-				let fingerprint = *shape.fingerprint();
+				let id = shape.id().0;
 				shape.fields().iter().enumerate().map(move |(idx, field)| {
 					vec![
-						Value::uint64(fingerprint),
+						Value::uint32(id),
 						Value::uint16(idx as u16),
 						Value::utf8(field.name.as_str()),
 						Value::utf8(type_constraint_text(&field.constraint)),
@@ -62,7 +62,7 @@ impl BaseVTable for SystemRowShapeFields {
 		self.exhausted = true;
 		Ok(Some(Batch::new(
 			&self.vtable,
-			&["fingerprint", "field_index", "name", "type", "offset", "size"],
+			&["shape_id", "field_index", "name", "type", "offset", "size"],
 			rows,
 		)?))
 	}

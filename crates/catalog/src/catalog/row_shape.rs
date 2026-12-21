@@ -3,18 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_codec::{
-	constraint::decode_type_constraint_info,
-	reader::Reader,
-	row::{
-		pod::EncodedPodRow,
-		shape::{RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint},
-	},
+use reifydb_codec::row::shape::{
+	RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint, id::RowShapeId,
+	registered::RegisteredRowShape,
 };
 use reifydb_core::{
-	error::diagnostic::internal::internal,
-	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column},
-	key::row::meta::{RowShapeFieldKey, RowShapeKey},
+	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column, table::Table},
+	internal_err,
+	key::row::meta::RowShapeKey,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -25,10 +21,12 @@ use tracing::{Span, field, instrument};
 
 use crate::{
 	catalog::Catalog,
-	store::row_shape::{
-		create::create_row_shape,
-		find::find_row_shape_by_fingerprint,
-		shape::{shape_field, shape_header},
+	store::{
+		row_shape::{
+			create::create_row_shape,
+			find::{find_row_shape_by_id, find_row_shape_id_by_fingerprint},
+		},
+		sequence::row_shape::next_row_shape_id,
 	},
 };
 
@@ -44,47 +42,67 @@ impl Catalog {
 		txn: &mut Transaction<'_>,
 		family: RowFamily,
 		fields: Vec<RowShapeField>,
-	) -> Result<RowShape, ValueError> {
+	) -> Result<RegisteredRowShape, ValueError> {
 		let shape = RowShape::new(family, fields);
 		let fingerprint = shape.fingerprint();
 		Span::current().record("fingerprint", field::debug(&fingerprint));
 
-		if let Some(cached) = self.cache.find_row_shape(fingerprint) {
-			return Ok(cached);
+		if let Some(registered) = self.find_registered_row_shape(txn, fingerprint)? {
+			return Ok(registered);
 		}
 
-		if let Some(stored_shape) = find_row_shape_by_fingerprint(txn, fingerprint)? {
-			self.cache_committed_row_shape(txn, &stored_shape)?;
-			return Ok(stored_shape);
-		}
-
-		create_row_shape(txn, &shape)?;
+		let registered = match txn.reborrow() {
+			Transaction::Admin(_) | Transaction::Test(_) => {
+				RegisteredRowShape::new(shape, next_row_shape_id(txn)?)
+			}
+			Transaction::Command(_) | Transaction::Query(_) => {
+				return internal_err!(
+					"row shape {:?} must be registered by its ddl in an admin transaction",
+					fingerprint
+				);
+			}
+		};
+		create_row_shape(txn, &registered)?;
 		match txn.reborrow() {
-			Transaction::Admin(admin) => admin.track_row_shape_created(shape.clone())?,
-			Transaction::Test(test) => test.inner.track_row_shape_created(shape.clone())?,
+			Transaction::Admin(admin) => admin.track_row_shape_created(registered.clone())?,
+			Transaction::Test(test) => test.inner.track_row_shape_created(registered.clone())?,
 			Transaction::Command(_) | Transaction::Query(_) => {}
 		}
-		Ok(shape)
+		Ok(registered)
 	}
 
-	pub fn list_row_shapes(&self, txn: &mut Transaction<'_>) -> Vec<RowShape> {
+	pub fn find_table_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		table: &Table,
+	) -> Result<RegisteredRowShape, ValueError> {
+		let fields = self.column_shape_fields(txn, &table.columns)?;
+		self.find_row_shape(txn, RowFamily::Table, fields)
+	}
+
+	pub fn find_row_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		family: RowFamily,
+		fields: Vec<RowShapeField>,
+	) -> Result<RegisteredRowShape, ValueError> {
+		let fingerprint = RowShape::new(family, fields).fingerprint();
+		match self.find_registered_row_shape(txn, fingerprint)? {
+			Some(registered) => Ok(registered),
+			None => internal_err!("row shape {:?} was never registered by its ddl", fingerprint),
+		}
+	}
+
+	pub fn list_row_shapes(&self, txn: &mut Transaction<'_>) -> Vec<RegisteredRowShape> {
 		let created = match txn.reborrow() {
 			Transaction::Admin(admin) => admin.changes.row_shape.clone(),
 			Transaction::Test(test) => test.inner.changes.row_shape.clone(),
 			Transaction::Command(_) | Transaction::Query(_) => Vec::new(),
 		};
 		let mut shapes: BTreeMap<_, _> =
-			self.cache.list_row_shapes().into_iter().map(|shape| (shape.fingerprint(), shape)).collect();
-		shapes.extend(created.into_iter().map(|shape| (shape.fingerprint(), shape)));
+			self.cache.list_row_shapes().into_iter().map(|shape| (shape.id(), shape)).collect();
+		shapes.extend(created.into_iter().map(|shape| (shape.id(), shape)));
 		shapes.into_values().collect()
-	}
-
-	fn cache_committed_row_shape(&self, txn: &mut Transaction<'_>, shape: &RowShape) -> Result<(), ValueError> {
-		let key = RowShapeKey::new(shape.fingerprint()).into();
-		if txn.get_committed(&[key])?.pop().flatten().is_some() {
-			self.cache.set_row_shape(shape.clone());
-		}
-		Ok(())
 	}
 
 	#[instrument(
@@ -92,67 +110,66 @@ impl Catalog {
 		level = "trace",
 		skip(self, txn),
 		fields(
-			fingerprint = ?fingerprint,
+			id = %id,
 			cache_hit = field::Empty,
 			field_count = field::Empty
 		)
 	)]
 	pub fn get_or_load_row_shape(
 		&self,
-		fingerprint: RowShapeFingerprint,
+		id: RowShapeId,
 		txn: &mut Transaction<'_>,
 	) -> Result<Option<RowShape>, ValueError> {
-		if let Some(shape) = self.cache.find_row_shape(fingerprint) {
+		if let Some(registered) = self.cache.find_row_shape(id) {
 			Span::current().record("cache_hit", true);
-			Span::current().record("field_count", shape.field_count());
-			return Ok(Some(shape));
+			Span::current().record("field_count", registered.field_count());
+			return Ok(Some(registered.into_shape()));
 		}
-
-		let header_key = RowShapeKey::new(fingerprint);
-		let header_entry = match txn.get(&[header_key.clone().into()])?.pop().flatten() {
-			Some(entry) => entry,
-			None => {
-				Span::current().record("cache_hit", false);
-				Span::current().record("field_count", 0);
-				return Ok(None);
-			}
-		};
-
-		let (family, field_count) = shape_header::decode(EncodedPodRow::view(&header_entry.bytes))?;
-		let field_count = field_count as usize;
-
-		let mut fields = Vec::with_capacity(field_count);
-		for i in 0..field_count {
-			let field_key = RowShapeFieldKey::new(fingerprint, i as u16);
-			let field_entry = txn.get(&[field_key.clone().into()])?.pop().flatten().ok_or_else(|| {
-				ValueError(Box::new(internal(format!(
-					"RowShape field {} missing for fingerprint {:?}",
-					i, fingerprint
-				))))
-			})?;
-
-			let name = shape_field::SHAPE.get_utf8(&field_entry.bytes, shape_field::NAME).to_string();
-			let constraint = decode_type_constraint_info(&mut Reader::new(
-				shape_field::SHAPE.get_blob_slice(&field_entry.bytes, shape_field::TYPE_CONSTRAINT),
-			))
-			.unwrap_or_else(|error| panic!("invalid persisted type of row shape field {name}: {error}"));
-			let offset = shape_field::SHAPE.get::<u32>(&field_entry.bytes, shape_field::OFFSET);
-			let size = shape_field::SHAPE.get::<u32>(&field_entry.bytes, shape_field::SIZE);
-
-			fields.push(RowShapeField {
-				name,
-				constraint,
-				offset,
-				size,
-			});
-		}
-
-		let shape = RowShape::from_parts(family, fingerprint, fields);
 		Span::current().record("cache_hit", false);
+		let Some(shape) = find_row_shape_by_id(txn, id)? else {
+			Span::current().record("field_count", 0);
+			return Ok(None);
+		};
 		Span::current().record("field_count", shape.field_count());
-		self.cache_committed_row_shape(txn, &shape)?;
-
+		self.cache_committed_row_shape(txn, &RegisteredRowShape::new(shape.clone(), id))?;
 		Ok(Some(shape))
+	}
+
+	fn find_registered_row_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		fingerprint: RowShapeFingerprint,
+	) -> Result<Option<RegisteredRowShape>, ValueError> {
+		if let Some(registered) =
+			self.cache.find_row_shape_id(fingerprint).and_then(|id| self.cache.find_row_shape(id))
+		{
+			return Ok(Some(registered));
+		}
+		let Some(id) = find_row_shape_id_by_fingerprint(txn, fingerprint)? else {
+			return Ok(None);
+		};
+		let Some(shape) = find_row_shape_by_id(txn, id)? else {
+			return internal_err!(
+				"row shape index points {:?} at shape {}, which is not stored",
+				fingerprint,
+				id
+			);
+		};
+		let registered = RegisteredRowShape::new(shape, id);
+		self.cache_committed_row_shape(txn, &registered)?;
+		Ok(Some(registered))
+	}
+
+	fn cache_committed_row_shape(
+		&self,
+		txn: &mut Transaction<'_>,
+		shape: &RegisteredRowShape,
+	) -> Result<(), ValueError> {
+		let key = RowShapeKey::new(shape.id()).into();
+		if txn.get_committed(&[key])?.pop().flatten().is_some() {
+			self.cache.set_row_shape(shape.clone());
+		}
+		Ok(())
 	}
 
 	pub(crate) fn column_shape_fields<'a>(

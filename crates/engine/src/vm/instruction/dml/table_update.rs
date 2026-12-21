@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::RowLayout,
-	shape::RowShape,
+	shape::{RowShape, registered::RegisteredRowShape},
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 	view::Row,
 };
@@ -76,7 +76,7 @@ pub(crate) struct TableUpdateWrite {
 	target: ResolvedTable,
 	namespace: Namespace,
 	table: Table,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	context: QueryContext,
 	fragments: InputFragments,
 	returning: Option<Box<QueryPlan>>,
@@ -99,7 +99,7 @@ pub(crate) fn prepare_update_table(
 	} = plan;
 	let (namespace, table) = resolve_update_table_target(services, txn, &target)?;
 	reject_event_time_assignment("table", &namespace, &table.name, &table.time, &input)?;
-	let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
+	let shape = services.catalog.find_table_shape(txn, &table)?;
 	let target_data = TableTarget {
 		namespace: &namespace,
 		table: &table,
@@ -233,7 +233,7 @@ fn run_table_update(
 	input: &[Row],
 	fragments: &InputFragments,
 	target: &TableTarget<'_>,
-	shape: &RowShape,
+	shape: &RegisteredRowShape,
 	context: &QueryContext,
 	has_returning: bool,
 ) -> Result<(u64, ReturnedRows, ReturnedRows), ValueError> {
@@ -354,12 +354,12 @@ fn run_table_update(
 				Some(encoder) => encoder,
 				None => encoder.insert(PrimaryKeyEncoder::new(pk_def, target.table)?),
 			};
-			let fingerprint = EncodedTableRow::view(old_row).fingerprint();
+			let shape_id = EncodedTableRow::view(old_row).shape_id();
 			let loaded;
-			let pre_shape = if fingerprint == shape.fingerprint() {
-				shape
+			let pre_shape = if shape_id == shape.id() {
+				shape.shape()
 			} else {
-				loaded = load_stored_shape(&exec.services.catalog, txn, target.table, fingerprint)?;
+				loaded = load_stored_shape(&exec.services.catalog, txn, target.table, shape_id)?;
 				&loaded
 			};
 			rotation.rotate(txn, target, shape, pre_shape, pk_def, encoder, old_row, &row, row_number)?;

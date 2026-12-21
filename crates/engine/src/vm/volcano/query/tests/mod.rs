@@ -5,8 +5,9 @@ pub(crate) mod pending;
 #[cfg(feature = "column")]
 pub(crate) mod pool;
 
-#[cfg(reifydb_assertions)]
 use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
+#[cfg(reifydb_assertions)]
+use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
 #[cfg(reifydb_assertions)]
 use reifydb_codec::row::{
 	bytes::RowBuilder,
@@ -104,7 +105,7 @@ impl QueryNode for NegativeZeroNode {
 	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Next, ValueError> {
 		// A -0.0 left in the stored bytes must reach the Box wrapper, since Row reads do no cleanup.
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
-		let mut builder = shape.allocate_table();
+		let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
 		shape.set::<f64>(&mut builder, 0, -0.0);
 		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
 		Ok(Next::Row(Row::new(smallvec![base], SmallVec::new())))

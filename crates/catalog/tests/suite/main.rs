@@ -3,5 +3,6 @@
 
 mod completeness_bootstrap;
 mod dictionary_row_shape;
+mod row_shape_id;
 mod transactional;
 mod vtable;

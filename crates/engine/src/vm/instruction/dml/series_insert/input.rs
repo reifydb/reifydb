@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::RowLayout,
 	series::EncodedSeriesRowBuilder,
-	shape::RowShape,
+	shape::registered::RegisteredRowShape,
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
@@ -60,7 +60,7 @@ pub(crate) struct SeriesInput<'a> {
 	pub(crate) symbols: &'a SymbolTable,
 	pub(crate) target: &'a SeriesTarget<'a>,
 	pub(crate) tag: &'a Option<SumType>,
-	pub(crate) shape: &'a RowShape,
+	pub(crate) shape: &'a RegisteredRowShape,
 	pub(crate) pipeline: ColumnPipeline<'a>,
 	pub(crate) layout: &'a RowLayout,
 	pub(crate) rows: &'a [Row],

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{key::encoded::EncodedKey, row::shape::fingerprint::RowShapeFingerprint};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId},
+};
 use reifydb_macro::KeyCodec;
 use serde::{Deserialize, Serialize};
 
@@ -62,21 +65,18 @@ impl RowSettingsKey {
 #[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
 #[key(tag = RowShape)]
 pub struct RowShapeKey {
-	pub fingerprint: RowShapeFingerprint,
+	pub id: RowShapeId,
 }
 
 impl RowShapeKey {
-	pub fn new(fingerprint: RowShapeFingerprint) -> Self {
+	pub fn new(id: RowShapeId) -> Self {
 		Self {
-			fingerprint,
+			id,
 		}
 	}
 
-	pub fn encoded(fingerprint: RowShapeFingerprint) -> EncodedKey {
-		Self {
-			fingerprint,
-		}
-		.encode()
+	pub fn encoded(id: RowShapeId) -> EncodedKey {
+		Self::new(id).encode()
 	}
 
 	pub fn full_scan() -> TaggedKeyBoundRange {
@@ -87,19 +87,37 @@ impl RowShapeKey {
 #[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
 #[key(tag = RowShapeField)]
 pub struct RowShapeFieldKey {
-	pub shape_fingerprint: RowShapeFingerprint,
+	pub shape_id: RowShapeId,
 	pub field_index: u16,
 }
 
 impl RowShapeFieldKey {
-	pub fn new(shape_fingerprint: RowShapeFingerprint, field_index: u16) -> Self {
+	pub fn new(shape_id: RowShapeId, field_index: u16) -> Self {
 		Self {
-			shape_fingerprint,
+			shape_id,
 			field_index,
 		}
 	}
 
-	pub fn encoded(shape_fingerprint: RowShapeFingerprint, field_index: u16) -> EncodedKey {
-		Self::new(shape_fingerprint, field_index).encode()
+	pub fn encoded(shape_id: RowShapeId, field_index: u16) -> EncodedKey {
+		Self::new(shape_id, field_index).encode()
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = RowShapeFingerprint)]
+pub struct RowShapeFingerprintKey {
+	pub fingerprint: RowShapeFingerprint,
+}
+
+impl RowShapeFingerprintKey {
+	pub fn new(fingerprint: RowShapeFingerprint) -> Self {
+		Self {
+			fingerprint,
+		}
+	}
+
+	pub fn encoded(fingerprint: RowShapeFingerprint) -> EncodedKey {
+		Self::new(fingerprint).encode()
 	}
 }

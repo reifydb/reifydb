@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::RowLayout,
-	shape::RowShape,
+	shape::registered::RegisteredRowShape,
 	view::{Row, RowSlot},
 };
 use reifydb_core::{
@@ -39,7 +39,7 @@ pub(crate) struct SealedRow {
 }
 
 pub(crate) struct SealedSeriesRows {
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	key: RowSlot,
 	tag: Option<RowSlot>,
 	data: Vec<RowSlot>,
@@ -53,7 +53,7 @@ impl SealedSeriesRows {
 		def: &Series,
 		block: &ColumnBlock,
 		layout: &RowLayout,
-		shape: RowShape,
+		shape: RegisteredRowShape,
 	) -> Result<Self, ValueError> {
 		let slot = |name: &str| -> Result<RowSlot, ValueError> {
 			let position = layout.position(name).ok_or_else(|| {
@@ -226,7 +226,7 @@ pub fn sealed_series_block(
 	let store = column_store(services, def)?;
 	let encodings = services.block_encodings.clone();
 	let decoder = BlockDecoder::new(encodings);
-	let shape = services.catalog.get_or_create_series_shape(txn, def)?;
+	let shape = services.catalog.find_series_shape(txn, def)?;
 	let data = load_block(&store, &decoder, block)?;
 	let layout = data.layout()?;
 	let sealed = SealedSeriesRows::new(def, block, &layout, shape)?;

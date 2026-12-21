@@ -3,10 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_codec::row::{
-	layout::RowLayout,
-	shape::{RowFamily, RowShape},
-};
+use reifydb_codec::row::{layout::RowLayout, shape::registered::RegisteredRowShape};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -17,7 +14,6 @@ use reifydb_core::{
 		resolved::view::ResolvedView,
 	},
 	partition::layout::PartitionLayout,
-	row::row_shape_from_columns,
 };
 use reifydb_flow::{
 	error::FlowSinkError,
@@ -45,7 +41,7 @@ mod update;
 pub struct SinkSeriesViewOperator {
 	operator: OperatorId,
 	view: ResolvedView,
-	shape: RowShape,
+	shape: RegisteredRowShape,
 	storage: StorageId,
 	key: SeriesKey,
 	partition_layout: PartitionLayout,
@@ -61,13 +57,13 @@ impl SinkSeriesViewOperator {
 	pub fn new(
 		operator: OperatorId,
 		view: ResolvedView,
+		shape: RegisteredRowShape,
 		key: SeriesKey,
 		partition_by: Vec<PartitionColumn>,
 		runtime_context: RuntimeContext,
 	) -> Self {
 		let partition_layout = PartitionLayout::of(view.def().columns(), &partition_by);
 		let storage = view.def().storage_id();
-		let shape = row_shape_from_columns(RowFamily::Series, view.def().columns());
 		Self {
 			operator,
 			view,

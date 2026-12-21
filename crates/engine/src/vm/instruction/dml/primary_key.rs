@@ -5,9 +5,9 @@ use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	bytes::{EncodedBytes, read_fingerprint},
+	bytes::{EncodedBytes, read_shape_id},
 	pod::EncodedPodRow,
-	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRowBuilder,
 };
 use reifydb_core::{
@@ -263,7 +263,7 @@ pub(crate) fn primary_key_index(
 pub struct PrimaryKeyIndex<'a> {
 	pk_def: &'a PrimaryKey,
 	encoder: Option<PrimaryKeyEncoder>,
-	shapes: HashMap<RowShapeFingerprint, RowShape>,
+	shapes: HashMap<RowShapeId, RowShape>,
 	removes: Vec<(TaggedKey, Option<EncodedBytes>)>,
 }
 
@@ -284,13 +284,9 @@ impl<'a> PrimaryKeyIndex<'a> {
 		table: &Table,
 		values: &EncodedBytes,
 	) -> Result<(), ValueError> {
-		let fingerprint = read_fingerprint(values);
-		let Some(shape) = load_row_shape(&mut self.shapes, catalog, txn, fingerprint)? else {
-			return_internal_error!(
-				"Row shape with fingerprint {:?} not found for table {}",
-				fingerprint,
-				table.name
-			);
+		let shape_id = read_shape_id(values);
+		let Some(shape) = load_row_shape(&mut self.shapes, catalog, txn, shape_id)? else {
+			return_internal_error!("Row shape with id {:?} not found for table {}", shape_id, table.name);
 		};
 		let encoder = prepare_encoder(&mut self.encoder, self.pk_def, table)?;
 		let index_key = encoder.encode(shape, values);
@@ -311,15 +307,15 @@ impl<'a> PrimaryKeyIndex<'a> {
 }
 
 fn load_row_shape<'a>(
-	shapes: &'a mut HashMap<RowShapeFingerprint, RowShape>,
+	shapes: &'a mut HashMap<RowShapeId, RowShape>,
 	catalog: &Catalog,
 	transaction: &mut Transaction<'_>,
-	fingerprint: RowShapeFingerprint,
+	shape_id: RowShapeId,
 ) -> Result<Option<&'a RowShape>, ValueError> {
-	match shapes.entry(fingerprint) {
+	match shapes.entry(shape_id) {
 		Entry::Occupied(entry) => Ok(Some(entry.into_mut())),
 		Entry::Vacant(entry) => {
-			let shape = catalog.get_or_load_row_shape(fingerprint, transaction)?;
+			let shape = catalog.get_or_load_row_shape(shape_id, transaction)?;
 			Ok(shape.map(|shape| &*entry.insert(shape)))
 		}
 	}

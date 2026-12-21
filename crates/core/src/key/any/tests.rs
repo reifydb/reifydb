@@ -3,7 +3,10 @@
 
 use std::{borrow::Cow, cmp::Ordering};
 
-use reifydb_codec::{key::encoded::EncodedKey, row::shape::fingerprint::RowShapeFingerprint};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId},
+};
 use reifydb_runtime::version_epoch::EpochSeconds;
 use reifydb_value::{
 	util::hash::xxh3_64,
@@ -71,7 +74,7 @@ use crate::{
 		ringbuffer::{RingBufferKey, RingBufferMetadataKey, ViewEvictionKey},
 		row::{
 			RowKey,
-			meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeKey},
+			meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
 			partitioned::PartitionedRowKey,
 			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
@@ -740,11 +743,14 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			flow: FlowId(45),
 		}),
 		probe(RowShapeKey {
-			fingerprint: RowShapeFingerprint::new(46),
+			id: RowShapeId(46),
 		}),
 		probe(RowShapeFieldKey {
-			shape_fingerprint: RowShapeFingerprint::new(47),
+			shape_id: RowShapeId(47),
 			field_index: 48,
+		}),
+		probe(RowShapeFingerprintKey {
+			fingerprint: RowShapeFingerprint::new(46),
 		}),
 		probe(SumTypeKey {
 			sumtype: SumTypeId(49),
@@ -1053,7 +1059,7 @@ fn test_probes_cover_every_live_kind() {
 	let mut kinds: Vec<u8> = all_probes().iter().map(|(key, _)| key.kind() as u8).collect();
 	kinds.sort_unstable();
 	kinds.dedup();
-	assert_eq!(kinds.len(), 89);
+	assert_eq!(kinds.len(), 90);
 }
 
 #[test]

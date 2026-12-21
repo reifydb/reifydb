@@ -149,6 +149,7 @@ impl KeyFields for TaggedKey {
 			TaggedKey::FlowVersion(key) => key.fields(),
 			TaggedKey::RowShape(key) => key.fields(),
 			TaggedKey::RowShapeField(key) => key.fields(),
+			TaggedKey::RowShapeFingerprint(key) => key.fields(),
 			TaggedKey::SumType(key) => key.fields(),
 			TaggedKey::NamespaceSumType(key) => key.fields(),
 			TaggedKey::Handler(key) => key.fields(),

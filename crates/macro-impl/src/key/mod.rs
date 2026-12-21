@@ -56,6 +56,7 @@ pub enum KeyColumn {
 	Partition,
 	ColumnPropertyId,
 	RowShapeFingerprint,
+	RowShapeId,
 	RelationshipId,
 	MigrationId,
 	MigrationEventId,

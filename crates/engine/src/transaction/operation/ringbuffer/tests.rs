@@ -3,7 +3,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use reifydb_codec::row::{bytes::RowBuilder, ringbuffer::EncodedRingBufferRow, shape::RowFamily};
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	ringbuffer::EncodedRingBufferRow,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+};
 use reifydb_core::{
 	common::TimeSource,
 	delta::{Delta, RemoveAnnounce, SetPre},
@@ -38,7 +42,7 @@ fn ringbuffer() -> RingBuffer {
 
 fn row(sequence: u64) -> EncodedBytes {
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer().columns);
-	let mut builder = shape.allocate_ringbuffer();
+	let mut builder = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer();
 	builder.set_sequence(sequence);
 	builder.freeze_bytes()
 }
@@ -216,7 +220,7 @@ fn released_row_numbers_are_never_handed_out_again_across_sessions() {
 	let fresh: Vec<RowNumber> = (first..first + capacity).map(RowNumber).collect();
 	let placed = place_ring_rows(catalog, &mut txn, &ringbuffer, &mut ring, &[(None, fresh)]).unwrap().remove(0);
 	for placement in &placed {
-		let mut row = shape.allocate_ringbuffer();
+		let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_ringbuffer();
 		row.set_sequence(placement.row.0);
 		txn.set(vec![(ringbuffer_key(&ringbuffer, None, placement.row), row.freeze_bytes())]).unwrap();
 	}

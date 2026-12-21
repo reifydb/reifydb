@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
+	view::Row,
+};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion, TimeSource},
@@ -111,7 +115,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 		ResolvedNamespace::new(Fragment::internal("n"), namespace),
 		def,
 	);
-	let shape = row_shape_from_columns(RowFamily::Queue, &columns);
+	let shape = RegisteredRowShape::new(row_shape_from_columns(RowFamily::Queue, &columns), RowShapeId(1));
 	SinkQueueViewOperator::new(
 		OperatorId(1),
 		resolved,

@@ -295,7 +295,7 @@ fn hydration_admits_view_items_where_the_sink_would_have_placed_them() {
 	let catalog = t.inner().catalog();
 	let mut query = t.inner().begin_query(TestEngine::identity()).unwrap();
 	let shape = catalog
-		.get_or_load_row_shape(EncodedQueueRow::view(&bytes).fingerprint(), &mut Transaction::Query(&mut query))
+		.get_or_load_row_shape(EncodedQueueRow::view(&bytes).shape_id(), &mut Transaction::Query(&mut query))
 		.unwrap()
 		.unwrap();
 	let placement = placement_of(
