@@ -60,6 +60,14 @@ impl OperatorStore {
 		OperatorStore::MemoryOnly(MemoryOnlyOperatorStore::new(config))
 	}
 
+	#[cfg(feature = "testing")]
+	pub fn flush_once(&self) {
+		match self {
+			OperatorStore::BufferedDisk(store) => store.flush_once(),
+			OperatorStore::MemoryOnly(_) => {}
+		}
+	}
+
 	pub(crate) fn layers(&self) -> StateLayers<'_> {
 		match self {
 			OperatorStore::BufferedDisk(store) => store.layers(),
