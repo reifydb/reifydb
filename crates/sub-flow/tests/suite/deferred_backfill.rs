@@ -96,7 +96,7 @@ const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 }];
 const FOUR_GROUPS: [&str; 2] = [
 	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }, { id: 3, g: 3, ts: "2026-01-01T00:00:00Z" }]"#,
-	r#"INSERT bf::timed [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.999Z" }]"#,
+	r#"INSERT bf::timed [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.099Z" }]"#,
 ];
 const REWRITTEN_GROUP: [&str; 2] = [
 	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }]"#,
@@ -2300,11 +2300,11 @@ fn advance(db: &TestDb, instant: &str) {
 fn backfilled_groups_are_freed_like_live_ones(batch: u16) {
 	let db = managed_memory(batch);
 	let twins = managed_twins(&db, &FOUR_GROUPS, 5);
-	keys_agree(&db, &twins, 5, "at 2.999s, where no group is due yet");
-	advance(&db, "2026-01-01T00:00:03Z");
-	keys_agree(&db, &twins, 2, "at 3s, where groups 1 to 3 are due and group 4 and ROOT stay");
-	advance(&db, "2026-01-01T00:00:05Z");
-	keys_agree(&db, &twins, 1, "at 5s, where group 4 is due and ROOT is never freed");
+	keys_agree(&db, &twins, 5, "at 2.099s, where no group is due yet");
+	advance(&db, "2026-01-01T00:00:02.100Z");
+	keys_agree(&db, &twins, 2, "at 2.1s, where groups 1 to 3 are due and group 4 and ROOT stay");
+	advance(&db, "2026-01-01T00:00:04.100Z");
+	keys_agree(&db, &twins, 1, "at 4.1s, where group 4 is due and ROOT is never freed");
 }
 
 #[test]
@@ -2350,15 +2350,15 @@ fn a_due_entry_armed_by_the_backfill_still_frees_its_group_after_a_restart() {
 		let mut db = managed_sqlite(&path);
 		let twins = ManagedTwins::of(&db);
 		keys_agree(&db, &twins, 5, "after the restart, before the sweep can be judged");
-		advance(&db, "2026-01-01T00:00:03Z");
+		advance(&db, "2026-01-01T00:00:02.100Z");
 		keys_agree(
 			&db,
 			&twins,
 			2,
-			"at 3s after the restart, where groups 1 to 3 are due and group 4 and ROOT stay",
+			"at 2.1s after the restart, where groups 1 to 3 are due and group 4 and ROOT stay",
 		);
-		advance(&db, "2026-01-01T00:00:05Z");
-		keys_agree(&db, &twins, 1, "at 5s after the restart, where group 4 is due and ROOT is never freed");
+		advance(&db, "2026-01-01T00:00:04.100Z");
+		keys_agree(&db, &twins, 1, "at 4.1s after the restart, where group 4 is due and ROOT is never freed");
 		db.stop();
 		Ok(())
 	})

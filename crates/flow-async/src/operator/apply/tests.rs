@@ -316,7 +316,7 @@ fn fire(
 }
 
 #[test]
-fn a_managed_write_arms_at_the_next_whole_second_after_forget_never_earlier() {
+fn a_managed_write_arms_at_the_next_tenth_of_a_second_after_forget_never_earlier() {
 	let engine = TestEngine::new();
 	let mut txn = forget_pass_txn(&engine);
 	let (mut operator, _) = managed(2);
@@ -330,7 +330,7 @@ fn a_managed_write_arms_at_the_next_whole_second_after_forget_never_earlier() {
 
 	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 12_000);
 
-	assert_eq!(forget_pass_timers(&mut txn), vec![13_000], "10s + 2s + 1ms rounds up to 13s, armed next");
+	assert_eq!(forget_pass_timers(&mut txn), vec![12_100], "10s + 2s + 1ms rounds up to 12.1s, armed next");
 }
 
 #[test]
@@ -339,11 +339,11 @@ fn writes_in_one_bucket_share_one_timer_and_one_due_entry_per_group() {
 	let mut txn = forget_pass_txn(&engine);
 	let span = Some(secs(2));
 
-	write_at(&mut txn, 10_100, span, &managed_key(group(1))).unwrap();
-	write_at(&mut txn, 10_900, span, &managed_key(group(1))).unwrap();
-	write_at(&mut txn, 10_500, span, &managed_key(group(2))).unwrap();
+	write_at(&mut txn, 10_010, span, &managed_key(group(1))).unwrap();
+	write_at(&mut txn, 10_090, span, &managed_key(group(1))).unwrap();
+	write_at(&mut txn, 10_050, span, &managed_key(group(2))).unwrap();
 
-	assert_eq!(forget_pass_timers(&mut txn), vec![13_000]);
+	assert_eq!(forget_pass_timers(&mut txn), vec![12_100]);
 	assert_eq!(due_entries(&mut txn), 2, "one due entry per group per bucket");
 }
 
@@ -465,7 +465,7 @@ fn a_forget_pass_fire_frees_the_groups_due_by_it_and_keeps_the_rest() {
 
 	assert!(emitted.is_none(), "a forget pass fire emits nothing");
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "group 1 was due at 13s");
-	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 1, "group 2 is due at 14s");
+	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 1, "group 2 is due at 13.6s");
 	assert_eq!(keys(&mut txn, GroupId::ROOT, KeyspaceId::CUSTOM_MANAGED), 1, "ROOT is never freed");
 	assert_eq!(due_entries(&mut txn), 1, "only group 2's entry is left");
 	assert_eq!(guest_timers.load(Ordering::SeqCst), 0, "the guest never sees a forget pass fire");
@@ -507,13 +507,13 @@ fn each_group_is_forgotten_at_its_own_due_through_one_timer() {
 	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
 	write_at(&mut txn, 12_500, span, &managed_key(group(2))).unwrap();
 
-	assert_eq!(forget_pass_timers(&mut txn), vec![13_000], "one timer, at the earliest due");
+	assert_eq!(forget_pass_timers(&mut txn), vec![12_100], "one timer, at the earliest due");
 
 	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
 
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "group 1 was due at 13s");
-	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 1, "group 2 is due at 15s");
-	assert_eq!(forget_pass_timers(&mut txn), vec![15_000], "the fire re-arms the next earliest due");
+	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 1, "group 2 is due at 14.6s");
+	assert_eq!(forget_pass_timers(&mut txn), vec![14_600], "the fire re-arms the next earliest due");
 
 	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 15_000);
 
@@ -564,8 +564,8 @@ fn arming_a_group_twice_leaves_one_due_row_at_the_later_due_and_latest_names_it(
 	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
 	write_at(&mut txn, 12_000, span, &managed_key(group(1))).unwrap();
 
-	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(15_000), group(1))]);
-	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(15_000)), "latest must name the one due row");
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(14_100), group(1))]);
+	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(14_100)), "latest must name the one due row");
 }
 
 #[test]
@@ -586,10 +586,10 @@ fn a_fire_pops_dues_through_its_own_in_due_order_up_to_the_batch() {
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "the earliest due pops first");
 	let left = queued_dues(&mut txn);
 	assert_eq!(left.len(), 1, "one fire pops exactly one batch of 256 dues");
-	assert_eq!(left[0].0, DateTime::from_millis(14_000));
+	assert_eq!(left[0].0, DateTime::from_millis(13_100));
 	assert_eq!(
 		latest(&mut txn, left[0].1),
-		Some(DateTime::from_millis(14_000)),
+		Some(DateTime::from_millis(13_100)),
 		"the unpopped group keeps its latest"
 	);
 	assert_eq!(latest(&mut txn, group(1)), None, "a popped group leaves no latest behind");
@@ -609,8 +609,8 @@ fn a_fire_that_pops_less_than_a_batch_rearms_exactly_at_the_next_standing_due() 
 
 	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
 
-	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(15_000), group(2))]);
-	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(15_000)));
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(14_100), group(2))]);
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(14_100)));
 }
 
 #[test]
@@ -620,12 +620,12 @@ fn a_moved_armed_due_rearms_at_the_groups_new_due() {
 	let mut txn = forget_pass_txn(&engine);
 	let span = Some(secs(2));
 	write_at(&mut txn, 12_000, span, &managed_key(group(1))).unwrap();
-	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(15_000)));
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(14_100)));
 
 	write_at(&mut txn, 14_000, span, &managed_key(group(1))).unwrap();
 
-	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(17_000), group(1))]);
-	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(17_000)));
+	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(16_100), group(1))]);
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(16_100)));
 }
 
 #[test]
@@ -637,15 +637,15 @@ fn a_moved_armed_due_rearms_at_the_first_due_from_the_armed_one_past_a_lower_que
 	let span = Some(secs(2));
 	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
 	write_at(&mut txn, 12_000, span, &managed_key(group(2))).unwrap();
-	move_forget_pass(&mut txn, 15_000);
+	move_forget_pass(&mut txn, 14_100);
 
 	write_at(&mut txn, 14_000, span, &managed_key(group(2))).unwrap();
 
 	assert_eq!(
 		queued_dues(&mut txn),
-		vec![(DateTime::from_millis(13_000), group(1)), (DateTime::from_millis(17_000), group(2))]
+		vec![(DateTime::from_millis(12_100), group(1)), (DateTime::from_millis(16_100), group(2))]
 	);
-	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(17_000)));
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(16_100)));
 }
 
 #[test]
@@ -667,11 +667,11 @@ fn a_dropped_txn_leaves_the_committed_due_rows_and_latest_unchanged() {
 	let mut txn = forget_pass_txn(&engine);
 	assert_eq!(
 		queued_dues(&mut txn),
-		vec![(DateTime::from_millis(13_000), group(1)), (DateTime::from_millis(15_000), group(2))]
+		vec![(DateTime::from_millis(12_100), group(1)), (DateTime::from_millis(14_100), group(2))]
 	);
-	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(13_000)));
-	assert_eq!(latest(&mut txn, group(2)), Some(DateTime::from_millis(15_000)));
-	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(13_000)));
+	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(12_100)));
+	assert_eq!(latest(&mut txn, group(2)), Some(DateTime::from_millis(14_100)));
+	assert_eq!(armed_forget_pass(&mut txn), Some(DateTime::from_millis(12_100)));
 }
 
 #[test]

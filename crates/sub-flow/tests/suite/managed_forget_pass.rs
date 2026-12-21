@@ -190,15 +190,15 @@ fn managed_state_is_freed_once_the_operator_watermark_passes_its_write_plus_forg
 			{ id: 3, g: 3, ts: "2026-01-01T00:00:00Z" }
 		]"#,
 	);
-	db.command(r#"INSERT app::t [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.999Z" }]"#);
+	db.command(r#"INSERT app::t [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.099Z" }]"#);
 
-	assert_eq!(await_managed_keys(&db, 5), 5, "at 2.999s no group is due yet: 4 groups plus ROOT");
+	assert_eq!(await_managed_keys(&db, 5), 5, "at 2.099s no group is due yet: 4 groups plus ROOT");
 
-	advance_to(&db, "2026-01-01T00:00:03Z");
-	assert_eq!(await_managed_keys(&db, 2), 2, "groups 1 to 3 are due at 3s; group 4 and ROOT must stay");
+	advance_to(&db, "2026-01-01T00:00:02.100Z");
+	assert_eq!(await_managed_keys(&db, 2), 2, "groups 1 to 3 are due at 2.1s; group 4 and ROOT must stay");
 
-	advance_to(&db, "2026-01-01T00:00:05Z");
-	assert_eq!(await_managed_keys(&db, 1), 1, "group 4 is due at 5s; ROOT must never be freed");
+	advance_to(&db, "2026-01-01T00:00:04.100Z");
+	assert_eq!(await_managed_keys(&db, 1), 1, "group 4 is due at 4.1s; ROOT must never be freed");
 }
 
 #[test]
@@ -212,10 +212,10 @@ fn a_capped_forget_pass_fire_finishes_the_rest_on_its_retry() {
 	db.command(&format!("INSERT app::t [{}]", rows.join(", ")));
 	assert_eq!(await_managed_keys(&db, 301), 301, "300 groups plus ROOT");
 
-	advance_to(&db, "2026-01-01T00:00:03Z");
+	advance_to(&db, "2026-01-01T00:00:02.100Z");
 	assert_eq!(await_managed_keys(&db, 45), 45, "one fire frees at most 256 groups: 44 left plus ROOT");
 
-	advance_to(&db, "2026-01-01T00:00:03.001Z");
+	advance_to(&db, "2026-01-01T00:00:02.101Z");
 	assert_eq!(await_managed_keys(&db, 1), 1, "the retry 1ms later frees the other 44");
 }
 

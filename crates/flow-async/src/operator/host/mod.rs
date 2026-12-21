@@ -52,6 +52,8 @@ mod store;
 
 const NANOS_PER_SECOND: i64 = 1_000_000_000;
 
+const FORGET_PASS_STEP: i64 = NANOS_PER_SECOND / 10;
+
 pub trait HostContext: WindowStore + Resolve {
 	fn version(&self) -> CommitVersion;
 
@@ -281,8 +283,8 @@ fn managed_group(key: &GroupStateKey) -> Option<GroupId> {
 fn forget_pass_due(batch_time: DateTime, forget: Duration) -> DateTime {
 	let free = batch_time.saturating_add(forget).saturating_add(SEAL_GATE_STEP);
 	let nanos = free.to_nanos();
-	let ceil = nanos.div_euclid(NANOS_PER_SECOND) + i64::from(nanos.rem_euclid(NANOS_PER_SECOND) != 0);
-	DateTime::from_nanos(ceil.saturating_mul(NANOS_PER_SECOND))
+	let ceil = nanos.div_euclid(FORGET_PASS_STEP) + i64::from(nanos.rem_euclid(FORGET_PASS_STEP) != 0);
+	DateTime::from_nanos(ceil.saturating_mul(FORGET_PASS_STEP))
 }
 
 pub(crate) struct HostFind<'a>(pub(crate) &'a mut dyn HostContext);
