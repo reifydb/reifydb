@@ -32,7 +32,7 @@ fn the_attempt_header_is_outcome_lost_and_finished_at() {
 
 #[test]
 fn the_bitvec_starts_after_finished_at_so_fields_do_not_alias_the_instant() {
-	// At the 13-byte source offset the bitvec would start past the attempt header and misframe every field.
+	// At the 12-byte source offset the bitvec would start past the attempt header and misframe every field.
 	let shape = shape();
 
 	assert_eq!(shape.data_offset(), QUEUE_ATTEMPT_HEADER_SIZE + shape.bitvec_size());

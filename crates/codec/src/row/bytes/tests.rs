@@ -8,7 +8,10 @@ use reifydb_value::{
 };
 
 use crate::row::{
-	bytes::{FLAGS_OFFSET, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE, SHAPE_ID_SIZE, TIME_OFFSET},
+	bytes::{
+		HAS_NOT_BEFORE, HAS_TIME, RowBuilder, SHAPE_HEADER_SIZE, SHAPE_ID_SIZE, TIME_OFFSET, read_not_before,
+		read_shape_id, read_storage_time, write_not_before, write_shape_id, write_storage_time,
+	},
 	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 
@@ -36,11 +39,10 @@ fn time_survives_a_verbatim_rewrite() {
 fn the_header_slots_end_before_the_bitvec_begins() {
 	assert_eq!(TIME_OFFSET, SHAPE_ID_SIZE, "the time slot starts where the shape id ends");
 	assert_eq!(
-		FLAGS_OFFSET,
+		SHAPE_HEADER_SIZE,
 		TIME_OFFSET + DateTime::ENCODED_SIZE,
-		"the flags byte sits after the last stamp, whatever a DateTime is worth"
+		"the bitvec must start right after the time slot, with no flags byte between"
 	);
-	assert_eq!(SHAPE_HEADER_SIZE, FLAGS_OFFSET + 1, "the bitvec must start after the flags byte");
 
 	let shape = shape(9);
 	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(1)).allocate_table();
@@ -82,17 +84,63 @@ fn an_epoch_stamp_is_a_real_time_not_an_absence() {
 
 #[test]
 fn stamping_time_leaves_every_other_flag_bit_clear() {
+	// the largest id fills every id bit, so any spill from the id write lands in the flag bits
 	let shape = shape(4);
-	// an all-ones id is the widest write the allocation makes, so any spill lands in the flags byte
-	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId(u32::MAX)).allocate_table();
+	let mut row = RegisteredRowShape::new(shape.clone(), RowShapeId::MAX).allocate_table();
+	let word = |row: &[u8]| u32::from_le_bytes(row[0..SHAPE_ID_SIZE].try_into().unwrap());
 
-	assert_eq!(row.as_slice()[FLAGS_OFFSET], 0, "allocation must leave the flags byte clear");
+	assert_eq!(word(row.as_slice()) & !RowShapeId::MAX.0, 0, "allocation must leave both flag bits clear");
 
 	row.set_time(at_nanos(5));
-	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "set_time must touch only its own bit");
+	assert_eq!(word(row.as_slice()) & !RowShapeId::MAX.0, HAS_TIME, "set_time must touch only its own bit");
 
 	shape.set::<u64>(&mut row, 3, 42u64);
-	assert_eq!(row.as_slice()[FLAGS_OFFSET], HAS_TIME, "no other header or field write may reach the flags byte");
+	assert_eq!(
+		word(row.as_slice()) & !RowShapeId::MAX.0,
+		HAS_TIME,
+		"no other header or field write may reach the flag bits"
+	);
+	assert_eq!(read_shape_id(row.as_slice()), RowShapeId::MAX, "stamping time must not change the id");
+}
+
+#[test]
+fn the_flag_bits_never_change_the_shape_id() {
+	// a timed row whose id read back with a flag bit in it would resolve to a shape that was never registered
+	let mut buf = vec![0u8; SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE];
+	write_shape_id(&mut buf, RowShapeId::MAX);
+	write_storage_time(&mut buf, at_nanos(1));
+	write_not_before(&mut buf, at_nanos(2));
+
+	assert_eq!(read_shape_id(&buf), RowShapeId::MAX);
+	assert_eq!(read_storage_time(&buf), Some(at_nanos(1)));
+	assert_eq!(read_not_before(&buf), Some(at_nanos(2)));
+}
+
+#[test]
+fn the_largest_id_sets_no_flag() {
+	// every id bit set must still read as an untimed row, or the top id bit would be mistaken for HAS_NOT_BEFORE
+	let mut buf = vec![0u8; SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE];
+	write_shape_id(&mut buf, RowShapeId::MAX);
+
+	assert_eq!(read_storage_time(&buf), None);
+	assert_eq!(read_not_before(&buf), None);
+	assert_eq!(HAS_TIME & RowShapeId::MAX.0, 0, "HAS_TIME must sit above every id bit");
+	assert_eq!(HAS_NOT_BEFORE & RowShapeId::MAX.0, 0, "HAS_NOT_BEFORE must sit above every id bit");
+}
+
+#[test]
+fn restamping_the_id_keeps_both_flags() {
+	// an id write that overwrote the whole word would silently drop #time and not_before
+	let mut buf = vec![0u8; SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE];
+	write_shape_id(&mut buf, RowShapeId::MAX);
+	write_storage_time(&mut buf, at_nanos(3));
+	write_not_before(&mut buf, at_nanos(4));
+
+	write_shape_id(&mut buf, RowShapeId(1));
+
+	assert_eq!(read_shape_id(&buf), RowShapeId(1), "the restamp must clear every old id bit");
+	assert_eq!(read_storage_time(&buf), Some(at_nanos(3)));
+	assert_eq!(read_not_before(&buf), Some(at_nanos(4)));
 }
 
 #[test]

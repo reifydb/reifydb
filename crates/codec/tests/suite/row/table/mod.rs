@@ -22,7 +22,7 @@ fn shape() -> RegisteredRowShape {
 fn the_table_header_is_the_full_source_header() {
 	// The queue family sits 8 bytes wider, so borrowing its constant shifts every field offset.
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape().header_size(), 13);
+	assert_eq!(shape().header_size(), 12);
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 
 #[test]
 fn an_unstamped_row_reports_no_time() {
-	// Absence must be the flags bit, never a zero value, or a row reports an epoch it never wrote.
+	// Absence must be the flag bit, never a zero value, or a row reports an epoch it never wrote.
 	let frozen = shape().allocate_table().freeze_bytes();
 
 	assert_eq!(EncodedTableRow::view(&frozen).time(), None);

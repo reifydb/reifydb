@@ -21,6 +21,13 @@ fn registered_shape_refuses_a_non_source_family() {
 }
 
 #[test]
+#[should_panic(expected = "so it would spill into the flag bits")]
+fn an_id_above_max_is_refused() {
+	// an id above the mask would read back as a flagged row with a different id
+	RegisteredRowShape::new(RowShape::new(RowFamily::Table, fields()), RowShapeId(RowShapeId::MAX.0 + 1));
+}
+
+#[test]
 fn every_non_source_family_is_refused() {
 	// any family without a shape id slot would have its first header or field bytes overwritten by the id
 	for family in [

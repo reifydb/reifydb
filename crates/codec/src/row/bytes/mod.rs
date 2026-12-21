@@ -14,9 +14,8 @@ use crate::row::shape::id::RowShapeId;
 
 const SHAPE_ID_SIZE: usize = RowShapeId::ENCODED_SIZE;
 const TIME_OFFSET: usize = SHAPE_ID_SIZE;
-const FLAGS_OFFSET: usize = TIME_OFFSET + DateTime::ENCODED_SIZE;
 
-pub const SHAPE_HEADER_SIZE: usize = FLAGS_OFFSET + 1;
+pub const SHAPE_HEADER_SIZE: usize = TIME_OFFSET + DateTime::ENCODED_SIZE;
 
 pub const CATALOG_HEADER_SIZE: usize = 0;
 
@@ -39,9 +38,9 @@ const SEQUENCE_OFFSET: usize = SHAPE_HEADER_SIZE;
 
 pub const RINGBUFFER_HEADER_SIZE: usize = SEQUENCE_OFFSET + 8;
 
-const HAS_TIME: u8 = 1 << 0;
+const HAS_TIME: u32 = 1 << 31;
 
-const HAS_NOT_BEFORE: u8 = 1 << 1;
+const HAS_NOT_BEFORE: u32 = 1 << 30;
 
 pub type EncodedBytesIter = Box<dyn EncodedBytesIterator>;
 
@@ -186,13 +185,34 @@ impl Deref for EncodedRowBuilder {
 
 #[inline]
 pub fn write_shape_id(buf: &mut [u8], id: RowShapeId) {
-	buf[0..SHAPE_ID_SIZE].copy_from_slice(&id.to_le_bytes());
+	let flags = read_word(buf) & !RowShapeId::MAX.0;
+	write_word(buf, flags | (id.0 & RowShapeId::MAX.0));
+}
+
+#[inline]
+fn read_word(buf: &[u8]) -> u32 {
+	u32::from_le_bytes(buf[0..SHAPE_ID_SIZE].try_into().unwrap())
+}
+
+#[inline]
+fn write_word(buf: &mut [u8], word: u32) {
+	buf[0..SHAPE_ID_SIZE].copy_from_slice(&word.to_le_bytes());
+}
+
+#[inline]
+fn set_flag(buf: &mut [u8], flag: u32) {
+	write_word(buf, read_word(buf) | flag);
+}
+
+#[inline]
+fn has_flag(buf: &[u8], flag: u32) -> bool {
+	read_word(buf) & flag != 0
 }
 
 #[inline]
 pub fn write_storage_time(buf: &mut [u8], time: DateTime) {
 	buf[TIME_OFFSET..TIME_OFFSET + DateTime::ENCODED_SIZE].copy_from_slice(&time.to_le_bytes());
-	buf[FLAGS_OFFSET] |= HAS_TIME;
+	set_flag(buf, HAS_TIME);
 }
 
 #[inline]
@@ -208,7 +228,7 @@ pub fn read_sequence(buf: &[u8]) -> u64 {
 #[inline]
 pub fn write_not_before(buf: &mut [u8], not_before: DateTime) {
 	buf[NOT_BEFORE_OFFSET..NOT_BEFORE_OFFSET + DateTime::ENCODED_SIZE].copy_from_slice(&not_before.to_le_bytes());
-	buf[FLAGS_OFFSET] |= HAS_NOT_BEFORE;
+	set_flag(buf, HAS_NOT_BEFORE);
 }
 
 #[inline]
@@ -262,8 +282,7 @@ pub fn read_defined_at(buf: &[u8], header_size: usize, index: usize) -> bool {
 
 #[inline]
 pub fn read_shape_id(buf: &[u8]) -> RowShapeId {
-	let bytes: [u8; SHAPE_ID_SIZE] = buf[0..SHAPE_ID_SIZE].try_into().unwrap();
-	RowShapeId::from_le_bytes(bytes)
+	RowShapeId(read_word(buf) & RowShapeId::MAX.0)
 }
 
 #[inline]
@@ -273,7 +292,7 @@ fn read_stamp(buf: &[u8], offset: usize) -> DateTime {
 
 #[inline]
 fn read_time(buf: &[u8]) -> Option<DateTime> {
-	(buf[FLAGS_OFFSET] & HAS_TIME != 0).then(|| read_stamp(buf, TIME_OFFSET))
+	has_flag(buf, HAS_TIME).then(|| read_stamp(buf, TIME_OFFSET))
 }
 
 #[inline]
@@ -283,7 +302,7 @@ pub fn read_storage_time(buf: &[u8]) -> Option<DateTime> {
 
 #[inline]
 pub fn read_not_before(buf: &[u8]) -> Option<DateTime> {
-	(buf[FLAGS_OFFSET] & HAS_NOT_BEFORE != 0).then(|| read_stamp(buf, NOT_BEFORE_OFFSET))
+	has_flag(buf, HAS_NOT_BEFORE).then(|| read_stamp(buf, NOT_BEFORE_OFFSET))
 }
 
 #[inline]

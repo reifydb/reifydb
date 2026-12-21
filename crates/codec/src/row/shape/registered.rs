@@ -28,6 +28,11 @@ impl RegisteredRowShape {
 			"a {:?} shape carries no shape id, so it is never registered",
 			shape.family()
 		);
+		assert!(
+			id <= RowShapeId::MAX,
+			"shape id {id} is above {}, so it would spill into the flag bits",
+			RowShapeId::MAX
+		);
 		Self {
 			shape,
 			id,

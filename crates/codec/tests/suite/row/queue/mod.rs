@@ -25,13 +25,13 @@ fn shape() -> RegisteredRowShape {
 fn the_queue_header_is_the_source_header_plus_one_instant() {
 	// Any other width silently reinterprets every field offset in every stored queue row.
 	assert_eq!(QUEUE_HEADER_SIZE, SHAPE_HEADER_SIZE + DateTime::ENCODED_SIZE);
-	assert_eq!(QUEUE_HEADER_SIZE, 21);
+	assert_eq!(QUEUE_HEADER_SIZE, 20);
 	assert_eq!(shape().header_size(), QUEUE_HEADER_SIZE);
 }
 
 #[test]
 fn the_bitvec_starts_after_not_before_so_fields_do_not_alias_the_instant() {
-	// At a 13-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
+	// At a 12-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
 	let shape = shape();
 
 	assert_eq!(shape.data_offset(), QUEUE_HEADER_SIZE + shape.bitvec_size());
@@ -59,7 +59,7 @@ fn not_before_round_trips_through_the_header() {
 
 #[test]
 fn stamping_not_before_must_not_define_any_field() {
-	// not_before shares the flags byte with #time, so a stray bit here reads a field as present.
+	// not_before shares the flag bits with #time, so a stray bit here reads a field as present.
 	let shape = shape();
 	let mut row = shape.allocate_queue();
 	row.set_not_before(DateTime::from_millis(1));
@@ -88,7 +88,7 @@ fn defining_a_field_must_not_disturb_not_before() {
 
 #[test]
 fn time_and_not_before_occupy_independent_flag_bits() {
-	// Both live in the same flags byte, so one setter clobbering the other's bit loses a schedule.
+	// Both live in the same flag bits, so one setter clobbering the other's bit loses a schedule.
 	let shape = shape();
 	let time = DateTime::from_millis(111);
 	let not_before = DateTime::from_millis(222);
@@ -103,7 +103,7 @@ fn time_and_not_before_occupy_independent_flag_bits() {
 
 #[test]
 fn thawing_a_frozen_row_reschedules_it_without_disturbing_the_rest_of_the_header() {
-	// not_before shares its flags byte with the event time, so a retry clearing the wrong bit would lose that time.
+	// not_before shares its flag bits with the event time, so a retry clearing the wrong bit would lose that time.
 	let shape = shape();
 	let mut row = shape.allocate_queue();
 	row.set_time(DateTime::from_millis(500));

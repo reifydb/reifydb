@@ -12,6 +12,8 @@ pub struct RowShapeId(pub u32);
 impl RowShapeId {
 	pub const ENCODED_SIZE: usize = size_of::<u32>();
 
+	pub const MAX: RowShapeId = RowShapeId((1 << 30) - 1);
+
 	#[inline]
 	pub const fn to_le_bytes(self) -> [u8; Self::ENCODED_SIZE] {
 		self.0.to_le_bytes()

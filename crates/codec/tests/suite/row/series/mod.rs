@@ -22,7 +22,7 @@ fn shape() -> RegisteredRowShape {
 fn the_series_header_is_the_full_source_header() {
 	// The queue family sits 8 bytes wider, so borrowing its constant shifts every field offset.
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE);
-	assert_eq!(shape().header_size(), 13);
+	assert_eq!(shape().header_size(), 12);
 }
 
 #[test]

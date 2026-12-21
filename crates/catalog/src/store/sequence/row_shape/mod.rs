@@ -16,8 +16,14 @@ const ROW_SHAPE_KEY: SystemSequenceKey = SystemSequenceKey {
 
 pub(crate) fn next_row_shape_id(txn: &mut impl SequenceTransaction) -> Result<RowShapeId, ValueError> {
 	let next = GeneratorU64::next(txn, &ROW_SHAPE_KEY, None)?;
-	let id = u32::try_from(next).map_err(|_| CoreError::SequenceExhausted {
-		value_type: ValueType::Uint32,
-	})?;
-	Ok(RowShapeId(id))
+	if next > RowShapeId::MAX.0 as u64 {
+		return Err(CoreError::SequenceExhausted {
+			value_type: ValueType::Uint32,
+		}
+		.into());
+	}
+	Ok(RowShapeId(next as u32))
 }
+
+#[cfg(test)]
+mod tests;

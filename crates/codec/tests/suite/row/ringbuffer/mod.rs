@@ -23,12 +23,12 @@ fn the_ringbuffer_header_is_the_source_header_plus_the_sequence() {
 	// Borrowing the plain source width would read the #sequence bytes as the bitvec and shift every field.
 	assert_eq!(shape().header_size(), RINGBUFFER_HEADER_SIZE);
 	assert_eq!(shape().header_size(), SHAPE_HEADER_SIZE + 8);
-	assert_eq!(shape().header_size(), 21);
+	assert_eq!(shape().header_size(), 20);
 }
 
 #[test]
 fn the_sequence_round_trips_and_leaves_the_stamps_and_fields_alone() {
-	// The sequence slot sits between the flags byte and the bitvec, so a wrong offset clobbers a stamp or a field.
+	// The sequence slot sits between #time and the bitvec, so a wrong offset clobbers a stamp or a field.
 	let shape = shape();
 	let mut row = shape.allocate_ringbuffer();
 	row.set_time(DateTime::from_millis(333));
