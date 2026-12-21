@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, mem::take, sync::Arc};
 
 use reifydb_core::{
 	actors::pending::Pending,
@@ -146,12 +146,7 @@ impl SliceComputer {
 		let (computed, holds) =
 			self.compute_layers(flow_engine, cursor.flow_id, advance_to, groups.into_values().collect())?;
 		let emitted = computed.iter().any(|(_, emitted)| *emitted);
-		let layers: Vec<(SourceVersion, Pending)> = sources
-			.into_iter()
-			.zip(computed)
-			.filter(|(_, (pending, emitted))| produced_output(pending, *emitted))
-			.map(|(source, (pending, _))| (source, pending))
-			.collect();
+		let layers = kept_layers(sources, computed);
 		let combined = Pending::merged(layers.iter().map(|(_, pending)| pending.clone()).collect());
 		if !produced_output(&combined, emitted) && !checkpoint_due(advance_to, cursor.durable_cursor, config) {
 			return Ok(SliceStep::Skip {
@@ -223,4 +218,27 @@ impl SliceComputer {
 			holds,
 		})
 	}
+}
+
+pub(crate) fn kept_layers(
+	sources: Vec<SourceVersion>,
+	computed: Vec<(Pending, bool)>,
+) -> Vec<(SourceVersion, Pending)> {
+	let mut layers: Vec<(SourceVersion, Pending)> = Vec::new();
+	let mut carried: Vec<Pending> = Vec::new();
+	for (source, (pending, emitted)) in sources.into_iter().zip(computed) {
+		if produced_output(&pending, emitted) {
+			carried.push(pending);
+			layers.push((source, Pending::merged(take(&mut carried))));
+		} else {
+			carried.push(pending);
+		}
+	}
+	if let Some((_, last)) = layers.last_mut()
+		&& !carried.is_empty()
+	{
+		carried.insert(0, take(last));
+		*last = Pending::merged(carried);
+	}
+	layers
 }

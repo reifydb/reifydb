@@ -2256,3 +2256,114 @@ mod dictionary_ids {
 		}
 	}
 }
+
+mod kept_layers_carry_source_watermarks {
+	use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+	use reifydb_core::{
+		actors::pending::{Pending, PendingWrite},
+		common::SourceVersion,
+		interface::catalog::flow::OperatorId,
+		key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
+	};
+	use reifydb_value::util::cowvec::CowVec;
+
+	use crate::commit::slice::compute::kept_layers;
+
+	fn watermark_key(source: u64) -> EncodedKey {
+		OperatorStateKey::encoded(OperatorId(source), GroupId::ROOT, KeyspaceId::SOURCE_WATERMARK, [])
+	}
+
+	fn output_key(operator: u64) -> EncodedKey {
+		OperatorStateKey::encoded(OperatorId(operator), GroupId::ROOT, KeyspaceId::NODE_COUNTER, [])
+	}
+
+	fn millis(at: i64) -> EncodedBytes {
+		EncodedBytes(CowVec::new(at.to_be_bytes().to_vec()))
+	}
+
+	fn quiet(source: u64, at: i64) -> (Pending, bool) {
+		let mut pending = Pending::new();
+		pending.insert(vec![watermark_key(source)], vec![millis(at)]);
+		(pending, false)
+	}
+
+	fn emitting(watermark: Option<(u64, i64)>) -> (Pending, bool) {
+		let mut pending = Pending::new();
+		pending.insert(vec![output_key(9)], vec![millis(1)]);
+		if let Some((source, at)) = watermark {
+			pending.insert(vec![watermark_key(source)], vec![millis(at)]);
+		}
+		(pending, true)
+	}
+
+	fn watermark_in(layers: &[(SourceVersion, Pending)], source: u64) -> Vec<(SourceVersion, i64)> {
+		layers.iter()
+			.filter_map(|(version, pending)| match pending.write_at(&watermark_key(source)) {
+				Some(PendingWrite::Set(bytes)) => Some((
+					*version,
+					i64::from_be_bytes(bytes.0.as_slice().try_into().expect("an i64 payload")),
+				)),
+				_ => None,
+			})
+			.collect()
+	}
+
+	fn versions(layers: &[(SourceVersion, Pending)]) -> Vec<u64> {
+		layers.iter().map(|(version, _)| version.0).collect()
+	}
+
+	#[test]
+	fn a_quiet_layer_after_an_emitting_layer_still_commits_its_source_watermark() {
+		// The commit accepts every staged watermark as stored, so a dropped write lets a later slice read the
+		// old one.
+		let layers =
+			kept_layers(vec![SourceVersion(30), SourceVersion(31)], vec![emitting(None), quiet(4, 90_000)]);
+		assert_eq!(versions(&layers), vec![30], "a quiet layer must not become a layer of its own");
+		assert_eq!(watermark_in(&layers, 4), vec![(SourceVersion(30), 90_000)]);
+	}
+
+	#[test]
+	fn a_quiet_layer_before_an_emitting_layer_yields_to_the_newer_advance() {
+		// The carried write must land below the kept layer's own write, otherwise an older watermark overwrites
+		// a newer one.
+		let layers = kept_layers(
+			vec![SourceVersion(30), SourceVersion(31)],
+			vec![quiet(4, 80_000), emitting(Some((4, 90_000)))],
+		);
+		assert_eq!(versions(&layers), vec![31]);
+		assert_eq!(watermark_in(&layers, 4), vec![(SourceVersion(31), 90_000)]);
+	}
+
+	#[test]
+	fn a_quiet_layer_between_two_emitting_layers_joins_the_next_one() {
+		// The layer list drives reads inside a commit, so carrying must never add, drop or reorder a kept
+		// version.
+		let layers = kept_layers(
+			vec![SourceVersion(30), SourceVersion(31), SourceVersion(32)],
+			vec![emitting(None), quiet(4, 90_000), emitting(None)],
+		);
+		assert_eq!(versions(&layers), vec![30, 32]);
+		assert_eq!(watermark_in(&layers, 4), vec![(SourceVersion(32), 90_000)]);
+	}
+
+	#[test]
+	fn a_slice_of_only_quiet_layers_keeps_no_layer() {
+		// An all-quiet slice must still skip its commit, otherwise every idle version costs a write.
+		let layers = kept_layers(
+			vec![SourceVersion(30), SourceVersion(31)],
+			vec![quiet(4, 80_000), quiet(5, 90_000)],
+		);
+		assert!(layers.is_empty());
+	}
+
+	#[test]
+	fn layers_that_all_emit_pass_through_unchanged() {
+		// Carrying must be a no-op when nothing is dropped, otherwise every batched slice changes shape.
+		let layers = kept_layers(
+			vec![SourceVersion(30), SourceVersion(31)],
+			vec![emitting(Some((4, 80_000))), emitting(Some((4, 90_000)))],
+		);
+		assert_eq!(versions(&layers), vec![30, 31]);
+		assert_eq!(watermark_in(&layers, 4), vec![(SourceVersion(30), 80_000), (SourceVersion(31), 90_000)]);
+	}
+}
