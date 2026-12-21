@@ -20,6 +20,21 @@ impl SourceMap {
 			.map(|(_, fragment)| fragment)
 	}
 
+	pub fn inside(&self, range: &Range<u32>) -> Option<Fragment> {
+		let within: Vec<Fragment> = self
+			.spans
+			.iter()
+			.filter(|(span, fragment)| {
+				range.start <= span.start && span.end <= range.end && is_user(fragment)
+			})
+			.map(|(_, fragment)| fragment.clone())
+			.collect();
+		if within.is_empty() {
+			return None;
+		}
+		Some(Fragment::merge_all(within))
+	}
+
 	pub fn first_user(&self) -> Option<&Fragment> {
 		self.spans.iter().map(|(_, fragment)| fragment).find(|fragment| is_user(fragment))
 	}

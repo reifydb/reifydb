@@ -9,7 +9,7 @@ use reifydb_rql_syntax::{
 	},
 	print::error::PrintError,
 };
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::error::ValueError;
 
 use crate::{
 	expression::ExpressionCompiler,
@@ -35,7 +35,7 @@ impl Compiler {
 impl ApplyNode {
 	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
 		Ok(Ast::Apply(AstApply {
-			token: Fragment::internal("apply"),
+			token: self.operator.clone(),
 			operator: UnqualifiedIdentifier::new(self.operator.clone()),
 			params: self.params.iter().map(to_syntax).collect::<Result<_, _>>()?,
 			with: apply_with_ast(&self.with)?,

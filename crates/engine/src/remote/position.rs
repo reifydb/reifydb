@@ -12,6 +12,10 @@ pub fn remap(diagnostic: &mut Diagnostic, map: &SourceMap) {
 	else {
 		return;
 	};
-	let target = map.find(range).or_else(|| map.first_user()).cloned().unwrap_or(Fragment::None);
+	let target = map
+		.inside(range)
+		.or_else(|| map.find(range).cloned())
+		.or_else(|| map.first_user().cloned())
+		.unwrap_or(Fragment::None);
 	diagnostic.with_fragment(target);
 }
