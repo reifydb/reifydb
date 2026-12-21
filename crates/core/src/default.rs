@@ -91,6 +91,9 @@ pub mod store {
 	pub const OPERATOR_POINT_CACHE_BYTES: ByteSize = ByteSize::from_mib(32);
 	pub const OPERATOR_POINT_CACHE_BYTES_TESTING: ByteSize = ByteSize::from_mib(4);
 
+	pub const OPERATOR_POINT_CACHE_ADMIT_READS: u8 = 2;
+	pub const OPERATOR_POINT_CACHE_ADMIT_READS_TESTING: u8 = 2;
+
 	pub const OPERATOR_BUFFER_FLUSH_EVERY: Duration = Duration::from_seconds_const(300);
 	pub const OPERATOR_BUFFER_FLUSH_EVERY_TESTING: Duration = Duration::from_seconds_const(60);
 	pub const SINGLE_FLUSH_EVERY: Duration = Duration::from_seconds_const(5);

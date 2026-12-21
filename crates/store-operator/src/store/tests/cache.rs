@@ -14,7 +14,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 };
-use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
+use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteConfig;
 use reifydb_testing::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::duration::Duration};
@@ -61,45 +61,6 @@ impl PersistentHooks for Gate {
 	fn on_measure(&self, _operator: OperatorId) -> Result<(), StoreOperatorError> {
 		self.measures.fetch_add(1, Ordering::SeqCst);
 		Ok(())
-	}
-}
-
-#[derive(Default)]
-struct SettleGate {
-	armed: AtomicBool,
-	reached: (Mutex<bool>, Condvar),
-	released: (Mutex<bool>, Condvar),
-}
-
-impl SettleGate {
-	fn wait_reached(&self) {
-		let (lock, signal) = &self.reached;
-		let guard = signal.wait_timeout_while(lock.lock().unwrap(), WAIT, |reached| !*reached).unwrap().0;
-		assert!(*guard, "the flush never reached the point after settle");
-	}
-
-	fn release(&self) {
-		let (lock, signal) = &self.released;
-		*lock.lock().unwrap() = true;
-		signal.notify_all();
-	}
-}
-
-impl FlushHooks for SettleGate {
-	fn on_settled(&self) -> Continue {
-		// The armed flush parks after the buffer dropped its frozen rows, so only sqlite or the cache can
-		// answer.
-		if !self.armed.swap(false, Ordering::SeqCst) {
-			return Continue::Yes;
-		}
-		{
-			let (lock, signal) = &self.reached;
-			*lock.lock().unwrap() = true;
-			signal.notify_all();
-		}
-		let (lock, signal) = &self.released;
-		let _released = signal.wait_while(lock.lock().unwrap(), |released| !*released).unwrap();
-		Continue::Yes
 	}
 }
 
@@ -218,28 +179,6 @@ fn metrics(store: &BufferedDiskOperatorStore) -> PointCacheMetrics {
 	store.flush.point_cache().metrics()
 }
 
-fn first_life(config: &SqliteConfig, writes: &[OperatorWrite]) {
-	let store = open(config, Arc::new(Gate::default()));
-	apply(&store, writes);
-	store.flush_all();
-	store.shutdown().unwrap();
-}
-
-#[test]
-fn a_flushed_row_of_a_cached_keyspace_is_served_without_sqlite() {
-	// Without the write-through fill every hot point read after a flush costs a sqlite lookup.
-	let (config, _guard) = SqliteConfig::in_memory();
-	let gate = Arc::new(Gate::default());
-	let store = open(&config, gate.clone());
-	apply(&store, &[insert(CACHED, 1, "row")]);
-	store.flush_all();
-	let before = gate.sqlite_reads();
-	let hits = metrics(&store).hits;
-	assert_eq!(read(&store, CACHED, 1).as_deref(), Some("row"));
-	assert_eq!(gate.sqlite_reads(), before, "a cached row must be answered without sqlite");
-	assert_eq!(metrics(&store).hits - hits, 2, "state_get and state_exists must both hit");
-}
-
 #[test]
 fn a_key_of_an_uncached_keyspace_is_never_cached() {
 	// Caching every keyspace spends the budget on cold keys and evicts the hot ones c1 chose.
@@ -264,6 +203,7 @@ fn a_remove_drops_the_cached_row() {
 	let store = open(&config, gate.clone());
 	apply(&store, &[insert(CACHED, 1, "row")]);
 	store.flush_all();
+	admit(&store, CACHED, 1);
 	assert_eq!(read(&store, CACHED, 1).as_deref(), Some("row"));
 	apply(&store, &[remove(CACHED, 1)]);
 	store.flush_all();
@@ -282,6 +222,7 @@ fn a_remove_of_a_key_the_cache_never_held_counts_no_remove() {
 	let store = open_with(&config, gate.clone(), FlushProbe::Off, ByteSize::from_kib(16));
 	apply(&store, &[insert(CACHED, 1, &"x".repeat(4096))]);
 	store.flush_all();
+	admit(&store, CACHED, 1);
 	assert_eq!(metrics(&store).refused, 1, "the row must be stored but never cached");
 	apply(&store, &[remove(CACHED, 1)]);
 	store.flush_all();
@@ -310,6 +251,7 @@ fn a_dropped_operator_frees_its_cached_rows_at_its_flush() {
 	let store = open(&config, gate.clone());
 	apply(&store, &[insert(CACHED, 1, "row")]);
 	store.flush_all();
+	admit(&store, CACHED, 1);
 	assert_eq!(metrics(&store).entries, 1, "the flushed row must be cached before the drop");
 	store.drop_operator(OP).unwrap();
 	store.flush_all();
@@ -335,45 +277,21 @@ fn the_retain_pass_counts_only_the_entries_it_removed() {
 			insert(CACHED, 1, "forgotten"),
 			OperatorWrite::Insert {
 				operator: OP,
-				key: other,
+				key: other.clone(),
 				post: EncodedPodRow::new(b"kept"),
 			},
 		],
 	);
 	store.flush_all();
+	admit(&store, CACHED, 1);
+	for _ in 0..BufferedDiskConfig::default().point_cache_admit_reads {
+		store.state_get(OP, &[other.clone()]).unwrap();
+	}
 	assert_eq!(metrics(&store).entries, 2);
 	forget(&store, group());
 	store.flush_all();
 	assert_eq!(metrics(&store).entries, 1, "the other group's row must stay cached");
 	assert_eq!(metrics(&store).retain_entries, 1, "the pass looked at two entries but removed one");
-}
-
-#[test]
-fn the_cache_holds_a_flushed_row_before_the_flush_lets_go_of_it() {
-	// Filling after settle leaves a window where the buffer no longer holds the row and the cache not yet.
-	let (config, _guard) = SqliteConfig::in_memory();
-	let gate = Arc::new(Gate::default());
-	let settle = Arc::new(SettleGate::default());
-	let store = open_with(
-		&config,
-		gate.clone(),
-		FlushProbe::Testing(settle.clone()),
-		BufferedDiskConfig::default().point_cache,
-	);
-	apply(&store, &[insert(CACHED, 1, "row")]);
-	settle.armed.store(true, Ordering::SeqCst);
-	let flusher = {
-		let store = store.clone();
-		spawn(move || store.flush_all())
-	};
-	settle.wait_reached();
-	let before = gate.sqlite_reads();
-	let seen = read(&store, CACHED, 1);
-	let reads = gate.sqlite_reads() - before;
-	settle.release();
-	flusher.join().unwrap();
-	assert_eq!(seen.as_deref(), Some("row"));
-	assert_eq!(reads, 0, "a flushed and settled row must already be served by the cache");
 }
 
 #[test]
@@ -390,6 +308,7 @@ fn a_reader_never_sees_an_older_row_once_the_flush_lets_go_of_the_newer_one() {
 	);
 	apply(&store, &[insert(CACHED, 1, "old")]);
 	store.flush_all();
+	admit(&store, CACHED, 1);
 	apply(&store, &[replace(CACHED, 1, "new")]);
 	release.armed.store(true, Ordering::SeqCst);
 	let flusher = {
@@ -408,25 +327,6 @@ fn a_reader_never_sees_an_older_row_once_the_flush_lets_go_of_the_newer_one() {
 }
 
 #[test]
-fn readers_never_write_the_cache() {
-	// A read fill races the flush and can cache a row an in-flight remove is about to delete.
-	let (config, _guard) = SqliteConfig::in_memory();
-	first_life(&config, &[insert(CACHED, 1, "row")]);
-	let gate = Arc::new(Gate::default());
-	let store = open(&config, gate.clone());
-	let before = gate.sqlite_reads();
-	assert_eq!(read(&store, CACHED, 1).as_deref(), Some("row"));
-	let first = gate.sqlite_reads() - before;
-	assert_eq!(read(&store, CACHED, 1).as_deref(), Some("row"));
-	let second = gate.sqlite_reads() - before - first;
-	assert!(first > 0, "a row only in sqlite must be read from sqlite");
-	assert_eq!(second, first, "the second read must still go to sqlite, a reader may not fill the cache");
-	assert_eq!(metrics(&store).entries, 0);
-	assert_eq!(metrics(&store).puts, 0);
-	assert_eq!(metrics(&store).misses, 4, "each of the four cached-keyspace lookups must count a miss");
-}
-
-#[test]
 fn the_cache_stays_within_its_budget_through_every_flush() {
 	// A budget the metrics never enforce lets the cache grow until the process runs out of memory.
 	let (config, _guard) = SqliteConfig::in_memory();
@@ -438,6 +338,9 @@ fn the_cache_stays_within_its_budget_through_every_flush() {
 			(0..200u64).map(|seed| insert(CACHED, round * 1000 + seed, &body)).collect();
 		apply(&store, &writes);
 		store.flush_all();
+		for seed in 0..200u64 {
+			admit(&store, CACHED, round * 1000 + seed);
+		}
 		let now = metrics(&store);
 		assert_eq!(now.budget, budget, "the metrics must report the configured budget");
 		assert!(
@@ -454,7 +357,7 @@ fn the_cache_stays_within_its_budget_through_every_flush() {
 	let end = metrics(&store);
 	assert!(end.entries > 0, "a full budget must still hold rows");
 	assert!(end.evictions > 0, "2000 rows of 200 bytes must not fit in 64 KiB");
-	assert_eq!(end.puts, 2000);
+	assert_eq!(end.puts, end.entries + end.evictions, "every put must end up resident or counted as evicted");
 }
 
 #[test]
@@ -466,6 +369,7 @@ fn a_row_bigger_than_a_shard_is_refused_counted_and_never_served_stale() {
 	let store = open_with(&config, gate.clone(), FlushProbe::Off, ByteSize::from_kib(16));
 	apply(&store, &[insert(CACHED, 1, "small")]);
 	store.flush_all();
+	admit(&store, CACHED, 1);
 	assert_eq!(metrics(&store).entries, 1);
 	let big = "x".repeat(4096);
 	apply(&store, &[replace(CACHED, 1, &big)]);
@@ -507,4 +411,78 @@ fn a_row_written_after_a_drop_stays_readable_while_their_flush_lets_go_of_it() {
 	flusher.join().unwrap();
 	assert_eq!(seen.as_deref(), Some("row"), "a row written after the drop must stay readable through settle");
 	assert_eq!(read(&store, CACHED, 1).as_deref(), Some("row"), "the row must still read after the flush");
+}
+
+fn admit(store: &BufferedDiskOperatorStore, keyspace: KeyspaceId, seed: u64) {
+	for _ in 0..BufferedDiskConfig::default().point_cache_admit_reads {
+		get(store, keyspace, seed);
+	}
+}
+
+fn get(store: &BufferedDiskOperatorStore, keyspace: KeyspaceId, seed: u64) -> Option<String> {
+	let got = store.state_get(OP, &[key(keyspace, seed)]).unwrap().pop().flatten();
+	got.map(|row| String::from_utf8(row.body().to_vec()).expect("test bodies are utf8"))
+}
+
+#[test]
+fn a_flushed_row_is_served_from_sqlite_until_it_was_read_back_n_times() {
+	// One-shot rows must not take cache space; a row read back N times must stop costing sqlite.
+	let (config, _guard) = SqliteConfig::in_memory();
+	let gate = Arc::new(Gate::default());
+	let store = open(&config, gate.clone());
+	apply(&store, &[insert(CACHED, 1, "row")]);
+	store.flush_all();
+	let admit_reads = BufferedDiskConfig::default().point_cache_admit_reads as u64;
+	for read in 1..=admit_reads {
+		let before = gate.gets.load(Ordering::SeqCst);
+		assert_eq!(get(&store, CACHED, 1).as_deref(), Some("row"));
+		assert_eq!(
+			gate.gets.load(Ordering::SeqCst) - before,
+			1,
+			"read {read} of {admit_reads} must go to sqlite"
+		);
+	}
+	let before = gate.gets.load(Ordering::SeqCst);
+	assert_eq!(get(&store, CACHED, 1).as_deref(), Some("row"));
+	assert_eq!(gate.gets.load(Ordering::SeqCst), before, "the read after the Nth must be served from the cache");
+}
+
+#[test]
+fn reads_of_a_key_missing_on_disk_never_count_toward_its_admission() {
+	// Absent reads would let a key in on its first real read once it exists.
+	let (config, _guard) = SqliteConfig::in_memory();
+	let gate = Arc::new(Gate::default());
+	let store = open(&config, gate.clone());
+	apply(&store, &[insert(CACHED, 2, "other")]);
+	store.flush_all();
+	for _ in 0..5 {
+		assert_eq!(get(&store, CACHED, 1), None);
+	}
+	apply(&store, &[insert(CACHED, 1, "row")]);
+	store.flush_all();
+	let before = gate.gets.load(Ordering::SeqCst);
+	assert_eq!(get(&store, CACHED, 1).as_deref(), Some("row"));
+	assert_eq!(
+		gate.gets.load(Ordering::SeqCst) - before,
+		1,
+		"the first read after the key exists must go to sqlite"
+	);
+}
+
+#[test]
+fn a_flushed_replace_of_a_row_the_reads_admitted_is_read_back_new() {
+	// The cache must follow every write to a key it admitted, or reads go stale.
+	let (config, _guard) = SqliteConfig::in_memory();
+	let gate = Arc::new(Gate::default());
+	let store = open(&config, gate.clone());
+	apply(&store, &[insert(CACHED, 1, "v1")]);
+	store.flush_all();
+	for _ in 0..=BufferedDiskConfig::default().point_cache_admit_reads {
+		get(&store, CACHED, 1);
+	}
+	apply(&store, &[replace(CACHED, 1, "v2")]);
+	store.flush_all();
+	let before = gate.gets.load(Ordering::SeqCst);
+	assert_eq!(get(&store, CACHED, 1).as_deref(), Some("v2"));
+	assert_eq!(gate.gets.load(Ordering::SeqCst), before, "the replaced row must still be served from the cache");
 }

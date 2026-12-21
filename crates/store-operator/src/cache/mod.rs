@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod admit;
 pub(crate) mod metrics;
 
 use std::{
@@ -17,9 +18,11 @@ use reifydb_core::{
 use reifydb_runtime::{
 	cache::clock::{ClockCache, PutOutcome},
 	context::clock::Clock,
+	sync::atomic::AtomicU64 as EpochCounter,
 };
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
+use self::admit::ReadGate;
 use crate::types::{DropMarker, FlushBatch, StagedWrite};
 
 pub(crate) const CACHED_KEYSPACES: [KeyspaceId; 6] = [
@@ -64,14 +67,37 @@ pub(crate) struct PointCache {
 	rows: ClockCache<(OperatorId, EncodedKey), EncodedPodRow>,
 	counters: Counters,
 	clock: Clock,
+	gate: ReadGate,
+	persist_epoch: EpochCounter,
 }
 
 impl PointCache {
-	pub(crate) fn new(budget: ByteSize, clock: Clock) -> Self {
+	pub(crate) fn new(budget: ByteSize, admit_reads: u8, clock: Clock) -> Self {
 		Self {
 			rows: ClockCache::new(budget, weight),
 			counters: Counters::default(),
 			clock,
+			gate: ReadGate::new(budget, admit_reads),
+			persist_epoch: EpochCounter::new(0),
+		}
+	}
+
+	pub(crate) fn epoch(&self) -> u64 {
+		self.persist_epoch.load(Ordering::SeqCst)
+	}
+
+	pub(crate) fn admit_read(&self, operator: OperatorId, key: &GroupStateKey, row: &EncodedPodRow, seen: u64) {
+		if !Self::caches(key) || !self.gate.note_read(operator, key.as_encoded()) {
+			return;
+		}
+		let entry = (operator, key.as_encoded().clone());
+		let counter = match self.rows.put(entry.clone(), row.clone()) {
+			PutOutcome::Inserted | PutOutcome::Replaced(_) => &self.counters.puts,
+			PutOutcome::Refused(_) => &self.counters.refused,
+		};
+		counter.fetch_add(1, Ordering::Relaxed);
+		if self.epoch() != seen {
+			self.rows.remove(&entry);
 		}
 	}
 
@@ -93,6 +119,7 @@ impl PointCache {
 	}
 
 	pub(crate) fn record_persisted(&self, batch: &FlushBatch) {
+		self.persist_epoch.fetch_add(1, Ordering::SeqCst);
 		let dropped: BTreeSet<OperatorId> = batch
 			.drops
 			.iter()
@@ -121,6 +148,9 @@ impl PointCache {
 			let entry = (*operator, key.as_encoded().clone());
 			match write {
 				StagedWrite::Set(row) => {
+					if !self.rows.contains_key(&entry) {
+						continue;
+					}
 					let counter = match self.rows.put(entry, row.clone()) {
 						PutOutcome::Inserted | PutOutcome::Replaced(_) => &self.counters.puts,
 						PutOutcome::Refused(_) => &self.counters.refused,
@@ -168,3 +198,6 @@ fn in_forgotten(forgotten: &BTreeSet<(OperatorId, GroupId)>, operator: OperatorI
 fn weight(key: &(OperatorId, EncodedKey), row: &EncodedPodRow) -> usize {
 	key.1.as_slice().len() + row.len()
 }
+
+#[cfg(test)]
+mod tests;

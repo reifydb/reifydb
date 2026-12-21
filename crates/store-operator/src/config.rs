@@ -37,6 +37,7 @@ pub struct BufferedDiskConfig {
 	pub buffer: BufferLimits,
 	pub flush_interval: Duration,
 	pub point_cache: ByteSize,
+	pub point_cache_admit_reads: u8,
 }
 
 impl Default for BufferedDiskConfig {
@@ -52,6 +53,11 @@ impl Default for BufferedDiskConfig {
 				default::store::OPERATOR_POINT_CACHE_BYTES_TESTING
 			} else {
 				default::store::OPERATOR_POINT_CACHE_BYTES
+			},
+			point_cache_admit_reads: if default::TESTING {
+				default::store::OPERATOR_POINT_CACHE_ADMIT_READS_TESTING
+			} else {
+				default::store::OPERATOR_POINT_CACHE_ADMIT_READS
 			},
 		}
 	}

@@ -141,7 +141,11 @@ impl FlushCoordinator {
 			triggered: AtomicBool::new(false),
 			operator_queues,
 			filters: KeyFilters::default(),
-			point_cache: PointCache::new(config.point_cache, wiring.spawner.clock().clone()),
+			point_cache: PointCache::new(
+				config.point_cache,
+				config.point_cache_admit_reads,
+				wiring.spawner.clock().clone(),
+			),
 			metrics: Mutex::new(OperatorBufferMetrics::default()),
 			probe: wiring.hooks.clone(),
 			#[cfg(test)]

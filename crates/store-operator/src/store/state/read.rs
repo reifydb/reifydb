@@ -87,6 +87,7 @@ impl StateLayers<'_> {
 		let encoded: Vec<&EncodedKey> = unique.iter().map(|key| key.as_encoded()).collect();
 
 		let cache = self.disk.map(|disk| disk.flush.point_cache());
+		let seen = cache.map(|cache| cache.epoch());
 		let mut found: Vec<Option<EncodedPodRow>> = Vec::with_capacity(unique.len());
 		let mut misses: Vec<usize> = Vec::new();
 		for (index, state) in self.lookup(operator, &encoded).into_iter().enumerate() {
@@ -108,6 +109,9 @@ impl StateLayers<'_> {
 		if let Some(disk) = self.disk.as_ref().filter(|_| !misses.is_empty()) {
 			let fetch: Vec<&GroupStateKey> = misses.iter().map(|index| unique[*index]).collect();
 			for (index, row) in misses.into_iter().zip(disk.screened_get(operator, &fetch)?) {
+				if let (Some(cache), Some(seen), Some(row)) = (cache, seen, row.as_ref()) {
+					cache.admit_read(operator, unique[index], row, seen);
+				}
 				found[index] = row;
 			}
 		}
