@@ -225,3 +225,41 @@ fn a_write_landing_while_a_flush_persists_survives_the_settle() {
 	assert_eq!(on_disk(&store, 3), Some(row("three")));
 	assert_eq!(store.buffer.bytes(), ByteSize::ZERO);
 }
+
+#[test]
+fn the_dirty_and_buffer_counters_hold_exactly_the_write_that_raced_the_flush() {
+	// The freeze must move the frozen bytes out of the counters, otherwise the flusher keeps firing or never fires.
+	let reached = Arc::new(Barrier::new(2));
+	let resume = Arc::new(Barrier::new(2));
+	let hooks = FlushProbe::Testing(Arc::new(WriteDuringApply {
+		reached: Arc::clone(&reached),
+		resume: Arc::clone(&resume),
+	}));
+	let (store, _guard) = buffered_disk(BufferLimits::default(), hooks, OperatorPersistentConfig::opened);
+	write(&store, &[insert(OP, 1, "one"), insert(OP, 2, "two")]);
+	let raced = ByteSize::from_bytes((key(3).len() + "three".len()) as u64);
+
+	let flusher = {
+		let store = store.clone();
+		spawn(move || store.flush_once())
+	};
+	reached.wait();
+	write(&store, &[insert(OP, 3, "three")]);
+	resume.wait();
+	flusher.join().expect("the first flush completes");
+
+	assert_eq!(store.buffer.dirty(), (raced, 1), "only the raced write may stay dirty after the flush");
+	assert_eq!(store.buffer.bytes(), raced, "settle must release exactly the frozen bytes");
+
+	let second = {
+		let store = store.clone();
+		spawn(move || store.flush_once())
+	};
+	reached.wait();
+	resume.wait();
+	second.join().expect("the second flush completes");
+
+	assert_eq!(store.buffer.dirty(), (ByteSize::ZERO, 0));
+	assert_eq!(store.buffer.bytes(), ByteSize::ZERO);
+	assert_eq!(on_disk(&store, 3), Some(row("three")));
+}

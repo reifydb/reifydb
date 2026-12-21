@@ -63,10 +63,25 @@ pub(crate) enum Removal {
 	Erase,
 }
 
+pub(crate) type Rows = BTreeMap<EncodedKey, Pending>;
+
+#[derive(Default)]
+struct FrozenRows {
+	rows: Arc<Rows>,
+	bytes: u64,
+}
+
+impl FrozenRows {
+	fn is_empty(&self) -> bool {
+		self.rows.is_empty()
+	}
+}
+
 #[derive(Default)]
 pub(crate) struct OperatorBuffer {
-	active: BTreeMap<EncodedKey, Pending>,
-	frozen: Option<BTreeMap<EncodedKey, Pending>>,
+	active: Rows,
+	active_bytes: u64,
+	frozen: FrozenRows,
 	bytes: ByteSize,
 }
 
@@ -100,7 +115,7 @@ fn map_bytes(map: &BTreeMap<EncodedKey, Pending>) -> u64 {
 
 impl OperatorBuffer {
 	fn get(&self, key: &EncodedKey) -> Option<&Pending> {
-		self.active.get(key).or_else(|| self.frozen.as_ref().and_then(|frozen| frozen.get(key)))
+		self.active.get(key).or_else(|| self.frozen.rows.get(key))
 	}
 
 	fn write(&mut self, write: &OperatorWrite, removal: Removal, delta: &mut Delta) {
@@ -161,8 +176,7 @@ impl OperatorBuffer {
 		limit: usize,
 		scan: Scan,
 	) -> Vec<(GroupStateKey, Option<EncodedPodRow>)> {
-		let empty = BTreeMap::new();
-		let frozen = self.frozen.as_ref().unwrap_or(&empty);
+		let frozen = self.frozen.rows.as_ref();
 		let mut items: Vec<(GroupStateKey, Option<EncodedPodRow>)> = Vec::new();
 		for range in ranges {
 			if items.len() >= limit {
@@ -251,9 +265,24 @@ pub(crate) struct WriteBuffer {
 }
 
 pub(crate) struct Frozen {
-	pub(crate) writes: Vec<(OperatorId, GroupStateKey, StagedWrite)>,
-	pub(crate) operators: Vec<OperatorId>,
+	pub(crate) maps: Vec<(OperatorId, Arc<Rows>)>,
 	pub(crate) bytes: ByteSize,
+}
+
+impl Frozen {
+	pub(crate) fn operators(&self) -> Vec<OperatorId> {
+		self.maps.iter().map(|(operator, _)| *operator).collect()
+	}
+
+	pub(crate) fn writes(&self) -> Vec<(OperatorId, GroupStateKey, StagedWrite)> {
+		let mut writes = Vec::with_capacity(self.maps.iter().map(|(_, rows)| rows.len()).sum());
+		for (operator, rows) in &self.maps {
+			writes.extend(rows.iter().map(|(key, pending)| {
+				(*operator, GroupStateKey::bound_unchecked(key.clone()), pending.staged())
+			}));
+		}
+		writes
+	}
 }
 
 impl WriteBuffer {
@@ -294,6 +323,7 @@ impl WriteBuffer {
 			}
 			inner.bytes =
 				ByteSize::from_bytes(inner.bytes.as_bytes() + delta.added_bytes - delta.removed_bytes);
+			inner.active_bytes = inner.active_bytes + delta.added_bytes - delta.removed_bytes;
 			self.settle_delta(delta);
 		}
 	}
@@ -325,8 +355,7 @@ impl WriteBuffer {
 	}
 
 	pub(crate) fn freeze(&self) -> Frozen {
-		let mut writes = Vec::new();
-		let mut operators = Vec::new();
+		let mut maps = Vec::new();
 		let mut bytes = 0u64;
 		for operator in self.operators() {
 			let Some(buffer) = self.operator(operator) else {
@@ -337,38 +366,41 @@ impl WriteBuffer {
 				continue;
 			}
 			assert!(
-				inner.frozen.is_none(),
+				inner.frozen.is_empty(),
 				"operator {} froze its buffer while the previous flush of it never settled",
 				operator.0
 			);
-			let frozen = mem::take(&mut inner.active);
-			let frozen_bytes = map_bytes(&frozen);
+			let rows = Arc::new(mem::take(&mut inner.active));
+			let frozen_bytes = mem::take(&mut inner.active_bytes);
 			self.dirty_bytes.fetch_sub(frozen_bytes, Ordering::Relaxed);
-			self.dirty_entries.fetch_sub(frozen.len() as u64, Ordering::Relaxed);
+			self.dirty_entries.fetch_sub(rows.len() as u64, Ordering::Relaxed);
 			bytes += frozen_bytes;
-			writes.extend(frozen.iter().map(|(key, pending)| {
-				(operator, GroupStateKey::bound_unchecked(key.clone()), pending.staged())
-			}));
-			inner.frozen = Some(frozen);
-			operators.push(operator);
+			inner.frozen = FrozenRows {
+				rows: Arc::clone(&rows),
+				bytes: frozen_bytes,
+			};
+			maps.push((operator, rows));
 		}
 		Frozen {
-			writes,
-			operators,
+			maps,
 			bytes: ByteSize::from_bytes(bytes),
 		}
 	}
 
-	pub(crate) fn settle(&self, operators: &[OperatorId]) {
+	pub(crate) fn settle(&self, operators: &[OperatorId]) -> Vec<Arc<Rows>> {
+		let mut released = Vec::with_capacity(operators.len());
 		for operator in operators {
 			let Some(buffer) = self.operator(*operator) else {
 				continue;
 			};
 			let mut inner = buffer.lock();
-			if let Some(frozen) = inner.frozen.take() {
-				inner.bytes = inner.bytes.saturating_sub(ByteSize::from_bytes(map_bytes(&frozen)));
+			let frozen = mem::take(&mut inner.frozen);
+			if !frozen.is_empty() {
+				inner.bytes = inner.bytes.saturating_sub(ByteSize::from_bytes(frozen.bytes));
+				released.push(frozen.rows);
 			}
 		}
+		released
 	}
 
 	pub(crate) fn drop_operator(&self, operator: OperatorId) {
