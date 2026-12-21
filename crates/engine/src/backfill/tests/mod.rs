@@ -768,6 +768,35 @@ fn a_partitioned_ringbuffer_backfill_equals_from_without_the_partition_column() 
 }
 
 #[test]
+fn a_partitioned_event_time_ringbuffer_backfills_in_insert_order_not_in_time_order() {
+	// The merge across partitions must order on the insert sequence; ordering on event #time breaks the heap
+	// precondition.
+	let db = Db::new();
+	db.commit(&[
+		"CREATE NAMESPACE ns",
+		"CREATE RINGBUFFER ns::rb { region: utf8, at: datetime, n: int32 } WITH { capacity: 10, time: event(at), partition: { by: { region } } }",
+	]);
+	db.commit(&["INSERT ns::rb [{ region: 'eu', at: cast('2024-03-01T00:00:00Z', datetime), n: 1 }]"]);
+	db.commit(&["INSERT ns::rb [{ region: 'us', at: cast('2024-01-01T00:00:00Z', datetime), n: 2 }]"]);
+	db.commit(&["INSERT ns::rb [{ region: 'eu', at: cast('2024-02-01T00:00:00Z', datetime), n: 3 }]"]);
+	let mut q = db.query();
+	let rb = db.id(&mut Transaction::Query(&mut q), Kind::RingBuffer, "rb");
+	for batch_size in [1, 2, 100] {
+		let (_, changes) = db.snapshot(Transaction::Query(&mut q), &[rb], batch_size);
+		let ns: Vec<Value> = changes
+			.iter()
+			.flat_map(|change| rows_of(post(change)))
+			.map(|row| row.values[2].clone())
+			.collect();
+		assert_eq!(
+			ns,
+			[1, 2, 3].map(Value::Int32).to_vec(),
+			"batch size {batch_size}: time order would give 2,3,1 and partition order 1,3,2"
+		);
+	}
+}
+
+#[test]
 fn several_sources_are_scanned_one_after_another_in_object_id_order_at_one_version() {
 	// every source of one backfill is read at the same V; interleaved sources would break per-source chunking.
 	let db = Db::new();
