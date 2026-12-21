@@ -53,7 +53,7 @@ pub(crate) fn load_ringbuffers(rx: &mut Transaction<'_>, catalog: &CatalogCache)
 }
 
 fn convert_ringbuffer<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<RingBuffer, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = RingBufferId(ringbuffer::get_id(&bytes));
 	let namespace = NamespaceId(ringbuffer::get_namespace(&bytes));
 	let name = ringbuffer::get_name(&bytes).to_string();

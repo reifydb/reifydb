@@ -32,7 +32,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let columns = Self::list_columns(rx, id)?;
 		let primary_key = Self::find_view_primary_key(rx, id)?;
 		let view = decode_view(rx, &bytes, columns, primary_key)?;

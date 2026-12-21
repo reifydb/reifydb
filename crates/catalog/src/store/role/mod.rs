@@ -14,7 +14,7 @@ pub mod list;
 pub mod shape;
 
 pub(crate) fn convert_role<K>(multi: MultiVersionRow<K>) -> Result<Role, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = role::get_id(&bytes);
 	let name = role::get_name(&bytes).to_string();
 

@@ -14,7 +14,7 @@ pub mod list;
 pub mod shape;
 
 pub(crate) fn convert_identity_attribute<K>(multi: MultiVersionRow<K>) -> Result<IdentityAttribute, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = identity_attribute::get_id(&bytes);
 	let name = identity_attribute::get_name(&bytes).to_string();
 	let value_type = decode_value_type(&mut Reader::new(identity_attribute::get_value_type(&bytes).as_bytes()))

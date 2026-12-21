@@ -28,7 +28,7 @@ pub fn load_primary_keys(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> Re
 
 	for multi in entries {
 		let version = multi.version;
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 
 		let pk_id = PrimaryKeyId(primary_key::get_id(&bytes));
 

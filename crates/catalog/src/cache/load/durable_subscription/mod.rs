@@ -33,7 +33,7 @@ pub(crate) fn load_durable_subscriptions(rx: &mut Transaction<'_>, catalog: &Cat
 }
 
 fn convert_durable_subscription<K>(multi: MultiVersionRow<K>) -> Result<DurableSubscription, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	Ok(DurableSubscription {
 		id: DurableSubscriptionId(durable_subscription::get_id(&bytes)),
 		namespace: NamespaceId(durable_subscription::get_namespace(&bytes)),

@@ -26,7 +26,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let id = QueueId(queue::get_id(&bytes));
 		let namespace = NamespaceId(queue::get_namespace(&bytes));
 		let name = queue::get_name(&bytes).to_string();

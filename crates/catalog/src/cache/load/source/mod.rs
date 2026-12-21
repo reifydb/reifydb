@@ -38,7 +38,7 @@ pub(crate) fn load_sources(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> 
 }
 
 fn convert_source<K>(multi: MultiVersionRow<K>) -> Result<Source, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = SourceId(source::get_id(&bytes));
 	let namespace = NamespaceId(source::get_namespace(&bytes));
 	let name = source::get_name(&bytes).to_string();

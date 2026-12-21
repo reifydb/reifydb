@@ -20,7 +20,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let id = FlowEdgeId(flow_edge::get_id(&bytes));
 		let flow = FlowId(flow_edge::get_flow(&bytes));
 		let source = OperatorId(flow_edge::get_source(&bytes));

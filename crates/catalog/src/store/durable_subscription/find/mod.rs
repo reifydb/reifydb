@@ -26,7 +26,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		Ok(Some(DurableSubscription {
 			id: DurableSubscriptionId(durable_subscription::get_id(&bytes)),
 			namespace: NamespaceId(durable_subscription::get_namespace(&bytes)),

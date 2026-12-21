@@ -16,7 +16,7 @@ pub mod list;
 pub mod shape;
 
 pub(crate) fn convert_authentication_method<K>(multi: MultiVersionRow<K>) -> Result<AuthenticationMethod, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let name = authentication_method::get_name(&bytes).to_string();
 	let properties = from_str(authentication_method::get_properties(&bytes)).map_err(|e| {
 		CatalogError::AuthenticationMethodProperties {

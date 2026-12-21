@@ -16,7 +16,7 @@ impl CatalogStore {
 		let Some(multi) = txn.get(&[OperatorKey::new(operator_id).into()])?.pop().flatten() else {
 			return Ok(());
 		};
-		let flow = FlowId(operator::get_flow(&EncodedCatalogRow::try_from(multi.bytes)?));
+		let flow = FlowId(operator::get_flow(&EncodedCatalogRow::from(multi.bytes)));
 
 		Self::unlink_node(txn, operator_id, flow)
 	}

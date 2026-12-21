@@ -22,7 +22,7 @@ impl RowShape {
 		let total_size = self.get_cached_layout();
 		let mut row = EncodedRowBuilder::zeroed(total_size);
 		match self.family {
-			RowFamily::Pod => {}
+			RowFamily::Pod | RowFamily::Catalog | RowFamily::QueueAttempt | RowFamily::QueueDeduplication => {}
 			RowFamily::Operator => write_operator_time(row.as_mut_slice(), DateTime::MAX),
 			_ => write_fingerprint(row.as_mut_slice(), self.fingerprint),
 		}

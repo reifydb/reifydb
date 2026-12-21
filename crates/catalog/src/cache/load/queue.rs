@@ -45,7 +45,7 @@ pub(crate) fn load_queues(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 }
 
 fn convert_queue<K>(multi: MultiVersionRow<K>) -> Result<Queue, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = QueueId(queue::get_id(&bytes));
 	let namespace = NamespaceId(queue::get_namespace(&bytes));
 	let name = queue::get_name(&bytes).to_string();

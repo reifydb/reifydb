@@ -23,7 +23,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let id = OperatorId(operator::get_id(&bytes));
 		let ty = from_bytes::<WithSources<OperatorDef>>(operator::get_data(&bytes).as_ref())
 			.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?

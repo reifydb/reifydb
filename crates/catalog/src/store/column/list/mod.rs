@@ -37,7 +37,7 @@ impl CatalogStore {
 			let stream = rx.range(ColumnKey::full_scan(object), RangeScope::All, 1024)?;
 			for entry in stream {
 				let multi = entry?;
-				let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+				let bytes = EncodedCatalogRow::from(multi.bytes);
 				ids.push(ColumnId(object_column::get_id(&bytes)));
 			}
 		}

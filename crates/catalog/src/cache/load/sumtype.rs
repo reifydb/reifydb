@@ -35,7 +35,7 @@ pub(crate) fn load_sumtypes(rx: &mut Transaction<'_>, catalog: &CatalogCache) ->
 }
 
 fn convert_sumtype<K>(multi: MultiVersionRow<K>) -> Result<SumType, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = SumTypeId(sumtype::get_id(&bytes));
 	let namespace = NamespaceId(sumtype::get_namespace(&bytes));
 	let name = sumtype::get_name(&bytes).to_string();

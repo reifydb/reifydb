@@ -26,7 +26,7 @@ impl CatalogStore {
 			)),
 		};
 
-		let mut updated_row = EncodedCatalogRow::try_from(multi.bytes.clone())?.thaw();
+		let mut updated_row = EncodedCatalogRow::from(multi.bytes.clone()).thaw();
 		view::set_primary_key(&mut updated_row, primary_key_id.0);
 
 		txn.set(vec![(ViewKey::new(view_id).into(), updated_row.freeze().into())])?;

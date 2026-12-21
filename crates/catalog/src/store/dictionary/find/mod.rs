@@ -23,7 +23,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let id = DictionaryId(dictionary::get_id(&bytes));
 		let namespace = NamespaceId(dictionary::get_namespace(&bytes));
 		let name = dictionary::get_name(&bytes).to_string();

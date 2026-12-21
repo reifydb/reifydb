@@ -30,7 +30,7 @@ pub(crate) fn load_dictionaries(rx: &mut Transaction<'_>, catalog: &CatalogCache
 }
 
 fn convert_dictionary<K>(multi: MultiVersionRow<K>) -> Result<Dictionary, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = DictionaryId(dictionary::get_id(&bytes));
 	let namespace = NamespaceId(dictionary::get_namespace(&bytes));
 	let name = dictionary::get_name(&bytes).to_string();

@@ -3,62 +3,15 @@
 
 use std::ops::Deref;
 
-use reifydb_value::{
-	error::{TypeError, ValueError},
-	util::cowvec::CowVec,
+use crate::row::bytes::{
+	CATALOG_HEADER_SIZE, EncodedBytes, EncodedRowBuilder, RowBuilder, internal::Internal, read_defined_at,
 };
-use thiserror::Error;
-
-use crate::row::{
-	bytes::{
-		CATALOG_HEADER_SIZE, EncodedBytes, EncodedRowBuilder, RowBuilder, internal::Internal, read_defined_at,
-	},
-	shape::fingerprint::RowShapeFingerprint,
-};
-
-const FINGERPRINT_OFFSET: usize = 0;
-
-#[derive(Debug, Error, PartialEq)]
-pub enum CatalogError {
-	#[error("catalog row is {len} bytes, too short to carry the fingerprint header")]
-	Truncated {
-		len: usize,
-	},
-}
-
-impl From<CatalogError> for ValueError {
-	fn from(err: CatalogError) -> Self {
-		TypeError::SerdeDeserialize {
-			message: err.to_string(),
-		}
-		.into()
-	}
-}
-
-#[inline]
-pub fn read_fingerprint(buf: &[u8]) -> RowShapeFingerprint {
-	RowShapeFingerprint::from_le_bytes(
-		buf[FINGERPRINT_OFFSET..CATALOG_HEADER_SIZE].try_into().expect("the catalog header is length-checked"),
-	)
-}
-
-#[inline]
-pub fn write_fingerprint(buf: &mut [u8], fingerprint: RowShapeFingerprint) {
-	buf[FINGERPRINT_OFFSET..CATALOG_HEADER_SIZE].copy_from_slice(&fingerprint.to_le_bytes());
-}
 
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct EncodedCatalogRow(EncodedBytes);
 
 impl EncodedCatalogRow {
-	pub fn new(body: &[u8], fingerprint: RowShapeFingerprint) -> Self {
-		let mut buffer = Vec::with_capacity(CATALOG_HEADER_SIZE + body.len());
-		buffer.extend_from_slice(&fingerprint.to_le_bytes());
-		buffer.extend_from_slice(body);
-		Self(EncodedBytes(CowVec::new(buffer)))
-	}
-
 	pub fn view(bytes: &EncodedBytes) -> &Self {
 		// SAFETY: EncodedCatalogRow is repr(transparent) over EncodedBytes, so the pointer cast preserves
 		// layout, and the returned reference borrows the same allocation for the same lifetime.
@@ -75,15 +28,6 @@ impl EncodedCatalogRow {
 
 	pub fn into_bytes(self) -> EncodedBytes {
 		self.0
-	}
-
-	#[inline]
-	pub fn fingerprint(&self) -> RowShapeFingerprint {
-		read_fingerprint(&self.0)
-	}
-
-	pub fn set_fingerprint(&mut self, fingerprint: RowShapeFingerprint) {
-		write_fingerprint(self.0.make_mut(), fingerprint);
 	}
 
 	#[inline]
@@ -112,16 +56,9 @@ impl EncodedCatalogRow {
 	}
 }
 
-impl TryFrom<EncodedBytes> for EncodedCatalogRow {
-	type Error = CatalogError;
-
-	fn try_from(bytes: EncodedBytes) -> Result<Self, Self::Error> {
-		if bytes.len() < CATALOG_HEADER_SIZE {
-			return Err(CatalogError::Truncated {
-				len: bytes.len(),
-			});
-		}
-		Ok(Self(bytes))
+impl From<EncodedBytes> for EncodedCatalogRow {
+	fn from(bytes: EncodedBytes) -> Self {
+		Self(bytes)
 	}
 }
 
@@ -138,15 +75,6 @@ pub struct EncodedCatalogRowBuilder(EncodedRowBuilder);
 impl EncodedCatalogRowBuilder {
 	pub(crate) fn wrap(builder: EncodedRowBuilder) -> Self {
 		Self(builder)
-	}
-
-	#[inline]
-	pub fn fingerprint(&self) -> RowShapeFingerprint {
-		read_fingerprint(self.as_slice())
-	}
-
-	pub fn set_fingerprint(&mut self, fingerprint: RowShapeFingerprint) {
-		write_fingerprint(self.as_mut_slice(), fingerprint);
 	}
 
 	#[inline]

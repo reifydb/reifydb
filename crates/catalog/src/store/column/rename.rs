@@ -22,7 +22,7 @@ impl CatalogStore {
 		new_name: &str,
 	) -> Result<(), ValueError> {
 		if let Some(multi) = txn.get(&[ColumnsKey::new(column_id).into()])?.pop().flatten() {
-			let old = EncodedCatalogRow::try_from(multi.bytes)?;
+			let old = EncodedCatalogRow::from(multi.bytes);
 			let mut row = column::allocate();
 			column::set_id(&mut row, column::get_id(&old));
 			column::set_object(&mut row, column::get_object(&old));
@@ -36,7 +36,7 @@ impl CatalogStore {
 		}
 
 		if let Some(multi) = txn.get(&[ColumnKey::new(object, column_id).into()])?.pop().flatten() {
-			let old = EncodedCatalogRow::try_from(multi.bytes)?;
+			let old = EncodedCatalogRow::from(multi.bytes);
 			let mut row = object_column::allocate();
 			object_column::set_id(&mut row, object_column::get_id(&old));
 			object_column::set_name(&mut row, new_name);

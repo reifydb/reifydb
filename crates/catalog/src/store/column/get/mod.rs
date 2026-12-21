@@ -29,7 +29,7 @@ impl CatalogStore {
 			)))
 		})?;
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 
 		let id = ColumnId(column::get_id(&bytes));
 		let name = column::get_name(&bytes).to_string();

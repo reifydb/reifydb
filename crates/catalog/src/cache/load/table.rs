@@ -55,7 +55,7 @@ pub(crate) fn load_tables(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 }
 
 fn convert_table<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<Table, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = TableId(table::get_id(&bytes));
 	let namespace = NamespaceId(table::get_namespace(&bytes));
 	let name = table::get_name(&bytes).to_string();

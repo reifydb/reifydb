@@ -34,7 +34,7 @@ pub(crate) fn token_not_found(id: TokenId) -> ValueError {
 }
 
 pub(crate) fn convert_token<K>(multi: MultiVersionRow<K>) -> Result<Token, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = token::get_id(&bytes);
 	let token_value = token::get_token(&bytes).to_string();
 	let identity = token::get_identity(&bytes);

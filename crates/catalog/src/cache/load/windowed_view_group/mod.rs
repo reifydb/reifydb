@@ -34,7 +34,7 @@ pub(crate) fn load_windowed_view_groups(rx: &mut Transaction<'_>, catalog: &Cata
 }
 
 fn convert_windowed_view_group<K>(multi: MultiVersionRow<K>) -> Result<WindowedViewGroup, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	Ok(WindowedViewGroup {
 		id: WindowedViewGroupId(windowed_view_group::get_id(&bytes)),
 		namespace: NamespaceId(windowed_view_group::get_namespace(&bytes)),

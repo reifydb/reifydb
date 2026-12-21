@@ -63,11 +63,9 @@ impl RowFamily {
 			RowFamily::RingBuffer => &[SystemColumn::Time, SystemColumn::Sequence],
 			RowFamily::Table
 			| RowFamily::Series
-			| RowFamily::Queue
-			| RowFamily::QueueAttempt
-			| RowFamily::QueueDeduplication => &[SystemColumn::Time],
+			| RowFamily::Queue => &[SystemColumn::Time],
 			RowFamily::Operator => &[SystemColumn::Time],
-			RowFamily::Pod | RowFamily::Catalog => &[],
+			RowFamily::Pod | RowFamily::Catalog | RowFamily::QueueAttempt | RowFamily::QueueDeduplication => &[],
 		}
 	}
 

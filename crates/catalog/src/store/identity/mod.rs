@@ -15,7 +15,7 @@ pub mod shape;
 pub mod update;
 
 pub(crate) fn convert_identity<K>(multi: MultiVersionRow<K>) -> Result<Identity, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = identity::get_identity(&bytes);
 	let name = identity::get_name(&bytes).to_string();
 	let enabled = identity::get_enabled(&bytes);

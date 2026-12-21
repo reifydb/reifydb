@@ -53,7 +53,7 @@ pub(crate) fn load_series(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 }
 
 fn convert_series<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<Series, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = SeriesId(series::get_id(&bytes));
 	let namespace = NamespaceId(series::get_namespace(&bytes));
 	let name = series::get_name(&bytes).to_string();

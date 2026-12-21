@@ -19,7 +19,7 @@ pub mod shape;
 pub mod update;
 
 pub(crate) fn convert_namespace<K>(multi: MultiVersionRow<K>) -> Result<Namespace, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = NamespaceId(namespace::get_id(&bytes));
 	let name = namespace::get_name(&bytes).to_string();
 	let parent_id = NamespaceId(namespace::get_parent_id(&bytes));

@@ -21,7 +21,7 @@ pub mod list;
 pub mod shape;
 
 pub(crate) fn convert_policy<K>(multi: MultiVersionRow<K>) -> Result<Policy, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = policy::get_id(&bytes);
 	let name_str = policy::get_name(&bytes).to_string();
 	let name = if name_str.is_empty() {
@@ -59,7 +59,7 @@ pub(crate) fn convert_policy<K>(multi: MultiVersionRow<K>) -> Result<Policy, Val
 }
 
 pub(crate) fn convert_policy_op<K>(multi: MultiVersionRow<K>) -> Result<PolicyOperation, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let policy_id = policy_op::get_policy_id(&bytes);
 	let operation = policy_op::get_operation(&bytes).to_string();
 	let body_source = policy_op::get_body_source(&bytes).to_string();

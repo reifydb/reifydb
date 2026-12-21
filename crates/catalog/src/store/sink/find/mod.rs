@@ -25,7 +25,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		let id = SinkId(sink::get_id(&bytes));
 		let namespace = NamespaceId(sink::get_namespace(&bytes));
 		let name = sink::get_name(&bytes).to_string();

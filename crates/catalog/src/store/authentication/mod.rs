@@ -17,7 +17,7 @@ pub mod list;
 pub mod shape;
 
 pub(crate) fn convert_authentication<K>(multi: MultiVersionRow<K>) -> Result<Authentication, ValueError> {
-	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+	let bytes = EncodedCatalogRow::from(multi.bytes);
 	let id = authentication::get_id(&bytes);
 	let identity = authentication::get_identity(&bytes);
 	let method = authentication::get_method(&bytes).to_string();

@@ -27,7 +27,7 @@ impl CatalogStore {
 			return Ok(None);
 		};
 
-		let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
+		let bytes = EncodedCatalogRow::from(multi.bytes);
 		Ok(Some(WindowedViewGroup {
 			id: WindowedViewGroupId(windowed_view_group::get_id(&bytes)),
 			namespace: NamespaceId(windowed_view_group::get_namespace(&bytes)),
