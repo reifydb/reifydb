@@ -8,14 +8,17 @@
 //! whatever the source stamped. Every assertion here is about the substrate, not about any
 //! particular operator.
 
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	shape::{RowFamily, RowShape, RowShapeField},
+};
 use reifydb_sdk::flow::operator::view::{ColumnsView, RowView, in_process::InProcessColumnsView};
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_sdk::{
 	builders::{TestOperatorRowBuilder, row_batch},
 	laid::LaidRows,
 };
-use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, row_number::RowNumber, value_type::ValueType};
 
 fn fields() -> Vec<RowShapeField> {
 	vec![RowShapeField::of("group", ValueType::Utf8), RowShapeField::of("price", ValueType::Float64)]
@@ -52,7 +55,14 @@ fn an_unstamped_row_reads_as_absent_not_as_the_epoch() {
 	// stamp indistinguishable from a row genuinely dated 1970: every row buckets at zero and a
 	// windowed fixture reports plausible single-bucket output instead of failing. Reporting none
 	// makes the driver skip the row.
-	let built = row(1, "BTC", 10.0).build();
+	let shape = RowShape::new(RowFamily::Operator, fields());
+	let mut encoded = shape.allocate_operator();
+	shape.set_values(&mut encoded, &[Value::Utf8("BTC".into()), Value::float64(10.0)]).unwrap();
+	let built = Row {
+		number: RowNumber(1),
+		encoded: encoded.freeze_bytes(),
+		shape,
+	};
 
 	let columns = decoded(&built);
 	let view = InProcessColumnsView::from(&columns);

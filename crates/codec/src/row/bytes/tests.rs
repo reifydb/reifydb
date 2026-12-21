@@ -20,7 +20,7 @@ fn shape(field_count: usize) -> RowShape {
 }
 
 #[test]
-fn time_survives_a_verbatim_rewrite_that_refreshes_updated_at() {
+fn time_survives_a_verbatim_rewrite() {
 	let shape = shape(1);
 	let mut row = shape.allocate_table();
 	shape.set::<u64>(&mut row, 0, 7u64);

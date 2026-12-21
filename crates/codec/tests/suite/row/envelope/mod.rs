@@ -123,7 +123,7 @@ fn the_join_shape_costs_the_same_seventeen_bytes_the_hand_rolled_header_did() {
 }
 
 #[test]
-fn the_take_shape_costs_twenty_five_bytes_with_a_time_and_seventeen_without() {
+fn the_take_shape_header_is_nine_bytes_with_a_time() {
 	// take carries only #time, so a header above 9 bytes means another field leaked into every take row
 	let timed = builder_for(HAS_TIME).build(b"row");
 	let timed = Envelope::try_view(&timed).expect("header is complete");

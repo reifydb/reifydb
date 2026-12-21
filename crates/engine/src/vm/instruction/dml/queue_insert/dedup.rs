@@ -168,9 +168,7 @@ pub(crate) fn project_returning(
 ) -> Result<Variable, ValueError> {
 	let posts = same_shape_images(
 		shape,
-		returned.iter().map(|row| {
-			(row.row_number, row.encoded.clone().unwrap_or_else(|| shape.allocate_queue().freeze_bytes()))
-		}),
+		returned.iter().map(|row| (row.row_number, row.encoded.clone().unwrap_or_else(|| swept_image(shape)))),
 	);
 	let absent: Vec<bool> = returned.iter().map(|row| row.encoded.is_none()).collect();
 	let images = image_rows(&services.catalog, txn, shape, &queue.columns, posts, PreImage::Absent)?
@@ -182,6 +180,12 @@ pub(crate) fn project_returning(
 		)?;
 	let statement = txn.context().statement;
 	run_returning(services, txn, symbols, returning_plan, images, caller, &statement)
+}
+
+fn swept_image(shape: &RowShape) -> EncodedBytes {
+	let mut image = shape.allocate_queue();
+	image.set_time(DateTime::EPOCH);
+	image.freeze_bytes()
 }
 
 pub(crate) fn declared_key_indices(queue: &Queue) -> Result<Option<Vec<usize>>, ValueError> {

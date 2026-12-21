@@ -137,7 +137,7 @@ fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
 }
 
 #[test]
-fn a_view_insert_and_a_cached_update_and_remove_make_no_store_read() {
+fn a_view_without_a_row_ttl_makes_no_store_read_on_any_write() {
 	let engine = TestEngine::new();
 	let mut sink = test_sink();
 	let change = |diff| {

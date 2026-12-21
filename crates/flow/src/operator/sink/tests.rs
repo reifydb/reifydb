@@ -57,7 +57,7 @@ fn a_sink_row_carries_the_time_of_the_row_it_was_built_from() {
 }
 
 #[test]
-fn a_sink_row_without_a_time_sidecar_is_written_without_one() {
+fn a_sink_row_without_a_time_sidecar_is_refused() {
 	// A stored row must always carry #time, so the sink must fail loud rather than write a timeless row.
 	let shape = single_field_shape();
 	let (layout, rows) = rows_with_stamps(&[SystemColumn::RowNumbers], 300);

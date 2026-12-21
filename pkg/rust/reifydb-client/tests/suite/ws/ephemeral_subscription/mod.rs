@@ -99,7 +99,7 @@ fn column_type(column: &serde_json::Value) -> String {
 	}
 }
 
-/// Body shape: `{ "frames": [{ "row_numbers": [...], "columns": [...] }] }` where each column
+/// Body shape: `{ "frames": [{ "op": ..., "columns": [...] }] }` where each column
 /// is `{ "name": "...", "type": {"id": "..."}, "payload": [...] }`.
 pub fn extract_columns(body: &serde_json::Value) -> Vec<JsonColumn> {
 	let frames = body.get("frames").and_then(|f| f.as_array());

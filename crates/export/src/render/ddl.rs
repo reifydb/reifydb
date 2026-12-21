@@ -159,15 +159,16 @@ pub fn render_table(
 			declare_partition_by(&table.partition_by, &table.columns)
 		));
 	}
-	parts.extend(render_time(&table.time));
+	parts.push(render_time(&table.time));
 	parts.extend(render_row(row));
 	parts.extend(render_eviction(resolver.visible_ttl.contains(&StorageId::Table(table.id))));
-	let with = if parts.is_empty() {
-		String::new()
-	} else {
-		format!(" WITH {{ {} }}", parts.join(", "))
-	};
-	Ok(format!("CREATE TABLE{} {} {}{};", keyword_prefix(if_not_exists), name, columns, with))
+	Ok(format!(
+		"CREATE TABLE{} {} {} WITH {{ {} }};",
+		keyword_prefix(if_not_exists),
+		name,
+		columns,
+		parts.join(", ")
+	))
 }
 
 pub fn render_ringbuffer(
@@ -204,7 +205,7 @@ pub fn render_queue(queue: &Queue, resolver: &NameResolver) -> Result<String, Ex
 			declare_partition_by(&queue.partition_by, &queue.columns)
 		));
 	}
-	options.extend(render_time(&queue.time));
+	options.push(render_time(&queue.time));
 	options.push(render_queue_dispatch(&queue.dispatch));
 	if let Some(deduplicate) = &queue.deduplicate {
 		let by = deduplicate.by.join(", ");
@@ -307,18 +308,18 @@ fn render_eviction(ttl_visible: bool) -> Option<String> {
 }
 
 fn push_time_and_row(with: &mut String, time: &TimeSource, row: Option<&RowSettings>) {
-	for part in render_time(time).into_iter().chain(render_row(row)) {
+	for part in std::iter::once(render_time(time)).chain(render_row(row)) {
 		with.push_str(", ");
 		with.push_str(&part);
 	}
 }
 
-fn render_time(time: &TimeSource) -> Option<String> {
+fn render_time(time: &TimeSource) -> String {
 	match time {
-		TimeSource::Processing => Some("time: processing".to_string()),
+		TimeSource::Processing => "time: processing".to_string(),
 		TimeSource::Event {
 			ts,
-		} => Some(format!("time: event({})", ts)),
+		} => format!("time: event({})", ts),
 	}
 }
 

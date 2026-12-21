@@ -1410,7 +1410,7 @@ fn event_without_a_column_does_not_parse() {
 }
 
 #[test]
-fn a_column_may_not_be_attached_to_none_or_processing() {
+fn a_column_may_not_be_attached_to_processing() {
 	rejected(r#"create table ns::t { a: int32 } with { time: processing(at) }"#);
 }
 

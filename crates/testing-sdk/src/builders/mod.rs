@@ -84,7 +84,7 @@ pub struct TestOperatorRowBuilder {
 	row_number: RowNumber,
 	values: Vec<Value>,
 	fields: Option<Vec<RowShapeField>>,
-	time: Option<DateTime>,
+	time: DateTime,
 }
 
 impl TestOperatorRowBuilder {
@@ -93,12 +93,12 @@ impl TestOperatorRowBuilder {
 			row_number: row_number.into(),
 			values: Vec::new(),
 			fields: None,
-			time: None,
+			time: DateTime::default(),
 		}
 	}
 
 	pub fn with_time(mut self, time: DateTime) -> Self {
-		self.time = Some(time);
+		self.time = time;
 		self
 	}
 
@@ -123,9 +123,7 @@ impl TestOperatorRowBuilder {
 
 		let mut encoded = shape.allocate_operator();
 		shape.set_values(&mut encoded, &self.values).expect("test row value must encode");
-		if let Some(time) = self.time {
-			encoded.set_time(time);
-		}
+		encoded.set_time(self.time);
 
 		Row {
 			number: self.row_number,

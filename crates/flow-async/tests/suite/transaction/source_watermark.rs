@@ -27,6 +27,7 @@ use crate::transaction::common::persist;
 
 const SOURCE_A: OperatorId = OperatorId(1);
 const SOURCE_B: OperatorId = OperatorId(2);
+const SOURCE_C: OperatorId = OperatorId(3);
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -94,6 +95,44 @@ fn the_flow_watermark_tracks_the_slowest_source() {
 
 	SourceWatermarks::advance(SOURCE_B, &mut txn, at_millis(12_000)).unwrap();
 	assert_eq!(SourceWatermarks::flow_watermark(&sources, &mut txn).unwrap(), at_millis(12_000));
+}
+
+#[test]
+fn an_idle_processing_source_does_not_hold_the_flow_watermark() {
+	// Processing sources share one clock, so an idle reference table must not freeze every window behind it.
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine, MockClock::from_millis(0));
+	let sources = [(SOURCE_A, TimeDomain::Processing), (SOURCE_B, TimeDomain::Processing)];
+
+	SourceWatermarks::advance(SOURCE_A, &mut txn, at_millis(10_000)).unwrap();
+	SourceWatermarks::advance(SOURCE_B, &mut txn, at_millis(2_000)).unwrap();
+
+	assert_eq!(SourceWatermarks::flow_watermark(&sources, &mut txn).unwrap(), at_millis(10_000));
+}
+
+#[test]
+fn the_flow_watermark_is_the_min_of_the_processing_group_and_the_event_group() {
+	// An event source must still hold a mixed flow, otherwise a fresh processing clock seals late event rows.
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine, MockClock::from_millis(0));
+	let sources =
+		[(SOURCE_A, TimeDomain::Processing), (SOURCE_B, TimeDomain::Processing), (SOURCE_C, TimeDomain::Event)];
+
+	SourceWatermarks::advance(SOURCE_A, &mut txn, at_millis(10_000)).unwrap();
+	SourceWatermarks::advance(SOURCE_B, &mut txn, at_millis(2_000)).unwrap();
+	SourceWatermarks::advance(SOURCE_C, &mut txn, at_millis(5_000)).unwrap();
+	assert_eq!(
+		SourceWatermarks::flow_watermark(&sources, &mut txn).unwrap(),
+		at_millis(5_000),
+		"the event group must hold the flow below the processing group"
+	);
+
+	SourceWatermarks::advance(SOURCE_C, &mut txn, at_millis(15_000)).unwrap();
+	assert_eq!(
+		SourceWatermarks::flow_watermark(&sources, &mut txn).unwrap(),
+		at_millis(10_000),
+		"past the event group the processing max is the bound, never the idle processing source"
+	);
 }
 
 #[test]

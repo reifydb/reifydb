@@ -156,7 +156,7 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 }
 
 fn seed_backdated(db: &TestDb, table: &str, rows: &[(i32, u64)]) {
-	// Row numbers ascend with insertion order while created_at does not, which is what a backfill produces.
+	// Row numbers ascend with insertion order while #time does not, which is what a backfill produces.
 	for (id, at_millis) in rows {
 		db.mock_clock().set_millis(*at_millis);
 		db.command(&format!("INSERT {} [{{id: {}, qty: {}}}]", table, id, id * 2));
@@ -179,8 +179,8 @@ fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 }
 
 #[test]
-fn hydrate_take_selects_the_newest_by_created_at_not_by_row_number() {
-	// Take must keep the newest created_at, never the highest row number.
+fn hydrate_take_selects_the_newest_by_time_not_by_row_number() {
+	// Take must keep the newest #time, never the highest row number.
 	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
@@ -196,12 +196,12 @@ fn hydrate_take_selects_the_newest_by_created_at_not_by_row_number() {
 
 	let mut got = announced_ids(&outcome.batches);
 	got.sort();
-	assert_eq!(got, vec![1, 2], "take 2 must announce the two newest rows by created_at, which are ids 1 and 2");
+	assert_eq!(got, vec![1, 2], "take 2 must announce the two newest rows by #time, which are ids 1 and 2");
 }
 
 #[test]
-fn hydrate_take_breaks_created_at_ties_by_row_number() {
-	// One bulk insert stamps every row with the same created_at, so only the row-number tiebreak picks the window.
+fn hydrate_take_breaks_time_ties_by_row_number() {
+	// One bulk insert stamps every row with the same #time, so only the row-number tiebreak picks the window.
 	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory(|builder| builder);
 
 	db.admin("CREATE NAMESPACE app");
@@ -216,7 +216,7 @@ fn hydrate_take_breaks_created_at_ties_by_row_number() {
 
 	let mut got = announced_ids(&outcome.batches);
 	got.sort();
-	assert_eq!(got, vec![17, 18, 19], "tied created_at must fall back to the highest row numbers, ids 17..19");
+	assert_eq!(got, vec![17, 18, 19], "tied #time must fall back to the highest row numbers, ids 17..19");
 }
 
 #[test]

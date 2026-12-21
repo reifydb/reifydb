@@ -10,6 +10,7 @@ use reifydb_core::{
 		flow::{FlowId, OperatorId},
 		object::ObjectId,
 	},
+	internal_err,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -117,17 +118,27 @@ fn output_watermarks<T: FlowTransaction>(
 				else {
 					continue;
 				};
-				merge.add(
-					domain_of.get(source).copied().unwrap_or(TimeDomain::Event),
-					output_watermark,
-				);
+				let Some(domain) = domain_of.get(source).copied() else {
+					return internal_err!(
+						"operator {} reads input {} whose time domain was never resolved",
+						operator_id.0,
+						source.0
+					);
+				};
+				merge.add(domain, output_watermark);
 			}
 			if lookups.contains(operator_id) {
 				let right = SourceWatermarks::source_watermark(*operator_id, txn)?;
-				let right_domain = domains
+				let Some(right_domain) = domains
 					.iter()
 					.find(|(source, _)| source == operator_id)
-					.map_or(TimeDomain::Event, |(_, domain)| *domain);
+					.map(|(_, domain)| *domain)
+				else {
+					return internal_err!(
+						"lookup {} has no resolved time domain for its right side",
+						operator_id.0
+					);
+				};
 				merge.add(right_domain, right);
 			}
 			domain_of.insert(*operator_id, merge.domain());

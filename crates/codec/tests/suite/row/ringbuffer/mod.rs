@@ -88,7 +88,7 @@ fn the_body_begins_where_the_bitvec_begins() {
 }
 
 #[test]
-fn thawing_a_stored_row_moves_updated_at_and_leaves_created_at_alone() {
+fn thawing_a_stored_row_keeps_its_time() {
 	// An update rewrites a row in place, so a re-stamped #time would make an updated row look new.
 	let shape = shape();
 	let mut row = shape.allocate_ringbuffer();

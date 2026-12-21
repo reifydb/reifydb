@@ -233,7 +233,7 @@ fn system_columns_read_the_same_after_sealing() {
 
 	let read = twins.same("from test::s map { k, value, #rownum, #time }");
 
-	let times: Vec<(u64, Value)> = keys(&read).into_iter().zip(cells(&read, "#time")).collect();
+	let times: Vec<(u64, Value)> = keys(&read).into_iter().zip(cells(&read, "time")).collect();
 	let time_of = |key: u64| times.iter().find(|(k, _)| *k == key).map(|(_, time)| time.clone()).unwrap();
 	assert_eq!(time_of(3), time_of(1), "the updated row must keep the #time of its insert");
 	assert_ne!(time_of(12), time_of(1), "a row inserted after the clock moved must carry a later #time");

@@ -143,8 +143,16 @@ fn held_children(node: BoxedHostOperator, children: &[OperatorId], owed_key: Opt
 	let owed = OwedTimers {
 		flow_watermark: Some(at_millis(WATERMARK_MS)),
 	};
-	let computed = output_watermarks(&mut txn, &flow, &operators, flow.topological_order(), &[], &[], &owed)
-		.expect("the output watermarks compute");
+	let computed = output_watermarks(
+		&mut txn,
+		&flow,
+		&operators,
+		flow.topological_order(),
+		&[],
+		&[(SOURCE, TimeDomain::Event)],
+		&owed,
+	)
+	.expect("the output watermarks compute");
 	children.iter().map(|child| computed[child]).collect()
 }
 
@@ -162,4 +170,33 @@ fn an_owed_timer_of_one_member_caps_that_members_child_only() {
 	assert_eq!(held[..2], free[..2], "children 0 and 1 hold what single windows without an owed timer hold");
 	assert_eq!(held[2], capped, "child 2 holds what a single window owing the same timer holds");
 	assert!(capped < free[2], "precondition: the owed timer does cap the single window");
+}
+
+#[test]
+fn an_input_whose_time_domain_was_never_resolved_is_an_internal_error() {
+	// A missing domain is a registration bug; guessing one would merge a processing source as event time.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().at(CommitVersion(1)).deferred();
+	let mut builder = FlowDag::builder(FLOW);
+	builder.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceSeries {
+			series: SeriesId(SOURCE.0),
+			time_domain: TimeDomain::Event,
+		},
+	));
+	builder.add_node(stage(NODE));
+	builder.add_edge(FlowEdge::new(1, FLOW, SOURCE, NODE)).expect("the edge joins two nodes");
+	let flow = builder.build();
+	SourceWatermarks::advance(SOURCE, &mut txn, at_millis(WATERMARK_MS)).expect("the source advances");
+	let operators: BTreeMap<(FlowId, OperatorId), BoxedHostOperator> = BTreeMap::new();
+	let owed = OwedTimers {
+		flow_watermark: Some(at_millis(WATERMARK_MS)),
+	};
+
+	let err = output_watermarks(&mut txn, &flow, &operators, flow.topological_order(), &[], &[], &owed)
+		.expect_err("an unresolved input domain must be refused");
+
+	assert_eq!(err.code, "INTERNAL_ERROR", "got {:?}: {}", err.code, err.message);
+	assert!(err.message.contains("time domain was never resolved"), "{}", err.message);
 }

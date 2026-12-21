@@ -29,8 +29,6 @@ const NANOS_PER_MICRO: i64 = 1_000;
 const NANOS_PER_DAY: i64 = 86_400 * NANOS_PER_SECOND;
 const ORDER_SIGN_BIT: u64 = 1 << 63;
 
-pub static CREATED_AT_COLUMN_NAME: &str = "created_at";
-pub static UPDATED_AT_COLUMN_NAME: &str = "updated_at";
 pub static TIME_COLUMN_NAME: &str = "time";
 
 #[repr(transparent)]

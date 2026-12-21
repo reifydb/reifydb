@@ -81,7 +81,7 @@ fn the_body_begins_where_the_bitvec_begins() {
 }
 
 #[test]
-fn thawing_a_row_refreshes_updated_at_without_re_stamping_the_event_instant() {
+fn thawing_a_row_keeps_the_event_instant() {
 	// The event time is the series key, so an update that re-stamped or unflagged it would relocate the row.
 	let shape = shape();
 	let mut row = shape.allocate_series();

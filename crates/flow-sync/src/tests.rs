@@ -212,7 +212,7 @@ fn an_insert_stores_each_source_row_under_its_row_key_and_emits_the_insert_once(
 }
 
 #[test]
-fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_updated_from_the_post_row() {
+fn an_update_moves_the_row_to_its_new_key_and_stores_the_post_rows_time() {
 	let mut txn = TestingTx {
 		clock: MockClock::from_millis(500),
 		..Default::default()

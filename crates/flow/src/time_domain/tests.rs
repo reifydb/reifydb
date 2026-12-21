@@ -332,7 +332,7 @@ fn a_lookup_without_forget_does_not_demand_event_time() {
 }
 
 #[test]
-fn a_lookup_forget_fed_by_a_time_less_source_is_rejected_with_flow_049() {
+fn a_lookup_forget_fed_by_a_processing_source_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
 		.node(table(1, TimeDomain::Processing))
@@ -345,13 +345,13 @@ fn a_lookup_forget_fed_by_a_time_less_source_is_rejected_with_flow_049() {
 		.edge(3, 4)
 		.edge(4, 5);
 
-	let err = check_event_time(harness, &mut txn).expect_err("a time-less row would outlive the forget");
+	let err = check_event_time(harness, &mut txn).expect_err("a processing-time row would outlive the forget");
 
 	assert_eq!(err.diagnostic().code, "FLOW_049");
 }
 
 #[test]
-fn a_join_forget_on_a_side_fed_by_a_time_less_source_is_rejected_with_flow_049() {
+fn a_join_forget_on_a_side_fed_by_a_processing_source_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
 		.node(table(1, TimeDomain::Processing))
@@ -362,13 +362,13 @@ fn a_join_forget_on_a_side_fed_by_a_time_less_source_is_rejected_with_flow_049()
 		.edge(2, 3)
 		.edge(3, 4);
 
-	let err = check_event_time(harness, &mut txn).expect_err("the left side holds rows with no #time");
+	let err = check_event_time(harness, &mut txn).expect_err("the left side holds processing-time rows");
 
 	assert_eq!(err.diagnostic().code, "FLOW_049");
 }
 
 #[test]
-fn a_drop_alone_on_a_time_less_side_is_rejected_with_flow_049() {
+fn a_drop_alone_on_a_processing_side_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	let span = Some(Duration::from_seconds(10).unwrap());
 	let drop_only_join = FlowNode::new(
@@ -397,13 +397,13 @@ fn a_drop_alone_on_a_time_less_side_is_rejected_with_flow_049() {
 		.edge(2, 3)
 		.edge(3, 4);
 
-	let err = check_event_time(harness, &mut txn).expect_err("the left side holds rows with no #time");
+	let err = check_event_time(harness, &mut txn).expect_err("the left side holds processing-time rows");
 
 	assert_eq!(err.diagnostic().code, "FLOW_049");
 }
 
 #[test]
-fn a_join_forget_on_an_event_side_is_accepted_beside_a_time_less_side() {
+fn a_join_forget_on_an_event_side_is_accepted_beside_a_processing_side() {
 	let mut txn = create_test_admin_transaction();
 	let harness = Harness::new()
 		.node(table(1, TimeDomain::Processing))
@@ -418,7 +418,7 @@ fn a_join_forget_on_an_event_side_is_accepted_beside_a_time_less_side() {
 }
 
 #[test]
-fn a_lookup_forget_over_a_view_of_a_time_less_flow_is_rejected_with_flow_049() {
+fn a_lookup_forget_over_a_view_of_a_mixed_time_flow_is_rejected_with_flow_049() {
 	let mut txn = create_test_admin_transaction();
 	create_namespace(&mut txn, "test");
 	let mixed = upstream(
@@ -433,7 +433,7 @@ fn a_lookup_forget_over_a_view_of_a_time_less_flow_is_rejected_with_flow_049() {
 		.edge(1, 2)
 		.edge(2, 3);
 
-	let err = check_event_time(harness, &mut txn).expect_err("the view carries time-less rows");
+	let err = check_event_time(harness, &mut txn).expect_err("the view carries processing-time rows");
 
 	assert_eq!(err.diagnostic().code, "FLOW_049");
 }
