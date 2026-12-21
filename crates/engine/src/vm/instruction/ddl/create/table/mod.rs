@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::{catalog::table::TableToCreate, store::row_settings::create::create_row_settings};
-use reifydb_core::{
-	interface::catalog::{change::CatalogTrackTableChangeOperations, storage::StorageId},
-	row::RowSettings,
-};
+use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateTableNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -60,8 +57,6 @@ pub(crate) fn create_table(
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::Table(table.id), plan.ttl_eviction)?;
 	}
-
-	txn.track_table_created(table.clone())?;
 
 	result_rows(
 		&["id", "namespace", "table", "created"],

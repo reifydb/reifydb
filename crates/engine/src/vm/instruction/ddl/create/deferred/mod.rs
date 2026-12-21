@@ -9,9 +9,7 @@ use reifydb_catalog::{
 	store::{row_settings::create::create_row_settings, view::create::ViewStorage},
 };
 use reifydb_core::{
-	common::TimeSource,
-	error::diagnostic::catalog::view_already_exists,
-	interface::catalog::{change::CatalogTrackViewChangeOperations, storage::StorageId},
+	common::TimeSource, error::diagnostic::catalog::view_already_exists, interface::catalog::storage::StorageId,
 	row::RowSettings,
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
@@ -88,7 +86,6 @@ pub(crate) fn create_deferred_view(
 			sort,
 		},
 	)?;
-	txn.track_view_created(result.clone())?;
 
 	if let Some(ttl) = &plan.ttl {
 		create_row_settings(

@@ -480,10 +480,11 @@ impl Catalog {
 		namespace_id: NamespaceId,
 		grpc: Option<String>,
 	) -> Result<(), ValueError> {
+		let pre = CatalogStore::get_namespace(&mut Transaction::Admin(&mut *txn), namespace_id)?;
 		CatalogStore::update_namespace_grpc(txn, namespace_id, grpc)?;
 
-		let updated = CatalogStore::get_namespace(&mut Transaction::Admin(&mut *txn), namespace_id)?;
-		txn.track_namespace_created(updated)?;
+		let post = CatalogStore::get_namespace(&mut Transaction::Admin(&mut *txn), namespace_id)?;
+		txn.track_namespace_updated(pre, post)?;
 		Ok(())
 	}
 }

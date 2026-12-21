@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::sync::{
+	Arc,
+	atomic::{AtomicUsize, Ordering},
+};
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_core::row::row_shape_from_columns;
+use reifydb_core::{internal_err, row::row_shape_from_columns};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::interceptor::{
 	dictionary_row::dictionary_row_pre_insert,
 	interceptors::Interceptors,
+	namespace::{namespace_post_create, namespace_pre_delete},
 	ringbuffer_row::{ringbuffer_row_pre_insert, ringbuffer_row_pre_update},
 	series_row::{series_row_pre_insert, series_row_pre_update},
+	table::{table_post_create, table_post_update, table_pre_delete, table_pre_update},
 	table_row::{table_row_pre_insert, table_row_pre_update},
+	view::{view_post_create, view_pre_delete},
 };
 use reifydb_value::value::{Value, value_type::ValueType};
 
@@ -261,4 +267,152 @@ fn test_series_row_pre_update_partition_change_rejected() {
 
 	let err = t.command_err("UPDATE test::s { n: 2 } FILTER { ts == 1000 }");
 	assert!(err.contains("PART_002"), "expected PART_002 (ImmutablePartitionColumn), got: {err}");
+}
+
+#[test]
+fn test_table_update_hooks_fire_once() {
+	let t = TestEngine::new();
+	let pre = Arc::new(AtomicUsize::new(0));
+	let post = Arc::new(AtomicUsize::new(0));
+	let (pre_counter, post_counter) = (pre.clone(), post.clone());
+
+	t.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+		let pre_counter = pre_counter.clone();
+		let post_counter = post_counter.clone();
+		interceptors.table_pre_update.add(Arc::new(table_pre_update(move |_ctx| {
+			pre_counter.fetch_add(1, Ordering::SeqCst);
+			Ok(())
+		})));
+		interceptors.table_post_update.add(Arc::new(table_post_update(move |_ctx| {
+			post_counter.fetch_add(1, Ordering::SeqCst);
+			Ok(())
+		})));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+	t.admin("ALTER TABLE test::t ADD COLUMN b: int64");
+
+	assert_eq!(pre.load(Ordering::SeqCst), 1);
+	assert_eq!(post.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn test_view_post_create_fires_once() {
+	let t = TestEngine::new();
+	let fired = Arc::new(AtomicUsize::new(0));
+	let counter = fired.clone();
+
+	t.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+		let counter = counter.clone();
+		interceptors.view_post_create.add(Arc::new(view_post_create(move |_ctx| {
+			counter.fetch_add(1, Ordering::SeqCst);
+			Ok(())
+		})));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+	t.admin("CREATE DEFERRED VIEW test::d { a: int64 } AS { FROM test::t }");
+	t.admin("CREATE TRANSACTIONAL VIEW test::x { a: int64 } AS { FROM test::t }");
+
+	assert_eq!(fired.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn test_view_pre_delete_error_keeps_view() {
+	let t = TestEngine::new();
+
+	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
+		interceptors.view_pre_delete.add(Arc::new(view_pre_delete(|_ctx| internal_err!("view is protected"))));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+	t.admin("CREATE DEFERRED VIEW test::v { a: int64 } AS { FROM test::t }");
+
+	let err = t.admin_err("DROP VIEW test::v");
+	assert!(err.contains("view is protected"), "{err}");
+
+	t.query("FROM test::v");
+}
+
+#[test]
+fn test_namespace_post_create_fires_once_per_namespace() {
+	let t = TestEngine::new();
+	let fired = Arc::new(AtomicUsize::new(0));
+	let counter = fired.clone();
+
+	t.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+		let counter = counter.clone();
+		interceptors.namespace_post_create.add(Arc::new(namespace_post_create(move |_ctx| {
+			counter.fetch_add(1, Ordering::SeqCst);
+			Ok(())
+		})));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	assert_eq!(fired.load(Ordering::SeqCst), 1);
+
+	t.admin("CREATE NAMESPACE outer::inner");
+	assert_eq!(fired.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn test_namespace_pre_delete_error_keeps_namespace() {
+	let t = TestEngine::new();
+
+	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
+		interceptors
+			.namespace_pre_delete
+			.add(Arc::new(namespace_pre_delete(|_ctx| internal_err!("namespace is protected"))));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+
+	let err = t.admin_err("DROP NAMESPACE test");
+	assert!(err.contains("namespace is protected"), "{err}");
+
+	t.query("FROM test::t");
+}
+
+#[test]
+fn test_table_post_create_fires_once() {
+	let t = TestEngine::new();
+	let fired = Arc::new(AtomicUsize::new(0));
+	let counter = fired.clone();
+
+	t.add_interceptor_factory(Arc::new(move |interceptors: &mut Interceptors| {
+		let counter = counter.clone();
+		interceptors.table_post_create.add(Arc::new(table_post_create(move |_ctx| {
+			counter.fetch_add(1, Ordering::SeqCst);
+			Ok(())
+		})));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+
+	assert_eq!(fired.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn test_table_pre_delete_error_keeps_table() {
+	let t = TestEngine::new();
+
+	t.add_interceptor_factory(Arc::new(|interceptors: &mut Interceptors| {
+		interceptors
+			.table_pre_delete
+			.add(Arc::new(table_pre_delete(|_ctx| internal_err!("table is protected"))));
+	}));
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { a: int64 }");
+	t.command("INSERT test::t [{ a: 1 }]");
+
+	let err = t.admin_err("DROP TABLE test::t");
+	assert!(err.contains("table is protected"), "{err}");
+
+	assert_eq!(t.query("FROM test::t")[0].rows().count(), 1);
 }

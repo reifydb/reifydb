@@ -12,10 +12,7 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind, NameKind},
 	store::view::create::ViewStorage,
 };
-use reifydb_core::{
-	common::TimeSource,
-	interface::catalog::{change::CatalogTrackViewChangeOperations, id::object::NamespaceId},
-};
+use reifydb_core::{common::TimeSource, interface::catalog::id::object::NamespaceId};
 use reifydb_flow::compiler::compile_flow;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::CreateDurableSubscriptionNode;
@@ -109,7 +106,6 @@ pub(crate) fn create_durable_subscription(
 		},
 		allowed,
 	)?;
-	txn.track_view_created(view.clone())?;
 
 	let mut as_clause = *plan.as_clause;
 	prepare_flow_plan(&services.operators, symbols, &mut as_clause)?;
