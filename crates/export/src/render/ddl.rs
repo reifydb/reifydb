@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::iter::once;
+
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -308,7 +310,7 @@ fn render_eviction(ttl_visible: bool) -> Option<String> {
 }
 
 fn push_time_and_row(with: &mut String, time: &TimeSource, row: Option<&RowSettings>) {
-	for part in std::iter::once(render_time(time)).chain(render_row(row)) {
+	for part in once(render_time(time)).chain(render_row(row)) {
 		with.push_str(", ");
 		with.push_str(&part);
 	}
