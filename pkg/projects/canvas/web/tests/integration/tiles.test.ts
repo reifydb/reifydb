@@ -122,9 +122,9 @@ describe('tile stream', () => {
     const deliver = subscribe.mock.calls[0][0][0].callbacks.onInsert!
 
     deliver([
-      { tile: 1000, pixels: await tileBlob(25), '#commit_version': 2n },
-      { tile: 1000, pixels: await tileBlob(12), '#commit_version': 1n },
-      { tile: 1001, pixels: await tileBlob(7), '#commit_version': 1n },
+      { tile: 1000, pixels: await tileBlob(25), commit_version: 2n },
+      { tile: 1000, pixels: await tileBlob(12), commit_version: 1n },
+      { tile: 1001, pixels: await tileBlob(7), commit_version: 1n },
     ])
 
     await vi.waitFor(() => expect(buffer.color(6720, 448)).toBe(7))

@@ -67,7 +67,7 @@ export class TileStream {
     for (const row of rows) {
       const tile = numeric(row.tile)
       const pixels = await decodeTile(bytes(row.pixels))
-      this.sink.put(tile % TILES_PER_SIDE, Math.floor(tile / TILES_PER_SIDE), pixels, version(row['#commit_version']))
+      this.sink.put(tile % TILES_PER_SIDE, Math.floor(tile / TILES_PER_SIDE), pixels, version(row.commit_version))
     }
   }
 }

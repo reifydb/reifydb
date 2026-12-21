@@ -4,7 +4,7 @@
 import { type CanvasClient, numeric, text } from './client'
 
 export const AGENTS_RQL = `from canvas::edit
-  map { owner, name, painted, at: datetime::epoch_millis(#created_at) }
+  map { owner, name, painted, at: datetime::epoch_millis(#time) }
   aggregate { painted: math::sum(painted), last: math::max(at) } by { owner, name }`
 
 export interface PainterRow {
