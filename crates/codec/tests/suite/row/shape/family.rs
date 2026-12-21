@@ -12,30 +12,23 @@ use reifydb_codec::row::{
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
-const SOURCE_FAMILIES: [RowFamily; 6] = [
-	RowFamily::Table,
-	RowFamily::Series,
-	RowFamily::RingBuffer,
-	RowFamily::Queue,
-	RowFamily::QueueAttempt,
-	RowFamily::QueueDeduplication,
-];
+const SOURCE_FAMILIES: [RowFamily; 4] = [RowFamily::Table, RowFamily::Series, RowFamily::RingBuffer, RowFamily::Queue];
 
 fn fields() -> Vec<RowShapeField> {
 	vec![RowShapeField::of("id", ValueType::Uint64), RowShapeField::of("name", ValueType::Utf8)]
 }
 
 #[test]
-fn a_catalog_shape_starts_its_bitvec_directly_after_the_fingerprint() {
-	// A catalog row never reads time/flags, so those 9 bytes must never be reserved.
+fn a_catalog_shape_starts_its_bitvec_at_byte_zero() {
+	// A catalog row never reads a tag, time or flags, so no header byte may be reserved.
 	let shape = RowShape::new(RowFamily::Catalog, fields());
 
 	assert_eq!(shape.header_size(), CATALOG_HEADER_SIZE);
-	assert_eq!(shape.header_size(), 8, "a catalog header is the fingerprint and nothing else");
+	assert_eq!(shape.header_size(), 0, "a catalog row has no header");
 	assert_eq!(
 		shape.data_offset(),
-		CATALOG_HEADER_SIZE + shape.bitvec_size(),
-		"fields must begin right after the bitvec, which itself begins right after the fingerprint"
+		shape.bitvec_size(),
+		"fields must begin right after the bitvec, which itself begins at byte zero"
 	);
 	assert_eq!(shape.fields()[0].offset as usize, CATALOG_HEADER_SIZE + shape.bitvec_size());
 }
@@ -56,7 +49,7 @@ fn the_catalog_family_saves_exactly_the_dead_header_bytes_on_every_row() {
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
-	assert_eq!(table.total_static_size() - catalog.total_static_size(), 9);
+	assert_eq!(table.total_static_size() - catalog.total_static_size(), 17);
 }
 
 #[test]
@@ -169,20 +162,20 @@ fn every_family_declares_the_header_width_its_own_accessors_read() {
 fn the_nine_header_widths_are_the_widths_every_stored_row_was_written_under() {
 	// Checking only against the constants is circular, so these literals are the on-disk contract itself.
 	assert_eq!(RowFamily::Pod.header_size(), 0, "a pod row is payload from offset zero");
-	assert_eq!(RowFamily::Catalog.header_size(), 8, "a catalog header is the fingerprint and nothing else");
+	assert_eq!(RowFamily::Catalog.header_size(), 0, "a catalog row has no header");
 	assert_eq!(RowFamily::Operator.header_size(), 8, "the operator row is nothing but the instant it belongs to");
 	assert_eq!(RowFamily::Table.header_size(), 17);
 	assert_eq!(RowFamily::Series.header_size(), 17);
 	assert_eq!(RowFamily::RingBuffer.header_size(), 25, "the source header plus #sequence");
 	assert_eq!(RowFamily::Queue.header_size(), 25, "the source header plus not_before");
-	assert_eq!(RowFamily::QueueAttempt.header_size(), 27, "the source header plus outcome, lost and finished_at");
-	assert_eq!(RowFamily::QueueDeduplication.header_size(), 33, "the source header plus row_number and expires_at");
+	assert_eq!(RowFamily::QueueAttempt.header_size(), 10, "outcome, lost and finished_at");
+	assert_eq!(RowFamily::QueueDeduplication.header_size(), 16, "row_number and expires_at");
 }
 
 #[test]
 fn the_stamped_families_read_time_from_one_shared_offset() {
-	// Queue, attempt and deduplication widen the header after #time, so their reads must not shift with it.
-	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	// Ring buffer and queue widen the header after #time, so their reads must not shift with it.
+	let mut row = vec![0u8; QUEUE_HEADER_SIZE];
 	write_storage_time(&mut row, DateTime::from_millis(33));
 
 	for family in SOURCE_FAMILIES {
@@ -193,7 +186,7 @@ fn the_stamped_families_read_time_from_one_shared_offset() {
 #[test]
 fn a_stamped_row_without_its_time_flag_has_no_time() {
 	// Without the flag the slot is unset, so reading it would age the row from the epoch.
-	let row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	let row = vec![0u8; QUEUE_HEADER_SIZE];
 
 	for family in SOURCE_FAMILIES {
 		assert_eq!(family.time(&row), None, "{family:?} read a #time the row never had");
@@ -202,8 +195,8 @@ fn a_stamped_row_without_its_time_flag_has_no_time() {
 
 #[test]
 fn a_catalog_row_has_no_time_to_read() {
-	// A catalog header is eight fingerprint bytes, so a time read there would hand back field data as an instant.
-	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	// A catalog row is all bitvec and fields, so a time read there would hand back field data as an instant.
+	let mut row = vec![0u8; QUEUE_HEADER_SIZE];
 	write_storage_time(&mut row, DateTime::from_millis(33));
 	assert_eq!(RowFamily::Catalog.time(&row), None);
 }
@@ -211,7 +204,7 @@ fn a_catalog_row_has_no_time_to_read() {
 #[test]
 fn an_operator_row_reads_time_from_its_own_slot() {
 	// Operator keeps its instant outside the shared window, so the shared slot must never be read for it.
-	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	let mut row = vec![0u8; QUEUE_HEADER_SIZE];
 	write_storage_time(&mut row, DateTime::from_millis(33));
 	write_time(&mut row, DateTime::from_millis(44));
 	assert_eq!(RowFamily::Operator.time(&row), Some(DateTime::from_millis(44)));
@@ -220,7 +213,7 @@ fn an_operator_row_reads_time_from_its_own_slot() {
 #[test]
 fn a_pod_row_has_no_time_to_read() {
 	// A pod row is payload from offset zero, so a time read would return interned entry bytes as an instant.
-	let mut row = vec![0u8; QUEUE_DEDUPLICATION_HEADER_SIZE];
+	let mut row = vec![0u8; QUEUE_HEADER_SIZE];
 	write_storage_time(&mut row, DateTime::from_millis(33));
 	assert_eq!(RowFamily::Pod.time(&row), None);
 }

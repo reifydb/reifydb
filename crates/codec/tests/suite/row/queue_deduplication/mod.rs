@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	bytes::{QUEUE_DEDUPLICATION_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE},
+	bytes::{QUEUE_DEDUPLICATION_HEADER_SIZE, RowBuilder},
 	queue_deduplication::EncodedQueueDeduplicationRow,
 	shape::{RowFamily, RowShape, RowShapeField},
 };
@@ -16,13 +16,10 @@ fn shape() -> RowShape {
 }
 
 #[test]
-fn the_deduplication_header_is_the_source_header_plus_row_number_and_expires_at() {
+fn the_deduplication_header_is_row_number_and_expires_at() {
 	// Any other width silently reinterprets both facts in every stored deduplication record.
-	assert_eq!(
-		QUEUE_DEDUPLICATION_HEADER_SIZE,
-		SHAPE_HEADER_SIZE + RowNumber::ENCODED_SIZE + DateTime::ENCODED_SIZE
-	);
-	assert_eq!(QUEUE_DEDUPLICATION_HEADER_SIZE, 33);
+	assert_eq!(QUEUE_DEDUPLICATION_HEADER_SIZE, RowNumber::ENCODED_SIZE + DateTime::ENCODED_SIZE);
+	assert_eq!(QUEUE_DEDUPLICATION_HEADER_SIZE, 16);
 	assert_eq!(shape().header_size(), QUEUE_DEDUPLICATION_HEADER_SIZE);
 }
 
@@ -90,15 +87,12 @@ fn the_header_facts_are_always_present_and_never_absent() {
 }
 
 #[test]
-fn a_freshly_allocated_row_already_carries_the_shape_it_was_allocated_from() {
-	// allocate reaches this family only through its catch-all arm, so narrowing that arm would leave the row
-	// unresolvable.
-	let shape = shape();
+fn a_freshly_allocated_deduplication_row_carries_no_shape_tag() {
+	// A restamped tag would shift row_number off byte 0 and read the shape hash as the claimed row.
+	let row = shape().allocate_queue_deduplication().freeze();
 
-	let row = shape.allocate_queue_deduplication().freeze();
-
-	assert_eq!(row.fingerprint(), shape.fingerprint());
-	assert_ne!(row.fingerprint(), RowShape::new(RowFamily::Queue, vec![]).fingerprint());
+	assert!(row.as_slice().iter().all(|byte| *byte == 0));
+	assert_eq!(row.row_number(), RowNumber(0));
 }
 
 #[test]
@@ -121,7 +115,6 @@ fn a_row_handed_to_storage_and_read_back_is_the_same_row() {
 fn thawing_a_claim_extends_its_expiry_without_moving_the_row_number() {
 	// The row type has no setter at all, so this is the only path a sweeper has to push an expiry out.
 	let mut row = shape().allocate_queue_deduplication();
-	row.set_time(DateTime::from_nanos(1));
 	row.set_row_number(RowNumber(4_294_967_297));
 	row.set_expires_at(DateTime::from_nanos(1_000));
 	let frozen = row.freeze();
@@ -133,7 +126,6 @@ fn thawing_a_claim_extends_its_expiry_without_moving_the_row_number() {
 
 	assert_eq!(refrozen.row_number(), RowNumber(4_294_967_297), "extending a claim must never repoint it");
 	assert_eq!(refrozen.expires_at(), DateTime::from_nanos(2_000));
-	assert_eq!(shape().time(refrozen.as_slice()), Some(DateTime::from_nanos(1)));
 	assert_eq!(refrozen.as_slice().len(), QUEUE_DEDUPLICATION_HEADER_SIZE, "a body-less record must not grow");
 }
 

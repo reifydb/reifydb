@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	bytes::{QUEUE_ATTEMPT_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE},
+	bytes::{QUEUE_ATTEMPT_HEADER_SIZE, RowBuilder},
 	queue_attempt::EncodedQueueAttemptRow,
 	shape::{RowFamily, RowShape, RowShapeField},
 };
@@ -23,10 +23,10 @@ fn shape() -> RowShape {
 }
 
 #[test]
-fn the_attempt_header_is_the_source_header_plus_outcome_lost_and_finished_at() {
+fn the_attempt_header_is_outcome_lost_and_finished_at() {
 	// Any other width silently reinterprets every field offset in every stored attempt row.
-	assert_eq!(QUEUE_ATTEMPT_HEADER_SIZE, SHAPE_HEADER_SIZE + 1 + 1 + DateTime::ENCODED_SIZE);
-	assert_eq!(QUEUE_ATTEMPT_HEADER_SIZE, 27);
+	assert_eq!(QUEUE_ATTEMPT_HEADER_SIZE, 1 + 1 + DateTime::ENCODED_SIZE);
+	assert_eq!(QUEUE_ATTEMPT_HEADER_SIZE, 10);
 	assert_eq!(shape().header_size(), QUEUE_ATTEMPT_HEADER_SIZE);
 }
 
@@ -101,15 +101,12 @@ fn the_header_facts_are_always_present_and_never_absent() {
 }
 
 #[test]
-fn a_freshly_allocated_row_already_carries_the_shape_it_was_allocated_from() {
-	// allocate reaches this family only through its catch-all arm, so narrowing that arm would leave the row
-	// unresolvable.
-	let shape = shape();
+fn a_freshly_allocated_attempt_row_carries_no_shape_tag() {
+	// A restamped tag would shift outcome off byte 0 and read the shape hash as the attempt outcome.
+	let row = shape().allocate_queue_attempt().freeze();
 
-	let row = shape.allocate_queue_attempt().freeze();
-
-	assert_eq!(row.fingerprint(), shape.fingerprint());
-	assert_ne!(row.fingerprint(), RowShape::new(RowFamily::Queue, vec![]).fingerprint());
+	assert!(row.as_slice().iter().all(|byte| *byte == 0));
+	assert_eq!(row.outcome(), 0);
 }
 
 #[test]
@@ -148,7 +145,6 @@ fn thawing_an_open_attempt_closes_it_without_rewriting_the_body() {
 	// The three facts sit below the body, so a drifting header offset would corrupt the worker text on close.
 	let shape = shape();
 	let mut row = shape.allocate_queue_attempt();
-	row.set_time(DateTime::from_nanos(1));
 	shape.set_utf8(&mut row, 0, "worker-7");
 	shape.set_utf8(&mut row, 1, "still running");
 	let frozen = row.freeze();
@@ -164,7 +160,6 @@ fn thawing_an_open_attempt_closes_it_without_rewriting_the_body() {
 	assert_eq!(refrozen.outcome(), 2);
 	assert!(refrozen.lost());
 	assert_eq!(refrozen.finished_at(), DateTime::from_nanos(9_000));
-	assert_eq!(shape.time(refrozen.as_slice()), Some(DateTime::from_nanos(1)), "closing must not restamp the attempt");
 	assert_eq!(refrozen.body(), body_before.as_slice(), "closing an attempt must not move a body byte");
 	assert_eq!(shape.get_utf8(refrozen.as_slice(), 0), "worker-7");
 }
