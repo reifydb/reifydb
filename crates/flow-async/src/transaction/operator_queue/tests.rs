@@ -41,7 +41,7 @@ type PartitionedQueue = DueOperatorQueue<PartitionedRowTtlEntry>;
 fn key(due: u64, row: u64) -> RowTtlEntryKey {
 	RowTtlEntryKey {
 		due: Asc(DateTime::from_order(due)),
-		row: Asc(RowNumber(row)),
+		first_row: Asc(RowNumber(row)),
 	}
 }
 
@@ -49,7 +49,7 @@ fn partitioned(partition: u8, due: u64, row: u64) -> PartitionedRowTtlEntryKey {
 	PartitionedRowTtlEntryKey {
 		partition: Asc(Partition::from_encoded(&[partition])),
 		due: Asc(DateTime::from_order(due)),
-		row: Asc(RowNumber(row)),
+		first_row: Asc(RowNumber(row)),
 	}
 }
 

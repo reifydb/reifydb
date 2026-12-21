@@ -99,6 +99,10 @@ pub trait OperatorQueueExtension: FlowTransaction {
 		copy_of(self, id, queue).peek(from, limit)
 	}
 
+	fn operator_queue_get(&mut self, id: OperatorId, queue: KeyspaceId, key: &[u8]) -> Option<EncodedPodRow> {
+		copy_of(self, id, queue).get(key).cloned()
+	}
+
 	fn operator_queue_unique_due(&mut self, id: OperatorId, kind: TimerKind, timer: &[u8; 16]) -> Option<DateTime> {
 		copy_of(self, id, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL).unique_due(kind, timer)
 	}

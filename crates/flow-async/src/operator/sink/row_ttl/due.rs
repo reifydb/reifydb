@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ops::Bound};
+use std::{
+	collections::{BTreeMap, HashSet},
+	ops::Bound,
+};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
-		operator::keyspace::row_ttl::{
-			PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey,
+		operator::keyspace::{
+			operator_queue::OperatorQueueKey,
+			row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey},
 		},
 		typed::direction::Asc,
 	},
-	state::{operator_queue::DueOperatorQueue, timer::TimerKind},
+	state::{operator_queue::DueOperatorQueue, timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -20,47 +24,112 @@ use reifydb_value::{
 };
 
 use crate::{
-	operator::sink::row_ttl::{DueEntry, RowTtl, decode_state},
+	operator::sink::row_ttl::{CUT_PAGE, DueEntry, RowTtl, batch::Batch},
 	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
-	transaction::{deferred::DeferredTransaction, operator_queue::TxnOperatorQueue},
+	transaction::{
+		deferred::DeferredTransaction,
+		operator_queue::{OperatorQueueExtension, TxnOperatorQueue},
+	},
 };
+
+const BUCKET_NANOS: i64 = 1_000_000_000;
 
 impl RowTtl {
 	pub(crate) fn push(
 		&self,
 		txn: &mut DeferredTransaction,
-		entries: Vec<(Option<Partition>, DateTime, RowNumber, EncodedPodRow)>,
+		entries: Vec<(Option<Partition>, DateTime, RowNumber, EncodedKey)>,
 	) -> Result<(), ValueError> {
-		let mut plain: HashMap<RowTtlEntryKey, EncodedPodRow> = HashMap::new();
-		let mut partitioned: HashMap<PartitionedRowTtlEntryKey, EncodedPodRow> = HashMap::new();
-		for (partition, due, row, payload) in entries {
-			match partition {
-				Some(partition) => {
-					partitioned.insert(
+		let mut groups: BTreeMap<(Option<Partition>, DateTime), Vec<(RowNumber, EncodedKey)>> = BTreeMap::new();
+		for (partition, due, row, key) in entries {
+			groups.entry((partition, bucket(due))).or_default().push((row, key));
+		}
+		let mut plain: Vec<(RowTtlEntryKey, EncodedPodRow)> = Vec::new();
+		let mut partitioned: Vec<(PartitionedRowTtlEntryKey, EncodedPodRow)> = Vec::new();
+		for ((partition, due), rows) in groups {
+			for (first_row, batch) in self.merged(txn, &partition, due, Batch::new(rows))? {
+				match &partition {
+					Some(partition) => partitioned.push((
 						PartitionedRowTtlEntryKey {
-							partition: Asc(partition),
+							partition: Asc(partition.clone()),
 							due: Asc(due),
-							row: Asc(row),
+							first_row: Asc(first_row),
 						},
-						payload,
-					);
-				}
-				None => {
-					plain.insert(
+						batch.encode(),
+					)),
+					None => plain.push((
 						RowTtlEntryKey {
 							due: Asc(due),
-							row: Asc(row),
+							first_row: Asc(first_row),
 						},
-						payload,
-					);
+						batch.encode(),
+					)),
 				}
 			}
 		}
-		DueOperatorQueue::<RowTtlEntry>::arm(&mut queue(txn, self.operator), plain.into_iter().collect())?;
-		DueOperatorQueue::<PartitionedRowTtlEntry>::arm(
-			&mut queue(txn, self.operator),
-			partitioned.into_iter().collect(),
-		)
+		DueOperatorQueue::<RowTtlEntry>::arm(&mut queue(txn, self.operator), plain)?;
+		DueOperatorQueue::<PartitionedRowTtlEntry>::arm(&mut queue(txn, self.operator), partitioned)
+	}
+
+	fn merged(
+		&self,
+		txn: &mut DeferredTransaction,
+		partition: &Option<Partition>,
+		due: DateTime,
+		batch: Batch,
+	) -> Result<BTreeMap<RowNumber, Batch>, ValueError> {
+		let mut work = batch.split(CUT_PAGE);
+		let mut done: BTreeMap<RowNumber, Batch> = BTreeMap::new();
+		let mut peeked: HashSet<RowNumber> = HashSet::new();
+		while let Some(batch) = work.pop() {
+			let first_row = batch.first_row();
+			let stored = match done.remove(&first_row) {
+				Some(held) => Some(held),
+				None if peeked.insert(first_row) => {
+					self.stored_batch(txn, partition, due, first_row)?
+				}
+				None => None,
+			};
+			match stored {
+				Some(mut stored) => {
+					stored.merge(batch);
+					work.extend(stored.split(CUT_PAGE));
+				}
+				None => {
+					done.insert(first_row, batch);
+				}
+			}
+		}
+		Ok(done)
+	}
+
+	fn stored_batch(
+		&self,
+		txn: &mut DeferredTransaction,
+		partition: &Option<Partition>,
+		due: DateTime,
+		first_row: RowNumber,
+	) -> Result<Option<Batch>, ValueError> {
+		let (id, key) = match partition {
+			Some(partition) => (
+				PartitionedRowTtlEntry::ID,
+				PartitionedRowTtlEntryKey {
+					partition: Asc(partition.clone()),
+					due: Asc(due),
+					first_row: Asc(first_row),
+				}
+				.to_suffix_bytes(),
+			),
+			None => (
+				RowTtlEntry::ID,
+				RowTtlEntryKey {
+					due: Asc(due),
+					first_row: Asc(first_row),
+				}
+				.to_suffix_bytes(),
+			),
+		};
+		txn.operator_queue_get(self.operator, id, &key).map(|payload| Batch::decode(&payload)).transpose()
 	}
 
 	pub(crate) fn pop(
@@ -68,36 +137,38 @@ impl RowTtl {
 		txn: &mut DeferredTransaction,
 		partition: &Option<Partition>,
 		through: DateTime,
-		limit: usize,
+		rows: usize,
 	) -> Result<Vec<DueEntry>, ValueError> {
-		let popped: Vec<(RowNumber, EncodedPodRow)> = match partition {
-			Some(partition) => DueOperatorQueue::<PartitionedRowTtlEntry>::pop_range(
-				&mut queue(txn, self.operator),
-				Bound::Included(&(partition.clone(), DateTime::MIN)),
-				&(partition.clone(), through),
-				limit,
-			)?
-			.into_iter()
-			.map(|(key, payload)| (key.row.0, payload))
-			.collect(),
-			None => DueOperatorQueue::<RowTtlEntry>::pop_due(
-				&mut queue(txn, self.operator),
-				&through,
-				limit,
-			)?
-			.into_iter()
-			.map(|(key, payload)| (key.row.0, payload))
-			.collect(),
-		};
-		popped.into_iter()
-			.map(|(row, payload)| {
-				let bytes: Vec<u8> = decode_state(&payload, "RowTtlEntry")?;
-				Ok(DueEntry {
-					row,
-					key: EncodedKey::new(bytes),
-				})
-			})
-			.collect()
+		let mut out = Vec::new();
+		while out.len() < rows {
+			let popped: Option<EncodedPodRow> = match partition {
+				Some(partition) => DueOperatorQueue::<PartitionedRowTtlEntry>::pop_range(
+					&mut queue(txn, self.operator),
+					Bound::Included(&(partition.clone(), DateTime::MIN)),
+					&(partition.clone(), through),
+					1,
+				)?
+				.into_iter()
+				.next()
+				.map(|(_, payload)| payload),
+				None => DueOperatorQueue::<RowTtlEntry>::pop_due(
+					&mut queue(txn, self.operator),
+					&through,
+					1,
+				)?
+				.into_iter()
+				.next()
+				.map(|(_, payload)| payload),
+			};
+			let Some(payload) = popped else {
+				break;
+			};
+			out.extend(Batch::decode(&payload)?.into_rows().into_iter().map(|(row, key)| DueEntry {
+				row,
+				key,
+			}));
+		}
+		Ok(out)
 	}
 
 	pub(crate) fn earliest(
@@ -153,5 +224,13 @@ fn queue(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnOperatorQueu
 	TxnOperatorQueue {
 		txn,
 		operator,
+	}
+}
+
+pub(crate) fn bucket(due: DateTime) -> DateTime {
+	let nanos = due.to_nanos();
+	match nanos.rem_euclid(BUCKET_NANOS) {
+		0 => due,
+		rest => DateTime::from_nanos(nanos.saturating_sub(rest).saturating_add(BUCKET_NANOS)),
 	}
 }

@@ -221,7 +221,7 @@ impl DueOperatorQueueKey for RowTtlEntry {
 	fn at(due: &DateTime) -> RowTtlEntryKey {
 		RowTtlEntryKey {
 			due: Asc(*due),
-			row: BoundedKey::low(),
+			first_row: BoundedKey::low(),
 		}
 	}
 }
@@ -233,7 +233,7 @@ impl DueOperatorQueueKey for PartitionedRowTtlEntry {
 		PartitionedRowTtlEntryKey {
 			partition: Asc(due.0.clone()),
 			due: Asc(due.1),
-			row: BoundedKey::low(),
+			first_row: BoundedKey::low(),
 		}
 	}
 }

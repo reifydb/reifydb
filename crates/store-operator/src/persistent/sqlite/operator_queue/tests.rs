@@ -42,7 +42,7 @@ fn row(body: &[u8]) -> EncodedPodRow {
 fn row_ttl_key(due: u64, row: u64) -> Vec<u8> {
 	RowTtlEntryKey {
 		due: Asc(DateTime::from_order(due)),
-		row: Asc(RowNumber(row)),
+		first_row: Asc(RowNumber(row)),
 	}
 	.to_suffix_bytes()
 }
@@ -51,7 +51,7 @@ fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {
 	PartitionedRowTtlEntryKey {
 		partition: Asc(Partition::from_encoded(partition)),
 		due: Asc(DateTime::from_order(due)),
-		row: Asc(RowNumber(row)),
+		first_row: Asc(RowNumber(row)),
 	}
 	.to_suffix_bytes()
 }

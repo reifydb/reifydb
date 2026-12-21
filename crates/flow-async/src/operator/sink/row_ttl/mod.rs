@@ -5,11 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{
-		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, read_storage_time},
-		operator::state::{decode_body, encode},
-		pod::EncodedPodRow,
-	},
+	row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE, read_storage_time},
 };
 use reifydb_core::{
 	interface::{
@@ -23,7 +19,6 @@ use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber},
 };
-use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
 	error::FlowAsyncError,
@@ -32,6 +27,7 @@ use crate::{
 	transaction::{FlowTransaction, deferred::DeferredTransaction},
 };
 
+mod batch;
 mod due;
 mod keys;
 
@@ -95,14 +91,9 @@ impl RowTtl {
 			if write.previous.is_some_and(|previous| previous <= time) {
 				continue;
 			}
-			let due = time.saturating_add(self.ttl);
+			let due = due::bucket(time.saturating_add(self.ttl));
 			added.entry(write.partition.clone()).and_modify(|at| *at = (*at).min(due)).or_insert(due);
-			entries.push((
-				write.partition,
-				due,
-				write.row,
-				encode_state(&write.key.to_vec(), "RowTtlEntry")?,
-			));
+			entries.push((write.partition, due, write.row, write.key));
 		}
 		self.push(txn, entries)?;
 
@@ -169,12 +160,7 @@ impl RowTtl {
 				cut_rows.push(entry.row);
 				keys.push(entry.key);
 			} else {
-				moved.push((
-					partition.clone(),
-					at,
-					entry.row,
-					encode_state(&entry.key.to_vec(), "RowTtlEntry")?,
-				));
+				moved.push((partition.clone(), at, entry.row, entry.key));
 			}
 		}
 		self.push(txn, moved)?;
@@ -194,24 +180,6 @@ fn stored_time(row: &EncodedBytes) -> Result<DateTime, ValueError> {
 		ValueError::from(FlowAsyncError::Decode {
 			state: "RowTtlViewRow",
 			cause: "a stored view row with a row ttl must carry its time".to_string(),
-		})
-	})
-}
-
-fn encode_state<T: Serialize>(value: &T, state: &'static str) -> Result<EncodedPodRow, ValueError> {
-	encode(value).map_err(|e| {
-		ValueError::from(FlowAsyncError::Encode {
-			state,
-			cause: e.to_string(),
-		})
-	})
-}
-
-fn decode_state<T: DeserializeOwned>(row: &EncodedPodRow, state: &'static str) -> Result<T, ValueError> {
-	decode_body(row).map_err(|e| {
-		ValueError::from(FlowAsyncError::Decode {
-			state,
-			cause: e.to_string(),
 		})
 	})
 }

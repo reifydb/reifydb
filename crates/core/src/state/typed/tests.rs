@@ -199,7 +199,7 @@ fn partitioned_entries() -> Vec<PartitionedRowTtlEntryKey> {
 				keys.push(PartitionedRowTtlEntryKey {
 					partition: Asc(Partition::from_encoded(partition)),
 					due: Asc(DateTime::from_nanos(due)),
-					row: Asc(RowNumber(row)),
+					first_row: Asc(RowNumber(row)),
 				});
 			}
 		}
@@ -258,7 +258,7 @@ fn an_upper_prefix_cut_inside_the_variable_length_column_is_refused() {
 	let key = PartitionedRowTtlEntryKey {
 		partition: Asc(Partition::from_encoded(&[1, 2, 3])),
 		due: Asc(DateTime::from_nanos(1)),
-		row: Asc(RowNumber(1)),
+		first_row: Asc(RowNumber(1)),
 	};
 	let bytes = key.to_suffix_bytes();
 	// no finite key is the largest one under a cut partition, so a guess here must never be returned.

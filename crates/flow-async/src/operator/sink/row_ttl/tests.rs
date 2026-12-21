@@ -35,6 +35,7 @@ use crate::{
 const T0: i64 = 1_000_000_000_000;
 const HOUR: i64 = 3_600 * 1_000_000_000;
 const HALF: i64 = HOUR / 2;
+const SECOND: i64 = 1_000_000_000;
 const VIEW: StorageId = StorageId::View(ViewId(1));
 
 fn p1() -> Partition {
@@ -555,7 +556,7 @@ fn entry_dues(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<(i64, u64)> {
 	txn.operator_queue_peek(ttl.operator, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, Bound::Unbounded, 64)
 		.into_iter()
 		.map(|(key, _)| RowTtlEntryKey::from_suffix_bytes(key.as_slice()).unwrap())
-		.map(|key| (key.due.0.to_nanos(), key.row.0.0))
+		.map(|key| (key.due.0.to_nanos(), key.first_row.0.0))
 		.collect()
 }
 
@@ -664,15 +665,15 @@ fn a_next_due_lookup_cuts_the_one_due_row_and_leaves_every_later_entry_queued() 
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = Vec::new();
 	for row in 1..=entries {
-		writes.extend(written(row, T0 + row as i64));
+		writes.extend(written(row, T0 + row as i64 * SECOND));
 	}
 	track(&mut ttl, &mut seed, writes);
 	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
+	assert!(fire(&mut ttl, &mut txn, T0 + SECOND + HOUR).is_some(), "the fire must cut the first row");
 	assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
-	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 2 + HOUR), "the timer must move to the second row");
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 2 * SECOND + HOUR), "the timer must move to the second row");
 	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), entries as usize - 1);
 }
 
@@ -685,7 +686,7 @@ fn a_partitions_fire_cuts_its_own_row_and_leaves_its_full_neighbour_queued() {
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = written_in(p1(), 1, T0);
 	for row in 2..=neighbour_entries + 1 {
-		writes.extend(written_in(p2(), row, T0 + row as i64));
+		writes.extend(written_in(p2(), row, T0 + row as i64 * SECOND));
 	}
 	track(&mut ttl, &mut seed, writes);
 	commit(&engine, &mut seed);
@@ -715,7 +716,7 @@ fn a_fire_beside_many_moved_rows_cuts_one_row_and_keeps_one_entry_per_moved_row(
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = Vec::new();
 	for row in 1..=moved + 1 {
-		writes.extend(written(row, T0 + row as i64));
+		writes.extend(written(row, T0 + row as i64 * SECOND));
 	}
 	track(&mut ttl, &mut seed, writes);
 	commit(&engine, &mut seed);
@@ -723,18 +724,18 @@ fn a_fire_beside_many_moved_rows_cuts_one_row_and_keeps_one_entry_per_moved_row(
 	let mut update = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = Vec::new();
 	for row in 2..=moved + 1 {
-		writes.extend(written(row, T0 + HOUR + row as i64));
+		writes.extend(written(row, T0 + HOUR + row as i64 * SECOND));
 	}
 	track(&mut ttl, &mut update, writes);
 	commit(&engine, &mut update);
 	engine.inner().operator_state().flush_all();
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
+	assert!(fire(&mut ttl, &mut txn, T0 + SECOND + HOUR).is_some(), "the fire must cut the first row");
 	assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
 	assert_eq!(
 		armed(&ttl, &mut txn),
-		Some(T0 + HOUR + 2),
+		Some(T0 + HOUR + 2 * SECOND),
 		"the timer must move to the stale entry of the earliest moved row"
 	);
 	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), moved as usize);
@@ -750,18 +751,22 @@ fn a_fire_cuts_only_the_due_rows_and_leaves_every_row_not_yet_due_queued() {
 	let mut seed = engine.flow_txn().clock_millis(0).deferred();
 	let mut writes = Vec::new();
 	for row in 1..=3 {
-		writes.extend(written(row, T0 + row as i64));
+		writes.extend(written(row, T0 + row as i64 * SECOND));
 	}
 	for row in 4..=later + 3 {
-		writes.extend(written(row, T0 + 2 * HOUR + row as i64));
+		writes.extend(written(row, T0 + 2 * HOUR + row as i64 * SECOND));
 	}
 	track(&mut ttl, &mut seed, writes);
 	commit(&engine, &mut seed);
 
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
-	assert!(fire(&mut ttl, &mut txn, T0 + 3 + HOUR).is_some(), "the fire must cut the three due rows");
+	assert!(fire(&mut ttl, &mut txn, T0 + 3 * SECOND + HOUR).is_some(), "the fire must cut the three due rows");
 	assert_eq!(row_removes(&txn).len(), 3, "only the rows due by the timer must be cut");
-	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 3 * HOUR + 4), "the timer must move to the earliest later row");
+	assert_eq!(
+		armed(&ttl, &mut txn),
+		Some(T0 + 3 * HOUR + 4 * SECOND),
+		"the timer must move to the earliest later row"
+	);
 	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), later as usize);
 }
 
@@ -930,7 +935,7 @@ fn queued_in(ttl: &RowTtl, txn: &mut DeferredTransaction, partition: Partition) 
 	.into_iter()
 	.map(|(key, _)| PartitionedRowTtlEntryKey::from_suffix_bytes(key.as_slice()).unwrap())
 	.filter(|key| key.partition.0 == partition)
-	.map(|key| (key.due.0.to_nanos(), key.row.0.0))
+	.map(|key| (key.due.0.to_nanos(), key.first_row.0.0))
 	.collect()
 }
 
@@ -1069,4 +1074,146 @@ fn a_late_fire_in_one_partition_never_cuts_or_arms_in_a_partition_sorted_before_
 		vec![(T0 + HOUR, key_of(&ttl, p1()))],
 		"only the neighbour's own timer may be left"
 	);
+}
+
+fn moved_write(row: u64, address: u64, time: i64) -> ViewChange {
+	ViewChange::Written(RowWrite {
+		partition: None,
+		row: RowNumber(row),
+		key: RowKey::encoded(VIEW, RowNumber(address)),
+		time: Some(DateTime::from_nanos(time)),
+		previous: None,
+	})
+}
+
+fn batch_lens(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<usize> {
+	txn.operator_queue_peek(ttl.operator, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, Bound::Unbounded, usize::MAX)
+		.into_iter()
+		.map(|(_, payload)| batch::Batch::decode(&payload).unwrap().into_rows().len())
+		.collect()
+}
+
+#[test]
+fn a_due_rounds_up_to_the_next_whole_second_and_a_whole_second_stays() {
+	// Rounding down cuts a row before its ttl; rounding a whole second up delays every aligned row by a second.
+	assert_eq!(due::bucket(DateTime::from_nanos(T0)), DateTime::from_nanos(T0));
+	assert_eq!(due::bucket(DateTime::from_nanos(T0 + 1)), DateTime::from_nanos(T0 + SECOND));
+	assert_eq!(due::bucket(DateTime::from_nanos(T0 + SECOND - 1)), DateTime::from_nanos(T0 + SECOND));
+	assert_eq!(due::bucket(DateTime::from_nanos(-1)), DateTime::from_nanos(0));
+}
+
+#[test]
+fn rows_due_within_one_second_share_one_queue_entry() {
+	// One entry per row keeps the queue as large as the view, which is the cost batching removes.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	let mut writes = Vec::new();
+	for row in 1..=3 {
+		writes.extend(written(row, T0 + row as i64));
+	}
+	track(&mut ttl, &mut txn, writes);
+
+	assert_eq!(batch_lens(&ttl, &mut txn), vec![3]);
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR + SECOND).is_some(), "the shared second must cut all three rows");
+	assert_eq!(row_removes(&txn).len(), 3);
+}
+
+#[test]
+fn a_row_is_armed_at_its_whole_second_and_never_cut_before_its_ttl() {
+	// A timer armed at the raw due or a pop through the raw due breaks the one-second bucket contract.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, written(1, T0 + 1));
+
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR + SECOND));
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_none(), "a fire before the ttl must cut nothing");
+	assert!(row_removes(&txn).is_empty());
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR + SECOND).is_some(), "the whole second past the ttl must cut it");
+	assert_eq!(row_removes(&txn).len(), 1);
+}
+
+#[test]
+fn a_row_moved_to_a_new_address_in_one_change_keeps_one_entry_under_its_new_address() {
+	// Keeping both addresses doubles the queue for every series row whose key moves on update.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(
+		&mut ttl,
+		&mut txn,
+		vec![moved_write(1, 100, T0), ViewChange::Cleared(RowNumber(100)), moved_write(1, 200, T0)],
+	);
+
+	assert_eq!(batch_lens(&ttl, &mut txn), vec![1]);
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_some());
+	assert_eq!(
+		row_removes(&txn).into_iter().map(|(key, _)| key).collect::<Vec<_>>(),
+		vec![RowKey::encoded(VIEW, RowNumber(200))],
+		"only the row's new address may be cut"
+	);
+}
+
+#[test]
+fn a_stale_address_left_by_an_earlier_change_cuts_nothing_and_fails_nothing() {
+	// A stale copy that errors stops the flow; one that removes something removes a live row.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, vec![moved_write(2, 100, T0), moved_write(3, 103, T0)]);
+	track(
+		&mut ttl,
+		&mut txn,
+		vec![moved_write(1, 101, T0), ViewChange::Cleared(RowNumber(100)), moved_write(2, 200, T0)],
+	);
+
+	assert_eq!(batch_lens(&ttl, &mut txn), vec![2, 2], "the second change must not land on the first batch key");
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_some());
+	let mut removed: Vec<_> = row_removes(&txn).into_iter().map(|(key, _)| key).collect();
+	removed.sort();
+	let mut expected: Vec<_> =
+		[101, 103, 200].into_iter().map(|row| RowKey::encoded(VIEW, RowNumber(row))).collect();
+	expected.sort();
+	assert_eq!(removed, expected);
+}
+
+#[test]
+fn a_change_that_lands_on_a_stored_batch_key_keeps_the_stored_rows() {
+	// Writing the batch over the stored one under the same key drops the stored rows from expiry for good.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	let mut first = written(5, T0);
+	first.extend(written(7, T0));
+	track(&mut ttl, &mut txn, first);
+	track(
+		&mut ttl,
+		&mut txn,
+		vec![ViewChange::Cleared(RowNumber(5)), moved_write(5, 205, T0), moved_write(9, 9, T0)],
+	);
+
+	assert_eq!(batch_lens(&ttl, &mut txn), vec![3]);
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_some());
+	let mut removed: Vec<_> = row_removes(&txn).into_iter().map(|(key, _)| key).collect();
+	removed.sort();
+	let mut expected: Vec<_> = [7, 9, 205].into_iter().map(|row| RowKey::encoded(VIEW, RowNumber(row))).collect();
+	expected.sort();
+	assert_eq!(removed, expected);
+}
+
+#[test]
+fn a_bucket_over_the_page_spills_into_batches_of_at_most_a_page() {
+	// An uncapped batch lets one fire cut an unbounded number of rows in one transaction.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	let rows = 2 * CUT_PAGE as u64 + 3;
+	let mut writes = Vec::new();
+	for row in 1..=rows {
+		writes.extend(written(row, T0));
+	}
+	track(&mut ttl, &mut txn, writes);
+
+	assert_eq!(batch_lens(&ttl, &mut txn), vec![CUT_PAGE, CUT_PAGE, 3]);
 }

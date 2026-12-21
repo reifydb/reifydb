@@ -15,14 +15,14 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RowTtlEntryKey {
 	pub due: Asc<DateTime>,
-	pub row: Asc<RowNumber>,
+	pub first_row: Asc<RowNumber>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct PartitionedRowTtlEntryKey {
 	pub partition: Asc<Partition>,
 	pub due: Asc<DateTime>,
-	pub row: Asc<RowNumber>,
+	pub first_row: Asc<RowNumber>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
