@@ -27,7 +27,7 @@ use crate::key::{
 	},
 	row::{
 		RowKey,
-		meta::{RowSequenceKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
+		meta::{RowSequenceKey, RowShapeFieldKey, RowShapeKey},
 	},
 	series::{SeriesKey, SeriesPartitionMetadataKey},
 	system::{SystemSequenceKey, SystemVersionKey},
@@ -251,12 +251,6 @@ impl From<RowShapeKey> for TaggedKey {
 impl From<RowShapeFieldKey> for TaggedKey {
 	fn from(key: RowShapeFieldKey) -> Self {
 		TaggedKey::RowShapeField(key)
-	}
-}
-
-impl From<RowShapeFingerprintKey> for TaggedKey {
-	fn from(key: RowShapeFingerprintKey) -> Self {
-		TaggedKey::RowShapeFingerprint(key)
 	}
 }
 

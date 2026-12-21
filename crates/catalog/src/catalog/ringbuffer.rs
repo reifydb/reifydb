@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -92,22 +92,12 @@ impl From<RingBufferToCreate> for StoreRingBufferToCreate {
 }
 
 impl Catalog {
-	pub fn get_or_create_ringbuffer_shape(
-		&self,
-		txn: &mut Transaction<'_>,
-		ringbuffer: &RingBuffer,
-	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.column_shape_fields(txn, &ringbuffer.columns)?;
-		self.get_or_create_row_shape(txn, RowFamily::RingBuffer, fields)
-	}
-
 	pub fn find_ringbuffer_shape(
 		&self,
 		txn: &mut Transaction<'_>,
 		ringbuffer: &RingBuffer,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.column_shape_fields(txn, &ringbuffer.columns)?;
-		self.find_row_shape(txn, RowFamily::RingBuffer, fields)
+		self.registered_row_shape(txn, ringbuffer.row_shape)
 	}
 
 	#[instrument(name = "catalog::ringbuffer::find", level = "trace", skip(self, txn))]
@@ -297,8 +287,6 @@ impl Catalog {
 		let ringbuffer = CatalogStore::create_ringbuffer(txn, to_create.into())?;
 		txn.track_ringbuffer_created(ringbuffer.clone())?;
 
-		self.get_or_create_ringbuffer_shape(&mut Transaction::Admin(&mut *txn), &ringbuffer)?;
-
 		Ok(ringbuffer)
 	}
 
@@ -312,8 +300,6 @@ impl Catalog {
 		let ringbuffer =
 			CatalogStore::create_ringbuffer_with_id(txn, ringbuffer_id, to_create.into(), column_ids)?;
 		txn.track_ringbuffer_created(ringbuffer.clone())?;
-
-		self.get_or_create_ringbuffer_shape(&mut Transaction::Admin(&mut *txn), &ringbuffer)?;
 
 		Ok(ringbuffer)
 	}

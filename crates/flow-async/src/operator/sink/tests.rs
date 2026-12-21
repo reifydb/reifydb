@@ -226,6 +226,7 @@ fn dictionary_sink_of(columns: &[(&str, &Dictionary)], input: &RowLayout) -> Tab
 				dictionary_id: Some(dictionary.id),
 			})
 			.collect(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],
@@ -432,6 +433,7 @@ fn region_view_sink() -> SinkTableViewOperator {
 			auto_increment: false,
 			dictionary_id: None,
 		}],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("region")],
 		sort: vec![],

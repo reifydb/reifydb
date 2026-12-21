@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	delta::{Delta, SetPre},
@@ -25,6 +26,7 @@ fn queue() -> Queue {
 		namespace: NamespaceId(1),
 		name: "q".to_string(),
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		partition_by: vec![PartitionColumn::stored("tenant")],
 		dispatch: QueueDispatch::default(),
 		deduplicate: None,

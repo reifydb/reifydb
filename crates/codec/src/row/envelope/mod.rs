@@ -9,11 +9,11 @@ use reifydb_value::{
 };
 use thiserror::Error;
 
-use crate::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::fingerprint::RowShapeFingerprint};
+use crate::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::number::OperatorShapeNumber};
 
 pub const HAS_TIME: u8 = 1 << 0;
 
-pub const HAS_FINGERPRINT: u8 = 1 << 1;
+pub const HAS_SHAPE_NUMBER: u8 = 1 << 1;
 
 pub const HAS_COMMIT_VERSION: u8 = 1 << 2;
 
@@ -23,11 +23,20 @@ pub const ENVELOPE_FLAGS_SIZE: usize = 1;
 
 pub const ENVELOPE_FIELD_SIZE: usize = DateTime::ENCODED_SIZE;
 
+pub const ENVELOPE_SHAPE_NUMBER_SIZE: usize = size_of::<u32>();
+
 pub const ENVELOPE_PARTITION_LEN_SIZE: usize = 2;
 
 #[inline]
+const fn slots_size(flags: u8) -> usize {
+	let wide = (flags & !(HAS_PARTITION | HAS_SHAPE_NUMBER)).count_ones() as usize;
+	let narrow = (flags & HAS_SHAPE_NUMBER).count_ones() as usize;
+	ENVELOPE_FIELD_SIZE * wide + ENVELOPE_SHAPE_NUMBER_SIZE * narrow
+}
+
+#[inline]
 const fn fixed_size(flags: u8) -> usize {
-	ENVELOPE_FLAGS_SIZE + ENVELOPE_FIELD_SIZE * (flags & !HAS_PARTITION).count_ones() as usize
+	ENVELOPE_FLAGS_SIZE + slots_size(flags)
 }
 
 #[inline]
@@ -56,7 +65,7 @@ fn header_size(bytes: &[u8]) -> Result<usize, EnvelopeError> {
 
 #[inline]
 const fn field_offset(flags: u8, bit: u8) -> usize {
-	ENVELOPE_FLAGS_SIZE + ENVELOPE_FIELD_SIZE * (flags & (bit - 1)).count_ones() as usize
+	ENVELOPE_FLAGS_SIZE + slots_size(flags & (bit - 1))
 }
 
 #[derive(Debug, Error, PartialEq)]
@@ -113,8 +122,8 @@ impl Envelope {
 	}
 
 	#[inline]
-	pub fn fingerprint(&self) -> Option<RowShapeFingerprint> {
-		self.field(HAS_FINGERPRINT).map(RowShapeFingerprint::from_le_bytes)
+	pub fn shape_number(&self) -> Option<OperatorShapeNumber> {
+		self.field(HAS_SHAPE_NUMBER).map(|bytes| OperatorShapeNumber(u32::from_le_bytes(bytes)))
 	}
 
 	#[inline]
@@ -151,7 +160,7 @@ impl Envelope {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnvelopeBuilder {
 	time: Option<DateTime>,
-	fingerprint: Option<RowShapeFingerprint>,
+	shape_number: Option<OperatorShapeNumber>,
 	commit_version: Option<u64>,
 	partition: Option<Partition>,
 }
@@ -166,8 +175,8 @@ impl EnvelopeBuilder {
 		self
 	}
 
-	pub fn fingerprint(mut self, fingerprint: RowShapeFingerprint) -> Self {
-		self.fingerprint = Some(fingerprint);
+	pub fn shape_number(mut self, shape_number: OperatorShapeNumber) -> Self {
+		self.shape_number = Some(shape_number);
 		self
 	}
 
@@ -186,8 +195,8 @@ impl EnvelopeBuilder {
 		if self.time.is_some() {
 			flags |= HAS_TIME;
 		}
-		if self.fingerprint.is_some() {
-			flags |= HAS_FINGERPRINT;
+		if self.shape_number.is_some() {
+			flags |= HAS_SHAPE_NUMBER;
 		}
 		if self.commit_version.is_some() {
 			flags |= HAS_COMMIT_VERSION;
@@ -209,8 +218,8 @@ impl EnvelopeBuilder {
 		if let Some(time) = self.time {
 			buffer.extend_from_slice(&time.to_le_bytes());
 		}
-		if let Some(fingerprint) = self.fingerprint {
-			buffer.extend_from_slice(&fingerprint.to_le_bytes());
+		if let Some(shape_number) = self.shape_number {
+			buffer.extend_from_slice(&shape_number.0.to_le_bytes());
 		}
 		if let Some(commit_version) = self.commit_version {
 			buffer.extend_from_slice(&commit_version.to_le_bytes());

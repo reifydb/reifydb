@@ -97,6 +97,7 @@ fn view(symbol: Column, sort: Vec<ViewSortKey>, partition_by: &[&str]) -> View {
 		name: "positions".to_string(),
 		kind: ViewKind::Transactional,
 		columns: vec![symbol, column(1, "qty", TypeConstraint::of(ValueType::Int64), None)],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: partition_by.iter().map(|name| PartitionColumn::stored(*name)).collect(),
 		sort,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_value::value::sumtype::SumTypeId;
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +59,7 @@ pub struct TableView {
 	pub name: String,
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub sort: Vec<ViewSortKey>,
@@ -71,6 +72,7 @@ pub struct RingBufferView {
 	pub name: String,
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub capacity: u64,
@@ -84,6 +86,7 @@ pub struct SeriesView {
 	pub name: String,
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub key: SeriesKey,
@@ -98,6 +101,7 @@ pub struct QueueView {
 	pub name: String,
 	pub kind: ViewKind,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub queue: QueueId,
@@ -154,6 +158,15 @@ impl View {
 			View::RingBuffer(rb) => rb.kind,
 			View::Series(s) => s.kind,
 			View::Queue(q) => q.kind,
+		}
+	}
+
+	pub fn row_shape(&self) -> RowShapeId {
+		match self {
+			View::Table(t) => t.row_shape,
+			View::RingBuffer(rb) => rb.row_shape,
+			View::Series(s) => s.row_shape,
+			View::Queue(q) => q.row_shape,
 		}
 	}
 

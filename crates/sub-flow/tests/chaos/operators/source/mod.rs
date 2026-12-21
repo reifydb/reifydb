@@ -17,7 +17,10 @@ pub mod workload;
 use std::sync::Arc;
 
 use rand::RngExt;
-use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId},
+};
 use reifydb_core::{
 	common::{CommitVersion, TimeSource},
 	interface::{
@@ -182,6 +185,7 @@ fn table_view(dictionary: DictionaryId) -> View {
 		name: "src".to_string(),
 		kind: ViewKind::Deferred,
 		columns: columns(dictionary),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],
@@ -195,6 +199,7 @@ fn ringbuffer_view(dictionary: DictionaryId) -> View {
 		name: "src".to_string(),
 		kind: ViewKind::Deferred,
 		columns: columns(dictionary),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		capacity: 64,
@@ -209,6 +214,7 @@ fn series_view(dictionary: DictionaryId) -> View {
 		name: "src".to_string(),
 		kind: ViewKind::Deferred,
 		columns: columns(dictionary),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		key: SeriesKey::Integer {
@@ -225,6 +231,7 @@ fn table(dictionary: DictionaryId) -> Table {
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
 		columns: columns(dictionary),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,
@@ -237,6 +244,7 @@ fn ringbuffer(dictionary: DictionaryId) -> RingBuffer {
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
 		columns: columns(dictionary),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		capacity: 64,
 		partition_by: vec![],

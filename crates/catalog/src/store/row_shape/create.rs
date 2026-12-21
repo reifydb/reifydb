@@ -4,18 +4,18 @@
 use reifydb_codec::{
 	constraint::encode_type_constraint_info, row::shape::registered::RegisteredRowShape, writer::Writer,
 };
-use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey};
+use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;
 
-use super::shape::{shape_field, shape_header, shape_index};
+use super::shape::{shape_field, shape_header};
 
 #[instrument(
 	name = "shape_store::create",
 	level = "debug",
 	skip(txn, shape),
-	fields(id = %shape.id(), fingerprint = ?shape.fingerprint(), field_count = shape.field_count())
+	fields(id = %shape.id(), field_count = shape.field_count())
 )]
 pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowShape) -> Result<(), ValueError> {
 	let id = shape.id();
@@ -45,8 +45,6 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowS
 
 		txn.set(vec![(RowShapeFieldKey::new(id, idx as u16).into(), field_row.freeze().into())])?;
 	}
-
-	txn.set(vec![(RowShapeFingerprintKey::new(shape.fingerprint()).into(), shape_index::encode(id).into_bytes())])?;
 
 	Ok(())
 }

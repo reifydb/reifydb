@@ -44,17 +44,11 @@ impl BaseVTable for SystemRowShapes {
 
 		let rows = shapes
 			.into_iter()
-			.map(|shape| {
-				vec![
-					Value::uint32(shape.id().0),
-					Value::uint64(*shape.fingerprint()),
-					Value::uint16(shape.field_count() as u16),
-				]
-			})
+			.map(|shape| vec![Value::uint32(shape.id().0), Value::uint16(shape.field_count() as u16)])
 			.collect();
 
 		self.exhausted = true;
-		Ok(Some(Batch::new(&self.vtable, &["id", "fingerprint", "field_count"], rows)?))
+		Ok(Some(Batch::new(&self.vtable, &["id", "field_count"], rows)?))
 	}
 
 	fn vtable(&self) -> &VTable {

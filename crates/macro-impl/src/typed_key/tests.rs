@@ -106,7 +106,6 @@ fn every_catalogue_field_type_maps_to_its_declared_width() {
 		("u64", "U64"),
 		("RowNumber", "U64"),
 		("DateTime", "U64"),
-		("RowShapeFingerprint", "U64"),
 		("ContentVersion", "U64"),
 		("GroupId", "Blob24"),
 		("Hash128", "Blob16"),

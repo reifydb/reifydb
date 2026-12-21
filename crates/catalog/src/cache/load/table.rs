@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -68,6 +68,7 @@ fn convert_table<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) 
 		name,
 		namespace,
 		columns: vec![],
+		row_shape: RowShapeId(table::get_row_shape(&bytes)),
 		primary_key,
 		partition_by,
 		time,

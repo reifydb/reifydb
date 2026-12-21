@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -37,6 +38,7 @@ fn create_test_ringbuffer(id: RingBufferId, namespace: NamespaceId, name: &str) 
 				dictionary_id: None,
 			},
 		],
+		row_shape: RowShapeId(1),
 		capacity: 1000,
 		primary_key: None,
 		partition_by: vec![],

@@ -7,7 +7,7 @@ use postcard::to_allocvec;
 use reifydb_codec::{
 	error::DecodeError,
 	row::{
-		shape::{Inner, RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint},
+		shape::{Inner, RowFamily, RowShape, RowShapeField},
 		view::{Row, RowOverlayIndex, RowSlot},
 		wire::{decode_rows, encode_rows},
 	},
@@ -148,20 +148,16 @@ fn a_row_shorter_than_its_shape_is_an_error() {
 }
 
 #[test]
-fn decoded_shape_keeps_the_fingerprint_of_n_fields() {
-	// A fingerprint recomputed or dropped on decode would no longer match the shape the rows were written with.
+fn decoded_shape_keeps_the_fields_and_offsets_of_n_fields() {
+	// A layout recomputed or dropped on decode would no longer match the shape the rows were written with.
 	for count in [1usize, 8, 9, 40] {
 		let fields: Vec<RowShapeField> =
 			(0..count).map(|i| RowShapeField::of(format!("f{i}"), ValueType::Int64)).collect();
 		let shape = RowShape::new(RowFamily::Pod, fields);
 		let rows = vec![row((0..count).map(|i| Value::Int64(i as i64)).collect())];
 		let (decoded, decoded_rows) = decode_rows(&encode_rows(&shape, &rows).unwrap()).unwrap();
-		assert_eq!(decoded.fingerprint(), shape.fingerprint(), "{count} fields");
-		assert_eq!(
-			compute_fingerprint(decoded.family(), decoded.fields()),
-			shape.fingerprint(),
-			"{count} fields"
-		);
+		assert_eq!(decoded, shape, "{count} fields");
+		assert_eq!(decoded.fields(), shape.fields(), "{count} fields");
 		assert_eq!(decoded.field_count(), count);
 		assert_eq!(values(&decoded, &decoded_rows[0]), values(&shape, &rows[0]));
 	}

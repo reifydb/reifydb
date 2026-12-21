@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 mod allocate;
-pub mod fingerprint;
 pub mod id;
+pub mod number;
 pub mod registered;
 pub mod values;
 
@@ -28,7 +28,6 @@ use super::bytes::{
 use crate::row::{
 	operator::{OPERATOR_HEADER_SIZE, read_time as read_operator_time},
 	pod::POD_HEADER_SIZE,
-	shape::fingerprint::{RowShapeFingerprint, compute_fingerprint},
 };
 
 #[repr(u8)]
@@ -132,8 +131,6 @@ pub struct RowShape(Arc<Inner>);
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Inner {
-	pub fingerprint: RowShapeFingerprint,
-
 	pub family: RowFamily,
 
 	pub fields: Vec<RowShapeField>,
@@ -144,7 +141,7 @@ pub struct Inner {
 
 impl PartialEq for Inner {
 	fn eq(&self, other: &Self) -> bool {
-		self.fingerprint == other.fingerprint && self.family == other.family && self.fields == other.fields
+		self.family == other.family && self.fields == other.fields
 	}
 }
 
@@ -172,7 +169,7 @@ impl Debug for RowShape {
 
 impl PartialEq for RowShape {
 	fn eq(&self, other: &Self) -> bool {
-		self.0.as_ref() == other.0.as_ref()
+		Arc::ptr_eq(&self.0, &other.0) || self.0.as_ref() == other.0.as_ref()
 	}
 }
 
@@ -180,20 +177,11 @@ impl Eq for RowShape {}
 
 impl RowShape {
 	pub fn new(family: RowFamily, fields: Vec<RowShapeField>) -> Self {
-		let fields = Self::compute_layout(family, fields);
-		let fingerprint = compute_fingerprint(family, &fields);
-
-		Self(Arc::new(Inner {
-			fingerprint,
-			family,
-			fields,
-			cached_layout: OnceLock::new(),
-		}))
+		Self::from_layout(family, Self::compute_layout(family, fields))
 	}
 
-	pub fn from_parts(family: RowFamily, fingerprint: RowShapeFingerprint, fields: Vec<RowShapeField>) -> Self {
+	pub fn from_layout(family: RowFamily, fields: Vec<RowShapeField>) -> Self {
 		Self(Arc::new(Inner {
-			fingerprint,
 			family,
 			fields,
 			cached_layout: OnceLock::new(),
@@ -206,10 +194,6 @@ impl RowShape {
 
 	pub fn header_size(&self) -> usize {
 		self.family.header_size()
-	}
-
-	pub fn fingerprint(&self) -> RowShapeFingerprint {
-		self.fingerprint
 	}
 
 	pub fn fields(&self) -> &[RowShapeField] {

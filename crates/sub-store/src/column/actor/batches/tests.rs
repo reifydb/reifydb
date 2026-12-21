@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -144,6 +145,7 @@ fn series(key: &str, tagged: bool, encoding: Option<(&str, Vec<(String, Value)>)
 		namespace: NamespaceId(1),
 		name: "prices".into(),
 		columns: vec![column("ts", ValueType::Int64), column("value", ValueType::Int64)],
+		row_shape: RowShapeId(1),
 		tag: tagged.then_some(SumTypeId(1)),
 		key: SeriesKey::Integer {
 			column: key.into(),

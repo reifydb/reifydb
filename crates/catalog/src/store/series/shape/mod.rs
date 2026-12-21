@@ -22,6 +22,7 @@ catalog_shape! {
 		time_domain: u8,
 		encoding_name: utf8?,
 		encoding_config: blob,
+		row_shape: u32,
 	}
 
 	pub(crate) series_namespace {

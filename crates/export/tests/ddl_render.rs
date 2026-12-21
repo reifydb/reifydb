@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -109,6 +110,7 @@ fn table(name: &str, columns: Vec<Column>) -> Table {
 		namespace: NamespaceId(NS),
 		name: name.to_string(),
 		columns,
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,
@@ -191,6 +193,7 @@ fn ring_buffer_with_partition_by() {
 			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
+		row_shape: RowShapeId(1),
 		capacity: 1000,
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("region")],
@@ -229,6 +232,7 @@ fn series_datetime_key_with_precision_and_tag() {
 			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
 			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
+		row_shape: RowShapeId(1),
 		tag: Some(SumTypeId(SUM)),
 		key: SeriesKey::DateTime {
 			column: "ts".to_string(),
@@ -255,6 +259,7 @@ fn series_integer_key_has_no_precision() {
 			column(0, "k", TypeConstraint::of(ValueType::Int64)),
 			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::Integer {
 			column: "k".to_string(),
@@ -301,6 +306,7 @@ fn ring_buffer_with_partition_time_and_row_ttl() {
 			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
+		row_shape: RowShapeId(1),
 		capacity: 1000,
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("region")],
@@ -323,6 +329,7 @@ fn series_with_event_time_and_full_row_settings() {
 			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
 			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::DateTime {
 			column: "ts".to_string(),
@@ -353,6 +360,7 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
 			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::DateTime {
 			column: "ts".to_string(),
@@ -493,6 +501,7 @@ fn queue(done: QueueDone, retry: QueueRetry, partition_by: &[&str], ordered_by: 
 			column(1, "id", TypeConstraint::of(ValueType::Int32)),
 			column(2, "kind", TypeConstraint::of(ValueType::Utf8)),
 		],
+		row_shape: RowShapeId(1),
 		partition_by: partition_by.iter().map(|s| PartitionColumn::stored(*s)).collect(),
 		dispatch: QueueDispatch::Fifo {
 			ordered_by: ordered_by.map(|s| s.to_string()),
@@ -573,6 +582,7 @@ fn ring_buffer_with_visible_ttl_eviction_keeps_partition_before_and_time_and_row
 			column(0, "id", TypeConstraint::of(ValueType::Int32)),
 			column(1, "region", TypeConstraint::of(ValueType::Utf8)),
 		],
+		row_shape: RowShapeId(1),
 		capacity: 1000,
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("region")],
@@ -622,6 +632,7 @@ fn series_with_visible_ttl_eviction() {
 			column(0, "ts", TypeConstraint::of(ValueType::DateTime)),
 			column(1, "value", TypeConstraint::of(ValueType::Int32)),
 		],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::DateTime {
 			column: "ts".to_string(),

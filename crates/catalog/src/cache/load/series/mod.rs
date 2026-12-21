@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -84,6 +84,7 @@ fn convert_series<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>)
 		partition_by,
 		time: decode_series_time(&bytes)?,
 		encoding: decode_series_encoding(&bytes)?,
+		row_shape: RowShapeId(series::get_row_shape(&bytes)),
 	})
 }
 

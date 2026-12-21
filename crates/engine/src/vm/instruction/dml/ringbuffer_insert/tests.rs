@@ -97,6 +97,7 @@ fn test_drive_with_negative_zero_panics() {
 		namespace: NamespaceId(1),
 		name: "rb".to_string(),
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		capacity: 1,
 		primary_key: None,
 		partition_by: vec![],

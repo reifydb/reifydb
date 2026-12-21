@@ -10,7 +10,6 @@ use reifydb_core::{
 		view::{View, ViewSortKey},
 	},
 	internal,
-	row::row_shape_from_columns,
 };
 use reifydb_transaction::{
 	change::TransactionalViewChanges,
@@ -290,10 +289,6 @@ impl Catalog {
 		let view = CatalogStore::create_deferred_view(txn, to_create.into())?;
 		txn.track_view_created(view.clone())?;
 
-		let family = view.storage_kind().row_family();
-		let shape = row_shape_from_columns(family, view.columns());
-		self.get_or_create_row_shape(&mut Transaction::Admin(&mut *txn), family, shape.fields().to_vec())?;
-
 		Ok(view)
 	}
 
@@ -302,9 +297,7 @@ impl Catalog {
 		txn: &mut Transaction<'_>,
 		view: &View,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let family = view.storage_kind().row_family();
-		let shape = row_shape_from_columns(family, view.columns());
-		self.find_row_shape(txn, family, shape.fields().to_vec())
+		self.registered_row_shape(txn, view.row_shape())
 	}
 
 	#[instrument(name = "catalog::view::create_transactional", level = "info", skip(self, txn, to_create))]
@@ -331,10 +324,6 @@ impl Catalog {
 		)?;
 		let view = CatalogStore::create_transactional_view(txn, to_create.into())?;
 		txn.track_view_created(view.clone())?;
-
-		let family = view.storage_kind().row_family();
-		let shape = row_shape_from_columns(family, view.columns());
-		self.get_or_create_row_shape(&mut Transaction::Admin(&mut *txn), family, shape.fields().to_vec())?;
 
 		Ok(view)
 	}

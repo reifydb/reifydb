@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::id::{buffer::SeriesId, object::NamespaceId},
@@ -24,6 +25,7 @@ fn series_with(key: SeriesKey) -> Series {
 		namespace: NamespaceId(1),
 		name: "s".into(),
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key,
 		primary_key: None,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, value_type::ValueType},
@@ -56,6 +57,7 @@ fn test_table() -> Table {
 				dictionary_id: None,
 			},
 		],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,

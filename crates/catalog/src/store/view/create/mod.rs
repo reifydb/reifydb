@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
@@ -21,6 +22,7 @@ use reifydb_core::{
 		namespace::NamespaceViewKey,
 		ringbuffer::RingBufferMetadataKey,
 	},
+	row::row_shape_from_columns,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -132,15 +134,38 @@ impl CatalogStore {
 		Self::reject_existing_view(txn, namespace_id, &to_create.name)?;
 
 		let view_id = SystemSequence::next_view_id(txn)?;
-		Self::store_view(txn, view_id, namespace_id, &to_create, kind)?;
+		let columns = Self::insert_columns_for_view(txn, view_id, to_create.clone())?;
+		let family = match &to_create.storage {
+			ViewStorage::Table {
+				..
+			} => RowFamily::Table,
+			ViewStorage::RingBuffer {
+				..
+			} => RowFamily::RingBuffer,
+			ViewStorage::Series {
+				..
+			} => RowFamily::Series,
+			ViewStorage::Queue {
+				..
+			} => RowFamily::Queue,
+		};
+		let fields = row_shape_from_columns(family, &columns).fields().to_vec();
+		let row_shape = Self::register_row_shape(&mut Transaction::Admin(&mut *txn), family, fields)?.id();
+		Self::store_view(txn, view_id, namespace_id, &to_create, kind, row_shape)?;
 		Self::link_view_to_namespace(txn, namespace_id, view_id, to_create.name.text())?;
 		Self::initialize_view_family_metadata(txn, view_id, &to_create.storage)?;
 
 		let name = to_create.name.text().to_string();
-		let storage = to_create.storage.clone();
-		let sort = to_create.sort.clone();
-		let columns = Self::insert_columns_for_view(txn, view_id, to_create)?;
-		Ok(Self::built_view(view_id, namespace_id, name, kind, storage, sort, columns))
+		Ok(Self::built_view(
+			view_id,
+			namespace_id,
+			name,
+			kind,
+			to_create.storage,
+			to_create.sort,
+			columns,
+			row_shape,
+		))
 	}
 
 	fn validate_view(to_create: &ViewToCreate) -> Result<(), ValueError> {
@@ -167,6 +192,7 @@ impl CatalogStore {
 		storage: ViewStorage,
 		sort: Vec<ViewSortKey>,
 		columns: Vec<Column>,
+		row_shape: RowShapeId,
 	) -> View {
 		match storage {
 			ViewStorage::Table {
@@ -177,6 +203,7 @@ impl CatalogStore {
 				name,
 				kind,
 				columns,
+				row_shape,
 				primary_key: None,
 				partition_by,
 				sort,
@@ -190,6 +217,7 @@ impl CatalogStore {
 				name,
 				kind,
 				columns,
+				row_shape,
 				primary_key: None,
 				partition_by,
 				capacity,
@@ -205,6 +233,7 @@ impl CatalogStore {
 				name,
 				kind,
 				columns,
+				row_shape,
 				primary_key: None,
 				partition_by,
 				key,
@@ -220,6 +249,7 @@ impl CatalogStore {
 				name,
 				kind,
 				columns,
+				row_shape,
 				primary_key: None,
 				partition_by,
 				queue,
@@ -255,8 +285,10 @@ impl CatalogStore {
 		namespace: NamespaceId,
 		to_create: &ViewToCreate,
 		kind: ViewKind,
+		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
 		let mut row = view::allocate();
+		view::set_row_shape(&mut row, row_shape.0);
 		view::set_id(&mut row, u64::from(view));
 		view::set_namespace(&mut row, u64::from(namespace));
 		view::set_name(&mut row, to_create.name.text());

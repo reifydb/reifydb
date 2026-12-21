@@ -24,6 +24,7 @@ catalog_shape! {
 		dispatch: u8,
 		ts: utf8,
 		time_domain: u8,
+		row_shape: u32,
 	}
 
 	pub(crate) queue_namespace {

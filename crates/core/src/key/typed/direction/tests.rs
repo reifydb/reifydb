@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::fingerprint::RowShapeFingerprint;
 use reifydb_value::{
-	util::hash::{Hash64, Hash128},
+	util::hash::Hash128,
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
 
@@ -30,11 +29,6 @@ fn walks_its_whole_domain<T: KeyScalar>(low: T, high: T) {
 #[test]
 fn content_version_walks_its_whole_domain() {
 	walks_its_whole_domain(ContentVersion(7), ContentVersion(9));
-}
-
-#[test]
-fn row_shape_fingerprint_walks_its_whole_domain() {
-	walks_its_whole_domain(RowShapeFingerprint(Hash64(7)), RowShapeFingerprint(Hash64(9)));
 }
 
 #[test]

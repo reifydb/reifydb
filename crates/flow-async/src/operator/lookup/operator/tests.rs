@@ -353,11 +353,8 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 	);
 
 	assert_eq!(
-		Some(read_shape_id(&stored[0].1)),
-		engine.inner()
-			.catalog()
-			.cache()
-			.find_row_shape_id(row_shape_from_columns(RowFamily::Table, &table.columns).fingerprint()),
+		read_shape_id(&stored[0].1),
+		table.row_shape,
 		"a table row written by the engine must carry the catalog-derived shape"
 	);
 
@@ -393,6 +390,7 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		name: "pv".to_string(),
 		kind: ViewKind::Deferred,
 		columns: view_columns.clone(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![PartitionColumn::stored("k")],
 		sort: vec![],
@@ -1578,10 +1576,7 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	let stored = stored_partitions(&engine, storage);
 	assert_eq!(stored.len(), 2, "capacity 1 per partition keeps one row for a and one for b");
 	assert!(
-		stored.iter().all(|(_, row)| Some(read_shape_id(row))
-			== engine.inner().catalog().cache().find_row_shape_id(
-				row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns).fingerprint()
-			)),
+		stored.iter().all(|(_, row)| read_shape_id(row) == ringbuffer.row_shape),
 		"a ring buffer row must carry the ring buffer family shape the lookup decodes with"
 	);
 

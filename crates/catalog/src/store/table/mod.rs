@@ -9,6 +9,7 @@ pub mod get;
 pub mod get_pk_id;
 pub mod list;
 pub mod set_pk;
+pub mod set_row_shape;
 pub(crate) mod shape;
 
 use reifydb_core::common::TimeSource;

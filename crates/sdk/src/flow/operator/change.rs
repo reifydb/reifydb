@@ -117,7 +117,7 @@ impl<'a> Iterator for BorrowedDiffIter<'_, 'a> {
 pub(crate) fn decode_shape(bytes: &[u8]) -> Result<RowShape, SdkError> {
 	let inner: Inner =
 		from_bytes(bytes).map_err(|err| malformed(format!("extern-c row shape does not decode: {err}")))?;
-	let shape = RowShape::from_parts(inner.family, inner.fingerprint, inner.fields);
+	let shape = RowShape::from_layout(inner.family, inner.fields);
 	check_shape(&shape)?;
 	Ok(shape)
 }

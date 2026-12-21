@@ -43,7 +43,6 @@ impl KeyColumn {
 			| KeyColumn::ProcedureId
 			| KeyColumn::DateTime
 			| KeyColumn::ColumnPropertyId
-			| KeyColumn::RowShapeFingerprint
 			| KeyColumn::RelationshipId
 			| KeyColumn::MigrationId
 			| KeyColumn::MigrationEventId
@@ -108,9 +107,7 @@ impl KeyColumn {
 			KeyColumn::ProcedureId => u("U64", format!("*self.{field}")),
 			KeyColumn::EpochSeconds => u("U64", format!("self.{field}.seconds()")),
 			KeyColumn::DateTime => u("U64", format!("self.{field}.to_order()")),
-			KeyColumn::RowShapeFingerprint | KeyColumn::IndexId => {
-				u("U64", format!("self.{field}.as_u64()"))
-			}
+			KeyColumn::IndexId => u("U64", format!("self.{field}.as_u64()")),
 			KeyColumn::GroupId => vec![format!(
 				"Field::BytesDesc(ByteEncoding::Fixed, ::std::borrow::Cow::Borrowed(self.{field}.as_bytes()))"
 			)],
@@ -208,7 +205,6 @@ impl KeyColumn {
 			KeyColumn::ProcedureId => format!("serializer.extend_u64(*self.{field});"),
 			KeyColumn::EpochSeconds => format!("serializer.extend_u64(self.{field}.seconds());"),
 			KeyColumn::DateTime => format!("serializer.extend_datetime(&self.{field});"),
-			KeyColumn::RowShapeFingerprint => format!("serializer.extend_u64(self.{field}.as_u64());"),
 			KeyColumn::Partition => {
 				format!("crate::key::partition::extend_partition(&mut serializer, &self.{field});")
 			}
@@ -283,7 +279,6 @@ impl KeyColumn {
 			KeyColumn::ProcedureId => "ProcedureId::from_raw(de.read_u64().ok()?)".to_string(),
 			KeyColumn::EpochSeconds => "EpochSeconds::new(de.read_u64().ok()?)".to_string(),
 			KeyColumn::DateTime => "de.read_datetime().ok()?".to_string(),
-			KeyColumn::RowShapeFingerprint => "RowShapeFingerprint::new(de.read_u64().ok()?)".to_string(),
 			KeyColumn::Partition => "crate::key::partition::read_partition(&mut de)?".to_string(),
 			KeyColumn::IndexId => "IndexId::Primary(PrimaryKeyId(de.read_u64().ok()?))".to_string(),
 			KeyColumn::ObjectId => "de.read_object_id().ok()?".to_string(),

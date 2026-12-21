@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::{pod::EncodedPodRow, shape::id::RowShapeId};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,7 @@ pub struct RingBuffer {
 	pub namespace: NamespaceId,
 	pub name: String,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub capacity: u64,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,

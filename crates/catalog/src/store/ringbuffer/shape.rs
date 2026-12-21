@@ -13,6 +13,7 @@ catalog_shape! {
 		partition_by: utf8,
 		ts: utf8,
 		time_domain: u8,
+		row_shape: u32,
 	}
 
 	pub(crate) ringbuffer_namespace {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -19,6 +20,7 @@ pub struct Table {
 	pub namespace: NamespaceId,
 	pub name: String,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub primary_key: Option<PrimaryKey>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,

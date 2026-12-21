@@ -8,10 +8,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, shape::fingerprint::RowShapeFingerprint},
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 pub use reifydb_macro::HeapSize;
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -148,7 +145,7 @@ macro_rules! zero_heap {
 
 zero_heap!(u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize, f32, f64, bool, char, ());
 zero_heap!(OrderedF32, OrderedF64, Date, DateTime, Time, Duration, IdentityId, Uuid4, Uuid7, RowNumber, Hash128);
-zero_heap!(RowShapeFingerprint, TimerKind, ContentVersion, DictionaryEntryId);
+zero_heap!(TimerKind, ContentVersion, DictionaryEntryId);
 
 impl HeapSize for Partition {
 	fn heap_size(&self) -> usize {

@@ -57,11 +57,6 @@ impl KeyColumn {
 			KeyColumn::DateTime => "vec![DateTime::MIN, DateTime::from_nanos(-1), DateTime::EPOCH, \
 				DateTime::from_nanos(1), DateTime::MAX]"
 				.to_string(),
-			KeyColumn::RowShapeFingerprint => {
-				"vec![RowShapeFingerprint::new(0), RowShapeFingerprint::new(1), \
-				 RowShapeFingerprint::new(u64::MAX - 1), RowShapeFingerprint::new(u64::MAX)]"
-					.to_string()
-			}
 			KeyColumn::Partition => {
 				"vec![Partition::from_encoded(&[0u8; 0]), Partition::from_encoded(&[0u8]), \
 				 Partition::from_encoded(&[0u8, 255u8]), Partition::from_encoded(&[97u8]), \
@@ -166,7 +161,7 @@ impl KeyColumn {
 			KeyColumn::ProcedureId => vec![desc("(*$)")],
 			KeyColumn::EpochSeconds => vec![desc("$.seconds()")],
 			KeyColumn::DateTime => vec![desc("$.to_nanos()")],
-			KeyColumn::RowShapeFingerprint | KeyColumn::IndexId => vec![desc("$.as_u64()")],
+			KeyColumn::IndexId => vec![desc("$.as_u64()")],
 			KeyColumn::RowNumber | KeyColumn::RowShapeId => vec![desc("$.0")],
 			KeyColumn::TableId
 			| KeyColumn::ColumnId

@@ -311,11 +311,10 @@ pub mod subscriptions;
 pub mod shapes {
 	use reifydb_core::interface::catalog::id::column::ColumnId;
 
-	pub const FINGERPRINT: ColumnId = ColumnId(1);
 	pub const FIELD_COUNT: ColumnId = ColumnId(2);
 	pub const ID: ColumnId = ColumnId(3);
 
-	pub const ALL: [ColumnId; 3] = [ID, FINGERPRINT, FIELD_COUNT];
+	pub const ALL: [ColumnId; 2] = [ID, FIELD_COUNT];
 }
 
 pub mod shape_fields {

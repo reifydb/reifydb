@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	flow::{
 		dag::FlowDag,
@@ -22,6 +23,7 @@ fn view(id: u64, kind: ViewKind) -> View {
 		name: format!("view_{id}"),
 		kind,
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -19,7 +19,7 @@ use crate::{
 	store::ringbuffer::{decode_ringbuffer_time, shape::ringbuffer},
 };
 
-type RingBufferRow = (RingBufferId, NamespaceId, String, u64, Vec<PartitionColumn>, TimeSource);
+type RingBufferRow = (RingBufferId, NamespaceId, String, u64, Vec<PartitionColumn>, TimeSource, RowShapeId);
 
 impl CatalogStore {
 	pub(crate) fn list_ringbuffers(rx: &mut Transaction<'_>) -> Result<Vec<RingBuffer>, ValueError> {
@@ -48,6 +48,9 @@ impl CatalogStore {
 					let partition_by = decode_partition_by(partition_by_str)?;
 
 					let time = decode_ringbuffer_time(EncodedCatalogRow::view(&entry.bytes))?;
+					let row_shape = RowShapeId(ringbuffer::get_row_shape(EncodedCatalogRow::view(
+						&entry.bytes,
+					)));
 
 					ringbuffer_data.push((
 						ringbuffer_id,
@@ -56,12 +59,13 @@ impl CatalogStore {
 						capacity,
 						partition_by,
 						time,
+						row_shape,
 					));
 				}
 			}
 		}
 
-		for (ringbuffer_id, namespace_id, name, capacity, partition_by, time) in ringbuffer_data {
+		for (ringbuffer_id, namespace_id, name, capacity, partition_by, time, row_shape) in ringbuffer_data {
 			let primary_key = Self::find_primary_key(rx, ringbuffer_id)?;
 			let columns = Self::list_columns(rx, ringbuffer_id)?;
 
@@ -74,6 +78,7 @@ impl CatalogStore {
 				primary_key,
 				partition_by,
 				time,
+				row_shape,
 			};
 
 			result.push(ringbuffer);

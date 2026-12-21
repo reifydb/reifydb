@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -52,6 +53,7 @@ fn an_optional_dictionary_column_has_an_optional_row_shape() {
 			dictionary_column(0, "optional", TypeConstraint::optional_of(ValueType::Utf8), dict.id),
 			dictionary_column(1, "bare", TypeConstraint::of(ValueType::Utf8), dict.id),
 		],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,

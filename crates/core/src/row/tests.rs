@@ -98,7 +98,7 @@ mod from_column {
 		);
 
 		assert_eq!(shape_from_columns.fields().len(), shape_direct.fields().len());
-		assert_eq!(shape_from_columns.fingerprint(), shape_direct.fingerprint());
+		assert_eq!(shape_from_columns, shape_direct);
 
 		for (i, (from_columns, direct)) in
 			shape_from_columns.fields().iter().zip(shape_direct.fields().iter()).enumerate()

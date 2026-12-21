@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -71,6 +71,7 @@ fn convert_ringbuffer<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryK
 		primary_key,
 		partition_by,
 		time: decode_ringbuffer_time(&bytes)?,
+		row_shape: RowShapeId(ringbuffer::get_row_shape(&bytes)),
 	})
 }
 

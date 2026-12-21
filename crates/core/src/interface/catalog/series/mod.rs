@@ -3,7 +3,7 @@
 
 use std::slice::Iter;
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::{pod::EncodedPodRow, shape::id::RowShapeId};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -157,6 +157,7 @@ pub struct Series {
 	pub namespace: NamespaceId,
 	pub name: String,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub tag: Option<SumTypeId>,
 	pub key: SeriesKey,
 	pub primary_key: Option<PrimaryKey>,

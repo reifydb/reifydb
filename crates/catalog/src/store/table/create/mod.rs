@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -62,22 +63,38 @@ impl CatalogStore {
 		Self::reject_existing_table(txn, namespace_id, &to_create.name)?;
 
 		let table_id = SystemSequence::next_table_id(txn)?;
-		Self::store_table(txn, table_id, namespace_id, &to_create)?;
-		Self::link_table_to_namespace(txn, namespace_id, table_id, to_create.name.text())?;
-
-		let name = to_create.name.text().to_string();
+		let name = to_create.name.clone();
 		let partition_by = to_create.partition_by.clone();
 		let time = to_create.time.clone();
 		let columns = Self::insert_columns(txn, table_id, to_create)?;
-		Ok(Table {
+		Self::finish_table(txn, table_id, namespace_id, name, columns, partition_by, time)
+	}
+
+	fn finish_table(
+		txn: &mut AdminTransaction,
+		table_id: TableId,
+		namespace_id: NamespaceId,
+		name: Fragment,
+		columns: Vec<Column>,
+		partition_by: Vec<PartitionColumn>,
+		time: TimeSource,
+	) -> Result<Table, ValueError> {
+		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
+		let row_shape =
+			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Table, fields)?.id();
+		let table = Table {
 			id: table_id,
 			namespace: namespace_id,
-			name,
+			name: name.text().to_string(),
 			columns,
+			row_shape,
 			primary_key: None,
 			partition_by,
 			time,
-		})
+		};
+		Self::store_table(txn, &table)?;
+		Self::link_table_to_namespace(txn, namespace_id, table_id, name.text())?;
+		Ok(table)
 	}
 
 	fn validate_table(to_create: &TableToCreate) -> Result<(), ValueError> {
@@ -109,22 +126,18 @@ impl CatalogStore {
 		.into())
 	}
 
-	fn store_table(
-		txn: &mut AdminTransaction,
-		table: TableId,
-		namespace: NamespaceId,
-		to_create: &TableToCreate,
-	) -> Result<(), ValueError> {
+	fn store_table(txn: &mut AdminTransaction, table: &Table) -> Result<(), ValueError> {
 		let mut row = table::allocate();
-		table::set_id(&mut row, u64::from(table));
-		table::set_namespace(&mut row, u64::from(namespace));
-		table::set_name(&mut row, to_create.name.text());
+		table::set_id(&mut row, u64::from(table.id));
+		table::set_namespace(&mut row, u64::from(table.namespace));
+		table::set_name(&mut row, &table.name);
 
 		table::set_primary_key(&mut row, 0u64);
-		table::set_partition_by(&mut row, encode_partition_by(&to_create.partition_by));
-		write_time_source(&table::SHAPE, &mut row, table::TIME_DOMAIN, table::TS, &to_create.time);
+		table::set_partition_by(&mut row, encode_partition_by(&table.partition_by));
+		write_time_source(&table::SHAPE, &mut row, table::TIME_DOMAIN, table::TS, &table.time);
+		table::set_row_shape(&mut row, table.row_shape.0);
 
-		txn.set(vec![(TableKey::new(table).into(), row.freeze().into())])?;
+		txn.set(vec![(TableKey::new(table.id).into(), row.freeze().into())])?;
 
 		Ok(())
 	}
@@ -182,23 +195,11 @@ impl CatalogStore {
 		Self::validate_table(&to_create)?;
 
 		let namespace_id = to_create.namespace;
-
-		Self::store_table(txn, table_id, namespace_id, &to_create)?;
-		Self::link_table_to_namespace(txn, namespace_id, table_id, to_create.name.text())?;
-
-		let name = to_create.name.text().to_string();
+		let name = to_create.name.clone();
 		let partition_by = to_create.partition_by.clone();
 		let time = to_create.time.clone();
 		let columns = Self::insert_columns_with_ids(txn, table_id, to_create, column_ids)?;
-		Ok(Table {
-			id: table_id,
-			namespace: namespace_id,
-			name,
-			columns,
-			primary_key: None,
-			partition_by,
-			time,
-		})
+		Self::finish_table(txn, table_id, namespace_id, name, columns, partition_by, time)
 	}
 
 	fn insert_columns_with_ids(

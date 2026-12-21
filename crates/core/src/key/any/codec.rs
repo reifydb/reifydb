@@ -49,7 +49,7 @@ use crate::{
 		},
 		row::{
 			RowKey,
-			meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
+			meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeKey},
 			partitioned::PartitionedRowKey,
 			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
@@ -98,7 +98,6 @@ impl TaggedKey {
 			TaggedKey::FlowVersion(_) => KeyTag::FlowVersion,
 			TaggedKey::RowShape(_) => KeyTag::RowShape,
 			TaggedKey::RowShapeField(_) => KeyTag::RowShapeField,
-			TaggedKey::RowShapeFingerprint(_) => KeyTag::RowShapeFingerprint,
 			TaggedKey::SumType(_) => KeyTag::SumType,
 			TaggedKey::NamespaceSumType(_) => KeyTag::NamespaceSumType,
 			TaggedKey::Handler(_) => KeyTag::Handler,
@@ -216,7 +215,6 @@ impl TaggedKey {
 			TaggedKey::FlowVersion(key) => key.encode(),
 			TaggedKey::RowShape(key) => key.encode(),
 			TaggedKey::RowShapeField(key) => key.encode(),
-			TaggedKey::RowShapeFingerprint(key) => key.encode(),
 			TaggedKey::SumType(key) => key.encode(),
 			TaggedKey::NamespaceSumType(key) => key.encode(),
 			TaggedKey::Handler(key) => key.encode(),
@@ -329,9 +327,6 @@ impl TaggedKey {
 			KeyTag::FlowVersion => FlowVersionKey::decode(key).map(TaggedKey::FlowVersion),
 			KeyTag::RowShape => RowShapeKey::decode(key).map(TaggedKey::RowShape),
 			KeyTag::RowShapeField => RowShapeFieldKey::decode(key).map(TaggedKey::RowShapeField),
-			KeyTag::RowShapeFingerprint => {
-				RowShapeFingerprintKey::decode(key).map(TaggedKey::RowShapeFingerprint)
-			}
 			KeyTag::SumType => SumTypeKey::decode(key).map(TaggedKey::SumType),
 			KeyTag::NamespaceSumType => NamespaceSumTypeKey::decode(key).map(TaggedKey::NamespaceSumType),
 			KeyTag::Handler => HandlerKey::decode(key).map(TaggedKey::Handler),

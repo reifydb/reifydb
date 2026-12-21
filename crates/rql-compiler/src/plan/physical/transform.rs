@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -102,6 +103,7 @@ impl Compiler {
 				namespace: NamespaceId::SYSTEM,
 				name: "_context".to_string(),
 				columns: vec![],
+				row_shape: RowShapeId(0),
 				primary_key: None,
 				partition_by: vec![],
 				time: TimeSource::Processing,

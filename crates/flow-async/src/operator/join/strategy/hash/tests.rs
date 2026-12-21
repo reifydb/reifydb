@@ -63,7 +63,7 @@ fn columns_with_time(fields: &[(&str, i32)], row_number: u64, time: Option<DateT
 }
 
 #[test]
-fn a_timed_join_row_stores_its_time_in_the_single_instant_slot_and_still_pays_seventeen_bytes() {
+fn a_timed_join_row_stores_its_time_in_the_single_instant_slot_and_pays_thirteen_bytes() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(73);
@@ -79,18 +79,13 @@ fn a_timed_join_row_stores_its_time_in_the_single_instant_slot_and_still_pays_se
 		.row(0)
 		.clone();
 	let envelope = Envelope::try_view(&row).unwrap();
-	assert_eq!(envelope.header_size(), 17, "flags byte plus a fingerprint plus exactly one instant");
-	assert_eq!(envelope.fingerprint(), Some(shape.fingerprint()));
+	let number = store.shape_number(&mut host(&mut txn, operator), &shape).unwrap();
+	assert_eq!(envelope.header_size(), 13, "flags byte plus a shape number plus exactly one instant");
+	assert_eq!(envelope.shape_number(), Some(number));
 	assert_eq!(envelope.time(), Some(event));
 
-	let decoded = decode_run(
-		&mut host(&mut txn, operator),
-		&store,
-		shape.fingerprint(),
-		&[RowNumber(2)],
-		&[row.into_bytes()],
-	)
-	.unwrap();
+	let decoded = decode_run(&mut host(&mut txn, operator), &store, number, &[RowNumber(2)], &[row.into_bytes()])
+		.unwrap();
 	assert_eq!(decoded.times(), vec![Some(event)]);
 }
 

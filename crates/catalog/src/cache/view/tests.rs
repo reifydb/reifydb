@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
 	id::column::ColumnId,
@@ -36,6 +37,7 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 				dictionary_id: None,
 			},
 		],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],

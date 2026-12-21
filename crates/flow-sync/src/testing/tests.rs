@@ -9,7 +9,7 @@ use std::{
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, view::Row},
+	row::{bytes::EncodedBytes, shape::id::RowShapeId, view::Row},
 };
 use reifydb_core::{
 	common::TimeSource,
@@ -86,6 +86,7 @@ fn positions() -> View {
 		name: "positions".to_string(),
 		kind: ViewKind::Transactional,
 		columns: Vec::new(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),
 		sort: Vec::new(),
@@ -98,6 +99,7 @@ fn trades() -> Table {
 		namespace: NamespaceId(1),
 		name: "trades".to_string(),
 		columns: Vec::new(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),
 		time: TimeSource::Processing,

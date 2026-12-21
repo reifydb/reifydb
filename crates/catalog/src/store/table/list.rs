@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::catalog::{
 		id::object::NamespaceId,
@@ -37,12 +37,14 @@ impl CatalogStore {
 						table::get_partition_by(EncodedCatalogRow::view(&entry.bytes));
 					let partition_by: Vec<PartitionColumn> = decode_partition_by(partition_by_str)?;
 					let time = decode_table_time(EncodedCatalogRow::view(&entry.bytes))?;
-					table_ids.push((table_id, namespace_id, name, partition_by, time));
+					let row_shape =
+						RowShapeId(table::get_row_shape(EncodedCatalogRow::view(&entry.bytes)));
+					table_ids.push((table_id, namespace_id, name, partition_by, time, row_shape));
 				}
 			}
 		}
 
-		for (table_id, namespace_id, name, partition_by, time) in table_ids {
+		for (table_id, namespace_id, name, partition_by, time, row_shape) in table_ids {
 			let primary_key = Self::find_primary_key(rx, table_id)?;
 			let columns = Self::list_columns(rx, table_id)?;
 
@@ -51,6 +53,7 @@ impl CatalogStore {
 				namespace: namespace_id,
 				name,
 				columns,
+				row_shape,
 				primary_key,
 				partition_by,
 				time,

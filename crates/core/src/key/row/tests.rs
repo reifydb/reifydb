@@ -237,14 +237,14 @@ fn row_sequence_key_encode_decode_view() {
 	assert_eq!(key.storage, StorageId::view(0xABCD));
 }
 
-use reifydb_codec::row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId};
+use reifydb_codec::row::shape::id::RowShapeId;
 
 use crate::{
 	interface::catalog::id::{
 		buffer::{RingBufferId, SeriesId},
 		object::{TableId, ViewId},
 	},
-	key::row::meta::{RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
+	key::row::meta::{RowSettingsKey, RowShapeFieldKey, RowShapeKey},
 };
 
 #[test]
@@ -299,25 +299,6 @@ fn test_shape_key_encode_decode() {
 	let encoded = key.encode();
 	let decoded = RowShapeKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.id, RowShapeId(0xDEADBEEF));
-}
-
-#[test]
-fn test_shape_fingerprint_key_encode_decode() {
-	let key = RowShapeFingerprintKey {
-		fingerprint: RowShapeFingerprint::new(0xDEADBEEFCAFEBABE),
-	};
-	let encoded = key.encode();
-	let decoded = RowShapeFingerprintKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.fingerprint, RowShapeFingerprint::new(0xDEADBEEFCAFEBABE));
-}
-
-#[test]
-fn test_shape_key_and_fingerprint_key_never_share_a_keyspace() {
-	// a shared prefix would let a scan of shape headers decode index entries as shapes
-	let by_id = RowShapeKey::encoded(RowShapeId(1));
-	let by_fingerprint = RowShapeFingerprintKey::encoded(RowShapeFingerprint::new(1));
-	assert!(RowShapeKey::decode(&by_fingerprint).is_none());
-	assert!(RowShapeFingerprintKey::decode(&by_id).is_none());
 }
 
 #[test]

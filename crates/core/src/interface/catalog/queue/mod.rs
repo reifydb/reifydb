@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	pod::EncodedPodRow,
 	queue_attempt::EncodedQueueAttemptRow,
 	queue_deduplication::EncodedQueueDeduplicationRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId},
 };
 use reifydb_value::value::{
 	datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber, value_type::ValueType,
@@ -32,6 +32,7 @@ pub struct Queue {
 	pub namespace: NamespaceId,
 	pub name: String,
 	pub columns: Vec<Column>,
+	pub row_shape: RowShapeId,
 	pub partition_by: Vec<PartitionColumn>,
 	pub dispatch: QueueDispatch,
 	pub deduplicate: Option<QueueDeduplicate>,

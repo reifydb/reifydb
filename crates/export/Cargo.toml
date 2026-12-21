@@ -19,6 +19,7 @@ reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

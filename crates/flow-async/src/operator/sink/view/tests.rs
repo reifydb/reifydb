@@ -88,6 +88,7 @@ fn test_view_def() -> View {
 			auto_increment: false,
 			dictionary_id: None,
 		}],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],

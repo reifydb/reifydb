@@ -3,19 +3,19 @@
 
 use reifydb_codec::row::{
 	envelope::{
-		Envelope, EnvelopeBuilder, EnvelopeError, HAS_COMMIT_VERSION, HAS_FINGERPRINT, HAS_PARTITION, HAS_TIME,
+		Envelope, EnvelopeBuilder, EnvelopeError, HAS_COMMIT_VERSION, HAS_PARTITION, HAS_SHAPE_NUMBER, HAS_TIME,
 	},
 	pod::EncodedPodRow,
-	shape::fingerprint::RowShapeFingerprint,
+	shape::number::OperatorShapeNumber,
 };
 use reifydb_value::{
 	factory::time::at_nanos,
 	value::{datetime::DateTime, partition::Partition},
 };
 
-const ALL_FLAGS: u8 = HAS_TIME | HAS_FINGERPRINT;
+const ALL_FLAGS: u8 = HAS_TIME | HAS_SHAPE_NUMBER;
 
-const FINGERPRINT: RowShapeFingerprint = RowShapeFingerprint::new(0x0123_4567_89ab_cdef);
+const SHAPE_NUMBER: OperatorShapeNumber = OperatorShapeNumber(0x0123_4567);
 
 const STAMPED_FLAGS: u8 = ALL_FLAGS | HAS_COMMIT_VERSION | HAS_PARTITION;
 const COMMIT_VERSION: u64 = 0x1122_3344_5566_7788;
@@ -28,32 +28,39 @@ fn time() -> DateTime {
 	at_nanos(33)
 }
 
+fn fixed_header_size(flags: u8) -> usize {
+	// the shape number is the one 4 byte slot, so counting it at 8 would misplace every later field
+	let wide = (flags & (HAS_TIME | HAS_COMMIT_VERSION)).count_ones() as usize;
+	let narrow = usize::from(flags & HAS_SHAPE_NUMBER != 0);
+	1 + 8 * wide + 4 * narrow
+}
+
 fn builder_for(flags: u8) -> EnvelopeBuilder {
 	// every field carries a distinct value, so a mis-computed offset reads a neighbour instead of erroring
 	let mut builder = EnvelopeBuilder::new();
 	if flags & HAS_TIME != 0 {
 		builder = builder.time(time());
 	}
-	if flags & HAS_FINGERPRINT != 0 {
-		builder = builder.fingerprint(FINGERPRINT);
+	if flags & HAS_SHAPE_NUMBER != 0 {
+		builder = builder.shape_number(SHAPE_NUMBER);
 	}
 	builder
 }
 
 #[test]
 fn every_flag_combination_places_each_field_where_its_flags_imply() {
-	// fields sit in flag-bit order with no padding, so an absent one must shift every later field left by 8
+	// fields sit in flag-bit order with no padding, so an absent one must shift every later field left by its width
 	for flags in 0..=ALL_FLAGS {
 		let row = builder_for(flags).build(b"payload");
 		let envelope = Envelope::try_view(&row).expect("the builder always writes a complete header");
 
 		assert_eq!(envelope.flags(), flags, "flags {flags:#06b}");
-		assert_eq!(envelope.header_size(), 1 + 8 * flags.count_ones() as usize, "flags {flags:#06b}");
+		assert_eq!(envelope.header_size(), fixed_header_size(flags), "flags {flags:#06b}");
 
 		assert_eq!(envelope.time(), (flags & HAS_TIME != 0).then(time), "flags {flags:#06b}");
 		assert_eq!(
-			envelope.fingerprint(),
-			(flags & HAS_FINGERPRINT != 0).then_some(FINGERPRINT),
+			envelope.shape_number(),
+			(flags & HAS_SHAPE_NUMBER != 0).then_some(SHAPE_NUMBER),
 			"flags {flags:#06b}"
 		);
 
@@ -72,7 +79,7 @@ fn an_empty_body_leaves_the_header_intact_under_every_flag_combination() {
 		assert!(envelope.body().is_empty(), "flags {flags:#06b}");
 		assert_eq!(row.len(), envelope.header_size(), "flags {flags:#06b}");
 		assert_eq!(envelope.time(), (flags & HAS_TIME != 0).then(time));
-		assert_eq!(envelope.fingerprint(), (flags & HAS_FINGERPRINT != 0).then_some(FINGERPRINT));
+		assert_eq!(envelope.shape_number(), (flags & HAS_SHAPE_NUMBER != 0).then_some(SHAPE_NUMBER));
 	}
 }
 
@@ -80,8 +87,8 @@ fn an_empty_body_leaves_the_header_intact_under_every_flag_combination() {
 fn try_view_rejects_a_buffer_shorter_than_the_header_its_own_flags_declare() {
 	// without this guard a truncated row resolves its stamps out of the body, or indexes past the allocation
 	let full = builder_for(ALL_FLAGS).build(b"payload").as_slice().to_vec();
-	let required = 1 + 8 * ALL_FLAGS.count_ones() as usize;
-	assert_eq!(required, 17);
+	let required = fixed_header_size(ALL_FLAGS);
+	assert_eq!(required, 13);
 
 	for len in 1..required {
 		let short = EncodedPodRow::new(&full[..len]);
@@ -113,12 +120,12 @@ fn try_view_rejects_an_empty_buffer() {
 }
 
 #[test]
-fn the_join_shape_costs_the_same_seventeen_bytes_the_hand_rolled_header_did() {
-	// the hand-rolled join row is 17 bytes, so a fingerprint plus one instant must never grow past that
-	let timed = builder_for(HAS_FINGERPRINT | HAS_TIME).build(b"row");
+fn the_join_shape_header_is_thirteen_bytes_with_a_time() {
+	// a shape number plus one instant is 13 bytes, so anything larger means the 8 byte slot came back
+	let timed = builder_for(HAS_SHAPE_NUMBER | HAS_TIME).build(b"row");
 	let timed = Envelope::try_view(&timed).expect("header is complete");
-	assert_eq!(timed.header_size(), 17);
-	assert_eq!(timed.fingerprint(), Some(FINGERPRINT));
+	assert_eq!(timed.header_size(), 13);
+	assert_eq!(timed.shape_number(), Some(SHAPE_NUMBER));
 	assert_eq!(timed.time(), Some(time()));
 }
 
@@ -128,7 +135,7 @@ fn the_take_shape_header_is_nine_bytes_with_a_time() {
 	let timed = builder_for(HAS_TIME).build(b"row");
 	let timed = Envelope::try_view(&timed).expect("header is complete");
 	assert_eq!(timed.header_size(), 9);
-	assert_eq!(timed.fingerprint(), None);
+	assert_eq!(timed.shape_number(), None);
 	assert_eq!(timed.time(), Some(time()));
 }
 
@@ -189,7 +196,7 @@ fn stamped_builder_for(flags: u8) -> EnvelopeBuilder {
 #[test]
 fn every_combination_with_commit_version_and_partition_places_each_field_where_its_flags_imply() {
 	// the partition is 2 length bytes plus 16, otherwise a header sized at 8 per flag reads the body as partition
-	assert_eq!(stamped_builder_for(STAMPED_FLAGS).build(&[]).len(), 43);
+	assert_eq!(stamped_builder_for(STAMPED_FLAGS).build(&[]).len(), 39);
 	for flags in 0..=STAMPED_FLAGS {
 		let row = stamped_builder_for(flags).build(b"payload");
 		let envelope = Envelope::try_view(&row).expect("the builder always writes a complete header");
@@ -200,16 +207,12 @@ fn every_combination_with_commit_version_and_partition_places_each_field_where_i
 		};
 
 		assert_eq!(envelope.flags(), flags, "flags {flags:#08b}");
-		assert_eq!(
-			envelope.header_size(),
-			1 + 8 * (flags & !HAS_PARTITION).count_ones() as usize + partition,
-			"flags {flags:#08b}"
-		);
+		assert_eq!(envelope.header_size(), fixed_header_size(flags) + partition, "flags {flags:#08b}");
 
 		assert_eq!(envelope.time(), (flags & HAS_TIME != 0).then(time), "flags {flags:#08b}");
 		assert_eq!(
-			envelope.fingerprint(),
-			(flags & HAS_FINGERPRINT != 0).then_some(FINGERPRINT),
+			envelope.shape_number(),
+			(flags & HAS_SHAPE_NUMBER != 0).then_some(SHAPE_NUMBER),
 			"flags {flags:#08b}"
 		);
 		assert_eq!(
@@ -232,8 +235,8 @@ fn every_combination_with_commit_version_and_partition_places_each_field_where_i
 fn try_view_rejects_a_buffer_cut_inside_the_partition_field() {
 	// the partition bytes are header too, so a row cut inside them must never read body bytes as a stamp
 	let full = stamped_builder_for(STAMPED_FLAGS).build(b"payload").as_slice().to_vec();
-	let length_end = 27;
-	let required = 43;
+	let length_end = 23;
+	let required = 39;
 
 	for len in length_end - 2..required {
 		// a row cut inside the length must ask for the length only, otherwise it reads a length from body bytes

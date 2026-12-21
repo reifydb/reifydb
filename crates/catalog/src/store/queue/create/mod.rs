@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -66,14 +67,16 @@ impl CatalogStore {
 
 		let queue_id = SystemSequence::next_queue_id(txn)?;
 
-		Self::store_queue(txn, queue_id, namespace_id, &to_create)?;
+		let columns = Self::insert_queue_columns(txn, queue_id, to_create.clone())?;
+		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
+		let row_shape =
+			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Queue, fields)?.id();
+		Self::store_queue(txn, queue_id, namespace_id, &to_create, row_shape)?;
 		Self::link_queue_to_namespace(txn, namespace_id, queue_id, to_create.name.text())?;
-		let built = Self::queue_without_columns(queue_id, &to_create);
-		let columns = Self::insert_queue_columns(txn, queue_id, to_create)?;
 
 		Ok(Queue {
 			columns,
-			..built
+			..Self::queue_without_columns(queue_id, &to_create, row_shape)
 		})
 	}
 
@@ -107,12 +110,13 @@ impl CatalogStore {
 		Ok(())
 	}
 
-	fn queue_without_columns(id: QueueId, to_create: &QueueToCreate) -> Queue {
+	fn queue_without_columns(id: QueueId, to_create: &QueueToCreate, row_shape: RowShapeId) -> Queue {
 		Queue {
 			id,
 			namespace: to_create.namespace,
 			name: to_create.name.text().to_string(),
 			columns: Vec::new(),
+			row_shape,
 			partition_by: to_create.partition_by.clone(),
 			dispatch: to_create.dispatch.clone(),
 			deduplicate: to_create.deduplicate.clone(),
@@ -151,8 +155,10 @@ impl CatalogStore {
 		queue_id: QueueId,
 		namespace: NamespaceId,
 		to_create: &QueueToCreate,
+		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
 		let mut row = queue::allocate();
+		queue::set_row_shape(&mut row, row_shape.0);
 		queue::set_id(&mut row, u64::from(queue_id));
 		queue::set_namespace(&mut row, u64::from(namespace));
 		queue::set_name(&mut row, to_create.name.text());

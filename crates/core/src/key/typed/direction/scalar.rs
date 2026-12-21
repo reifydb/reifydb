@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::fingerprint::RowShapeFingerprint;
 use reifydb_value::{
-	util::hash::{Hash64, Hash128},
+	util::hash::Hash128,
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
 
@@ -199,30 +198,6 @@ impl KeyScalar for ContentVersion {
 	fn from_key_value(value: KeyValue) -> Option<Self> {
 		match value {
 			KeyValue::U64(v) => Some(ContentVersion(v)),
-			_ => None,
-		}
-	}
-}
-
-impl KeyScalar for RowShapeFingerprint {
-	const MIN: Self = RowShapeFingerprint(Hash64(u64::MIN));
-	const MAX: Self = RowShapeFingerprint(Hash64(u64::MAX));
-	const COLUMN_TYPE: KeyColumnType = KeyColumnType::U64;
-
-	fn successor(&self) -> Option<Self> {
-		self.0.0.checked_add(1).map(|next| RowShapeFingerprint(Hash64(next)))
-	}
-
-	fn predecessor(&self) -> Option<Self> {
-		self.0.0.checked_sub(1).map(|previous| RowShapeFingerprint(Hash64(previous)))
-	}
-	fn to_key_value(&self) -> KeyValue {
-		KeyValue::U64(self.0.0)
-	}
-
-	fn from_key_value(value: KeyValue) -> Option<Self> {
-		match value {
-			KeyValue::U64(v) => Some(RowShapeFingerprint(Hash64(v))),
 			_ => None,
 		}
 	}

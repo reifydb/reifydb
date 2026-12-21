@@ -6,45 +6,21 @@ use reifydb_codec::{
 	reader::Reader,
 	row::{
 		pod::EncodedPodRow,
-		shape::{
-			RowFamily, RowShape, RowShapeField,
-			fingerprint::{RowShapeFingerprint, compute_fingerprint},
-			id::RowShapeId,
-			registered::RegisteredRowShape,
-		},
+		shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	},
 };
 use reifydb_core::{
 	error::diagnostic::internal::internal,
 	key::{
 		any::TaggedKey,
-		row::meta::{RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
+		row::meta::{RowShapeFieldKey, RowShapeKey},
 	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 
-use super::shape::{shape_field, shape_header, shape_index};
-
-#[instrument(
-	name = "shape_store::find_id",
-	level = "trace",
-	skip(txn),
-	fields(fingerprint = ?fingerprint, found = field::Empty)
-)]
-pub(crate) fn find_row_shape_id_by_fingerprint(
-	txn: &mut Transaction<'_>,
-	fingerprint: RowShapeFingerprint,
-) -> Result<Option<RowShapeId>, ValueError> {
-	let key = RowShapeFingerprintKey::new(fingerprint);
-	let Some(entry) = txn.get(&[key.into()])?.pop().flatten() else {
-		Span::current().record("found", false);
-		return Ok(None);
-	};
-	Span::current().record("found", true);
-	shape_index::decode(EncodedPodRow::view(&entry.bytes)).map(Some)
-}
+use super::shape::{shape_field, shape_header};
 
 #[instrument(
 	name = "shape_store::find",
@@ -134,8 +110,7 @@ fn read_shape(
 			size,
 		});
 	}
-	let fingerprint = compute_fingerprint(family, &fields);
-	Ok(RowShape::from_parts(family, fingerprint, fields))
+	Ok(RowShape::from_layout(family, fields))
 }
 
 #[cfg(test)]

@@ -3,7 +3,8 @@
 
 use std::{fs, path::Path};
 
-use reifydb_codec::row::shape::RowShape;
+use reifydb_codec::row::shape::{RowShape, RowShapeField};
+use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::store::{
 	authentication::shape::authentication::SHAPE as AUTHENTICATION_SHAPE,
@@ -61,7 +62,16 @@ use crate::store::{
 	},
 };
 
-type Pin = (&'static str, &'static RowShape, u64, &'static [&'static str]);
+type Pin = (&'static str, &'static RowShape, Vec<RowShapeField>);
+
+fn field(name: &str, value_type: ValueType, offset: u32, size: u32) -> RowShapeField {
+	RowShapeField {
+		name: name.to_string(),
+		constraint: TypeConstraint::of(value_type),
+		offset,
+		size,
+	}
+}
 
 fn shapes_declared_on_disk() -> usize {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/store");
@@ -103,332 +113,583 @@ fn pinned() -> Vec<Pin> {
 		(
 			"authentication::authentication",
 			&*AUTHENTICATION_SHAPE,
-			0xa444757e7ac1ce67,
-			&["id", "identity", "method", "properties"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("identity", ValueType::IdentityId, 9, 16),
+				field("method", ValueType::Utf8, 25, 8),
+				field("properties", ValueType::Utf8, 33, 8),
+			],
 		),
 		(
 			"authentication_method::authentication_method",
 			&*AUTHENTICATION_METHOD_SHAPE,
-			0xa7d6456116c81106,
-			&["id", "name", "ttl", "promote_guest", "properties"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("ttl", ValueType::Duration, 17, 16),
+				field("promote_guest", ValueType::Bool, 33, 1),
+				field("properties", ValueType::Utf8, 34, 8),
+			],
 		),
 		(
 			"binding::binding",
 			&*BINDING_SHAPE,
-			0xcfeae7d7cd567f09,
-			&[
-				"id",
-				"namespace",
-				"name",
-				"procedure_id",
-				"protocol",
-				"http_method",
-				"http_path",
-				"rpc_name",
-				"format",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("procedure_id", ValueType::Uint64, 26, 8),
+				field("protocol", ValueType::Utf8, 34, 8),
+				field("http_method", ValueType::Utf8, 42, 8),
+				field("http_path", ValueType::Utf8, 50, 8),
+				field("rpc_name", ValueType::Utf8, 58, 8),
+				field("format", ValueType::Utf8, 66, 8),
 			],
 		),
-		("binding::binding_namespace", &*BINDING_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"binding::binding_namespace",
+			&*BINDING_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"column_property::column_property",
 			&*COLUMN_PROPERTY_SHAPE,
-			0xd5d8d32ddc4e7685,
-			&["id", "column", "policy", "value"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("column", ValueType::Uint64, 9, 8),
+				field("policy", ValueType::Uint8, 17, 1),
+				field("value", ValueType::Uint8, 18, 1),
+			],
 		),
 		(
 			"column::column",
 			&*COLUMN_SHAPE,
-			0x3cef33dd10d9f45c,
-			&[
-				"id",
-				"object",
-				"name",
-				"value_type",
-				"index",
-				"auto_increment",
-				"constraint",
-				"dictionary_id",
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("object", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("value_type", ValueType::Blob, 25, 8),
+				field("index", ValueType::Uint8, 33, 1),
+				field("auto_increment", ValueType::Bool, 34, 1),
+				field("constraint", ValueType::Blob, 35, 8),
+				field("dictionary_id", ValueType::Uint64, 43, 8),
 			],
 		),
-		("column::object_column", &*OBJECT_COLUMN_SHAPE, 0xf634b05ae4ef37e2, &["id", "name", "index"]),
+		(
+			"column::object_column",
+			&*OBJECT_COLUMN_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("index", ValueType::Uint8, 17, 1),
+			],
+		),
 		(
 			"column_block::column_block",
 			&*COLUMN_BLOCK_SHAPE,
-			0xc7bd7f63f53b4ab9,
-			&[
-				"id",
-				"namespace",
-				"kind",
-				"source_id",
-				"start",
-				"end",
-				"partition",
-				"row_count",
-				"partition_values",
-				"newest_time",
-				"stats",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("kind", ValueType::Uint8, 18, 1),
+				field("source_id", ValueType::Uint64, 19, 8),
+				field("start", ValueType::Uint64, 27, 8),
+				field("end", ValueType::Uint64, 35, 8),
+				field("partition", ValueType::Blob, 43, 8),
+				field("row_count", ValueType::Uint64, 51, 8),
+				field("partition_values", ValueType::Blob, 59, 8),
+				field("newest_time", ValueType::DateTime, 67, 8),
+				field("stats", ValueType::Blob, 75, 8),
 			],
 		),
-		("config::config", &*CONFIG_SHAPE, 0x100afb9034c112f2, &["value"]),
+		("config::config", &*CONFIG_SHAPE, vec![field("value", ValueType::Any, 1, 8)]),
 		(
 			"dictionary::dictionary",
 			&*DICTIONARY_SHAPE,
-			0x20dfbda7eceae371,
-			&["id", "namespace", "name", "value_type", "id_type"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("value_type", ValueType::Blob, 25, 8),
+				field("id_type", ValueType::Blob, 33, 8),
+			],
 		),
-		("dictionary::dictionary_namespace", &*DICTIONARY_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("flow_edge::flow_edge", &*FLOW_EDGE_SHAPE, 0x4ba50fb1043e45f5, &["id", "flow", "source", "target"]),
-		("flow_edge::flow_edge_by_flow", &*FLOW_EDGE_BY_FLOW_SHAPE, 0x511118ba66efb6ed, &["flow", "id"]),
-		("flow::flow", &*FLOW_SHAPE, 0xe52fe38d6df347a1, &["id", "namespace", "name", "status", "reason"]),
-		("flow::flow_namespace", &*FLOW_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("granted_role::granted_role", &*GRANTED_ROLE_SHAPE, 0x6bc1886b8cfaa464, &["identity", "role_id"]),
+		(
+			"dictionary::dictionary_namespace",
+			&*DICTIONARY_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		(
+			"flow_edge::flow_edge",
+			&*FLOW_EDGE_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("flow", ValueType::Uint64, 9, 8),
+				field("source", ValueType::Uint64, 17, 8),
+				field("target", ValueType::Uint64, 25, 8),
+			],
+		),
+		(
+			"flow_edge::flow_edge_by_flow",
+			&*FLOW_EDGE_BY_FLOW_SHAPE,
+			vec![field("flow", ValueType::Uint64, 1, 8), field("id", ValueType::Uint64, 9, 8)],
+		),
+		(
+			"flow::flow",
+			&*FLOW_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("status", ValueType::Uint8, 25, 1),
+				field("reason", ValueType::Utf8, 26, 8),
+			],
+		),
+		(
+			"flow::flow_namespace",
+			&*FLOW_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		(
+			"granted_role::granted_role",
+			&*GRANTED_ROLE_SHAPE,
+			vec![
+				field("identity", ValueType::IdentityId, 1, 16),
+				field("role_id", ValueType::Uint64, 17, 8),
+			],
+		),
 		(
 			"handler::handler",
 			&*HANDLER_SHAPE,
-			0x1a0132879eacab96,
-			&["id", "namespace", "name", "on_sumtype_id", "on_variant_tag", "body_source"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("on_sumtype_id", ValueType::Uint64, 25, 8),
+				field("on_variant_tag", ValueType::Uint8, 33, 1),
+				field("body_source", ValueType::Utf8, 34, 8),
+			],
 		),
-		("handler::handler_namespace", &*HANDLER_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"handler::handler_namespace",
+			&*HANDLER_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"identity_attribute::identity_attribute",
 			&*IDENTITY_ATTRIBUTE_SHAPE,
-			0x24580d0fa4179527,
-			&["id", "name", "value_type"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("value_type", ValueType::Blob, 17, 8),
+			],
 		),
 		(
 			"identity_attribute_value::identity_attribute_value",
 			&*IDENTITY_ATTRIBUTE_VALUE_SHAPE,
-			0x61a5b4645e0d8ee8,
-			&["identity", "attribute", "value"],
+			vec![
+				field("identity", ValueType::IdentityId, 1, 16),
+				field("attribute", ValueType::Uint64, 17, 8),
+				field("value", ValueType::Blob, 25, 8),
+			],
 		),
-		("identity::identity", &*IDENTITY_SHAPE, 0x47f502a317cd4a61, &["identity", "name", "enabled", "kind"]),
+		(
+			"identity::identity",
+			&*IDENTITY_SHAPE,
+			vec![
+				field("identity", ValueType::IdentityId, 1, 16),
+				field("name", ValueType::Utf8, 17, 8),
+				field("enabled", ValueType::Bool, 25, 1),
+				field("kind", ValueType::Uint8, 26, 1),
+			],
+		),
 		(
 			"migration::migration",
 			&*MIGRATION_SHAPE,
-			0x86f1c05ec3364668,
-			&["id", "name", "body", "rollback_body", "hash"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("body", ValueType::Utf8, 17, 8),
+				field("rollback_body", ValueType::Utf8, 25, 8),
+				field("hash", ValueType::Uint128, 33, 16),
+			],
 		),
 		(
 			"migration::migration_event",
 			&*MIGRATION_EVENT_SHAPE,
-			0x1437e06604d16155,
-			&["id", "migration_id", "action"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("migration_id", ValueType::Uint64, 9, 8),
+				field("action", ValueType::Uint8, 17, 1),
+			],
 		),
 		(
 			"namespace::namespace",
 			&*NAMESPACE_SHAPE,
-			0x9c6a56d9c54b58c3,
-			&["id", "name", "parent_id", "grpc", "local_name", "token"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("parent_id", ValueType::Uint64, 17, 8),
+				field("grpc", ValueType::Utf8, 25, 8),
+				field("local_name", ValueType::Utf8, 33, 8),
+				field("token", ValueType::Utf8, 41, 8),
+			],
 		),
-		("operator::operator", &*OPERATOR_SHAPE, 0xa93d5c45f91e4225, &["id", "flow", "type", "data"]),
-		("operator::operator_by_flow", &*OPERATOR_BY_FLOW_SHAPE, 0x511118ba66efb6ed, &["flow", "id"]),
+		(
+			"operator::operator",
+			&*OPERATOR_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("flow", ValueType::Uint64, 9, 8),
+				field("type", ValueType::Uint8, 17, 1),
+				field("data", ValueType::Blob, 18, 8),
+			],
+		),
+		(
+			"operator::operator_by_flow",
+			&*OPERATOR_BY_FLOW_SHAPE,
+			vec![field("flow", ValueType::Uint64, 1, 8), field("id", ValueType::Uint64, 9, 8)],
+		),
 		(
 			"policy::policy",
 			&*POLICY_SHAPE,
-			0xba67c6b2ac10a9d9,
-			&["id", "name", "target_type", "target_namespace", "target_object", "enabled"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("name", ValueType::Utf8, 9, 8),
+				field("target_type", ValueType::Utf8, 17, 8),
+				field("target_namespace", ValueType::Utf8, 25, 8),
+				field("target_object", ValueType::Utf8, 33, 8),
+				field("enabled", ValueType::Bool, 41, 1),
+			],
 		),
 		(
 			"policy::policy_op",
 			&*POLICY_OP_SHAPE,
-			0x31fc7d5d42e7bed1,
-			&["policy_id", "operation", "body_source"],
+			vec![
+				field("policy_id", ValueType::Uint64, 1, 8),
+				field("operation", ValueType::Utf8, 9, 8),
+				field("body_source", ValueType::Utf8, 17, 8),
+			],
 		),
-		("primary_key::primary_key", &*PRIMARY_KEY_SHAPE, 0x39d0e44addf6fe09, &["id", "source", "column_ids"]),
+		(
+			"primary_key::primary_key",
+			&*PRIMARY_KEY_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("source", ValueType::Uint64, 9, 8),
+				field("column_ids", ValueType::Blob, 17, 8),
+			],
+		),
 		(
 			"procedure::procedure",
 			&*PROCEDURE_SHAPE,
-			0x34aaf2aedb0b0d99,
-			&[
-				"id",
-				"namespace",
-				"name",
-				"variant",
-				"body",
-				"trigger_kind",
-				"trigger_variant_sumtype",
-				"trigger_variant_index",
-				"return_type",
-				"run_as",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("variant", ValueType::Uint8, 26, 1),
+				field("body", ValueType::Utf8, 27, 8),
+				field("trigger_kind", ValueType::Uint8, 35, 1),
+				field("trigger_variant_sumtype", ValueType::Uint64, 36, 8),
+				field("trigger_variant_index", ValueType::Uint16, 44, 2),
+				field("return_type", ValueType::Utf8, 46, 8),
+				field("run_as", ValueType::Uint8, 54, 1),
 			],
 		),
-		("procedure::namespace_procedure", &*NAMESPACE_PROCEDURE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"procedure::namespace_procedure",
+			&*NAMESPACE_PROCEDURE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"procedure::procedure_param",
 			&*PROCEDURE_PARAM_SHAPE,
-			0x9a8f6ccb6c1e2fba,
-			&["procedure_id", "index", "name", "type_constraint"],
+			vec![
+				field("procedure_id", ValueType::Uint64, 1, 8),
+				field("index", ValueType::Uint16, 9, 2),
+				field("name", ValueType::Utf8, 11, 8),
+				field("type_constraint", ValueType::Utf8, 19, 8),
+			],
 		),
 		(
 			"queue::queue",
 			&*QUEUE_SHAPE,
-			0xa4432f226ee4f41f,
-			&[
-				"id",
-				"namespace",
-				"name",
-				"partition_by",
-				"ordered_by",
-				"done_ttl",
-				"retry_attempts",
-				"retry_backoff",
-				"deduplicate_by",
-				"deduplicate_ttl",
-				"dispatch",
-				"ts",
-				"time_domain",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("partition_by", ValueType::Utf8, 26, 8),
+				field("ordered_by", ValueType::Utf8, 34, 8),
+				field("done_ttl", ValueType::Duration, 42, 16),
+				field("retry_attempts", ValueType::Uint32, 58, 4),
+				field("retry_backoff", ValueType::Duration, 62, 16),
+				field("deduplicate_by", ValueType::Utf8, 78, 8),
+				field("deduplicate_ttl", ValueType::Duration, 86, 16),
+				field("dispatch", ValueType::Uint8, 102, 1),
+				field("ts", ValueType::Utf8, 103, 8),
+				field("time_domain", ValueType::Uint8, 111, 1),
+				field("row_shape", ValueType::Uint32, 112, 4),
 			],
 		),
-		("queue::queue_namespace", &*QUEUE_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"queue::queue_namespace",
+			&*QUEUE_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"relationship::relationship",
 			&*RELATIONSHIP_SHAPE,
-			0x89a86deee1d0b810,
-			&[
-				"id",
-				"namespace_id",
-				"name",
-				"source_table_id",
-				"source_column_id",
-				"target_table_id",
-				"target_column_id",
-				"junction_table_id",
-				"junction_source_column_id",
-				"junction_target_column_id",
-				"cardinality",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace_id", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("source_table_id", ValueType::Uint64, 26, 8),
+				field("source_column_id", ValueType::Uint64, 34, 8),
+				field("target_table_id", ValueType::Uint64, 42, 8),
+				field("target_column_id", ValueType::Uint64, 50, 8),
+				field("junction_table_id", ValueType::Uint64, 58, 8),
+				field("junction_source_column_id", ValueType::Uint64, 66, 8),
+				field("junction_target_column_id", ValueType::Uint64, 74, 8),
+				field("cardinality", ValueType::Uint8, 82, 1),
 			],
 		),
 		(
 			"ringbuffer::ringbuffer",
 			&*RINGBUFFER_SHAPE,
-			0x42f90939729c56cb,
-			&["id", "namespace", "name", "capacity", "primary_key", "partition_by", "ts", "time_domain"],
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("capacity", ValueType::Uint64, 26, 8),
+				field("primary_key", ValueType::Uint64, 34, 8),
+				field("partition_by", ValueType::Utf8, 42, 8),
+				field("ts", ValueType::Utf8, 50, 8),
+				field("time_domain", ValueType::Uint8, 58, 1),
+				field("row_shape", ValueType::Uint32, 59, 4),
+			],
 		),
-		("ringbuffer::ringbuffer_namespace", &*RINGBUFFER_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("role::role", &*ROLE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("row_settings::row_settings", &*ROW_SETTINGS_SHAPE, 0x7798573f24eddf53, &["duration", "persistent"]),
+		(
+			"ringbuffer::ringbuffer_namespace",
+			&*RINGBUFFER_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		(
+			"role::role",
+			&*ROLE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		(
+			"row_settings::row_settings",
+			&*ROW_SETTINGS_SHAPE,
+			vec![
+				field("duration", ValueType::Duration, 1, 16),
+				field("persistent", ValueType::Uint8, 17, 1),
+			],
+		),
 		(
 			"row_shape::shape_field",
 			&*SHAPE_FIELD_SHAPE,
-			0x0e785ed9dfee4ada,
-			&["name", "type_constraint", "offset", "size"],
+			vec![
+				field("name", ValueType::Utf8, 1, 8),
+				field("type_constraint", ValueType::Blob, 9, 8),
+				field("offset", ValueType::Uint32, 17, 4),
+				field("size", ValueType::Uint32, 21, 4),
+			],
 		),
 		(
 			"series::series",
 			&*SERIES_SHAPE,
-			0x51234689f486f11d,
-			&[
-				"id",
-				"namespace",
-				"name",
-				"tag",
-				"key_column",
-				"key_kind",
-				"precision",
-				"primary_key",
-				"partition_by",
-				"ts",
-				"time_domain",
-				"encoding_name",
-				"encoding_config",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("tag", ValueType::Uint64, 26, 8),
+				field("key_column", ValueType::Utf8, 34, 8),
+				field("key_kind", ValueType::Uint8, 42, 1),
+				field("precision", ValueType::Uint8, 43, 1),
+				field("primary_key", ValueType::Uint64, 44, 8),
+				field("partition_by", ValueType::Utf8, 52, 8),
+				field("ts", ValueType::Utf8, 60, 8),
+				field("time_domain", ValueType::Uint8, 68, 1),
+				field("encoding_name", ValueType::Utf8, 69, 8),
+				field("encoding_config", ValueType::Blob, 77, 8),
+				field("row_shape", ValueType::Uint32, 85, 4),
 			],
 		),
-		("series::series_namespace", &*SERIES_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"series::series_namespace",
+			&*SERIES_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"sink::sink",
 			&*SINK_SHAPE,
-			0x8660efef3c6a9005,
-			&["id", "namespace", "name", "source_namespace", "source_name", "connector", "config"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("source_namespace", ValueType::Uint64, 25, 8),
+				field("source_name", ValueType::Utf8, 33, 8),
+				field("connector", ValueType::Utf8, 41, 8),
+				field("config", ValueType::Utf8, 49, 8),
+			],
 		),
-		("sink::sink_namespace", &*SINK_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"sink::sink_namespace",
+			&*SINK_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"source::source",
 			&*SOURCE_SHAPE,
-			0x29016a951acf4bd3,
-			&["id", "namespace", "name", "connector", "config", "target_namespace", "target_name"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("connector", ValueType::Utf8, 25, 8),
+				field("config", ValueType::Utf8, 33, 8),
+				field("target_namespace", ValueType::Uint64, 41, 8),
+				field("target_name", ValueType::Utf8, 49, 8),
+			],
 		),
-		("source::source_namespace", &*SOURCE_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"source::source_namespace",
+			&*SOURCE_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"sumtype::sumtype",
 			&*SUMTYPE_SHAPE,
-			0x9b7790b5d1541b01,
-			&["id", "namespace", "name", "variants_json", "kind"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("variants_json", ValueType::Utf8, 25, 8),
+				field("kind", ValueType::Uint8, 33, 1),
+			],
 		),
-		("sumtype::sumtype_namespace", &*SUMTYPE_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"sumtype::sumtype_namespace",
+			&*SUMTYPE_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"table::table",
 			&*TABLE_SHAPE,
-			0xa25e438ef3e2e1de,
-			&["id", "namespace", "name", "primary_key", "partition_by", "ts", "time_domain"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("primary_key", ValueType::Uint64, 25, 8),
+				field("partition_by", ValueType::Utf8, 33, 8),
+				field("ts", ValueType::Utf8, 41, 8),
+				field("time_domain", ValueType::Uint8, 49, 1),
+				field("row_shape", ValueType::Uint32, 50, 4),
+			],
 		),
-		("table::table_namespace", &*TABLE_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("test::test", &*TEST_SHAPE, 0x3c20c21d287f496a, &["id", "namespace", "name", "cases", "body"]),
-		("test::test_namespace", &*TEST_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
+		(
+			"table::table_namespace",
+			&*TABLE_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		(
+			"test::test",
+			&*TEST_SHAPE,
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("cases", ValueType::Utf8, 25, 8),
+				field("body", ValueType::Utf8, 33, 8),
+			],
+		),
+		(
+			"test::test_namespace",
+			&*TEST_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
 		(
 			"token::token",
 			&*TOKEN_SHAPE,
-			0x40c303a7adf7386e,
-			&["id", "token", "identity", "expires_at", "created_at", "kind"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("token", ValueType::Utf8, 9, 8),
+				field("identity", ValueType::IdentityId, 17, 16),
+				field("expires_at", ValueType::DateTime, 33, 8),
+				field("created_at", ValueType::DateTime, 41, 8),
+				field("kind", ValueType::Uint8, 49, 1),
+			],
 		),
-		("token::token_by_value", &*TOKEN_BY_VALUE_SHAPE, 0x7b97ccf9b414b529, &["id"]),
+		("token::token_by_value", &*TOKEN_BY_VALUE_SHAPE, vec![field("id", ValueType::Uint64, 1, 8)]),
 		(
 			"view::view",
 			&*VIEW_SHAPE,
-			0x26ee0fa5e0004d5e,
-			&[
-				"id",
-				"namespace",
-				"name",
-				"kind",
-				"primary_key",
-				"storage_kind",
-				"key_column",
-				"key_kind",
-				"precision",
-				"tag_id",
-				"partition_by",
-				"sort",
+			vec![
+				field("id", ValueType::Uint64, 2, 8),
+				field("namespace", ValueType::Uint64, 10, 8),
+				field("name", ValueType::Utf8, 18, 8),
+				field("kind", ValueType::Uint8, 26, 1),
+				field("primary_key", ValueType::Uint64, 27, 8),
+				field("storage_kind", ValueType::Uint8, 35, 1),
+				field("key_column", ValueType::Utf8, 36, 8),
+				field("key_kind", ValueType::Uint8, 44, 1),
+				field("precision", ValueType::Uint8, 45, 1),
+				field("tag_id", ValueType::Uint64, 46, 8),
+				field("partition_by", ValueType::Utf8, 54, 8),
+				field("sort", ValueType::Utf8, 62, 8),
+				field("row_shape", ValueType::Uint32, 70, 4),
 			],
 		),
-		("view::view_namespace", &*VIEW_NAMESPACE_SHAPE, 0x4ba761281fac062e, &["id", "name"]),
-		("view::view_ringbuffer", &*VIEW_RINGBUFFER_SHAPE, 0xd817722bcaf152cf, &["capacity"]),
-		("view::view_queue", &*VIEW_QUEUE_SHAPE, 0x173c43358084241e, &["queue"]),
+		(
+			"view::view_namespace",
+			&*VIEW_NAMESPACE_SHAPE,
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
+		),
+		("view::view_ringbuffer", &*VIEW_RINGBUFFER_SHAPE, vec![field("capacity", ValueType::Uint64, 1, 8)]),
+		("view::view_queue", &*VIEW_QUEUE_SHAPE, vec![field("queue", ValueType::Uint64, 1, 8)]),
 		(
 			"windowed_view_group::windowed_view_group",
 			&*WINDOWED_VIEW_GROUP_SHAPE,
-			0xf0a0f692ba7625ea,
-			&["id", "namespace", "name", "flow", "members"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("flow", ValueType::Uint64, 25, 8),
+				field("members", ValueType::Blob, 33, 8),
+			],
 		),
 		(
 			"windowed_view_group::windowed_view_group_namespace",
 			&*WINDOWED_VIEW_GROUP_NAMESPACE_SHAPE,
-			0x4ba761281fac062e,
-			&["id", "name"],
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
 		),
 		(
 			"durable_subscription::durable_subscription",
 			&*DURABLE_SUBSCRIPTION_SHAPE,
-			0x4acb99e0d5b11316,
-			&["id", "namespace", "name", "owner", "view"],
+			vec![
+				field("id", ValueType::Uint64, 1, 8),
+				field("namespace", ValueType::Uint64, 9, 8),
+				field("name", ValueType::Utf8, 17, 8),
+				field("owner", ValueType::IdentityId, 25, 16),
+				field("view", ValueType::Uint64, 41, 8),
+			],
 		),
 		(
 			"durable_subscription::durable_subscription_namespace",
 			&*DURABLE_SUBSCRIPTION_NAMESPACE_SHAPE,
-			0x4ba761281fac062e,
-			&["id", "name"],
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
 		),
 	]
 }
 
 #[test]
-fn every_catalog_shape_matches_its_pinned_fingerprint() {
-	for (name, shape, fingerprint, fields) in pinned() {
-		let actual: Vec<&str> = shape.fields().iter().map(|f| f.name.as_str()).collect();
-		assert_eq!(actual, fields, "field list drifted for {name}");
+fn every_catalog_shape_matches_its_pinned_layout() {
+	// a catalog row is read back by offset, so any drift in name, constraint, offset or size misreads every stored
+	// row
+	for (name, shape, fields) in pinned() {
 		assert_eq!(
-			*shape.fingerprint(),
-			fingerprint,
-			"fingerprint drifted for {name}: a shape rewrite must reproduce names, types, constraints and order exactly"
+			shape.fields(),
+			fields.as_slice(),
+			"layout drifted for {name}: a shape rewrite must reproduce names, types, constraints, offsets and sizes exactly"
 		);
 	}
 }
@@ -443,12 +704,13 @@ fn the_pin_table_covers_every_catalog_shape() {
 }
 
 #[test]
-fn structurally_identical_shapes_share_one_fingerprint() {
+fn structurally_identical_shapes_share_one_layout() {
+	// a smaller group means one index shape drifted away from its identical siblings
 	let id_name: Vec<&str> =
-		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x4ba761281fac062e).map(|(n, ..)| *n).collect();
-	assert_eq!(id_name.len(), 17, "the id/name index shapes must stay interchangeable by fingerprint");
+		pinned().iter().filter(|(_, shape, _)| **shape == *BINDING_NAMESPACE_SHAPE).map(|(n, ..)| *n).collect();
+	assert_eq!(id_name.len(), 17, "the id/name index shapes must stay interchangeable by layout");
 
 	let flow_id: Vec<&str> =
-		pinned().iter().filter(|(_, _, fp, _)| *fp == 0x511118ba66efb6ed).map(|(n, ..)| *n).collect();
-	assert_eq!(flow_id.len(), 2, "the flow/id index shapes must stay interchangeable by fingerprint");
+		pinned().iter().filter(|(_, shape, _)| **shape == *FLOW_EDGE_BY_FLOW_SHAPE).map(|(n, ..)| *n).collect();
+	assert_eq!(flow_id.len(), 2, "the flow/id index shapes must stay interchangeable by layout");
 }

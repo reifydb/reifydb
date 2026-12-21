@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::catalog::EncodedCatalogRow;
+use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::catalog::{
 		id::{buffer::QueueId, object::NamespaceId},
@@ -49,6 +49,7 @@ impl CatalogStore {
 			retry,
 			deduplicate: decode_deduplicate(&bytes),
 			time: decode_queue_time(&bytes)?,
+			row_shape: RowShapeId(queue::get_row_shape(&bytes)),
 		}))
 	}
 

@@ -85,6 +85,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 		name: "q".to_string(),
 		kind: ViewKind::Deferred,
 		columns: columns.clone(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: options.partition_by.clone(),
 		queue: QUEUE,
@@ -95,6 +96,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 		namespace: NamespaceId(1),
 		name: "q".to_string(),
 		columns: columns.clone(),
+		row_shape: RowShapeId(1),
 		partition_by: options.partition_by,
 		dispatch: QueueDispatch::Fifo {
 			ordered_by: options.ordered_by,

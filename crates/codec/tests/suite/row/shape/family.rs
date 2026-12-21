@@ -53,23 +53,23 @@ fn the_catalog_family_saves_exactly_the_dead_header_bytes_on_every_row() {
 }
 
 #[test]
-fn the_family_participates_in_the_fingerprint_so_two_layouts_cannot_collide() {
-	// The fingerprint keys the shape index, so a shared one would hand a catalog layout a table's id.
+fn the_family_participates_in_equality_so_two_layouts_cannot_collide() {
+	// Equal shapes share a stored encoding, so ignoring the family would hand a catalog layout a table's rows.
 	let catalog = RowShape::new(RowFamily::Catalog, fields());
 	let table = RowShape::new(RowFamily::Table, fields());
 
 	assert_ne!(catalog.header_size(), table.header_size());
-	assert_ne!(catalog.fingerprint(), table.fingerprint());
+	assert_ne!(catalog, table);
 }
 
 #[test]
-fn the_source_families_never_share_a_fingerprint_for_the_same_columns() {
-	// The fingerprint keys the shape index, so a shared one would register a series under a table's id.
+fn the_source_families_never_compare_equal_for_the_same_columns() {
+	// Equal shapes share a stored encoding, so a series must never compare equal to a table over the same columns.
 	for (i, left) in SOURCE_FAMILIES.iter().enumerate() {
 		for right in SOURCE_FAMILIES.iter().skip(i + 1) {
 			assert_ne!(
-				RowShape::new(*left, fields()).fingerprint(),
-				RowShape::new(*right, fields()).fingerprint(),
+				RowShape::new(*left, fields()),
+				RowShape::new(*right, fields()),
 				"{left:?} and {right:?} collide"
 			);
 		}
@@ -102,8 +102,7 @@ fn a_ring_buffer_lays_its_fields_out_eight_bytes_after_a_table() {
 
 #[test]
 fn every_family_tag_keeps_the_byte_it_was_assigned_and_round_trips_through_from_u8() {
-	// The tag seeds the fingerprint and is a stored shape header's only content, so a silent renumber reinterprets
-	// every persisted row under the wrong family.
+	// The tag is a stored shape header's only content, so a silent renumber reinterprets every persisted row.
 	let expected = [
 		(RowFamily::Catalog, 0x01u8),
 		(RowFamily::Pod, 0x02),

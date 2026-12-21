@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-const DECLARED_KINDS: usize = 98;
+const DECLARED_KINDS: usize = 97;
 
 #[test]
 fn test_table_columns() {
@@ -262,10 +262,7 @@ fn test_namespace_sumtype_key() {
 	assert_eq!(decoded.sumtype, 999_999);
 }
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId},
-};
+use reifydb_codec::{key::encoded::EncodedKey, row::shape::id::RowShapeId};
 use reifydb_runtime::version_epoch::EpochSeconds;
 use reifydb_value::{
 	util::hash::xxh3_64,
@@ -323,7 +320,7 @@ use crate::{
 			TableEvictionKey, ViewEvictionKey,
 		},
 		row::{
-			meta::{RowSettingsKey, RowShapeFieldKey, RowShapeFingerprintKey, RowShapeKey},
+			meta::{RowSettingsKey, RowShapeFieldKey, RowShapeKey},
 			partitioned::PartitionedRowKey,
 			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
@@ -497,10 +494,6 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		KeyTag::RowShapeField => RowShapeFieldKey {
 			shape_id: RowShapeId(1),
 			field_index: 0,
-		}
-		.encode(),
-		KeyTag::RowShapeFingerprint => RowShapeFingerprintKey {
-			fingerprint: RowShapeFingerprint::new(1),
 		}
 		.encode(),
 		KeyTag::SumType => SumTypeKey {

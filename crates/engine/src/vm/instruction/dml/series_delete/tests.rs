@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{layout::RowLayout, shape::id::RowShapeId, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -37,6 +37,7 @@ fn series() -> Series {
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		columns: vec![column(0, "k"), column(1, "v")],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::Integer {
 			column: "k".to_string(),

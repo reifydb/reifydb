@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow};
+use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::catalog::{
 		id::{
@@ -110,6 +110,7 @@ pub(crate) fn decode_view(
 		}
 	};
 
+	let row_shape = RowShapeId(view::get_row_shape(bytes));
 	let storage_kind = view::get_storage_kind(bytes);
 	let sort = parse_view_sort(view::get_sort(bytes));
 	let partition_by_encoded = view::get_partition_by(bytes);
@@ -122,6 +123,7 @@ pub(crate) fn decode_view(
 			namespace,
 			kind,
 			columns,
+			row_shape,
 			primary_key,
 			partition_by,
 			sort,
@@ -140,6 +142,7 @@ pub(crate) fn decode_view(
 				namespace,
 				kind,
 				columns,
+				row_shape,
 				primary_key,
 				partition_by,
 				capacity,
@@ -163,6 +166,7 @@ pub(crate) fn decode_view(
 				namespace,
 				kind,
 				columns,
+				row_shape,
 				primary_key,
 				partition_by,
 				key,
@@ -183,6 +187,7 @@ pub(crate) fn decode_view(
 				namespace,
 				kind,
 				columns,
+				row_shape,
 				primary_key,
 				partition_by,
 				queue: QueueId(view_queue::get_queue(EncodedCatalogRow::view(&side.bytes))),
@@ -196,6 +201,7 @@ pub(crate) fn decode_view(
 			namespace,
 			kind,
 			columns,
+			row_shape,
 			primary_key,
 			partition_by,
 			sort,

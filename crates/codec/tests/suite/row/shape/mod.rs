@@ -3,7 +3,6 @@
 
 mod discriminant;
 mod family;
-mod fingerprint;
 mod registered;
 mod values;
 
@@ -27,7 +26,7 @@ fn test_shape_creation() {
 }
 
 #[test]
-fn test_shape_fingerprint_deterministic() {
+fn test_shape_equal_for_same_fields() {
 	let fields1 = vec![RowShapeField::of("a", ValueType::Int32), RowShapeField::of("b", ValueType::Utf8)];
 
 	let fields2 = vec![RowShapeField::of("a", ValueType::Int32), RowShapeField::of("b", ValueType::Utf8)];
@@ -35,16 +34,16 @@ fn test_shape_fingerprint_deterministic() {
 	let shape1 = RowShape::new(RowFamily::Table, fields1);
 	let shape2 = RowShape::new(RowFamily::Table, fields2);
 
-	assert_eq!(shape1.fingerprint(), shape2.fingerprint());
+	assert_eq!(shape1, shape2);
 }
 
 #[test]
-fn test_shape_fingerprint_different_for_different_shapes() {
+fn test_shape_not_equal_for_different_types() {
 	let fields1 = vec![RowShapeField::of("a", ValueType::Int32)];
 	let fields2 = vec![RowShapeField::of("a", ValueType::Int64)];
 
 	let shape1 = RowShape::new(RowFamily::Table, fields1);
 	let shape2 = RowShape::new(RowFamily::Table, fields2);
 
-	assert_ne!(shape1.fingerprint(), shape2.fingerprint());
+	assert_ne!(shape1, shape2);
 }

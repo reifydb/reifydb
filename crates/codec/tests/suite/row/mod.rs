@@ -10,5 +10,6 @@ mod queue;
 mod ringbuffer;
 mod series;
 mod shape;
+mod shape_number;
 mod table;
 mod wire;

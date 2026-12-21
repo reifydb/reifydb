@@ -7,12 +7,13 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	operator::state::{decode_body, encode},
 	pod::EncodedPodRow,
-	shape::{RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint},
+	shape::{RowFamily, RowShape, RowShapeField, number::OperatorShapeNumber},
 };
 use reifydb_core::{
+	internal,
 	key::{
 		operator::{
-			keyspace::join::{JoinLeft, JoinRight, JoinSchema, JoinSchemaKey},
+			keyspace::join::{JoinLeft, JoinRight, JoinSchema, JoinShapeKey},
 			state::{GroupStateKey, group::GroupId},
 		},
 		typed::direction::Asc,
@@ -58,12 +59,12 @@ impl Store {
 		GroupId::hashed(*hash)
 	}
 
-	fn schema_key(&self, fingerprint: RowShapeFingerprint) -> GroupStateKey {
+	fn shape_key(&self, number: OperatorShapeNumber) -> GroupStateKey {
 		typed_key::<JoinSchema>(
 			GroupId::ROOT,
-			&JoinSchemaKey {
+			&JoinShapeKey {
 				side: Asc(self.side.tag()),
-				fingerprint: Asc(fingerprint),
+				number: Asc(u64::from(number.0)),
 			},
 		)
 	}
@@ -228,44 +229,41 @@ impl Store {
 		self.holds_rows(host, self.group_of(hash))
 	}
 
-	pub(crate) fn get_row_shape(
+	pub(crate) fn shape_number(
 		&self,
 		host: &mut dyn HostContext,
-		fingerprint: RowShapeFingerprint,
-	) -> Result<Option<RowShape>, ValueError> {
-		let key = self.schema_key(fingerprint);
-		if let Some(cached) = host.row_shape_cache().get(key.as_encoded()).cloned() {
-			return Ok(Some(cached));
-		}
-		match host.state_get(from_ref(&key))?.pop().flatten() {
-			Some(row) => {
-				if row.is_empty() {
-					return Ok(None);
-				}
-				let fields: Vec<RowShapeField> =
-					decode_body::<Vec<RowShapeField>>(&row).map_err(|e| {
-						ValueError::from(FlowAsyncError::Decode {
-							state: "row shape",
-							cause: e.to_string(),
-						})
-					})?;
-				let shape = RowShape::new(RowFamily::Pod, fields);
-				host.row_shape_cache().insert(key.as_encoded().clone(), shape.clone());
-				Ok(Some(shape))
+		shape: &RowShape,
+	) -> Result<OperatorShapeNumber, ValueError> {
+		let mut next = 0u32;
+		loop {
+			let key = self.shape_key(OperatorShapeNumber(next));
+			match host.row_shape_cache().get(key.as_encoded()) {
+				Some(cached) if cached == shape => return Ok(OperatorShapeNumber(next)),
+				Some(_) => next = next_shape_number(next)?,
+				None => break,
 			}
-			None => Ok(None),
 		}
-	}
-
-	pub(crate) fn set_row_shape(&self, host: &mut dyn HostContext, shape: &RowShape) -> Result<(), ValueError> {
-		let key = self.schema_key(shape.fingerprint());
-		if host.row_shape_cache().contains_key(key.as_encoded()) {
-			return Ok(());
+		for (suffix, row) in host.state_scan_in::<JoinSchema>(
+			GroupId::ROOT,
+			Bound::Included(&JoinShapeKey {
+				side: Asc(self.side.tag()),
+				number: Asc(u64::from(next)),
+			}),
+			None,
+		)? {
+			if suffix.side.0 != self.side.tag() {
+				continue;
+			}
+			let number = stored_shape_number(suffix.number.0)?;
+			let stored = decode_shape(&row)?;
+			host.row_shape_cache().insert(self.shape_key(number).as_encoded().clone(), stored.clone());
+			if &stored == shape {
+				return Ok(number);
+			}
+			next = next.max(next_shape_number(number.0)?);
 		}
-		if host.state_get(from_ref(&key))?.pop().flatten().is_some() {
-			host.row_shape_cache().insert(key.as_encoded().clone(), shape.clone());
-			return Ok(());
-		}
+		let number = OperatorShapeNumber(next);
+		let key = self.shape_key(number);
 		let row = encode(&shape.fields().to_vec()).map_err(|e| {
 			ValueError::from(FlowAsyncError::Encode {
 				state: "row shape",
@@ -274,8 +272,45 @@ impl Store {
 		})?;
 		host.state_set(vec![(key.clone(), row)])?;
 		host.row_shape_cache().insert(key.as_encoded().clone(), shape.clone());
-		Ok(())
+		Ok(number)
 	}
+
+	pub(crate) fn shape_of_number(
+		&self,
+		host: &mut dyn HostContext,
+		number: OperatorShapeNumber,
+	) -> Result<Option<RowShape>, ValueError> {
+		let key = self.shape_key(number);
+		if let Some(cached) = host.row_shape_cache().get(key.as_encoded()).cloned() {
+			return Ok(Some(cached));
+		}
+		let Some(row) = host.state_get(from_ref(&key))?.pop().flatten() else {
+			return Ok(None);
+		};
+		let shape = decode_shape(&row)?;
+		host.row_shape_cache().insert(key.as_encoded().clone(), shape.clone());
+		Ok(Some(shape))
+	}
+}
+
+fn decode_shape(row: &EncodedPodRow) -> Result<RowShape, ValueError> {
+	let fields = decode_body::<Vec<RowShapeField>>(row).map_err(|e| {
+		ValueError::from(FlowAsyncError::Decode {
+			state: "row shape",
+			cause: e.to_string(),
+		})
+	})?;
+	Ok(RowShape::from_layout(RowFamily::Pod, fields))
+}
+
+fn stored_shape_number(number: u64) -> Result<OperatorShapeNumber, ValueError> {
+	u32::try_from(number)
+		.map(OperatorShapeNumber)
+		.map_err(|_| ValueError(Box::new(internal!("Join shape number {} does not fit in u32", number))))
+}
+
+fn next_shape_number(number: u32) -> Result<u32, ValueError> {
+	number.checked_add(1).ok_or_else(|| ValueError(Box::new(internal!("Join shape numbers are exhausted"))))
 }
 
 #[cfg(test)]

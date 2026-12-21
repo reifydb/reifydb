@@ -120,6 +120,7 @@ fn view_def(partitioned: bool) -> View {
 		name: "rb".to_string(),
 		kind: ViewKind::Deferred,
 		columns,
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: if partitioned {
 			vec![PartitionColumn::stored("base")]
@@ -1229,6 +1230,7 @@ fn sym_ring(dictionary: &Dictionary) -> (View, SinkRingBufferViewOperator) {
 		name: "rb".to_string(),
 		kind: ViewKind::Deferred,
 		columns: vec![n, emit_sym_column(2, 1, dictionary)],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),
 		capacity: 2,

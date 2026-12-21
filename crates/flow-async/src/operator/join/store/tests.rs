@@ -224,59 +224,8 @@ fn removing_an_absent_row_is_invisible_to_every_reader() {
 }
 
 #[test]
-fn get_row_shape_round_trips_written_shape() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(20);
-	let store = Store::new(JoinSide::Left, Vec::new());
-
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
-	store.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
-
-	let got = store.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap();
-	assert_eq!(got, Some(shape));
-}
-
-#[test]
-fn get_row_shape_loads_from_state_when_cache_is_cold() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(21);
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
-
-	let writer = Store::new(JoinSide::Left, Vec::new());
-	writer.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
-
-	let reader = Store::new(JoinSide::Left, Vec::new());
-	let got = reader.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap();
-	assert_eq!(got, Some(shape), "a cold in-memory cache must fall back to the persisted shape");
-}
-
-#[test]
-fn each_side_keeps_its_own_shape_under_one_root_group_keyspace() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(52);
-	let left = Store::new(JoinSide::Left, Vec::new());
-	let right = Store::new(JoinSide::Right, Vec::new());
-
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
-	left.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
-
-	let cold_right = Store::new(JoinSide::Right, Vec::new());
-	assert_eq!(
-		cold_right.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap(),
-		None,
-		"one side writing a shape must not publish it to the other side"
-	);
-
-	right.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
-	let cold_right = Store::new(JoinSide::Right, Vec::new());
-	assert_eq!(cold_right.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap(), Some(shape));
-}
-
-#[test]
-fn one_operator_writing_a_shape_does_not_stand_in_for_another_operators_write() {
+fn one_operator_numbering_a_shape_does_not_stand_in_for_another_operators_write() {
+	// a number cached for one operator but never written under another leaves the second decoding against nothing
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let first = OperatorId(60);
@@ -284,17 +233,11 @@ fn one_operator_writing_a_shape_does_not_stand_in_for_another_operators_write() 
 	let store = Store::new(JoinSide::Left, Vec::new());
 
 	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
-	store.set_row_shape(&mut b(&mut txn, first), &shape).unwrap();
-	store.set_row_shape(&mut b(&mut txn, second), &shape).unwrap();
+	store.shape_number(&mut b(&mut txn, first), &shape).unwrap();
+	let number = store.shape_number(&mut b(&mut txn, second), &shape).unwrap();
 
-	let key = store.schema_key(shape.fingerprint());
-	assert!(
-		b(&mut txn, second).state_get(from_ref(&key)).unwrap().pop().flatten().is_some(),
-		"the second operator was told its shape was already stored because the first operator had \
-		 written an identical one, so nothing was written under it; the shape survives only as long \
-		 as the transaction that cached it, and the next run decodes rows against a shape that is \
-		 not there"
-	);
+	let key = store.shape_key(number);
+	assert!(b(&mut txn, second).state_get(from_ref(&key)).unwrap().pop().flatten().is_some());
 }
 
 #[test]
@@ -354,65 +297,6 @@ fn rows_for_key_stitches_full_and_partial_blocks_without_loss() {
 }
 
 #[test]
-fn get_row_shape_returns_none_when_shape_absent() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(22);
-	let store = Store::new(JoinSide::Right, Vec::new());
-
-	let fp = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]).fingerprint();
-	assert_eq!(store.get_row_shape(&mut b(&mut txn, operator), fp).unwrap(), None);
-}
-
-#[test]
-fn set_row_shape_persists_a_second_distinct_shape_on_the_same_instance() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(23);
-	let store = Store::new(JoinSide::Right, Vec::new());
-
-	let narrow = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
-	let wide = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
-
-	store.set_row_shape(&mut b(&mut txn, operator), &narrow).unwrap();
-	store.set_row_shape(&mut b(&mut txn, operator), &wide).unwrap();
-
-	assert_eq!(
-		store.get_row_shape(&mut b(&mut txn, operator), narrow.fingerprint()).unwrap(),
-		Some(narrow),
-		"the first shape this instance ever wrote must still resolve"
-	);
-	assert_eq!(
-		store.get_row_shape(&mut b(&mut txn, operator), wide.fingerprint()).unwrap(),
-		Some(wide),
-		"a second, differently-shaped write on the same instance must not be dropped"
-	);
-}
-
-#[test]
-fn set_row_shape_second_distinct_shape_survives_a_cold_instance() {
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	let operator = OperatorId(24);
-	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
-	let wide = RowShape::new(
-		RowFamily::Pod,
-		vec![RowShapeField::of("f0", ValueType::Int32), RowShapeField::of("f1", ValueType::Utf8)],
-	);
-
-	let writer = Store::new(JoinSide::Right, Vec::new());
-	writer.set_row_shape(&mut b(&mut txn, operator), &narrow).unwrap();
-	writer.set_row_shape(&mut b(&mut txn, operator), &wide).unwrap();
-
-	let reader = Store::new(JoinSide::Right, Vec::new());
-	assert_eq!(
-		reader.get_row_shape(&mut b(&mut txn, operator), wide.fingerprint()).unwrap(),
-		Some(wide),
-		"a cold in-memory cache must fall back to the persisted second shape, not just the first"
-	);
-}
-
-#[test]
 fn an_absent_key_reports_absent_on_every_read_path() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
@@ -464,4 +348,137 @@ fn a_cold_store_reports_presence_from_persisted_state() {
 		"a persisted key must survive a cold store as present"
 	);
 	assert!(!restarted.contains_key(&mut b(&mut txn, operator), &h(0xBBB)).unwrap());
+}
+
+#[test]
+fn two_shapes_on_one_side_never_share_a_shape_number() {
+	// a shared number decodes one shape's rows with the other's layout
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(70);
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+	let wide = RowShape::new(
+		RowFamily::Pod,
+		vec![RowShapeField::of("f0", ValueType::Int32), RowShapeField::of("f1", ValueType::Utf8)],
+	);
+
+	let narrow_number = store.shape_number(&mut b(&mut txn, operator), &narrow).unwrap();
+	let wide_number = store.shape_number(&mut b(&mut txn, operator), &wide).unwrap();
+
+	assert_ne!(narrow_number, wide_number);
+	assert_eq!(store.shape_of_number(&mut b(&mut txn, operator), narrow_number).unwrap(), Some(narrow));
+	assert_eq!(store.shape_of_number(&mut b(&mut txn, operator), wide_number).unwrap(), Some(wide));
+}
+
+#[test]
+fn shapes_differing_only_in_optionality_get_distinct_numbers() {
+	// the defined bit layout differs, so a shared number would misread none cells
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(71);
+	let store = Store::new(JoinSide::Right, Vec::new());
+	let bare = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+	let optional = RowShape::new(RowFamily::Pod, vec![RowShapeField::optional_of("f0", ValueType::Int32)]);
+
+	let bare_number = store.shape_number(&mut b(&mut txn, operator), &bare).unwrap();
+	let optional_number = store.shape_number(&mut b(&mut txn, operator), &optional).unwrap();
+
+	assert_ne!(bare_number, optional_number);
+}
+
+#[test]
+fn the_same_shape_twice_keeps_one_number() {
+	// a fresh number per batch would grow state per batch and split one shape into many decode runs
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(72);
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+	let equal = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+
+	let first = store.shape_number(&mut b(&mut txn, operator), &shape).unwrap();
+	let again = store.shape_number(&mut b(&mut txn, operator), &equal).unwrap();
+
+	assert_eq!(first, again);
+}
+
+#[test]
+fn a_shape_number_survives_a_cold_store() {
+	// a restart starts with no cache, so stored rows must still resolve their number from state alone
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(73);
+	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+	let wide = RowShape::new(
+		RowFamily::Pod,
+		vec![RowShapeField::of("f0", ValueType::Int32), RowShapeField::of("f1", ValueType::Utf8)],
+	);
+	let writer = Store::new(JoinSide::Right, Vec::new());
+	let narrow_number = writer.shape_number(&mut b(&mut txn, operator), &narrow).unwrap();
+	let wide_number = writer.shape_number(&mut b(&mut txn, operator), &wide).unwrap();
+
+	let reader = Store::new(JoinSide::Right, Vec::new());
+
+	assert_eq!(reader.shape_of_number(&mut b(&mut txn, operator), wide_number).unwrap(), Some(wide.clone()));
+	assert_eq!(reader.shape_number(&mut b(&mut txn, operator), &narrow).unwrap(), narrow_number);
+	assert_eq!(reader.shape_number(&mut b(&mut txn, operator), &wide).unwrap(), wide_number);
+}
+
+#[test]
+fn a_cold_store_never_reissues_a_taken_number_to_a_new_shape() {
+	// a reissued number aliases a new shape onto rows still stored under the old one
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(74);
+	let first = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+	let second = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Utf8)]);
+	let writer = Store::new(JoinSide::Left, Vec::new());
+	let first_number = writer.shape_number(&mut b(&mut txn, operator), &first).unwrap();
+
+	let reader = Store::new(JoinSide::Left, Vec::new());
+	let second_number = reader.shape_number(&mut b(&mut txn, operator), &second).unwrap();
+
+	assert_ne!(first_number, second_number);
+	assert_eq!(reader.shape_of_number(&mut b(&mut txn, operator), first_number).unwrap(), Some(first));
+}
+
+#[test]
+fn a_shape_number_is_scoped_to_its_side() {
+	// one side resolving the other side's number decodes right rows with a left layout
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(75);
+	let left = Store::new(JoinSide::Left, Vec::new());
+	let right = Store::new(JoinSide::Right, Vec::new());
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("l", ValueType::Int32)]);
+
+	let left_number = left.shape_number(&mut b(&mut txn, operator), &shape).unwrap();
+
+	assert_eq!(right.shape_of_number(&mut b(&mut txn, operator), left_number).unwrap(), None);
+	assert_eq!(left.shape_of_number(&mut b(&mut txn, operator), left_number).unwrap(), Some(shape));
+}
+
+#[test]
+fn a_shape_number_is_scoped_to_its_operator() {
+	// a number visible across operators lets one join decode another join's rows
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::of("f0", ValueType::Int32)]);
+
+	let number = store.shape_number(&mut b(&mut txn, OperatorId(76)), &shape).unwrap();
+
+	assert_eq!(store.shape_of_number(&mut b(&mut txn, OperatorId(77)), number).unwrap(), None);
+}
+
+#[test]
+fn an_unknown_shape_number_resolves_to_none() {
+	// a missing number must surface, never fall back to some other stored shape
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(78);
+	let store = Store::new(JoinSide::Right, Vec::new());
+
+	assert_eq!(store.shape_of_number(&mut b(&mut txn, operator), OperatorShapeNumber(9)).unwrap(), None);
 }

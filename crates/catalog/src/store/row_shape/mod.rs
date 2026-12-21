@@ -3,4 +3,5 @@
 
 pub(crate) mod create;
 pub(crate) mod find;
+pub(crate) mod register;
 pub(crate) mod shape;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::queue::{QueueDispatch, QueueDone, QueueRetry},
@@ -14,6 +15,7 @@ fn queue(id: QueueId, namespace: NamespaceId, name: &str) -> Queue {
 		namespace,
 		name: name.to_string(),
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		partition_by: vec![],
 		dispatch: QueueDispatch::Fifo {
 			ordered_by: None,

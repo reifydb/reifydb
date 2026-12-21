@@ -209,7 +209,7 @@ fn partition_and_ordered_by_cannot_name_the_reserved_change_column() {
 fn write_item(t: &TestEngine, queue: &Queue, row: u64, track: bool) -> EncodedBytes {
 	let catalog = t.inner().catalog();
 	let mut admin = t.inner().begin_admin(TestEngine::identity()).unwrap();
-	let shape = catalog.get_or_create_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
+	let shape = catalog.find_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
 	let mut encoded = shape.allocate_queue();
 	shape.set_value(&mut encoded, 0, &Value::Int32(row as i32)).expect("test row value must encode");
 	shape.set_value(&mut encoded, 1, &Value::Utf8("a".to_string())).expect("test row value must encode");

@@ -107,7 +107,7 @@ fn queue_of_view(t: &TestEngine) -> Queue {
 fn enqueue(t: &TestEngine, queue: &Queue) {
 	let catalog = t.inner().catalog();
 	let mut admin = t.inner().begin_admin(TestEngine::identity()).unwrap();
-	let shape = catalog.get_or_create_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
+	let shape = catalog.find_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
 	let mut encoded = shape.allocate_queue();
 	shape.set_value(&mut encoded, 0, &Value::Int32(1)).expect("test row value must encode");
 	shape.set_value(&mut encoded, 1, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()))

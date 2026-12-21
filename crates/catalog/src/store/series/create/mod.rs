@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -74,10 +75,20 @@ impl CatalogStore {
 		Self::reject_existing_series(txn, namespace_id, &to_create.name)?;
 
 		let series_id = SystemSequence::next_series_id(txn)?;
-		Self::install_series(txn, series_id, namespace_id, &to_create)?;
 		let columns = Self::insert_series_columns(txn, series_id, &to_create)?;
+		let row_shape = Self::register_series_row_shape(txn, &to_create.key, &columns)?;
+		Self::install_series(txn, series_id, namespace_id, &to_create, row_shape)?;
 		Self::initialize_series_metadata(txn, series_id)?;
-		Ok(Self::built_series(series_id, to_create, columns))
+		Ok(Self::built_series(series_id, to_create, columns, row_shape))
+	}
+
+	fn register_series_row_shape(
+		txn: &mut AdminTransaction,
+		key: &SeriesKey,
+		columns: &[Column],
+	) -> Result<RowShapeId, ValueError> {
+		let fields = Self::series_shape_fields(&mut Transaction::Admin(&mut *txn), key, columns)?;
+		Ok(Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Series, fields)?.id())
 	}
 
 	fn validate_series(to_create: &SeriesToCreate) -> Result<(), ValueError> {
@@ -87,12 +98,18 @@ impl CatalogStore {
 		reject_invalid_encoding(&to_create.name, to_create.encoding.as_ref())
 	}
 
-	fn built_series(id: SeriesId, to_create: SeriesToCreate, columns: Vec<Column>) -> Series {
+	fn built_series(
+		id: SeriesId,
+		to_create: SeriesToCreate,
+		columns: Vec<Column>,
+		row_shape: RowShapeId,
+	) -> Series {
 		Series {
 			id,
 			namespace: to_create.namespace,
 			name: to_create.name.text().to_string(),
 			columns,
+			row_shape,
 			tag: to_create.tag,
 			key: to_create.key,
 			primary_key: None,
@@ -132,8 +149,9 @@ impl CatalogStore {
 		series_id: SeriesId,
 		namespace_id: NamespaceId,
 		to_create: &SeriesToCreate,
+		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
-		Self::store_series(txn, series_id, namespace_id, to_create)?;
+		Self::store_series(txn, series_id, namespace_id, to_create, row_shape)?;
 		Self::link_series_to_namespace(txn, namespace_id, series_id, to_create.name.text())
 	}
 
@@ -142,8 +160,10 @@ impl CatalogStore {
 		series_id: SeriesId,
 		namespace: NamespaceId,
 		to_create: &SeriesToCreate,
+		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
 		let mut row = series::allocate();
+		series::set_row_shape(&mut row, row_shape.0);
 		series::set_id(&mut row, u64::from(series_id));
 		series::set_namespace(&mut row, u64::from(namespace));
 		series::set_name(&mut row, to_create.name.text());
@@ -239,10 +259,11 @@ impl CatalogStore {
 		Self::validate_series(&to_create)?;
 
 		let namespace_id = to_create.namespace;
-		Self::install_series(txn, series_id, namespace_id, &to_create)?;
 		let columns = Self::insert_series_columns_with_ids(txn, series_id, &to_create, column_ids)?;
+		let row_shape = Self::register_series_row_shape(txn, &to_create.key, &columns)?;
+		Self::install_series(txn, series_id, namespace_id, &to_create, row_shape)?;
 		Self::initialize_series_metadata(txn, series_id)?;
-		Ok(Self::built_series(series_id, to_create, columns))
+		Ok(Self::built_series(series_id, to_create, columns, row_shape))
 	}
 
 	fn insert_series_columns_with_ids(

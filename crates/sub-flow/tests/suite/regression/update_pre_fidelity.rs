@@ -619,7 +619,11 @@ mod join {
 // view keys an update's `pre` by row number and never reads its values. Measured, not assumed -
 // decoding `post` but not `pre` passes all 160 iterations of the source sweeps.
 mod source {
-	use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
+	use reifydb_codec::row::{
+		layout::RowLayout,
+		shape::{RowFamily, id::RowShapeId},
+		view::Row,
+	};
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, TimeSource},
 		interface::{
@@ -668,6 +672,7 @@ mod source {
 			namespace: NamespaceId(1),
 			name: "src".to_string(),
 			columns: vec![],
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: vec![],
 			time: TimeSource::Processing,
@@ -680,6 +685,7 @@ mod source {
 			namespace: NamespaceId(1),
 			name: "src".to_string(),
 			columns: vec![],
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			capacity: 64,
 			partition_by: vec![],
@@ -694,6 +700,7 @@ mod source {
 			name: "src".to_string(),
 			kind: ViewKind::Deferred,
 			columns: vec![],
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: vec![],
 			key: SeriesKey::Integer {

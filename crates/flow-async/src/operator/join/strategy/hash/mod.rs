@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	envelope::EnvelopeBuilder,
 	layout::RowLayout,
 	pod::EncodedPodRow,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, number::OperatorShapeNumber},
 	view::{Row, RowSlot},
 };
 use reifydb_core::{internal_err, key::operator::state::group::GroupId};
@@ -86,9 +86,9 @@ impl JoinRows {
 			Some(encoded) => encoded,
 			None => {
 				let shape = build_shape(host, &self.rows)?;
-				store.set_row_shape(host, &shape)?;
+				let number = store.shape_number(host, &shape)?;
 				let numbers = self.rows.row_numbers()?.to_vec();
-				let rows = encode_rows(&shape, &self.rows, self.side)?;
+				let rows = encode_rows(&shape, number, &self.rows, self.side)?;
 				EncodedRows {
 					numbers,
 					rows,
@@ -147,10 +147,15 @@ impl EncodedRows {
 	}
 }
 
-fn encode_rows(shape: &RowShape, rows: &SideRows, side: JoinSide) -> Result<Vec<EncodedPodRow>, ValueError> {
+fn encode_rows(
+	shape: &RowShape,
+	number: OperatorShapeNumber,
+	rows: &SideRows,
+	side: JoinSide,
+) -> Result<Vec<EncodedPodRow>, ValueError> {
 	let slots: Vec<_> = rows.layout().user_columns().map(|column| column.slot).collect();
 	let stamps = Stamps::of(rows, side)?;
-	let base = EnvelopeBuilder::new().fingerprint(shape.fingerprint());
+	let base = EnvelopeBuilder::new().shape_number(number);
 	rows.rows()
 		.iter()
 		.map(|row| {

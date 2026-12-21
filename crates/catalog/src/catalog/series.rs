@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::{RowFamily, RowShapeField, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -22,10 +22,7 @@ use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
-	value::{
-		constraint::TypeConstraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId,
-		value_type::ValueType,
-	},
+	value::{constraint::TypeConstraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId},
 };
 use tracing::{instrument, warn};
 
@@ -259,38 +256,12 @@ impl Catalog {
 		})
 	}
 
-	pub fn get_or_create_series_shape(
-		&self,
-		txn: &mut Transaction<'_>,
-		series: &Series,
-	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.series_shape_fields(txn, series)?;
-		self.get_or_create_row_shape(txn, RowFamily::Series, fields)
-	}
-
 	pub fn find_series_shape(
 		&self,
 		txn: &mut Transaction<'_>,
 		series: &Series,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.series_shape_fields(txn, series)?;
-		self.find_row_shape(txn, RowFamily::Series, fields)
-	}
-
-	fn series_shape_fields(
-		&self,
-		txn: &mut Transaction<'_>,
-		series: &Series,
-	) -> Result<Vec<RowShapeField>, ValueError> {
-		let mut fields = Vec::with_capacity(series.columns.len());
-
-		let key_column = series.key.column();
-		let key_col = series.columns.iter().find(|c| c.name == key_column);
-		let key_type =
-			key_col.map(|c| c.constraint.clone()).unwrap_or_else(|| TypeConstraint::of(ValueType::Int64));
-		fields.push(RowShapeField::new(key_column.to_string(), key_type));
-		fields.extend(self.column_shape_fields(txn, series.data_columns())?);
-		Ok(fields)
+		self.registered_row_shape(txn, series.row_shape)
 	}
 
 	#[instrument(name = "catalog::series::create", level = "info", skip(self, txn, to_create))]
@@ -306,8 +277,6 @@ impl Catalog {
 		let series = CatalogStore::create_series(txn, to_create.into())?;
 		txn.track_series_created(series.clone())?;
 
-		self.get_or_create_series_shape(&mut Transaction::Admin(&mut *txn), &series)?;
-
 		Ok(series)
 	}
 
@@ -320,8 +289,6 @@ impl Catalog {
 	) -> Result<Series, ValueError> {
 		let series = CatalogStore::create_series_with_id(txn, series_id, to_create.into(), column_ids)?;
 		txn.track_series_created(series.clone())?;
-
-		self.get_or_create_series_shape(&mut Transaction::Admin(&mut *txn), &series)?;
 
 		Ok(series)
 	}

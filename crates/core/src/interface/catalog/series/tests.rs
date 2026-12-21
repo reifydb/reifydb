@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
+
 use super::*;
 
 #[test]
@@ -120,6 +122,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		columns,
+		row_shape: RowShapeId(1),
 		tag: Some(SumTypeId(9)),
 		key: SeriesKey::Integer {
 			column: "ts".to_string(),
@@ -200,6 +203,7 @@ fn a_catalog_dictionary_column_lays_out_with_its_declared_type() {
 			column(0, "ts", TypeConstraint::of(ValueType::Int64), None),
 			column(1, "token", TypeConstraint::optional_of(ValueType::Utf8), Some(DictionaryId(4))),
 		],
+		row_shape: RowShapeId(1),
 		tag: None,
 		key: SeriesKey::Integer {
 			column: "ts".to_string(),

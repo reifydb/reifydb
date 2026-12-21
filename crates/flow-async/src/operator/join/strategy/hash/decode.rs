@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	envelope::Envelope,
 	layout::RowLayout,
 	pod::EncodedPodRow,
-	shape::{RowShapeField, fingerprint::RowShapeFingerprint},
+	shape::{RowShapeField, number::OperatorShapeNumber},
 	view::Row,
 };
 use reifydb_core::internal;
@@ -61,12 +61,12 @@ fn stamp_value(column: SystemColumn, envelope: &Envelope) -> Value {
 pub(crate) fn decode_run(
 	host: &mut dyn HostContext,
 	store: &Store,
-	fingerprint: RowShapeFingerprint,
+	number: OperatorShapeNumber,
 	ids: &[RowNumber],
 	bytes_slice: &[EncodedBytes],
 ) -> Result<SideRows, ValueError> {
 	let shape = store
-		.get_row_shape(host, fingerprint)?
+		.shape_of_number(host, number)?
 		.ok_or_else(|| ValueError(Box::new(internal!("Row shape not found in store"))))?;
 	let mut envelopes: Vec<&Envelope> = Vec::with_capacity(bytes_slice.len());
 	for bytes in bytes_slice {
@@ -228,25 +228,25 @@ pub(crate) fn decode_runs(
 	block: Vec<(RowNumber, EncodedBytes)>,
 ) -> Result<Vec<SideRows>, ValueError> {
 	let mut runs: Vec<SideRows> = Vec::new();
-	let mut run_fingerprint: Option<RowShapeFingerprint> = None;
+	let mut run_number: Option<OperatorShapeNumber> = None;
 	let mut run_ids: Vec<RowNumber> = Vec::new();
 	let mut run: Vec<EncodedBytes> = Vec::new();
 
 	for (id, row) in block {
-		let fingerprint = Envelope::try_view(EncodedPodRow::view(&row))?.fingerprint().ok_or_else(|| {
-			ValueError(Box::new(internal!("Join state row carries no shape fingerprint")))
-		})?;
-		if run_fingerprint.is_some_and(|current| current != fingerprint) {
-			runs.push(decode_run(host, store, run_fingerprint.unwrap(), &run_ids, &run)?);
+		let number = Envelope::try_view(EncodedPodRow::view(&row))?
+			.shape_number()
+			.ok_or_else(|| ValueError(Box::new(internal!("Join state row carries no shape number"))))?;
+		if let Some(current) = run_number.filter(|current| *current != number) {
+			runs.push(decode_run(host, store, current, &run_ids, &run)?);
 			run_ids.clear();
 			run.clear();
 		}
-		run_fingerprint = Some(fingerprint);
+		run_number = Some(number);
 		run_ids.push(id);
 		run.push(row);
 	}
-	if let Some(fingerprint) = run_fingerprint {
-		runs.push(decode_run(host, store, fingerprint, &run_ids, &run)?);
+	if let Some(number) = run_number {
+		runs.push(decode_run(host, store, number, &run_ids, &run)?);
 	}
 	Ok(runs)
 }

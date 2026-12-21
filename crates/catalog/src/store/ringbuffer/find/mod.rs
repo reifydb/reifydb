@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{catalog::EncodedCatalogRow, pod::EncodedPodRow};
+use reifydb_codec::row::{catalog::EncodedCatalogRow, pod::EncodedPodRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::catalog::{
 		id::{buffer::RingBufferId, object::NamespaceId},
@@ -52,6 +52,7 @@ impl CatalogStore {
 			primary_key: Self::find_primary_key(rx, id)?,
 			partition_by,
 			time: decode_ringbuffer_time(&bytes)?,
+			row_shape: RowShapeId(ringbuffer::get_row_shape(&bytes)),
 		}))
 	}
 

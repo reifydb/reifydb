@@ -248,7 +248,6 @@ fn column_type(tokens: &[TokenTree]) -> Option<KeyColumn> {
 		"DictionaryId" => Some(KeyColumn::DictionaryId),
 		"ProcedureId" => Some(KeyColumn::ProcedureId),
 		"ColumnPropertyId" => Some(KeyColumn::ColumnPropertyId),
-		"RowShapeFingerprint" => Some(KeyColumn::RowShapeFingerprint),
 		"RowShapeId" => Some(KeyColumn::RowShapeId),
 		"IndexId" => Some(KeyColumn::IndexId),
 		"RelationshipId" => Some(KeyColumn::RelationshipId),

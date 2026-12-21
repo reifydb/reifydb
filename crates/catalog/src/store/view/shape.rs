@@ -21,6 +21,7 @@ catalog_shape! {
 		tag_id: u64,
 		partition_by: utf8,
 		sort: utf8,
+		row_shape: u32,
 	}
 
 	pub(crate) view_namespace {

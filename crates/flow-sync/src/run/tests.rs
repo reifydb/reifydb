@@ -3,7 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_codec::row::{shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	shape::{RowFamily, id::RowShapeId},
+	view::Row,
+};
 use reifydb_core::{
 	common::{TimeDomain, TimeSource},
 	flow::{
@@ -71,6 +74,7 @@ fn transactional_view(id: ViewId) -> View {
 		name: format!("view_{}", id.0),
 		kind: ViewKind::Transactional,
 		columns: columns(),
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),
 		sort: Vec::new(),
@@ -86,6 +90,7 @@ fn memory_txn(flows: Vec<FlowDag>) -> TestingTx {
 			namespace: NamespaceId(1),
 			name: "t".to_string(),
 			columns: columns(),
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: Vec::new(),
 			time: TimeSource::Processing,

@@ -25,7 +25,7 @@ pub fn encode_rows(shape: &RowShape, rows: &[Row]) -> Result<Vec<u8>, EncodeErro
 pub fn decode_rows(bytes: &[u8]) -> Result<(RowShape, Vec<Row>), DecodeError> {
 	let (inner, encoded): (Inner, Vec<Vec<u8>>) =
 		from_bytes(bytes).map_err(|error| DecodeError::Deserialization(error.to_string()))?;
-	let shape = RowShape::from_parts(inner.family, inner.fingerprint, inner.fields);
+	let shape = RowShape::from_layout(inner.family, inner.fields);
 	let rows = encoded.iter().map(|row| decode_row(&shape, row)).collect::<Result<Vec<Row>, DecodeError>>()?;
 	Ok((shape, rows))
 }

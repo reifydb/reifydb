@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	shape::{RowFamily, id::RowShapeId},
+	view::Row,
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeDomain, TimeSource},
 	flow::{
@@ -69,6 +72,7 @@ fn memory_txn() -> TestingTx {
 			namespace: NamespaceId(1),
 			name: "t".to_string(),
 			columns: columns(),
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: Vec::new(),
 			time: TimeSource::Processing,
@@ -91,6 +95,7 @@ fn memory_txn() -> TestingTx {
 			name: "u".to_string(),
 			kind: ViewKind::Transactional,
 			columns: columns(),
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: Vec::new(),
 			sort: Vec::new(),
@@ -104,6 +109,7 @@ fn memory_txn() -> TestingTx {
 			name: "s".to_string(),
 			kind: ViewKind::Transactional,
 			columns: columns(),
+			row_shape: RowShapeId(1),
 			primary_key: None,
 			partition_by: Vec::new(),
 			sort: Vec::new(),

@@ -6,10 +6,7 @@ use std::{
 	slice::from_ref,
 };
 
-use reifydb_codec::row::shape::{
-	RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint, id::RowShapeId,
-	registered::RegisteredRowShape,
-};
+use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_value::value::{
 	Value, constraint::TypeConstraint, digest::Digest, duration::Duration, value_type::ValueType,
 };
@@ -250,11 +247,11 @@ fn writing_a_digest_of_another_type_into_a_digest_field_panics_naming_the_column
 }
 
 #[test]
-fn a_digest_field_fingerprint_is_stable_and_tracks_inner_type_and_accuracy() {
-	// Two digest types sharing a fingerprint would reuse one stored shape and misread each other's rows.
-	let fingerprint = |tc: TypeConstraint| compute_fingerprint(RowFamily::Table, &[RowShapeField::new("d", tc)]);
-	let base = fingerprint(bare(digest_type(ValueType::Float64, 10_000)));
-	assert_eq!(base, fingerprint(bare(digest_type(ValueType::Float64, 10_000))));
+fn a_digest_field_shape_is_stable_and_tracks_inner_type_and_accuracy() {
+	// Two digest types comparing equal would reuse one stored shape and misread each other's rows.
+	let shape = |tc: TypeConstraint| RowShape::new(RowFamily::Table, vec![RowShapeField::new("d", tc)]);
+	let base = shape(bare(digest_type(ValueType::Float64, 10_000)));
+	assert_eq!(base, shape(bare(digest_type(ValueType::Float64, 10_000))));
 	for other in [
 		bare(digest_type(ValueType::Float64, 10_001)),
 		bare(digest_type(ValueType::Float32, 10_000)),
@@ -262,10 +259,6 @@ fn a_digest_field_fingerprint_is_stable_and_tracks_inner_type_and_accuracy() {
 		option(digest_type(ValueType::Float64, 10_000)),
 		bare(ValueType::Blob),
 	] {
-		assert_ne!(
-			base,
-			fingerprint(other.clone()),
-			"{other:?} shares a fingerprint with Digest(Float64, 0.01)"
-		);
+		assert_ne!(base, shape(other.clone()), "{other:?} compares equal to Digest(Float64, 0.01)");
 	}
 }

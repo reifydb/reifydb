@@ -41,7 +41,7 @@ use std::collections::BTreeSet;
 use std::{ops, sync::Arc};
 
 use crossbeam_skiplist::SkipMap;
-use reifydb_codec::row::shape::{fingerprint::RowShapeFingerprint, id::RowShapeId, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_core::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
@@ -284,7 +284,6 @@ pub struct CatalogCacheInner {
 	pub(crate) vtable_user_by_name: SkipMap<(NamespaceId, String), VTableId>,
 
 	pub(crate) row_shapes: SkipMap<RowShapeId, RegisteredRowShape>,
-	pub(crate) row_shape_ids: SkipMap<RowShapeFingerprint, RowShapeId>,
 	pub(crate) column_blocks: SkipMap<ColumnBlockId, MultiVersionColumnBlock>,
 	pub(crate) column_blocks_for_series: SkipMap<SeriesId, SeriesBlocks>,
 
@@ -382,7 +381,6 @@ impl CatalogCache {
 			vtable_user: SkipMap::new(),
 			vtable_user_by_name: SkipMap::new(),
 			row_shapes: SkipMap::new(),
-			row_shape_ids: SkipMap::new(),
 			column_blocks: SkipMap::new(),
 			column_blocks_for_series: SkipMap::new(),
 			row_sequences: RowSequenceBlocks::new(),

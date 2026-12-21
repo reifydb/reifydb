@@ -70,9 +70,6 @@ impl Ord for TaggedKey {
 			(TaggedKey::FlowVersion(left), TaggedKey::FlowVersion(right)) => left.cmp_fields(right),
 			(TaggedKey::RowShape(left), TaggedKey::RowShape(right)) => left.cmp_fields(right),
 			(TaggedKey::RowShapeField(left), TaggedKey::RowShapeField(right)) => left.cmp_fields(right),
-			(TaggedKey::RowShapeFingerprint(left), TaggedKey::RowShapeFingerprint(right)) => {
-				left.cmp_fields(right)
-			}
 			(TaggedKey::SumType(left), TaggedKey::SumType(right)) => left.cmp_fields(right),
 			(TaggedKey::NamespaceSumType(left), TaggedKey::NamespaceSumType(right)) => {
 				left.cmp_fields(right)

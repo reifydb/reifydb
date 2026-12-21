@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -98,22 +98,12 @@ impl From<QueueToCreate> for StoreQueueToCreate {
 }
 
 impl Catalog {
-	pub fn get_or_create_queue_shape(
-		&self,
-		txn: &mut Transaction<'_>,
-		queue: &Queue,
-	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.column_shape_fields(txn, &queue.columns)?;
-		self.get_or_create_row_shape(txn, RowFamily::Queue, fields)
-	}
-
 	pub fn find_queue_shape(
 		&self,
 		txn: &mut Transaction<'_>,
 		queue: &Queue,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = self.column_shape_fields(txn, &queue.columns)?;
-		self.find_row_shape(txn, RowFamily::Queue, fields)
+		self.registered_row_shape(txn, queue.row_shape)
 	}
 
 	pub fn queue_next_due_at(
@@ -301,8 +291,6 @@ impl Catalog {
 		)?;
 		let queue = CatalogStore::create_queue(txn, to_create.into())?;
 		txn.track_queue_created(queue.clone())?;
-
-		self.get_or_create_queue_shape(&mut Transaction::Admin(&mut *txn), &queue)?;
 
 		Ok(queue)
 	}

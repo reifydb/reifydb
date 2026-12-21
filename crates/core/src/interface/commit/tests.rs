@@ -46,7 +46,6 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::SumType => {}
 		KeyTag::NamespaceSumType => {}
 		KeyTag::RowShapeField => {}
-		KeyTag::RowShapeFingerprint => {}
 		KeyTag::Handler => {}
 		KeyTag::NamespaceHandler => {}
 		KeyTag::VariantHandler => {}
@@ -356,12 +355,6 @@ fn test_include_namespace_sum_type() {
 #[test]
 fn test_include_shape_field() {
 	assert!(!is_commit_excluded(KeyTag::RowShapeField));
-}
-
-#[test]
-fn test_include_shape_fingerprint() {
-	// excluding the index would let a replica register the same shape under a second id
-	assert!(!is_commit_excluded(KeyTag::RowShapeFingerprint));
 }
 
 #[test]

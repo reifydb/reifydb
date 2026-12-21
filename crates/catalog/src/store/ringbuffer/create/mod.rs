@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -68,10 +69,14 @@ impl CatalogStore {
 		let ringbuffer_id = SystemSequence::next_ringbuffer_id(txn)?;
 		let is_partitioned = !to_create.partition_by.is_empty();
 
-		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create)?;
+		let columns = Self::insert_ringbuffer_columns(txn, ringbuffer_id, to_create.clone())?;
+		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
+		let row_shape =
+			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::RingBuffer, fields)?
+				.id();
+		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create, row_shape)?;
 		Self::link_ringbuffer_to_namespace(txn, namespace_id, ringbuffer_id, to_create.name.text())?;
-		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create);
-		let columns = Self::insert_ringbuffer_columns(txn, ringbuffer_id, to_create)?;
+		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create, row_shape);
 		if !is_partitioned {
 			Self::initialize_ringbuffer_metadata(txn, ringbuffer_id)?;
 		}
@@ -86,12 +91,17 @@ impl CatalogStore {
 		reject_invalid_time(CatalogObjectKind::RingBuffer, &to_create.name, &to_create.time)
 	}
 
-	fn ringbuffer_without_columns(id: RingBufferId, to_create: &RingBufferToCreate) -> RingBuffer {
+	fn ringbuffer_without_columns(
+		id: RingBufferId,
+		to_create: &RingBufferToCreate,
+		row_shape: RowShapeId,
+	) -> RingBuffer {
 		RingBuffer {
 			id,
 			namespace: to_create.namespace,
 			name: to_create.name.text().to_string(),
 			columns: Vec::new(),
+			row_shape,
 			capacity: to_create.capacity,
 			primary_key: None,
 			partition_by: to_create.partition_by.clone(),
@@ -128,8 +138,10 @@ impl CatalogStore {
 		ringbuffer: RingBufferId,
 		namespace: NamespaceId,
 		to_create: &RingBufferToCreate,
+		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
 		let mut row = ringbuffer::allocate();
+		ringbuffer::set_row_shape(&mut row, row_shape.0);
 		ringbuffer::set_id(&mut row, u64::from(ringbuffer));
 		ringbuffer::set_namespace(&mut row, u64::from(namespace));
 		ringbuffer::set_name(&mut row, to_create.name.text());
@@ -213,13 +225,17 @@ impl CatalogStore {
 
 		let namespace_id = to_create.namespace;
 
-		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create)?;
-		Self::link_ringbuffer_to_namespace(txn, namespace_id, ringbuffer_id, to_create.name.text())?;
-
 		let is_partitioned = !to_create.partition_by.is_empty();
 
-		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create);
-		let columns = Self::insert_ringbuffer_columns_with_ids(txn, ringbuffer_id, to_create, column_ids)?;
+		let columns =
+			Self::insert_ringbuffer_columns_with_ids(txn, ringbuffer_id, to_create.clone(), column_ids)?;
+		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
+		let row_shape =
+			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::RingBuffer, fields)?
+				.id();
+		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create, row_shape)?;
+		Self::link_ringbuffer_to_namespace(txn, namespace_id, ringbuffer_id, to_create.name.text())?;
+		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create, row_shape);
 		if !is_partitioned {
 			Self::initialize_ringbuffer_metadata(txn, ringbuffer_id)?;
 		}

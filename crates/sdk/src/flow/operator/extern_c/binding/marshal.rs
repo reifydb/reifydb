@@ -5,7 +5,7 @@ use std::{collections::HashMap, fmt::Display, ptr};
 
 use reifydb_codec::row::{
 	layout::RowLayout,
-	shape::{RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint},
+	shape::{RowFamily, RowShape, RowShapeField},
 	view::{Row, RowSlot},
 	wire::{encode_shape, encode_values_row},
 };
@@ -52,8 +52,7 @@ pub struct InputShapes {
 	dictionaries: Vec<u64>,
 	shape: RowShape,
 	shape_bytes: Vec<u8>,
-	matching: Vec<(RowShapeFingerprint, Vec<u8>)>,
-	rejected: Vec<RowShapeFingerprint>,
+	stored: StoredShapes,
 }
 
 impl InputShapes {
@@ -97,34 +96,59 @@ impl InputShapes {
 			dictionaries,
 			shape,
 			shape_bytes,
-			matching: Vec::new(),
-			rejected: Vec::new(),
+			stored: StoredShapes::new(),
 		})
 	}
 
 	fn stored_index(&mut self, stored: &RowShape) -> Result<Option<usize>, ValueError> {
-		let fingerprint = stored.fingerprint();
-		if let Some(index) = self.matching.iter().position(|(known, _)| *known == fingerprint) {
+		let stored_order = self.stored_order;
+		let user = self.user.len();
+		let shape = &self.shape;
+		self.stored.index_of(stored, |stored| {
+			stored_order
+				&& stored.field_count() == user
+				&& stored.fields().iter().zip(shape.fields()).all(|(stored, layout)| {
+					stored.name == layout.name
+						&& stored.constraint.get_type() == layout.constraint.get_type()
+				})
+		})
+	}
+}
+
+pub struct StoredShapes {
+	matching: Vec<(RowShape, Vec<u8>)>,
+	rejected: Vec<RowShape>,
+}
+
+impl StoredShapes {
+	pub fn new() -> Self {
+		Self {
+			matching: Vec::new(),
+			rejected: Vec::new(),
+		}
+	}
+
+	pub fn index_of(
+		&mut self,
+		stored: &RowShape,
+		accept: impl FnOnce(&RowShape) -> bool,
+	) -> Result<Option<usize>, ValueError> {
+		if let Some(index) = self.matching.iter().position(|(known, _)| known == stored) {
 			return Ok(Some(index));
 		}
-		if self.rejected.contains(&fingerprint) {
+		if self.rejected.contains(stored) {
 			return Ok(None);
 		}
-		if !self.matches(stored) {
-			self.rejected.push(fingerprint);
+		if !accept(stored) {
+			self.rejected.push(stored.clone());
 			return Ok(None);
 		}
-		self.matching.push((fingerprint, encode_shape(stored).map_err(encode_error)?));
+		self.matching.push((stored.clone(), encode_shape(stored).map_err(encode_error)?));
 		Ok(Some(self.matching.len() - 1))
 	}
 
-	fn matches(&self, stored: &RowShape) -> bool {
-		self.stored_order
-			&& stored.field_count() == self.user.len()
-			&& stored.fields().iter().zip(self.shape.fields()).all(|(stored, layout)| {
-				stored.name == layout.name
-					&& stored.constraint.get_type() == layout.constraint.get_type()
-			})
+	pub fn encoded(&self, index: usize) -> &[u8] {
+		&self.matching[index].1
 	}
 }
 
@@ -173,7 +197,7 @@ impl Arena {
 		let rows = change.diffs.iter().flat_map(diff_sides).flatten().flat_map(|rows| rows.iter());
 		let stored = stored_shape(rows, shapes)?;
 		let shape_bytes = match stored {
-			Some(index) => &shapes.matching[index].1,
+			Some(index) => shapes.stored.encoded(index),
 			None => &shapes.shape_bytes,
 		};
 		let shape = ExternCBuffer {
@@ -347,8 +371,7 @@ fn stored_shape<'r>(
 	let [base] = first.bases() else {
 		return Ok(None);
 	};
-	let fingerprint = base.shape().fingerprint();
-	let one_shape = rows.all(|row| matches!(row.bases(), [other] if other.shape().fingerprint() == fingerprint));
+	let one_shape = rows.all(|row| matches!(row.bases(), [other] if other.shape() == base.shape()));
 	if !one_shape {
 		return Ok(None);
 	}

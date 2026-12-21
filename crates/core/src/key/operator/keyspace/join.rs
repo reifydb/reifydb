@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::fingerprint::RowShapeFingerprint;
 use reifydb_macro::operator_state;
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
@@ -47,9 +46,9 @@ pub struct JoinPinKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct JoinSchemaKey {
+pub struct JoinShapeKey {
 	pub side: Asc<u8>,
-	pub fingerprint: Asc<RowShapeFingerprint>,
+	pub number: Asc<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
@@ -194,8 +193,8 @@ impl Keyspace for JoinSchema {
 	const ID: KeyspaceId = KeyspaceId::JOIN_SCHEMA;
 	const NAME: &'static str = "JOIN_SCHEMA";
 
-	type GroupedKey = JoinSchemaKey;
-	type Suffix = JoinSchemaKey;
+	type GroupedKey = JoinShapeKey;
+	type Suffix = JoinShapeKey;
 
 	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
 		(GroupId::ROOT, *key)

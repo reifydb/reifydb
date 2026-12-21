@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, id::RowShapeId},
+	view::Row,
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
@@ -78,6 +82,7 @@ fn trades_table() -> Table {
 				Some(SYMBOLS),
 			),
 		],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),
 		time: TimeSource::Processing,

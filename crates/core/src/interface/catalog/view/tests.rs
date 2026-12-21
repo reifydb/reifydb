@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::shape::id::RowShapeId;
+
 use super::*;
 
 #[test]
@@ -11,6 +13,7 @@ fn a_queue_view_stores_its_rows_under_its_queue_and_every_other_view_under_itsel
 		name: "q".to_string(),
 		kind: ViewKind::Deferred,
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		queue: QueueId(2),
@@ -27,6 +30,7 @@ fn a_queue_view_stores_its_rows_under_its_queue_and_every_other_view_under_itsel
 		name: "t".to_string(),
 		kind: ViewKind::Deferred,
 		columns: vec![],
+		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],
 		sort: vec![],
