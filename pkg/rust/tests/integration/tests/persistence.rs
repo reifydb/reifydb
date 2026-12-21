@@ -40,3 +40,23 @@ fn persistent_false_rows_are_not_durable_after_reopen() {
 	})
 	.unwrap();
 }
+
+#[test]
+fn persistent_false_rows_stay_queryable_after_a_flush_while_the_process_lives() {
+	// A flush that evicts the only copy of a non-persistent row loses it long before its ttl or a restart.
+	temp_dir(|dir| {
+		let mut db = TestDb::builder().running_clock().sqlite_at(&dir.join("persist_flush.reifydb"));
+		db.admin("create namespace demo");
+		db.admin(
+			"create table demo::transient { id: uint64 } with { time: processing, row: { ttl: 1h, persistent: false } }",
+		);
+		db.command("insert demo::transient [{ id: 1 }, { id: 2 }, { id: 3 }]");
+
+		db.run_maintenance(std::time::Duration::from_secs(5));
+
+		db.query("from demo::transient").assert().row_count(3);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
+}

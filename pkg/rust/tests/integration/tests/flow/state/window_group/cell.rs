@@ -68,7 +68,11 @@ fn a_group_writes_one_cell_row_per_pair_under_the_node_id_and_no_plain_slot_row(
 				{ id: 4, g: 3, v: 2, ts: "2026-01-01T00:00:00.900Z" }
 			]"#,
 		);
-		db.await_row_count_advancing("FROM app::g1", 4, TIMEOUT);
+		assert_eq!(
+			db.await_row_count_advancing("FROM app::g1", 3, TIMEOUT),
+			3,
+			"{kind:?}: three groups in the first 1s window"
+		);
 		db.await_all_flows_advancing(TIMEOUT);
 
 		assert_eq!(cells(&db, kind, node), 3, "{kind:?}: one cell row per pair; surface: {:?}", surface(&db));

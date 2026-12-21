@@ -353,7 +353,11 @@ fn a_row_at_the_epoch_is_refused_once_its_window_has_sealed() {
 
 	// Carries the flow watermark past the 20s window's 24.001s seal instant, so it actually advances.
 	db.command(r#"INSERT app::t [{ id: 2, g: 1, v: 20, ts: "1970-01-01T00:00:30Z" }]"#);
-	db.await_exact_row_count("FROM app::w FILTER { total == 10 }", 0, TIMEOUT);
+	assert_eq!(
+		db.await_row_count_advancing("FROM app::w FILTER { total == 20 }", 1, TIMEOUT),
+		1,
+		"the 30s row never reached the view"
+	);
 
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 99, ts: "1970-01-01T00:00:00Z" }]"#);
 	db.await_all_flows_advancing(TIMEOUT);
