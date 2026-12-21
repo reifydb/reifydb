@@ -26,7 +26,6 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	internal_err,
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
@@ -319,6 +318,7 @@ fn run_table_update(
 		stored.iter().map(|(bytes, shape)| Some((bytes, shape))),
 	)?;
 	let times = RowTime::new(&target.table.name, &target.table.time, shape);
+	let now = exec.services.runtime_context.clock.now();
 	let new_partitions = row_partitions(
 		&exec.services.catalog,
 		txn,
@@ -368,11 +368,7 @@ fn run_table_update(
 		if has_returning {
 			pre_by_row.insert(row_number, old_row.clone());
 		}
-		let old_row = EncodedTableRow::view(old_row);
-		let Some(previous) = old_row.time() else {
-			return internal_err!("stored row {row_number} of {} has no #time", target.table.name);
-		};
-		row.set_time(times.updated(&row, previous)?);
+		row.set_time(times.stamp(&row, now)?);
 
 		prepared_rows.push(row);
 		if let Some(p) = partition {

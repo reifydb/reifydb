@@ -8,7 +8,7 @@ use reifydb_value::value::datetime::DateTime;
 use crate::row::{
 	bytes::{
 		EncodedBytes, EncodedRowBuilder, RowBuilder, SHAPE_HEADER_SIZE, SourceRowBuilder, internal::Internal,
-		read_defined_at, read_fingerprint, read_storage_time, write_fingerprint, write_storage_time,
+		read_defined_at, read_fingerprint, write_fingerprint, write_storage_time,
 	},
 	shape::fingerprint::RowShapeFingerprint,
 };
@@ -39,11 +39,6 @@ impl EncodedSeriesRow {
 	#[inline]
 	pub fn fingerprint(&self) -> RowShapeFingerprint {
 		read_fingerprint(&self.0)
-	}
-
-	#[inline]
-	pub fn time(&self) -> Option<DateTime> {
-		read_storage_time(&self.0)
 	}
 
 	#[inline]
@@ -84,11 +79,6 @@ impl EncodedSeriesRowBuilder {
 
 	pub fn set_fingerprint(&mut self, fingerprint: RowShapeFingerprint) {
 		write_fingerprint(self.as_mut_slice(), fingerprint);
-	}
-
-	#[inline]
-	pub fn time(&self) -> Option<DateTime> {
-		read_storage_time(self.as_slice())
 	}
 
 	pub fn set_time(&mut self, time: DateTime) {

@@ -31,7 +31,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 	let frozen = row.freeze_bytes();
 	let typed = EncodedSeriesRow::view(&frozen);
 
-	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
+	assert_eq!(shape.time(typed.as_slice()), Some(DateTime::from_millis(333)));
 	assert_eq!(typed.fingerprint(), shape.fingerprint());
 }
 
@@ -46,7 +46,7 @@ fn the_key_in_field_zero_and_the_same_instant_in_time_stay_independent() {
 	let frozen = row.freeze_bytes();
 
 	assert_eq!(shape.get::<i64>(&frozen, 0), 1_700_000_000_000);
-	assert_eq!(EncodedSeriesRow::view(&frozen).time(), Some(DateTime::from_millis(1_700_000_000_000)));
+	assert_eq!(shape.time(&frozen), Some(DateTime::from_millis(1_700_000_000_000)));
 }
 
 #[test]
@@ -91,11 +91,15 @@ fn thawing_a_row_keeps_the_event_instant() {
 	let frozen = row.freeze();
 
 	let mut thawed = frozen.thaw();
-	assert_eq!(thawed.time(), Some(DateTime::from_millis(1_700_000_000_000)), "the flag bit must survive a thaw");
+	assert_eq!(
+		shape.time(thawed.as_slice()),
+		Some(DateTime::from_millis(1_700_000_000_000)),
+		"the flag bit must survive a thaw"
+	);
 	shape.set::<i32>(&mut thawed, 1, 43);
 	let refrozen = thawed.freeze();
 
-	assert_eq!(refrozen.time(), Some(DateTime::from_millis(1_700_000_000_000)));
+	assert_eq!(shape.time(refrozen.as_slice()), Some(DateTime::from_millis(1_700_000_000_000)));
 	assert_eq!(shape.get::<i64>(refrozen.as_slice(), 0), 1_700_000_000_000, "the key column must not move");
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 43);
 }

@@ -38,7 +38,7 @@ fn the_sequence_round_trips_and_leaves_the_stamps_and_fields_alone() {
 
 	assert_eq!(typed.sequence(), u64::MAX - 1);
 	assert_eq!(shape.sequence(&frozen), u64::MAX - 1);
-	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
+	assert_eq!(shape.time(typed.as_slice()), Some(DateTime::from_millis(333)));
 	assert_eq!(shape.get::<i32>(&frozen, 0), 7);
 	assert_eq!(shape.get::<i32>(&frozen, 1), -7);
 }
@@ -52,7 +52,7 @@ fn the_typed_view_reads_the_stamps_the_builder_wrote() {
 	let frozen = row.freeze_bytes();
 	let typed = EncodedRingBufferRow::view(&frozen);
 
-	assert_eq!(typed.time(), Some(DateTime::from_millis(333)));
+	assert_eq!(shape.time(typed.as_slice()), Some(DateTime::from_millis(333)));
 	assert_eq!(typed.fingerprint(), shape.fingerprint());
 }
 
@@ -101,7 +101,7 @@ fn thawing_a_stored_row_keeps_its_time() {
 	shape.set::<i32>(&mut thawed, 1, 3);
 	let refrozen = thawed.freeze();
 
-	assert_eq!(refrozen.time(), Some(DateTime::from_millis(10)));
+	assert_eq!(shape.time(refrozen.as_slice()), Some(DateTime::from_millis(10)));
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 0), 1, "an untouched column must survive the rewrite");
 	assert_eq!(shape.get::<i32>(refrozen.as_slice(), 1), 3);
 	assert_eq!(refrozen.fingerprint(), shape.fingerprint());

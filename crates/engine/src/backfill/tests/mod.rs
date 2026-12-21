@@ -541,9 +541,9 @@ fn a_table_backfill_at_v_equals_from_at_v_after_inserts_updates_and_deletes() {
 	let rows = assert_matches_from(&changes, t, v, &from, &DROPPED);
 	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 21), (4, 40), (5, 51), (7, 70), (8, 80)]));
 	let time_of = |id: i32| rows.iter().find(|row| row.values[0] == Value::Int32(id)).unwrap().time;
-	for id in [2, 4, 5] {
-		assert_eq!(time_of(id), time_of(1), "an updated row must keep its insert #time, id {id}");
-	}
+	assert_eq!(time_of(4), time_of(1), "a row never updated must keep its insert #time");
+	assert!(time_of(2) > time_of(1), "an updated row must carry its update #time");
+	assert!(time_of(5) > time_of(2), "a row updated in a later commit must carry the later update #time");
 	assert!(time_of(7) > time_of(1), "the later insert must carry a later #time, else no batch mixes two runs");
 	let sizes = chunk_sizes(&changes);
 	assert!(sizes.iter().all(|&rows| rows <= 2), "a run must stay within its batch of 2, got {sizes:?}");
@@ -555,7 +555,7 @@ fn a_table_backfill_at_v_equals_from_at_v_after_inserts_updates_and_deletes() {
 
 #[test]
 fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
-	// #time must come from the stored row (event column or first insert), never from the update or the scan clock.
+	// #time must come from the stored row (event column or last write), never from the scan clock.
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
@@ -584,13 +584,10 @@ fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
 		assert_eq!(row.time, Some(at), "event time #time must equal the at column");
 	}
 	assert_eq!(processing_rows.len(), 3);
-	assert!(processing_rows[0].time.is_some(), "a processing time row must carry #time");
-	for row in &processing_rows {
-		assert_eq!(
-			row.time, processing_rows[0].time,
-			"processing time #time must stay the insert time across the update"
-		);
-	}
+	let time_of = |id: i32| processing_rows.iter().find(|row| row.values[0] == Value::Int32(id)).unwrap().time;
+	assert!(time_of(1).is_some(), "a processing time row must carry #time");
+	assert_eq!(time_of(3), time_of(1), "a processing row never updated must keep its insert #time");
+	assert!(time_of(2) > time_of(1), "a processing time update must carry the update #time");
 }
 
 #[test]

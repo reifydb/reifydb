@@ -304,7 +304,7 @@ impl InsertInput<'_> {
 		for index in 0..cast.len() {
 			let mut row = shape.allocate_ringbuffer();
 			cast.write(shape, index, &mut row)?;
-			row.set_time(times.inserted(&row, now)?);
+			row.set_time(times.stamp(&row, now)?);
 			rows.push(row.freeze_bytes());
 		}
 		Ok(rows)

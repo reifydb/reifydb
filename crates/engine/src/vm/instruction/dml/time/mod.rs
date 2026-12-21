@@ -42,17 +42,9 @@ impl<'a> RowTime<'a> {
 		}
 	}
 
-	pub(crate) fn inserted(&self, row: &[u8], arrival: DateTime) -> Result<DateTime, ValueError> {
-		self.stamped(row, arrival)
-	}
-
-	pub(crate) fn updated(&self, row: &[u8], previous: DateTime) -> Result<DateTime, ValueError> {
-		self.stamped(row, previous)
-	}
-
-	fn stamped(&self, row: &[u8], processing_time: DateTime) -> Result<DateTime, ValueError> {
+	pub(crate) fn stamp(&self, row: &[u8], now: DateTime) -> Result<DateTime, ValueError> {
 		match &self.source {
-			Source::Processing => Ok(processing_time),
+			Source::Processing => Ok(now),
 			Source::Event {
 				ts,
 				field,

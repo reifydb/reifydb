@@ -221,7 +221,7 @@ fn a_dictionary_column_reads_the_same_after_sealing() {
 
 #[test]
 fn system_columns_read_the_same_after_sealing() {
-	// The update must land before the seal, otherwise a sealed block that re-stamps #time on update goes unseen.
+	// The update must land before the seal, otherwise a sealed block that drops the update #time goes unseen.
 	let twins = Twins::new(&["CREATE SERIES test::s { k: uint64, value: int64 } WITH { key: k }"]);
 	twins.command(&insert(1..=5, plain));
 	for db in [&twins.sealed, &twins.live] {
@@ -235,8 +235,8 @@ fn system_columns_read_the_same_after_sealing() {
 
 	let times: Vec<(u64, Value)> = keys(&read).into_iter().zip(cells(&read, "time")).collect();
 	let time_of = |key: u64| times.iter().find(|(k, _)| *k == key).map(|(_, time)| time.clone()).unwrap();
-	assert_eq!(time_of(3), time_of(1), "the updated row must keep the #time of its insert");
 	assert_ne!(time_of(12), time_of(1), "a row inserted after the clock moved must carry a later #time");
+	assert_eq!(time_of(3), time_of(12), "the updated row must carry the #time of its update");
 	for db in [&twins.sealed, &twins.live] {
 		let leaked = db.try_query("from test::s map { k, #commit_version }");
 		let code = leaked.map(|frames| rows(&frames)).map_err(|e| e.code.clone());

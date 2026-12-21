@@ -540,8 +540,8 @@ fn a_late_take_ephemeral_subscription_equals_an_early_one() {
 		history: HISTORY,
 		later: LATER,
 		oracle: false,
-		after_history: &["id=7, grp=3, qty=80", "id=8, grp=2, qty=56", "id=10, grp=3, qty=85"],
-		after_later: &["id=7, grp=3, qty=80", "id=8, grp=2, qty=5", "id=11, grp=2, qty=95"],
+		after_history: &["id=2, grp=2, qty=61", "id=4, grp=2, qty=21", "id=8, grp=2, qty=56"],
+		after_later: &["id=2, grp=3, qty=61", "id=5, grp=1, qty=51", "id=8, grp=2, qty=5"],
 	});
 }
 
@@ -555,8 +555,8 @@ fn a_late_filter_then_take_ephemeral_subscription_equals_an_early_one() {
 		history: HISTORY,
 		later: LATER,
 		oracle: false,
-		after_history: &["id=8, grp=2, qty=56", "id=10, grp=3, qty=85"],
-		after_later: &["id=7, grp=3, qty=80", "id=11, grp=2, qty=95"],
+		after_history: &["id=4, grp=2, qty=21", "id=8, grp=2, qty=56"],
+		after_later: &["id=2, grp=3, qty=61", "id=5, grp=1, qty=51"],
 	});
 }
 

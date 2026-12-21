@@ -24,20 +24,23 @@ fn single(db: &TestDb, rql: &str, column: &str) -> Value {
 }
 
 #[test]
-fn an_update_on_a_processing_time_object_carries_time_forward() {
+fn an_update_on_a_processing_time_object_stamps_the_update_time() {
 	let db = db();
 	db.admin("CREATE TABLE st::t { id: int32, n: int32 } with { time: processing }");
 	db.command("INSERT st::t [{ id: 1, n: 10 }]");
 
 	let before = single(&db, "FROM st::t | MAP { #time }", "time");
 
+	db.mock_clock().advance_millis(60_000);
 	db.command("UPDATE st::t { n: 20 } FILTER { id == 1 }");
 
 	assert_eq!(single(&db, "FROM st::t | MAP { n }", "n"), Value::Int32(20), "the update must have applied");
+	let after = single(&db, "FROM st::t | MAP { #time }", "time");
+	assert_ne!(after, before, "a processing-time update is a new arrival and must move #time");
 	assert_eq!(
-		single(&db, "FROM st::t | MAP { #time }", "time"),
-		before,
-		"#time records when the event arrived; rewriting a row in place is not a new arrival"
+		after,
+		Value::DateTime(DateTime::from_millis(60_000)),
+		"#time must be exactly the update clock, never the insert time or a later one"
 	);
 }
 

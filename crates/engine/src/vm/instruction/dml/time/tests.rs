@@ -49,7 +49,7 @@ fn event() -> TimeSource {
 
 fn unwrapped(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], arrival_nanos: i64) -> i64 {
 	RowTime::new(object, time, shape)
-		.inserted(row, at_nanos(arrival_nanos))
+		.stamp(row, at_nanos(arrival_nanos))
 		.expect("resolution must succeed")
 		.to_nanos()
 }
@@ -123,7 +123,7 @@ fn an_absent_populator_column_fails_the_write_instead_of_falling_back() {
 	};
 
 	let err = RowTime::new("trades", &time, &shape)
-		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
+		.stamp(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
 		.expect_err("an absent populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_001");
@@ -137,7 +137,7 @@ fn a_populator_that_is_not_a_datetime_fails_the_write() {
 	};
 
 	let err = RowTime::new("trades", &time, &shape)
-		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
+		.stamp(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
 		.expect_err("a utf8 populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_002");
@@ -151,101 +151,10 @@ fn a_none_populator_fails_the_write() {
 	shape.set_none(&mut r, 1);
 
 	let err = RowTime::new("trades", &event(), &shape)
-		.inserted(&r, at_nanos(ARRIVAL))
+		.stamp(&r, at_nanos(ARRIVAL))
 		.expect_err("a none populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_002");
-}
-
-fn unwrapped_update(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], previous_time_nanos: i64) -> i64 {
-	RowTime::new(object, time, shape)
-		.updated(row, at_nanos(previous_time_nanos))
-		.expect("resolution must succeed")
-		.to_nanos()
-}
-
-#[test]
-fn the_two_domains_diverge_on_what_an_update_does_to_time() {
-	let shape = shape();
-	let corrected = encoded_bytes(&shape, CORRECTED_TIME);
-
-	assert_eq!(
-		unwrapped_update("audit", &TimeSource::Processing, &shape, &corrected, BLOCK_TIME),
-		BLOCK_TIME,
-		"a processing-time update must carry the original #time forward, not re-stamp it"
-	);
-	assert_eq!(
-		unwrapped_update("trades", &event(), &shape, &corrected, BLOCK_TIME),
-		CORRECTED_TIME,
-		"an event-time update must re-read the populator the author just edited"
-	);
-}
-
-#[test]
-fn an_event_time_update_may_move_time_backwards() {
-	let shape = shape();
-	let earlier = encoded_bytes(&shape, BLOCK_TIME);
-
-	assert_eq!(
-		unwrapped_update("trades", &event(), &shape, &earlier, ARRIVAL),
-		BLOCK_TIME,
-		"a correction to an earlier instant must be honoured"
-	);
-	const { assert!(BLOCK_TIME < ARRIVAL, "the corrected instant is genuinely earlier than what it replaces") };
-}
-
-#[test]
-fn an_update_that_leaves_the_populator_alone_leaves_time_alone() {
-	let shape = shape();
-	let untouched = encoded_bytes(&shape, BLOCK_TIME);
-
-	for (label, time) in [("processing", TimeSource::Processing), ("event", event())] {
-		assert_eq!(
-			unwrapped_update("trades", &time, &shape, &untouched, BLOCK_TIME),
-			BLOCK_TIME,
-			"{label}: an unrelated edit must not move #time"
-		);
-	}
-}
-
-#[test]
-fn an_unusable_populator_fails_the_update_instead_of_keeping_the_previous_time() {
-	let shape = shape();
-
-	let absent = TimeSource::Event {
-		ts: "no_such_column".to_string(),
-	};
-	let err = RowTime::new("trades", &absent, &shape)
-		.updated(&encoded_bytes(&shape, CORRECTED_TIME), at_nanos(BLOCK_TIME))
-		.expect_err("an absent populator must not resolve on update");
-	assert_eq!(err.diagnostic().code, "TIME_001");
-
-	let mut none_row = shape.allocate_table();
-	shape.set_value(&mut none_row, 0, &Value::Utf8("sig".to_string())).expect("test row value must encode");
-	shape.set_none(&mut none_row, 1);
-	let err = RowTime::new("trades", &event(), &shape)
-		.updated(&none_row, at_nanos(BLOCK_TIME))
-		.expect_err("a none populator must not resolve on update");
-	assert_eq!(err.diagnostic().code, "TIME_002");
-}
-
-#[test]
-fn the_update_resolution_does_not_depend_on_the_object_kind() {
-	let shape = shape();
-	let r = encoded_bytes(&shape, CORRECTED_TIME);
-
-	for object in ["trades", "prices", "recent"] {
-		assert_eq!(
-			unwrapped_update(object, &event(), &shape, &r, BLOCK_TIME),
-			CORRECTED_TIME,
-			"{object} resolved differently"
-		);
-		assert_eq!(
-			unwrapped_update(object, &TimeSource::Processing, &shape, &r, BLOCK_TIME),
-			BLOCK_TIME,
-			"{object} resolved differently"
-		);
-	}
 }
 
 type Outcome = std::result::Result<i64, (String, String)>;
@@ -281,7 +190,7 @@ fn filled(shape: &RowShape, mut row: impl RowBuilder, values: &[Value]) -> Vec<u
 
 fn row_outcomes(object: &str, time: &TimeSource, shape: &RowShape, rows: &[Vec<Value>]) -> Vec<Outcome> {
 	let times = RowTime::new(object, time, shape);
-	rows.iter().map(|values| outcome(times.inserted(&row_of(shape, values), at_nanos(ARRIVAL)))).collect()
+	rows.iter().map(|values| outcome(times.stamp(&row_of(shape, values), at_nanos(ARRIVAL)))).collect()
 }
 
 fn datetime(nanos: i64) -> Value {

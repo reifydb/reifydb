@@ -6,7 +6,7 @@ use std::{mem::take, sync::Arc};
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	layout::RowLayout,
-	series::{EncodedSeriesRow, EncodedSeriesRowBuilder},
+	series::EncodedSeriesRowBuilder,
 	shape::RowShape,
 	view::Row,
 };
@@ -22,7 +22,6 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	internal_err,
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
@@ -317,6 +316,7 @@ impl UpdateInput<'_> {
 	) -> Result<StampedRows, ValueError> {
 		let series = self.target.series;
 		let times = RowTime::new(&series.name, &series.time, self.shape);
+		let now = self.services.runtime_context.clock.now();
 		let mut stamped = StampedRows {
 			builders: Vec::with_capacity(builders.len()),
 			pres: Vec::with_capacity(builders.len()),
@@ -330,14 +330,7 @@ impl UpdateInput<'_> {
 				}
 				.into());
 			};
-			let Some(previous) = EncodedSeriesRow::view(&pre).time() else {
-				return internal_err!(
-					"stored row at key {} of {} has no #time",
-					series.key_from_u64(*key),
-					series.name
-				);
-			};
-			builder.set_time(times.updated(builder.as_slice(), previous)?);
+			builder.set_time(times.stamp(builder.as_slice(), now)?);
 			stamped.builders.push(builder);
 			stamped.pres.push(pre);
 		}

@@ -40,7 +40,7 @@ use codec::decode_take_row;
 
 #[operator_state]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, HeapSize)]
-struct RowAge {
+pub(crate) struct RowAge {
 	time: DateTime,
 	row: RowNumber,
 }

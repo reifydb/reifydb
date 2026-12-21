@@ -132,8 +132,8 @@ fn take_converges_whatever_order_the_rows_are_fed_in() {
 }
 
 #[test]
-fn an_update_does_not_refresh_a_rows_place_in_the_window() {
-	// Age is birth, not last touch, otherwise a late amendment drags a sealed window back to the front.
+fn an_update_refreshes_a_rows_place_in_the_window() {
+	// Age is the last write, otherwise an updated row is evicted ahead of rows written before its update.
 	let commands = vec![
 		"UPDATE app::t { qty: 999 } FILTER {id == 2}".to_string(),
 		"INSERT app::t [{id: 7, qty: 70, ts_ms: 7}]".to_string(),
@@ -142,8 +142,8 @@ fn an_update_does_not_refresh_a_rows_place_in_the_window() {
 
 	assert_eq!(
 		announced_removes(&batches),
-		vec![2],
-		"the touched row is still the oldest by birth and must still be the one evicted"
+		vec![3],
+		"the touched row became the newest, so the oldest untouched row must be the one evicted"
 	);
 }
 

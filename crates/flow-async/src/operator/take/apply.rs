@@ -11,7 +11,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::operator::take::{
-	Kind, Output, TakePlan, TakeRows, TakeState,
+	Kind, Output, RowAge, TakePlan, TakeRows, TakeState,
 	codec::{TakeInput, encode_take_rows, is_timed, row_shape_for},
 };
 
@@ -85,6 +85,14 @@ impl TakePlan {
 		let mut pending: HashMap<RowNumber, usize> = HashMap::new();
 
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
+			if state.holds(&row_number) {
+				let age = RowAge::of(times.get(row_idx).copied().flatten(), row_number)?;
+				if self.rerank_row(state, rows, age, (row_idx, encoded[row_idx].clone()), &mut output)?
+				{
+					continue;
+				}
+			}
+
 			if let Some(slot) = state.by_row.get_mut(&row_number) {
 				slot.2 = is_timed(&encoded[row_idx])?;
 				updated.push((row_number, row_idx));

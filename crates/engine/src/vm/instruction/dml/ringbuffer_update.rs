@@ -26,7 +26,6 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, object::ResolvedObject},
 	},
-	internal_err,
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
@@ -354,6 +353,7 @@ impl UpdateInput<'_> {
 	) -> Result<Vec<EncodedBytes>, ValueError> {
 		let ringbuffer = self.target.ringbuffer;
 		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, self.shape);
+		let now = self.services.runtime_context.clock.now();
 		let new_partitions = row_partitions(
 			&self.services.catalog,
 			transaction,
@@ -368,14 +368,7 @@ impl UpdateInput<'_> {
 			cast.write(self.shape, index, &mut builder)?;
 			let old_row = EncodedRingBufferRow::view(bytes);
 			builder.set_sequence(old_row.sequence());
-			let Some(previous) = old_row.time() else {
-				return internal_err!(
-					"stored row {} of {} has no #time",
-					stored.row_numbers[index],
-					ringbuffer.name
-				);
-			};
-			builder.set_time(times.updated(builder.as_slice(), previous)?);
+			builder.set_time(times.stamp(builder.as_slice(), now)?);
 			if !ringbuffer.partition_by.is_empty()
 				&& Some(new_partitions[index].clone()) != stored.partitions[index]
 			{

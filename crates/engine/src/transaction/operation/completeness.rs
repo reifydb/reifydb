@@ -105,7 +105,6 @@ impl Compared {
 			index_keys: Vec::new(),
 		};
 		let mut updates = Vec::with_capacity(self.update_ids.len());
-		let mut pres = self.update_pres.iter();
 		for ((mut row, index_key), outcome) in
 			encoded.rows.into_iter().zip(encoded.index_keys).zip(&self.outcomes)
 		{
@@ -116,13 +115,7 @@ impl Compared {
 					inserts.index_keys.push(index_key);
 				}
 				Advanced::Forward => {
-					let pre = pres.next().expect("every forward outcome recorded its stored row");
-					let Some(previous) = EncodedTableRow::view(pre).time() else {
-						return internal_err!(
-							"stored row of system::source::completeness has no #time"
-						);
-					};
-					row.set_time(previous);
+					row.set_time(now);
 					updates.push(row);
 				}
 				Advanced::Backwards(_) => {}

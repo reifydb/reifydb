@@ -194,6 +194,48 @@ impl TakePlan {
 		Ok(())
 	}
 
+	pub(crate) fn rerank_row(
+		&self,
+		state: &mut TakeState,
+		rows: &mut TakeRows,
+		age: RowAge,
+		(row_idx, encoded): (usize, EncodedBytes),
+		output: &mut Output,
+	) -> Result<bool, ValueError> {
+		let row_number = age.row;
+		if let Some(&(held, count, _)) = state.by_row.get(&row_number) {
+			if held == age {
+				return Ok(false);
+			}
+			let timed = is_timed(&encoded)?;
+			rows.fresh.insert(row_number, encoded);
+			state.by_age.remove(&held);
+			state.by_row.remove(&row_number);
+			if state.candidates_by_age.keys().next_back().is_some_and(|newest| *newest > age) {
+				state.candidates_by_age.insert(age, row_number);
+				state.candidates_by_row.insert(row_number, (age, count, timed));
+				output.input(Kind::Remove, row_number, row_idx);
+				self.promote_one_candidate(state, rows, output);
+				self.prune_candidates(state, rows);
+			} else {
+				state.by_age.insert(age, row_number);
+				state.by_row.insert(row_number, (age, count, timed));
+				output.input(Kind::Update, row_number, row_idx);
+			}
+			return Ok(true);
+		}
+		if let Some(&(candidate, count, _)) = state.candidates_by_row.get(&row_number) {
+			if candidate == age {
+				return Ok(false);
+			}
+			state.candidates_by_age.remove(&candidate);
+			state.candidates_by_row.remove(&row_number);
+			self.admit_new_row(state, rows, age, count, (row_idx, encoded), output)?;
+			return Ok(true);
+		}
+		Ok(false)
+	}
+
 	#[inline]
 	fn admit_new_row(
 		&self,

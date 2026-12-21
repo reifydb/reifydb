@@ -29,7 +29,7 @@ fn time_survives_a_verbatim_rewrite() {
 	shape.set::<u64>(&mut row, 0, 99u64);
 
 	assert_eq!(shape.get::<u64>(&row, 0), 99, "the rewrite replaces the field");
-	assert_eq!(row.time(), Some(at_nanos(1_000)), "#time is propagated, never re-stamped locally");
+	assert_eq!(shape.time(row.as_slice()), Some(at_nanos(1_000)), "#time is propagated, never re-stamped locally");
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn the_header_slots_end_before_the_bitvec_begins() {
 		assert_eq!(shape.get::<u64>(&row, i), (i as u64 + 1) * 1_000, "field {i} misread");
 		assert!(row.is_defined(i), "field {i} lost its definedness bit to a header write");
 	}
-	assert_eq!(row.time(), Some(DateTime::MAX));
+	assert_eq!(shape.time(row.as_slice()), Some(DateTime::MAX));
 }
 
 #[test]
@@ -72,11 +72,12 @@ fn a_row_that_was_never_stamped_carries_no_time() {
 
 #[test]
 fn an_epoch_stamp_is_a_real_time_not_an_absence() {
-	let mut row = shape(1).allocate_table();
+	let shape = shape(1);
+	let mut row = shape.allocate_table();
 	row.set_time(DateTime::EPOCH);
 
-	assert_eq!(row.time(), Some(DateTime::EPOCH));
-	assert_ne!(row.time(), None, "an explicitly stamped epoch is present, not absent");
+	assert_eq!(shape.time(row.as_slice()), Some(DateTime::EPOCH));
+	assert_ne!(shape.time(row.as_slice()), None, "an explicitly stamped epoch is present, not absent");
 }
 
 #[test]
@@ -101,7 +102,7 @@ fn the_flags_byte_is_not_the_first_bitvec_byte() {
 
 	shape.set::<u64>(&mut row, 0, 1u64);
 	assert!(row.is_defined(0));
-	assert_eq!(row.time(), None, "defining field 0 must not set HAS_TIME");
+	assert_eq!(shape.time(row.as_slice()), None, "defining field 0 must not set HAS_TIME");
 
 	let mut row = shape.allocate_table();
 	row.set_time(at_nanos(9));
@@ -126,7 +127,7 @@ fn time_consumes_no_definedness_bit() {
 		assert!(!row.is_defined(i), "defining field 3 must not define field {i}");
 	}
 
-	assert_eq!(row.time(), Some(DateTime::MAX), "#time is unaffected by definedness writes");
+	assert_eq!(shape.time(row.as_slice()), Some(DateTime::MAX), "#time is unaffected by definedness writes");
 	assert_eq!(shape.bitvec_size(), 2, "9 fields still need exactly 2 bitvec bytes");
 	assert_eq!(shape.data_offset(), SHAPE_HEADER_SIZE + 2);
 }

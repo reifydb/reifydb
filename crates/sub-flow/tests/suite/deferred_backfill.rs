@@ -677,7 +677,7 @@ fn a_late_take_view_equals_an_early_one() {
 		"FROM bf::src | take 3",
 		Cols::User,
 		&past,
-		&["g=2,id=4,sym=d,v=30", "g=3,id=5,sym=e,v=70", "g=3,id=7,sym=g,v=25"],
+		&["g=2,id=2,sym=b,v=80", "g=3,id=5,sym=e,v=70", "g=3,id=7,sym=g,v=25"],
 		&future,
 	);
 }

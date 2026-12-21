@@ -72,6 +72,21 @@ fn feed(op: &mut TakeOperator, txn: &mut DeferredTransaction, cols: Vec<Row>) ->
 	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.iter().cloned().collect()
 }
 
+fn feed_update(op: &mut TakeOperator, txn: &mut DeferredTransaction, pre: Vec<Row>, post: Vec<Row>) -> Vec<Diff> {
+	let operator = op.plan.operator;
+	let change = Change::from_flow(
+		operator,
+		ChangeVersion::from(CommitVersion(1)),
+		vec![Diff::update(pre, post)],
+		DateTime::from_nanos(0),
+	);
+	op.apply(&mut TxnHostContext::new(txn, operator), change).unwrap().diffs.iter().cloned().collect()
+}
+
+fn updates(diffs: &[Diff]) -> usize {
+	diffs.iter().filter(|d| matches!(d, Diff::Update { .. })).count()
+}
+
 fn row_number(value: Value) -> u64 {
 	match value {
 		Value::Uint64(n) => n,
@@ -201,4 +216,59 @@ fn an_evicted_row_reaches_the_subscriber_with_its_stamps_intact() {
 		row_values(&layout, pre, SystemColumn::Time.name()),
 		vec![Value::DateTime(DateTime::from_nanos(1_000))]
 	);
+}
+
+#[test]
+fn a_candidate_updated_to_the_newest_time_enters_and_evicts_the_oldest_held_row() {
+	// An update that moves #time must re-rank the row, otherwise live and backfilled takes hold different rows.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 2);
+	feed(&mut op, &mut txn, row(10, 10, 1_000));
+	feed(&mut op, &mut txn, row(11, 11, 2_000));
+	feed(&mut op, &mut txn, row(7, 7, 500));
+
+	let diffs = feed_update(&mut op, &mut txn, row(7, 7, 500), row(8, 7, 3_000));
+
+	assert_eq!(inserted(&diffs), vec![7]);
+	assert_eq!(removed(&diffs), vec![10]);
+}
+
+#[test]
+fn a_held_row_updated_below_the_newest_candidate_swaps_places_with_it() {
+	// An event-time update may move #time back; a held row older than a candidate must leave the take.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 2);
+	feed(&mut op, &mut txn, row(10, 10, 1_000));
+	feed(&mut op, &mut txn, row(11, 11, 2_000));
+	feed(&mut op, &mut txn, row(7, 7, 500));
+
+	let diffs = feed_update(&mut op, &mut txn, row(11, 11, 2_000), row(12, 11, 400));
+
+	assert_eq!(removed(&diffs), vec![11]);
+	assert_eq!(inserted(&diffs), vec![7]);
+	assert_eq!(updates(&diffs), 0, "a row that leaves the take must not also be announced as updated");
+}
+
+#[test]
+fn a_held_row_updated_to_a_newer_time_stays_one_update() {
+	// A held row that stays held must surface as one update, never as a remove and an insert.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 2);
+	feed(&mut op, &mut txn, row(10, 10, 1_000));
+	feed(&mut op, &mut txn, row(11, 11, 2_000));
+	feed(&mut op, &mut txn, row(7, 7, 500));
+
+	let moved = feed_update(&mut op, &mut txn, row(10, 10, 1_000), row(20, 10, 2_500));
+	let kept = feed_update(&mut op, &mut txn, row(11, 11, 2_000), row(21, 11, 2_000));
+
+	for diffs in [&moved, &kept] {
+		assert_eq!(updates(diffs), 1);
+		assert!(inserted(diffs).is_empty() && removed(diffs).is_empty(), "got {:?}", diffs);
+	}
+	let after = feed_update(&mut op, &mut txn, row(7, 7, 500), row(8, 7, 2_200));
+	assert_eq!(removed(&after), vec![11], "the moved row must rank by its new time, so row 11 is now the oldest");
+	assert_eq!(inserted(&after), vec![7]);
 }

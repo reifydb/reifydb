@@ -86,11 +86,6 @@ impl EncodedTableRowBuilder {
 		write_fingerprint(self.as_mut_slice(), fingerprint);
 	}
 
-	#[inline]
-	pub fn time(&self) -> Option<DateTime> {
-		read_storage_time(self.as_slice())
-	}
-
 	pub fn set_time(&mut self, time: DateTime) {
 		write_storage_time(self.as_mut_slice(), time);
 	}
