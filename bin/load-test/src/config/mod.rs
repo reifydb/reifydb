@@ -8,8 +8,8 @@ pub mod seed_rows;
 use clap::{Parser, ValueEnum};
 use load_connections::LoadConnections;
 use reifydb_testing::scenario::{
-	Scenario,
 	profile::{Scale, StopCondition},
+	scenario::Scenario,
 };
 use reifydb_value::value::duration::Duration;
 use requests::Requests;

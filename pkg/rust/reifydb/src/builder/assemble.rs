@@ -8,7 +8,8 @@ use reifydb_core::{common::CommitVersion, interface::catalog::config::ConfigKey}
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_runtime::tls::install as install_tls;
 use reifydb_runtime::{
-	Runtime, RuntimeConfig,
+	Runtime,
+	config::RuntimeConfig,
 	context::{RuntimeContext, clock::Clock, rng::Rng, spawner::Spawner, transaction::TransactionContext},
 	fatal::install as install_fatal,
 	io::fs::Fs,

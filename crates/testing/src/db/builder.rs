@@ -51,7 +51,7 @@ pub struct TestDbBuilder {
 }
 
 impl TestDbBuilder {
-	pub(super) fn new() -> Self {
+	pub(crate) fn new() -> Self {
 		Self {
 			clock: TestClock::Mock(DateTime::from_nanos(MOCK_EPOCH_NANOS)),
 			seed: None,

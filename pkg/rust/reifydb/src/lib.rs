@@ -103,11 +103,12 @@ pub mod rql {
 pub use reifydb_rql_compiler::error::RqlError;
 pub use reifydb_runtime as runtime;
 pub use reifydb_runtime::{
-	Runtime, RuntimeConfig, RuntimeHandle,
+	Runtime, RuntimeHandle,
 	actor::{
 		mailbox::ActorRef,
 		system::{ActorSpawner, ActorSystem},
 	},
+	config::RuntimeConfig,
 	context::clock::{Clock, MockClock},
 	pool::PoolConfig,
 };

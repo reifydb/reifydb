@@ -28,9 +28,7 @@ pub mod actor;
 
 pub mod version_epoch;
 
-mod config;
-
-pub use config::RuntimeConfig;
+pub mod config;
 
 #[cfg(reifydb_dst)]
 pub mod testing;
@@ -44,6 +42,7 @@ use std::{
 	task::{Context, Poll},
 };
 
+use config::RuntimeConfig;
 #[cfg(target_arch = "wasm32")]
 use futures_util::future::LocalBoxFuture;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]

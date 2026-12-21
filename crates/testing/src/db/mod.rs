@@ -21,11 +21,10 @@ use reifydb_transaction::wal::WalCommitLog;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
 use reifydb_wal::lsn::Lsn;
 
-pub use self::builder::TestDbBuilder;
-use self::wait::Wait;
+use self::{builder::TestDbBuilder, wait::Wait};
 use crate::{clock::AsSpawner, engine::AsEngine};
 
-mod builder;
+pub mod builder;
 mod wait;
 
 const POLL_STEP: Duration = Duration::from_milliseconds_const(20);

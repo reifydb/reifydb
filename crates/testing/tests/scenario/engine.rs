@@ -6,9 +6,9 @@ use reifydb_testing::{
 	db::TestDb,
 	prelude::*,
 	scenario::{
-		Scenario,
 		query::OperationKind,
 		registry::{all, by_name},
+		scenario::Scenario,
 		scenarios::{
 			join::ORDERS_PER_CUSTOMER,
 			scan::{FULL_SCAN_MATCHES, WINDOW},

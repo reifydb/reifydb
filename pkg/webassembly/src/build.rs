@@ -45,7 +45,8 @@ use reifydb_rql_syntax::{
 	DESCRIPTION as RQL_SYNTAX_DESCRIPTION, NAME as RQL_SYNTAX_NAME, VERSION as RQL_SYNTAX_VERSION,
 };
 use reifydb_runtime::{
-	Runtime, RuntimeConfig,
+	Runtime,
+	config::RuntimeConfig,
 	context::{RuntimeContext, spawner::Spawner},
 	pool::PoolConfig,
 	version_epoch::VersionEpoch,

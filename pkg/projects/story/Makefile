@@ -3,7 +3,7 @@
 
 STORY_DATA ?= $(HOME)/Temp/story/out-b
 
-.PHONY: help install dev build typecheck
+.PHONY: help install dev build typecheck test
 
 help:
 	@echo "Targets:"
@@ -23,3 +23,6 @@ build:
 
 typecheck:
 	cd web && pnpm typecheck
+
+test:
+	cd web && pnpm install --frozen-lockfile && pnpm typecheck

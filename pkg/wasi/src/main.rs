@@ -47,8 +47,9 @@ use reifydb_rql_syntax::{
 	DESCRIPTION as RQL_SYNTAX_DESCRIPTION, NAME as RQL_SYNTAX_NAME, VERSION as RQL_SYNTAX_VERSION,
 };
 use reifydb_runtime::{
-	Runtime, RuntimeConfig,
+	Runtime,
 	actor::timers::drain_due_timers,
+	config::RuntimeConfig,
 	context::{
 		RuntimeContext,
 		clock::{Clock, MockClock},

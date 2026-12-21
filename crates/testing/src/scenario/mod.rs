@@ -8,7 +8,5 @@ pub mod query;
 pub mod registry;
 pub mod render;
 #[allow(clippy::module_inception)]
-mod scenario;
+pub mod scenario;
 pub mod scenarios;
-
-pub use scenario::{Scenario, Statement};

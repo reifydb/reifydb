@@ -7,22 +7,22 @@ use std::panic::resume_unwind;
 
 #[cfg(reifydb_dst)]
 use reifydb_runtime::actor::system::dst::StepResult;
-use reifydb_runtime::{RuntimeConfig, actor::system::ActorSystem};
+use reifydb_runtime::{actor::system::ActorSystem, config::RuntimeConfig};
 #[cfg(not(reifydb_dst))]
 use reifydb_runtime::{context::clock::Clock, sync::waiter::WaiterHandle};
 use reifydb_value::value::duration::Duration;
 
 use crate::seed::{Seeds, resolve};
 
-pub enum Test {}
-
-pub type TestRuntimeConfig = RuntimeConfig<Test>;
-
 const WAIT_LIMIT: Duration = Duration::from_seconds_const(5);
 #[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(1);
 #[cfg(reifydb_dst)]
 const STEP_LIMIT: u64 = 1_000_000;
+
+pub enum Test {}
+
+pub type TestRuntimeConfig = RuntimeConfig<Test>;
 
 pub fn each_seed(name: &str, body: impl Fn(Seeds)) {
 	for index in 0..iterations() {
