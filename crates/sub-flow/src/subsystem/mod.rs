@@ -435,7 +435,7 @@ impl Drop for FlowSubsystem {
 }
 
 pub(crate) fn committer_shards(flow_threads: u16) -> usize {
-	(flow_threads / 2).max(1) as usize
+	flow_threads.max(1) as usize
 }
 
 #[cfg(not(reifydb_dst))]

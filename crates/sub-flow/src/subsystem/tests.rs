@@ -152,9 +152,9 @@ fn a_registered_custom_operator_is_in_the_operator_catalog_before_any_view_is_cr
 }
 
 #[test]
-fn committer_shards_is_half_the_flow_pool_and_never_zero() {
-	// zero shards would leave flows with no committer, and a full pool of committers would starve the drains.
-	for (threads, shards) in [(1, 1), (2, 1), (3, 1), (8, 4), (9, 4)] {
+fn committer_shards_is_one_per_flow_thread_and_never_zero() {
+	// zero shards would leave flows with no committer, and fewer shards than threads queue flows behind each other.
+	for (threads, shards) in [(0, 1), (1, 1), (2, 2), (3, 3), (8, 8), (9, 9)] {
 		assert_eq!(committer_shards(threads), shards, "flow pool of {threads} threads");
 	}
 }
