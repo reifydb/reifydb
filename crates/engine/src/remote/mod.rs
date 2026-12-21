@@ -21,6 +21,8 @@ use reifydb_value::params::Params;
 #[cfg(not(reifydb_single_threaded))]
 use tokio::runtime::Handle;
 
+pub mod position;
+
 #[cfg(not(reifydb_single_threaded))]
 type CacheKey = (String, Option<String>);
 

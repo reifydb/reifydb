@@ -22,6 +22,8 @@ use reifydb_value::{
 };
 
 #[cfg(not(reifydb_single_threaded))]
+use crate::call::call_rql;
+#[cfg(not(reifydb_single_threaded))]
 use crate::vm::exec::call::frame_variable;
 use crate::vm::{
 	analyze::analyzer::Analyzer,
@@ -296,10 +298,15 @@ impl Vm {
 		token: Option<&str>,
 	) -> Result<(), ValueError> {
 		if let Some(ref registry) = services.remote_registry {
-			let param_refs: Vec<String> = (1..=args.len()).map(|i| format!("${}", i)).collect();
-			let remote_rql = format!("CALL {}({})", func_name, param_refs.join(", "));
-			let frames =
-				registry.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)?;
+			let remote_rql = call_rql(func_name, args.len())?;
+			let frames = registry
+				.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)
+				.map_err(|mut err| {
+					if matches!(err.0.fragment, Fragment::Statement { .. }) {
+						err.0.with_fragment(name.clone());
+					}
+					err
+				})?;
 			if let Some(frame) = frames.into_iter().next() {
 				self.stack.push(frame_variable(frame));
 			} else {

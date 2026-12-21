@@ -44,11 +44,7 @@ impl OrderNode {
 			columns: self
 				.by
 				.iter()
-				.map(|key| {
-					MaybeQualifiedColumnIdentifier::unqualified(Fragment::internal(
-						key.column.text(),
-					))
-				})
+				.map(|key| MaybeQualifiedColumnIdentifier::unqualified(key.column.clone()))
 				.collect(),
 			directions: self
 				.by

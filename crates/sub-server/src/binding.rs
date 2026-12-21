@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(not(reifydb_single_threaded))]
-use std::fmt::Write;
+use std::sync::Arc;
 
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::frame::Frame;
@@ -10,6 +10,8 @@ use reifydb_codec::frame::Frame;
 use reifydb_core::actors::server::Operation;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_model::metrics::execution::ExecutionMetrics;
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_engine::call::call_rql;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
@@ -30,8 +32,11 @@ pub async fn dispatch_binding(
 	identity: IdentityId,
 	metadata: RequestMetadata,
 ) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
-	let mut call_text = String::with_capacity(8 + namespace_path.len() + procedure_name.len());
-	write!(&mut call_text, "CALL {}::{}()", namespace_path, procedure_name).unwrap();
+	let qualified = format!("{namespace_path}::{procedure_name}");
+	let call_text = call_rql(&qualified, 0).map_err(|err| ExecuteError::Engine {
+		diagnostic: Arc::new(err.diagnostic()),
+		rql: qualified,
+	})?;
 
 	let ctx = RequestContext {
 		identity,

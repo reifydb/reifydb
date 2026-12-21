@@ -4,6 +4,10 @@
 mod expr;
 mod step;
 
+use std::ops::Range;
+
+use reifydb_value::fragment::Fragment;
+
 use crate::{
 	ast::{
 		ast::{Ast, AstStatement, query::AstTakeValue},
@@ -12,7 +16,9 @@ use crate::{
 			UnresolvedObjectIdentifier,
 		},
 	},
-	print::{Side, error::PrintError, needs_parens, precedence::Precedence, quote_ident, quote_text},
+	print::{
+		Side, error::PrintError, map::SourceMap, needs_parens, precedence::Precedence, quote_ident, quote_text,
+	},
 	token::identifier::{is_identifier_char, is_identifier_start},
 };
 
@@ -20,15 +26,33 @@ pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: false,
+		spans: None,
 	};
 	printer.statement(statement)?;
 	Ok(printer.out)
+}
+
+pub fn print_mapped(statement: &AstStatement) -> Result<(String, SourceMap), PrintError> {
+	let mut printer = Printer {
+		out: String::new(),
+		label: false,
+		spans: Some(Vec::new()),
+	};
+	printer.statement(statement)?;
+	let spans = printer.spans.unwrap_or_default();
+	Ok((
+		printer.out,
+		SourceMap {
+			spans,
+		},
+	))
 }
 
 pub fn print_node(node: &Ast) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: false,
+		spans: None,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -38,6 +62,7 @@ pub fn print_label(node: &Ast) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: true,
+		spans: None,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -46,6 +71,7 @@ pub fn print_label(node: &Ast) -> Result<String, PrintError> {
 struct Printer {
 	out: String,
 	label: bool,
+	spans: Option<Vec<(Range<u32>, Fragment)>>,
 }
 
 impl Printer {
@@ -65,6 +91,21 @@ impl Printer {
 	}
 
 	fn node(&mut self, node: &Ast, parent: Precedence, side: Side) -> Result<(), PrintError> {
+		let Some(spans) = self.spans.as_mut() else {
+			return self.node_text(node, parent, side);
+		};
+		let start = self.out.len() as u32;
+		let index = spans.len();
+		spans.push((start..start, node.token().clone()));
+		self.node_text(node, parent, side)?;
+		let end = self.out.len() as u32;
+		if let Some(spans) = self.spans.as_mut() {
+			spans[index].0.end = end;
+		}
+		Ok(())
+	}
+
+	fn node_text(&mut self, node: &Ast, parent: Precedence, side: Side) -> Result<(), PrintError> {
 		match node {
 			Ast::Aggregate(aggregate) => self.aggregate(aggregate),
 			Ast::Append(_) => Err(PrintError::Unsupported {

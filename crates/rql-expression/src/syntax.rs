@@ -46,13 +46,13 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 				ColumnObject::Qualified {
 					name,
 					..
-				} => name.text(),
-				ColumnObject::Alias(alias) => alias.text(),
+				} => name,
+				ColumnObject::Alias(alias) => alias,
 			};
-			infix(InfixOperator::AccessTable(op(".")), ident(object), ident(access.column.name.text()))
+			infix(InfixOperator::AccessTable(op(".")), ident(object), ident(&access.column.name))
 		}
 		Expression::Alias(alias) => {
-			infix(InfixOperator::As(op(":")), build(&alias.expression, label)?, ident(alias.alias.0.text()))
+			infix(InfixOperator::As(op(":")), build(&alias.expression, label)?, ident(&alias.alias.0))
 		}
 		Expression::Cast(cast) => Ast::Cast(AstCast {
 			token: op("cast"),
@@ -61,7 +61,7 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 			ty: cast_type(&cast.to, label)?,
 		}),
 		Expression::Constant(constant) => Ast::Literal(literal(constant)),
-		Expression::Column(column) => ident(column.0.name.text()),
+		Expression::Column(column) => ident(&column.0.name),
 		Expression::Add(e) => binary(InfixOperator::Add(op("+")), &e.left, &e.right, label)?,
 		Expression::Sub(e) => binary(InfixOperator::Subtract(op("-")), &e.left, &e.right, label)?,
 		Expression::Mul(e) => binary(InfixOperator::Multiply(op("*")), &e.left, &e.right, label)?,
@@ -135,7 +135,7 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 				.iter()
 				.map(|(name, value)| {
 					Ok(AstInlineKeyedValue {
-						key: UnqualifiedIdentifier::new(Fragment::internal(name.text())),
+						key: UnqualifiedIdentifier::new(name.clone()),
 						value: Box::new(build(value, label)?),
 					})
 				})
@@ -176,13 +176,11 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 		Expression::IsVariant(e) => infix(
 			InfixOperator::Equal(op("==")),
 			build(&e.expression, label)?,
-			Ast::Literal(AstLiteral::Text(AstLiteralText(Fragment::internal(e.variant_name.text())))),
+			Ast::Literal(AstLiteral::Text(AstLiteralText(e.variant_name.clone()))),
 		),
-		Expression::FieldAccess(access) => infix(
-			InfixOperator::AccessTable(op(".")),
-			build(&access.object, label)?,
-			ident(access.field.text()),
-		),
+		Expression::FieldAccess(access) => {
+			infix(InfixOperator::AccessTable(op(".")), build(&access.object, label)?, ident(&access.field))
+		}
 	})
 }
 
@@ -190,13 +188,13 @@ fn op(text: &str) -> Fragment {
 	Fragment::internal(text)
 }
 
-fn ident(name: &str) -> Ast {
-	Ast::Identifier(UnqualifiedIdentifier::new(Fragment::internal(name)))
+fn ident(name: &Fragment) -> Ast {
+	Ast::Identifier(UnqualifiedIdentifier::new(name.clone()))
 }
 
 fn variable(fragment: &Fragment) -> Ast {
 	Ast::Variable(AstVariable {
-		token: Fragment::internal(fragment.text()),
+		token: fragment.clone(),
 	})
 }
 
@@ -237,19 +235,19 @@ fn literal(constant: &ConstantExpression) -> AstLiteral {
 		} => AstLiteral::None(AstLiteralNone(op("none"))),
 		ConstantExpression::Bool {
 			fragment,
-		} => AstLiteral::Bool(AstLiteralBoolean(Fragment::internal(fragment.text()))),
+		} => AstLiteral::Bool(AstLiteralBoolean(fragment.clone())),
 		ConstantExpression::Number {
 			fragment,
-		} => AstLiteral::Number(AstLiteralNumber(Fragment::internal(fragment.text()))),
+		} => AstLiteral::Number(AstLiteralNumber(fragment.clone())),
 		ConstantExpression::Temporal {
 			fragment,
-		} => AstLiteral::Temporal(AstLiteralTemporal(Fragment::internal(fragment.text()))),
+		} => AstLiteral::Temporal(AstLiteralTemporal(fragment.clone())),
 		ConstantExpression::Duration {
 			fragment,
-		} => AstLiteral::Duration(AstLiteralDuration(Fragment::internal(fragment.text()))),
+		} => AstLiteral::Duration(AstLiteralDuration(fragment.clone())),
 		ConstantExpression::Text {
 			fragment,
-		} => AstLiteral::Text(AstLiteralText(Fragment::internal(fragment.text()))),
+		} => AstLiteral::Text(AstLiteralText(fragment.clone())),
 	}
 }
 

@@ -29,6 +29,7 @@ impl Compiler {
 	pub(crate) fn compile_from(&self, ast: AstFrom, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstFrom::Source {
+				token,
 				source,
 				..
 			} => {
@@ -36,14 +37,15 @@ impl Compiler {
 				match resolved_source {
 					ResolvedSource::Remote {
 						address,
-						token,
+						token: auth,
 						local_namespace,
 						remote_name,
 					} => Ok(LogicalPlan::RemoteScan(RemoteScanNode {
 						address,
-						token,
+						token: auth,
 						local_namespace,
 						remote_name,
+						from: token,
 					})),
 					ResolvedSource::Object(resolved) => {
 						Ok(LogicalPlan::SourceScan(ObjectScanNode {
@@ -139,7 +141,7 @@ impl Compiler {
 impl RemoteScanNode {
 	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
 		Ok(Ast::From(AstFrom::Source {
-			token: Fragment::internal("from"),
+			token: self.from.clone(),
 			source: UnresolvedObjectIdentifier::new(
 				vec![Fragment::internal(&self.local_namespace)],
 				Fragment::internal(&self.remote_name),

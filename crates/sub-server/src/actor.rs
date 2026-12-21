@@ -7,7 +7,7 @@ use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_core::actors::server::{
 	ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage, ServerResponse,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine::{call::call_rql, engine::StandardEngine};
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{ephemeral_subscription::EphemeralSubscribeOptions, procedure::Procedure},
@@ -107,7 +107,15 @@ impl ServerActor {
 				rql: name,
 			});
 		}
-		let rql = format!("CALL {}::{}()", namespace.name(), procedure.name());
+		let rql = match call_rql(&format!("{}::{}", namespace.name(), procedure.name()), 0) {
+			Ok(rql) => rql,
+			Err(err) => {
+				return reply.send(ServerResponse::EngineError {
+					diagnostic: Box::new(err.diagnostic()),
+					rql: name,
+				});
+			}
+		};
 		self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| e.command_as(id, s, p));
 	}
 

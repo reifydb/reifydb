@@ -418,6 +418,7 @@ fn resolve_join_plan(
 			token,
 			local_namespace,
 			remote_name,
+			from: unresolved.name.clone(),
 		})),
 	}
 }

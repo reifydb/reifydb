@@ -10,6 +10,7 @@ use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion
 
 pub mod backfill;
 pub mod bulk_insert;
+pub mod call;
 pub mod engine;
 pub mod environment;
 pub mod ephemeral_subscription;

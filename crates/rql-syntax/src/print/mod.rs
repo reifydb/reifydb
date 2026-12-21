@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod ident;
+pub mod map;
 pub mod precedence;
 pub mod printer;
 

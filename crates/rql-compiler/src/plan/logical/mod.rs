@@ -408,6 +408,7 @@ pub struct RemoteScanNode {
 	pub token: Option<String>,
 	pub local_namespace: String,
 	pub remote_name: String,
+	pub from: Fragment,
 }
 
 #[derive(Debug)]

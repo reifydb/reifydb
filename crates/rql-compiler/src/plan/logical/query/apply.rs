@@ -36,7 +36,7 @@ impl ApplyNode {
 	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
 		Ok(Ast::Apply(AstApply {
 			token: Fragment::internal("apply"),
-			operator: UnqualifiedIdentifier::new(Fragment::internal(self.operator.text())),
+			operator: UnqualifiedIdentifier::new(self.operator.clone()),
 			params: self.params.iter().map(to_syntax).collect::<Result<_, _>>()?,
 			with: apply_with_ast(&self.with)?,
 		}))

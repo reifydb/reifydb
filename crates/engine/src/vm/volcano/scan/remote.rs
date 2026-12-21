@@ -12,12 +12,15 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::internal_error;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;
 
+#[cfg(not(reifydb_single_threaded))]
+use crate::remote::position::remap;
 use crate::vm::volcano::query::{Next, QueryContext, QueryNode};
 
 pub(crate) struct RemoteFetchNode {
@@ -31,6 +34,7 @@ impl RemoteFetchNode {
 		address: String,
 		token: Option<String>,
 		remote_rql: String,
+		map: SourceMap,
 		variable_names: Vec<String>,
 		ctx: &QueryContext,
 	) -> Result<Self, ValueError> {
@@ -59,7 +63,12 @@ impl RemoteFetchNode {
 				Params::Named(Arc::new(named_params))
 			};
 
-			let frames = registry.forward_query(&address, &remote_rql, params, token.as_deref())?;
+			let frames = registry.forward_query(&address, &remote_rql, params, token.as_deref()).map_err(
+				|mut err| {
+					remap(&mut err.0, &map);
+					err
+				},
+			)?;
 
 			for (index, frame) in frames.into_iter().enumerate() {
 				let layout = Arc::unwrap_or_clone(frame.layout);

@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::ops::Range;
+
+use reifydb_value::fragment::Fragment;
+
+pub struct SourceMap {
+	pub(crate) spans: Vec<(Range<u32>, Fragment)>,
+}
+
+impl SourceMap {
+	pub fn find(&self, range: &Range<u32>) -> Option<&Fragment> {
+		self.spans
+			.iter()
+			.filter(|(span, fragment)| {
+				span.start <= range.start && range.end <= span.end && is_user(fragment)
+			})
+			.min_by_key(|(span, _)| span.end - span.start)
+			.map(|(_, fragment)| fragment)
+	}
+
+	pub fn first_user(&self) -> Option<&Fragment> {
+		self.spans.iter().map(|(_, fragment)| fragment).find(|fragment| is_user(fragment))
+	}
+}
+
+fn is_user(fragment: &Fragment) -> bool {
+	matches!(fragment, Fragment::Statement { .. })
+}
