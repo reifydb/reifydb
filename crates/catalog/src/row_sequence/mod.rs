@@ -5,7 +5,13 @@ pub mod storage;
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_core::{error::CoreError, interface::catalog::storage::StorageId};
-use reifydb_runtime::sync::{Arc, mutex::Mutex};
+#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
+use reifydb_runtime::sync::thread::Builder;
+use reifydb_runtime::sync::{
+	Arc,
+	condvar::Condvar,
+	mutex::{Mutex, MutexGuard},
+};
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 pub const ROW_BLOCK: u64 = 100_000;
@@ -18,11 +24,33 @@ pub trait RowSequenceStorage {
 	fn persist(&mut self, storage: StorageId, value: u64) -> Result<(), ValueError>;
 
 	fn remove(&mut self, storage: StorageId) -> Result<(), ValueError>;
+
+	fn refiller(&mut self) -> Option<Refill> {
+		None
+	}
 }
+
+pub type Refill = Box<dyn FnOnce(StorageId, u64) -> Result<(), ValueError> + Send>;
 
 #[derive(Debug, Default)]
 pub struct RowSequenceBlocks {
-	blocks: SkipMap<StorageId, Arc<Mutex<Block>>>,
+	blocks: SkipMap<StorageId, Arc<Slot>>,
+}
+
+#[derive(Debug, Default)]
+struct Slot {
+	block: Mutex<Block>,
+	refilled: Condvar,
+}
+
+impl Slot {
+	fn lock_settled(&self) -> MutexGuard<'_, Block> {
+		let mut block = self.block.lock();
+		while block.refilling {
+			self.refilled.wait(&mut block);
+		}
+		block
+	}
 }
 
 #[derive(Debug, Default)]
@@ -30,6 +58,7 @@ struct Block {
 	loaded: bool,
 	next: u64,
 	end: u64,
+	refilling: bool,
 }
 
 impl RowSequenceBlocks {
@@ -43,9 +72,9 @@ impl RowSequenceBlocks {
 		storage: StorageId,
 		count: u64,
 	) -> Result<u64, ValueError> {
-		let block = self.blocks.get_or_insert_with(storage, || Arc::new(Mutex::new(Block::default())));
-		let block = block.value().clone();
-		let mut block = block.lock();
+		let slot = self.blocks.get_or_insert_with(storage, || Arc::new(Slot::default()));
+		let slot = slot.value().clone();
+		let mut block = slot.block.lock();
 		if !block.loaded {
 			let persisted = store.load(storage)?.unwrap_or(0);
 			block.next = persisted;
@@ -58,6 +87,12 @@ impl RowSequenceBlocks {
 		if count == 0 {
 			return Ok(first);
 		}
+		while block.refilling && block.next.checked_add(count).is_none_or(|last| last > block.end) {
+			slot.refilled.wait(&mut block);
+		}
+		let Some(first) = block.next.checked_add(1) else {
+			return Err(exhausted());
+		};
 		let Some(last) = block.next.checked_add(count) else {
 			return Err(exhausted());
 		};
@@ -67,13 +102,15 @@ impl RowSequenceBlocks {
 			block.end = end;
 		}
 		block.next = last;
+		#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
+		refill_ahead(store, storage, &slot, &mut block);
 		Ok(first)
 	}
 
 	pub fn write_back<S: RowSequenceStorage>(&self, store: &mut S) -> Result<(), ValueError> {
 		for entry in self.blocks.iter() {
-			let block = entry.value().clone();
-			let mut block = block.lock();
+			let slot = entry.value().clone();
+			let mut block = slot.lock_settled();
 			if block.loaded && block.end != block.next {
 				store.persist(*entry.key(), block.next)?;
 				block.end = block.next;
@@ -93,8 +130,8 @@ impl RowSequenceBlocks {
 			}
 			return Ok(());
 		};
-		let block = entry.value().clone();
-		let _block = block.lock();
+		let slot = entry.value().clone();
+		let _block = slot.lock_settled();
 		if let Some(store) = store {
 			store.remove(storage)?;
 		}
@@ -106,12 +143,40 @@ impl RowSequenceBlocks {
 		self.blocks
 			.iter()
 			.map(|entry| {
-				let block = entry.value().lock();
+				let block = entry.value().block.lock();
 				let state = block.loaded.then_some((block.next, block.end));
 				(*entry.key(), state)
 			})
 			.collect()
 	}
+}
+
+#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
+fn refill_ahead<S: RowSequenceStorage>(store: &mut S, storage: StorageId, slot: &Arc<Slot>, block: &mut Block) {
+	if block.refilling || block.end - block.next >= ROW_BLOCK / 2 {
+		return;
+	}
+	let Some(refill) = store.refiller() else {
+		return;
+	};
+	let target = block.end.saturating_add(ROW_BLOCK);
+	if target == block.end {
+		return;
+	}
+	block.refilling = true;
+	let slot = slot.clone();
+	Builder::new()
+		.name("row-sequence-refill".to_string())
+		.spawn(move || {
+			refill(storage, target).unwrap_or_else(|e| {
+				panic!("row sequence refill of {storage:?} to {target} could not be persisted: {e}")
+			});
+			let mut block = slot.block.lock();
+			block.end = block.end.max(target);
+			block.refilling = false;
+			slot.refilled.notify_all();
+		})
+		.expect("the row sequence could not start the thread that refills its block");
 }
 
 fn exhausted() -> ValueError {

@@ -6,7 +6,7 @@ pub mod seal_slices_per_dispatch;
 pub mod timer_rounds;
 pub mod timers_per_dispatch;
 
-use std::collections::HashMap;
+use std::{collections::HashMap, mem::take};
 
 use forget_passes_per_dispatch::ForgetPassesPerDispatch;
 use reifydb_core::{
@@ -51,6 +51,10 @@ impl FlowEngineInner {
 		self.dispatch_capped_timers(txn, flow, version, topo, ForgetPassesPerDispatch::EVENT)
 	}
 
+	pub fn take_forget_pass_held(&mut self) -> bool {
+		take(&mut self.forget_pass_held)
+	}
+
 	fn dispatch_capped_timers<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
@@ -81,6 +85,7 @@ impl FlowEngineInner {
 					budget -= 1;
 					if timer.kind == TimerKind::ForgetPass {
 						if forget_left == 0 {
+							self.forget_pass_held = true;
 							held.push((operator_id, timer));
 							continue;
 						}

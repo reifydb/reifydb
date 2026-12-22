@@ -10,7 +10,7 @@ use reifydb_transaction::single::SingleTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	row_sequence::RowSequenceStorage,
+	row_sequence::{Refill, RowSequenceStorage},
 	store::sequence::generator::{SequenceTransaction, u64},
 };
 
@@ -44,6 +44,15 @@ impl<T: SequenceTransaction> RowSequenceStorage for TxnRowSequenceStorage<'_, T>
 		let mut tx = self.0.begin_single_command([&key.encode()])?;
 		tx.remove(from_ref(&key))?;
 		tx.commit()
+	}
+
+	fn refiller(&mut self) -> Option<Refill> {
+		let txn = self.0.as_transaction();
+		let single = txn.single().clone();
+		let ctx = txn.context().clone();
+		Some(Box::new(move |storage, value| {
+			SingleRowSequenceStorage::new(&single, &ctx).persist_durable(storage, value)
+		}))
 	}
 }
 

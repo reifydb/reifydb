@@ -298,6 +298,9 @@ impl FlowActor {
 				self.move_lookup_lease(state);
 				self.publish_position(advance_to);
 				self.resume_after_commit(state, ctx, more);
+				if !more && state.flow_engine.take_forget_pass_held() {
+					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
+				}
 			}
 			Err(e) => {
 				state.pending_view_cursors.clear();

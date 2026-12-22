@@ -148,7 +148,6 @@ fn an_evict_message_frees_the_queue_through_the_lowest_checkpoint_and_no_further
 		.spawner()
 		.spawn_maintenance("evictor-test", FlowQueueEvictor::new(store, position.clone()));
 
-
 	handle.actor_ref()
 		.send(EvictorMessage::Evict {
 			scan_cursor: cv(6),

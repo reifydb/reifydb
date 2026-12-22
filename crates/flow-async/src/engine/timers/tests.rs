@@ -252,19 +252,20 @@ fn dispatch_forget_burst(count: usize) {
 }
 
 #[test]
-fn an_event_commit_fires_at_most_the_event_forget_cap_and_loses_none() {
-	// Without the smaller event cap a user insert after the hour carries the full tick sized forget batch.
-	let cap = ForgetPassesPerDispatch::EVENT.passes();
-	assert!(
-		cap < ForgetPassesPerDispatch::MAX.passes(),
-		"precondition: an event commit must forget less than a tick"
+fn an_event_commit_fires_no_forget_pass_and_the_next_ticks_lose_none() {
+	// Without the zero event cap a data commit carries forget work; without the re-arm a held pass never fires.
+	assert_eq!(
+		ForgetPassesPerDispatch::EVENT.passes(),
+		0,
+		"an event commit must leave every forget pass to the tick that follows it"
 	);
-	for count in [8usize, 64, 1_024] {
-		dispatch_event_forget_burst(count, cap);
+	for count in [1usize, 8, 64, 1_024] {
+		dispatch_event_then_tick_forget_burst(count);
 	}
 }
 
-fn dispatch_event_forget_burst(count: usize, cap: usize) {
+fn dispatch_event_then_tick_forget_burst(count: usize) {
+	let cap = ForgetPassesPerDispatch::MAX.passes();
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
 	let flow = dag();
@@ -290,11 +291,34 @@ fn dispatch_event_forget_burst(count: usize, cap: usize) {
 		}),
 	);
 
+	for _ in 0..3 {
+		let mut txn = engine.flow_txn().deferred();
+		let dispatched = inner
+			.dispatch_event_timers(
+				&mut txn,
+				&flow,
+				ChangeVersion::from(CommitVersion(1)),
+				flow.topological_order(),
+			)
+			.unwrap();
+		persist(&store, &txn.take_pending());
+		assert_eq!(dispatched, 0, "an event dispatch must fire no forget pass");
+	}
+	assert!(fired.lock().unwrap().is_empty(), "no forget pass may reach the operator from an event dispatch");
+	assert!(
+		inner.take_forget_pass_held(),
+		"an event dispatch that held a forget pass must say so, or no tick is asked for and the pass waits for the timer"
+	);
+	assert!(
+		!inner.take_forget_pass_held(),
+		"taking the held mark must clear it, or every later commit asks for a tick"
+	);
+
 	let mut per_dispatch = Vec::new();
 	for _ in 0..count.div_ceil(cap) + 2 {
 		let mut txn = engine.flow_txn().deferred();
 		let dispatched = inner
-			.dispatch_event_timers(
+			.dispatch_due_timers(
 				&mut txn,
 				&flow,
 				ChangeVersion::from(CommitVersion(1)),
@@ -308,16 +332,54 @@ fn dispatch_event_forget_burst(count: usize, cap: usize) {
 		}
 	}
 
-	assert_eq!(per_dispatch[0], count.min(cap), "the first event dispatch must forget exactly up to the event cap");
+	assert_eq!(per_dispatch[0], count.min(cap), "the first tick must fire the held passes up to the tick cap");
 	assert!(
 		per_dispatch.iter().all(|dispatched| *dispatched <= cap),
-		"no event dispatch may fire more forget passes than the event cap: {per_dispatch:?}"
+		"no tick may fire more forget passes than the tick cap: {per_dispatch:?}"
 	);
 	let mut keys: Vec<Vec<u8>> = fired.lock().unwrap().iter().map(|(_, _, _, key)| key.clone()).collect();
 	keys.sort();
 	let expected: Vec<Vec<u8>> =
 		(0..count).map(|index| burst_timer(index, TimerKind::ForgetPass).key.to_vec()).collect();
-	assert_eq!(keys, expected, "every held forget pass must fire exactly once across the event dispatches");
+	assert_eq!(keys, expected, "every forget pass held by an event dispatch must fire exactly once on the ticks");
+}
+
+#[test]
+fn an_event_dispatch_without_a_due_forget_pass_reports_none_held() {
+	// Without this every data commit asks for a tick and pays one even when nothing is left to forget.
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	for index in 0..8 {
+		TimerWheel::arm(OPERATOR, &mut seed, &burst_timer(index, TimerKind::Seal)).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let fired: Fired = Arc::default();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RecordingProbe {
+			id: OPERATOR,
+			fired: fired.clone(),
+		}),
+	);
+
+	let mut txn = engine.flow_txn().deferred();
+	let dispatched = inner
+		.dispatch_event_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+	persist(&store, &txn.take_pending());
+
+	assert_eq!(dispatched, 8, "precondition: the seal timers must fire in the event dispatch");
+	assert!(!inner.take_forget_pass_held(), "a dispatch that held no forget pass must not ask for a tick");
 }
 
 #[test]

@@ -59,6 +59,7 @@ pub struct FlowEngineInner {
 	pub(crate) dirty_source_watermarks: BTreeSet<OperatorId>,
 	pub(crate) source_domains: BTreeMap<(FlowId, OperatorId), TimeDomain>,
 	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
+	pub(crate) forget_pass_held: bool,
 }
 
 impl FlowEngineInner {
@@ -95,6 +96,7 @@ impl FlowEngineInner {
 			dirty_source_watermarks: BTreeSet::new(),
 			source_domains: BTreeMap::new(),
 			staged_source_watermarks: HashMap::new(),
+			forget_pass_held: false,
 		}
 	}
 

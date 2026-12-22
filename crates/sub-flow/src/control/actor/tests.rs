@@ -1034,6 +1034,41 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 }
 
 #[test]
+fn a_data_commit_that_held_a_forget_pass_asks_for_its_own_tick() {
+	// Without the commit asking for a tick a held forget pass waits for the tick timer.
+	let h = harness_with(
+		"CREATE TABLE app::r { g: int32, name: utf8 } with { partition: { by: { g } } }; CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }",
+		r#"CREATE DEFERRED VIEW app::v { id: int32, g: int32 } AS {
+			FROM app::t
+				left lookup { from app::r } as r using (g, r.g) with { emit: false, exact: false, forget: { left: 2s } }
+				map { id, g }
+		}"#,
+	);
+	let store = h.substrate.operators.clone().expect("the harness substrate carries an operator store");
+
+	let v0 = h.engine.current_version().expect("current version");
+	let actor = h.spawn_actor(v0);
+
+	for (id, expected_rows) in [(1u64, 1usize), (2, 2), (3, 3), (4, 4)] {
+		h.te.command(&format!(r#"INSERT app::t [{{ id: {id}, g: {id}, ts: "1970-01-01T00:0{id}:00Z" }}]"#));
+		let target = h.engine.current_version().expect("current version");
+		h.await_readable_through(target);
+		h.wake(&actor);
+		assert_eq!(h.await_view_rows(expected_rows, seconds(10)), expected_rows);
+		assert!(h.await_position_at_least(target, seconds(5)).is_some(), "the wake must settle");
+	}
+
+	let forgotten = h.poll_until(seconds(5), || Some(held_rows(&store)).filter(|held| *held <= 4));
+	assert!(
+		forgotten.is_some(),
+		"each row moved the watermark past the row before it, so only the newest row may still be held; {} state \
+		 rows are held because no tick ran the forget passes the data commits held back",
+		held_rows(&store)
+	);
+	drop(actor);
+}
+
+#[test]
 fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
 	let h = harness_with(
 		"CREATE TABLE app::t { id: int32, g: int32, v: int32 } with { time: processing }",
