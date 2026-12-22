@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod checkpoint;
+mod drop;
 mod probe;
 
 use std::{
@@ -258,22 +259,9 @@ impl FlushCoordinator {
 		}
 	}
 
-	pub(crate) fn record_drop(&self, marker: DropMarker) {
-		let mut global = self.global.lock();
-		global.drops.push(marker);
-		self.publish_drops(&global);
-	}
-
 	fn publish_drops(&self, global: &FlushGlobals) {
 		let outstanding = !global.drops.is_empty() || !global.in_flight_drops.is_empty();
 		self.drops_outstanding.store(outstanding, Ordering::Release);
-	}
-
-	pub(crate) fn dropped(&self, operator: OperatorId) -> bool {
-		if !self.drops_outstanding.load(Ordering::Acquire) {
-			return false;
-		}
-		self.global.lock().any_drop(operator)
 	}
 
 	#[instrument(name = "store::operator::flush::pending", level = "trace", skip_all)]
