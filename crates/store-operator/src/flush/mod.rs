@@ -464,6 +464,11 @@ impl FlushCoordinator {
 
 	#[instrument(name = "store::operator::flush::settle", level = "debug", skip_all)]
 	fn settle(&self, buffer: &WriteBuffer, taken: &Taken) {
+		{
+			let mut global = self.global.lock();
+			global.in_flight_drops.clear();
+			self.publish_drops(&global);
+		}
 		buffer.settle(&taken.operators);
 		self.probe.on_released();
 		{
@@ -472,8 +477,6 @@ impl FlushCoordinator {
 				global.first_unflushed.remove(flow);
 			}
 			global.in_flight_checkpoints.clear();
-			global.in_flight_drops.clear();
-			self.publish_drops(&global);
 		}
 		self.operator_queues.settle();
 		self.triggered.store(false, Ordering::Release);
