@@ -2,5 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod actor;
+pub(crate) mod evictor;
 pub(crate) mod health;
 pub(crate) mod supervisor;

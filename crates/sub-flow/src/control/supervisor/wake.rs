@@ -12,11 +12,13 @@ use reifydb_core::{
 	interface::commit::{CommitEntry, Loaded},
 };
 use reifydb_runtime::actor::context::Context;
-use reifydb_store_operator::api::Checkpoints;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::lsn::Lsn;
 
-use crate::control::supervisor::{FlowSupervisor, FlowSupervisorMessage, SupervisorState, wake_targets};
+use crate::control::{
+	evictor::EvictorMessage,
+	supervisor::{FlowSupervisor, FlowSupervisorMessage, SupervisorState, wake_targets},
+};
 
 impl FlowSupervisor {
 	pub(crate) fn handle_wake(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
@@ -157,11 +159,16 @@ impl FlowSupervisor {
 	}
 
 	fn evict_queue(&self, state: &SupervisorState) {
-		let position = match self.engine.operator_state().lowest_checkpoint() {
-			Ok(Some(checkpoint)) => checkpoint.min(state.scan_cursor),
-			Ok(None) => state.scan_cursor,
-			Err(e) => panic!("flow supervisor cannot read the lowest flow checkpoint: {e}"),
-		};
-		self.queue_position.advance(position);
+		if self.evictor
+			.send(EvictorMessage::Evict {
+				scan_cursor: state.scan_cursor,
+			})
+			.is_err()
+		{
+			panic!(
+				"flow supervisor could not ask the queue evictor to evict through version {} because the evictor is stopped",
+				state.scan_cursor.0
+			);
+		}
 	}
 }

@@ -63,6 +63,7 @@ use crate::{
 		quiescence::FlowMaterialization,
 	},
 	control::{
+		evictor::{FlowQueueEvictor, FlowQueueEvictorHandle},
 		health::{FlowHealthRegistry, PoisonedFlowsCollector, stored_poisoned},
 		supervisor::{FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams},
 	},
@@ -82,6 +83,7 @@ const FLOW_OUTPUT_WATERMARK_PERSIST_MS: i64 = 5_000;
 pub struct FlowSubsystem {
 	flow_scope: ActorSpawner,
 	loader_handle: Mutex<Option<CommitLoaderHandle>>,
+	evictor_handle: Mutex<Option<FlowQueueEvictorHandle>>,
 	committer_handles: Mutex<Vec<CommitterHandle>>,
 	supervisor_handle: Mutex<Option<FlowSupervisorHandle>>,
 	view_lineage: ViewLineage,
@@ -154,6 +156,10 @@ impl FlowSubsystem {
 		ioc.register_service::<PullLimit>(control.clone());
 		let loader_handle =
 			flow_scope.spawn_flow("flow-loader", CommitLoader::new(flow_wal.log.clone(), loader_metrics));
+		let evictor_handle = flow_scope.spawn_maintenance(
+			"flow-queue-evictor",
+			FlowQueueEvictor::new(engine.operator_state(), queue_position.clone()),
+		);
 		let pull_batch_bytes =
 			ByteSize::from_bytes(engine.catalog().get_config_uint64(ConfigKey::FlowPullBatchBytes));
 		let load_batch_bytes =
@@ -167,6 +173,7 @@ impl FlowSubsystem {
 				terminal_committers: terminal_committer_refs,
 				queue: queue.clone(),
 				queue_position,
+				evictor: evictor_handle.actor_ref().clone(),
 				loader: loader_handle.actor_ref().clone(),
 				log: flow_wal.log.clone(),
 				log_floor: flow_wal.floor.clone(),
@@ -228,6 +235,7 @@ impl FlowSubsystem {
 		Ok(Self {
 			flow_scope,
 			loader_handle: Mutex::new(Some(loader_handle)),
+			evictor_handle: Mutex::new(Some(evictor_handle)),
 			committer_handles: Mutex::new(committer_handles),
 			supervisor_handle: Mutex::new(Some(supervisor_handle)),
 			view_lineage,
@@ -351,6 +359,12 @@ impl Shutdown for FlowSubsystem {
 			&& let Err(err) = handle.join()
 		{
 			errors.fail("loader", err);
+		}
+
+		if let Some(handle) = self.evictor_handle.lock().take()
+			&& let Err(err) = handle.join()
+		{
+			errors.fail("evictor", err);
 		}
 
 		for handle in take(&mut *self.committer_handles.lock()) {

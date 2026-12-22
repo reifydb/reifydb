@@ -67,7 +67,10 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	builder::CustomOperators,
 	commit::committer::CommitterMessage,
-	control::health::{FlowHealthRegistry, StallWatch},
+	control::{
+		evictor::EvictorMessage,
+		health::{FlowHealthRegistry, StallWatch},
+	},
 	discovery::{ddl::DroppedView, routing},
 	marker::MarkerMap,
 	progress::{
@@ -135,6 +138,7 @@ pub struct FlowSupervisorParams {
 	pub terminal_committers: Vec<ActorRef<CommitterMessage>>,
 	pub queue: CommitQueue,
 	pub queue_position: CommitQueuePosition,
+	pub evictor: ActorRef<EvictorMessage>,
 	pub loader: ActorRef<CommitLoaderMessage>,
 	pub log: Arc<dyn CommitLog>,
 	pub log_floor: Arc<dyn CommitFloor>,
@@ -163,6 +167,7 @@ pub struct FlowSupervisor {
 	terminal_committers: Vec<ActorRef<CommitterMessage>>,
 	queue: CommitQueue,
 	queue_position: CommitQueuePosition,
+	evictor: ActorRef<EvictorMessage>,
 	loader: ActorRef<CommitLoaderMessage>,
 	log: Arc<dyn CommitLog>,
 	log_floor: Arc<dyn CommitFloor>,
@@ -221,6 +226,7 @@ impl FlowSupervisor {
 			terminal_committers: params.terminal_committers,
 			queue: params.queue,
 			queue_position: params.queue_position,
+			evictor: params.evictor,
 			loader: params.loader,
 			log: params.log,
 			log_floor: params.log_floor,

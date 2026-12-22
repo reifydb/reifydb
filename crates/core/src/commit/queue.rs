@@ -30,6 +30,7 @@ use crate::{
 };
 
 const FREE_INLINE_ENTRIES: usize = 1024;
+const FREE_INLINE_BYTES: u64 = 4 * 1024 * 1024;
 
 pub enum CommitPull {
 	Hit {
@@ -73,6 +74,7 @@ pub(crate) struct QueueShared {
 	pull_behinds: AtomicU64,
 	evicted_floor: AtomicU64,
 	evicted_ceiling: AtomicU64,
+	freed_off_thread: AtomicU64,
 	over_soft_cap: AtomicU64,
 	tracker: WriteTracker,
 	clock: Clock,
@@ -113,6 +115,7 @@ impl CommitQueue {
 				pull_behinds: AtomicU64::new(0),
 				evicted_floor: AtomicU64::new(0),
 				evicted_ceiling: AtomicU64::new(0),
+				freed_off_thread: AtomicU64::new(0),
 				over_soft_cap: AtomicU64::new(0),
 				tracker: WriteTracker::new(tracker_entries, seed),
 				clock,
@@ -191,9 +194,11 @@ impl CommitQueue {
 
 	fn release_freed(&self, freed: FreedEntries) {
 		let FreedEntries(entries) = freed;
-		if entries.len() < FREE_INLINE_ENTRIES {
+		let bytes: u64 = entries.values().map(|(bytes, _)| bytes).sum();
+		if entries.len() < FREE_INLINE_ENTRIES && bytes < FREE_INLINE_BYTES {
 			return;
 		}
+		self.shared.freed_off_thread.fetch_add(1, Ordering::Relaxed);
 		#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
 		{
 			Builder::new()
@@ -449,6 +454,7 @@ impl MetricsCollector for CommitQueue {
 		out.push(counter("pull_behinds", &self.shared.pull_behinds));
 		out.push(counter("evicted_floor", &self.shared.evicted_floor));
 		out.push(counter("evicted_ceiling", &self.shared.evicted_ceiling));
+		out.push(counter("freed_off_thread", &self.shared.freed_off_thread));
 		out.push(counter("over_soft_cap", &self.shared.over_soft_cap));
 	}
 }
