@@ -237,7 +237,7 @@ impl<E: Engine> ServerBuilder<E> {
 			database_builder = database_builder.with_handlers_configurator(configurator);
 		}
 
-		#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+		#[cfg(reifydb_target = "host")]
 		if let Some(dir) = self.procedure_dir {
 			database_builder = database_builder.with_procedure_dir(dir);
 		}

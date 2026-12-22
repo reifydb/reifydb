@@ -51,7 +51,7 @@ pub struct DatabaseBuilder {
 	runtime: Option<Runtime>,
 	routines_configurator: Option<Box<dyn FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + Send + 'static>>,
 	handlers_configurator: Option<Box<dyn FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + Send + 'static>>,
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	procedure_dir: Option<PathBuf>,
 	wasm_procedure_dir: Option<PathBuf>,
 	wasm_function_dir: Option<PathBuf>,
@@ -108,7 +108,7 @@ impl DatabaseBuilder {
 			runtime: None,
 			routines_configurator: None,
 			handlers_configurator: None,
-			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+			#[cfg(reifydb_target = "host")]
 			procedure_dir: None,
 			wasm_procedure_dir: None,
 			wasm_function_dir: None,
@@ -246,7 +246,7 @@ impl DatabaseBuilder {
 		self
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn with_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.procedure_dir = Some(dir.into());
 		self

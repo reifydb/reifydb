@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use std::path::PathBuf;
 #[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 use std::sync::Arc;
@@ -131,7 +131,7 @@ pub struct ServerBuilder<E: Engine> {
 	#[cfg(feature = "column")]
 	block_encodings_configurator:
 		Option<Box<dyn FnOnce(BlockEncodingsConfigurator) -> BlockEncodingsConfigurator + Send + 'static>>,
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	procedure_dir: Option<PathBuf>,
 	#[cfg(feature = "sub_tracing")]
 	tracing_configurator: Option<Box<dyn FnOnce(TracingConfigurator) -> TracingConfigurator + Send + 'static>>,
@@ -164,7 +164,7 @@ impl<E: Engine> ServerBuilder<E> {
 			handlers_configurator: None,
 			#[cfg(feature = "column")]
 			block_encodings_configurator: None,
-			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+			#[cfg(reifydb_target = "host")]
 			procedure_dir: None,
 			#[cfg(feature = "sub_tracing")]
 			tracing_configurator: None,
@@ -258,7 +258,7 @@ impl<E: Engine> ServerBuilder<E> {
 		self
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn with_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.procedure_dir = Some(dir.into());
 		self

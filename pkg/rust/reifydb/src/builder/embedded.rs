@@ -111,7 +111,7 @@ impl<E: Engine> EmbeddedBuilder<E> {
 		self
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn with_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.options.with_procedure_dir(dir);
 		self

@@ -35,7 +35,7 @@ pub struct DatabaseOptions {
 		Option<Box<dyn FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + Send + 'static>>,
 	pub(crate) handlers_configurator:
 		Option<Box<dyn FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + Send + 'static>>,
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub(crate) procedure_dir: Option<PathBuf>,
 	pub(crate) wasm_procedure_dir: Option<PathBuf>,
 	pub(crate) wasm_function_dir: Option<PathBuf>,
@@ -65,7 +65,7 @@ impl Default for DatabaseOptions {
 			dependencies: Vec::new(),
 			routines_configurator: None,
 			handlers_configurator: None,
-			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+			#[cfg(reifydb_target = "host")]
 			procedure_dir: None,
 			wasm_procedure_dir: None,
 			wasm_function_dir: None,
@@ -138,7 +138,7 @@ impl DatabaseOptions {
 		self.handlers_configurator = Some(Box::new(configurator));
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn with_procedure_dir(&mut self, dir: impl Into<PathBuf>) {
 		self.procedure_dir = Some(dir.into());
 	}
@@ -251,7 +251,7 @@ impl DatabaseOptions {
 			builder = builder.with_handlers_configurator(configurator);
 		}
 
-		#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+		#[cfg(reifydb_target = "host")]
 		if let Some(dir) = self.procedure_dir {
 			builder = builder.with_procedure_dir(dir);
 		}
