@@ -38,6 +38,10 @@ pub trait FlowBatch {
 	fn set(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) -> Result<(), ValueError>;
 
 	fn remove(&mut self, keys: Vec<EncodedKey>) -> Result<(), ValueError>;
+
+	fn set_absent(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
+		self.set(keys, rows)
+	}
 }
 
 pub trait Batch {

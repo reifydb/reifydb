@@ -145,6 +145,46 @@ fn an_insert_with_pre_marks_rows_absent_and_index_entries_unknown_in_one_call() 
 	assert!(written.replaced.is_empty());
 }
 
+#[derive(Default)]
+struct Marking {
+	absent: Vec<EncodedKey>,
+	plain: Vec<EncodedKey>,
+}
+
+impl FlowGet for Marking {
+	fn get(&mut self, keys: &[EncodedKey]) -> Result<Vec<Option<EncodedBytes>>, ValueError> {
+		Ok(vec![None; keys.len()])
+	}
+}
+
+impl FlowBatch for Marking {
+	fn set(&mut self, keys: Vec<EncodedKey>, _rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
+		self.plain.extend(keys);
+		Ok(())
+	}
+
+	fn remove(&mut self, _keys: Vec<EncodedKey>) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn set_absent(&mut self, keys: Vec<EncodedKey>, _rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
+		self.absent.extend(keys);
+		Ok(())
+	}
+}
+
+#[test]
+fn a_flow_insert_marks_its_rows_absent_and_an_update_does_not() {
+	// Without the mark on inserts only, the commit either reads every new row or trusts an update blindly.
+	let mut txn = Marking::default();
+	let mut writer = FlowTableWriter::new(&mut txn);
+	writer.insert(vec![encoded(1), encoded(2)], vec![bytes(1), bytes(2)]).unwrap();
+	writer.update(vec![(encoded(3), encoded(3), bytes(3))]).unwrap();
+
+	assert_eq!(txn.absent, vec![encoded(1), encoded(2)]);
+	assert_eq!(txn.plain, vec![encoded(3)]);
+}
+
 #[test]
 fn the_flow_paths_never_read_and_never_touch_the_pre_image_seam() {
 	let mut txn = FlowRecording::default();

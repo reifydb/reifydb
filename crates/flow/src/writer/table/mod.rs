@@ -108,7 +108,7 @@ impl<'a, T: FlowStorageTransaction> FlowTableWriter<'a, T> {
 	}
 
 	pub fn insert(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
-		self.txn.set(keys, rows)
+		self.txn.set_absent(keys, rows)
 	}
 
 	pub fn update(&mut self, rows: Vec<(EncodedKey, EncodedKey, EncodedBytes)>) -> Result<(), ValueError> {

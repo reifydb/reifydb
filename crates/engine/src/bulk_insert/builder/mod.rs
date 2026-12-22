@@ -148,6 +148,14 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 	}
 
 	pub(crate) fn add_table_insert(&mut self, pending: PendingTableInsert) {
+		if pending.encoded.is_empty()
+			&& let Some(same) = self.pending_tables.iter_mut().find(|other| {
+				other.encoded.is_empty()
+					&& other.table == pending.table && other.namespace == pending.namespace
+			}) {
+			same.rows.extend(pending.rows);
+			return;
+		}
 		self.pending_tables.push(pending);
 	}
 

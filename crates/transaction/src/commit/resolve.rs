@@ -77,10 +77,20 @@ impl DeferredFlowCommit {
 		self.assert_known_rows(&writes, &stored)?;
 		let mut listed: BTreeSet<&TaggedKey> = BTreeSet::new();
 		let mut keys: Vec<TaggedKey> = Vec::new();
+		let mut absent: BTreeSet<TaggedKey> = BTreeSet::new();
 		for write in &writes {
 			let read = match write {
 				DeferredFlowWrite::Set {
 					key,
+					absent: true,
+					..
+				} => {
+					absent.insert(key.clone());
+					None
+				}
+				DeferredFlowWrite::Set {
+					key,
+					absent: false,
 					..
 				} => Some(key),
 				DeferredFlowWrite::Remove {
@@ -114,6 +124,7 @@ impl DeferredFlowCommit {
 				DeferredFlowWrite::Set {
 					key,
 					bytes,
+					..
 				} => {
 					pending.insert(key.clone(), Some(bytes.clone()));
 					Delta::Set {
@@ -166,6 +177,7 @@ impl DeferredFlowCommit {
 				*pre = match stored.get(key) {
 					Some(Some(bytes)) => SetPre::Present(bytes.clone()),
 					Some(None) => SetPre::Absent,
+					None if absent.contains(key) => SetPre::Absent,
 					None => return_internal_error!(
 						"a deferred flow commit set {:?} without reading its old value",
 						key

@@ -301,3 +301,55 @@ fn test_result_structure() {
 	assert_eq!(result.ringbuffers[0].ringbuffer, "rb1");
 	assert_eq!(result.ringbuffers[0].inserted, 3);
 }
+
+#[test]
+fn one_row_inserts_into_the_same_table_run_as_one_insert_per_table() {
+	// Without merging, every done() call repeats the whole per-insert setup and reports its own result.
+	let t = TestEngine::new();
+	let identity = TestEngine::identity();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::table_a { a: int32 }");
+	t.admin("CREATE TABLE test::table_b { b: int32 }");
+
+	let mut builder = t.bulk_insert(identity);
+	builder.table("test::table_a").row(params! { a: 1 }).done();
+	builder.table("test::table_b").row(params! { b: 10 }).done();
+	builder.table("test::table_a").row(params! { a: 2 }).done();
+	builder.table("test::table_b").row(params! { b: 11 }).done();
+	builder.table("test::table_a").row(params! { a: 3 }).done();
+	let result = builder.execute().unwrap();
+
+	assert_eq!(result.tables.len(), 2);
+	assert_eq!((result.tables[0].table.as_str(), result.tables[0].inserted), ("table_a", 3));
+	assert_eq!((result.tables[1].table.as_str(), result.tables[1].inserted), ("table_b", 2));
+
+	let frames_a = t.query("FROM test::table_a");
+	let mut values_a: Vec<_> = frames_a[0].rows().map(|r| r.get::<i32>("a").unwrap().unwrap()).collect();
+	values_a.sort();
+	assert_eq!(values_a, vec![1, 2, 3]);
+	let frames_b = t.query("FROM test::table_b");
+	let mut values_b: Vec<_> = frames_b[0].rows().map(|r| r.get::<i32>("b").unwrap().unwrap()).collect();
+	values_b.sort();
+	assert_eq!(values_b, vec![10, 11]);
+}
+
+#[test]
+fn merged_one_row_inserts_number_their_rows_in_the_order_they_were_added() {
+	// Without appending in call order, a merged insert would hand out row numbers out of arrival order.
+	let t = TestEngine::new();
+	let identity = TestEngine::identity();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::ordered { v: int32 }");
+	t.admin("CREATE TABLE test::other { v: int32 }");
+
+	let mut builder = t.bulk_insert(identity);
+	for v in [30, 10, 20] {
+		builder.table("test::ordered").row(params! { v: v }).done();
+		builder.table("test::other").row(params! { v: v }).done();
+	}
+	builder.execute().unwrap();
+
+	let frames = t.query("FROM test::ordered");
+	let values: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("v").unwrap().unwrap()).collect();
+	assert_eq!(values, vec![20, 10, 30], "a table scan returns the newest row number first");
+}

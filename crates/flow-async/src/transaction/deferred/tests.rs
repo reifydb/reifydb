@@ -62,6 +62,37 @@ fn a_reverse_range_sees_pending_rows_oldest_first() {
 }
 
 #[test]
+fn set_absent_classifies_a_key_with_no_earlier_write_as_absent() {
+	// Without the classification the commit cannot skip the old-value read of a new row.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let key = RowKey::encoded(StorageId::from(ViewId(1)), RowNumber(1));
+
+	FlowBatch::set_absent(&mut txn, vec![key.clone()], vec![EncodedBytes(CowVec::new(vec![1]))]).unwrap();
+
+	assert_eq!(txn.pending.pre_at(&key), Some(false));
+	assert!(txn.pending.write_at(&key).is_some(), "the row itself must still be written");
+}
+
+#[test]
+fn set_absent_after_an_earlier_write_of_the_same_key_leaves_it_unclassified() {
+	// Without this guard a row removed and re-inserted in one transaction would be reported as never stored.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let storage = StorageId::from(ViewId(1));
+	let removed = RowKey::encoded(storage, RowNumber(1));
+	let updated = RowKey::encoded(storage, RowNumber(2));
+	let row = |row: u8| EncodedBytes(CowVec::new(vec![row]));
+	FlowBatch::remove(&mut txn, vec![removed.clone()]).unwrap();
+	FlowBatch::set(&mut txn, vec![updated.clone()], vec![row(2)]).unwrap();
+
+	FlowBatch::set_absent(&mut txn, vec![removed.clone(), updated.clone()], vec![row(1), row(3)]).unwrap();
+
+	assert_eq!(txn.pending.pre_at(&removed), None);
+	assert_eq!(txn.pending.pre_at(&updated), None);
+}
+
+#[test]
 fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();

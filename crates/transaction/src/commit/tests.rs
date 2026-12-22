@@ -4,6 +4,7 @@
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
+	delta::{Delta, RemoveVisibility, SetPre},
 	interface::catalog::{
 		id::{buffer::QueueId, object::ViewId},
 		object::ObjectId,
@@ -123,4 +124,99 @@ fn a_flow_commit_of_view_keys_and_owned_queue_keys_commits() {
 	let committed = commit.commit().expect("a commit of view keys and owned queue keys must pass the guard");
 
 	assert!(committed.version > CommitVersion(0), "the commit must take a version");
+}
+
+fn view_row(row: u64) -> TaggedKey {
+	RowKey {
+		storage: StorageId::view(ViewId(1)),
+		row: RowNumber(row),
+	}
+	.into()
+}
+
+fn value(tag: u8) -> EncodedBytes {
+	EncodedBytes(CowVec::new(vec![tag]))
+}
+
+fn stored(multi: &MultiTransaction, key: TaggedKey, tag: u8) {
+	let mut commit =
+		DeferredFlowCommit::new(multi.clone(), Interceptors::new().post_commit, None).expect("begin seed");
+	commit.set(vec![(key, value(tag))]).unwrap();
+	commit.commit().expect("commit seed");
+}
+
+fn resolved_pre(multi: &MultiTransaction, write: impl FnOnce(&mut DeferredFlowCommit), key: &TaggedKey) -> SetPre {
+	let mut commit = DeferredFlowCommit::new(multi.clone(), Interceptors::new().post_commit, None).expect("begin");
+	write(&mut commit);
+	let resolved = commit.resolve_writes().expect("resolve");
+	resolved.deltas
+		.into_iter()
+		.find_map(|delta| match delta {
+			Delta::Set {
+				key: set,
+				pre,
+				..
+			} if set == *key => Some(pre),
+			_ => None,
+		})
+		.expect("the key must resolve to a set")
+}
+
+#[test]
+fn a_plain_set_resolves_its_old_value_from_the_store() {
+	// Without the read a plain set over a stored row would be reported as an insert.
+	let multi = MultiTransaction::testing();
+	stored(&multi, view_row(1), 1);
+
+	let pre = resolved_pre(&multi, |commit| commit.set(vec![(view_row(1), value(2))]).unwrap(), &view_row(1));
+
+	assert_eq!(pre, SetPre::Present(value(1)));
+}
+
+#[test]
+fn a_set_marked_absent_resolves_to_absent_on_the_callers_word() {
+	// Without trusting the mark the commit would read the store for every row its writer just created.
+	let multi = MultiTransaction::testing();
+	stored(&multi, view_row(1), 1);
+
+	let pre =
+		resolved_pre(&multi, |commit| commit.set_absent(vec![(view_row(1), value(2))]).unwrap(), &view_row(1));
+
+	assert_eq!(pre, SetPre::Absent, "the mark is a promise by the writer; the commit does not check it");
+}
+
+#[test]
+fn a_set_marked_absent_after_a_remove_of_the_same_key_resolves_to_the_removed_value() {
+	// Without preferring the value the remove read, the commit would report a stored row as never there.
+	let multi = MultiTransaction::testing();
+	stored(&multi, view_row(1), 1);
+
+	let pre = resolved_pre(
+		&multi,
+		|commit| {
+			commit.remove(vec![(view_row(1), RemoveVisibility::Announced)]).unwrap();
+			commit.set_absent(vec![(view_row(1), value(2))]).unwrap();
+		},
+		&view_row(1),
+	);
+
+	assert_eq!(pre, SetPre::Present(value(1)));
+}
+
+#[test]
+fn a_set_marked_absent_beside_a_plain_set_of_the_same_key_resolves_from_the_store() {
+	// Without the plain set forcing the read, one unmarked write could be hidden by a marked one.
+	let multi = MultiTransaction::testing();
+	stored(&multi, view_row(1), 1);
+
+	let pre = resolved_pre(
+		&multi,
+		|commit| {
+			commit.set_absent(vec![(view_row(1), value(2))]).unwrap();
+			commit.set(vec![(view_row(1), value(3))]).unwrap();
+		},
+		&view_row(1),
+	);
+
+	assert_eq!(pre, SetPre::Present(value(1)));
 }

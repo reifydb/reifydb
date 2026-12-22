@@ -119,6 +119,40 @@ fn test_write_then_remove() {
 }
 
 #[test]
+fn merging_layers_drops_an_absent_mark_on_a_key_an_earlier_layer_already_wrote() {
+	// Without dropping it, a row removed in one layer and inserted in the next would commit as never stored.
+	let key = make_key("key1");
+	let mut earlier = Pending::new();
+	earlier.remove(vec![key.clone()]);
+	let mut later = Pending::new();
+	later.classify(key.clone(), false);
+	later.insert(vec![key.clone()], vec![make_value("value1")]);
+
+	let merged = Pending::merged(vec![earlier, later]);
+
+	assert_eq!(merged.pre_at(&key), None);
+	assert_eq!(set_value(&merged, &key), Some(&make_value("value1")));
+}
+
+#[test]
+fn merging_layers_keeps_an_absent_mark_on_a_key_first_written_by_its_own_layer() {
+	// Without keeping it, every new row of a merged slice would pay the old-value read again.
+	let (first, second) = (make_key("key1"), make_key("key2"));
+	let mut earlier = Pending::new();
+	earlier.classify(first.clone(), false);
+	earlier.insert(vec![first.clone()], vec![make_value("value1")]);
+	let mut later = Pending::new();
+	later.insert(vec![first.clone()], vec![make_value("value2")]);
+	later.classify(second.clone(), false);
+	later.insert(vec![second.clone()], vec![make_value("value3")]);
+
+	let merged = Pending::merged(vec![earlier, later]);
+
+	assert_eq!(merged.pre_at(&first), Some(false), "an update in a later layer does not make the row stored");
+	assert_eq!(merged.pre_at(&second), Some(false));
+}
+
+#[test]
 fn test_remove_then_write() {
 	let mut pending = Pending::new();
 	let key = make_key("key1");

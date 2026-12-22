@@ -58,6 +58,7 @@ enum DeferredFlowWrite {
 	Set {
 		key: TaggedKey,
 		bytes: EncodedBytes,
+		absent: bool,
 	},
 	Remove {
 		key: TaggedKey,
@@ -143,12 +144,21 @@ impl DeferredFlowCommit {
 	}
 
 	pub fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
+		self.admit_sets(entries, false)
+	}
+
+	pub fn set_absent(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
+		self.admit_sets(entries, true)
+	}
+
+	fn admit_sets(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>, absent: bool) -> Result<(), ValueError> {
 		let size =
 			entries.iter().fold(ByteSize::ZERO, |total, (key, bytes)| total + entry_size(key, bytes.len()));
 		self.admit(entries.iter().map(|(key, _)| key), entries.len() as u64, size)?;
 		self.writes.extend(entries.into_iter().map(|(key, bytes)| DeferredFlowWrite::Set {
 			key,
 			bytes,
+			absent,
 		}));
 		Ok(())
 	}

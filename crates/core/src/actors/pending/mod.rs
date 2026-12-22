@@ -90,9 +90,14 @@ impl Pending {
 	pub fn merged(layers: Vec<Pending>) -> Pending {
 		let mut merged = Pending::new();
 		for layer in layers.into_iter().flat_map(Pending::into_layers) {
+			let classified: Vec<(EncodedKey, bool)> = layer
+				.pre
+				.into_iter()
+				.filter(|(key, _)| is_state_key(key) || merged.own_write_at(key).is_none())
+				.collect();
 			merged.put(layer.state.into_iter().collect());
 			merged.put(layer.entries);
-			for (key, pre) in layer.pre {
+			for (key, pre) in classified {
 				merged.pre.entry(key).or_insert(pre);
 			}
 			for (key, row) in layer.stored {

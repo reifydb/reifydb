@@ -246,6 +246,17 @@ impl FlowBatch for DeferredTransaction {
 		self.pending_mut().remove(keys);
 		Ok(())
 	}
+
+	fn set_absent(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
+		let pending = self.pending_mut();
+		for key in &keys {
+			if pending.write_at(key).is_none() {
+				pending.classify(key.clone(), false);
+			}
+		}
+		pending.insert(keys, rows);
+		Ok(())
+	}
 }
 
 impl Range for DeferredTransaction {

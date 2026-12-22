@@ -1018,6 +1018,63 @@ fn a_slice_reaches_the_commit_entry_in_the_order_its_flows_wrote_it() {
 	);
 }
 
+#[test]
+fn a_set_classified_absent_commits_as_an_insert_without_reading_its_old_value() {
+	// Without honoring the classification every new view row costs a store read in the commit.
+	let te = TestEngine::builder().with_commit_queue().build();
+	seed(te.inner(), &[(row(2), 12)]);
+
+	let mut pending = Pending::new();
+	pending.classify(row(1), false);
+	pending.insert(vec![row(1)], vec![payload(1)]);
+	pending.insert(vec![row(2)], vec![payload(2)]);
+
+	let (reads, changes) = commit_pending(&te, &pending);
+
+	assert_eq!(reads, vec![vec![row(2)]], "only the unclassified set may read its old value");
+	assert_eq!(changes, vec![insert(row(1), 1), update(row(2), 12, 2)]);
+}
+
+#[test]
+fn sets_classified_absent_keep_their_place_between_plain_sets_and_removes() {
+	// Without flushing each run in order, a classified set would jump ahead of the writes before it.
+	let te = TestEngine::builder().with_commit_queue().build();
+	seed(te.inner(), &[(row(2), 12), (row(4), 14)]);
+
+	let mut pending = Pending::new();
+	pending.insert(vec![row(2)], vec![payload(2)]);
+	pending.classify(row(1), false);
+	pending.insert(vec![row(1)], vec![payload(1)]);
+	pending.remove(vec![row(4)]);
+	pending.classify(row(3), false);
+	pending.insert(vec![row(3)], vec![payload(3)]);
+
+	let (_, changes) = commit_pending(&te, &pending);
+
+	assert_eq!(
+		changes,
+		vec![update(row(2), 12, 2), insert(row(1), 1), delete(row(4), 14, true), insert(row(3), 3)]
+	);
+}
+
+#[test]
+fn a_set_classified_absent_in_a_later_merged_layer_keeps_the_old_value_an_earlier_layer_removed() {
+	// Without dropping the later layer's mark, a stored row re-inserted after its remove is reported as new.
+	let te = TestEngine::builder().with_commit_queue().build();
+	seed(te.inner(), &[(row(1), 11)]);
+
+	let mut removing = Pending::new();
+	removing.remove(vec![row(1)]);
+	let mut inserting = Pending::new();
+	inserting.classify(row(1), false);
+	inserting.insert(vec![row(1)], vec![payload(2)]);
+
+	let (reads, changes) = commit_pending(&te, &Pending::merged(vec![removing, inserting]));
+
+	assert_eq!(reads, vec![vec![row(1)]], "the re-inserted row must read its old value");
+	assert_eq!(changes, vec![update(row(1), 11, 2)]);
+}
+
 struct FailingSizing(OperatorId);
 
 impl PersistentHooks for FailingSizing {

@@ -39,7 +39,7 @@ pub(crate) fn release_slices(slices: Arc<Vec<FlowSlice>>) {
 
 #[instrument(name = "flow::committer::apply_pending", level = "debug", skip_all)]
 pub(crate) fn apply_pending_writes(commit: &mut DeferredFlowCommit, combined: &Pending) -> Result<(), ValueError> {
-	let mut writes: Vec<(TaggedKey, &PendingWrite)> = Vec::with_capacity(combined.len());
+	let mut writes: Vec<(TaggedKey, &PendingWrite, bool)> = Vec::with_capacity(combined.len());
 	let mut known: Vec<(TaggedKey, Option<EncodedBytes>)> = Vec::new();
 	let dropped = dropped_queues(commit, combined)?;
 	for (encoded, pw) in combined.rows_ordered() {
@@ -53,17 +53,30 @@ pub(crate) fn apply_pending_writes(commit: &mut DeferredFlowCommit, combined: &P
 			if let Some(row) = combined.stored_at(encoded) {
 				known.push((key.clone(), row.cloned()));
 			}
-			writes.push((key, pw));
+			writes.push((key, pw, combined.pre_at(encoded) == Some(false)));
 		}
 	}
 	commit.know_stored(known);
 	let mut sets: Vec<(TaggedKey, EncodedBytes)> = Vec::new();
+	let mut absent: Vec<(TaggedKey, EncodedBytes)> = Vec::new();
 	let mut removes: Vec<(TaggedKey, RemoveVisibility)> = Vec::new();
-	for (key, pw) in writes {
+	for (key, pw, known_absent) in writes {
 		match pw {
+			PendingWrite::Set(value) if known_absent => {
+				if !removes.is_empty() {
+					commit.remove(take(&mut removes))?;
+				}
+				if !sets.is_empty() {
+					commit.set(take(&mut sets))?;
+				}
+				absent.push((key, value.clone()));
+			}
 			PendingWrite::Set(value) => {
 				if !removes.is_empty() {
 					commit.remove(take(&mut removes))?;
+				}
+				if !absent.is_empty() {
+					commit.set_absent(take(&mut absent))?;
 				}
 				sets.push((key, value.clone()));
 			}
@@ -73,12 +86,18 @@ pub(crate) fn apply_pending_writes(commit: &mut DeferredFlowCommit, combined: &P
 				if !sets.is_empty() {
 					commit.set(take(&mut sets))?;
 				}
+				if !absent.is_empty() {
+					commit.set_absent(take(&mut absent))?;
+				}
 				removes.push((key, *announce));
 			}
 		}
 	}
 	if !sets.is_empty() {
 		commit.set(sets)?;
+	}
+	if !absent.is_empty() {
+		commit.set_absent(absent)?;
 	}
 	if !removes.is_empty() {
 		commit.remove(removes)?;
