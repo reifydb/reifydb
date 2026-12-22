@@ -4,7 +4,7 @@
 use reifydb_flow_async::operator::apply::ApplyOperator;
 
 pub mod generator;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 pub mod guest;
 pub mod harness;
 pub mod rows;

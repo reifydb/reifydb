@@ -4,11 +4,11 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::internal_err;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::key::operator::keyspace::timer::TimerWheelKey;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::state::typed::SuffixBytes;
 use reifydb_core::{
 	interface::store::WalkStep,
@@ -24,7 +24,7 @@ use reifydb_flow_async::{
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use crate::sdk::in_process::harness::ArmedTimer;
 use crate::{chaos::operator::forget_pass::StateFootprint, flow::harness::Harness};
 
@@ -88,7 +88,7 @@ impl<O: HostOperator> Harness<O> {
 		Ok(items)
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn armed_timers(&mut self) -> Result<Vec<ArmedTimer>, ValueError> {
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());

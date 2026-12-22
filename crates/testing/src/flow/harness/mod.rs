@@ -11,11 +11,11 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::interface::catalog::flow::OperatorId;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::interface::flow::OperatorCapability;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::operator_with::ApplyWith;
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
@@ -25,7 +25,7 @@ use reifydb_core::{
 	interface::change::Change,
 	state::timer::TimerKind,
 };
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_flow_async::operator::apply::ApplyOperator;
 use reifydb_flow_async::{
 	operator::{HostOperator, host::TxnHostContext, latest_row_time, sink::DurableSink},
@@ -41,11 +41,11 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,
 };
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::MountedOperator;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::OperatorMetadata;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::mount::mount;
 use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_transaction::{
@@ -223,7 +223,7 @@ fn same_write(a: &PendingWrite, b: &PendingWrite) -> bool {
 	}
 }
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 impl Harness<ApplyOperator> {
 	pub fn guest<C: MountedOperator + OperatorMetadata + 'static>(
 		logic: C,

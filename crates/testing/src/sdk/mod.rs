@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod builders;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 pub mod chaos;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 pub mod in_process;
 pub mod laid;
 pub mod last_value;
