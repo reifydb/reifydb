@@ -103,8 +103,8 @@ fn pool_config_from_sources<E: Engine>(
 }
 
 use super::{
-	Engine, Sqlite, WithInterceptorBuilder, config::ServerRuntimeConfig, startup::resolve_startup_configs,
-	traits::WithSubsystem,
+	Engine, Sqlite, WithInterceptorBuilder, config::ServerRuntimeConfig, options::DatabaseOptions,
+	startup::resolve_startup_configs, traits::WithSubsystem,
 };
 use crate::{MigrationSource, api::commit_wal};
 
@@ -135,8 +135,7 @@ pub struct ServerBuilder<E: Engine> {
 	tracing_configurator: Option<Box<dyn FnOnce(TracingConfigurator) -> TracingConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_metric_profiler")]
 	profiler_configurator: Option<Box<dyn FnOnce(ProfilerConfigurator) -> ProfilerConfigurator + Send + 'static>>,
-	#[cfg(feature = "sub_flow")]
-	flow_configurator: Option<Box<dyn FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static>>,
+	options: DatabaseOptions,
 	#[cfg(all(feature = "sub_tracing", feature = "sub_server_otel", not(reifydb_single_threaded)))]
 	otel_tracing_config: Option<OtelTracingConfig>,
 	auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
@@ -168,8 +167,7 @@ impl<E: Engine> ServerBuilder<E> {
 			tracing_configurator: None,
 			#[cfg(feature = "sub_metric_profiler")]
 			profiler_configurator: None,
-			#[cfg(feature = "sub_flow")]
-			flow_configurator: None,
+			options: DatabaseOptions::default(),
 			#[cfg(all(
 				feature = "sub_tracing",
 				feature = "sub_server_otel",
@@ -362,7 +360,13 @@ impl<E: Engine> WithSubsystem for ServerBuilder<E> {
 	where
 		F: FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static,
 	{
-		self.flow_configurator = Some(Box::new(configurator));
+		self.options.with_flow(configurator);
+		self
+	}
+
+	#[cfg(feature = "sub_flow")]
+	fn without_flow(mut self) -> Self {
+		self.options.without_flow();
 		self
 	}
 

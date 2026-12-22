@@ -84,11 +84,11 @@ fn pool_config_from_sources<E: Engine>(
 	))
 }
 
-pub fn build_database<E: Engine, K>(
+pub fn database_builder<E: Engine, K>(
 	engine: E,
 	runtime: Option<RuntimeConfig<K>>,
-	mut options: DatabaseOptions,
-) -> Result<Database, ValueError> {
+	options: &mut DatabaseOptions,
+) -> Result<DatabaseBuilder, ValueError> {
 	let boot_clock = runtime.as_ref().map_or(Clock::Real, |config| config.clock.clone());
 	let boot_ctx = TransactionContext::system(
 		RuntimeContext::builder(Spawner::inline())
@@ -167,5 +167,14 @@ pub fn build_database<E: Engine, K>(
 	#[cfg(all(feature = "column", reifydb_target = "host"))]
 	let builder = builder.with_column_dir(column_dir);
 
+	Ok(builder)
+}
+
+pub fn build_database<E: Engine, K>(
+	engine: E,
+	runtime: Option<RuntimeConfig<K>>,
+	mut options: DatabaseOptions,
+) -> Result<Database, ValueError> {
+	let builder = database_builder(engine, runtime, &mut options)?;
 	options.apply(builder)?.build()
 }

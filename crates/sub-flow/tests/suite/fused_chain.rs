@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use reifydb::{SqliteConfig, WalMode};
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_core::{
 	common::CommitVersion,
+	flow::dag::FlowDag,
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
@@ -18,7 +19,10 @@ use reifydb_core::{
 	key::operator::state::group::GroupId,
 	operator_with::ApplyWith,
 };
-use reifydb_engine::lift::entry_changed_objects;
+use reifydb_engine::{
+	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
+	lift::entry_changed_objects,
+};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -31,8 +35,10 @@ use reifydb_sdk::{
 };
 use reifydb_store_operator::api::Checkpoints;
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
+use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	config::ExtensionParams,
+	error::ValueError,
 	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},
 };
 
@@ -44,12 +50,20 @@ const CHAIN: [&str; 3] = [
 	"CREATE DEFERRED VIEW fu::c { g: int32, n: int64, total: int32 } AS { FROM fu::b | filter { total < 1000 } }",
 ];
 
+struct AcceptAnyFlow;
+
+impl FlowRegistrationCheck for AcceptAnyFlow {
+	fn check(&self, _txn: &mut AdminTransaction, _dag: &FlowDag) -> Result<(), ValueError> {
+		Ok(())
+	}
+}
+
 fn open(path: &Path, flow: bool) -> TestDb {
 	let builder = TestDb::builder().running_clock().with_wal(|wal| wal.mode(WalMode::default()));
 	let builder = if flow {
 		builder.with_flow(|f| f)
 	} else {
-		builder
+		builder.without_flow().with_dependency::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow))
 	};
 	builder.sqlite(SqliteConfig::new(path))
 }

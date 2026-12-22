@@ -4,11 +4,15 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::key::system::{SystemVersion, SystemVersionKey};
+use reifydb_core::{
+	error::diagnostic::flow::flow_subsystem_required,
+	interface::catalog::{id::object::NamespaceId, view::ViewKind},
+	key::system::{SystemVersion, SystemVersionKey},
+};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_multi::MultiStore;
-use reifydb_transaction::single::SingleTransaction;
+use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 use tracing::info;
 
@@ -52,6 +56,26 @@ pub(crate) fn configure_store(engine: &StandardEngine) -> Result<(), ValueError>
 
 	store.set_row_settings_provider(Arc::new(catalog.clone()));
 
+	Ok(())
+}
+
+pub(crate) fn require_flow(engine: &StandardEngine) -> Result<(), ValueError> {
+	let catalog = engine.catalog();
+	let mut query = engine.begin_query(IdentityId::system())?;
+	let mut txn = Transaction::Query(&mut query);
+
+	let deferred_views = catalog
+		.list_views_all(&mut txn)?
+		.iter()
+		.filter(|view| {
+			view.kind() == ViewKind::Deferred && view.namespace() != NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE
+		})
+		.count();
+	let durable_subscriptions = catalog.list_durable_subscriptions_all(&mut txn)?.len();
+
+	if deferred_views + durable_subscriptions > 0 {
+		return Err(ValueError(Box::new(flow_subsystem_required(deferred_views, durable_subscriptions))));
+	}
 	Ok(())
 }
 

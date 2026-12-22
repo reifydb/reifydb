@@ -6,7 +6,9 @@ use reifydb_catalog::{
 	vtable::system::operator_libary::OperatorLibrary,
 };
 use reifydb_core::{
-	error::diagnostic::flow::{flow_transactional_not_supported, flow_transactional_reads_deferred_view},
+	error::diagnostic::flow::{
+		flow_subsystem_not_running, flow_transactional_not_supported, flow_transactional_reads_deferred_view,
+	},
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::{
 		flow::OperatorId,
@@ -47,15 +49,16 @@ pub(crate) fn check_flow_dag(
 	txn: &mut AdminTransaction,
 	dag: &FlowDag,
 	ioc: &IocContainer,
+	fragment: &Fragment,
 ) -> Result<(), ValueError> {
 	check_window_time_requirements(catalog, &mut Transaction::Admin(txn), dag)?;
 	check_join_drop_requirements(catalog, &mut Transaction::Admin(txn), dag)?;
 	check_managed_time_requirements(catalog, &mut Transaction::Admin(txn), dag, operators)?;
 	check_operator_with_requirements(dag, operators)?;
-	if let Some(registration) = ioc.try_resolve::<FlowRegistrationCheckRef>() {
-		registration.check(txn, dag)?;
-	}
-	Ok(())
+	let Some(registration) = ioc.try_resolve::<FlowRegistrationCheckRef>() else {
+		return_error!(flow_subsystem_not_running(fragment.clone()));
+	};
+	registration.check(txn, dag)
 }
 
 pub(crate) fn create_deferred_view_flow(
@@ -72,7 +75,7 @@ pub(crate) fn create_deferred_view_flow(
 	let flow_id = catalog.next_flow_id(txn)?;
 	let sink = Some(view);
 	let dag = compile_flow(catalog, routines, txn, plan, sink, flow_id)?;
-	check_flow_dag(catalog, operators, txn, &dag, ioc)?;
+	check_flow_dag(catalog, operators, txn, &dag, ioc, &Fragment::internal(view.name()))?;
 	let flow = build_deferred_flow(view);
 	catalog.create_flow(txn, flow, dag)?;
 	Ok(())

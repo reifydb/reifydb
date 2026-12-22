@@ -190,6 +190,12 @@ impl<E: Engine> WithSubsystem for EmbeddedBuilder<E> {
 		self
 	}
 
+	#[cfg(feature = "sub_flow")]
+	fn without_flow(mut self) -> Self {
+		self.options.without_flow();
+		self
+	}
+
 	#[cfg(feature = "sub_metric_profiler")]
 	fn with_profiler<F>(mut self, configurator: F) -> Self
 	where

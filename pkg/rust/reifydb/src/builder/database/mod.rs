@@ -65,6 +65,7 @@ pub struct DatabaseBuilder {
 	tracing_factory: Option<Box<dyn SubsystemFactory>>,
 	#[cfg(feature = "sub_flow")]
 	flow_factory: Option<Box<dyn SubsystemFactory>>,
+	flow_offline: bool,
 	#[cfg(not(reifydb_single_threaded))]
 	task_factory: Option<Box<dyn SubsystemFactory>>,
 	auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
@@ -120,6 +121,7 @@ impl DatabaseBuilder {
 			tracing_factory: None,
 			#[cfg(feature = "sub_flow")]
 			flow_factory: None,
+			flow_offline: false,
 			#[cfg(not(reifydb_single_threaded))]
 			task_factory: None,
 			auth_configurator: None,
@@ -196,6 +198,14 @@ impl DatabaseBuilder {
 		F: FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static,
 	{
 		self.flow_factory = Some(Box::new(FlowSubsystemFactory::with_configurator(configurator)));
+		self.flow_offline = false;
+		self
+	}
+
+	#[cfg(feature = "sub_flow")]
+	pub fn without_flow(mut self) -> Self {
+		self.flow_factory = None;
+		self.flow_offline = true;
 		self
 	}
 

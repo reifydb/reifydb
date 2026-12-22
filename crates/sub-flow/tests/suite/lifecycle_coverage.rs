@@ -22,7 +22,7 @@ fn coverage_of_a_flow_enabled_database() -> LifecycleCoverage {
 }
 
 fn coverage_of_a_database_without_flow() -> LifecycleCoverage {
-	let db = embedded::memory().build().expect("memory database without flow must build");
+	let db = embedded::memory().without_flow().build().expect("memory database without flow must build");
 	db.engine()
 		.ioc()
 		.try_resolve::<LifecycleCoverage>()

@@ -33,7 +33,11 @@ fn sqlite_db(config: &SqliteConfig) -> TestDb {
 }
 
 fn sqlite_db_without_flow(config: &SqliteConfig) -> TestDb {
-	TestDb::builder().running_clock().with_wal(|wal| wal.mode(WalMode::default())).sqlite(config.clone())
+	TestDb::builder()
+		.running_clock()
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.without_flow()
+		.sqlite(config.clone())
 }
 
 fn settle(db: &TestDb) {

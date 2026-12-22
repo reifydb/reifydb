@@ -5,6 +5,7 @@ mod close;
 mod connect;
 mod delivery;
 mod embedded;
+mod flow_lifecycle;
 mod inspect;
 mod lease;
 mod restart;

@@ -11,7 +11,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	MigrationStatement,
-	boot::start::{apply_migrations, configure_store, ensure_storage_version},
+	boot::start::{apply_migrations, configure_store, ensure_storage_version, require_flow},
 };
 
 pub struct Bootloader {
@@ -40,4 +40,11 @@ impl Bootloader {
 	pub fn apply_migrations(&self, migrations: &[MigrationStatement]) -> Result<(), ValueError> {
 		apply_migrations(&self.engine, migrations)
 	}
+
+	pub fn require_flow(&self) -> Result<(), ValueError> {
+		require_flow(&self.engine)
+	}
 }
+
+#[cfg(test)]
+mod tests;

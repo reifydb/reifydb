@@ -6,6 +6,8 @@ mod bootstrap_config;
 mod caught_up;
 #[cfg(feature = "sub_console")]
 mod console;
+#[cfg(all(feature = "sub_flow", not(reifydb_dst)))]
+mod flow_default;
 #[cfg(reifydb_dst)]
 mod progress;
 mod test_runner;

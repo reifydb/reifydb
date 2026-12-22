@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::flow::dag::FlowDag;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_runtime::{
 	context::{clock::Clock, spawner::Spawner},
 	sleep::ClockSleeper,
 };
+use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_value::error::ValueError;
 
 use super::*;
+use crate::flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef};
+
+struct AcceptAnyFlow;
+
+impl FlowRegistrationCheck for AcceptAnyFlow {
+	fn check(&self, _txn: &mut AdminTransaction, _dag: &FlowDag) -> Result<(), ValueError> {
+		Ok(())
+	}
+}
 
 impl Services {
 	pub(crate) fn testing() -> Arc<Self> {
@@ -15,6 +27,8 @@ impl Services {
 		let routines_builder = in_process_functions_default(routines_builder);
 		let routines_builder = in_process_procedures_default(routines_builder);
 		let routines = routines_builder.configure();
+		let ioc = IocContainer::new();
+		ioc.register_service::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow));
 
 		let services = Self::new(
 			Catalog::testing(),
@@ -22,7 +36,7 @@ impl Services {
 				runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 				routines,
 				block_encodings: BlockEncodings::empty(),
-				ioc: IocContainer::new(),
+				ioc,
 				auth_registry: Arc::new(AuthenticationRegistry::default()),
 				sleeper: Arc::new(ClockSleeper::new(Clock::Real)),
 				#[cfg(not(reifydb_single_threaded))]

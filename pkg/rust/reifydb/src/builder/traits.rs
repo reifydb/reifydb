@@ -20,6 +20,9 @@ pub trait WithSubsystem: Sized {
 	where
 		F: FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static;
 
+	#[cfg(feature = "sub_flow")]
+	fn without_flow(self) -> Self;
+
 	#[cfg(feature = "sub_metric_profiler")]
 	fn with_profiler<F>(self, configurator: F) -> Self
 	where

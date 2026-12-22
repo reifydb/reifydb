@@ -194,7 +194,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 		};
 		compile_group_flow(&services.catalog, &services.routines, txn, first.prefix, member_plans, flow_id)?
 	};
-	check_flow_dag(&services.catalog, &services.operators, txn, &dag, &services.ioc)?;
+	check_flow_dag(&services.catalog, &services.operators, txn, &dag, &services.ioc, &plan.group)?;
 	let flow = services.catalog.create_flow(
 		txn,
 		FlowToCreate {

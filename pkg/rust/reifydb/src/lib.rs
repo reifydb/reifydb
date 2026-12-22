@@ -131,7 +131,7 @@ pub mod sub {
 	pub use reifydb_sub_api as api;
 }
 #[cfg(feature = "testing")]
-pub use builder::{DatabaseOptions, build_database};
+pub use builder::{DatabaseOptions, build_database, database_builder};
 #[cfg(feature = "sub_flow")]
 pub use durable_consume::{DurableAcknowledge, DurableConsumeOptions, DurableConsumer, DurableMark, DurableRecord};
 #[cfg(feature = "sub_flow")]

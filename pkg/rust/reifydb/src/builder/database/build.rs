@@ -285,11 +285,17 @@ impl DatabaseBuilder {
 		bootloader.load()?;
 
 		#[cfg(feature = "sub_flow")]
+		let flow_running = self.flow_factory.is_some();
+		#[cfg(not(feature = "sub_flow"))]
+		let flow_running = false;
+		if !flow_running && !self.flow_offline {
+			bootloader.require_flow()?;
+		}
+
+		#[cfg(feature = "sub_flow")]
 		if let Some(ref factory) = self.flow_factory {
 			factory.publish_catalog(&self.ioc)?;
 		}
-
-		bootloader.apply_migrations(&self.migrations)?;
 
 		let mut all_versions = vec![
 			SystemVersion {
@@ -338,6 +344,8 @@ impl DatabaseBuilder {
 			all_versions.push(subsystem.version());
 			subsystems.add_subsystem(subsystem);
 		}
+
+		bootloader.apply_migrations(&self.migrations)?;
 
 		#[cfg(feature = "sub_flow")]
 		{

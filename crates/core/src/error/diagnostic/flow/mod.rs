@@ -378,3 +378,38 @@ pub fn flow_operator_rolling_carry_unsupported(operator: &str) -> Diagnostic {
 		"Drop `on: { empty: carry }` from the apply, or use an operator that carries its last row.",
 	)
 }
+
+pub fn flow_subsystem_not_running(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		fragment,
+		..flow_diagnostic(
+			"FLOW_104",
+			"the flow subsystem is not running, so nothing would run this flow".to_string(),
+			"Flow is on by default when the `sub_flow` feature is enabled. Remove `without_flow()` from the \
+			 builder, or enable the feature.",
+		)
+	}
+}
+
+pub fn flow_subsystem_required(deferred_views: usize, durable_subscriptions: usize) -> Diagnostic {
+	let mut stored = Vec::new();
+	if deferred_views > 0 {
+		stored.push(counted(deferred_views, "deferred view"));
+	}
+	if durable_subscriptions > 0 {
+		stored.push(counted(durable_subscriptions, "durable subscription"));
+	}
+	flow_diagnostic(
+		"FLOW_105",
+		format!("{} need the flow subsystem, which is not running", stored.join(" and ")),
+		"Enable the `sub_flow` feature so they keep running. To open the database with them frozen, call \
+		 `without_flow()` on the builder.",
+	)
+}
+
+fn counted(count: usize, noun: &str) -> String {
+	match count {
+		1 => format!("1 {noun}"),
+		_ => format!("{count} {noun}s"),
+	}
+}

@@ -10,10 +10,15 @@ use reifydb_core::{
 	common::CommitVersion,
 	default::{self, wal::SEGMENT_BYTES},
 	event::{EventBus, transaction::PostCommitEvent},
+	flow::dag::FlowDag,
 	interface::catalog::config::ConfigKey,
 	util::ioc::IocContainer,
 };
-use reifydb_engine::{engine::StandardEngine, vm::services::EngineConfig};
+use reifydb_engine::{
+	engine::StandardEngine,
+	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
+	vm::services::EngineConfig,
+};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
@@ -40,9 +45,10 @@ use reifydb_transaction::{
 	interceptor::factory::InterceptorFactory,
 	multi::transaction::MultiTransaction,
 	single::SingleTransaction,
+	transaction::admin::AdminTransaction,
 	wal::{CheckpointedStore, WalConfigurator, flow_wal, memory_wal_with_mode, nop_wal, replay},
 };
-use reifydb_value::byte_size::ByteSize;
+use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use crate::{
@@ -144,6 +150,7 @@ impl TestEngineBuilder {
 			.unwrap_or_else(|error| panic!("test engine root namespaces failed to bootstrap: {error}"));
 
 		let ioc_for_queue = ioc.clone();
+		ioc_for_queue.register_service::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow));
 
 		let engine = StandardEngine::new(
 			multi,
@@ -212,6 +219,14 @@ impl TestEngineBuilder {
 			runtime,
 			_operator_guard: operator_guard,
 		}
+	}
+}
+
+struct AcceptAnyFlow;
+
+impl FlowRegistrationCheck for AcceptAnyFlow {
+	fn check(&self, _txn: &mut AdminTransaction, _dag: &FlowDag) -> Result<(), ValueError> {
+		Ok(())
 	}
 }
 

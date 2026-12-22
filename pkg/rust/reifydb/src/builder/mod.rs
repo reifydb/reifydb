@@ -13,7 +13,7 @@ mod startup;
 pub mod traits;
 
 #[cfg(feature = "testing")]
-pub use assemble::build_database;
+pub use assemble::{build_database, database_builder};
 pub use config::{Embedded, EmbeddedRuntimeConfig, Server, ServerRuntimeConfig};
 pub use database::DatabaseBuilder;
 pub use embedded::EmbeddedBuilder;

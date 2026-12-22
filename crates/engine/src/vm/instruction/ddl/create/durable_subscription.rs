@@ -115,7 +115,7 @@ pub(crate) fn create_durable_subscription(
 	prepare_flow_plan(&services.operators, symbols, &mut as_clause)?;
 	let flow_id = services.catalog.next_flow_id(txn)?;
 	let dag = compile_flow(&services.catalog, &services.routines, txn, as_clause, Some(&view), flow_id)?;
-	check_flow_dag(&services.catalog, &services.operators, txn, &dag, &services.ioc)?;
+	check_flow_dag(&services.catalog, &services.operators, txn, &dag, &services.ioc, &plan.subscription)?;
 	services.catalog.create_flow(
 		txn,
 		FlowToCreate {

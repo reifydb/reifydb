@@ -284,6 +284,11 @@ impl TestDbBuilder {
 		self
 	}
 
+	pub fn without_flow(mut self) -> Self {
+		self.options.without_flow();
+		self
+	}
+
 	pub fn with_subsystem(mut self, factory: Box<dyn SubsystemFactory>) -> Self {
 		self.options.with_subsystem(factory);
 		self

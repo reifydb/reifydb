@@ -307,8 +307,12 @@ impl<E: Engine> ServerBuilder<E> {
 		}
 
 		#[cfg(feature = "sub_flow")]
-		if let Some(configurator) = self.flow_configurator {
-			database_builder = database_builder.with_flow(configurator);
+		{
+			database_builder = match self.options.flow {
+				true => database_builder
+					.with_flow(self.options.flow_configurator.unwrap_or_else(|| Box::new(|f| f))),
+				false => database_builder.without_flow(),
+			};
 		}
 
 		for factory in self.subsystem_factories {

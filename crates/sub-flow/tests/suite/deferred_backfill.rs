@@ -21,6 +21,7 @@ use reifydb::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
+	flow::dag::FlowDag,
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
@@ -32,7 +33,11 @@ use reifydb_core::{
 	key::operator::state::{KeyspaceId, group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 };
-use reifydb_engine::{engine::StandardEngine, lift::entry_changed_objects};
+use reifydb_engine::{
+	engine::StandardEngine,
+	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
+	lift::entry_changed_objects,
+};
 use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},
@@ -49,6 +54,7 @@ use reifydb_sdk::{
 };
 use reifydb_store_operator::api::{Checkpoints, StateWrite};
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
+use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::{Diagnostic, ValueError},
@@ -118,6 +124,14 @@ fn memory_with(batch: u16) -> TestDb {
 	db
 }
 
+struct AcceptAnyFlow;
+
+impl FlowRegistrationCheck for AcceptAnyFlow {
+	fn check(&self, _txn: &mut AdminTransaction, _dag: &FlowDag) -> Result<(), ValueError> {
+		Ok(())
+	}
+}
+
 fn open(path: &Path, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
 	let mut builder = TestDb::builder()
 		.running_clock()
@@ -126,9 +140,10 @@ fn open(path: &Path, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> TestDb {
 	if let Some(hooks) = hooks {
 		builder = builder.with_dependency(InstalledScanHooks(hooks));
 	}
-	if flow {
-		builder = builder.with_flow(|f| f);
-	}
+	builder = match flow {
+		true => builder.with_flow(|f| f),
+		false => builder.without_flow().with_dependency::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow)),
+	};
 	builder.sqlite(SqliteConfig::new(path))
 }
 
