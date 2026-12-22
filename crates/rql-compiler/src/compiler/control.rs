@@ -286,18 +286,14 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(QueryPlan::IndexScan(node)));
 			}
 			PhysicalPlan::RowPointLookup(node) => {
-				self.emit(Instruction::Query(QueryPlan::RowPointLookup(node)));
-			}
-			PhysicalPlan::RowListLookup(node) => {
-				self.emit(Instruction::Query(QueryPlan::RowListLookup(node)));
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::RowPointLookup(
+					node,
+				))?));
 			}
 			PhysicalPlan::RowRangeScan(node) => {
-				self.emit(Instruction::Query(QueryPlan::RowRangeScan(node)));
-			}
-			PhysicalPlan::RowParameterLookup(node) => {
-				self.emit(Instruction::Query(materialize_query_plan(
-					PhysicalPlan::RowParameterLookup(node),
-				)?));
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::RowRangeScan(
+					node,
+				))?));
 			}
 			PhysicalPlan::PartitionParameterScan(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(

@@ -11,9 +11,7 @@ use reifydb_rql_compiler::plan::physical::{
 	AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode,
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan, SortNode, TakeNode,
 };
-use reifydb_rql_plan::nodes::{
-	PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode,
-};
+use reifydb_rql_plan::nodes::{PartitionKey, RowKey, ScalarNode, SeriesBound, create::AlterSequenceNode};
 use reifydb_rql_syntax::print::printer::print;
 
 use crate::procedure::rql::explain::series_scan::series_scan_detail;
@@ -291,31 +289,13 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 		PhysicalPlan::Environment(_) => ("Environment", String::new()),
 		PhysicalPlan::RowPointLookup(lookup) => {
 			let source_name = source_name_of(&lookup.source);
-			("RowPointLookup", format!("source={} row={}", source_name, lookup.row_number))
-		}
-		PhysicalPlan::RowListLookup(lookup) => {
-			let source_name = source_name_of(&lookup.source);
-			let rows = lookup.row_numbers.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
-			("RowListLookup", format!("source={} rows=[{}]", source_name, rows))
+			let keys = lookup.keys.iter().map(row_key_text).collect::<Vec<_>>().join(", ");
+			("RowPointLookup", format!("source={} keys=[{}]", source_name, keys))
 		}
 		PhysicalPlan::RowRangeScan(scan) => {
 			let source_name = source_name_of(&scan.source);
-			("RowRangeScan", format!("source={} range={}..={}", source_name, scan.start, scan.end))
-		}
-		PhysicalPlan::RowParameterLookup(lookup) => {
-			let source_name = source_name_of(&lookup.source);
-			let keys = match &lookup.predicate {
-				RowKeyPredicate::Point(key) => format!("key={}", row_key_text(key)),
-				RowKeyPredicate::List(keys) => {
-					let keys = keys.iter().map(row_key_text).collect::<Vec<_>>().join(", ");
-					format!("keys=[{}]", keys)
-				}
-				RowKeyPredicate::Range {
-					start,
-					end,
-				} => format!("range={}..={}", row_key_text(start), row_key_text(end)),
-			};
-			("RowParameterLookup", format!("source={} {}", source_name, keys))
+			let range = format!("{}..={}", row_key_text(&scan.start), row_key_text(&scan.end));
+			("RowRangeScan", format!("source={} range={}", source_name, range))
 		}
 		PhysicalPlan::PartitionParameterScan(node) => {
 			let (source_name, columns) = match &*node.scan {

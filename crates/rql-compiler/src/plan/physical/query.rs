@@ -4,8 +4,7 @@
 use reifydb_model::interface::{catalog::view::ViewStorageKind, resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, variables::extract_variable_names};
 use reifydb_rql_plan::nodes::{
-	GeneratorNode, RingBufferScanNode, RowListLookupNode, RowPointLookupNode, RowRangeScanNode, SeriesBound,
-	SeriesScanNode, TableScanNode, ViewScanNode,
+	GeneratorNode, RingBufferScanNode, SeriesBound, SeriesScanNode, TableScanNode, ViewScanNode,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -15,13 +14,13 @@ use crate::plan::{
 	logical::{
 		column_bound::extract_column_bounds,
 		partition_predicate::{extract_partition, range::scan_partition_keys},
-		row_predicate::{RowPredicate, extract_row_key_predicate, extract_row_predicate},
+		row_predicate::{RowPredicate, extract_row_predicate},
 		series_predicate::{extract_series_bounds, extract_series_predicate},
 		tree::QueryTree,
 	},
 	physical::{
 		AggregateNode, AssertBlockNode, AssertNode, Compiler, FilterNode, GateNode, PartitionParameterScanNode,
-		PhysicalPlan, RowParameterLookupNode, SeriesParameterScanNode,
+		PhysicalPlan, RowPointLookupNode, RowRangeScanNode, SeriesParameterScanNode,
 		remote::{PushDown, try_remote_push_down},
 	},
 };
@@ -108,12 +107,7 @@ impl Compiler {
 			PushDown::Local(input) => input,
 		};
 
-		let row_predicate = extract_row_predicate(&filter.condition);
-		let row_key_predicate = match row_predicate {
-			Some(_) => None,
-			None => extract_row_key_predicate(&filter.condition),
-		};
-		if row_predicate.is_some() || row_key_predicate.is_some() {
+		if let Some(predicate) = extract_row_predicate(&filter.condition) {
 			let source = match &input {
 				PhysicalPlan::TableScan(scan) if scan.source.def().partition_by.is_empty() => {
 					Some(ResolvedObject::Table(scan.source.clone()))
@@ -132,44 +126,26 @@ impl Compiler {
 			};
 
 			if let Some(source) = source {
-				if let Some(predicate) = row_key_predicate {
-					let fallback = PhysicalPlan::Filter(FilterNode {
-						conditions: vec![filter.condition],
-						input: Box::new(input),
-					});
-					return Ok(PhysicalPlan::RowParameterLookup(RowParameterLookupNode {
+				let fallback = Box::new(PhysicalPlan::Filter(FilterNode {
+					conditions: vec![filter.condition],
+					input: Box::new(input),
+				}));
+				return Ok(match predicate {
+					RowPredicate::Keys(keys) => PhysicalPlan::RowPointLookup(RowPointLookupNode {
 						source,
-						predicate,
-						fallback: Box::new(fallback),
-					}));
-				}
-
-				if let Some(predicate) = row_predicate {
-					match predicate {
-						RowPredicate::Point(row_number) => {
-							return Ok(PhysicalPlan::RowPointLookup(RowPointLookupNode {
-								source,
-								row_number,
-							}));
-						}
-						RowPredicate::List(row_numbers) => {
-							return Ok(PhysicalPlan::RowListLookup(RowListLookupNode {
-								source,
-								row_numbers,
-							}));
-						}
-						RowPredicate::Range {
-							start,
-							end,
-						} => {
-							return Ok(PhysicalPlan::RowRangeScan(RowRangeScanNode {
-								source,
-								start,
-								end,
-							}));
-						}
-					}
-				}
+						keys,
+						fallback,
+					}),
+					RowPredicate::Range {
+						start,
+						end,
+					} => PhysicalPlan::RowRangeScan(RowRangeScanNode {
+						source,
+						start,
+						end,
+						fallback,
+					}),
+				});
 			}
 		}
 

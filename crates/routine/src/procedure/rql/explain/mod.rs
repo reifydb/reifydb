@@ -17,8 +17,8 @@ use reifydb_rql_compiler::{
 		physical::{
 			AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,
 			GateNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode,
-			PartitionParameterScanNode, PatchNode, PhysicalPlan, RowParameterLookupNode,
-			SeriesParameterScanNode, SortNode, TakeNode, compile_physical,
+			PartitionParameterScanNode, PatchNode, PhysicalPlan, SeriesParameterScanNode, SortNode,
+			TakeNode, compile_physical,
 		},
 		system_columns::check_system_columns,
 	},
@@ -163,10 +163,16 @@ impl PhysicalWalker {
 				input,
 				..
 			}) => self.walk(input, depth, parent),
-			PhysicalPlan::RowParameterLookup(RowParameterLookupNode {
-				fallback,
-				..
-			}) => self.walk(fallback, depth, parent),
+			PhysicalPlan::RowPointLookup(node) => {
+				if node.has_variable_key() {
+					self.walk(&node.fallback, depth, parent)
+				}
+			}
+			PhysicalPlan::RowRangeScan(node) => {
+				if node.has_variable_key() {
+					self.walk(&node.fallback, depth, parent)
+				}
+			}
 			PhysicalPlan::PartitionParameterScan(PartitionParameterScanNode {
 				scan,
 				..

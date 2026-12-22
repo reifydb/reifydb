@@ -173,7 +173,7 @@ fn a_series_backed_view_answers_a_rownum_list_lookup() {
 
 	let kinds = plan_kinds(&db, "from test::v filter #rownum in [1, 3]");
 	assert!(
-		!kinds.contains(&"RowListLookup".to_string()),
+		!kinds.contains(&"RowPointLookup".to_string()),
 		"a series keyspace cannot be list-looked-up by row number: {kinds:?}"
 	);
 }

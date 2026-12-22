@@ -145,13 +145,13 @@ fn event_only(catalog: &Catalog, rx: &mut Transaction<'_>, plan: &QueryPlan) -> 
 		QueryPlan::RingBufferScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
 		QueryPlan::SeriesScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
 		QueryPlan::QueueScan(node) => Ok(node.source.def().time.domain() == TimeDomain::Event),
-		QueryPlan::RowPointLookup(node) => object_event_only(catalog, rx, &node.source),
-		QueryPlan::RowListLookup(node) => object_event_only(catalog, rx, &node.source),
-		QueryPlan::RowRangeScan(node) => object_event_only(catalog, rx, &node.source),
-		QueryPlan::ReturningScan(node) => object_event_only(catalog, rx, &node.source),
-		QueryPlan::RowParameterLookup(node) => {
+		QueryPlan::RowPointLookup(node) => {
 			Ok(object_event_only(catalog, rx, &node.source)? && event_only(catalog, rx, &node.fallback)?)
 		}
+		QueryPlan::RowRangeScan(node) => {
+			Ok(object_event_only(catalog, rx, &node.source)? && event_only(catalog, rx, &node.fallback)?)
+		}
+		QueryPlan::ReturningScan(node) => object_event_only(catalog, rx, &node.source),
 		QueryPlan::PartitionParameterScan(node) => event_only(catalog, rx, &node.scan),
 		QueryPlan::SeriesParameterScan(node) => event_only(catalog, rx, &node.scan),
 		QueryPlan::Aggregate(node) => event_only(catalog, rx, &node.input),

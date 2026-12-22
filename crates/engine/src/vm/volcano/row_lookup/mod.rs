@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(crate) mod list;
 pub(crate) mod point;
 pub(crate) mod range;
 
@@ -14,9 +13,8 @@ use reifydb_model::{
 	internal_err,
 	key::{any::TaggedKey, row::RowKeyRange},
 };
-use reifydb_rql_compiler::plan::logical::row_predicate::RowPredicate;
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_rql_plan::nodes::{RowKey as RqlRowKey, RowKeyPredicate};
+use reifydb_rql_plan::nodes::RowKey as RqlRowKey;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
@@ -126,49 +124,14 @@ fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 	}
 }
 
-pub(crate) fn resolve_row_keys(predicate: &RowKeyPredicate, symbols: &SymbolTable) -> Option<RowPredicate> {
-	match predicate {
-		RowKeyPredicate::Point(key) => resolve_point(key, symbols),
-		RowKeyPredicate::List(keys) => resolve_list(keys, symbols),
-		RowKeyPredicate::Range {
-			start,
-			end,
-		} => resolve_range(start, end, symbols),
-	}
+pub(crate) fn resolve_row_keys(keys: &[RqlRowKey], symbols: &SymbolTable) -> Option<Vec<u64>> {
+	keys.iter().map(|key| resolve_row_key(key, symbols)).collect()
 }
 
-fn resolve_point(key: &RqlRowKey, symbols: &SymbolTable) -> Option<RowPredicate> {
-	let row = resolve_row_key(key, symbols)?;
-	let point = RowPredicate::Point(row);
-	Some(point)
-}
-
-fn resolve_list(keys: &[RqlRowKey], symbols: &SymbolTable) -> Option<RowPredicate> {
-	let mut rows = Vec::new();
-	for key in keys {
-		add_row(&mut rows, key, symbols)?;
-	}
-	let list = RowPredicate::List(rows);
-	Some(list)
-}
-
-fn add_row(rows: &mut Vec<u64>, key: &RqlRowKey, symbols: &SymbolTable) -> Option<()> {
-	let row = resolve_row_key(key, symbols)?;
-	rows.push(row);
-	Some(())
-}
-
-fn resolve_range(start: &RqlRowKey, end: &RqlRowKey, symbols: &SymbolTable) -> Option<RowPredicate> {
+pub(crate) fn resolve_row_range(start: &RqlRowKey, end: &RqlRowKey, symbols: &SymbolTable) -> Option<(u64, u64)> {
 	let start = resolve_row_key(start, symbols)?;
 	let end = resolve_row_key(end, symbols)?;
-	ordered_range(start, end)
-}
-
-fn ordered_range(start: u64, end: u64) -> Option<RowPredicate> {
-	(start <= end).then_some(RowPredicate::Range {
-		start,
-		end,
-	})
+	(start <= end).then_some((start, end))
 }
 
 fn resolve_row_key(key: &RqlRowKey, symbols: &SymbolTable) -> Option<u64> {

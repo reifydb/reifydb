@@ -333,17 +333,18 @@ impl FlowCompiler {
 			QueryPlan::Environment(_) => {
 				panic!("Environment operations are not supported in flow graphs");
 			}
-			QueryPlan::RowParameterLookup(node) => self.compile_plan(txn, *node.fallback),
 			QueryPlan::PartitionParameterScan(node) => self.compile_plan(txn, *node.scan),
 			QueryPlan::SeriesParameterScan(node) => self.compile_plan(txn, *node.scan),
+			QueryPlan::RowPointLookup(node) if node.has_variable_key() => {
+				self.compile_plan(txn, *node.fallback)
+			}
 			QueryPlan::RowPointLookup(_) => Err(FlowGraphError::UnsupportedNode {
 				kind: "row point lookup",
 			}
 			.into()),
-			QueryPlan::RowListLookup(_) => Err(FlowGraphError::UnsupportedNode {
-				kind: "row list lookup",
+			QueryPlan::RowRangeScan(node) if node.has_variable_key() => {
+				self.compile_plan(txn, *node.fallback)
 			}
-			.into()),
 			QueryPlan::RowRangeScan(_) => Err(FlowGraphError::UnsupportedNode {
 				kind: "row range scan",
 			}
@@ -377,7 +378,8 @@ impl FlowCompiler {
 fn validate_ephemeral_subscription_plan(plan: &QueryPlan) -> Result<(), ValueError> {
 	match plan {
 		QueryPlan::Filter(n) => validate_ephemeral_subscription_plan(&n.input),
-		QueryPlan::RowParameterLookup(n) => validate_ephemeral_subscription_plan(&n.fallback),
+		QueryPlan::RowPointLookup(n) => validate_ephemeral_subscription_plan(&n.fallback),
+		QueryPlan::RowRangeScan(n) => validate_ephemeral_subscription_plan(&n.fallback),
 		QueryPlan::PartitionParameterScan(n) => validate_ephemeral_subscription_plan(&n.scan),
 		QueryPlan::SeriesParameterScan(n) => validate_ephemeral_subscription_plan(&n.scan),
 		QueryPlan::Gate(n) => validate_ephemeral_subscription_plan(&n.input),
@@ -421,7 +423,8 @@ fn contains_sort(plan: &QueryPlan) -> bool {
 pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 	match plan {
 		QueryPlan::Filter(n) => vec![&n.input],
-		QueryPlan::RowParameterLookup(n) => vec![&n.fallback],
+		QueryPlan::RowPointLookup(n) => vec![&n.fallback],
+		QueryPlan::RowRangeScan(n) => vec![&n.fallback],
 		QueryPlan::PartitionParameterScan(n) => vec![&n.scan],
 		QueryPlan::SeriesParameterScan(n) => vec![&n.scan],
 		QueryPlan::Gate(n) => vec![&n.input],
@@ -451,9 +454,6 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		| QueryPlan::SeriesScan(_)
 		| QueryPlan::QueueScan(_)
 		| QueryPlan::IndexScan(_)
-		| QueryPlan::RowPointLookup(_)
-		| QueryPlan::RowListLookup(_)
-		| QueryPlan::RowRangeScan(_)
 		| QueryPlan::InlineData(_)
 		| QueryPlan::Generator(_)
 		| QueryPlan::Variable(_)

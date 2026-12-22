@@ -224,9 +224,7 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 		}
 		PhysicalPlan::InlineData(node) => Ok(resolve(Source::InlineData(node), &scope)),
 		PhysicalPlan::RowPointLookup(node) => Ok(lookup(&node.source, &scope)),
-		PhysicalPlan::RowListLookup(node) => Ok(lookup(&node.source, &scope)),
 		PhysicalPlan::RowRangeScan(node) => Ok(lookup(&node.source, &scope)),
-		PhysicalPlan::RowParameterLookup(node) => Ok(lookup(&node.source, &scope)),
 		PhysicalPlan::PartitionParameterScan(node) => visit(&mut node.scan, scope),
 		PhysicalPlan::SeriesParameterScan(node) => visit(&mut node.scan, scope),
 		PhysicalPlan::CallFunction(_)

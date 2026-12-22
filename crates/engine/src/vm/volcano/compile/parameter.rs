@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use reifydb_model::interface::catalog::view::ViewStorageKind;
-use reifydb_rql_compiler::plan::logical::row_predicate::RowPredicate;
 use reifydb_rql_plan::{
 	nodes::{
 		PartitionParameterScanNode as RqlPartitionParameterScanNode,
-		RingBufferScanNode as RqlRingBufferScanNode, RowParameterLookupNode as RqlRowParameterLookupNode,
-		SeriesParameterScanNode as RqlSeriesParameterScanNode, SeriesScanNode as RqlSeriesScanNode,
-		TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
+		RingBufferScanNode as RqlRingBufferScanNode, RowPointLookupNode as RqlRowPointLookupNode,
+		RowRangeScanNode as RqlRowRangeScanNode, SeriesParameterScanNode as RqlSeriesParameterScanNode,
+		SeriesScanNode as RqlSeriesScanNode, TableScanNode as RqlTableScanNode,
+		ViewScanNode as RqlViewScanNode,
 	},
 	query::QueryPlan as RqlQueryPlan,
 };
@@ -29,7 +29,7 @@ use crate::vm::volcano::{
 		span::{ChosenSpan, choose_span},
 	},
 	query::{QueryContext, QueryNode},
-	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys},
+	row_lookup::{point::RowPointLookupNode, range::RowRangeScanNode, resolve_row_keys, resolve_row_range},
 	scan::{
 		partition_list::PartitionListNode, ringbuffer::RingBufferScan, series::SeriesScanNode,
 		series_tiered::TieredSeriesScanNode, table::TableScanNode, view::ViewScanNode,
@@ -353,24 +353,26 @@ fn compile_exhausted_series(
 	Ok(Box::new(scan.exhausted()))
 }
 
-pub(crate) fn compile_row_parameter_lookup(
-	node: RqlRowParameterLookupNode,
+pub(crate) fn compile_row_point_lookup(
+	node: RqlRowPointLookupNode,
 	rx: &mut Transaction<'_>,
 	context: Arc<QueryContext>,
 	mode: Mode<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	let source = node.source;
-	match resolve_row_keys(&node.predicate, &context.symbols) {
-		Some(RowPredicate::Point(row_number)) => {
-			Ok(Box::new(RowPointLookupNode::new(source, row_number, context, rx)?))
-		}
-		Some(RowPredicate::List(row_numbers)) => {
-			Ok(Box::new(RowListLookupNode::new(source, row_numbers, context, rx)?))
-		}
-		Some(RowPredicate::Range {
-			start,
-			end,
-		}) => Ok(Box::new(RowRangeScanNode::new(source, start, end, context, rx)?)),
+	match resolve_row_keys(&node.keys, &context.symbols) {
+		Some(row_numbers) => Ok(Box::new(RowPointLookupNode::new(node.source, row_numbers, context, rx)?)),
+		None => compile_in(*node.fallback, rx, context, mode),
+	}
+}
+
+pub(crate) fn compile_row_range_scan(
+	node: RqlRowRangeScanNode,
+	rx: &mut Transaction<'_>,
+	context: Arc<QueryContext>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	match resolve_row_range(&node.start, &node.end, &context.symbols) {
+		Some((start, end)) => Ok(Box::new(RowRangeScanNode::new(node.source, start, end, context, rx)?)),
 		None => compile_in(*node.fallback, rx, context, mode),
 	}
 }

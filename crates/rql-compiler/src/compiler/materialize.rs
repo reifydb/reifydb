@@ -49,16 +49,17 @@ pub(crate) fn materialize_query_plan_with(
 		PhysicalPlan::SeriesScan(node) => QueryPlan::SeriesScan(node),
 		PhysicalPlan::QueueScan(node) => QueryPlan::QueueScan(node),
 		PhysicalPlan::IndexScan(node) => QueryPlan::IndexScan(node),
-		PhysicalPlan::RowPointLookup(node) => QueryPlan::RowPointLookup(node),
-		PhysicalPlan::RowListLookup(node) => QueryPlan::RowListLookup(node),
-		PhysicalPlan::RowRangeScan(node) => QueryPlan::RowRangeScan(node),
-		PhysicalPlan::RowParameterLookup(node) => {
-			QueryPlan::RowParameterLookup(nodes::RowParameterLookupNode {
-				source: node.source,
-				predicate: node.predicate,
-				fallback: Box::new(materialize_query_plan(*node.fallback)?),
-			})
-		}
+		PhysicalPlan::RowPointLookup(node) => QueryPlan::RowPointLookup(nodes::RowPointLookupNode {
+			source: node.source,
+			keys: node.keys,
+			fallback: Box::new(materialize_query_plan(*node.fallback)?),
+		}),
+		PhysicalPlan::RowRangeScan(node) => QueryPlan::RowRangeScan(nodes::RowRangeScanNode {
+			source: node.source,
+			start: node.start,
+			end: node.end,
+			fallback: Box::new(materialize_query_plan(*node.fallback)?),
+		}),
 		PhysicalPlan::PartitionParameterScan(node) => {
 			QueryPlan::PartitionParameterScan(nodes::PartitionParameterScanNode {
 				keys: node.keys,

@@ -203,7 +203,8 @@ pub fn walk_expressions_mut(
 		PhysicalPlan::Delete(n) => walk_expressions_mut(&mut n.input, internal, projection),
 		PhysicalPlan::DeleteRingBuffer(n) => walk_expressions_mut(&mut n.input, internal, projection),
 		PhysicalPlan::DeleteSeries(n) => walk_expressions_mut(&mut n.input, internal, projection),
-		PhysicalPlan::RowParameterLookup(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
+		PhysicalPlan::RowPointLookup(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
+		PhysicalPlan::RowRangeScan(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
 		PhysicalPlan::PartitionParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
 		PhysicalPlan::SeriesParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
 		PhysicalPlan::InsertTable(n) => walk_expressions_mut(&mut n.input, internal, projection),
@@ -229,9 +230,6 @@ pub fn walk_expressions_mut(
 
 		PhysicalPlan::AssertBlock(_)
 		| PhysicalPlan::IndexScan(_)
-		| PhysicalPlan::RowPointLookup(_)
-		| PhysicalPlan::RowListLookup(_)
-		| PhysicalPlan::RowRangeScan(_)
 		| PhysicalPlan::TableScan(_)
 		| PhysicalPlan::TableVirtualScan(_)
 		| PhysicalPlan::ViewScan(_)

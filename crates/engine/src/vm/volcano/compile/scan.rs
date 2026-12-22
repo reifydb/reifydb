@@ -7,9 +7,8 @@ use reifydb_model::interface::catalog::{id::index::IndexId, view::ViewStorageKin
 use reifydb_rql_plan::nodes::{
 	DictionaryScanNode as RqlDictionaryScanNode, IndexScanNode as RqlIndexScanNode,
 	QueueScanNode as RqlQueueScanNode, RemoteScanNode as RqlRemoteScanNode,
-	RingBufferScanNode as RqlRingBufferScanNode, RowListLookupNode as RqlRowListLookupNode,
-	RowPointLookupNode as RqlRowPointLookupNode, RowRangeScanNode as RqlRowRangeScanNode,
-	SeriesScanNode as RqlSeriesScanNode, TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
+	RingBufferScanNode as RqlRingBufferScanNode, SeriesScanNode as RqlSeriesScanNode,
+	TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
 };
 use reifydb_rql_syntax::print::printer::print_mapped;
 use reifydb_transaction::transaction::Transaction;
@@ -20,7 +19,6 @@ use super::Mode;
 use crate::vm::volcano::scan::column_prune::resolve_column_bounds;
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode},
-	row_lookup::{list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode},
 	scan::{
 		dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan, remote::RemoteFetchNode,
 		ringbuffer::RingBufferScan, series::SeriesScanNode, series_tiered::TieredSeriesScanNode,
@@ -112,28 +110,4 @@ pub(crate) fn compile_remote_scan(
 	}
 	let (remote_rql, map) = print_mapped(&node.query)?;
 	Ok(Box::new(RemoteFetchNode::new(node.address, node.token, remote_rql, map, node.variables, &context)?))
-}
-
-pub(crate) fn compile_row_point_lookup(
-	node: RqlRowPointLookupNode,
-	context: Arc<QueryContext>,
-	rx: &mut Transaction<'_>,
-) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(RowPointLookupNode::new(node.source, node.row_number, context, rx)?))
-}
-
-pub(crate) fn compile_row_list_lookup(
-	node: RqlRowListLookupNode,
-	context: Arc<QueryContext>,
-	rx: &mut Transaction<'_>,
-) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(RowListLookupNode::new(node.source, node.row_numbers, context, rx)?))
-}
-
-pub(crate) fn compile_row_range_scan(
-	node: RqlRowRangeScanNode,
-	context: Arc<QueryContext>,
-	rx: &mut Transaction<'_>,
-) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(RowRangeScanNode::new(node.source, node.start, node.end, context, rx)?))
 }

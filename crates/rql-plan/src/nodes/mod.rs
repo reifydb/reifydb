@@ -419,47 +419,34 @@ pub struct WindowNode {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowPointLookupNode {
 	pub source: ResolvedObject,
-
-	pub row_number: u64,
+	pub keys: Vec<RowKey>,
+	pub fallback: Box<QueryPlan>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct RowListLookupNode {
-	pub source: ResolvedObject,
-
-	pub row_numbers: Vec<u64>,
+impl RowPointLookupNode {
+	pub fn has_variable_key(&self) -> bool {
+		self.keys.iter().any(|key| matches!(key, RowKey::Variable(_)))
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowRangeScanNode {
 	pub source: ResolvedObject,
+	pub start: RowKey,
+	pub end: RowKey,
+	pub fallback: Box<QueryPlan>,
+}
 
-	pub start: u64,
-
-	pub end: u64,
+impl RowRangeScanNode {
+	pub fn has_variable_key(&self) -> bool {
+		matches!(self.start, RowKey::Variable(_)) || matches!(self.end, RowKey::Variable(_))
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RowKey {
 	Constant(u64),
 	Variable(VariableExpression),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum RowKeyPredicate {
-	Point(RowKey),
-	List(Vec<RowKey>),
-	Range {
-		start: RowKey,
-		end: RowKey,
-	},
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct RowParameterLookupNode {
-	pub source: ResolvedObject,
-	pub predicate: RowKeyPredicate,
-	pub fallback: Box<QueryPlan>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

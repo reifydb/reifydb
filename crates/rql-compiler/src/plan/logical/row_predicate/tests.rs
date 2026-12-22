@@ -46,7 +46,7 @@ fn test_point_lookup() {
 	let expr = Expression::Equal(eq);
 
 	let predicate = extract_row_predicate(&expr);
-	assert_eq!(predicate, Some(RowPredicate::Point(42)));
+	assert_eq!(predicate, Some(RowPredicate::Keys(vec![RowKey::Constant(42)])));
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn test_point_lookup_reversed() {
 	let expr = Expression::Equal(eq);
 
 	let predicate = extract_row_predicate(&expr);
-	assert_eq!(predicate, Some(RowPredicate::Point(42)));
+	assert_eq!(predicate, Some(RowPredicate::Keys(vec![RowKey::Constant(42)])));
 }
 
 #[test]
@@ -77,7 +77,10 @@ fn test_list_lookup() {
 	let expr = Expression::In(in_expr);
 
 	let predicate = extract_row_predicate(&expr);
-	assert_eq!(predicate, Some(RowPredicate::List(vec![1, 5, 10])));
+	assert_eq!(
+		predicate,
+		Some(RowPredicate::Keys(vec![RowKey::Constant(1), RowKey::Constant(5), RowKey::Constant(10)]))
+	);
 }
 
 #[test]
@@ -94,8 +97,8 @@ fn test_range_scan() {
 	assert_eq!(
 		predicate,
 		Some(RowPredicate::Range {
-			start: 10,
-			end: 100
+			start: RowKey::Constant(10),
+			end: RowKey::Constant(100)
 		})
 	);
 }
@@ -168,7 +171,7 @@ fn a_negated_in_is_never_a_row_lookup() {
 	let parameters = make_in(vec![make_variable("$1"), make_constant(2)], true);
 
 	assert_eq!(extract_row_predicate(&constants), None);
-	assert_eq!(extract_row_key_predicate(&parameters), None);
+	assert_eq!(extract_row_predicate(&parameters), None);
 }
 
 #[test]
@@ -188,30 +191,16 @@ fn a_parameter_key_becomes_a_row_key_predicate() {
 		fragment: Fragment::internal("between"),
 	});
 
-	assert_eq!(extract_row_key_predicate(&eq), Some(RowKeyPredicate::Point(RowKey::Variable(make_key("$1")))));
+	assert_eq!(extract_row_predicate(&eq), Some(RowPredicate::Keys(vec![RowKey::Variable(make_key("$1"))])));
 	assert_eq!(
-		extract_row_key_predicate(&list),
-		Some(RowKeyPredicate::List(vec![RowKey::Variable(make_key("$1")), RowKey::Constant(5)]))
+		extract_row_predicate(&list),
+		Some(RowPredicate::Keys(vec![RowKey::Variable(make_key("$1")), RowKey::Constant(5)]))
 	);
 	assert_eq!(
-		extract_row_key_predicate(&range),
-		Some(RowKeyPredicate::Range {
+		extract_row_predicate(&range),
+		Some(RowPredicate::Range {
 			start: RowKey::Constant(100),
 			end: RowKey::Variable(make_key("$2")),
 		})
 	);
-}
-
-#[test]
-fn constant_keys_are_not_a_row_key_predicate() {
-	let list = make_in(vec![make_constant(1), make_constant(2)], false);
-	let inverted = Expression::Between(BetweenExpression {
-		value: Box::new(make_rownum_column()),
-		lower: Box::new(make_constant(100)),
-		upper: Box::new(make_constant(10)),
-		fragment: Fragment::internal("between"),
-	});
-
-	assert_eq!(extract_row_key_predicate(&list), None);
-	assert_eq!(extract_row_key_predicate(&inverted), None);
 }

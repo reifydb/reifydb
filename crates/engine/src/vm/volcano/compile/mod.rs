@@ -118,11 +118,9 @@ fn reads_a_source(plan: &RqlQueryPlan) -> bool {
 			| RqlQueryPlan::SeriesScan(_)
 			| RqlQueryPlan::IndexScan(_)
 			| RqlQueryPlan::RowPointLookup(_)
-			| RqlQueryPlan::RowListLookup(_)
 			| RqlQueryPlan::RowRangeScan(_)
 			| RqlQueryPlan::PartitionParameterScan(_)
 			| RqlQueryPlan::SeriesParameterScan(_)
-			| RqlQueryPlan::RowParameterLookup(_)
 	)
 }
 
@@ -155,17 +153,13 @@ fn compile_plan<'a>(
 		RqlQueryPlan::IndexScan(node) => scan::compile_index_scan(node, context),
 		RqlQueryPlan::RemoteScan(node) => scan::compile_remote_scan(node, context, mode),
 		RqlQueryPlan::TableVirtualScan(node) => vtable::compile_virtual_scan(node, context, rx, mode),
-		RqlQueryPlan::RowPointLookup(node) => scan::compile_row_point_lookup(node, context, rx),
-		RqlQueryPlan::RowListLookup(node) => scan::compile_row_list_lookup(node, context, rx),
-		RqlQueryPlan::RowRangeScan(node) => scan::compile_row_range_scan(node, context, rx),
+		RqlQueryPlan::RowPointLookup(node) => parameter::compile_row_point_lookup(node, rx, context, mode),
+		RqlQueryPlan::RowRangeScan(node) => parameter::compile_row_range_scan(node, rx, context, mode),
 		RqlQueryPlan::PartitionParameterScan(node) => {
 			parameter::compile_partition_parameter_scan(node, rx, context, mode)
 		}
 		RqlQueryPlan::SeriesParameterScan(node) => {
 			parameter::compile_series_parameter_scan(node, rx, context, mode)
-		}
-		RqlQueryPlan::RowParameterLookup(node) => {
-			parameter::compile_row_parameter_lookup(node, rx, context, mode)
 		}
 		RqlQueryPlan::InlineData(node) => produce::compile_inline_data(node, context, rx),
 		RqlQueryPlan::Generator(node) => produce::compile_generator(node, context, rx, mode),

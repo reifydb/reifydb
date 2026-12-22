@@ -43,9 +43,8 @@ use reifydb_rql_plan::{
 	nodes,
 	nodes::{
 		DictionaryScanNode, EnvironmentNode, GeneratorNode, IndexScanNode, InlineDataNode, PartitionKey,
-		QueueScanNode, RingBufferScanNode, RowKeyPredicate, RowListLookupNode, RowPointLookupNode,
-		RowRangeScanNode, SeriesBound, SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode,
-		ViewScanNode,
+		QueueScanNode, RingBufferScanNode, RowKey, SeriesBound, SeriesScanNode, TableScanNode,
+		TableVirtualScanNode, VariableNode, ViewScanNode,
 		create::{
 			AlterSequenceNode, CompiledViewStorageKind, CreateDictionaryNode, CreateNamespaceNode,
 			CreateQueueNode, CreateRingBufferNode, CreateSumTypeNode, CreateTableNode,
@@ -155,9 +154,7 @@ pub enum PhysicalPlan {
 	Gate(GateNode),
 	IndexScan(IndexScanNode),
 	RowPointLookup(RowPointLookupNode),
-	RowListLookup(RowListLookupNode),
 	RowRangeScan(RowRangeScanNode),
-	RowParameterLookup(RowParameterLookupNode),
 	PartitionParameterScan(PartitionParameterScanNode),
 	SeriesParameterScan(SeriesParameterScanNode),
 	JoinInner(JoinInnerNode),
@@ -333,10 +330,30 @@ pub struct PartitionParameterScanNode {
 }
 
 #[derive(Debug)]
-pub struct RowParameterLookupNode {
+pub struct RowPointLookupNode {
 	pub source: ResolvedObject,
-	pub predicate: RowKeyPredicate,
+	pub keys: Vec<RowKey>,
 	pub fallback: Box<PhysicalPlan>,
+}
+
+impl RowPointLookupNode {
+	pub fn has_variable_key(&self) -> bool {
+		self.keys.iter().any(|key| matches!(key, RowKey::Variable(_)))
+	}
+}
+
+#[derive(Debug)]
+pub struct RowRangeScanNode {
+	pub source: ResolvedObject,
+	pub start: RowKey,
+	pub end: RowKey,
+	pub fallback: Box<PhysicalPlan>,
+}
+
+impl RowRangeScanNode {
+	pub fn has_variable_key(&self) -> bool {
+		matches!(self.start, RowKey::Variable(_)) || matches!(self.end, RowKey::Variable(_))
+	}
 }
 
 #[derive(Debug)]

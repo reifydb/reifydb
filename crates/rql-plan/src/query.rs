@@ -9,10 +9,9 @@ use crate::nodes::{
 	AggregateNode, AppendQueryNode, ApplyNode, AssertNode, CallFunctionNode, ChangesNode, DictionaryScanNode,
 	DistinctNode, EnvironmentNode, ExtendNode, FilterNode, GateNode, GeneratorNode, IndexScanNode, InlineDataNode,
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode,
-	QueueScanNode, RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowListLookupNode,
-	RowParameterLookupNode, RowPointLookupNode, RowRangeScanNode, RunTestsNode, SeriesParameterScanNode,
-	SeriesScanNode, SortNode, TableScanNode, TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode,
-	WindowNode,
+	QueueScanNode, RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowPointLookupNode,
+	RowRangeScanNode, RunTestsNode, SeriesParameterScanNode, SeriesScanNode, SortNode, TableScanNode,
+	TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,11 +28,7 @@ pub enum QueryPlan {
 
 	RowPointLookup(RowPointLookupNode),
 
-	RowListLookup(RowListLookupNode),
-
 	RowRangeScan(RowRangeScanNode),
-
-	RowParameterLookup(RowParameterLookupNode),
 
 	PartitionParameterScan(PartitionParameterScanNode),
 
@@ -87,9 +82,7 @@ impl QueryPlan {
 			QueryPlan::QueueScan(_) => "queue_scan",
 			QueryPlan::IndexScan(_) => "index_scan",
 			QueryPlan::RowPointLookup(_) => "row_point_lookup",
-			QueryPlan::RowListLookup(_) => "row_list_lookup",
 			QueryPlan::RowRangeScan(_) => "row_range_scan",
-			QueryPlan::RowParameterLookup(_) => "row_parameter_lookup",
 			QueryPlan::PartitionParameterScan(_) => "partition_parameter_scan",
 			QueryPlan::SeriesParameterScan(_) => "series_parameter_scan",
 			QueryPlan::Aggregate(_) => "aggregate",

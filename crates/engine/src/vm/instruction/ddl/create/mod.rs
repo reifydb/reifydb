@@ -112,7 +112,8 @@ pub mod windowed_view_group;
 fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, Vec<&mut QueryPlan>) {
 	match plan {
 		QueryPlan::Filter(node) => (node.conditions.iter_mut().collect(), vec![&mut node.input]),
-		QueryPlan::RowParameterLookup(node) => (Vec::new(), vec![&mut node.fallback]),
+		QueryPlan::RowPointLookup(node) => (Vec::new(), vec![&mut node.fallback]),
+		QueryPlan::RowRangeScan(node) => (Vec::new(), vec![&mut node.fallback]),
 		QueryPlan::PartitionParameterScan(node) => (Vec::new(), vec![&mut node.scan]),
 		QueryPlan::SeriesParameterScan(node) => (Vec::new(), vec![&mut node.scan]),
 		QueryPlan::Gate(node) => (node.conditions.iter_mut().collect(), vec![&mut node.input]),
@@ -164,9 +165,6 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		| QueryPlan::SeriesScan(_)
 		| QueryPlan::QueueScan(_)
 		| QueryPlan::IndexScan(_)
-		| QueryPlan::RowPointLookup(_)
-		| QueryPlan::RowListLookup(_)
-		| QueryPlan::RowRangeScan(_)
 		| QueryPlan::Variable(_)
 		| QueryPlan::ReturningScan(_)
 		| QueryPlan::Environment(_)
