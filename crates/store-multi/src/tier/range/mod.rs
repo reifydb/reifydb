@@ -311,6 +311,18 @@ impl MultiRangeTier {
 		self.tier.invalidate(table, &key);
 	}
 
+	pub fn prepare_invalidate<'a>(
+		&self,
+		table: EntryKind,
+		keys: impl Iterator<Item = &'a EncodedKey>,
+	) -> Vec<(usize, PartitionId, StorageRowKey)> {
+		self.tier.place_invalidations(table, keys.filter_map(|key| narrow(table, key)))
+	}
+
+	pub fn invalidate_prepared(&self, table: EntryKind, placed: &[(usize, PartitionId, StorageRowKey)]) {
+		self.tier.invalidate_placed(table, placed);
+	}
+
 	pub fn relieve(&self) {
 		self.tier.relieve();
 	}

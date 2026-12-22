@@ -178,13 +178,13 @@ where
 		let clock_start = timing.mark(&self.clock);
 		let commit_version = self.versions.reserve()?;
 		let source = source.unwrap_or(SourceVersion::from(commit_version));
-		let buf = match prepared {
-			Some(prepared) if fresh => prepared.buf,
+		let (buf, install) = match prepared {
+			Some(prepared) if fresh => (prepared.buf, prepared.install),
 			Some(prepared) => {
 				self.resolve_keys(deltas, &prepared.snapshot_keys, commit_version)?;
-				None
+				(None, prepared.install)
 			}
-			None => None,
+			None => (None, None),
 		};
 		let encoded = match buf {
 			Some(mut buf) => {
@@ -227,7 +227,11 @@ where
 		let lsn = self.wal.append_encoded(at, CommitRecord::KIND, encoded).unwrap_or_else(|err| {
 			panic!("commit {} failed to append to the commit log: {err}", commit_version.0)
 		});
-		if let Err(err) = MultiVersionCommit::commit(&self.store, deltas.clone(), commit_version) {
+		let installed = match install {
+			Some(install) => self.store.commit_prepared(install, commit_version),
+			None => MultiVersionCommit::commit(&self.store, deltas.clone(), commit_version),
+		};
+		if let Err(err) = installed {
 			panic!(
 				"commit {} is in the commit log but failed to install in the store: {err}",
 				commit_version.0

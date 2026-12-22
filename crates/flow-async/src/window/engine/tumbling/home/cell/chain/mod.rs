@@ -12,7 +12,7 @@ use crate::window::{
 	engine::tumbling::{
 		WindowSlot,
 		home::cell::{Cells, Section, cell_key},
-		stage::{Stage, carry::Chain},
+		stage::{Stage, carry::chain::Chain},
 	},
 };
 
@@ -64,7 +64,11 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		St::trim(&mut held.cell.headers, sealed_below);
 	}
 
-	pub(crate) fn chain(&mut self, pair: Hash128, slot: &EncodedKey) -> Result<Chain<St::Carry>, ValueError> {
+	pub(crate) fn chain(
+		&mut self,
+		pair: Hash128,
+		slot: &EncodedKey,
+	) -> Result<(usize, Chain<St::Carry>), ValueError> {
 		let (member, held) = self.pair(pair, slot)?;
 		self.settle(held);
 		let cell = &self.held[held].cell;
@@ -74,18 +78,19 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		{
 			chain.starts.insert(at, section.start);
 		}
-		Ok(chain)
+		Ok((held, chain))
 	}
 
-	pub(crate) fn set_chain(
-		&mut self,
-		pair: Hash128,
-		slot: &EncodedKey,
-		chain: Chain<St::Carry>,
-	) -> Result<(), ValueError> {
-		let (member, at) = self.pair(pair, slot)?;
-		let held = &mut self.held[at];
-		let section = self.newest.get(&at).copied().or_else(|| {
+	pub(crate) fn set_chain(&mut self, at: usize, chain: Chain<St::Carry>) -> Result<(), ValueError> {
+		let member = self.seated()?;
+		let section = self.newest.get(&at).copied();
+		let Some(held) = self.held.get_mut(at) else {
+			return internal_err!(
+				"member {} wrote the carry chain of cell {at}, which is not held",
+				member.0
+			);
+		};
+		let section = section.or_else(|| {
 			held.cell.sections.iter().find(|section| section.member == member).map(|section| section.start)
 		});
 		St::put_chain(&mut held.cell.headers, member, chain, section);
@@ -93,15 +98,15 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		Ok(())
 	}
 
-	pub(crate) fn held(
-		&self,
-		pair: Hash128,
-		slot: &EncodedKey,
-		start: u64,
-	) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
-		let (member, held) = self.pair(pair, slot)?;
-		Ok(self.held[held]
-			.cell
+	pub(crate) fn held(&self, at: usize, start: u64) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
+		let member = self.seated()?;
+		let Some(held) = self.held.get(at) else {
+			return internal_err!(
+				"member {} read the carry chain of cell {at}, which is not held",
+				member.0
+			);
+		};
+		Ok(held.cell
 			.sections
 			.iter()
 			.find(|section| section.member == member && section.start == start)

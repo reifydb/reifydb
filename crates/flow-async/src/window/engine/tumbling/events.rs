@@ -183,7 +183,7 @@ where
 				window.row = Some(row_number);
 			}
 			let first_time = window.first_time;
-			self.home.store(slot, &window)?;
+			self.home.put(slot, window)?;
 			results.push(WindowResult {
 				row_number,
 				group: emit.group,

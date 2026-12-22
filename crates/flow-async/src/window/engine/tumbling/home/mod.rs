@@ -25,7 +25,7 @@ use crate::{
 			tumbling::{
 				TumblingEngine, WindowSlot,
 				home::cell::{Cells, Outlives},
-				stage::{NoCarry, Stage, carry::Chain},
+				stage::{NoCarry, Stage, carry::chain::Chain},
 			},
 		},
 	},
@@ -217,34 +217,31 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		}
 	}
 
-	pub(crate) fn chain(&mut self, pair: Hash128, slot: &EncodedKey) -> Result<Chain<St::Carry>, ValueError> {
+	pub(crate) fn chain(
+		&mut self,
+		pair: Hash128,
+		slot: &EncodedKey,
+	) -> Result<(usize, Chain<St::Carry>), ValueError> {
 		match self {
 			SlotHome::Plain(plain) => plain.refuse_chain(pair),
 			SlotHome::Cell(cells) => cells.chain(pair, slot),
 		}
 	}
 
-	pub(crate) fn set_chain(
-		&mut self,
-		pair: Hash128,
-		slot: &EncodedKey,
-		chain: Chain<St::Carry>,
-	) -> Result<(), ValueError> {
+	pub(crate) fn set_chain(&mut self, at: usize, chain: Chain<St::Carry>) -> Result<(), ValueError> {
 		match self {
-			SlotHome::Plain(plain) => plain.refuse_chain(pair),
-			SlotHome::Cell(cells) => cells.set_chain(pair, slot, chain),
+			SlotHome::Plain(plain) => internal_err!(
+				"member {:?} wrote a carry chain to the plain slot home at cell {at}; a carry stage needs the cell home",
+				plain.member
+			),
+			SlotHome::Cell(cells) => cells.set_chain(at, chain),
 		}
 	}
 
-	pub(crate) fn held(
-		&self,
-		pair: Hash128,
-		slot: &EncodedKey,
-		start: u64,
-	) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
+	pub(crate) fn held(&self, at: usize, start: u64) -> Result<Option<WindowSlot<A, St::Extra>>, ValueError> {
 		match self {
 			SlotHome::Plain(_) => Ok(None),
-			SlotHome::Cell(cells) => cells.held(pair, slot, start),
+			SlotHome::Cell(cells) => cells.held(at, start),
 		}
 	}
 
@@ -273,6 +270,13 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		match self {
 			SlotHome::Plain(plain) => plain.store(slot, window),
 			SlotHome::Cell(cells) => cells.store(slot, window),
+		}
+	}
+
+	pub(crate) fn put(&mut self, slot: usize, window: WindowSlot<A, St::Extra>) -> Result<(), ValueError> {
+		match self {
+			SlotHome::Plain(plain) => plain.store(slot, &window),
+			SlotHome::Cell(cells) => cells.put(slot, window),
 		}
 	}
 

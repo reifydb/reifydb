@@ -47,7 +47,7 @@ use reifydb_store_commit::{
 	store::{CommitStore, MultiCommitMetrics},
 };
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore};
+use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore, multi::prepared::PreparedCommit};
 use tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics};
 
 pub mod memory {}
@@ -213,6 +213,20 @@ impl MultiVersionGet for MultiStore {
 	) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
 		match self {
 			MultiStore::Standard(store) => MultiVersionGet::get(store, ctx, keys, version),
+		}
+	}
+}
+
+impl MultiStore {
+	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> PreparedCommit {
+		match self {
+			MultiStore::Standard(store) => store.prepare_commit(deltas),
+		}
+	}
+
+	pub fn commit_prepared(&self, prepared: PreparedCommit, version: CommitVersion) -> Result<(), ValueError> {
+		match self {
+			MultiStore::Standard(store) => store.commit_prepared(prepared, version),
 		}
 	}
 }

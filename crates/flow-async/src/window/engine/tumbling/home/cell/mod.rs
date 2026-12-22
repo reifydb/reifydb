@@ -297,6 +297,10 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 	}
 
 	pub(crate) fn store(&mut self, slot: usize, window: &WindowSlot<A, St::Extra>) -> Result<(), ValueError> {
+		self.put(slot, window.clone())
+	}
+
+	pub(crate) fn put(&mut self, slot: usize, window: WindowSlot<A, St::Extra>) -> Result<(), ValueError> {
 		match self.opened(slot)? {
 			(member, Place::Section(held, start)) => {
 				let held = &mut self.held[held];
@@ -304,12 +308,12 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 				match held.cell.sections.iter_mut().find(|section| section.member == member) {
 					Some(section) => {
 						section.start = start;
-						section.slot = window.clone();
+						section.slot = window;
 					}
 					None => held.cell.sections.push(Section {
 						member,
 						start,
-						slot: window.clone(),
+						slot: window,
 					}),
 				}
 				Ok(())
@@ -321,8 +325,8 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 						member.0
 					);
 				};
-				rows.set(row, window)?;
-				self.older[row] = Some(window.clone());
+				rows.set(row, &window)?;
+				self.older[row] = Some(window);
 				Ok(())
 			}
 		}

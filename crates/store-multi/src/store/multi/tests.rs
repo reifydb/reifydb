@@ -1603,3 +1603,19 @@ fn a_commit_to_a_volatile_object_sends_no_cache_invalidate() {
 	commit_rows_to(&store, VOLATILE, GHOST..=GHOST, 3);
 	assert_eq!(point_cache_entries(&store), 1, "a volatile commit must leave the read caches alone");
 }
+
+#[test]
+fn a_commit_of_many_rows_withdraws_every_one_from_the_point_cache() {
+	// Without every key placed, a commit of many rows leaves the older value of some of them served from the cache.
+	let (store, _guard) = store_over_populated_persistent();
+	let point = store.point.clone().expect("point tier configured");
+
+	let cached: Vec<_> =
+		(1..=3u64).map(|n| (RowKey::encoded(DURABLE, n), CommitVersion(1), value("cached"))).collect();
+	point.insert(classify_key(&cached[0].0), cached);
+	assert_eq!(point_cache_entries(&store), 3, "all three rows must be resident before the commit");
+
+	commit_rows_to(&store, DURABLE, 1..=3, 2);
+
+	assert_eq!(point_cache_entries(&store), 0, "one commit must withdraw every row it writes");
+}

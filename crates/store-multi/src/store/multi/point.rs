@@ -22,7 +22,13 @@ use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 use tracing::instrument;
 
 use crate::{
-	store::{StandardMultiStore, multi::classify_deltas},
+	store::{
+		StandardMultiStore,
+		multi::{
+			classify_deltas,
+			prepared::{PreparedCommit, PreparedTable},
+		},
+	},
 	tier::TierStorage,
 };
 
@@ -64,16 +70,52 @@ impl MultiVersionGet for StandardMultiStore {
 impl MultiVersionCommit for StandardMultiStore {
 	#[instrument(name = "store::multi::commit", level = "debug", skip(self, deltas), fields(delta_count = deltas.len(), version = version.0))]
 	fn commit(&self, deltas: CowVec<Delta>, version: CommitVersion) -> Result<(), ValueError> {
-		let batches = classify_deltas(&deltas);
-
-		self.update_read_cache_on_commit(&batches);
-
-		self.write_batches(version, batches)?;
-
-		Ok(())
+		self.commit_prepared(self.prepare_commit(&deltas), version)
 	}
 }
 impl StandardMultiStore {
+	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> PreparedCommit {
+		let tables = classify_deltas(deltas)
+			.into_iter()
+			.map(|(table, rows)| {
+				let cached = table.durability() != Durability::Volatile;
+				let range = match &self.range {
+					Some(range) if cached => {
+						range.prepare_invalidate(table, rows.iter().map(|(key, _)| key))
+					}
+					_ => Vec::new(),
+				};
+				let point = self.point.as_ref().filter(|_| cached).map(|point| {
+					let keys: Vec<EncodedKey> = rows.iter().map(|(key, _)| key.clone()).collect();
+					point.prepare_invalidate(table, &keys)
+				});
+				PreparedTable {
+					table,
+					rows,
+					range,
+					point,
+				}
+			})
+			.collect();
+		PreparedCommit {
+			tables,
+		}
+	}
+
+	pub fn commit_prepared(&self, prepared: PreparedCommit, version: CommitVersion) -> Result<(), ValueError> {
+		let mut batches: TierBatch = HashMap::with_capacity(prepared.tables.len());
+		for prepared in prepared.tables {
+			if let Some(range) = &self.range {
+				range.invalidate_prepared(prepared.table, &prepared.range);
+			}
+			if let (Some(point), Some(placed)) = (&self.point, &prepared.point) {
+				point.invalidate_prepared(prepared.table, placed);
+			}
+			batches.insert(prepared.table, prepared.rows);
+		}
+		self.write_batches(version, batches)
+	}
+
 	pub fn get_versioned(
 		&self,
 		ctx: &TransactionContext,
@@ -231,27 +273,6 @@ impl StandardMultiStore {
 		}
 
 		Ok((read_aligned, persistent_aligned))
-	}
-
-	#[inline]
-	fn update_read_cache_on_commit(&self, batches: &TierBatch) {
-		if self.point.is_none() && self.range.is_none() {
-			return;
-		}
-		for (table, entries) in batches.iter() {
-			if table.durability() == Durability::Volatile {
-				continue;
-			}
-			if let Some(range) = &self.range {
-				for (key, _) in entries {
-					range.invalidate(*table, key);
-				}
-			}
-			if let Some(point) = &self.point {
-				let keys: Vec<EncodedKey> = entries.iter().map(|(key, _)| key.clone()).collect();
-				point.invalidate(*table, &keys);
-			}
-		}
 	}
 
 	#[inline]

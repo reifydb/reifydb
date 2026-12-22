@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod placed;
+
 use std::{collections::BTreeMap, slice};
 
 use reifydb_core::{key::typed::Edge, util::budget::MemoryBudget};

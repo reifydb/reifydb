@@ -17,7 +17,7 @@ use reifydb_core::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_store::tier::{
-	point::{PointConfig, PointMetrics, PointTier, pool::shard_budgets},
+	point::{PointConfig, PointDomain, PointMetrics, PointTier, pool::shard_budgets},
 	range::RowBytes,
 };
 use reifydb_store_commit::VersionedGetResult;
@@ -137,6 +137,14 @@ struct ReadCounters {
 	hits: AtomicU64,
 	previous_hits: AtomicU64,
 	misses: AtomicU64,
+}
+
+pub struct MultiPointInvalidation {
+	row: Vec<(usize, <RowPointDomain as PointDomain>::Key)>,
+	partitioned: Vec<(usize, <PartitionedRowPointDomain as PointDomain>::Key)>,
+	series: Vec<(usize, <SeriesPointDomain as PointDomain>::Key)>,
+	partitioned_series: Vec<(usize, <PartitionedSeriesPointDomain as PointDomain>::Key)>,
+	blob: Vec<(usize, TaggedKey)>,
 }
 
 #[derive(Clone)]
@@ -304,6 +312,52 @@ impl MultiPointTier {
 		self.series.invalidate(table, &series);
 		self.partitioned_series.invalidate(table, &partitioned_series);
 		self.blob.invalidate(table, &blobs);
+	}
+
+	pub fn prepare_invalidate(&self, table: EntryKind, keys: &[EncodedKey]) -> MultiPointInvalidation {
+		let mut rowed = Vec::new();
+		let mut partitioned = Vec::new();
+		let mut series = Vec::new();
+		let mut partitioned_series = Vec::new();
+		let mut blobs = Vec::new();
+		for key in keys {
+			match storage_key(key).1 {
+				Some(
+					StorageKey::Table(row)
+					| StorageKey::RingBuffer(row)
+					| StorageKey::Queue(row)
+					| StorageKey::View(row),
+				) => rowed.push(row),
+				Some(
+					StorageKey::PartitionedTable(row)
+					| StorageKey::PartitionedRingBuffer(row)
+					| StorageKey::PartitionedQueue(row)
+					| StorageKey::PartitionedView(row),
+				) => partitioned.push(row),
+				Some(StorageKey::Series(row) | StorageKey::SeriesView(row)) => series.push(row),
+				Some(StorageKey::PartitionedSeries(row) | StorageKey::PartitionedSeriesView(row)) => {
+					partitioned_series.push(row)
+				}
+				None => blobs.push(TaggedKey::decode(key).expect(
+					"every key reaching the point tier came from encode and must decode back",
+				)),
+			}
+		}
+		MultiPointInvalidation {
+			row: self.row.place_keys(table, rowed),
+			partitioned: self.partitioned.place_keys(table, partitioned),
+			series: self.series.place_keys(table, series),
+			partitioned_series: self.partitioned_series.place_keys(table, partitioned_series),
+			blob: self.blob.place_keys(table, blobs),
+		}
+	}
+
+	pub fn invalidate_prepared(&self, table: EntryKind, placed: &MultiPointInvalidation) {
+		self.row.invalidate_placed(table, &placed.row);
+		self.partitioned.invalidate_placed(table, &placed.partitioned);
+		self.series.invalidate_placed(table, &placed.series);
+		self.partitioned_series.invalidate_placed(table, &placed.partitioned_series);
+		self.blob.invalidate_placed(table, &placed.blob);
 	}
 
 	pub fn read_metrics(&self) -> Vec<MultiReadMetrics> {

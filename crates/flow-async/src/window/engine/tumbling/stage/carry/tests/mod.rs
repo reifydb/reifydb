@@ -1351,6 +1351,34 @@ fn a_never_sealing_carry_member_folds_windows_past_its_immutable_span_and_drops_
 }
 
 #[test]
+fn a_late_row_into_a_window_folded_in_the_same_batch_folds_the_carry_that_batch_gave_it() {
+	// Without the carries of the walk, the fold takes the carry stored before the batch and every later window
+	// inherits it.
+	let mut node = Counted::default();
+	let mut members = [never_sealing(TICK, millis(2 * WINDOW))];
+	for window in 0..6 {
+		trade(&mut node, &mut members, &[(ADD, BTC, window, 1, 10.0 + window as f64)]);
+	}
+	let before = header(&mut node, BTC, TICK);
+	assert_eq!(
+		(before.immutable_up_to, before.starts.first().copied()),
+		(Some(order(2)), Some(order(3))),
+		"the fixture must leave window 3 as the oldest unfolded one, or the batch below folds nothing new"
+	);
+
+	trade(&mut node, &mut members, &[(ADD, BTC, 3, 2, 77.0), (ADD, BTC, 6, 1, 16.0)]);
+
+	let header = header(&mut node, BTC, TICK);
+	assert_eq!(header.immutable_up_to, Some(order(3)), "the new high water must push window 3 past the span");
+	assert_eq!(
+		header.immutable_carry,
+		Some(77.0),
+		"the folded carry must be the close the late row of this batch gave window 3"
+	);
+	assert_eq!(header.starts, [order(4), order(5)]);
+}
+
+#[test]
 fn the_forget_pass_decodes_a_carry_slot_and_keeps_its_row_number() {
 	// Without this a sealed carry window fails to decode in the forget pass, or loses the row it published.
 	let mut node = Counted::default();

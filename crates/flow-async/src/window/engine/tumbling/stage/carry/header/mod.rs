@@ -9,7 +9,7 @@ use reifydb_macro::operator_state;
 
 use crate::window::engine::tumbling::stage::{
 	Stage,
-	carry::{Carry, CarrySlot, Chain},
+	carry::{Carry, CarrySlot, chain::Chain},
 };
 
 impl<C, O> Stage for Carry<C, O>
@@ -23,12 +23,16 @@ where
 
 	fn chain_of(headers: &Vec<Header<C>>, member: OperatorId) -> Chain<C> {
 		match headers.iter().find(|header| header.member == member) {
-			Some(header) => Chain {
-				high_water: header.high_water,
-				immutable_up_to: header.immutable_up_to,
-				immutable_carry: header.immutable_carry.clone(),
-				starts: header.starts.clone(),
-			},
+			Some(header) => {
+				let mut starts = Vec::with_capacity(header.starts.len() + 1);
+				starts.extend_from_slice(&header.starts);
+				Chain {
+					high_water: header.high_water,
+					immutable_up_to: header.immutable_up_to,
+					immutable_carry: header.immutable_carry.clone(),
+					starts,
+				}
+			}
 			None => Chain::default(),
 		}
 	}

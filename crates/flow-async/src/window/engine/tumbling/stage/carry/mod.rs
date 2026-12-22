@@ -8,24 +8,24 @@ use std::{
 	marker::PhantomData,
 };
 
-use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
+use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_core::{internal_err, key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
-use reifydb_value::{error::ValueError, util::hash::Hash128};
+use reifydb_value::error::ValueError;
 
-use crate::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::{CountedAccumulator, WindowAccumulator},
-		engine::{
-			WindowStateKey,
-			tumbling::{
-				PendingEmit, TumblingEngine, WindowSlot,
-				stage::{Claimed, Fold, FoldBatch, Folded},
+use crate::window::{
+	accumulator::{CountedAccumulator, WindowAccumulator},
+	engine::{
+		WindowStateKey,
+		tumbling::{
+			PendingEmit, TumblingEngine, WindowSlot,
+			stage::{
+				Claimed, Fold, FoldBatch, Folded,
+				carry::plan::{CarryPlan, PairPlan, put_slot, slot_at},
 			},
 		},
-		span::{WindowAnchor, WindowSpan},
 	},
+	span::{WindowAnchor, WindowSpan},
 };
 
 pub struct Carry<C, O> {
@@ -54,34 +54,6 @@ impl<C: HeapSize, O: HeapSize> HeapSize for CarrySlot<C, O> {
 	fn heap_size(&self) -> usize {
 		self.carry_in.heap_size() + self.carry_out.heap_size() + self.last_output.heap_size()
 	}
-}
-
-#[derive(Debug, Clone)]
-pub struct Chain<C> {
-	pub high_water: Option<u64>,
-	pub immutable_up_to: Option<u64>,
-	pub immutable_carry: Option<C>,
-	pub starts: Vec<u64>,
-}
-
-impl<C> Default for Chain<C> {
-	fn default() -> Self {
-		Self {
-			high_water: None,
-			immutable_up_to: None,
-			immutable_carry: None,
-			starts: Vec::new(),
-		}
-	}
-}
-
-pub struct PairPlan<S: Coord, C> {
-	pair: Hash128,
-	key: EncodedKey,
-	size: S::Span,
-	chain: Chain<C>,
-	slots: BTreeMap<u64, usize>,
-	before: Option<(u64, Option<C>)>,
 }
 
 pub struct CarryFold<NA, BO, CF, I> {
@@ -119,7 +91,7 @@ where
 	CF: Fn(&A::Output, Option<&C>) -> Option<C>,
 {
 	type Output = O;
-	type Plan = BTreeMap<G, PairPlan<S, C>>;
+	type Plan = CarryPlan<G, S, C>;
 
 	fn widen(
 		&self,
@@ -132,8 +104,9 @@ where
 			slots,
 			keys,
 		} = claimed;
-		let mut plan: Self::Plan = BTreeMap::new();
-		for ordered in order {
+		let mut plan: BTreeMap<G, PairPlan<S, C>> = BTreeMap::new();
+		let mut claims: Vec<Option<(usize, u64)>> = vec![None; order.len()];
+		for (index, ordered) in order.iter().enumerate() {
 			let (Some(&slot), Some(resolved)) = (slots.get(ordered), resolved.get(ordered)) else {
 				continue;
 			};
@@ -149,31 +122,43 @@ where
 			let pair_plan = match plan.get_mut(group) {
 				Some(known) => known,
 				None => {
-					let chain = engine.home.chain(pair, &resolved.key)?;
+					let (held, chain) = engine.home.chain(pair, &resolved.key)?;
 					plan.entry(group.clone()).or_insert(PairPlan {
 						pair,
 						key: resolved.key.clone(),
 						size: span.duration(),
 						chain,
-						slots: BTreeMap::new(),
+						slots: Vec::new(),
 						before: None,
+						held,
+						earliest: None,
+						added: Vec::new(),
 					})
 				}
 			};
-			pair_plan.slots.insert(start, slot);
+			put_slot(&mut pair_plan.slots, start, slot);
+			claims[index] = Some((slot, start));
 		}
 		for pair_plan in plan.values_mut() {
-			let (Some(&earliest), Some(&newest)) =
-				(pair_plan.slots.keys().next(), pair_plan.slots.keys().next_back())
+			let (Some(&(earliest, _)), Some(&(newest, _))) =
+				(pair_plan.slots.first(), pair_plan.slots.last())
 			else {
 				continue;
 			};
 			let listed = &pair_plan.chain.starts;
+			if self.immutable.is_none()
+				&& listed.last().is_some_and(|last| newest <= *last)
+				&& listed
+					.iter()
+					.all(|start| *start < earliest || slot_at(&pair_plan.slots, *start).is_some())
+			{
+				continue;
+			}
 			let mut wanted: Vec<u64> = listed.iter().copied().filter(|start| *start >= earliest).collect();
 			if listed.last().is_none_or(|last| newest > *last)
 				&& let Some(before) = listed.iter().copied().rfind(|start| *start < earliest)
 			{
-				match engine.home.held(pair_plan.pair, &pair_plan.key, before)? {
+				match engine.home.held(pair_plan.held, before)? {
 					Some(window) => pair_plan.before = Some((before, window.extra.carry_out)),
 					None => wanted.push(before),
 				}
@@ -182,17 +167,20 @@ where
 				let high_water = S::from_order(
 					pair_plan.chain.high_water.map_or(newest, |known| known.max(newest)),
 				);
-				let known: BTreeSet<u64> =
-					listed.iter().chain(pair_plan.slots.keys()).copied().collect();
+				let known: BTreeSet<u64> = listed
+					.iter()
+					.copied()
+					.chain(pair_plan.slots.iter().map(|(start, _)| *start))
+					.collect();
 				wanted.extend(known
 					.into_iter()
 					.take_while(|start| high_water.span_since(S::from_order(*start)) > immutable));
 			}
 			for start in wanted {
-				if pair_plan.slots.contains_key(&start) {
+				if slot_at(&pair_plan.slots, start).is_some() {
 					continue;
 				}
-				pair_plan.slots.insert(start, keys.len());
+				put_slot(&mut pair_plan.slots, start, keys.len());
 				keys.push(WindowStateKey::new(
 					engine.family,
 					GroupId::window(pair_plan.pair, start),
@@ -200,34 +188,47 @@ where
 				));
 			}
 		}
-		Ok(plan)
+		Ok(CarryPlan {
+			pairs: plan,
+			claims,
+		})
 	}
 
 	fn fold(
 		&self,
 		engine: &mut TumblingEngine<G, S, A, Carry<C, O>>,
-		mut plan: Self::Plan,
+		plan: Self::Plan,
 		batch: FoldBatch<'_, G, S, A>,
 	) -> Result<Folded<G, S, A, CarrySlot<C, O>, O>, ValueError> {
 		let FoldBatch {
 			store: _,
 			mut buckets,
 			order,
-			resolved,
+			resolved: _,
 			slots,
 			batch_time,
 		} = batch;
-		let mut touched: HashMap<usize, WindowSlot<A, CarrySlot<C, O>>> = HashMap::new();
-		let mut affected: BTreeMap<G, (u64, Vec<u64>)> = BTreeMap::new();
-		for ordered in order {
+		let CarryPlan {
+			pairs: mut plan,
+			claims,
+		} = plan;
+		let mut touched: Vec<Option<WindowSlot<A, CarrySlot<C, O>>>> = Vec::new();
+		touched.resize_with(slots.len(), || None);
+		let mut rank_of: Vec<usize> = vec![usize::MAX; slots.len()];
+		let mut walks = 0usize;
+		for (index, ordered) in order.iter().enumerate() {
 			let Some(events) = buckets.remove(ordered) else {
 				continue;
 			};
-			let (Some(&slot), Some(resolved)) = (slots.get(ordered), resolved.get(ordered)) else {
+			let Some(&Some((slot, start))) = claims.get(index) else {
 				continue;
 			};
+			if slot >= rank_of.len() {
+				rank_of.resize(slot + 1, usize::MAX);
+			}
+			rank_of[slot] = index;
 			let (group, span) = ordered;
-			let (Some(start), Some(pair_plan)) = (resolved.group.window_id(), plan.get_mut(group)) else {
+			let Some(pair_plan) = plan.get_mut(group) else {
 				continue;
 			};
 			let chain = &mut pair_plan.chain;
@@ -261,35 +262,49 @@ where
 			if !applied.touched {
 				continue;
 			}
-			let walk = affected.entry(group.clone()).or_insert_with(|| (start, chain.starts.clone()));
-			walk.0 = walk.0.min(start);
+			match pair_plan.earliest {
+				Some(known) => pair_plan.earliest = Some(known.min(start)),
+				None => {
+					pair_plan.earliest = Some(start);
+					walks += 1;
+				}
+			}
 			if let Err(at) = listed {
 				engine.opened.push((group.clone(), *span));
 				chain.starts.insert(at, start);
+				pair_plan.added.push(start);
 			}
 			if chain.high_water.is_none_or(|high_water| start > high_water) {
 				chain.high_water = Some(start);
 			}
-			touched.insert(slot, window);
+			if slot >= touched.len() {
+				touched.resize_with(slot + 1, || None);
+			}
+			touched[slot] = Some(window);
 		}
 
-		let mut walked: Vec<(PendingEmit<G, S, O>, (usize, WindowSlot<A, CarrySlot<C, O>>))> = Vec::new();
+		let keeps_carries = self.immutable.is_some();
+		let mut walked: Vec<(PendingEmit<G, S, O>, (usize, WindowSlot<A, CarrySlot<C, O>>))> =
+			Vec::with_capacity(walks);
 		let mut dropped: Vec<usize> = Vec::new();
-		for (group, (earliest, before)) in affected {
-			let Some(pair_plan) = plan.remove(&group) else {
-				continue;
-			};
+		for (group, pair_plan) in plan {
 			let PairPlan {
 				pair,
-				key,
+				key: _,
 				size,
 				mut chain,
 				slots,
 				before: held_before,
+				held,
+				earliest,
+				added,
 			} = pair_plan;
+			let Some(earliest) = earliest else {
+				continue;
+			};
 			let slot_of = |start: u64| -> Result<usize, ValueError> {
-				match slots.get(&start) {
-					Some(slot) => Ok(*slot),
+				match slot_at(&slots, start) {
+					Some(slot) => Ok(slot),
 					None => internal_err!(
 						"window {start} of group {group:?} is on the carry chain but was left out of the \
 						 slot batch"
@@ -306,8 +321,11 @@ where
 					),
 				}
 			};
-			let mut stored_carry: Option<C> = if before.binary_search(&earliest).is_ok() {
-				match touched.get(&slot_of(earliest)?) {
+			let was_listed = |start: &u64| !added.contains(start);
+			let mut stored_carry: Option<C> = if chain.starts.binary_search(&earliest).is_ok()
+				&& was_listed(&earliest)
+			{
+				match touched.get(slot_of(earliest)?).and_then(Option::as_ref) {
 					Some(window) => window.extra.carry_in.clone(),
 					None => {
 						return internal_err!(
@@ -315,9 +333,13 @@ where
 						);
 					}
 				}
-			} else if let Some(next) = before.iter().copied().find(|start| *start > earliest) {
+			} else if let Some(next) =
+				chain.starts.iter().copied().find(|start| *start > earliest && was_listed(start))
+			{
 				stored(engine, next)?.extra.carry_in
-			} else if let Some(previous) = before.iter().copied().rfind(|start| *start < earliest) {
+			} else if let Some(previous) =
+				chain.starts.iter().copied().rfind(|start| *start < earliest && was_listed(start))
+			{
 				match held_before {
 					Some((held, carry_out)) if held == previous => carry_out,
 					_ => stored(engine, previous)?.extra.carry_out,
@@ -327,11 +349,14 @@ where
 			};
 			let mut running = stored_carry.clone();
 
-			let mut carries: HashMap<u64, Option<C>> = HashMap::new();
-			let walk: Vec<u64> = chain.starts.iter().copied().filter(|start| *start >= earliest).collect();
-			for start in walk {
+			let mut carries: Vec<(u64, Option<C>)> = Vec::new();
+			for at in 0..chain.starts.len() {
+				let start = chain.starts[at];
+				if start < earliest {
+					continue;
+				}
 				let slot = slot_of(start)?;
-				let fresh = touched.remove(&slot);
+				let fresh = touched.get_mut(slot).and_then(Option::take);
 				let was_touched = fresh.is_some();
 				let mut window = match fresh {
 					Some(window) => window,
@@ -346,7 +371,9 @@ where
 				if window.extra.last_output.is_none() && !was_touched {
 					window.extra.carry_out = running.clone();
 					stored_carry = window.extra.carry_out.clone();
-					carries.insert(start, stored_carry.clone());
+					if keeps_carries {
+						carries.push((start, stored_carry.clone()));
+					}
 					engine.home.store(slot, &window)?;
 					continue;
 				}
@@ -363,7 +390,9 @@ where
 							running = carried;
 						}
 						stored_carry = window.extra.carry_out.clone();
-						carries.insert(start, stored_carry.clone());
+						if keeps_carries {
+							carries.push((start, stored_carry.clone()));
+						}
 						walked.push((
 							PendingEmit {
 								group_id: GroupId::window(pair, start),
@@ -380,7 +409,9 @@ where
 						let withdrawn = window.extra.last_output.take();
 						window.extra.carry_out = running.clone();
 						stored_carry = window.extra.carry_out.clone();
-						carries.insert(start, stored_carry.clone());
+						if keeps_carries {
+							carries.push((start, stored_carry.clone()));
+						}
 						match withdrawn {
 							Some(previous) => walked.push((
 								PendingEmit {
@@ -406,21 +437,32 @@ where
 					.take_while(|start| high_water.span_since(S::from_order(**start)) > immutable)
 					.count();
 				for start in chain.starts.drain(..folded) {
-					chain.immutable_carry = match carries.remove(&start) {
-						Some(carry_out) => carry_out,
-						None => stored(engine, start)?.extra.carry_out,
-					};
+					chain.immutable_carry =
+						match carries.iter().position(|(known, _)| *known == start) {
+							Some(at) => carries.swap_remove(at).1,
+							None => stored(engine, start)?.extra.carry_out,
+						};
 					chain.immutable_up_to = Some(start);
 					dropped.push(slot_of(start)?);
 				}
 			}
-			engine.home.set_chain(pair, &key, chain)?;
+			engine.home.set_chain(held, chain)?;
 		}
 
-		let rank: HashMap<&(G, WindowSpan<S>), usize> =
-			order.iter().enumerate().map(|(index, window)| (window, index)).collect();
-		walked.sort_by_key(|(emit, _)| {
-			rank.get(&(emit.group.clone(), emit.span)).copied().unwrap_or(usize::MAX)
+		let mut rank: Option<HashMap<&(G, WindowSpan<S>), usize>> = None;
+		walked.sort_by_cached_key(|(emit, (slot, _))| {
+			if let Some(&index) = rank_of.get(*slot)
+				&& let Some((group, span)) = order.get(index)
+				&& *group == emit.group && *span == emit.span
+			{
+				return index;
+			}
+			rank.get_or_insert_with(|| {
+				order.iter().enumerate().map(|(index, window)| (window, index)).collect()
+			})
+			.get(&(emit.group.clone(), emit.span))
+			.copied()
+			.unwrap_or(usize::MAX)
 		});
 		let (pending, held) = walked.into_iter().unzip();
 		Ok(Folded {
@@ -431,6 +473,8 @@ where
 	}
 }
 
+pub mod chain;
 pub mod header;
+pub mod plan;
 #[cfg(test)]
 pub(crate) mod tests;

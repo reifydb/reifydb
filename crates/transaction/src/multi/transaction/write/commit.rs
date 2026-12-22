@@ -182,6 +182,7 @@ impl MultiWriteTransaction {
 		Ok(Prepared {
 			snapshot_keys,
 			buf,
+			install: None,
 		})
 	}
 

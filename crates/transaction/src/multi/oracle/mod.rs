@@ -31,7 +31,7 @@ use reifydb_runtime::{
 	sync::rwlock::RwLock,
 	version_epoch::VersionEpoch,
 };
-use reifydb_store_multi::MultiStore;
+use reifydb_store_multi::{MultiStore, store::multi::prepared::PreparedCommit};
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::lsn::Lsn;
 #[cfg(reifydb_assertions)]
@@ -131,6 +131,7 @@ pub(crate) struct OracleState {
 pub(crate) struct Prepared {
 	pub(crate) snapshot_keys: Vec<TaggedKey>,
 	pub(crate) buf: Option<Vec<u8>>,
+	pub(crate) install: Option<PreparedCommit>,
 }
 
 #[derive(Debug)]
@@ -414,6 +415,7 @@ where
 			);
 		}
 		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
+		let install = Some(self.store.prepare_commit(&deltas));
 		let mut inner = self.inner.write();
 		let (version, lsn, at) = self.allocate_commit_version(
 			&inner,
@@ -422,6 +424,7 @@ where
 			Some(Prepared {
 				snapshot_keys: Vec::new(),
 				buf: encoded,
+				install,
 			}),
 			source,
 			true,

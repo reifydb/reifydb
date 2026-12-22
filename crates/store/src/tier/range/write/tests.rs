@@ -876,6 +876,129 @@ fn an_invalidate_that_lands_inside_a_write_window_must_not_leave_the_key_claimed
 }
 
 #[test]
+fn a_placed_invalidation_that_lands_inside_a_write_window_must_not_leave_the_key_claimed() {
+	// Without the withdrawal after the removal, the write republishes a claim over a key the commit just dropped.
+	let tier = tier();
+	let id = partition(OP_A, CACHED);
+	let at = key(CACHED, b"m");
+	participate(&tier, id);
+	{
+		let writing = tier.clone();
+		let raced = at.clone();
+		arm_write_interlock(move || {
+			let placed = writing.place_invalidations(OP_A, [raced.clone()].into_iter());
+			writing.invalidate_placed(OP_A, &placed);
+		});
+	}
+
+	tier.insert(OP_A, at.clone(), row("v"));
+
+	assert_eq!(residency(&tier, &id, &at), None, "the invalidation in the window must have removed the row");
+	assert!(
+		!covers(&tier, OP_A, &at),
+		"a write republished a claim over the key a placed invalidation in its window removed"
+	);
+}
+
+#[test]
+fn a_placed_invalidation_leaves_the_tier_as_one_invalidate_per_key_would() {
+	// Without the same end state a commit would keep serving a cached row that a per-key invalidate drops.
+	let id = partition(OP_A, CACHED);
+	let dropped = [key(CACHED, b"a"), key(CACHED, b"m"), key(CACHED, b"z")];
+	let kept = key(CACHED, b"q");
+	let single = tier();
+	let batched = tier();
+	for tier in [&single, &batched] {
+		participate(tier, id);
+		for at in dropped.iter().chain([&kept]) {
+			tier.insert(OP_A, at.clone(), row("v"));
+		}
+	}
+
+	for at in &dropped {
+		single.invalidate(OP_A, at);
+	}
+	let placed = batched.place_invalidations(OP_A, dropped.iter().cloned());
+	batched.invalidate_placed(OP_A, &placed);
+
+	assert_eq!(
+		placed.len(),
+		dropped.len(),
+		"every cacheable key must be placed, or the comparison is held to less"
+	);
+	for at in &dropped {
+		assert_eq!(residency(&batched, &id, at), None, "a placed key must leave the tier");
+		assert_eq!(
+			covers(&batched, OP_A, at),
+			covers(&single, OP_A, at),
+			"coverage of a dropped key must match"
+		);
+	}
+	assert!(residency(&batched, &id, &kept).is_some(), "a key that was not placed must stay resident");
+	assert_eq!(covers(&batched, OP_A, &kept), covers(&single, OP_A, &kept), "coverage of the kept key must match");
+	assert_eq!(intervals(&batched, OP_A), intervals(&single, OP_A), "the claimed spans must match exactly");
+}
+
+#[test]
+fn a_placed_invalidation_withdraws_every_claim_before_a_row_leaves_ram() {
+	// Without the withdrawal before the removal, a reader trusts a claim over a row that is already gone.
+	let tier = tier();
+	let id = partition(OP_A, CACHED);
+	let first = key(CACHED, b"m");
+	let second = key(CACHED, b"q");
+	participate(&tier, id);
+	claim(&tier, OP_A, &key(CACHED, b"a"), &key(CACHED, b"z"));
+	tier.overwrite_run(id, vec![(first.clone(), row("v")), (second.clone(), row("v"))]);
+
+	let fired = Arc::new(AtomicBool::new(false));
+	let covered = Arc::new(AtomicBool::new(false));
+	let resident = Arc::new(AtomicBool::new(false));
+	{
+		let (fired, covered, resident) = (fired.clone(), covered.clone(), resident.clone());
+		let watching = tier.clone();
+		let seen = [first.clone(), second.clone()];
+		arm_write_interlock(move || {
+			fired.store(true, Ordering::SeqCst);
+			covered.store(seen.iter().any(|at| covers(&watching, OP_A, at)), Ordering::SeqCst);
+			resident.store(seen.iter().all(|at| residency(&watching, &id, at).is_some()), Ordering::SeqCst);
+		});
+	}
+
+	let placed = tier.place_invalidations(OP_A, [first.clone(), second.clone()].into_iter());
+	tier.invalidate_placed(OP_A, &placed);
+
+	assert!(fired.load(Ordering::SeqCst), "the seam hook never fired, so the invariant went unchecked");
+	assert!(!covered.load(Ordering::SeqCst), "every key must be withdrawn before its row leaves ram");
+	assert!(
+		resident.load(Ordering::SeqCst),
+		"every row must still be resident at that instant, or the window under test never arose"
+	);
+	assert_eq!(residency(&tier, &id, &first), None, "a placed key must leave the tier");
+	assert_eq!(residency(&tier, &id, &second), None, "a placed key must leave the tier");
+}
+
+#[test]
+fn a_claim_published_inside_a_placed_invalidation_must_not_outlive_it() {
+	// Without the withdrawal after the removal, a claim published in the window covers a key that has no row.
+	let tier = tier();
+	let id = partition(OP_A, CACHED);
+	let at = key(CACHED, b"m");
+	participate(&tier, id);
+	tier.insert(OP_A, at.clone(), row("v"));
+	{
+		let claiming = tier.clone();
+		arm_write_interlock(move || claim(&claiming, OP_A, &key(CACHED, b"a"), &key(CACHED, b"z")));
+	}
+
+	let placed = tier.place_invalidations(OP_A, [at.clone()].into_iter());
+	tier.invalidate_placed(OP_A, &placed);
+
+	assert_eq!(residency(&tier, &id, &at), None, "the placed key must have left the tier");
+	assert!(covers(&tier, OP_A, &key(CACHED, b"b")), "the claim in the window never landed, so nothing was tested");
+	assert!(!covers(&tier, OP_A, &at), "a claim published inside the invalidation still covers the dropped key");
+}
+
+#[test]
 fn a_write_publishes_nothing_when_a_withdrawal_lands_between_its_row_and_its_claim() {
 	let tier = tier();
 	let id = partition(OP_A, CACHED);

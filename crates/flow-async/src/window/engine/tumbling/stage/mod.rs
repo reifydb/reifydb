@@ -16,7 +16,7 @@ use crate::window::{
 		WindowStateKey,
 		tumbling::{
 			PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot,
-			stage::carry::Chain,
+			stage::carry::chain::Chain,
 		},
 	},
 	span::{WindowAnchor, WindowSpan},
