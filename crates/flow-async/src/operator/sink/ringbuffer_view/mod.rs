@@ -37,7 +37,7 @@ use reifydb_core::{
 	state::typed::typed_key,
 };
 use reifydb_flow::{
-	operator::sink::{SinkPlan, partition::forget_partition, table::dictionary::KnownIds},
+	operator::sink::{SinkPlan, partition::forget_partition},
 	txn::{FlowBatch, FlowGet},
 	writer::ring::{RingMetadata, ring_row_encoded},
 };
@@ -73,7 +73,6 @@ pub struct SinkRingBufferViewOperator {
 	row_ttl: Option<RowTtl>,
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
-	known_ids: KnownIds,
 	plan: Option<SinkPlan>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -113,7 +112,6 @@ impl SinkRingBufferViewOperator {
 			row_ttl: None,
 			partition_layout,
 			verified_partitions: HashSet::new(),
-			known_ids: KnownIds::default(),
 			plan: None,
 			runtime_context,
 			input_layout: None,

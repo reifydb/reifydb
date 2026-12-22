@@ -40,8 +40,7 @@ impl SinkSeriesViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded =
-			dictionary_lookup_view_columns(txn, view.columns(), &rows.values, &mut self.known_ids)?;
+		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &rows.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
 		let row_count = rows.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);

@@ -65,17 +65,11 @@ impl TableSink {
 				self.view.columns(),
 				self.partition_layout.indices(),
 				&rows_pre.values,
-				&mut self.known_ids,
 			)?
 		} else {
 			None
 		};
-		let dict_post = dictionary_encode_view_columns(
-			txn,
-			self.view.columns(),
-			&rows_post.values,
-			&mut self.known_ids,
-		)?;
+		let dict_post = dictionary_encode_view_columns(txn, self.view.columns(), &rows_post.values)?;
 		let source_pre = dict_pre.as_deref().unwrap_or(&rows_pre.values);
 		let source_post = dict_post.as_deref().unwrap_or(&rows_post.values);
 		let row_count = source_post.len();
@@ -147,9 +141,9 @@ impl TableSink {
 			.map(|((pre, post), row)| (pre, post, row))
 			.collect())?;
 
-		let (view, known_ids) = (&self.view, &mut self.known_ids);
+		let view = &self.view;
 		txn.emit(view.id(), rows_post.len(), |txn| {
-			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values, known_ids)?;
+			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
 			let rows_pre = rows_pre.with_values(ids_pre);
 			let rows_post = rows_post.with_values(dict_post);
 			let emit = view_layout(view)?;

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{HashMap, HashSet, VecDeque};
-
 use reifydb_codec::key::{serializer::KeySerializer, value::extend_value_with_direction};
 use reifydb_core::{
 	interface::catalog::{column::Column, dictionary::Dictionary, view::ViewSortKey},
@@ -13,7 +11,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		dictionary::{DictionaryEntryId, DictionaryId},
+		dictionary::DictionaryEntryId,
 		value_type::{
 			interned::{TypeEntry, TypeRef},
 			type_spec::TypeSpec,
@@ -22,32 +20,6 @@ use reifydb_value::{
 };
 
 use crate::{error::FlowSinkError, operator::source::decode_ids, txn::Intern};
-
-pub const KNOWN_IDS_CAP: usize = 65_536;
-
-#[derive(Default)]
-pub struct KnownIds {
-	by_dictionary: HashMap<DictionaryId, KnownDictionaryIds>,
-}
-
-#[derive(Default)]
-struct KnownDictionaryIds {
-	set: HashSet<u128>,
-	order: VecDeque<u128>,
-}
-
-impl KnownDictionaryIds {
-	fn insert(&mut self, id: u128) {
-		if self.set.insert(id) {
-			self.order.push_back(id);
-			if self.order.len() > KNOWN_IDS_CAP
-				&& let Some(oldest) = self.order.pop_front()
-			{
-				self.set.remove(&oldest);
-			}
-		}
-	}
-}
 
 pub(crate) fn column_dictionaries<T: Intern + ?Sized>(
 	txn: &mut T,
@@ -74,7 +46,6 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	values: &[Vec<Value>],
 	dict_columns: Vec<(usize, Dictionary)>,
 	intern: bool,
-	known: &mut KnownIds,
 ) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
 	if dict_columns.is_empty() {
 		return Ok(None);
@@ -83,7 +54,6 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
 		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
-		known_ids(txn, dictionary, values.iter().map(|row| &row[*col_pos]), known)?;
 		let mut fresh: Vec<Value> = Vec::new();
 		for row in values {
 			if entry_id(&row[*col_pos], dictionary, decoded)?.is_none() {
@@ -136,46 +106,6 @@ fn found_ids<T: Intern + ?Sized>(
 			})
 		})
 		.collect()
-}
-
-fn known_ids<'a, T: Intern + ?Sized>(
-	txn: &mut T,
-	dictionary: &Dictionary,
-	cells: impl Iterator<Item = &'a Value>,
-	known: &mut KnownIds,
-) -> Result<(), ValueError> {
-	let known = known.by_dictionary.entry(dictionary.id).or_default();
-	let mut seen: HashSet<u128> = HashSet::new();
-	let mut ids: Vec<DictionaryEntryId> = Vec::new();
-	for cell in cells {
-		if let Value::DictionaryId(id, _) = cell
-			&& !known.set.contains(&id.to_u128())
-			&& seen.insert(id.to_u128())
-		{
-			ids.push(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?);
-		}
-	}
-	if ids.is_empty() {
-		return Ok(());
-	}
-	let found = txn.resolve(dictionary, &ids)?;
-	if found.len() != ids.len() {
-		return internal_err!("a dictionary get answered {} values for {} ids", found.len(), ids.len());
-	}
-	match found.iter().position(Option::is_none) {
-		Some(at) => internal_err!(
-			"dictionary {} ({:?}) has no entry for id {}",
-			dictionary.name,
-			dictionary.id,
-			ids[at].to_u128()
-		),
-		None => {
-			for id in &ids {
-				known.insert(id.to_u128());
-			}
-			Ok(())
-		}
-	}
 }
 
 fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<Option<Value>, ValueError> {
@@ -232,20 +162,18 @@ pub fn dictionary_encode_view_columns<T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
 	values: &[Vec<Value>],
-	known: &mut KnownIds,
 ) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
 	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, true, known)
+	encode_dictionary_columns(txn, columns, values, dict_columns, true)
 }
 
 pub fn dictionary_lookup_view_columns<T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
 	values: &[Vec<Value>],
-	known: &mut KnownIds,
 ) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
 	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
+	encode_dictionary_columns(txn, columns, values, dict_columns, false)
 }
 
 pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
@@ -253,9 +181,8 @@ pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
 	columns: &[Column],
 	partition_indices: &[usize],
 	values: &[Vec<Value>],
-	known: &mut KnownIds,
 ) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
 	let mut dict_columns = column_dictionaries(txn, columns)?;
 	dict_columns.retain(|(pos, _)| partition_indices.contains(pos));
-	encode_dictionary_columns(txn, columns, values, dict_columns, false, known)
+	encode_dictionary_columns(txn, columns, values, dict_columns, false)
 }

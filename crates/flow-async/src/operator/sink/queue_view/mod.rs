@@ -34,7 +34,7 @@ use reifydb_flow::{
 		SinkPlan, encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
-		table::dictionary::{KnownIds, dictionary_encode_view_columns},
+		table::dictionary::dictionary_encode_view_columns,
 	},
 	txn::Emit,
 	writer::queue::QueueWriter,
@@ -66,7 +66,6 @@ pub struct SinkQueueViewOperator {
 	partition_layout: PartitionLayout,
 	ordered_by: Option<usize>,
 	verified_partitions: HashSet<Partition>,
-	known_ids: KnownIds,
 	plan: Option<SinkPlan>,
 	runtime_context: RuntimeContext,
 	input_layout: Option<RowLayout>,
@@ -104,7 +103,6 @@ impl SinkQueueViewOperator {
 			columns,
 			durable,
 			verified_partitions: HashSet::new(),
-			known_ids: KnownIds::default(),
 			plan: None,
 			runtime_context,
 			input_layout: None,
@@ -164,8 +162,7 @@ impl SinkQueueViewOperator {
 				values.push(Value::Uint64(number.0));
 			}
 		}
-		let dict_encoded =
-			dictionary_encode_view_columns(txn, &self.columns, &items.values, &mut self.known_ids)?;
+		let dict_encoded = dictionary_encode_view_columns(txn, &self.columns, &items.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&items.values);
 		let encoded = encode_rows(&self.shape, &self.columns, source, &items)?;
 		if !self.partition_layout.indices().is_empty() {

@@ -48,8 +48,7 @@ impl SinkRingBufferViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded =
-			dictionary_lookup_view_columns(txn, view.columns(), &coerced.values, &mut self.known_ids)?;
+		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &coerced.values)?;
 		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
 		let row_numbers = coerced.row_numbers()?;
 		let partitions: Option<Vec<Partition>> = if self.is_partitioned() {

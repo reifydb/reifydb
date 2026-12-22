@@ -83,11 +83,9 @@ impl SinkRingBufferViewOperator {
 				view.columns(),
 				self.partition_layout.indices(),
 				&coerced_pre.values,
-				&mut self.known_ids,
 			)?;
 		}
-		let dict_post =
-			dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values, &mut self.known_ids)?;
+		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
 		let source_post = dict_post.as_deref().unwrap_or(&coerced_post.values);
 		let pre_row_numbers = coerced_pre.row_numbers()?;
 		let post_partitions: Option<Vec<Partition>> = if self.is_partitioned() {
@@ -145,14 +143,8 @@ impl SinkRingBufferViewOperator {
 			FlowRingWriter::new(&mut *txn).update(keys, rows)?;
 		}
 		if !applied.is_empty() {
-			let known = &mut self.known_ids;
 			txn.emit(view.id(), applied.len(), |txn| {
-				let ids_pre = dictionary_lookup_view_columns(
-					txn,
-					view.columns(),
-					&coerced_pre.values,
-					known,
-				)?;
+				let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre.values)?;
 				let coerced_pre = coerced_pre.with_values(ids_pre);
 				let coerced_post = coerced_post.with_values(dict_post);
 				let emit = view_layout(view)?;
@@ -202,10 +194,8 @@ impl SinkRingBufferViewOperator {
 			view.columns(),
 			self.partition_layout.indices(),
 			&coerced_pre.values,
-			&mut self.known_ids,
 		)?;
-		let dict_post =
-			dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values, &mut self.known_ids)?;
+		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
 		let pre_parts = partition_rows(
 			txn,
 			&self.partition_layout,

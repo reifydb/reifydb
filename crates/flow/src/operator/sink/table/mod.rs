@@ -26,7 +26,6 @@ use crate::{
 	operator::sink::{
 		RowWrites, SinkPlan,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
-		table::dictionary::KnownIds,
 	},
 	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern, Resolve},
 	writer::table::TableRowAddress,
@@ -46,7 +45,6 @@ pub struct TableSink {
 	sort: Vec<ViewSortKey>,
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
-	known_ids: KnownIds,
 	plan: Option<SinkPlan>,
 	tracks_rows: bool,
 	runtime_context: RuntimeContext,
@@ -73,7 +71,6 @@ impl TableSink {
 			sort,
 			partition_layout,
 			verified_partitions: HashSet::new(),
-			known_ids: KnownIds::default(),
 			plan: None,
 			tracks_rows: false,
 			runtime_context,

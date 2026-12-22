@@ -20,7 +20,6 @@ use reifydb_flow::{
 	operator::sink::{
 		RowWrites, SinkPlan, SinkRows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
-		table::dictionary::KnownIds,
 	},
 	writer::series::SeriesRowAddress,
 };
@@ -46,7 +45,6 @@ pub struct SinkSeriesViewOperator {
 	key: SeriesKey,
 	partition_layout: PartitionLayout,
 	verified_partitions: HashSet<Partition>,
-	known_ids: KnownIds,
 	plan: Option<SinkPlan>,
 	row_ttl: Option<RowTtl>,
 	runtime_context: RuntimeContext,
@@ -72,7 +70,6 @@ impl SinkSeriesViewOperator {
 			key,
 			partition_layout,
 			verified_partitions: HashSet::new(),
-			known_ids: KnownIds::default(),
 			plan: None,
 			row_ttl: None,
 			runtime_context,
