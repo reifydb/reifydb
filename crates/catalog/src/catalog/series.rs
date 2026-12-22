@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackSeriesChangeOperations,
-		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		partition::PartitionColumn,
 		property::ColumnPropertyKind,
 		series::{Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata},
@@ -54,6 +54,7 @@ pub struct SeriesToCreate {
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 	pub encoding: Option<SeriesEncoding>,
+	pub durability: Durability,
 }
 
 impl SeriesToCreate {
@@ -88,6 +89,7 @@ impl From<SeriesToCreate> for StoreSeriesToCreate {
 			partition_by: to_create.partition_by,
 			time: to_create.time,
 			encoding: to_create.encoding,
+			durability: to_create.durability,
 		}
 	}
 }

@@ -2,3 +2,5 @@
 // Copyright (c) 2026 ReifyDB
 
 mod cache;
+
+mod durability;

@@ -87,7 +87,7 @@ impl FlowBatch for Defaulted {
 }
 
 fn storage() -> StorageId {
-	StorageId::from(TableId(9))
+	StorageId::from(TableId::persistent(9))
 }
 
 fn tagged(row: u64) -> TaggedKey {

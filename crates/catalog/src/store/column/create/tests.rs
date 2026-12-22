@@ -27,7 +27,7 @@ fn test_create_column() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -44,7 +44,7 @@ fn test_create_column() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -81,7 +81,7 @@ fn test_create_column_with_auto_increment() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -111,7 +111,7 @@ fn test_auto_increment_invalid_type() {
 
 	let err = CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -132,7 +132,7 @@ fn test_auto_increment_invalid_type() {
 
 	let err = CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -151,7 +151,7 @@ fn test_auto_increment_invalid_type() {
 
 	let err = CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -176,7 +176,7 @@ fn test_column_already_exists() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -193,7 +193,7 @@ fn test_column_already_exists() {
 
 	let err = CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -226,7 +226,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let mut create = |name: &str, index: u8, constraint: TypeConstraint| {
 		CatalogStore::create_column(
 			&mut txn,
-			TableId(1),
+			TableId::persistent(1),
 			ColumnToCreate {
 				fragment: None,
 				namespace_name: "test_namespace".to_string(),
@@ -260,7 +260,7 @@ fn a_created_column_reports_exactly_the_properties_stored_for_it() {
 
 	let created = CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),

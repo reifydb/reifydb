@@ -44,7 +44,7 @@ use reifydb_store_multi::{
 };
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 
-const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 
 #[derive(Debug)]
 struct FixedSize(u64);
@@ -64,11 +64,11 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn key(n: u64) -> EncodedKey {
-	RowKey::encoded(StorageId::table(TableId(1)), RowNumber(n))
+	RowKey::encoded(StorageId::table(TableId::persistent(1)), RowNumber(n))
 }
 
 fn any_key(n: u64) -> TaggedKey {
-	RowKey::new(StorageId::table(TableId(1)), RowNumber(n)).into()
+	RowKey::new(StorageId::table(TableId::persistent(1)), RowNumber(n)).into()
 }
 
 fn body(n: u64) -> CowVec<u8> {

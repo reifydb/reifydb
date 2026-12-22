@@ -48,7 +48,7 @@ fn layout(name: &str, value_type: ValueType) -> RowLayout {
 }
 
 fn read_one(rx: &mut Transaction<'_>, row: u64) -> Result<(), ValueError> {
-	rx.get(&[TaggedKey::from(RowKey::new(TableId(1), RowNumber(row)))])?;
+	rx.get(&[TaggedKey::from(RowKey::new(TableId::persistent(1), RowNumber(row)))])?;
 	Ok(())
 }
 

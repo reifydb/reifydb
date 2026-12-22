@@ -15,7 +15,7 @@ use super::*;
 
 fn series_with(key: SeriesKey, columns: Vec<Column>, tag: Option<SumTypeId>) -> Series {
 	Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "s".into(),
 		columns,

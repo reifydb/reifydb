@@ -5,3 +5,6 @@ pub mod create;
 pub mod drop;
 pub mod list;
 pub(crate) mod shape;
+
+#[cfg(test)]
+mod tests;

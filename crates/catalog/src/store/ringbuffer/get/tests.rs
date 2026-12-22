@@ -22,11 +22,11 @@ fn test_get_ringbuffer_exists() {
 fn test_get_ringbuffer_not_exists() {
 	let mut txn = create_test_admin_transaction();
 
-	let result = CatalogStore::get_ringbuffer(&mut Transaction::Admin(&mut txn), RingBufferId(999));
+	let result = CatalogStore::get_ringbuffer(&mut Transaction::Admin(&mut txn), RingBufferId::persistent(999));
 
 	assert!(result.is_err());
 	let err = result.unwrap_err();
 	assert_eq!(err.code, "INTERNAL_ERROR");
-	assert!(err.message.contains("RingBufferId(999)"));
+	assert!(err.message.contains("RingBufferId { number: 999, durability: Persistent }"));
 	assert!(err.message.contains("not found in catalog"));
 }

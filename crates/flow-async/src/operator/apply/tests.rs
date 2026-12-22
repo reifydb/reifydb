@@ -1085,7 +1085,7 @@ fn an_untimed_row_from_a_source_is_an_internal_error_naming_the_source() {
 	let mut txn = seal_txn(&engine, 30_000);
 	let (mut op, _) = recorder(drop_span(10));
 	let diffs = vec![Diff::insert(rows(&[1], &[None]))];
-	let source = ObjectId::Table(TableId(9));
+	let source = ObjectId::Table(TableId::persistent(9));
 
 	let err = try_apply(&mut op, &mut txn, Change::from_object(source, version(), diffs, at_millis(0)))
 		.expect_err("an untimed source row must be refused");

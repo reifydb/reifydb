@@ -14,6 +14,7 @@ use crate::{
 	key::{
 		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
+		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
 		tag::KeyTag,
 	},
 };

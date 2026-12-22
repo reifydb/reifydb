@@ -11,7 +11,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
-		catalog::storage::StorageId,
+		catalog::{id::durability::Durability, storage::StorageId},
 		store::{EntryKind, MultiVersionBatch, MultiVersionRow},
 	},
 	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
@@ -114,11 +114,11 @@ impl StandardMultiStore {
 			});
 		}
 
-		if self.persistent.is_none() {
+		let table = L::kind(storage);
+		let persistent = self.persistent.as_ref().filter(|_| table.durability() == Durability::Persistent);
+		if persistent.is_none() {
 			cursor.persistent.finish();
 		}
-
-		let table = L::kind(storage);
 		let batch_size = batch_size as usize;
 
 		let enc_start = match &start {
@@ -159,7 +159,7 @@ impl StandardMultiStore {
 				}
 			}
 
-			if let Some(persistent) = &self.persistent
+			if let Some(persistent) = persistent
 				&& !cursor.persistent.is_exhausted()
 			{
 				let batch = L::range_next(
@@ -188,7 +188,7 @@ impl StandardMultiStore {
 					cursor.commit.resume(L::widen(storage, &h));
 				}
 				if cursor.persistent.last_key().is_some_and(|last| *last > h)
-					|| (self.persistent.is_some()
+					|| (persistent.is_some()
 						&& cursor.persistent.is_exhausted() && !cursor.commit.is_exhausted())
 				{
 					cursor.persistent.resume(h);

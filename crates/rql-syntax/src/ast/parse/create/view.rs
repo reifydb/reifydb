@@ -19,8 +19,8 @@ use crate::{
 			Parser,
 			create::{
 				QUEUE_VIEW_OPTION_KEYS, ViewStorageKindHint, duplicate_queue_dispatch,
-				missing_queue_view_dispatch, unexpected_option, unexpected_queue_option,
-				unsupported_queue_view_option,
+				missing_queue_view_dispatch, reject_repeated_key, unexpected_option,
+				unexpected_queue_option, unsupported_queue_view_option,
 			},
 		},
 	},
@@ -192,6 +192,7 @@ impl Parser {
 		let mut done = None;
 		let mut retry = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -201,6 +202,9 @@ impl Parser {
 			let key = self.consume_queue_option_key(QUEUE_VIEW_OPTION_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
+			if !matches!(self.tokens.text(&key), "fifo" | "deduplicate") {
+				reject_repeated_key(&self.tokens, &mut seen, &key)?;
+			}
 			match self.tokens.text(&key) {
 				"partition" => partition_by = self.parse_partition_config()?,
 				"fifo" => {

@@ -33,7 +33,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn prefix_range(prefix: u8) -> TaggedKeyBoundRange {
 	// string content encodes inverted, so the 'a' group shares the tail prefix !a.
-	IndexEntryKey::key_prefix_range(ObjectId::Table(TableId(1)), IndexId::primary(1u64), &[!prefix])
+	IndexEntryKey::key_prefix_range(ObjectId::Table(TableId::persistent(1)), IndexId::primary(1u64), &[!prefix])
 }
 
 #[test]

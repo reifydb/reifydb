@@ -7,6 +7,7 @@ use reifydb_core::{
 		column::ColumnIndex,
 		id::{
 			column::ColumnId,
+			durability::Durability,
 			index::PrimaryKeyId,
 			object::{TableId, ViewId},
 		},
@@ -242,7 +243,7 @@ fn test_create_primary_key_on_nonexistent_table() {
 	let result = CatalogStore::create_primary_key(
 		&mut txn,
 		PrimaryKeyToCreate {
-			object: ObjectId::Table(TableId(999)),
+			object: ObjectId::Table(TableId::persistent(999)),
 			column_ids: vec![ColumnId(1)],
 		},
 	);
@@ -336,6 +337,7 @@ fn test_create_primary_key_with_column_from_different_table() {
 			columns: vec![],
 			partition_by: vec![],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();

@@ -29,7 +29,7 @@ type Log = Arc<Mutex<Vec<String>>>;
 
 fn ringbuffer() -> RingBuffer {
 	RingBuffer {
-		id: RingBufferId(1),
+		id: RingBufferId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "r".to_string(),
 		columns: vec![],
@@ -198,7 +198,7 @@ use crate::vm::executor::Executor;
 fn released_row_numbers_are_never_handed_out_again_across_sessions() {
 	let capacity = 4;
 	let ringbuffer = RingBuffer {
-		id: RingBufferId(1),
+		id: RingBufferId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "r".to_string(),
 		columns: vec![],

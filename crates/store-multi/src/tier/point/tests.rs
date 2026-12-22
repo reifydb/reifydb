@@ -31,10 +31,11 @@ use super::{
 	PointConfig, RowBytes, VersionedGetResult,
 };
 
-const TABLE: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+const TABLE: EntryKind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 
-const PART_SERIES: EntryKind = EntryKind::PartitionedSource(StorageId::Series(SeriesId(3)), EntryLayout::Series);
-const PART_ROW: EntryKind = EntryKind::PartitionedSource(StorageId::Table(TableId(1)), EntryLayout::Row);
+const PART_SERIES: EntryKind =
+	EntryKind::PartitionedSource(StorageId::Series(SeriesId::persistent(3)), EntryLayout::Series);
+const PART_ROW: EntryKind = EntryKind::PartitionedSource(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 
 fn tier() -> MultiPointTier {
 	MultiPointTier::new(MultiPointConfig {
@@ -46,7 +47,7 @@ fn tier() -> MultiPointTier {
 
 fn row_key(n: u64) -> EncodedKey {
 	RowKey {
-		storage: StorageId::Table(TableId(1)),
+		storage: StorageId::Table(TableId::persistent(1)),
 		row: RowNumber(n),
 	}
 	.encode()
@@ -298,7 +299,7 @@ fn a_row_key_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 	let narrow = tier();
 	narrow.insert(TABLE, vec![(row_key(1), CommitVersion(1), value("v"))]);
 
-	let opaque_key = RowSequenceKey::encoded(StorageId::Table(TableId(1)));
+	let opaque_key = RowSequenceKey::encoded(StorageId::Table(TableId::persistent(1)));
 	let opaque = tier();
 	opaque.insert(EntryKind::Multi, vec![(opaque_key.clone(), CommitVersion(1), value("v"))]);
 
@@ -340,7 +341,7 @@ fn a_view_row_and_a_view_series_row_at_the_same_numbers_do_not_share_a_slot() {
 fn a_series_row_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 	let narrow = tier();
 	let series = SeriesRowKey {
-		storage: StorageId::series(3),
+		storage: StorageId::series(SeriesId::persistent(3)),
 		variant_tag: None,
 		key: 5,
 		sequence: 5,
@@ -349,7 +350,7 @@ fn a_series_row_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 	assert!(storage_key(&series).1.is_some(), "a series row must carry an identity");
 	narrow.insert(storage_key(&series).0, vec![(series.clone(), CommitVersion(1), value("v"))]);
 
-	let opaque_key = RowSequenceKey::encoded(StorageId::Table(TableId(1)));
+	let opaque_key = RowSequenceKey::encoded(StorageId::Table(TableId::persistent(1)));
 	let opaque = tier();
 	opaque.insert(EntryKind::Multi, vec![(opaque_key, CommitVersion(1), value("v"))]);
 
@@ -364,8 +365,20 @@ fn a_series_row_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 #[test]
 fn a_partitioned_series_row_lands_in_its_own_drawer() {
 	let tier = tier();
-	let one = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition::from_encoded(&[1]), None, 5, 5);
-	let two = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition::from_encoded(&[2]), None, 5, 5);
+	let one = PartitionedSeriesRowKey::encoded(
+		StorageId::series(SeriesId::persistent(3)),
+		Partition::from_encoded(&[1]),
+		None,
+		5,
+		5,
+	);
+	let two = PartitionedSeriesRowKey::encoded(
+		StorageId::series(SeriesId::persistent(3)),
+		Partition::from_encoded(&[2]),
+		None,
+		5,
+		5,
+	);
 	assert_eq!(storage_key(&one).0, PART_SERIES, "the router must place a partitioned series row here");
 
 	tier.insert(PART_SERIES, vec![(one.clone(), CommitVersion(1), value("one"))]);
@@ -378,8 +391,11 @@ fn a_partitioned_series_row_lands_in_its_own_drawer() {
 #[test]
 fn a_row_and_a_partitioned_row_at_the_same_number_do_not_share_a_slot() {
 	let tier = tier();
-	let partitioned =
-		PartitionedRowKey::encoded(StorageId::Table(TableId(1)), Partition::from_encoded(&[7]), RowNumber(1));
+	let partitioned = PartitionedRowKey::encoded(
+		StorageId::Table(TableId::persistent(1)),
+		Partition::from_encoded(&[7]),
+		RowNumber(1),
+	);
 
 	tier.insert(TABLE, vec![(row_key(1), CommitVersion(1), value("plain"))]);
 	tier.insert(PART_ROW, vec![(partitioned.clone(), CommitVersion(1), value("part"))]);
@@ -442,9 +458,9 @@ fn accounting_survives_supersede_echo_and_invalidate_churn() {
 #[test]
 fn two_tables_sharing_identical_key_bytes_do_not_collide() {
 	let tier = tier();
-	let shared_bytes = RowSequenceKey::encoded(StorageId::Table(TableId(1)));
-	let table_a = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
-	let table_b = EntryKind::Source(StorageId::Table(TableId(2)), EntryLayout::Row);
+	let shared_bytes = RowSequenceKey::encoded(StorageId::Table(TableId::persistent(1)));
+	let table_a = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
+	let table_b = EntryKind::Source(StorageId::Table(TableId::persistent(2)), EntryLayout::Row);
 
 	tier.insert(table_a, vec![(shared_bytes.clone(), CommitVersion(5), value("a"))]);
 	tier.insert(table_b, vec![(shared_bytes.clone(), CommitVersion(5), value("b"))]);

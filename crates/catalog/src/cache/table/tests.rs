@@ -48,7 +48,7 @@ fn create_test_table(id: TableId, namespace: NamespaceId, name: &str) -> Table {
 #[test]
 fn test_set_and_find_table() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 	let table = create_test_table(table_id, namespace_id, "test_table");
 
@@ -67,7 +67,7 @@ fn test_set_and_find_table() {
 #[test]
 fn test_find_table_by_name() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 	let table = create_test_table(table_id, namespace_id, "named_table");
 
@@ -86,7 +86,7 @@ fn test_find_table_by_name() {
 #[test]
 fn test_table_rename() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let table_v1 = create_test_table(table_id, namespace_id, "old_name");
@@ -111,7 +111,7 @@ fn test_table_rename() {
 #[test]
 fn test_table_move_between_namespaces() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace1 = NamespaceId::SYSTEM;
 	let namespace2 = NamespaceId::DEFAULT;
 
@@ -133,7 +133,7 @@ fn test_table_move_between_namespaces() {
 #[test]
 fn test_table_deletion() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let table = create_test_table(table_id, namespace_id, "deletable_table");
@@ -155,13 +155,13 @@ fn test_multiple_tables_in_namespace() {
 	let catalog = CatalogCache::new();
 	let namespace_id = NamespaceId::SYSTEM;
 
-	let table1 = create_test_table(TableId(1), namespace_id, "table1");
-	let table2 = create_test_table(TableId(2), namespace_id, "table2");
-	let table3 = create_test_table(TableId(3), namespace_id, "table3");
+	let table1 = create_test_table(TableId::persistent(1), namespace_id, "table1");
+	let table2 = create_test_table(TableId::persistent(2), namespace_id, "table2");
+	let table3 = create_test_table(TableId::persistent(3), namespace_id, "table3");
 
-	catalog.set_table(TableId(1), CommitVersion(1), Some(table1.clone()));
-	catalog.set_table(TableId(2), CommitVersion(1), Some(table2.clone()));
-	catalog.set_table(TableId(3), CommitVersion(1), Some(table3.clone()));
+	catalog.set_table(TableId::persistent(1), CommitVersion(1), Some(table1.clone()));
+	catalog.set_table(TableId::persistent(2), CommitVersion(1), Some(table2.clone()));
+	catalog.set_table(TableId::persistent(3), CommitVersion(1), Some(table3.clone()));
 
 	assert_eq!(catalog.find_table_by_name_at(namespace_id, "table1", CommitVersion(1)), Some(table1));
 	assert_eq!(catalog.find_table_by_name_at(namespace_id, "table2", CommitVersion(1)), Some(table2));
@@ -171,7 +171,7 @@ fn test_multiple_tables_in_namespace() {
 #[test]
 fn test_table_versioning() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let table_v1 = create_test_table(table_id, namespace_id, "table_v1");
@@ -196,7 +196,7 @@ fn test_table_versioning() {
 #[test]
 fn test_find_latest_table() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	assert_eq!(catalog.find_table_at(table_id, CommitVersion(u64::MAX)), None);
@@ -214,7 +214,7 @@ fn test_find_latest_table() {
 #[test]
 fn test_find_latest_table_deleted() {
 	let catalog = CatalogCache::new();
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let table = create_test_table(table_id, namespace_id, "test_table");
@@ -229,7 +229,7 @@ fn test_find_latest_table_deleted() {
 fn test_find_latest_table_by_name() {
 	let catalog = CatalogCache::new();
 	let namespace_id = NamespaceId::SYSTEM;
-	let table_id = TableId(1);
+	let table_id = TableId::persistent(1);
 
 	assert_eq!(catalog.find_table_by_name_at(namespace_id, "test_table", CommitVersion(u64::MAX)), None);
 

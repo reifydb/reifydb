@@ -119,7 +119,7 @@ fn held_children(node: BoxedHostOperator, children: &[OperatorId], owed_key: Opt
 	builder.add_node(FlowNode::new(
 		SOURCE,
 		OperatorDef::SourceSeries {
-			series: SeriesId(SOURCE.0),
+			series: SeriesId::persistent(SOURCE.0),
 			time_domain: TimeDomain::Event,
 		},
 	));
@@ -181,7 +181,7 @@ fn an_input_whose_time_domain_was_never_resolved_is_an_internal_error() {
 	builder.add_node(FlowNode::new(
 		SOURCE,
 		OperatorDef::SourceSeries {
-			series: SeriesId(SOURCE.0),
+			series: SeriesId::persistent(SOURCE.0),
 			time_domain: TimeDomain::Event,
 		},
 	));

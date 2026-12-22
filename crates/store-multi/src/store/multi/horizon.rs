@@ -4,7 +4,10 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::common::CommitVersion;
+use reifydb_core::{
+	common::CommitVersion,
+	interface::{catalog::id::durability::Durability, store::EntryKind},
+};
 use reifydb_store_commit::RangeStop;
 use reifydb_value::util::cowvec::CowVec;
 
@@ -19,8 +22,16 @@ pub(crate) fn reread_persistent_absent_before_its_table(cursor: &mut MultiVersio
 	true
 }
 
-pub(crate) fn mark_unconfigured_exhausted(store: &StandardMultiStore, cursor: &mut MultiVersionRangeCursor) {
-	if store.persistent.is_none() {
+pub(crate) fn reads_persistent(store: &StandardMultiStore, table: EntryKind) -> bool {
+	store.persistent.is_some() && table.durability() == Durability::Persistent
+}
+
+pub(crate) fn mark_unconfigured_exhausted(
+	store: &StandardMultiStore,
+	table: EntryKind,
+	cursor: &mut MultiVersionRangeCursor,
+) {
+	if !reads_persistent(store, table) {
 		cursor.persistent.finish();
 	}
 }

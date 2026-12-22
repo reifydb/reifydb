@@ -22,7 +22,6 @@ impl InstructionCompiler {
 			as_clause: Box::new(materialize_as_clause_plan(*node.as_clause)?),
 			storage_kind: node.storage_kind,
 			ttl: node.ttl,
-			persistent: node.persistent,
 			ttl_eviction: node.ttl_eviction,
 		}));
 		self.emit_output();
@@ -40,7 +39,6 @@ impl InstructionCompiler {
 				view: member.view,
 				duration: member.duration,
 				ttl: member.ttl,
-				persistent: member.persistent,
 				ttl_eviction: member.ttl_eviction,
 				as_clause: materialize_as_clause_plan(*member.as_clause)?,
 			});
@@ -88,7 +86,6 @@ impl InstructionCompiler {
 			as_clause: Box::new(materialize_as_clause_plan(*node.as_clause)?),
 			storage_kind: node.storage_kind,
 			ttl: node.ttl,
-			persistent: node.persistent,
 		}));
 		self.emit_output();
 		Ok(())

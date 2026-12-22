@@ -20,7 +20,7 @@ use reifydb_wal::sync::WalMode;
 
 use crate::{
 	commit::{DeferredFlowCommit, DeferredFlowWrite},
-	delta::{finalize_layers, optimize_deltas, persistent_layers, raw_layers},
+	delta::{finalize_layers, optimize_deltas, raw_layers},
 	multi::types::DeltaEntry,
 	wal::check_record_size,
 };
@@ -193,14 +193,13 @@ impl DeferredFlowCommit {
 			let store = &self.multi.store;
 			let persistent: Vec<&Delta> =
 				deltas.iter().filter(|delta| store.is_persistent(delta.key())).collect();
-			let logged = persistent_layers(&layers, |key| store.is_persistent(key));
 			let mut buf = Vec::new();
 			CommitRecord::encode_refs(
 				CommitVersion(0),
 				SourceVersion(0),
 				&persistent,
 				&self.operator,
-				&logged,
+				&layers,
 				&mut buf,
 			);
 			check_record_size(&oracle.wal, &buf)?;

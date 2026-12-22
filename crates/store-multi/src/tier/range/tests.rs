@@ -24,8 +24,8 @@ use super::{
 	RangeDomain, ServedChunk, narrow, narrow_bound,
 };
 
-const STORAGE: StorageId = StorageId::Table(TableId(1));
-const NEIGHBOUR: StorageId = StorageId::Table(TableId(0));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
+const NEIGHBOUR: StorageId = StorageId::Table(TableId::persistent(0));
 
 const BUCKET: u64 = 1 << ROW_BUCKET_SHIFT;
 const FAR: u64 = 1 << 63;
@@ -758,7 +758,7 @@ fn a_series_key_is_never_attributed_to_a_row_partition() {
 #[test]
 fn the_last_bucket_spans_to_the_top_of_its_own_dimension() {
 	for (storage, other) in
-		[(STORAGE, NEIGHBOUR), (NEIGHBOUR, STORAGE), (StorageId::Table(TableId(u64::MAX)), STORAGE)]
+		[(STORAGE, NEIGHBOUR), (NEIGHBOUR, STORAGE), (StorageId::Table(TableId::persistent(u64::MAX)), STORAGE)]
 	{
 		let kind = EntryKind::Source(storage, EntryLayout::Row);
 		let last = u64::MAX >> ROW_BUCKET_SHIFT;

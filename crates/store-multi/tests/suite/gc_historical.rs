@@ -27,7 +27,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn object() -> EntryKind {
-	EntryKind::Source(StorageId::Table(TableId(42)), EntryLayout::Row)
+	EntryKind::Source(StorageId::Table(TableId::persistent(42)), EntryLayout::Row)
 }
 
 fn key(s: &str) -> EncodedKey {
@@ -209,8 +209,8 @@ fn sweep_does_not_touch_current_even_below_cutoff() {
 fn list_all_entry_kinds_returns_known_objects() {
 	let storage = CommitStore::new();
 
-	let s1 = EntryKind::Source(StorageId::Table(TableId(100)), EntryLayout::Row);
-	let s2 = EntryKind::Source(StorageId::Table(TableId(200)), EntryLayout::Row);
+	let s1 = EntryKind::Source(StorageId::Table(TableId::persistent(100)), EntryLayout::Row);
+	let s2 = EntryKind::Source(StorageId::Table(TableId::persistent(200)), EntryLayout::Row);
 	storage.set(CommitVersion(1), HashMap::from([(s1, vec![(key("a"), Some(val("1")))])]));
 	storage.set(CommitVersion(2), HashMap::from([(s2, vec![(key("b"), Some(val("2")))])]));
 
@@ -223,7 +223,7 @@ fn list_all_entry_kinds_returns_known_objects() {
 fn a_read_at_the_gc_cutoff_returns_the_buffered_version_not_an_older_persisted_row() {
 	// dropping the version visible at the cutoff lets a read there fall through to an older persisted row.
 	let (store, _guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
-	let k: TaggedKey = RowKey::new(StorageId::Table(TableId(42)), 1).into();
+	let k: TaggedKey = RowKey::new(StorageId::Table(TableId::persistent(42)), 1).into();
 	store.persistent()
 		.unwrap()
 		.set(CommitVersion(5), HashMap::from([(object(), vec![(k.encode(), Some(val("5")))])]))

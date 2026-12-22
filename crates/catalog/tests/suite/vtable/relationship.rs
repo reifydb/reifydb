@@ -147,7 +147,7 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	assert_eq!(junction_table_id[0].to_string(), "0");
 	assert_eq!(junction_table_id[1].to_string(), "0");
 	assert_eq!(junction_table_id[2].to_string(), "0");
-	assert_eq!(junction_table_id[3].to_string(), f.junction_table.0.to_string());
+	assert_eq!(junction_table_id[3].to_string(), f.junction_table.number().to_string());
 
 	let junction_source_column_id = column(frame, "junction_source_column_id");
 	assert_eq!(junction_source_column_id[0].to_string(), "0");
@@ -159,7 +159,7 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 
 	let source_table_id = column(frame, "source_table_id");
 	for i in 0..4 {
-		assert_eq!(source_table_id[i].to_string(), f.source_table.0.to_string());
+		assert_eq!(source_table_id[i].to_string(), f.source_table.number().to_string());
 	}
 
 	let namespace_id = column(frame, "namespace_id");
@@ -197,7 +197,7 @@ fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
 
 	let rql = format!(
 		"from system::relationships filter {{source_table_id == {}}} sort {{name:ASC}}",
-		f.source_table.0
+		f.source_table.number()
 	);
 	let frames = t.query(&rql);
 	let frame = frames.first().expect("expected at least one frame");
@@ -238,7 +238,7 @@ fn ddl_create_many_to_many_with_through_records_junction() {
 	let frames = t.query("from system::relationships filter {name == 'r_n_m'}");
 	let frame = frames.first().unwrap();
 	assert_eq!(column(frame, "cardinality")[0].to_string(), "N:M");
-	assert_eq!(column(frame, "junction_table_id")[0].to_string(), f.junction_table.0.to_string());
+	assert_eq!(column(frame, "junction_table_id")[0].to_string(), f.junction_table.number().to_string());
 	assert_eq!(column(frame, "junction_source_column_id")[0].to_string(), f.junction_source.0.to_string());
 	assert_eq!(column(frame, "junction_target_column_id")[0].to_string(), f.junction_target.0.to_string());
 }

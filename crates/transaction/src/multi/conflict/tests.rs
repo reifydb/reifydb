@@ -13,8 +13,12 @@ use reifydb_core::{
 use super::{ranges_before_escalation::RangesBeforeEscalation, *};
 
 fn create_key(s: &str) -> TaggedKey {
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(s.as_bytes()))
-		.into()
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(s.as_bytes()),
+	)
+	.into()
 }
 
 fn create_bound(s: &str) -> TaggedKeyBound {

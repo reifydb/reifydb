@@ -93,7 +93,7 @@ fn test_drive_with_negative_zero_panics() {
 		parent_id: NamespaceId(0),
 	};
 	let ringbuffer = RingBuffer {
-		id: RingBufferId(1),
+		id: RingBufferId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "rb".to_string(),
 		columns: vec![],

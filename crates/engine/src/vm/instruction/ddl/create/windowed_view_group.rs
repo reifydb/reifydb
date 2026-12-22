@@ -135,7 +135,6 @@ pub(crate) fn create_deferred_windowed_view_group(
 				StorageId::View(view.id()),
 				&RowSettings {
 					ttl: Some(ttl.clone()),
-					persistent: member.persistent,
 				},
 			)?;
 			services.catalog.create_ttl_eviction(txn, StorageId::View(view.id()), member.ttl_eviction)?;

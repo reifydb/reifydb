@@ -89,8 +89,12 @@ use reifydb_core::{
 };
 
 fn create_test_key(s: &str) -> TaggedKey {
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(s.as_bytes()))
-		.into()
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(s.as_bytes()),
+	)
+	.into()
 }
 
 fn create_test_range(start: &str, end: &str) -> TaggedKeyBoundRange {
@@ -960,7 +964,7 @@ fn one_set(name: &str) -> CowVec<Delta> {
 #[test]
 fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of_that_partition() {
 	let oracle = create_test_oracle(1);
-	let storage = StorageId::table(TableId(1));
+	let storage = StorageId::table(TableId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 
 	oracle.advance_unchecked(one_set("row"), None, partition_writer(storage, partition.clone()))
@@ -1002,7 +1006,7 @@ fn an_unchecked_commit_that_wrote_no_partition_adds_no_window() {
 #[test]
 fn unchecked_partition_commits_evict_the_windows_no_reader_can_still_need() {
 	let oracle = create_windowed_oracle(1);
-	let storage = StorageId::table(TableId(1));
+	let storage = StorageId::table(TableId::persistent(1));
 
 	for round in 0..(PINNED_WINDOW_SIZE * 4) {
 		let (result, _) = oracle

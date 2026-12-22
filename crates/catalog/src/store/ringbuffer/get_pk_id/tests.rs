@@ -35,7 +35,9 @@ fn test_get_ringbuffer_pk_id_with_primary_key() {
 fn test_get_ringbuffer_pk_id_nonexistent_ringbuffer() {
 	let mut txn = create_test_admin_transaction();
 
-	let pk_id = CatalogStore::get_ringbuffer_pk_id(&mut Transaction::Admin(&mut txn), RingBufferId(999)).unwrap();
+	let pk_id =
+		CatalogStore::get_ringbuffer_pk_id(&mut Transaction::Admin(&mut txn), RingBufferId::persistent(999))
+			.unwrap();
 
 	assert_eq!(pk_id, None);
 }

@@ -8,6 +8,8 @@ use std::sync::{Arc, OnceLock};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_codec::key::encoded::EncodedKey;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_core::interface::catalog::id::durability::Durability;
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::lifecycle::progress::Progress;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::{common::CommitVersion, default, interface::store::EntryKind};
@@ -30,10 +32,7 @@ use reifydb_value::{reifydb_assertions, util::cowvec::CowVec};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use tracing::{debug, instrument};
 
-use crate::{
-	flush::ObjectPersistence,
-	tier::{persistent::MultiPersistentTier, point::MultiPointTier, range::MultiRangeTier},
-};
+use crate::tier::{persistent::MultiPersistentTier, point::MultiPointTier, range::MultiRangeTier};
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 pub const FLUSH_BYTE_BUDGET: ByteSize = if default::TESTING {
@@ -60,7 +59,6 @@ pub struct FlushEngineState {
 pub struct FlushEngine {
 	commit: CommitStore,
 	persistent: MultiPersistentTier,
-	persistence: Arc<OnceLock<Arc<dyn ObjectPersistence>>>,
 	checkpoint: Arc<OnceLock<Arc<dyn WalCheckpoint>>>,
 	flush_floor: Arc<RwLock<Option<Arc<dyn FlushFloor>>>>,
 	point: Option<MultiPointTier>,
@@ -89,7 +87,6 @@ impl FlushEngine {
 	pub fn new(
 		commit: CommitStore,
 		persistent: MultiPersistentTier,
-		persistence: Arc<OnceLock<Arc<dyn ObjectPersistence>>>,
 		checkpoint: Arc<OnceLock<Arc<dyn WalCheckpoint>>>,
 		flush_floor: Arc<RwLock<Option<Arc<dyn FlushFloor>>>>,
 		clock: Clock,
@@ -97,7 +94,6 @@ impl FlushEngine {
 		Self {
 			commit,
 			persistent,
-			persistence,
 			checkpoint,
 			flush_floor,
 			point: None,
@@ -181,15 +177,6 @@ impl FlushEngine {
 			.expect("flush ran before the commit log checkpoint was attached to the multi store")
 	}
 
-	fn is_persistent_object(&self, kind: EntryKind) -> bool {
-		match kind {
-			EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => {
-				self.persistence.get().map(|provider| provider.is_persistent(storage)).unwrap_or(true)
-			}
-			EntryKind::Multi => true,
-		}
-	}
-
 	#[instrument(name = "store::multi::flush::sweep_once", level = "debug", skip_all)]
 	fn sweep_once(
 		&self,
@@ -234,7 +221,7 @@ impl FlushEngine {
 			}
 			remaining = remaining.saturating_sub(consumed);
 			more |= next.is_some();
-			let persistent_object = self.is_persistent_object(kind);
+			let persistent_object = kind.durability() == Durability::Persistent;
 			if persistent_object {
 				for (key, version, value) in &to_persist {
 					batches.entry(*version)
@@ -289,7 +276,7 @@ impl FlushEngine {
 				Some(key) => state.resume_keys.insert(kind, key),
 				None => state.resume_keys.remove(&kind),
 			};
-			self.refresh_read_tier(kind, persistent_object, &to_persist, &to_drop, &accepted_keys);
+			self.refresh_read_tier(kind, persistent_object, &to_persist, &accepted_keys);
 			dropped += self.drop_from_commit(kind, to_drop).len();
 		}
 		if let Some(range) = &self.range {
@@ -321,7 +308,7 @@ impl FlushEngine {
 		budget: ByteSize,
 		start: Option<&EncodedKey>,
 	) -> (EvictablePersist, EvictableDrop, ByteSize, Option<EncodedKey>) {
-		if self.is_persistent_object(kind) {
+		if kind.durability() == Durability::Persistent {
 			self.commit.collect_evictable_below(kind, cutoff, budget, start)
 		} else {
 			self.commit.collect_dead_versions_below(kind, cutoff, budget, start)
@@ -329,36 +316,26 @@ impl FlushEngine {
 	}
 
 	#[inline]
-	#[instrument(name = "store::multi::flush::refresh_read_tier", level = "debug", skip_all, fields(persist_count = to_persist.len(), drop_count = to_drop.len()))]
+	#[instrument(name = "store::multi::flush::refresh_read_tier", level = "debug", skip_all, fields(persist_count = to_persist.len()))]
 	fn refresh_read_tier(
 		&self,
 		table: EntryKind,
 		persistent_object: bool,
 		to_persist: &[(EncodedKey, CommitVersion, Option<CowVec<u8>>)],
-		to_drop: &[(EncodedKey, CommitVersion)],
 		accepted: &HashSet<&[u8]>,
 	) {
-		if self.point.is_none() && self.range.is_none() {
+		if !persistent_object || (self.point.is_none() && self.range.is_none()) {
 			return;
 		}
 		let mut filled = Vec::new();
 		let mut withdrawn = Vec::new();
-		if persistent_object {
-			for (key, version, value) in to_persist {
-				if accepted.contains(key.as_slice()) {
-					if let Some(range) = &self.range {
-						range.insert(table, key.clone(), *version, value.clone());
-					}
-					filled.push((key.clone(), *version, value.clone()));
-				} else {
-					if let Some(range) = &self.range {
-						range.invalidate(table, key);
-					}
-					withdrawn.push(key.clone());
+		for (key, version, value) in to_persist {
+			if accepted.contains(key.as_slice()) {
+				if let Some(range) = &self.range {
+					range.insert(table, key.clone(), *version, value.clone());
 				}
-			}
-		} else {
-			for (key, _) in to_drop {
+				filled.push((key.clone(), *version, value.clone()));
+			} else {
 				if let Some(range) = &self.range {
 					range.invalidate(table, key);
 				}

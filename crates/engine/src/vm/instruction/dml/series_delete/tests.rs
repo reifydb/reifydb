@@ -33,7 +33,7 @@ fn series() -> Series {
 		dictionary_id: None,
 	};
 	Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		columns: vec![column(0, "k"), column(1, "v")],

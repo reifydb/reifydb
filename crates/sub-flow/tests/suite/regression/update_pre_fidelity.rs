@@ -668,7 +668,7 @@ mod source {
 
 	fn table() -> Table {
 		Table {
-			id: TableId(7),
+			id: TableId::persistent(7),
 			namespace: NamespaceId(1),
 			name: "src".to_string(),
 			columns: vec![],
@@ -681,7 +681,7 @@ mod source {
 
 	fn ringbuffer() -> RingBuffer {
 		RingBuffer {
-			id: RingBufferId(11),
+			id: RingBufferId::persistent(11),
 			namespace: NamespaceId(1),
 			name: "src".to_string(),
 			columns: vec![],

@@ -400,7 +400,7 @@ fn deferred_reads_owned_rows_at_state_version() {
 	// A restart puts a flow's own rows above the version its next slice pins, so owned-row keys must route through
 	// state_query.
 	let engine = TestEngine::new();
-	let row_key = RowKey::new(StorageId::table(TableId(7)), RowNumber(1));
+	let row_key = RowKey::new(StorageId::table(TableId::persistent(7)), RowNumber(1));
 	let row_key_encoded = row_key.encode();
 	let row_value = make_value("own_row").into_bytes();
 

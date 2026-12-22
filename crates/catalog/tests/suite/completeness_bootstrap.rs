@@ -16,6 +16,7 @@ use reifydb_core::{
 	event::EventBus,
 	interface::catalog::id::{
 		column::ColumnId,
+		durability::Durability,
 		object::{NamespaceId, TableId},
 	},
 };
@@ -86,6 +87,7 @@ fn a_store_whose_completeness_table_predates_the_primary_key_refuses_to_start() 
 				primary_key_columns: None,
 				partition_by: vec![],
 				time: TimeSource::Processing,
+				durability: Durability::Persistent,
 			},
 			&ColumnId::SOURCE_COMPLETENESS_COLUMNS,
 		)

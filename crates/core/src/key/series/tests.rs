@@ -8,7 +8,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use super::{Partition, SeriesPartitionMetadataKey};
 use crate::{key::bound::TaggedKeyBoundRange, partition::partition_of_exact_values};
 
-const STORAGE: StorageId = StorageId::Series(SeriesId(7));
+const STORAGE: StorageId = StorageId::Series(SeriesId::persistent(7));
 
 fn in_range(range: &TaggedKeyBoundRange, key: &EncodedKey) -> bool {
 	let start = match &range.start {
@@ -31,7 +31,7 @@ use crate::interface::catalog::{
 #[test]
 fn test_metadata_key_roundtrip_series() {
 	let key = SeriesPartitionMetadataKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 		partition: Partition::from_encoded(&u128::to_be_bytes(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)),
 	};
 	assert_eq!(SeriesPartitionMetadataKey::decode(&key.encode()).unwrap(), key);
@@ -49,24 +49,24 @@ fn test_metadata_key_roundtrip_view() {
 #[test]
 fn test_metadata_key_separates_a_series_from_a_view_with_the_same_id() {
 	assert_ne!(
-		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition::default()),
+		SeriesPartitionMetadataKey::encoded(SeriesId::persistent(7), Partition::default()),
 		SeriesPartitionMetadataKey::encoded(ViewId(7), Partition::default())
 	);
 }
 
 #[test]
 fn test_metadata_full_scan_covers_every_partition_of_one_series() {
-	let range = SeriesPartitionMetadataKey::full_scan(SeriesId(7));
+	let range = SeriesPartitionMetadataKey::full_scan(SeriesId::persistent(7));
 	for partition in [
 		Partition::default(),
 		Partition::from_encoded(&[1]),
 		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
 	] {
-		let key = SeriesPartitionMetadataKey::encoded(SeriesId(7), partition.clone());
+		let key = SeriesPartitionMetadataKey::encoded(SeriesId::persistent(7), partition.clone());
 		assert!(in_range(&range, &key), "partition {:?} must be inside the scan", partition);
 	}
 	assert!(
-		!in_range(&range, &SeriesPartitionMetadataKey::encoded(SeriesId(8), Partition::default())),
+		!in_range(&range, &SeriesPartitionMetadataKey::encoded(SeriesId::persistent(8), Partition::default())),
 		"another series must fall outside"
 	);
 }
@@ -74,8 +74,8 @@ fn test_metadata_full_scan_covers_every_partition_of_one_series() {
 #[test]
 fn test_metadata_key_separates_two_partitions_of_one_series() {
 	assert_ne!(
-		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition::from_encoded(&[1])),
-		SeriesPartitionMetadataKey::encoded(SeriesId(7), Partition::from_encoded(&[2]))
+		SeriesPartitionMetadataKey::encoded(SeriesId::persistent(7), Partition::from_encoded(&[1])),
+		SeriesPartitionMetadataKey::encoded(SeriesId::persistent(7), Partition::from_encoded(&[2]))
 	);
 }
 
@@ -87,14 +87,14 @@ use crate::key::{KeyRangeCodec, row::RowKeyRange, series::partitioned::Partition
 #[test]
 fn test_encode_decode_without_tag() {
 	let key = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(42)),
+		storage: StorageId::Series(SeriesId::persistent(42)),
 		variant_tag: None,
 		key: 1706745600000,
 		sequence: 1,
 	};
 	let encoded = key.encode();
 	let decoded = SeriesRowKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.storage, StorageId::Series(SeriesId(42)));
+	assert_eq!(decoded.storage, StorageId::Series(SeriesId::persistent(42)));
 	assert_eq!(decoded.variant_tag, None);
 	assert_eq!(decoded.key, 1706745600000);
 	assert_eq!(decoded.sequence, 1);
@@ -103,14 +103,14 @@ fn test_encode_decode_without_tag() {
 #[test]
 fn test_encode_decode_with_tag() {
 	let key = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(42)),
+		storage: StorageId::Series(SeriesId::persistent(42)),
 		variant_tag: Some(3),
 		key: 1706745600000,
 		sequence: 5,
 	};
 	let encoded = key.encode();
 	let decoded = SeriesRowKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.storage, StorageId::Series(SeriesId(42)));
+	assert_eq!(decoded.storage, StorageId::Series(SeriesId::persistent(42)));
 	assert_eq!(decoded.variant_tag, Some(3));
 	assert_eq!(decoded.key, 1706745600000);
 	assert_eq!(decoded.sequence, 5);
@@ -130,15 +130,19 @@ fn row_key_range_a_view_storage_round_trips() {
 
 #[test]
 fn test_full_scan_range_still_names_its_storage() {
-	let range = SeriesRowKeyRange::full_scan(StorageId::Series(SeriesId(42)), None).encode();
+	let range = SeriesRowKeyRange::full_scan(StorageId::Series(SeriesId::persistent(42)), None).encode();
 	let (start, end) = SeriesRowKeyRange::decode(&range);
-	assert_eq!(start, Some(StorageId::Series(SeriesId(42))));
-	assert_eq!(end, Some(StorageId::Series(SeriesId(41))), "the exclusive end brackets the next series id down");
+	assert_eq!(start, Some(StorageId::Series(SeriesId::persistent(42))));
+	assert_eq!(
+		end,
+		Some(StorageId::Series(SeriesId::persistent(41))),
+		"the exclusive end brackets the next series id down"
+	);
 }
 
 #[test]
 fn row_key_range_untagged_full_scan_covers_tagged_rows() {
-	let storage = StorageId::Series(SeriesId(9));
+	let storage = StorageId::Series(SeriesId::persistent(9));
 	let range = SeriesRowKeyRange::full_scan(storage, None).encode();
 	let untagged = SeriesRowKey {
 		storage,
@@ -161,7 +165,7 @@ fn row_key_range_untagged_full_scan_covers_tagged_rows() {
 
 #[test]
 fn row_key_range_scan_range_brackets_the_rows_it_selects() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let range = SeriesRowKeyRange::scan_range(storage, false, None, Some(100), Some(200), None).encode();
 	let inside = SeriesRowKey {
 		storage,
@@ -192,20 +196,20 @@ fn row_key_range_scan_range_brackets_the_rows_it_selects() {
 
 #[test]
 fn test_row_key_range_never_claims_a_series_range() {
-	let range = SeriesRowKeyRange::full_scan(StorageId::Series(SeriesId(42)), None).encode();
+	let range = SeriesRowKeyRange::full_scan(StorageId::Series(SeriesId::persistent(42)), None).encode();
 	assert_eq!(RowKeyRange::decode(&range), (None, None));
 }
 
 #[test]
 fn test_ordering_by_key() {
 	let key1 = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(1)),
+		storage: StorageId::Series(SeriesId::persistent(1)),
 		variant_tag: None,
 		key: 100,
 		sequence: 0,
 	};
 	let key2 = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(1)),
+		storage: StorageId::Series(SeriesId::persistent(1)),
 		variant_tag: None,
 		key: 200,
 		sequence: 0,
@@ -219,13 +223,13 @@ fn test_ordering_by_key() {
 #[test]
 fn test_ordering_by_sequence() {
 	let key1 = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(1)),
+		storage: StorageId::Series(SeriesId::persistent(1)),
 		variant_tag: None,
 		key: 100,
 		sequence: 1,
 	};
 	let key2 = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(1)),
+		storage: StorageId::Series(SeriesId::persistent(1)),
 		variant_tag: None,
 		key: 100,
 		sequence: 2,
@@ -238,18 +242,25 @@ fn test_ordering_by_sequence() {
 
 #[test]
 fn row_key_range_half_bounded_untagged_range_excludes_tagged_rows() {
-	let range = SeriesRowKeyRange::scan_range(StorageId::Series(SeriesId(7)), false, None, Some(100), None, None)
-		.encode();
+	let range = SeriesRowKeyRange::scan_range(
+		StorageId::Series(SeriesId::persistent(7)),
+		false,
+		None,
+		Some(100),
+		None,
+		None,
+	)
+	.encode();
 
 	let untagged = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 		variant_tag: None,
 		key: 500,
 		sequence: 1,
 	}
 	.encode();
 	let tagged = SeriesRowKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 		variant_tag: Some(3),
 		key: 500,
 		sequence: 1,
@@ -272,7 +283,7 @@ fn part(v: &str) -> Partition {
 #[test]
 fn test_round_trip_without_tag() {
 	let key = PartitionedSeriesRowKey {
-		storage: StorageId::Series(SeriesId(3)),
+		storage: StorageId::Series(SeriesId::persistent(3)),
 		partition: part("btc"),
 		variant_tag: None,
 		key: 1_700_000_000,
@@ -285,7 +296,7 @@ fn test_round_trip_without_tag() {
 #[test]
 fn test_round_trip_with_tag() {
 	let key = PartitionedSeriesRowKey {
-		storage: StorageId::Series(SeriesId(3)),
+		storage: StorageId::Series(SeriesId::persistent(3)),
 		partition: part("eth"),
 		variant_tag: Some(5),
 		key: 42,
@@ -310,13 +321,13 @@ fn partitioned_row_key_a_view_storage_round_trips() {
 
 #[test]
 fn test_storage_of() {
-	let key = PartitionedSeriesRowKey::encoded(StorageId::Series(SeriesId(42)), part("us"), None, 1, 0);
-	assert_eq!(PartitionedSeriesRowKey::storage_of(&key), Some(StorageId::Series(SeriesId(42))));
+	let key = PartitionedSeriesRowKey::encoded(StorageId::Series(SeriesId::persistent(42)), part("us"), None, 1, 0);
+	assert_eq!(PartitionedSeriesRowKey::storage_of(&key), Some(StorageId::Series(SeriesId::persistent(42))));
 }
 
 #[test]
 fn test_ordering_by_key_is_descending() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let low = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 100, 0);
 	let high = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 200, 0);
 
@@ -325,7 +336,7 @@ fn test_ordering_by_key_is_descending() {
 
 #[test]
 fn partitioned_row_key_untagged_full_scan_covers_tagged_rows() {
-	let storage = StorageId::Series(SeriesId(9));
+	let storage = StorageId::Series(SeriesId::persistent(9));
 	let range = PartitionedSeriesRowKeyRange::full_scan(storage).encode();
 	let untagged = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 500, 0);
 	let tagged = PartitionedSeriesRowKey::encoded(storage, part("us"), Some(4), 500, 0);
@@ -336,7 +347,7 @@ fn partitioned_row_key_untagged_full_scan_covers_tagged_rows() {
 
 #[test]
 fn partitioned_row_key_scan_range_brackets_the_rows_it_selects() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let partition = part("us");
 	let range = PartitionedSeriesRowKeyRange::scan_range(
 		storage,
@@ -359,7 +370,7 @@ fn partitioned_row_key_scan_range_brackets_the_rows_it_selects() {
 
 #[test]
 fn test_scan_range_never_crosses_into_another_partition() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let range =
 		PartitionedSeriesRowKeyRange::scan_range(storage, part("us"), false, None, Some(100), Some(200), None)
 			.encode();
@@ -370,7 +381,7 @@ fn test_scan_range_never_crosses_into_another_partition() {
 
 #[test]
 fn test_partition_range_covers_every_key_of_its_partition() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let range = PartitionedSeriesRowKeyRange::partition_range(storage, part("us")).encode();
 	let untagged = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 1, 0);
 	let tagged = PartitionedSeriesRowKey::encoded(storage, part("us"), Some(9), u64::MAX, u64::MAX);
@@ -383,7 +394,7 @@ fn test_partition_range_covers_every_key_of_its_partition() {
 
 #[test]
 fn test_full_scan_range_resumes_across_partitions() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let cursor = TaggedKey::from(PartitionedSeriesRowKey::new(storage, part("us"), None, 200, 0));
 	let range = PartitionedSeriesRowKeyRange::full_scan_range(storage, Some(&cursor)).encode();
 
@@ -398,13 +409,13 @@ fn test_full_scan_range_resumes_across_partitions() {
 
 #[test]
 fn test_full_scan_range_without_a_cursor_covers_every_partition() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let range = PartitionedSeriesRowKeyRange::full_scan_range(storage, None).encode();
 
 	assert!(range.contains(&PartitionedSeriesRowKey::encoded(storage, part("us"), None, 1, 0)));
 	assert!(range.contains(&PartitionedSeriesRowKey::encoded(storage, part("eu"), Some(3), 9, 9)));
 	assert!(!range.contains(&PartitionedSeriesRowKey::encoded(
-		StorageId::Series(SeriesId(2)),
+		StorageId::Series(SeriesId::persistent(2)),
 		part("us"),
 		None,
 		1,
@@ -414,7 +425,7 @@ fn test_full_scan_range_without_a_cursor_covers_every_partition() {
 
 #[test]
 fn test_partition_scan_range_resumes_after_the_cursor() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let partition = part("us");
 	let cursor = TaggedKey::from(PartitionedSeriesRowKey::new(storage, partition.clone(), None, 200, 0));
 	let range =
@@ -427,8 +438,9 @@ fn test_partition_scan_range_resumes_after_the_cursor() {
 
 #[test]
 fn test_the_two_partitioned_kinds_do_not_share_a_keyspace() {
-	let series = PartitionedSeriesRowKey::encoded(StorageId::Series(SeriesId(1)), part("us"), Some(2), 7, 9);
-	let row = PartitionedRowKey::encoded(StorageId::Table(TableId(1)), part("us"), RowNumber(9));
+	let series =
+		PartitionedSeriesRowKey::encoded(StorageId::Series(SeriesId::persistent(1)), part("us"), Some(2), 7, 9);
+	let row = PartitionedRowKey::encoded(StorageId::Table(TableId::persistent(1)), part("us"), RowNumber(9));
 
 	assert_ne!(series.as_slice()[0], row.as_slice()[0]);
 	assert!(PartitionedRowKey::decode(&series).is_none());
@@ -438,7 +450,7 @@ fn test_the_two_partitioned_kinds_do_not_share_a_keyspace() {
 #[test]
 fn partitioned_row_key_half_bounded_untagged_range_excludes_tagged_rows() {
 	let range = PartitionedSeriesRowKeyRange::scan_range(
-		StorageId::Series(SeriesId(7)),
+		StorageId::Series(SeriesId::persistent(7)),
 		part("us"),
 		false,
 		None,
@@ -449,7 +461,7 @@ fn partitioned_row_key_half_bounded_untagged_range_excludes_tagged_rows() {
 	.encode();
 
 	let untagged = PartitionedSeriesRowKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 		partition: part("us"),
 		variant_tag: None,
 		key: 500,
@@ -457,7 +469,7 @@ fn partitioned_row_key_half_bounded_untagged_range_excludes_tagged_rows() {
 	}
 	.encode();
 	let tagged = PartitionedSeriesRowKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 		partition: part("us"),
 		variant_tag: Some(3),
 		key: 500,

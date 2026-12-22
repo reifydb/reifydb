@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::interface::catalog::{
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
+		durability::Durability,
 		object::{TableId, ViewId},
 	},
 	vtable::VTableId,
@@ -28,12 +29,12 @@ pub enum ObjectId {
 impl fmt::Display for ObjectId {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			ObjectId::Table(id) => write!(f, "{}", id.0),
+			ObjectId::Table(id) => write!(f, "{}", id.number()),
 			ObjectId::View(id) => write!(f, "{}", id.0),
 			ObjectId::TableVirtual(id) => write!(f, "{}", id.0),
-			ObjectId::RingBuffer(id) => write!(f, "{}", id.0),
+			ObjectId::RingBuffer(id) => write!(f, "{}", id.number()),
 			ObjectId::Dictionary(id) => write!(f, "{}", id.0),
-			ObjectId::Series(id) => write!(f, "{}", id.0),
+			ObjectId::Series(id) => write!(f, "{}", id.number()),
 			ObjectId::Queue(id) => write!(f, "{}", id.0),
 		}
 	}
@@ -70,12 +71,12 @@ impl ObjectId {
 
 	pub fn to_u64(self) -> u64 {
 		match self {
-			ObjectId::Table(id) => id.0,
+			ObjectId::Table(id) => id.number(),
 			ObjectId::View(id) => id.0,
 			ObjectId::TableVirtual(id) => id.0,
-			ObjectId::RingBuffer(id) => id.0,
+			ObjectId::RingBuffer(id) => id.number(),
 			ObjectId::Dictionary(id) => id.0,
-			ObjectId::Series(id) => id.0,
+			ObjectId::Series(id) => id.number(),
 			ObjectId::Queue(id) => id.0,
 		}
 	}
@@ -126,12 +127,12 @@ impl From<QueueId> for ObjectId {
 impl PartialEq<u64> for ObjectId {
 	fn eq(&self, other: &u64) -> bool {
 		match self {
-			ObjectId::Table(id) => id.0.eq(other),
+			ObjectId::Table(id) => id.number().eq(other),
 			ObjectId::View(id) => id.0.eq(other),
 			ObjectId::TableVirtual(id) => id.0.eq(other),
-			ObjectId::RingBuffer(id) => id.0.eq(other),
+			ObjectId::RingBuffer(id) => id.number().eq(other),
 			ObjectId::Dictionary(id) => id.0.eq(other),
-			ObjectId::Series(id) => id.0.eq(other),
+			ObjectId::Series(id) => id.number().eq(other),
 			ObjectId::Queue(id) => id.0.eq(other),
 		}
 	}
@@ -140,7 +141,7 @@ impl PartialEq<u64> for ObjectId {
 impl PartialEq<TableId> for ObjectId {
 	fn eq(&self, other: &TableId) -> bool {
 		match self {
-			ObjectId::Table(id) => id.0 == other.0,
+			ObjectId::Table(id) => id == other,
 			_ => false,
 		}
 	}
@@ -167,7 +168,7 @@ impl PartialEq<VTableId> for ObjectId {
 impl PartialEq<RingBufferId> for ObjectId {
 	fn eq(&self, other: &RingBufferId) -> bool {
 		match self {
-			ObjectId::RingBuffer(id) => id.0 == other.0,
+			ObjectId::RingBuffer(id) => id == other,
 			_ => false,
 		}
 	}
@@ -185,7 +186,7 @@ impl PartialEq<DictionaryId> for ObjectId {
 impl PartialEq<SeriesId> for ObjectId {
 	fn eq(&self, other: &SeriesId) -> bool {
 		match self {
-			ObjectId::Series(id) => id.0 == other.0,
+			ObjectId::Series(id) => id == other,
 			_ => false,
 		}
 	}
@@ -210,77 +211,74 @@ impl ObjectId {
 		}
 	}
 
-	pub fn from_kind_name(kind: &str, id: u64) -> Option<Self> {
-		Some(match kind {
-			"table" => ObjectId::Table(TableId(id)),
-			"view" => ObjectId::View(ViewId(id)),
-			"virtual_table" => ObjectId::TableVirtual(VTableId(id)),
-			"ringbuffer" => ObjectId::RingBuffer(RingBufferId(id)),
-			"dictionary" => ObjectId::Dictionary(DictionaryId(id)),
-			"series" => ObjectId::Series(SeriesId(id)),
-			"queue" => ObjectId::Queue(QueueId(id)),
-			_ => return None,
-		})
-	}
-
 	pub fn type_tag(&self) -> u8 {
 		match self {
-			ObjectId::Table(_) => 0x01,
+			ObjectId::Table(id) => match id.durability() {
+				Durability::Persistent => 0x01,
+				Durability::Volatile => 0x08,
+			},
 			ObjectId::View(_) => 0x02,
 			ObjectId::TableVirtual(_) => 0x03,
-			ObjectId::RingBuffer(_) => 0x04,
+			ObjectId::RingBuffer(id) => match id.durability() {
+				Durability::Persistent => 0x04,
+				Durability::Volatile => 0x09,
+			},
 			ObjectId::Dictionary(_) => 0x05,
-			ObjectId::Series(_) => 0x06,
+			ObjectId::Series(id) => match id.durability() {
+				Durability::Persistent => 0x06,
+				Durability::Volatile => 0x0A,
+			},
 			ObjectId::Queue(_) => 0x07,
 		}
 	}
 
 	pub fn from_type_tag(tag: u8, id: u64) -> Option<Self> {
 		Some(match tag {
-			0x01 => ObjectId::Table(TableId(id)),
+			0x01 => ObjectId::Table(TableId::persistent(id)),
 			0x02 => ObjectId::View(ViewId(id)),
 			0x03 => ObjectId::TableVirtual(VTableId(id)),
-			0x04 => ObjectId::RingBuffer(RingBufferId(id)),
+			0x04 => ObjectId::RingBuffer(RingBufferId::persistent(id)),
 			0x05 => ObjectId::Dictionary(DictionaryId(id)),
-			0x06 => ObjectId::Series(SeriesId(id)),
+			0x06 => ObjectId::Series(SeriesId::persistent(id)),
 			0x07 => ObjectId::Queue(QueueId(id)),
+			0x08 => ObjectId::Table(TableId::volatile(id)),
+			0x09 => ObjectId::RingBuffer(RingBufferId::volatile(id)),
+			0x0A => ObjectId::Series(SeriesId::volatile(id)),
 			_ => return None,
 		})
 	}
 
 	pub fn as_u64(&self) -> u64 {
 		match self {
-			ObjectId::Table(id) => id.0,
+			ObjectId::Table(id) => id.number(),
 			ObjectId::View(id) => id.0,
 			ObjectId::TableVirtual(id) => id.0,
-			ObjectId::RingBuffer(id) => id.0,
+			ObjectId::RingBuffer(id) => id.number(),
 			ObjectId::Dictionary(id) => id.0,
-			ObjectId::Series(id) => id.0,
+			ObjectId::Series(id) => id.number(),
 			ObjectId::Queue(id) => id.0,
 		}
 	}
 
 	pub fn next(&self) -> ObjectId {
-		match self {
-			ObjectId::Table(table) => ObjectId::table(table.0 + 1),
-			ObjectId::View(view) => ObjectId::view(view.0 + 1),
-			ObjectId::TableVirtual(vtable) => ObjectId::vtable(vtable.0 + 1),
-			ObjectId::RingBuffer(ringbuffer) => ObjectId::ringbuffer(ringbuffer.0 + 1),
-			ObjectId::Dictionary(dictionary) => ObjectId::dictionary(dictionary.0 + 1),
-			ObjectId::Series(series) => ObjectId::series(series.0 + 1),
-			ObjectId::Queue(queue) => ObjectId::queue(queue.0 + 1),
-		}
+		self.with_number(self.as_u64() + 1)
 	}
 
 	pub fn prev(&self) -> ObjectId {
+		self.with_number(self.as_u64().wrapping_sub(1))
+	}
+
+	fn with_number(&self, number: u64) -> ObjectId {
 		match self {
-			ObjectId::Table(table) => ObjectId::table(table.0.wrapping_sub(1)),
-			ObjectId::View(view) => ObjectId::view(view.0.wrapping_sub(1)),
-			ObjectId::TableVirtual(vtable) => ObjectId::vtable(vtable.0.wrapping_sub(1)),
-			ObjectId::RingBuffer(ringbuffer) => ObjectId::ringbuffer(ringbuffer.0.wrapping_sub(1)),
-			ObjectId::Dictionary(dictionary) => ObjectId::dictionary(dictionary.0.wrapping_sub(1)),
-			ObjectId::Series(series) => ObjectId::series(series.0.wrapping_sub(1)),
-			ObjectId::Queue(queue) => ObjectId::queue(queue.0.wrapping_sub(1)),
+			ObjectId::Table(table) => ObjectId::Table(TableId::new(number, table.durability())),
+			ObjectId::View(_) => ObjectId::View(ViewId(number)),
+			ObjectId::TableVirtual(_) => ObjectId::TableVirtual(VTableId(number)),
+			ObjectId::RingBuffer(ringbuffer) => {
+				ObjectId::RingBuffer(RingBufferId::new(number, ringbuffer.durability()))
+			}
+			ObjectId::Dictionary(_) => ObjectId::Dictionary(DictionaryId(number)),
+			ObjectId::Series(series) => ObjectId::Series(SeriesId::new(number, series.durability())),
+			ObjectId::Queue(_) => ObjectId::Queue(QueueId(number)),
 		}
 	}
 }

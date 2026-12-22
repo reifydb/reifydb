@@ -64,7 +64,7 @@ fn test_get_table_pk_id_without_primary_key() {
 fn test_get_table_pk_id_nonexistent_table() {
 	let mut txn = create_test_admin_transaction();
 
-	let pk_id = CatalogStore::get_table_pk_id(&mut Transaction::Admin(&mut txn), TableId(999)).unwrap();
+	let pk_id = CatalogStore::get_table_pk_id(&mut Transaction::Admin(&mut txn), TableId::persistent(999)).unwrap();
 
 	assert!(pk_id.is_none());
 }

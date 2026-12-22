@@ -149,7 +149,7 @@ fn source(id: u64) -> FlowNode {
 	FlowNode::new(
 		OperatorId(id),
 		OperatorDef::SourceSeries {
-			series: SeriesId(id),
+			series: SeriesId::persistent(id),
 			time_domain: TimeDomain::Event,
 		},
 	)

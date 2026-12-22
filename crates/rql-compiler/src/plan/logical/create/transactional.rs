@@ -69,12 +69,12 @@ impl Compiler {
 			Vec::new()
 		};
 
-		let (ttl, persistent) = match ast.settings {
-			Some(settings) => (
-				settings.ttl.map(Self::compile_ttl).transpose()?,
-				settings.persistent.is_none_or(|p| p.value),
-			),
-			None => (None, true),
+		let ttl = match ast.settings {
+			Some(settings) => {
+				syntax::eviction_visibility(settings.ttl_eviction.as_ref())?;
+				Some(Self::compile_ttl(settings.ttl)?)
+			}
+			None => None,
 		};
 
 		Ok(LogicalPlan::CreateTransactionalView(CreateTransactionalViewNode {
@@ -84,7 +84,6 @@ impl Compiler {
 			as_clause: with,
 			storage_kind: syntax::view_storage_kind(ast.storage_kind),
 			ttl,
-			persistent,
 		}))
 	}
 }

@@ -27,7 +27,6 @@ use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_commit::{MultiVersionScope, VersionedGetResult, store::CommitStore};
 use reifydb_store_multi::{
 	config::{CommitStoreConfig, MultiStoreConfig, PersistentConfig},
-	flush::ObjectPersistence,
 	store::StandardMultiStore,
 	tier::{TierStorage, point::MultiPointConfig, range::MultiRangeConfig},
 };
@@ -35,7 +34,8 @@ use reifydb_value::{cow_vec, util::cowvec::CowVec, value::duration::Duration};
 
 use crate::common::without_wal;
 
-const STORAGE: StorageId = StorageId::Table(TableId(1));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
+const VOLATILE: StorageId = StorageId::Table(TableId::volatile(1));
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -121,17 +121,7 @@ fn scan_keys(store: &StandardMultiStore, version: u64) -> Vec<(Vec<u8>, Vec<u8>)
 	.collect()
 }
 
-struct NonePersistent;
-impl ObjectPersistence for NonePersistent {
-	fn is_persistent(&self, _storage: StorageId) -> bool {
-		false
-	}
-}
-
-fn sweep_through_store(store: &StandardMultiStore, cutoff: CommitVersion, persistent_object: bool) {
-	if !persistent_object {
-		store.set_row_settings_provider(Arc::new(NonePersistent));
-	}
+fn sweep_through_store(store: &StandardMultiStore, cutoff: CommitVersion) {
 	store.set_flush_floor(Arc::new(StaticFlushFloor(cutoff)));
 	store.flush_pending_blocking();
 }
@@ -153,7 +143,7 @@ fn eviction_persists_latest_below_w_and_drops_them_from_commit_tier() {
 	assert_eq!(entries_before, 3, "every version of the key is counted");
 	assert_eq!(versions_before, 3, "v1 and v2 are historical behind the current v3");
 
-	sweep_through_store(&store, CommitVersion(2), true);
+	sweep_through_store(&store, CommitVersion(2));
 
 	let persistent = store.persistent().unwrap();
 	assert!(
@@ -194,23 +184,22 @@ fn eviction_persists_latest_below_w_and_drops_them_from_commit_tier() {
 }
 
 #[test]
-fn persistent_false_object_keeps_its_live_row_without_persisting() {
-	// A persistent:false row has no other copy and must live until its required row ttl removes it, never be
-	// persisted.
+fn a_volatile_object_keeps_its_live_row_without_persisting() {
+	// Without the key deciding durability, the sweep evicts the only copy of a volatile row.
 	let (store, _guard) = store_with_persistent();
-	let kind = EntryKind::Source(STORAGE, EntryLayout::Row);
-	let k = row_key(1);
+	let kind = EntryKind::Source(VOLATILE, EntryLayout::Row);
+	let k: TaggedKey = RowKey::new(VOLATILE, 1).into();
 
 	commit(&store, &k, 1, "v1");
 	commit(&store, &k, 2, "v2");
 
-	sweep_through_store(&store, CommitVersion(2), false);
+	sweep_through_store(&store, CommitVersion(2));
 
 	let commit_tier = store.commit();
 	assert_eq!(
 		commit_tier.get(kind, k.encode().as_ref(), CommitVersion(2)).value().as_deref(),
 		Some(b"v2".as_slice()),
-		"the live persistent:false row must stay in the commit tier below W"
+		"the live volatile row must stay in the commit tier below W"
 	);
 	assert!(
 		matches!(commit_tier.get(kind, k.encode().as_ref(), CommitVersion(1)), VersionedGetResult::NotFound),
@@ -226,10 +215,10 @@ fn persistent_false_object_keeps_its_live_row_without_persisting() {
 				.remove(0),
 			VersionedGetResult::NotFound
 		),
-		"a persistent:false object must NOT be written to the persistent tier"
+		"a volatile object must NOT be written to the persistent tier"
 	);
 
-	assert_eq!(get(&store, &k, 2), Some(b"v2".to_vec()), "the live persistent:false row must stay readable");
+	assert_eq!(get(&store, &k, 2), Some(b"v2".to_vec()), "the live volatile row must stay readable");
 }
 
 #[test]
@@ -245,7 +234,7 @@ fn mvcc_view_after_eviction_matches_a_never_evicted_store() {
 		commit(store, &k, 3, "v3");
 	}
 
-	sweep_through_store(&evicted, CommitVersion(2), true);
+	sweep_through_store(&evicted, CommitVersion(2));
 
 	// Only the latest-<=W value survives, so parity holds at and above W; snapshot 1 is unreachable by
 	// design - that is the RAM-bounding trade.
@@ -280,7 +269,7 @@ fn versions_above_w_are_left_entirely_resident() {
 	let k = row_key(1);
 	commit(&store, &k, 5, "v5");
 
-	sweep_through_store(&store, CommitVersion(3), true);
+	sweep_through_store(&store, CommitVersion(3));
 
 	let commit_tier = store.commit();
 	assert_eq!(
@@ -308,13 +297,6 @@ impl FlushFloor for StaticFlushFloor {
 	}
 }
 
-struct AllPersistent;
-impl ObjectPersistence for AllPersistent {
-	fn is_persistent(&self, _storage: StorageId) -> bool {
-		true
-	}
-}
-
 #[test]
 fn real_flush_actor_sweep_bounds_ram_end_to_end() {
 	// Drives the genuine engine sweep rather than the stand-in. The persistent tier is current-only with a
@@ -324,7 +306,6 @@ fn real_flush_actor_sweep_bounds_ram_end_to_end() {
 	let kind = EntryKind::Source(STORAGE, EntryLayout::Row);
 	let k = row_key(1);
 
-	store.set_row_settings_provider(Arc::new(AllPersistent));
 	store.set_flush_floor(Arc::new(StaticFlushFloor(CommitVersion(2))));
 
 	commit(&store, &k, 1, "v1");
@@ -385,7 +366,6 @@ fn real_flush_actor_seeds_read_tier_on_eviction() {
 	let kind = EntryKind::Source(STORAGE, EntryLayout::Row);
 	let k = row_key(1);
 
-	store.set_row_settings_provider(Arc::new(AllPersistent));
 	store.set_flush_floor(Arc::new(StaticFlushFloor(CommitVersion(2))));
 
 	commit(&store, &k, 1, "v1");
@@ -437,7 +417,6 @@ fn seeded_read_tier_entry_loses_to_a_newer_resident_commit_version() {
 	let kind = EntryKind::Source(STORAGE, EntryLayout::Row);
 	let k = row_key(1);
 
-	store.set_row_settings_provider(Arc::new(AllPersistent));
 	store.set_flush_floor(Arc::new(StaticFlushFloor(CommitVersion(2))));
 
 	commit(&store, &k, 1, "v1");

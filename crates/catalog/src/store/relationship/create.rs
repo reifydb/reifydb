@@ -5,6 +5,7 @@ use reifydb_core::{
 	interface::catalog::{
 		id::{
 			column::ColumnId,
+			durability::Durability,
 			object::{NamespaceId, TableId},
 		},
 		relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
@@ -69,16 +70,21 @@ impl CatalogStore {
 		relationship_shape::set_id(&mut row, id.0);
 		relationship_shape::set_namespace_id(&mut row, to_create.namespace.0);
 		relationship_shape::set_name(&mut row, to_create.name.text());
-		relationship_shape::set_source_table_id(&mut row, to_create.source_table.0);
+		relationship_shape::set_source_table_id(&mut row, to_create.source_table.number());
+		relationship_shape::set_source_table_durability(&mut row, to_create.source_table.durability().to_u8());
 		relationship_shape::set_source_column_id(&mut row, to_create.source_column.0);
-		relationship_shape::set_target_table_id(&mut row, to_create.target_table.0);
+		relationship_shape::set_target_table_id(&mut row, to_create.target_table.number());
+		relationship_shape::set_target_table_durability(&mut row, to_create.target_table.durability().to_u8());
 		relationship_shape::set_target_column_id(&mut row, to_create.target_column.0);
 
-		let (junction_table, junction_source_col, junction_target_col) = match &to_create.junction {
-			Some(j) => (j.table.0, j.source_column.0, j.target_column.0),
-			None => (0, 0, 0),
+		let (junction_table, junction_durability, junction_source_col, junction_target_col) = match &to_create
+			.junction
+		{
+			Some(j) => (j.table.number(), j.table.durability(), j.source_column.0, j.target_column.0),
+			None => (0, Durability::Persistent, 0, 0),
 		};
 		relationship_shape::set_junction_table_id(&mut row, junction_table);
+		relationship_shape::set_junction_table_durability(&mut row, junction_durability.to_u8());
 		relationship_shape::set_junction_source_column_id(&mut row, junction_source_col);
 		relationship_shape::set_junction_target_column_id(&mut row, junction_target_col);
 		relationship_shape::set_cardinality(&mut row, to_create.cardinality.as_code());

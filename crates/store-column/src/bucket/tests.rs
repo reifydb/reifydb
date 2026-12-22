@@ -21,7 +21,7 @@ fn bucket_for_aligns_to_width() {
 
 fn series_with(key: SeriesKey) -> Series {
 	Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "s".into(),
 		columns: vec![],

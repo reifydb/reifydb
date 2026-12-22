@@ -44,13 +44,13 @@ fn test_table_columns() {
 #[test]
 fn test_column() {
 	let key = ColumnKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		column: ColumnId(42),
 	};
 
 	let encoded = key.encode();
 	let decoded = ColumnKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.object, ObjectId::table(1));
+	assert_eq!(decoded.object, ObjectId::table(TableId::persistent(1)));
 	assert_eq!(decoded.column, 42);
 }
 
@@ -82,13 +82,13 @@ fn test_namespace() {
 fn test_namespace_table() {
 	let key = NamespaceTableKey {
 		namespace: NamespaceId(42),
-		table: TableId(999_999),
+		table: TableId::persistent(999_999),
 	};
 
 	let encoded = key.encode();
 	let decoded = NamespaceTableKey::decode(&encoded).expect("Failed to decode key");
 	assert_eq!(decoded.namespace, 42);
-	assert_eq!(decoded.table, 999_999);
+	assert_eq!(decoded.table, TableId::persistent(999_999));
 }
 
 #[test]
@@ -105,49 +105,49 @@ fn test_system_sequence() {
 #[test]
 fn test_table() {
 	let key = TableKey {
-		table: TableId(42),
+		table: TableId::persistent(42),
 	};
 
 	let encoded = key.encode();
 	let decoded = TableKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.table, 42);
+	assert_eq!(decoded.table, TableId::persistent(42));
 }
 
 #[test]
 fn test_index() {
 	let key = IndexKey {
-		object: ObjectId::table(42),
+		object: ObjectId::table(TableId::persistent(42)),
 		index: IndexId::primary(999_999),
 	};
 
 	let encoded = key.encode();
 	let decoded = IndexKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.object, ObjectId::table(42));
+	assert_eq!(decoded.object, ObjectId::table(TableId::persistent(42)));
 	assert_eq!(decoded.index, 999_999);
 }
 
 #[test]
 fn test_row() {
 	let key = RowKey {
-		storage: StorageId::table(42),
+		storage: StorageId::table(TableId::persistent(42)),
 		row: RowNumber(999_999),
 	};
 
 	let encoded = key.encode();
 	let decoded = RowKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.storage, StorageId::table(42));
+	assert_eq!(decoded.storage, StorageId::table(TableId::persistent(42)));
 	assert_eq!(decoded.row, 999_999);
 }
 
 #[test]
 fn test_row_sequence() {
 	let key = RowSequenceKey {
-		storage: StorageId::table(42),
+		storage: StorageId::table(TableId::persistent(42)),
 	};
 
 	let encoded = key.encode();
 	let decoded = RowSequenceKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.storage, StorageId::table(42));
+	assert_eq!(decoded.storage, StorageId::table(TableId::persistent(42)));
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn test_row_sequence_view() {
 #[test]
 fn test_series_row_does_not_dispatch_to_the_row_decoder() {
 	let key = SeriesRowKey {
-		storage: StorageId::series(42),
+		storage: StorageId::series(SeriesId::persistent(42)),
 		variant_tag: None,
 		key: 1_706_745_600_000,
 		sequence: 3,
@@ -172,7 +172,7 @@ fn test_series_row_does_not_dispatch_to_the_row_decoder() {
 
 	let encoded = key.encode();
 	let decoded = SeriesRowKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.storage, StorageId::series(42));
+	assert_eq!(decoded.storage, StorageId::series(SeriesId::persistent(42)));
 	assert_eq!(decoded.variant_tag, None);
 	assert_eq!(decoded.key, 1_706_745_600_000);
 	assert_eq!(decoded.sequence, 3);
@@ -183,14 +183,14 @@ fn test_series_row_does_not_dispatch_to_the_row_decoder() {
 #[test]
 fn test_series_row_and_row_keyspaces_do_not_overlap() {
 	let series = SeriesRowKey {
-		storage: StorageId::series(1),
+		storage: StorageId::series(SeriesId::persistent(1)),
 		variant_tag: Some(2),
 		key: 7,
 		sequence: 9,
 	}
 	.encode();
 	let row = RowKey {
-		storage: StorageId::table(1),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(7),
 	}
 	.encode();
@@ -202,13 +202,13 @@ fn test_series_row_and_row_keyspaces_do_not_overlap() {
 #[test]
 fn test_column_sequence() {
 	let key = ColumnSequenceKey {
-		object: ObjectId::table(42),
+		object: ObjectId::table(TableId::persistent(42)),
 		column: ColumnId(123),
 	};
 
 	let encoded = key.encode();
 	let decoded = ColumnSequenceKey::decode(&encoded).expect("Failed to decode key");
-	assert_eq!(decoded.object, ObjectId::table(42));
+	assert_eq!(decoded.object, ObjectId::table(TableId::persistent(42)));
 	assert_eq!(decoded.column, 123);
 }
 
@@ -338,17 +338,17 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::Table => TableKey {
-			table: TableId(1),
+			table: TableId::persistent(1),
 		}
 		.encode(),
 		KeyTag::Row => RowKey {
-			storage: StorageId::table(TableId(1)),
+			storage: StorageId::table(TableId::persistent(1)),
 			row: RowNumber(1),
 		}
 		.encode(),
 		KeyTag::NamespaceTable => NamespaceTableKey {
 			namespace: NamespaceId(1),
-			table: TableId(1),
+			table: TableId::persistent(1),
 		}
 		.encode(),
 		KeyTag::SystemSequence => SystemSequenceKey {
@@ -360,12 +360,12 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::Column => ColumnKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 			column: ColumnId(1),
 		}
 		.encode(),
 		KeyTag::RowSequence => RowSequenceKey {
-			storage: StorageId::table(TableId(1)),
+			storage: StorageId::table(TableId::persistent(1)),
 		}
 		.encode(),
 		KeyTag::ColumnProperty => ColumnPropertyKey {
@@ -378,18 +378,18 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::Index => IndexKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 			index: IndexId::primary(PrimaryKeyId(1)),
 		}
 		.encode(),
 		KeyTag::IndexEntry => IndexEntryKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 			index: IndexId::primary(PrimaryKeyId(1)),
 			key: EncodedIndexKey::new([0x01]),
 		}
 		.encode(),
 		KeyTag::ColumnSequence => ColumnSequenceKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 			column: ColumnId(1),
 		}
 		.encode(),
@@ -422,16 +422,16 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::RingBuffer => RingBufferKey {
-			ringbuffer: RingBufferId(1),
+			ringbuffer: RingBufferId::persistent(1),
 		}
 		.encode(),
 		KeyTag::NamespaceRingBuffer => NamespaceRingBufferKey {
 			namespace: NamespaceId(1),
-			ringbuffer: RingBufferId(1),
+			ringbuffer: RingBufferId::persistent(1),
 		}
 		.encode(),
 		KeyTag::RingBufferMetadata => {
-			RingBufferMetadataKey::of(StorageId::ringbuffer(RingBufferId(1)), None).encode()
+			RingBufferMetadataKey::of(StorageId::ringbuffer(RingBufferId::persistent(1)), None).encode()
 		}
 		KeyTag::Flow => FlowKey {
 			flow: FlowId(1),
@@ -461,7 +461,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::OutputWatermark => OutputWatermarkKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 		}
 		.encode(),
 		KeyTag::Dictionary => DictionaryKey {
@@ -522,12 +522,12 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::Series => SeriesKey {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 		}
 		.encode(),
 		KeyTag::NamespaceSeries => NamespaceSeriesKey {
 			namespace: NamespaceId(1),
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 		}
 		.encode(),
 		KeyTag::Identity => IdentityKey {
@@ -586,7 +586,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::EventTimeWatermark => EventTimeWatermarkKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 		}
 		.encode(),
 		KeyTag::TokenByValue => TokenByValueKey {
@@ -630,7 +630,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::RowSettings => RowSettingsKey {
-			storage: StorageId::table(TableId(1)),
+			storage: StorageId::table(TableId::persistent(1)),
 		}
 		.encode(),
 		KeyTag::Procedure => ProcedureKey {
@@ -661,7 +661,7 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::SeriesColumnBlock => SeriesColumnBlockKey {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 			partition: Partition::from_encoded(&[1]),
 			block: ColumnBlockId(1),
 		}
@@ -680,13 +680,13 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::PartitionedRow => PartitionedRowKey {
-			storage: StorageId::table(TableId(1)),
+			storage: StorageId::table(TableId::persistent(1)),
 			partition: Partition::from_encoded(&[1]),
 			row: RowNumber(1),
 		}
 		.encode(),
 		KeyTag::Partition => PartitionKey {
-			object: ObjectId::table(TableId(1)),
+			object: ObjectId::table(TableId::persistent(1)),
 			partition: Partition::from_encoded(&[1]),
 		}
 		.encode(),
@@ -705,14 +705,14 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		}
 		.encode(),
 		KeyTag::SeriesRow => SeriesRowKey {
-			storage: StorageId::series(SeriesId(1)),
+			storage: StorageId::series(SeriesId::persistent(1)),
 			variant_tag: None,
 			key: 1,
 			sequence: 1,
 		}
 		.encode(),
 		KeyTag::PartitionedSeriesRow => PartitionedSeriesRowKey {
-			storage: StorageId::series(SeriesId(1)),
+			storage: StorageId::series(SeriesId::persistent(1)),
 			partition: Partition::from_encoded(&[1]),
 			variant_tag: None,
 			key: 1,
@@ -753,17 +753,17 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::SortedViewRow => SortedViewRowKey::storage_start(StorageId::view(ViewId(1))),
 		KeyTag::SeriesPartitionMetadata => SeriesPartitionMetadataKey {
-			storage: StorageId::series(SeriesId(1)),
+			storage: StorageId::series(SeriesId::persistent(1)),
 			partition: Partition::from_encoded(&[1]),
 		}
 		.encode(),
 		KeyTag::PartitionedSortedViewRow => {
 			PartitionedSortedViewRowKey::storage_start(StorageId::view(ViewId(1)))
 		}
-		KeyTag::RingBufferEviction => RingBufferEvictionKey::encoded(RingBufferId(1)),
+		KeyTag::RingBufferEviction => RingBufferEvictionKey::encoded(RingBufferId::persistent(1)),
 		KeyTag::ViewEviction => ViewEvictionKey::encoded(ViewId(1)),
-		KeyTag::TableEviction => TableEvictionKey::encoded(TableId(1)),
-		KeyTag::SeriesEviction => SeriesEvictionKey::encoded(SeriesId(1)),
+		KeyTag::TableEviction => TableEvictionKey::encoded(TableId::persistent(1)),
+		KeyTag::SeriesEviction => SeriesEvictionKey::encoded(SeriesId::persistent(1)),
 	}
 }
 

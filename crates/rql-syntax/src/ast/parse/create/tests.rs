@@ -1329,7 +1329,9 @@ fn test_create_series_column_block_rejects_unknown_key() {
 fn test_create_series_non_identifier_with_key_names_all_seven_keys() {
 	let message = series_error("create series ns::s { ts: int64, v: int64 } with { 1: x }");
 	assert!(
-		message.contains("'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'"),
+		message.contains(
+			"'key', 'tag', 'precision', 'partition', 'row', 'durability', 'time', 'eviction', or 'column'"
+		),
 		"{message}"
 	);
 }
@@ -1505,14 +1507,6 @@ fn both_ringbuffer_forms(eviction: &str) -> [String; 2] {
 }
 
 #[test]
-fn eviction_rejects_a_value_other_than_visible_or_silent() {
-	for source in both_ringbuffer_forms("row: { ttl: 1h }, eviction: { ttl: loud }") {
-		let message = create_error(&source);
-		assert!(message.contains("expected 'visible' or 'silent', found `loud`"), "{message}");
-	}
-}
-
-#[test]
 fn eviction_rejects_a_repeated_eviction_key() {
 	for source in both_ringbuffer_forms("row: { ttl: 1h }, eviction: { ttl: silent }, eviction: { ttl: visible }") {
 		let message = create_error(&source);
@@ -1622,22 +1616,9 @@ fn eviction_ttl_is_accepted_wherever_a_row_ttl_is_declared() {
 
 #[test]
 fn eviction_ttl_without_a_row_ttl_is_rejected() {
-	for row in ["", "row: { persistent: true }"] {
-		for source in every_ttl_form(row, "eviction: { ttl: visible }") {
-			let message = create_error(&source);
-			assert!(
-				message.contains("eviction reason `ttl` requires `row: { ttl: .. }`"),
-				"{source}: {message}"
-			);
-		}
-	}
-}
-
-#[test]
-fn eviction_ttl_rejects_a_value_other_than_visible_or_silent() {
-	for source in every_ttl_form("row: { ttl: 1h }", "eviction: { ttl: loud }") {
+	for source in every_ttl_form("", "eviction: { ttl: visible }") {
 		let message = create_error(&source);
-		assert!(message.contains("expected 'visible' or 'silent', found `loud`"), "{source}: {message}");
+		assert!(message.contains("eviction reason `ttl` requires `row: { ttl: .. }`"), "{source}: {message}");
 	}
 }
 
@@ -1683,14 +1664,17 @@ fn eviction_on_a_queue_is_rejected() {
 #[test]
 fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 	let cases = [
-		("create table ns::t { a: int32 } with { evict: x }", "'row', 'partition', 'time', or 'eviction'"),
+		(
+			"create table ns::t { a: int32 } with { evict: x }",
+			"'row', 'durability', 'partition', 'time', or 'eviction'",
+		),
 		(
 			"create ringbuffer ns::r { a: int32 } with { capacity: 1, evict: x }",
-			"'capacity', 'eviction', 'partition', 'row', or 'time'",
+			"'capacity', 'durability', 'eviction', 'partition', 'row', or 'time'",
 		),
 		(
 			"create ringbuffer ns::r { a: int32 } with { capacity: 1, 1: x }",
-			"'capacity', 'eviction', 'partition', or 'row'",
+			"'capacity', 'durability', 'eviction', 'partition', or 'row'",
 		),
 		(
 			"create deferred ringbuffer view ns::v { a: int32 } with { capacity: 1, evict: x } as { from ns::t }",
@@ -1698,7 +1682,7 @@ fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 		),
 		(
 			"create series ns::s { ts: datetime, a: int32 } with { key: ts, evict: x }",
-			"'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'",
+			"'key', 'tag', 'precision', 'partition', 'row', 'durability', 'time', 'eviction', or 'column'",
 		),
 		(
 			"create deferred series view ns::v { ts: datetime, a: int32 } with { key: ts, evict: x } as { from ns::t }",
@@ -1719,12 +1703,9 @@ fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 	}
 }
 
-use crate::ast::ast::{
-	create_object::AstEvictionVisibility,
-	create_view::{AstTimestampPrecision, AstViewStorageKind},
-};
+use crate::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 
-fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<AstEvictionVisibility>])) {
+fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<String>])) {
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
@@ -1739,7 +1720,16 @@ fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<AstEvict
 	let AstCreate::DeferredWindowedViewGroup(group) = &*create else {
 		panic!("expected a windowed view group");
 	};
-	let evictions = group.members.iter().map(|m| m.settings.as_ref().map(|s| s.ttl_eviction)).collect::<Vec<_>>();
+	let evictions = group
+		.members
+		.iter()
+		.map(|m| {
+			m.settings
+				.as_ref()
+				.and_then(|s| s.ttl_eviction.as_ref())
+				.map(|eviction| eviction.word.text().to_string())
+		})
+		.collect::<Vec<_>>();
 	check(&group.storage_kind, &evictions);
 }
 
@@ -1803,13 +1793,10 @@ fn a_series_group_carries_key_and_precision() {
 #[test]
 fn a_ttl_eviction_reaches_only_members_with_a_ttl() {
 	let source = format!(
-		"create deferred windowed view group ns::g {{ a: int32 }} with {{ eviction: {{ ttl: visible }}, members: [ {{ view: ns::g1, duration: 1s, row: {{ ttl: 1m }} }}, {{ view: ns::g2, duration: 2s, row: {{ persistent: true }} }}, {{ view: ns::g3, duration: 3s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed view group ns::g {{ a: int32 }} with {{ eviction: {{ ttl: visible }}, members: [ {{ view: ns::g1, duration: 1s, row: {{ ttl: 1m }} }}, {{ view: ns::g3, duration: 3s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |_, evictions| {
-		assert_eq!(
-			evictions,
-			&[Some(AstEvictionVisibility::Visible), Some(AstEvictionVisibility::Silent), None]
-		);
+		assert_eq!(evictions, &[Some("visible".to_string()), None]);
 	});
 }
 
@@ -2201,4 +2188,171 @@ fn a_dictionary_form_must_wrap_exactly_one_column() {
 			"create table ns::t {{ mint: utf8, day: int32 }} with {{ partition: {{ by: {{ {by} }} }} }}"
 		));
 	}
+}
+
+fn durability_word(source: &str) -> Option<String> {
+	let shared_source: Arc<str> = Arc::from(source);
+	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
+	let mut parser = Parser::new(tokens);
+	let mut result = match parser.parse() {
+		Ok(result) => result,
+		Err(err) => panic!("the DDL must be accepted: {source}: {:?}", err.diagnostic()),
+	};
+	let statement = result.pop().unwrap();
+	let Some(Ast::Create(create)) = statement.nodes.first() else {
+		panic!("expected a CREATE statement");
+	};
+	let durability = match &**create {
+		AstCreate::Table(table) => &table.durability,
+		AstCreate::Series(series) => &series.durability,
+		AstCreate::RingBuffer(ringbuffer) => &ringbuffer.durability,
+		other => panic!("statement carries no durability: {other:?}"),
+	};
+	durability.as_ref().map(|durability| durability.word.text().to_string())
+}
+
+fn every_durable_form(with: &str) -> [String; 3] {
+	let sep = if with.is_empty() {
+		""
+	} else {
+		", "
+	};
+	[
+		format!("create table ns::t {{ a: int32 }} with {{ time: processing{sep}{with} }}"),
+		format!("create series ns::s {{ ts: datetime, a: int32 }} with {{ key: ts{sep}{with} }}"),
+		format!("create ringbuffer ns::r {{ a: int32 }} with {{ capacity: 1{sep}{with} }}"),
+	]
+}
+
+fn every_view_form(with: &str) -> [String; 3] {
+	[
+		format!("create deferred view ns::v {{ a: int32 }} with {{ {with} }} as {{ from ns::t }}"),
+		format!("create transactional view ns::v {{ a: int32 }} with {{ {with} }} as {{ from ns::t }}"),
+		format!(
+			"create deferred windowed view group ns::g {{ a: int32 }} with {{ members: [ {{ view: ns::g1, duration: 1s, {with} }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		),
+	]
+}
+
+#[test]
+fn a_written_durability_word_is_kept_for_every_object_kind() {
+	// Without the word reaching the tree the compiler creates every object persistent.
+	for source in every_durable_form("durability: volatile") {
+		assert_eq!(durability_word(&source), Some("volatile".to_string()), "{source}");
+	}
+	for source in every_durable_form("durability: persistent") {
+		assert_eq!(durability_word(&source), Some("persistent".to_string()), "{source}");
+	}
+}
+
+#[test]
+fn an_object_without_a_durability_setting_carries_no_word() {
+	// Without the absent case staying absent the compiler cannot apply the persistent default.
+	for source in every_durable_form("") {
+		assert_eq!(durability_word(&source), None, "{source}");
+	}
+}
+
+#[test]
+fn a_volatile_object_without_a_ttl_parses() {
+	// Without this a volatile object still needs a row ttl and the two settings are not independent.
+	for source in every_durable_form("durability: volatile") {
+		assert!(!source.contains("ttl"), "{source}");
+		assert_eq!(durability_word(&source), Some("volatile".to_string()), "{source}");
+	}
+}
+
+#[test]
+fn a_durability_next_to_a_row_ttl_parses() {
+	// Without both keys parsing side by side the migrations that set a ttl on a volatile table fail.
+	for source in every_durable_form("durability: volatile, row: { ttl: 1h }") {
+		assert_eq!(durability_word(&source), Some("volatile".to_string()), "{source}");
+	}
+}
+
+#[test]
+fn persistent_inside_the_row_config_is_rejected() {
+	// Without the rejection the removed key is silently ignored and the object is created persistent.
+	for source in every_durable_form("row: { ttl: 1h, persistent: false }") {
+		let message = create_error(&source);
+		assert!(message.contains("found `persistent`"), "{source}: {message}");
+	}
+	for source in every_view_form("row: { ttl: 1h, persistent: false }") {
+		let message = create_error(&source);
+		assert!(message.contains("found `persistent`"), "{source}: {message}");
+	}
+}
+
+#[test]
+fn a_deferred_view_with_a_durability_setting_is_rejected() {
+	// Without the rejection a view looks volatile to the user while its rows still reach the log and disk.
+	let [deferred, _, _] = every_view_form("durability: volatile");
+	let message = create_error(&deferred);
+	assert!(message.contains("found `durability`"), "{deferred}: {message}");
+}
+
+#[test]
+fn a_transactional_view_with_a_durability_setting_is_rejected() {
+	// Without the rejection a view looks volatile to the user while its rows still reach the log and disk.
+	let [_, transactional, _] = every_view_form("durability: volatile");
+	let message = create_error(&transactional);
+	assert!(message.contains("found `durability`"), "{transactional}: {message}");
+}
+
+#[test]
+fn a_windowed_view_group_member_with_a_durability_setting_is_rejected() {
+	// Without the rejection a member looks volatile to the user while its rows still reach the log and disk.
+	let [_, _, member] = every_view_form("durability: volatile");
+	let message = create_error(&member);
+	assert!(message.contains("found `durability`"), "{member}: {message}");
+}
+
+#[test]
+fn a_key_given_twice_in_one_block_is_rejected() {
+	// Without the rejection the last value silently wins and the statement does not mean what it says.
+	let group = WINDOWED_VIEW_GROUP_STORAGE_AS;
+	let view = QUEUE_VIEW_AS;
+	let cases = [
+		("durability", "create table ns::t { a: int32 } with { durability: volatile, durability: persistent }".to_string()),
+		("row", "create table ns::t { a: int32 } with { row: { ttl: 1h }, row: { ttl: 2h } }".to_string()),
+		("partition", "create table ns::t { a: int32 } with { partition: { by: { a } }, partition: { by: { a } } }".to_string()),
+		("time", "create table ns::t { a: int32 } with { time: processing, time: processing }".to_string()),
+		("capacity", "create ringbuffer ns::r { a: int32 } with { capacity: 1, capacity: 2 }".to_string()),
+		("durability", "create ringbuffer ns::r { a: int32 } with { capacity: 1, durability: volatile, durability: volatile }".to_string()),
+		("key", "create series ns::s { ts: datetime, a: int32 } with { key: ts, key: ts }".to_string()),
+		("precision", "create series ns::s { ts: datetime, a: int32 } with { key: ts, precision: second, precision: millisecond }".to_string()),
+		("durability", "create series ns::s { ts: datetime, a: int32 } with { key: ts, durability: volatile, durability: persistent }".to_string()),
+		("ttl", "create table ns::t { a: int32 } with { row: { ttl: 1h, ttl: 2h } }".to_string()),
+		("by", "create table ns::t { a: int32 } with { partition: { by: { a }, by: { a } } }".to_string()),
+		("row", format!("create deferred view ns::v {{ a: int32 }} with {{ row: {{ ttl: 1h }}, row: {{ ttl: 2h }} }} {view}")),
+		("row", format!("create transactional view ns::v {{ a: int32 }} with {{ row: {{ ttl: 1h }}, row: {{ ttl: 2h }} }} {view}")),
+		("capacity", format!("create deferred ringbuffer view ns::v {{ a: int32 }} with {{ capacity: 1, capacity: 2 }} {view}")),
+		("key", format!("create deferred series view ns::v {{ ts: datetime, a: int32 }} with {{ key: ts, key: ts }} {view}")),
+		("members", format!("create deferred windowed view group ns::g {{ a: int32 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ], members: [ {{ view: ns::g2, duration: 2s }} ] }} {group}")),
+		("retention", "create queue ns::q { id: int32 } with { fifo: {}, retention: { done: 1h }, retention: { done: 2h } }".to_string()),
+		("retry", "create queue ns::q { id: int32 } with { fifo: {}, retry: { attempts: 2 }, retry: { attempts: 3 } }".to_string()),
+		("ordered_by", "create queue ns::q { id: int32 } with { fifo: { ordered_by: id, ordered_by: id } }".to_string()),
+		("done", "create queue ns::q { id: int32 } with { fifo: {}, retention: { done: 1h, done: 2h } }".to_string()),
+		("attempts", "create queue ns::q { id: int32 } with { fifo: {}, retry: { attempts: 2, attempts: 3 } }".to_string()),
+		("ttl", "create queue ns::q { id: int32 } with { deduplicate: { by: { id }, ttl: 1h, ttl: 2h } }".to_string()),
+		("deduplicate", "create queue ns::q { id: int32 } with { fifo: {}, deduplicate: { by: { id } }, deduplicate: { by: { id } } }".to_string()),
+		("retention", format!("create deferred queue view ns::v {{ id: int32 }} with {{ fifo: {{}}, retention: {{ done: 1h }}, retention: {{ done: 2h }} }} {view}")),
+		("queue", format!("create durable subscription ns::feed {{ id: int32 }} with {{ queue: {{ fifo: {{}} }}, queue: {{ fifo: {{}} }} }} {view}")),
+		("grpc", "create remote namespace far with { grpc: 'a', grpc: 'b' }".to_string()),
+		("cardinality", "create relationship r on ns::a(id) references ns::b(a_id) with { cardinality: '1:1', cardinality: '1:1' }".to_string()),
+	];
+	for (key, source) in cases {
+		let message = create_error(&source);
+		let expected = format!("`{key}` must be unique, found a second `{key}`");
+		assert!(message.contains(&expected), "{source}: {message}");
+	}
+}
+
+#[test]
+fn the_same_key_in_two_different_blocks_is_accepted() {
+	// Without a fresh set per block a ttl inside row would collide with a ttl inside eviction.
+	let source = "create table ns::t { a: int32 } with { row: { ttl: 1h }, eviction: { ttl: visible } }";
+	let shared_source: Arc<str> = Arc::from(source);
+	let mut parser = Parser::new(tokenize(Arc::clone(&shared_source)).unwrap());
+	assert!(parser.parse().is_ok(), "{source}");
 }

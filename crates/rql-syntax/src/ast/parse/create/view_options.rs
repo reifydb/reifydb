@@ -17,7 +17,7 @@ use crate::{
 			Parser,
 			create::{
 				EVICTION_REASONS, ParsedEviction, ViewStorageKindHint, apply_ttl_eviction,
-				duplicate_eviction,
+				reject_repeated_key,
 			},
 		},
 	},
@@ -117,6 +117,7 @@ impl Parser {
 				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 				let mut eviction: Option<ParsedEviction> = None;
 
+				let mut seen = Vec::new();
 				loop {
 					self.skip_new_line()?;
 					if self.current()?.is_operator(Operator::CloseCurly) {
@@ -126,6 +127,7 @@ impl Parser {
 					let key = self.consume_identifier()?;
 					self.consume_operator(Operator::Colon)?;
 
+					reject_repeated_key(&self.tokens, &mut seen, &key)?;
 					match self.tokens.text(&key) {
 						"capacity" => {
 							capacity = Some(self.parse_view_capacity()?);
@@ -137,9 +139,6 @@ impl Parser {
 							settings = Some(self.parse_row_config()?);
 						}
 						"eviction" => {
-							if eviction.is_some() {
-								return Err(duplicate_eviction(&self.tokens, &key));
-							}
 							eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 						}
 						other => {
@@ -189,6 +188,7 @@ impl Parser {
 				let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 				let mut eviction: Option<ParsedEviction> = None;
 
+				let mut seen = Vec::new();
 				loop {
 					self.skip_new_line()?;
 					if self.current()?.is_operator(Operator::CloseCurly) {
@@ -198,6 +198,7 @@ impl Parser {
 					let key = self.consume_identifier()?;
 					self.consume_operator(Operator::Colon)?;
 
+					reject_repeated_key(&self.tokens, &mut seen, &key)?;
 					match self.tokens.text(&key) {
 						"key" => {
 							let token = self.consume_identifier()?;
@@ -213,9 +214,6 @@ impl Parser {
 							settings = Some(self.parse_row_config()?);
 						}
 						"eviction" => {
-							if eviction.is_some() {
-								return Err(duplicate_eviction(&self.tokens, &key));
-							}
 							eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 						}
 						other => {
@@ -259,6 +257,7 @@ impl Parser {
 		let mut clause = AstViewWithClause::default();
 		let mut eviction = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -268,6 +267,7 @@ impl Parser {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"partition" => {
 					clause.partition_by = self.parse_partition_config()?;
@@ -276,9 +276,6 @@ impl Parser {
 					clause.settings = Some(self.parse_row_config()?);
 				}
 				"eviction" => {
-					if eviction.is_some() {
-						return Err(duplicate_eviction(&self.tokens, &key));
-					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
 				other => {

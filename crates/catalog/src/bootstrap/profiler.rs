@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::TimeSource,
 	event::EventBus,
 	interface::catalog::{
-		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		series::{Series, SeriesKey, TimestampPrecision},
 	},
 };
@@ -92,6 +92,7 @@ pub fn bootstrap_profiler(
 				partition_by: vec![],
 				time: TimeSource::Processing,
 				encoding: None,
+				durability: Durability::Persistent,
 			},
 			&ColumnId::PROFILER_SPANS_SNAPSHOTS_COLUMNS,
 		)?;

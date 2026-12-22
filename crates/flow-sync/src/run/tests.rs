@@ -51,7 +51,7 @@ use reifydb_value::{
 use super::run;
 use crate::testing::TestingTx;
 
-const TABLE: TableId = TableId(1);
+const TABLE: TableId = TableId::persistent(1);
 const VIEW: ViewId = ViewId(2);
 const DOWNSTREAM: ViewId = ViewId(3);
 
@@ -329,7 +329,7 @@ fn a_second_run_without_new_entries_writes_and_emits_nothing() {
 #[test]
 fn entries_of_an_object_no_flow_reads_are_skipped_without_error() {
 	let mut txn = memory_txn(vec![table_into_view(1)]);
-	txn.entries.push((ObjectId::table(TableId(99)), Diff::insert(rows(&[(1, 70)]))));
+	txn.entries.push((ObjectId::table(TableId::persistent(99)), Diff::insert(rows(&[(1, 70)]))));
 
 	run_all(&mut txn);
 

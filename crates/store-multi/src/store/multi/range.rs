@@ -23,7 +23,7 @@ use crate::{
 			classify_key_range,
 			horizon::{
 				apply_forward_horizon, apply_reverse_horizon, mark_unconfigured_exhausted,
-				reread_persistent_absent_before_its_table,
+				reads_persistent, reread_persistent_absent_before_its_table,
 			},
 			make_range_bounds,
 			scan::{
@@ -55,9 +55,9 @@ impl StandardMultiStore {
 			});
 		}
 
-		mark_unconfigured_exhausted(self, cursor);
-
 		let table = classify_key_range(&range);
+		mark_unconfigured_exhausted(self, table, cursor);
+		let reads_persistent = reads_persistent(self, table);
 		let (start, end) = make_range_bounds(&range);
 		let batch_size = batch_size as usize;
 		let scan = TierScanQuery {
@@ -75,11 +75,11 @@ impl StandardMultiStore {
 				scan_tier_chunk(ctx, &self.commit, &mut cursor.commit, &scan, &mut collected)?;
 			}
 
-			if self.persistent.is_some() && !cursor.persistent.is_exhausted() {
+			if reads_persistent && !cursor.persistent.is_exhausted() {
 				self.step_persistent_cached(ctx, &scan, cursor, &mut collected, false)?;
 			}
 
-			apply_forward_horizon(cursor, &mut collected, self.persistent.is_some());
+			apply_forward_horizon(cursor, &mut collected, reads_persistent);
 
 			#[cfg(test)]
 			tests::pass_interlock();
@@ -194,9 +194,9 @@ impl StandardMultiStore {
 			});
 		}
 
-		mark_unconfigured_exhausted(self, cursor);
-
 		let table = classify_key_range(&range);
+		mark_unconfigured_exhausted(self, table, cursor);
+		let reads_persistent = reads_persistent(self, table);
 		let (start, end) = make_range_bounds(&range);
 		let batch_size = batch_size as usize;
 		let scan = TierScanQuery {
@@ -214,11 +214,11 @@ impl StandardMultiStore {
 				scan_tier_chunk_rev(ctx, &self.commit, &mut cursor.commit, &scan, &mut collected)?;
 			}
 
-			if self.persistent.is_some() && !cursor.persistent.is_exhausted() {
+			if reads_persistent && !cursor.persistent.is_exhausted() {
 				self.step_persistent_cached(ctx, &scan, cursor, &mut collected, true)?;
 			}
 
-			apply_reverse_horizon(cursor, &mut collected, self.persistent.is_some());
+			apply_reverse_horizon(cursor, &mut collected, reads_persistent);
 
 			#[cfg(test)]
 			tests::pass_interlock();

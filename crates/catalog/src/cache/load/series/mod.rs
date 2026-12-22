@@ -5,7 +5,7 @@ use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{buffer::SeriesId, index::PrimaryKeyId, object::NamespaceId},
+			id::{index::PrimaryKeyId, object::NamespaceId},
 			key::PrimaryKey,
 			object::ObjectId,
 			partition::decode_partition_by,
@@ -13,7 +13,8 @@ use reifydb_core::{
 		},
 		store::MultiVersionRow,
 	},
-	key::series::SeriesKey as SeriesStorageKey,
+	internal_err,
+	key::{any::TaggedKey, series::SeriesKey as SeriesStorageKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
@@ -52,9 +53,12 @@ pub(crate) fn load_series(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 	Ok(())
 }
 
-fn convert_series<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<Series, ValueError> {
+fn convert_series(multi: MultiVersionRow<TaggedKey>, primary_key: Option<PrimaryKey>) -> Result<Series, ValueError> {
 	let bytes = EncodedCatalogRow::from(multi.bytes);
-	let id = SeriesId(series::get_id(&bytes));
+	let TaggedKey::Series(key) = &multi.key else {
+		return internal_err!("series row holds a key of another kind: {:?}", multi.key);
+	};
+	let id = key.series;
 	let namespace = NamespaceId(series::get_namespace(&bytes));
 	let name = series::get_name(&bytes).to_string();
 

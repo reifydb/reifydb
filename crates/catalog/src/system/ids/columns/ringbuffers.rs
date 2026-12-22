@@ -11,5 +11,6 @@ pub const PRIMARY_KEY_ID: ColumnId = ColumnId(5);
 
 pub const TIME_DOMAIN: ColumnId = ColumnId(6);
 pub const TIME_COLUMN: ColumnId = ColumnId(7);
+pub const DURABILITY: ColumnId = ColumnId(8);
 
-pub const ALL: [ColumnId; 7] = [ID, NAMESPACE_ID, NAME, CAPACITY, PRIMARY_KEY_ID, TIME_DOMAIN, TIME_COLUMN];
+pub const ALL: [ColumnId; 8] = [ID, NAMESPACE_ID, NAME, CAPACITY, PRIMARY_KEY_ID, TIME_DOMAIN, TIME_COLUMN, DURABILITY];

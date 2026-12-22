@@ -8,6 +8,7 @@ use reifydb_core::{
 		column::{Column, ColumnIndex},
 		id::{
 			column::ColumnId,
+			durability::Durability,
 			object::{NamespaceId, TableId},
 		},
 		partition::{PartitionColumn, encode_partition_by},
@@ -50,6 +51,7 @@ pub struct TableToCreate {
 	pub columns: Vec<TableColumnToCreate>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
+	pub durability: Durability,
 }
 
 use reifydb_value::error::ValueError;
@@ -62,7 +64,7 @@ impl CatalogStore {
 		let namespace_id = to_create.namespace;
 		Self::reject_existing_table(txn, namespace_id, &to_create.name)?;
 
-		let table_id = SystemSequence::next_table_id(txn)?;
+		let table_id = SystemSequence::next_table_id(txn, to_create.durability)?;
 		let name = to_create.name.clone();
 		let partition_by = to_create.partition_by.clone();
 		let time = to_create.time.clone();
@@ -128,7 +130,7 @@ impl CatalogStore {
 
 	fn store_table(txn: &mut AdminTransaction, table: &Table) -> Result<(), ValueError> {
 		let mut row = table::allocate();
-		table::set_id(&mut row, u64::from(table.id));
+		table::set_id(&mut row, table.id.number());
 		table::set_namespace(&mut row, u64::from(table.namespace));
 		table::set_name(&mut row, &table.name);
 
@@ -149,7 +151,7 @@ impl CatalogStore {
 		name: &str,
 	) -> Result<(), ValueError> {
 		let mut row = table_namespace::allocate();
-		table_namespace::set_id(&mut row, u64::from(table));
+		table_namespace::set_id(&mut row, table.number());
 		table_namespace::set_name(&mut row, name);
 		txn.set(vec![(NamespaceTableKey::new(namespace, table).into(), row.freeze().into())])?;
 		Ok(())

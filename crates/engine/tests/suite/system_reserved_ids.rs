@@ -21,6 +21,7 @@ use reifydb_core::{
 	interface::catalog::id::{
 		buffer::SeriesId,
 		column::ColumnId,
+		durability::Durability,
 		object::{NamespaceId, TableId},
 	},
 };
@@ -114,13 +115,14 @@ fn system_series_use_reserved_ids_and_first_user_source_starts_at_16385() {
 				primary_key_columns: None,
 				partition_by: vec![],
 				time: TimeSource::Processing,
+				durability: Durability::Persistent,
 			},
 		)
 		.expect("create user table");
 
 	assert_eq!(
 		table.id,
-		TableId(16385),
+		TableId::persistent(16385),
 		"first user table must start at the reserved boundary regardless of how many system series exist"
 	);
 	assert!(

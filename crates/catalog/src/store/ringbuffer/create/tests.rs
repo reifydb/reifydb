@@ -2,8 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::key::namespace::NamespaceRingBufferKey;
-use reifydb_testing::engine::create_test_admin_transaction;
+use reifydb_core::{
+	common::CommitVersion,
+	interface::catalog::{
+		id::{durability::Durability, object::NamespaceId},
+		ringbuffer::RingBuffer,
+		storage::StorageId,
+	},
+	key::namespace::NamespaceRingBufferKey,
+};
+use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
@@ -11,7 +19,11 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::{store::ringbuffer::shape::ringbuffer_namespace, test_utils::ensure_test_namespace};
+use crate::{
+	cache::{CatalogCache, load::CatalogCacheLoader},
+	store::ringbuffer::shape::ringbuffer_namespace,
+	test_utils::ensure_test_namespace,
+};
 
 #[test]
 fn test_create_simple_ringbuffer() {
@@ -42,11 +54,12 @@ fn test_create_simple_ringbuffer() {
 		],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let result = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
 
-	assert!(result.id.0 > 0);
+	assert!(result.id.number() > 0);
 	assert_eq!(result.namespace, test_namespace.id());
 	assert_eq!(result.name, "trades");
 	assert_eq!(result.capacity, 1000);
@@ -68,11 +81,12 @@ fn test_create_ringbuffer_empty_columns() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let result = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
 
-	assert!(result.id.0 > 0);
+	assert!(result.id.number() > 0);
 	assert_eq!(result.namespace, test_namespace.id());
 	assert_eq!(result.name, "empty_buffer");
 	assert_eq!(result.capacity, 100);
@@ -91,10 +105,11 @@ fn test_create_duplicate_ringbuffer() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let result = CatalogStore::create_ringbuffer(&mut txn, to_create.clone()).unwrap();
-	assert!(result.id.0 > 0);
+	assert!(result.id.number() > 0);
 	assert_eq!(result.namespace, test_namespace.id());
 	assert_eq!(result.name, "test_ringbuffer");
 
@@ -114,6 +129,7 @@ fn test_ringbuffer_linked_to_namespace() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -125,6 +141,7 @@ fn test_ringbuffer_linked_to_namespace() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -161,6 +178,7 @@ fn test_create_ringbuffer_with_metadata() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let result = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -184,6 +202,7 @@ fn test_create_multiple_ringbuffers_with_different_capacities() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	let small_result = CatalogStore::create_ringbuffer(&mut txn, small).unwrap();
 	assert_eq!(small_result.capacity, 10);
@@ -195,6 +214,7 @@ fn test_create_multiple_ringbuffers_with_different_capacities() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	let medium_result = CatalogStore::create_ringbuffer(&mut txn, medium).unwrap();
 	assert_eq!(medium_result.capacity, 1000);
@@ -206,6 +226,7 @@ fn test_create_multiple_ringbuffers_with_different_capacities() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	let large_result = CatalogStore::create_ringbuffer(&mut txn, large).unwrap();
 	assert_eq!(large_result.capacity, 1000000);
@@ -254,6 +275,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 		columns: columns.clone(),
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let result = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -287,6 +309,7 @@ fn a_ringbuffer_round_trips_its_populator() {
 			time: TimeSource::Event {
 				ts: "at".to_string(),
 			},
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();
@@ -318,10 +341,67 @@ fn a_bare_ringbuffer_round_trips_as_processing() {
 			columns: vec![],
 			partition_by: vec![],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();
 
 	assert_eq!(created.time, TimeSource::Processing);
 	assert_eq!(created.time.ts(), None);
+}
+
+fn ringbuffer_with(name: &str, durability: Durability) -> (TestAdminTransaction, NamespaceId, RingBuffer) {
+	let mut txn = create_test_admin_transaction();
+	let namespace = ensure_test_namespace(&mut txn).id();
+	let created = CatalogStore::create_ringbuffer(
+		&mut txn,
+		RingBufferToCreate {
+			namespace,
+			name: Fragment::internal(name),
+			capacity: 10,
+			columns: vec![],
+			partition_by: vec![],
+			time: TimeSource::Processing,
+			durability,
+		},
+	)
+	.unwrap();
+	(txn, namespace, created)
+}
+
+#[test]
+fn a_ringbuffer_created_volatile_gets_a_volatile_id_without_a_ttl() {
+	// Without this a volatile ring buffer still needs a row ttl and the two settings are not independent.
+	let (mut txn, _, created) = ringbuffer_with("mem", Durability::Volatile);
+	assert_eq!(created.id.durability(), Durability::Volatile);
+	let settings =
+		CatalogStore::find_row_settings(&mut Transaction::Admin(&mut txn), StorageId::RingBuffer(created.id));
+	assert_eq!(settings.unwrap(), None);
+}
+
+#[test]
+fn a_ringbuffer_created_persistent_gets_a_persistent_id() {
+	// Without the declared durability reaching the id every ring buffer would be created with one fixed durability.
+	let (_txn, _, created) = ringbuffer_with("disk", Durability::Persistent);
+	assert_eq!(created.id.durability(), Durability::Persistent);
+}
+
+#[test]
+fn a_volatile_ringbuffer_is_found_volatile_by_id_and_by_name_after_a_cache_reload() {
+	// Without the durability byte in the own row and the name link row a reloaded ring buffer reports persistent.
+	let (mut txn, namespace, created) = ringbuffer_with("mem", Durability::Volatile);
+	let rx = &mut Transaction::Admin(&mut txn);
+
+	let by_id = CatalogStore::find_ringbuffer(rx, created.id).unwrap().expect("found by id");
+	assert_eq!(by_id.id, created.id);
+	let by_name = CatalogStore::find_ringbuffer_by_name(rx, namespace, "mem").unwrap().expect("found by name");
+	assert_eq!(by_name.id, created.id);
+
+	let cache = CatalogCache::new();
+	CatalogCacheLoader::load_all(rx, &cache).unwrap();
+	let cached = cache.find_ringbuffer_at(created.id, CommitVersion(u64::MAX)).expect("ring buffer in the cache");
+	assert_eq!(cached.id.durability(), Durability::Volatile);
+	let named =
+		cache.find_ringbuffer_by_name_at(namespace, "mem", CommitVersion(u64::MAX)).expect("name in the cache");
+	assert_eq!(named.id, created.id);
 }

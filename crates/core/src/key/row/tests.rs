@@ -105,7 +105,7 @@ use crate::key::typed::{BoundedKey, DenseKey};
 #[test]
 fn row_key_encode_decode() {
 	let key = RowKey {
-		storage: StorageId::table(0xABCD),
+		storage: StorageId::table(TableId::persistent(0xABCD)),
 		row: RowNumber(0x123456789ABCDEF0),
 	};
 	let encoded = key.encode();
@@ -118,7 +118,7 @@ fn row_key_encode_decode() {
 	assert_eq!(encoded.as_slice(), expected);
 
 	let key = RowKey::decode(&encoded).unwrap();
-	assert_eq!(key.storage, StorageId::table(0xABCD));
+	assert_eq!(key.storage, StorageId::table(TableId::persistent(0xABCD)));
 	assert_eq!(key.row, 0x123456789ABCDEF0);
 }
 
@@ -145,15 +145,15 @@ fn row_key_encode_decode_view() {
 #[test]
 fn test_order_preserving() {
 	let key1 = RowKey {
-		storage: StorageId::table(1),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(100),
 	};
 	let key2 = RowKey {
-		storage: StorageId::table(1),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(200),
 	};
 	let key3 = RowKey {
-		storage: StorageId::table(2),
+		storage: StorageId::table(TableId::persistent(2)),
 		row: RowNumber(1),
 	};
 
@@ -168,7 +168,7 @@ fn test_order_preserving() {
 #[test]
 fn test_row_ident_roundtrip() {
 	let key = RowKey {
-		storage: StorageId::table(7),
+		storage: StorageId::table(TableId::persistent(7)),
 		row: RowNumber(42),
 	};
 
@@ -179,7 +179,7 @@ fn test_row_ident_roundtrip() {
 
 #[test]
 fn test_row_ident_ordering_matches_the_encoded_key() {
-	let storage = StorageId::table(1);
+	let storage = StorageId::table(TableId::persistent(1));
 	let one = StorageRowKey::new(RowNumber(1));
 	let two = StorageRowKey::new(RowNumber(2));
 
@@ -214,14 +214,14 @@ use crate::key::row::meta::RowSequenceKey;
 #[test]
 fn row_sequence_key_encode_decode() {
 	let key = RowSequenceKey {
-		storage: StorageId::table(0xABCD),
+		storage: StorageId::table(TableId::persistent(0xABCD)),
 	};
 	let encoded = key.encode();
 	let expected = vec![0xF7, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x32];
 	assert_eq!(encoded.as_slice(), expected);
 
 	let key = RowSequenceKey::decode(&encoded).unwrap();
-	assert_eq!(key.storage, StorageId::table(0xABCD));
+	assert_eq!(key.storage, StorageId::table(TableId::persistent(0xABCD)));
 }
 
 #[test]
@@ -250,7 +250,7 @@ use crate::{
 #[test]
 fn test_row_settings_key_encoding() {
 	let key = RowSettingsKey {
-		storage: StorageId::Table(TableId(42)),
+		storage: StorageId::Table(TableId::persistent(42)),
 	};
 
 	let encoded = key.encode();
@@ -272,7 +272,7 @@ fn test_row_settings_key_roundtrip_view() {
 #[test]
 fn test_row_settings_key_roundtrip_ringbuffer() {
 	let key = RowSettingsKey {
-		storage: StorageId::RingBuffer(RingBufferId(99)),
+		storage: StorageId::RingBuffer(RingBufferId::persistent(99)),
 	};
 
 	let encoded = key.encode();
@@ -283,7 +283,7 @@ fn test_row_settings_key_roundtrip_ringbuffer() {
 #[test]
 fn test_row_settings_key_roundtrip_series() {
 	let key = RowSettingsKey {
-		storage: StorageId::Series(SeriesId(7)),
+		storage: StorageId::Series(SeriesId::persistent(7)),
 	};
 
 	let encoded = key.encode();
@@ -326,7 +326,7 @@ use crate::{
 #[test]
 fn test_table_roundtrip() {
 	let key = PartitionedRowKey {
-		storage: StorageId::Table(TableId(7)),
+		storage: StorageId::Table(TableId::persistent(7)),
 		partition: part("us"),
 		row: RowNumber(42),
 	};
@@ -347,8 +347,8 @@ fn test_view_roundtrip() {
 
 #[test]
 fn test_storage_of() {
-	let key = PartitionedRowKey::encoded(StorageId::Table(TableId(42)), part("us"), RowNumber(1));
-	assert_eq!(PartitionedRowKey::storage_of(&key), Some(StorageId::Table(TableId(42))));
+	let key = PartitionedRowKey::encoded(StorageId::Table(TableId::persistent(42)), part("us"), RowNumber(1));
+	assert_eq!(PartitionedRowKey::storage_of(&key), Some(StorageId::Table(TableId::persistent(42))));
 }
 
 #[test]
@@ -360,7 +360,7 @@ fn test_storage_of_rejects_a_rowless_object() {
 
 #[test]
 fn test_partition_rows_cluster_together() {
-	let storage = StorageId::Table(TableId(1));
+	let storage = StorageId::Table(TableId::persistent(1));
 	let us_a = PartitionedRowKey::encoded(storage, part("us"), RowNumber(1));
 	let us_b = PartitionedRowKey::encoded(storage, part("us"), RowNumber(2));
 	let eu = PartitionedRowKey::encoded(storage, part("eu"), RowNumber(1));
@@ -374,7 +374,7 @@ fn test_partition_rows_cluster_together() {
 
 #[test]
 fn partitioned_row_key_partition_range_contains_only_its_partition() {
-	let storage = StorageId::Table(TableId(1));
+	let storage = StorageId::Table(TableId::persistent(1));
 	let range = PartitionedRowKey::partition_range(storage, part("us")).encode();
 	let us = PartitionedRowKey::encoded(storage, part("us"), RowNumber(500));
 	let eu = PartitionedRowKey::encoded(storage, part("eu"), RowNumber(1));
@@ -391,7 +391,7 @@ fn test_partitioned_row_ident_keeps_every_partition_byte() {
 		let ident = StoragePartitionedRowKey::new(partition.clone(), RowNumber(1));
 		assert_eq!(ident.partition(), partition);
 
-		let storage = StorageId::Table(TableId(7));
+		let storage = StorageId::Table(TableId::persistent(7));
 		let encoded = PartitionedRowKey::encoded(storage, ident.partition(), ident.row());
 		let decoded = PartitionedRowKey::decode(&encoded).unwrap();
 		assert_eq!(decoded.partition, partition, "the partition must survive the encoded key byte for byte");
@@ -429,12 +429,12 @@ fn test_partitioned_row_ident_low_is_the_empty_partition_and_the_greatest_row() 
 
 #[test]
 fn test_decode_rejects_trailing_bytes() {
-	let exact = RowKey::encoded(StorageId::table(7), RowNumber(42));
+	let exact = RowKey::encoded(StorageId::table(TableId::persistent(7)), RowNumber(42));
 	assert_eq!(exact.as_slice().len(), 18);
 	assert_eq!(
 		RowKey::decode(&exact),
 		Some(RowKey {
-			storage: StorageId::table(7),
+			storage: StorageId::table(TableId::persistent(7)),
 			row: RowNumber(42)
 		})
 	);
@@ -500,7 +500,7 @@ fn test_decode_refuses_the_other_kind_and_trailing_bytes() {
 #[test]
 fn test_ord_matches_the_encoded_byte_order() {
 	let mut keys = [
-		SortedViewRowKey::new(StorageId::table(3), run(&[0x10]), RowNumber(1)),
+		SortedViewRowKey::new(StorageId::table(TableId::persistent(3)), run(&[0x10]), RowNumber(1)),
 		SortedViewRowKey::new(StorageId::view(3), run(&[0x10]), RowNumber(1)),
 		SortedViewRowKey::new(StorageId::view(4), run(&[0x10]), RowNumber(1)),
 		SortedViewRowKey::new(StorageId::view(3), run(&[0x10]), RowNumber(2)),
@@ -584,4 +584,35 @@ fn test_the_helpers_still_read_the_new_layout() {
 	assert_eq!(PartitionedSortedViewRowKey::storage_of(&partitioned), Some(storage));
 	assert_eq!(PartitionedSortedViewRowKey::row_of(&partitioned), Some(RowNumber(9)));
 	assert_eq!(SortedViewRowKey::row_of(&partitioned), None);
+}
+
+#[test]
+fn a_row_key_keeps_the_durability_through_encode_and_decode() {
+	// Without the type byte in the key the store decides durability from a number that cannot hold it.
+	for storage in [
+		StorageId::Table(TableId::volatile(7)),
+		StorageId::RingBuffer(RingBufferId::volatile(7)),
+		StorageId::Series(SeriesId::volatile(7)),
+		StorageId::Table(TableId::persistent(7)),
+	] {
+		let plain = RowKey::encoded(storage, RowNumber(1));
+		assert_eq!(RowKey::decode(&plain).map(|key| key.storage), Some(storage));
+
+		let split = PartitionedRowKey::encoded(storage, part("a"), RowNumber(1));
+		assert_eq!(PartitionedRowKey::storage_of(&split), Some(storage));
+
+		let sorted = sorted_view(storage, &[0xAA; 8], RowNumber(1));
+		assert_eq!(SortedViewRowKey::storage_of(&sorted), Some(storage));
+
+		let both = partitioned(storage, part("a"), &[0xAA; 8], RowNumber(1));
+		assert_eq!(PartitionedSortedViewRowKey::storage_of(&both), Some(storage));
+	}
+}
+
+#[test]
+fn a_volatile_and_a_persistent_key_of_the_same_number_never_share_bytes() {
+	// Without distinct bytes a volatile row and a persistent row of one number overwrite each other.
+	let volatile = RowKey::encoded(StorageId::Table(TableId::volatile(7)), RowNumber(1));
+	let persistent = RowKey::encoded(StorageId::Table(TableId::persistent(7)), RowNumber(1));
+	assert_ne!(volatile, persistent);
 }

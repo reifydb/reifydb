@@ -28,7 +28,7 @@ fn rows() -> Vec<(TaggedKey, EncodedKey)> {
 	for storage in [1u64, 2, 3] {
 		for row in [1u64, 2, u64::MAX] {
 			let key = RowKey {
-				storage: StorageId::table(storage),
+				storage: StorageId::table(TableId::persistent(storage)),
 				row: RowNumber(row),
 			};
 			let encoded = key.encode();
@@ -37,7 +37,7 @@ fn rows() -> Vec<(TaggedKey, EncodedKey)> {
 	}
 	for table in [1u64, 2] {
 		let key = TableKey {
-			table: TableId(table),
+			table: TableId::persistent(table),
 		};
 		let encoded = key.encode();
 		out.push((TaggedKey::from(key), encoded));
@@ -83,7 +83,7 @@ fn a_typed_key_bound_orders_exactly_like_its_encoding() {
 #[test]
 fn a_storage_prefix_selects_the_same_rows_as_the_encoded_range() {
 	for storage in [1u64, 2, 3] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		let byte_start = RowKey::storage_start(storage);
 		let byte_end = RowKey::storage_end(storage);
 		let typed_start = storage_start(storage);
@@ -112,7 +112,7 @@ fn a_storage_prefix_selects_the_same_rows_as_the_encoded_range() {
 #[test]
 fn a_field_prefix_bound_encodes_to_the_bytes_its_byte_producer_writes() {
 	for storage in [1u64, 2, u64::MAX] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		assert_eq!(storage_start(storage).encode(), RowKey::storage_start(storage), "{storage:?}");
 		assert_eq!(storage_end(storage).encode(), RowKey::storage_end(storage), "{storage:?}");
 	}
@@ -136,7 +136,7 @@ fn storage_fields(storage: StorageId) -> Vec<OwnedField> {
 #[test]
 fn the_object_id_field_pair_encodes_to_what_extend_object_id_writes() {
 	for storage in [0u64, 1, 255, u64::MAX] {
-		let object = ObjectId::from(StorageId::table(storage));
+		let object = ObjectId::from(StorageId::table(TableId::persistent(storage)));
 		let mut replayed = Vec::new();
 		for field in object_fields(object) {
 			field.encode(&mut replayed);
@@ -150,7 +150,7 @@ fn the_object_id_field_pair_encodes_to_what_extend_object_id_writes() {
 #[test]
 fn a_field_prefix_range_encodes_to_the_span_the_byte_prefix_helper_computes() {
 	for storage in [1u64, 2, 255, u64::MAX] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		let typed = TaggedKeyBoundRange::prefix(KeyTag::Row, storage_fields(storage));
 		let bytes = EncodedKeyRange::prefix(RowKey::storage_start(storage).as_slice());
 		let encoded = typed.encode();
@@ -162,7 +162,7 @@ fn a_field_prefix_range_encodes_to_the_span_the_byte_prefix_helper_computes() {
 #[test]
 fn a_prefix_range_selects_the_same_keys_typed_as_it_does_encoded() {
 	for storage in [1u64, 2, 3] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		let typed = TaggedKeyBoundRange::prefix(KeyTag::Row, storage_fields(storage));
 		let bytes = EncodedKeyRange::prefix(RowKey::storage_start(storage).as_slice());
 		let (Bound::Included(typed_start), Bound::Excluded(typed_end)) =
@@ -210,7 +210,7 @@ fn mixed_bounds() -> Vec<TaggedKeyBound> {
 		TaggedKeyBound::KindEnd(KeyTag::Table),
 	];
 	for storage in [1u64, 2, 3] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		out.push(TaggedKeyBound::prefix(KeyTag::Row, storage_fields(storage)));
 		out.push(TaggedKeyBound::prefix_end(KeyTag::Row, storage_fields(storage)));
 	}
@@ -247,7 +247,7 @@ fn ordering_over_every_bound_shape_is_a_total_order() {
 #[test]
 fn a_prefix_end_sorts_above_every_key_that_extends_its_prefix() {
 	for storage in [1u64, 2, 3] {
-		let storage = StorageId::table(storage);
+		let storage = StorageId::table(TableId::persistent(storage));
 		let end = TaggedKeyBound::prefix_end(KeyTag::Row, storage_fields(storage));
 		let start = TaggedKeyBound::prefix(KeyTag::Row, storage_fields(storage));
 		let mut extensions = 0;
@@ -302,7 +302,7 @@ use crate::{
 };
 
 fn table() -> ObjectId {
-	ObjectId::Table(TableId(1))
+	ObjectId::Table(TableId::persistent(1))
 }
 
 fn index() -> IndexId {

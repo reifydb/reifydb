@@ -34,7 +34,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn row_key(n: u64) -> EncodedKey {
 	RowKey {
-		storage: StorageId::Table(TableId(1)),
+		storage: StorageId::Table(TableId::persistent(1)),
 		row: RowNumber(n),
 	}
 	.encode()

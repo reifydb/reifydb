@@ -11,6 +11,7 @@ use reifydb_core::{
 		column::Column,
 		id::{
 			column::ColumnId,
+			durability::Durability,
 			index::PrimaryKeyId,
 			object::{NamespaceId, TableId},
 		},
@@ -62,6 +63,7 @@ pub struct TableToCreate {
 	pub primary_key_columns: Option<Vec<String>>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
+	pub durability: Durability,
 }
 
 impl TableToCreate {
@@ -94,6 +96,7 @@ impl From<TableToCreate> for StoreTableToCreate {
 			columns: to_create.columns.into_iter().map(|c| c.into()).collect(),
 			partition_by: to_create.partition_by,
 			time: to_create.time,
+			durability: to_create.durability,
 		}
 	}
 }

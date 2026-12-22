@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{delta::Delta, key::series::SeriesRowKey};
+use reifydb_core::{delta::Delta, interface::catalog::id::buffer::SeriesId, key::series::SeriesRowKey};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::util::cowvec::CowVec;
 
@@ -13,7 +13,7 @@ fn an_update_hands_the_old_row_of_each_key_to_the_store() {
 	let mut admin = create_test_admin_transaction();
 	let key = |sequence: u64| -> TaggedKey {
 		SeriesRowKey {
-			storage: StorageId::series(1),
+			storage: StorageId::series(SeriesId::persistent(1)),
 			variant_tag: None,
 			key: 1,
 			sequence,

@@ -9,6 +9,8 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
+use crate::interface::catalog::id::durability::Durability;
+
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]
 pub struct NamespaceId(pub u64);
@@ -71,87 +73,45 @@ impl<'de> Deserialize<'de> for NamespaceId {
 	}
 }
 
-#[repr(transparent)]
-#[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]
-pub struct TableId(pub u64);
+#[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash, Serialize, Deserialize)]
+pub struct TableId {
+	number: u64,
+	durability: Durability,
+}
+
+impl TableId {
+	pub const fn new(number: u64, durability: Durability) -> Self {
+		Self {
+			number,
+			durability,
+		}
+	}
+
+	pub const fn persistent(number: u64) -> Self {
+		Self::new(number, Durability::Persistent)
+	}
+
+	pub const fn volatile(number: u64) -> Self {
+		Self::new(number, Durability::Volatile)
+	}
+
+	pub const fn number(&self) -> u64 {
+		self.number
+	}
+
+	pub const fn durability(&self) -> Durability {
+		self.durability
+	}
+}
 
 impl Display for TableId {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		Display::fmt(&self.0, f)
-	}
-}
-
-impl Deref for TableId {
-	type Target = u64;
-
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-
-impl PartialEq<u64> for TableId {
-	fn eq(&self, other: &u64) -> bool {
-		self.0.eq(other)
-	}
-}
-
-impl From<TableId> for u64 {
-	fn from(value: TableId) -> Self {
-		value.0
+		Display::fmt(&self.number, f)
 	}
 }
 
 impl TableId {
-	pub const SOURCE_COMPLETENESS: TableId = TableId(1034);
-
-	#[inline]
-	pub fn to_u64(self) -> u64 {
-		self.0
-	}
-}
-
-impl From<i32> for TableId {
-	fn from(value: i32) -> Self {
-		Self(value as u64)
-	}
-}
-
-impl From<u64> for TableId {
-	fn from(value: u64) -> Self {
-		Self(value)
-	}
-}
-
-impl Serialize for TableId {
-	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-	where
-		S: Serializer,
-	{
-		serializer.serialize_u64(self.0)
-	}
-}
-
-impl<'de> Deserialize<'de> for TableId {
-	fn deserialize<D>(deserializer: D) -> Result<TableId, D::Error>
-	where
-		D: Deserializer<'de>,
-	{
-		struct U64Visitor;
-
-		impl Visitor<'_> for U64Visitor {
-			type Value = TableId;
-
-			fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-				formatter.write_str("an unsigned 64-bit number")
-			}
-
-			fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
-				Ok(TableId(value))
-			}
-		}
-
-		deserializer.deserialize_u64(U64Visitor)
-	}
+	pub const SOURCE_COMPLETENESS: TableId = TableId::persistent(1034);
 }
 
 #[repr(transparent)]

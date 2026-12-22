@@ -20,7 +20,7 @@ use reifydb_testing::chaos_test;
 
 use crate::workload::{Params, drive};
 
-pub const STORAGE: StorageId = StorageId::Table(TableId(1));
+pub const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 
 chaos_test!(multi_store_chaos, |seed| {
 	// The keyspace is wide enough to span many cache pages, so reads exercise warming and eviction.

@@ -122,7 +122,7 @@ fn dictionary_entry(dictionary: u64, hash: u8) -> DictionaryEntryKey {
 
 fn series_row(variant_tag: Option<u8>) -> SeriesRowKey {
 	SeriesRowKey {
-		storage: StorageId::series(1),
+		storage: StorageId::series(SeriesId::persistent(1)),
 		variant_tag,
 		key: 0,
 		sequence: 0,
@@ -136,7 +136,7 @@ fn test_cross_kind_order_reverses_the_discriminant() {
 			namespace: NamespaceId(1),
 		}),
 		probe(RowKey {
-			storage: StorageId::table(1),
+			storage: StorageId::table(TableId::persistent(1)),
 			row: RowNumber(1),
 		}),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(1))),
@@ -162,11 +162,11 @@ fn test_cross_kind_order_reverses_the_discriminant() {
 fn test_object_id_tag_ascends_while_its_id_descends() {
 	assert_ascending(&[
 		probe(ColumnKey {
-			object: ObjectId::table(2),
+			object: ObjectId::table(TableId::persistent(2)),
 			column: ColumnId(1),
 		}),
 		probe(ColumnKey {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			column: ColumnId(1),
 		}),
 		probe(ColumnKey {
@@ -188,7 +188,7 @@ fn test_series_row_variant_tag_polarity() {
 #[test]
 fn test_partitioned_series_row_variant_tag_polarity() {
 	let partitioned = |variant_tag| PartitionedSeriesRowKey {
-		storage: StorageId::series(1),
+		storage: StorageId::series(SeriesId::persistent(1)),
 		partition: Partition::from_encoded(&[1]),
 		variant_tag,
 		key: 0,
@@ -218,22 +218,22 @@ fn test_dictionary_entry_hash_sorts_ascending() {
 fn test_index_and_index_entry_encode_the_index_id_differently() {
 	assert_ascending(&[
 		probe(IndexKey {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			index: IndexId::primary(PrimaryKeyId(2)),
 		}),
 		probe(IndexKey {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			index: IndexId::primary(PrimaryKeyId(1)),
 		}),
 	]);
 	assert_ascending(&[
 		probe_encodable(IndexEntryKey::new(
-			ObjectId::table(1),
+			ObjectId::table(TableId::persistent(1)),
 			IndexId::primary(PrimaryKeyId(1)),
 			EncodedIndexKey::new([0x01u8]),
 		)),
 		probe_encodable(IndexEntryKey::new(
-			ObjectId::table(1),
+			ObjectId::table(TableId::persistent(1)),
 			IndexId::primary(PrimaryKeyId(1)),
 			EncodedIndexKey::new([0x02u8]),
 		)),
@@ -258,11 +258,11 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 			namespace: NamespaceId(2),
 		}),
 		probe(RowKey {
-			storage: StorageId::table(1),
+			storage: StorageId::table(TableId::persistent(1)),
 			row: RowNumber(1),
 		}),
 		probe(RowKey {
-			storage: StorageId::table(1),
+			storage: StorageId::table(TableId::persistent(1)),
 			row: RowNumber(2),
 		}),
 		probe(RowKey {
@@ -270,7 +270,7 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 			row: RowNumber(1),
 		}),
 		probe(ColumnKey {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			column: ColumnId(1),
 		}),
 		probe(ColumnKey {
@@ -278,16 +278,16 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 			column: ColumnId(1),
 		}),
 		probe(IndexKey {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			index: IndexId::primary(PrimaryKeyId(1)),
 		}),
 		probe_encodable(IndexEntryKey::new(
-			ObjectId::table(1),
+			ObjectId::table(TableId::persistent(1)),
 			IndexId::primary(PrimaryKeyId(1)),
 			EncodedIndexKey::new([0x01u8]),
 		)),
 		probe_encodable(IndexEntryKey::new(
-			ObjectId::table(1),
+			ObjectId::table(TableId::persistent(1)),
 			IndexId::primary(PrimaryKeyId(1)),
 			EncodedIndexKey::new([0x01u8, 0x02]),
 		)),
@@ -318,13 +318,13 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe_encodable(QueueDeduplicationKey::new(QueueId(1), [0x01u8])),
 		probe_encodable(QueueDeduplicationKey::new(QueueId(1), [0x01u8, 0x02])),
-		probe_encodable(RingBufferMetadataKey::new(StorageId::ringbuffer(1))),
+		probe_encodable(RingBufferMetadataKey::new(StorageId::ringbuffer(RingBufferId::persistent(1)))),
 		probe_encodable(RingBufferMetadataKey::of(
-			StorageId::ringbuffer(1),
+			StorageId::ringbuffer(RingBufferId::persistent(1)),
 			Some(Partition::from_encoded(&[1])),
 		)),
 		probe_encodable(RingBufferMetadataKey::of(
-			StorageId::ringbuffer(1),
+			StorageId::ringbuffer(RingBufferId::persistent(1)),
 			Some(Partition::from_encoded(&[2])),
 		)),
 		probe(SortedViewRowKey::new(StorageId::view(1), SortRun::new([0x10u8]), RowNumber(1))),
@@ -346,7 +346,7 @@ fn probes() -> Vec<(TaggedKey, EncodedKey)> {
 			version: SystemVersion::Storage,
 		}),
 		probe(TableKey {
-			table: TableId(1),
+			table: TableId::persistent(1),
 		}),
 	]
 }
@@ -512,17 +512,17 @@ fn every_hand_written_key_projects_to_the_order_its_encoder_produces() {
 	assert_projection_matches_bytes(
 		vec![
 			probe_encodable(IndexEntryKey::new(
-				ObjectId::table(1),
+				ObjectId::table(TableId::persistent(1)),
 				IndexId::primary(PrimaryKeyId(1)),
 				EncodedIndexKey::new([0x01u8]),
 			)),
 			probe_encodable(IndexEntryKey::new(
-				ObjectId::table(1),
+				ObjectId::table(TableId::persistent(1)),
 				IndexId::primary(PrimaryKeyId(1)),
 				EncodedIndexKey::new([0x02u8]),
 			)),
 			probe_encodable(IndexEntryKey::new(
-				ObjectId::table(1),
+				ObjectId::table(TableId::persistent(1)),
 				IndexId::primary(PrimaryKeyId(2)),
 				EncodedIndexKey::new([0x01u8]),
 			)),
@@ -568,15 +568,15 @@ fn every_hand_written_key_projects_to_the_order_its_encoder_produces() {
 	assert_projection_matches_bytes(
 		vec![
 			probe_encodable(RingBufferMetadataKey::of(
-				StorageId::ringbuffer(1),
+				StorageId::ringbuffer(RingBufferId::persistent(1)),
 				Some(Partition::from_encoded(&[1])),
 			)),
 			probe_encodable(RingBufferMetadataKey::of(
-				StorageId::ringbuffer(1),
+				StorageId::ringbuffer(RingBufferId::persistent(1)),
 				Some(Partition::from_encoded(&[2])),
 			)),
 			probe_encodable(RingBufferMetadataKey::of(
-				StorageId::ringbuffer(2),
+				StorageId::ringbuffer(RingBufferId::persistent(2)),
 				Some(Partition::from_encoded(&[1])),
 			)),
 		],
@@ -635,15 +635,15 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			namespace: NamespaceId(1),
 		}),
 		probe(TableKey {
-			table: TableId(2),
+			table: TableId::persistent(2),
 		}),
 		probe(RowKey {
-			storage: StorageId::table(3),
+			storage: StorageId::table(TableId::persistent(3)),
 			row: RowNumber(4),
 		}),
 		probe(NamespaceTableKey {
 			namespace: NamespaceId(5),
-			table: TableId(6),
+			table: TableId::persistent(6),
 		}),
 		probe(SystemSequenceKey {
 			sequence: SequenceId(7),
@@ -666,16 +666,16 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			version: SystemVersion::Storage,
 		}),
 		probe(IndexKey {
-			object: ObjectId::table(14),
+			object: ObjectId::table(TableId::persistent(14)),
 			index: IndexId::primary(PrimaryKeyId(15)),
 		}),
 		probe_encodable(IndexEntryKey::new(
-			ObjectId::table(16),
+			ObjectId::table(TableId::persistent(16)),
 			IndexId::primary(PrimaryKeyId(17)),
 			EncodedIndexKey::new([0x01u8, 0x02]),
 		)),
 		probe(ColumnSequenceKey {
-			object: ObjectId::table(18),
+			object: ObjectId::table(TableId::persistent(18)),
 			column: ColumnId(19),
 		}),
 		probe(ViewKey {
@@ -690,14 +690,14 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		}),
 		probe_encodable(OperatorStateKey::new(OperatorId(24), GroupId::ROOT, KeyspaceId(2), [0x01u8, 0x02])),
 		probe(RingBufferKey {
-			ringbuffer: RingBufferId(25),
+			ringbuffer: RingBufferId::persistent(25),
 		}),
 		probe(NamespaceRingBufferKey {
 			namespace: NamespaceId(26),
-			ringbuffer: RingBufferId(27),
+			ringbuffer: RingBufferId::persistent(27),
 		}),
 		probe_encodable(RingBufferMetadataKey::of(
-			StorageId::ringbuffer(28),
+			StorageId::ringbuffer(RingBufferId::persistent(28)),
 			Some(Partition::from_encoded(&[3])),
 		)),
 		probe(FlowKey {
@@ -767,14 +767,14 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			handler: HandlerId(58),
 		}),
 		probe(SeriesKey {
-			series: SeriesId(59),
+			series: SeriesId::persistent(59),
 		}),
 		probe(NamespaceSeriesKey {
 			namespace: NamespaceId(60),
-			series: SeriesId(61),
+			series: SeriesId::persistent(61),
 		}),
 		probe(SeriesPartitionMetadataKey {
-			storage: StorageId::series(62),
+			storage: StorageId::series(SeriesId::persistent(62)),
 			partition: Partition::from_encoded(&u128::to_be_bytes(
 				0x0000_0001_0000_0002_0000_0003_0000_0004,
 			)),
@@ -837,7 +837,7 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			sink: SinkId(77),
 		}),
 		probe(RowSettingsKey {
-			storage: StorageId::ringbuffer(78),
+			storage: StorageId::ringbuffer(RingBufferId::persistent(78)),
 		}),
 		probe(ProcedureKey {
 			procedure: ProcedureId::persistent(79),
@@ -861,7 +861,7 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			block: ColumnBlockId(88),
 		}),
 		probe(SeriesColumnBlockKey {
-			series: SeriesId(89),
+			series: SeriesId::persistent(89),
 			partition: Partition::from_encoded(&u128::to_be_bytes(
 				0xDEAD_BEEF_0000_0001_0000_0000_0000_0002,
 			)),
@@ -878,12 +878,12 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			attribute: 95,
 		}),
 		probe(PartitionedRowKey {
-			storage: StorageId::table(96),
+			storage: StorageId::table(TableId::persistent(96)),
 			partition: Partition::from_encoded(&[97]),
 			row: RowNumber(98),
 		}),
 		probe(PartitionKey {
-			object: ObjectId::table(99),
+			object: ObjectId::table(TableId::persistent(99)),
 			partition: Partition::from_encoded(&[100]),
 		}),
 		probe(QueueKey {
@@ -898,13 +898,13 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 			relationship: RelationshipId(105),
 		}),
 		probe(SeriesRowKey {
-			storage: StorageId::series(106),
+			storage: StorageId::series(SeriesId::persistent(106)),
 			variant_tag: Some(5),
 			key: 107,
 			sequence: 108,
 		}),
 		probe(PartitionedSeriesRowKey {
-			storage: StorageId::series(109),
+			storage: StorageId::series(SeriesId::persistent(109)),
 			partition: Partition::from_encoded(&[110]),
 			variant_tag: None,
 			key: 111,
@@ -1067,7 +1067,7 @@ fn test_decode_rejects_bytes_that_name_no_live_kind() {
 #[test]
 fn test_decode_rejects_a_truncated_payload() {
 	let bytes = RowKey {
-		storage: StorageId::table(1),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(1),
 	}
 	.encode();
@@ -1079,7 +1079,7 @@ fn test_decode_rejects_a_truncated_payload() {
 #[test]
 fn test_index_entry_with_an_empty_suffix_round_trips() {
 	let key = IndexEntryKey::new(
-		ObjectId::table(1),
+		ObjectId::table(TableId::persistent(1)),
 		IndexId::primary(PrimaryKeyId(1)),
 		EncodedIndexKey::new([0u8; 0]),
 	);
@@ -1092,7 +1092,7 @@ fn test_index_entry_with_an_empty_suffix_round_trips() {
 fn test_any_key_fits_two_machine_words_beyond_an_encoded_key() {
 	assert_eq!(size_of::<EncodedKey>(), 48);
 	assert_eq!(size_of::<TaggedKey>(), 112);
-	assert_eq!(size_of::<PartitionedSortedViewRowKey>(), 104);
+	assert_eq!(size_of::<PartitionedSortedViewRowKey>(), 112);
 }
 
 #[test]
@@ -1139,7 +1139,7 @@ fn flow_storage_names_the_storage_of_every_flow_key_and_none_for_the_rest() {
 
 	let not_flow_keys: [TaggedKey; 5] = [
 		IndexEntryKey::new(
-			ObjectId::table(1),
+			ObjectId::table(TableId::persistent(1)),
 			IndexId::primary(PrimaryKeyId(1)),
 			EncodedIndexKey::new([0x01u8]),
 		)

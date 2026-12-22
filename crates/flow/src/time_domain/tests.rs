@@ -30,7 +30,7 @@ fn table(id: u64, time_domain: TimeDomain) -> FlowNode {
 	FlowNode::new(
 		OperatorId(id),
 		OperatorDef::SourceTable {
-			table: TableId(id),
+			table: TableId::persistent(id),
 			time_domain,
 		},
 	)
@@ -47,7 +47,7 @@ fn view_source(id: u64, view: ViewId) -> FlowNode {
 
 fn source_table(time_domain: TimeDomain) -> OperatorDef {
 	OperatorDef::SourceTable {
-		table: TableId(1),
+		table: TableId::persistent(1),
 		time_domain,
 	}
 }
@@ -253,7 +253,7 @@ fn lookup(id: u64, forget: Option<Duration>) -> FlowNode {
 		OperatorId(id),
 		OperatorDef::Lookup {
 			join_type: JoinType::Inner,
-			right: LookupObject::Table(TableId(9_000)),
+			right: LookupObject::Table(TableId::persistent(9_000)),
 			left: vec![],
 			alias: None,
 			with: LookupWith {

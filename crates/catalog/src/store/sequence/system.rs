@@ -9,6 +9,7 @@ use reifydb_core::{
 			buffer::{QueueId, RingBufferId, SeriesId},
 			column::{ColumnBlockId, ColumnId, ColumnPropertyId},
 			connector::BindingId,
+			durability::Durability,
 			index::PrimaryKeyId,
 			object::{NamespaceId, RelationshipId, TableId, ViewId},
 			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
@@ -130,8 +131,9 @@ impl SystemSequence {
 		GeneratorU64::next(txn, &NAMESPACE_KEY, Some(SYSTEM_RESERVED)).map(NamespaceId)
 	}
 
-	pub(crate) fn next_table_id(txn: &mut AdminTransaction) -> Result<TableId, ValueError> {
-		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED)).map(TableId)
+	pub(crate) fn next_table_id(txn: &mut AdminTransaction, durability: Durability) -> Result<TableId, ValueError> {
+		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED))
+			.map(|number| TableId::new(number, durability))
 	}
 
 	pub(crate) fn next_column_id(txn: &mut AdminTransaction) -> Result<ColumnId, ValueError> {
@@ -150,8 +152,12 @@ impl SystemSequence {
 		GeneratorU64::next(txn, &PRIMARY_KEY_KEY, Some(SYSTEM_RESERVED)).map(PrimaryKeyId)
 	}
 
-	pub(crate) fn next_ringbuffer_id(txn: &mut AdminTransaction) -> Result<RingBufferId, ValueError> {
-		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED)).map(RingBufferId)
+	pub(crate) fn next_ringbuffer_id(
+		txn: &mut AdminTransaction,
+		durability: Durability,
+	) -> Result<RingBufferId, ValueError> {
+		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED))
+			.map(|number| RingBufferId::new(number, durability))
 	}
 
 	pub(crate) fn next_queue_id(txn: &mut AdminTransaction) -> Result<QueueId, ValueError> {
@@ -174,8 +180,12 @@ impl SystemSequence {
 		GeneratorU64::next(txn, &HANDLER_KEY, Some(SYSTEM_RESERVED)).map(HandlerId)
 	}
 
-	pub(crate) fn next_series_id(txn: &mut AdminTransaction) -> Result<SeriesId, ValueError> {
-		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED)).map(SeriesId)
+	pub(crate) fn next_series_id(
+		txn: &mut AdminTransaction,
+		durability: Durability,
+	) -> Result<SeriesId, ValueError> {
+		GeneratorU64::next(txn, &SOURCE_KEY, Some(SYSTEM_RESERVED))
+			.map(|number| SeriesId::new(number, durability))
 	}
 
 	pub(crate) fn next_role_id(txn: &mut AdminTransaction) -> Result<RoleId, ValueError> {

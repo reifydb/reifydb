@@ -49,7 +49,7 @@ fn create_test_ringbuffer(id: RingBufferId, namespace: NamespaceId, name: &str) 
 #[test]
 fn test_set_and_find_ringbuffer() {
 	let catalog = CatalogCache::new();
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 	let ringbuffer = create_test_ringbuffer(rb_id, namespace_id, "test_rb");
 
@@ -68,7 +68,7 @@ fn test_set_and_find_ringbuffer() {
 #[test]
 fn test_find_ringbuffer_by_name() {
 	let catalog = CatalogCache::new();
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 	let ringbuffer = create_test_ringbuffer(rb_id, namespace_id, "named_rb");
 
@@ -87,7 +87,7 @@ fn test_find_ringbuffer_by_name() {
 #[test]
 fn test_ringbuffer_rename() {
 	let catalog = CatalogCache::new();
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let rb_v1 = create_test_ringbuffer(rb_id, namespace_id, "old_name");
@@ -112,7 +112,7 @@ fn test_ringbuffer_rename() {
 #[test]
 fn test_ringbuffer_deletion() {
 	let catalog = CatalogCache::new();
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	let ringbuffer = create_test_ringbuffer(rb_id, namespace_id, "deletable_rb");
@@ -132,7 +132,7 @@ fn test_ringbuffer_deletion() {
 #[test]
 fn test_find_latest_ringbuffer() {
 	let catalog = CatalogCache::new();
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 	let namespace_id = NamespaceId::SYSTEM;
 
 	assert_eq!(catalog.find_ringbuffer_at(rb_id, CommitVersion(u64::MAX)), None);
@@ -151,7 +151,7 @@ fn test_find_latest_ringbuffer() {
 fn test_find_latest_ringbuffer_by_name() {
 	let catalog = CatalogCache::new();
 	let namespace_id = NamespaceId::SYSTEM;
-	let rb_id = RingBufferId(1);
+	let rb_id = RingBufferId::persistent(1);
 
 	assert_eq!(catalog.find_ringbuffer_by_name_at(namespace_id, "test_rb", CommitVersion(u64::MAX)), None);
 

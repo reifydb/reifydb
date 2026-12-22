@@ -14,7 +14,7 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	common::CommitVersion,
 	delta::Delta,
-	interface::catalog::storage::StorageId,
+	interface::catalog::{id::durability::Durability, storage::StorageId},
 	key::{
 		KeyRangeCodec,
 		any::TaggedKey,
@@ -78,6 +78,15 @@ pub enum EntryKind {
 impl EntryKind {
 	pub fn caches_ranges(&self) -> bool {
 		matches!(self, Self::Source(_, EntryLayout::Row | EntryLayout::Series))
+	}
+
+	pub fn durability(&self) -> Durability {
+		match self {
+			EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => {
+				storage.durability()
+			}
+			EntryKind::Multi => Durability::Persistent,
+		}
 	}
 }
 

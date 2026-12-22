@@ -9,6 +9,7 @@ use crate::interface::catalog::id::{
 pub mod buffer;
 pub mod column;
 pub mod connector;
+pub mod durability;
 pub mod ephemeral_subscription;
 pub mod index;
 pub mod object;
@@ -80,17 +81,17 @@ const RESERVED_NAMESPACE_IDS: [u64; 60] = [
 ];
 
 const RESERVED_SOURCE_IDS: [u64; 11] = [
-	RingBufferId::REQUEST_HISTORY.0,
-	RingBufferId::STATEMENT_STATS.0,
-	SeriesId::RUNTIME_MEMORY_SNAPSHOTS.0,
-	SeriesId::RUNTIME_MVCC_SNAPSHOTS.0,
-	SeriesId::RUNTIME_OPERATORS_SNAPSHOTS.0,
-	SeriesId::PROFILER_SPANS_SNAPSHOTS.0,
-	SeriesId::INSTRUMENTS_SNAPSHOTS.0,
-	SeriesId::EPOCH_SNAPSHOTS.0,
-	SeriesId::LIFECYCLE_SNAPSHOTS.0,
-	SeriesId::FLOW_LATENCY_SNAPSHOTS.0,
-	TableId::SOURCE_COMPLETENESS.0,
+	RingBufferId::REQUEST_HISTORY.number(),
+	RingBufferId::STATEMENT_STATS.number(),
+	SeriesId::RUNTIME_MEMORY_SNAPSHOTS.number(),
+	SeriesId::RUNTIME_MVCC_SNAPSHOTS.number(),
+	SeriesId::RUNTIME_OPERATORS_SNAPSHOTS.number(),
+	SeriesId::PROFILER_SPANS_SNAPSHOTS.number(),
+	SeriesId::INSTRUMENTS_SNAPSHOTS.number(),
+	SeriesId::EPOCH_SNAPSHOTS.number(),
+	SeriesId::LIFECYCLE_SNAPSHOTS.number(),
+	SeriesId::FLOW_LATENCY_SNAPSHOTS.number(),
+	TableId::SOURCE_COMPLETENESS.number(),
 ];
 
 const RESERVED_RINGBUFFER_COLUMNS: [ColumnId; 17] = [

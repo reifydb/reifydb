@@ -15,7 +15,7 @@ fn test_ok() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -32,7 +32,7 @@ fn test_ok() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -47,7 +47,7 @@ fn test_ok() {
 	)
 	.unwrap();
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId(1)).unwrap();
+	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId::persistent(1)).unwrap();
 	assert_eq!(columns.len(), 2);
 
 	assert_eq!(columns[0].name, "a_col");
@@ -65,7 +65,7 @@ fn test_empty() {
 	let mut txn = create_test_admin_transaction();
 	ensure_test_table(&mut txn);
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId(1)).unwrap();
+	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId::persistent(1)).unwrap();
 	assert!(columns.is_empty());
 }
 
@@ -73,6 +73,6 @@ fn test_empty() {
 fn test_table_does_not_exist() {
 	let mut txn = create_test_admin_transaction();
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId(1)).unwrap();
+	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId::persistent(1)).unwrap();
 	assert!(columns.is_empty());
 }

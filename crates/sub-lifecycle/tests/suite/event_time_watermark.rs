@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	interface::catalog::object::ObjectId,
+	interface::catalog::{id::object::TableId, object::ObjectId},
 	lifecycle::{
 		class::{Floor, LifecycleClass},
 		metrics::LifecycleMetrics,
@@ -118,7 +118,7 @@ fn hydrate_never_lowers_a_live_watermark() {
 	// A start-up commit reaches the map before hydrate, so an older saved value must not overwrite it.
 	let t = TestEngine::new();
 	let engine = t.inner().clone();
-	let object = ObjectId::table(7);
+	let object = ObjectId::table(TableId::persistent(7));
 	let saved = EventTimeWatermarks::default();
 	saved.advance(object, seconds(5));
 	saved.persist(&engine).expect("the watermark saves");

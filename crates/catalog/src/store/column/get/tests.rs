@@ -44,7 +44,7 @@ fn test_digest_column_type_round_trips() {
 	create_test_column(&mut txn, "plain", TypeConstraint::of(plain.clone()), vec![]);
 	create_test_column(&mut txn, "optional", TypeConstraint::optional_of(optional.clone()), vec![]);
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId(1)).unwrap();
+	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut txn), TableId::persistent(1)).unwrap();
 
 	let types: Vec<_> = columns.iter().map(|c| (c.name.as_str(), c.constraint.clone())).collect();
 	assert_eq!(

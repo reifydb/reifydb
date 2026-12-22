@@ -5,10 +5,7 @@ use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{
-				index::PrimaryKeyId,
-				object::{NamespaceId, TableId},
-			},
+			id::{index::PrimaryKeyId, object::NamespaceId},
 			key::PrimaryKey,
 			object::ObjectId,
 			partition::decode_partition_by,
@@ -16,7 +13,8 @@ use reifydb_core::{
 		},
 		store::MultiVersionRow,
 	},
-	key::catalog::object::TableKey,
+	internal_err,
+	key::{any::TaggedKey, catalog::object::TableKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
@@ -54,9 +52,12 @@ pub(crate) fn load_tables(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 	Ok(())
 }
 
-fn convert_table<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<Table, ValueError> {
+fn convert_table(multi: MultiVersionRow<TaggedKey>, primary_key: Option<PrimaryKey>) -> Result<Table, ValueError> {
 	let bytes = EncodedCatalogRow::from(multi.bytes);
-	let id = TableId(table::get_id(&bytes));
+	let TaggedKey::Table(key) = &multi.key else {
+		return internal_err!("table row holds a key of another kind: {:?}", multi.key);
+	};
+	let id = key.table;
 	let namespace = NamespaceId(table::get_namespace(&bytes));
 	let name = table::get_name(&bytes).to_string();
 

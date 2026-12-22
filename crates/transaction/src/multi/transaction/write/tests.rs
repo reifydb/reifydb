@@ -8,7 +8,10 @@ use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	delta::SetPre,
 	event::{EventListener, transaction::PostCommitEvent},
-	interface::catalog::id::{buffer::QueueId, object::ViewId},
+	interface::catalog::id::{
+		buffer::QueueId,
+		object::{TableId, ViewId},
+	},
 	key::{partition::PartitionKey, queue::QueueDeduplicationKey},
 	wal::CommitLayer,
 };
@@ -72,7 +75,7 @@ fn commit_version_stays_protected_from_query_done_until_race_until_finalized() {
 }
 
 fn storage() -> StorageId {
-	StorageId::table(7)
+	StorageId::table(TableId::persistent(7))
 }
 
 fn row_range_bytes(start: Bound<StorageRowKey>, end: Bound<StorageRowKey>) -> EncodedKeyRange {

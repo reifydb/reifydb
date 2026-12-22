@@ -8,6 +8,7 @@ use reifydb_catalog::catalog::{
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
+		id::durability::Durability,
 		partition::PartitionColumn,
 		procedure::RunAs,
 		queue::{QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
@@ -45,7 +46,6 @@ pub struct CreateDeferredViewNode {
 	pub as_clause: Vec<LogicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 }
 
@@ -73,7 +73,6 @@ pub struct WindowedViewGroupMember {
 	pub view: MaybeQualifiedDeferredViewIdentifier,
 	pub duration: Duration,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 	pub as_clause: Vec<LogicalPlan>,
 }
@@ -86,7 +85,6 @@ pub struct CreateTransactionalViewNode {
 	pub as_clause: Vec<LogicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 }
 
 #[derive(Debug)]
@@ -116,7 +114,7 @@ pub struct CreateTableNode {
 	pub columns: Vec<TableColumnToCreate>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 }
@@ -142,7 +140,7 @@ pub struct CreateRingBufferNode {
 	pub capacity: u64,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 }
@@ -191,7 +189,7 @@ pub struct CreateSeriesNode {
 	pub key: SeriesKey,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 	pub encoding: Option<AstSeriesEncoding>,

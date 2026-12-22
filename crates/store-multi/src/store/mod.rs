@@ -15,7 +15,7 @@ use reifydb_core::metrics::sample::MetricsSample;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
-		catalog::storage::StorageId,
+		catalog::{id::durability::Durability, storage::StorageId},
 		store::{EntryKind, WalCheckpoint, storage_key_of},
 	},
 	key::any::TaggedKey,
@@ -45,7 +45,6 @@ use crate::testing::MultiStoreHooks;
 use crate::{
 	CommitStoreConfig,
 	config::MultiStoreConfig,
-	flush::ObjectPersistence,
 	tier::{
 		persistent::MultiPersistentTier,
 		point::{MultiPointShardMetrics, MultiPointTier},
@@ -109,8 +108,6 @@ pub struct StandardMultiStoreInner {
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub(crate) flush_engine: Option<Arc<FlushEngine>>,
-	#[allow(dead_code)]
-	pub(crate) row_settings_provider: Arc<OnceLock<Arc<dyn ObjectPersistence>>>,
 	pub(crate) wal_checkpoint: Arc<OnceLock<Arc<dyn WalCheckpoint>>>,
 	#[allow(dead_code)]
 	pub(crate) flush_floor: Arc<RwLock<Option<Arc<dyn FlushFloor>>>>,
@@ -130,8 +127,6 @@ impl StandardMultiStore {
 	))]
 	pub fn new(config: MultiStoreConfig) -> Result<Self, ValueError> {
 		let commit = config.commit.storage;
-
-		let row_settings_provider: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
 
 		let wal_checkpoint: Arc<OnceLock<Arc<dyn WalCheckpoint>>> = Arc::new(OnceLock::new());
 
@@ -162,7 +157,6 @@ impl StandardMultiStore {
 					FlushEngine::new(
 						commit.clone(),
 						persistent_storage.clone(),
-						row_settings_provider.clone(),
 						wal_checkpoint.clone(),
 						flush_floor.clone(),
 						config.clock.clone(),
@@ -191,7 +185,6 @@ impl StandardMultiStore {
 			range,
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 			flush_engine,
-			row_settings_provider,
 			wal_checkpoint,
 			flush_floor,
 			persistent_probes: AtomicU64::new(0),
@@ -207,10 +200,6 @@ impl StandardMultiStore {
 		self.flush_engine.clone()
 	}
 
-	pub fn set_row_settings_provider(&self, provider: Arc<dyn ObjectPersistence>) {
-		let _ = self.row_settings_provider.set(provider);
-	}
-
 	pub fn set_wal_checkpoint(&self, checkpoint: Arc<dyn WalCheckpoint>) {
 		if self.wal_checkpoint.set(checkpoint).is_err() {
 			panic!(
@@ -224,14 +213,7 @@ impl StandardMultiStore {
 	}
 
 	pub fn is_persistent(&self, key: &TaggedKey) -> bool {
-		match storage_key_of(key).0 {
-			EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => self
-				.row_settings_provider
-				.get()
-				.map(|provider| provider.is_persistent(storage))
-				.unwrap_or(true),
-			EntryKind::Multi => true,
-		}
+		storage_key_of(key).0.durability() == Durability::Persistent
 	}
 
 	pub fn set_flush_floor(&self, flush_floor: Arc<dyn FlushFloor>) {

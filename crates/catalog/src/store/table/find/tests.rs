@@ -26,7 +26,7 @@ fn test_ok() {
 		CatalogStore::find_table_by_name(&mut Transaction::Admin(&mut txn), NamespaceId(16387), "table_two")
 			.unwrap()
 			.unwrap();
-	assert_eq!(result.id, TableId(16386));
+	assert_eq!(result.id, TableId::persistent(16386));
 	assert_eq!(result.namespace, NamespaceId(16387));
 	assert_eq!(result.name, "table_two");
 }

@@ -77,7 +77,7 @@ fn partitioned_rows_route_to_partsource_across_tiers() {
 	.unwrap();
 	let store = without_wal(store);
 
-	let storage = StorageId::Table(TableId(1));
+	let storage = StorageId::Table(TableId::persistent(1));
 	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
 	let k_us1 = TaggedKey::from(PartitionedRowKey::new(storage, us.clone(), RowNumber(1)));

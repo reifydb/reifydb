@@ -38,8 +38,12 @@ pub trait IntoKey {
 
 // extend_raw appends the tail verbatim, so encoded order matches the raw key order.
 fn synthetic_key(raw: EncodedKey) -> TaggedKey {
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(raw.as_slice()))
-		.into()
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(raw.as_slice()),
+	)
+	.into()
 }
 
 fn synthetic_tail(key: &TaggedKey) -> Option<Vec<u8>> {

@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
-		id::{buffer::RingBufferId, object::NamespaceId},
+		id::{buffer::RingBufferId, durability::Durability, object::NamespaceId},
 		ringbuffer::{PartitionedMetadata, RingBufferMetadata},
 	},
 };
@@ -81,7 +81,8 @@ fn test_find_ringbuffer_exists() {
 fn test_find_ringbuffer_not_exists() {
 	let mut txn = create_test_admin_transaction();
 
-	let result = CatalogStore::find_ringbuffer(&mut Transaction::Admin(&mut txn), RingBufferId(999)).unwrap();
+	let result = CatalogStore::find_ringbuffer(&mut Transaction::Admin(&mut txn), RingBufferId::persistent(999))
+		.unwrap();
 
 	assert!(result.is_none());
 }
@@ -105,6 +106,7 @@ fn test_find_ringbuffer_by_name_exists() {
 		}],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let created = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -163,6 +165,7 @@ fn test_find_ringbuffer_by_name_different_namespace() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();
@@ -215,6 +218,7 @@ fn test_find_ringbuffer_with_columns_and_primary_key() {
 		],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 
 	let created = CatalogStore::create_ringbuffer(&mut txn, to_create).unwrap();

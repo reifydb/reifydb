@@ -5,7 +5,13 @@ use reifydb_codec::key::encoded::EncodedKey;
 
 use super::OutputWatermarkKey;
 use crate::{
-	interface::catalog::{id::object::ViewId, object::ObjectId},
+	interface::catalog::{
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+		},
+		object::ObjectId,
+	},
 	key::KeyTag,
 };
 
@@ -39,10 +45,10 @@ fn a_key_of_another_kind_never_decodes_as_an_output_watermark() {
 #[test]
 fn every_object_kind_round_trips_under_the_one_output_watermark_tag() {
 	for object in [
-		ObjectId::table(1),
+		ObjectId::table(TableId::persistent(1)),
 		ObjectId::View(ViewId(2)),
-		ObjectId::series(3),
-		ObjectId::ringbuffer(4),
+		ObjectId::series(SeriesId::persistent(3)),
+		ObjectId::ringbuffer(RingBufferId::persistent(4)),
 		ObjectId::queue(5),
 	] {
 		let encoded = OutputWatermarkKey::encoded(object);
@@ -60,10 +66,10 @@ fn every_object_kind_round_trips_under_the_one_output_watermark_tag() {
 #[test]
 fn test_order_preserving_within_same_object_kind() {
 	let key1 = OutputWatermarkKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 	};
 	let key2 = OutputWatermarkKey {
-		object: ObjectId::table(2),
+		object: ObjectId::table(TableId::persistent(2)),
 	};
 
 	let encoded1 = key1.encode();

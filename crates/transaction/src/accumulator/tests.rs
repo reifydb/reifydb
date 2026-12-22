@@ -13,7 +13,7 @@ fn empty_batch() -> Vec<Row> {
 #[test]
 fn test_pending_objects_dedupes_and_keeps_first_seen_order() {
 	let mut accumulator = ChangeAccumulator::new();
-	let table = ObjectId::Table(TableId(1));
+	let table = ObjectId::Table(TableId::persistent(1));
 	let view = ObjectId::View(ViewId(2));
 
 	accumulator.track(table, Diff::insert(empty_batch()));
@@ -37,7 +37,7 @@ fn test_new_cursor_is_zero_so_first_pass_sees_every_entry() {
 	let mut accumulator = ChangeAccumulator::new();
 	assert_eq!(accumulator.cursor(), 0);
 
-	let table = ObjectId::Table(TableId(1));
+	let table = ObjectId::Table(TableId::persistent(1));
 	accumulator.track(table, Diff::insert(empty_batch()));
 	let seen: Vec<ObjectId> =
 		accumulator.entries_from(accumulator.cursor()).iter().map(|(object, _)| *object).collect();
@@ -47,8 +47,8 @@ fn test_new_cursor_is_zero_so_first_pass_sees_every_entry() {
 #[test]
 fn test_entries_from_cursor_skips_entries_already_processed() {
 	let mut accumulator = ChangeAccumulator::new();
-	let first = ObjectId::Table(TableId(1));
-	let second = ObjectId::Table(TableId(2));
+	let first = ObjectId::Table(TableId::persistent(1));
+	let second = ObjectId::Table(TableId::persistent(2));
 	let third = ObjectId::View(ViewId(3));
 
 	accumulator.track(first, Diff::insert(empty_batch()));
@@ -66,7 +66,7 @@ fn test_entries_from_cursor_skips_entries_already_processed() {
 fn test_truncate_below_cursor_clamps_it_so_new_entries_are_not_skipped() {
 	let mut accumulator = ChangeAccumulator::new();
 	for id in 1..=3 {
-		accumulator.track(ObjectId::Table(TableId(id)), Diff::insert(empty_batch()));
+		accumulator.track(ObjectId::Table(TableId::persistent(id)), Diff::insert(empty_batch()));
 	}
 	accumulator.set_cursor(3);
 
@@ -84,7 +84,7 @@ fn test_truncate_below_cursor_clamps_it_so_new_entries_are_not_skipped() {
 fn test_truncate_above_cursor_keeps_it_so_processed_entries_are_not_reprocessed() {
 	let mut accumulator = ChangeAccumulator::new();
 	for id in 1..=3 {
-		accumulator.track(ObjectId::Table(TableId(id)), Diff::insert(empty_batch()));
+		accumulator.track(ObjectId::Table(TableId::persistent(id)), Diff::insert(empty_batch()));
 	}
 	accumulator.set_cursor(1);
 
@@ -96,7 +96,7 @@ fn test_truncate_above_cursor_keeps_it_so_processed_entries_are_not_reprocessed(
 fn test_take_changes_from_below_cursor_clamps_cursor_to_offset() {
 	let mut accumulator = ChangeAccumulator::new();
 	for id in 1..=3 {
-		accumulator.track(ObjectId::Table(TableId(id)), Diff::insert(empty_batch()));
+		accumulator.track(ObjectId::Table(TableId::persistent(id)), Diff::insert(empty_batch()));
 	}
 	accumulator.set_cursor(3);
 
@@ -108,7 +108,7 @@ fn test_take_changes_from_below_cursor_clamps_cursor_to_offset() {
 #[test]
 fn test_clear_resets_cursor_so_later_entries_are_not_skipped() {
 	let mut accumulator = ChangeAccumulator::new();
-	accumulator.track(ObjectId::Table(TableId(1)), Diff::insert(empty_batch()));
+	accumulator.track(ObjectId::Table(TableId::persistent(1)), Diff::insert(empty_batch()));
 	accumulator.set_cursor(1);
 
 	accumulator.clear();
@@ -119,6 +119,6 @@ fn test_clear_resets_cursor_so_later_entries_are_not_skipped() {
 #[should_panic(expected = "accumulator cursor 2 past accumulator length 1")]
 fn test_set_cursor_past_length_panics_because_it_would_skip_future_entries() {
 	let mut accumulator = ChangeAccumulator::new();
-	accumulator.track(ObjectId::Table(TableId(1)), Diff::insert(empty_batch()));
+	accumulator.track(ObjectId::Table(TableId::persistent(1)), Diff::insert(empty_batch()));
 	accumulator.set_cursor(2);
 }

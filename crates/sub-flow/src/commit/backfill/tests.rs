@@ -188,7 +188,7 @@ fn a_backfill_over_existing_rows_commits_them_and_advances_the_materialized_thro
 #[test]
 fn a_lookup_right_input_is_not_fed_at_backfill_and_a_left_input_is() {
 	let source = || OperatorDef::SourceTable {
-		table: TableId(1),
+		table: TableId::persistent(1),
 		time_domain: TimeDomain::Processing,
 	};
 	let mut builder = FlowDag::builder(FlowId(1));
@@ -198,7 +198,7 @@ fn a_lookup_right_input_is_not_fed_at_backfill_and_a_left_input_is() {
 		LOOKUP,
 		OperatorDef::Lookup {
 			join_type: JoinType::Inner,
-			right: LookupObject::Table(TableId(1)),
+			right: LookupObject::Table(TableId::persistent(1)),
 			left: Vec::new(),
 			alias: None,
 			with: LookupWith::default(),

@@ -21,12 +21,11 @@ use crate::CatalogStore;
 #[test]
 fn test_create_row_settings_for_table() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(42));
+	let storage = StorageId::Table(TableId::persistent(42));
 	let settings = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(5).unwrap(),
 		}),
-		persistent: true,
 	};
 
 	create_row_settings(&mut txn, storage, &settings).unwrap();
@@ -38,14 +37,13 @@ fn test_create_row_settings_for_table() {
 }
 
 #[test]
-fn test_create_row_settings_non_persistent() {
+fn test_create_row_settings_for_volatile_table() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(43));
+	let storage = StorageId::Table(TableId::volatile(43));
 	let settings = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(1).unwrap(),
 		}),
-		persistent: false,
 	};
 
 	create_row_settings(&mut txn, storage, &settings).unwrap();
@@ -54,18 +52,16 @@ fn test_create_row_settings_non_persistent() {
 		.unwrap()
 		.expect("row settings should be stored");
 	assert_eq!(found, settings);
-	assert!(!found.persistent);
 }
 
 #[test]
 fn test_create_row_settings_for_ringbuffer() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::RingBuffer(RingBufferId(200));
+	let storage = StorageId::RingBuffer(RingBufferId::persistent(200));
 	let settings = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_hours(1).unwrap(),
 		}),
-		persistent: true,
 	};
 
 	create_row_settings(&mut txn, storage, &settings).unwrap();
@@ -79,12 +75,11 @@ fn test_create_row_settings_for_ringbuffer() {
 #[test]
 fn test_create_row_settings_for_series() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Series(SeriesId(7));
+	let storage = StorageId::Series(SeriesId::persistent(7));
 	let settings = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_days(1).unwrap(),
 		}),
-		persistent: true,
 	};
 
 	create_row_settings(&mut txn, storage, &settings).unwrap();
@@ -98,18 +93,16 @@ fn test_create_row_settings_for_series() {
 #[test]
 fn test_create_row_settings_overwrite() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(42));
+	let storage = StorageId::Table(TableId::persistent(42));
 	let settings_v1 = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(5).unwrap(),
 		}),
-		persistent: true,
 	};
 	let settings_v2 = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(10).unwrap(),
 		}),
-		persistent: false,
 	};
 
 	create_row_settings(&mut txn, storage, &settings_v1).unwrap();

@@ -11,7 +11,6 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store_multi::MultiStore;
 use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 use tracing::info;
@@ -41,20 +40,6 @@ pub(crate) fn ensure_storage_version(
 	};
 
 	tx.commit()?;
-
-	Ok(())
-}
-
-/// This tuning must be in effect before migrations run. Lifecycle actors belong to the lifecycle
-/// subsystem, not to this phase.
-pub(crate) fn configure_store(engine: &StandardEngine) -> Result<(), ValueError> {
-	let store = match engine.multi_owned().store() {
-		MultiStore::Standard(s) => s.clone(),
-	};
-
-	let catalog = engine.catalog();
-
-	store.set_row_settings_provider(Arc::new(catalog.clone()));
 
 	Ok(())
 }

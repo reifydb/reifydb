@@ -11,6 +11,7 @@ use reifydb_core::{
 		id::{
 			buffer::{RingBufferId, SeriesId},
 			column::ColumnId,
+			durability::Durability,
 			object::NamespaceId,
 		},
 		series::{SeriesKey, TimestampPrecision},
@@ -144,6 +145,7 @@ fn request_history_schema(namespace: NamespaceId) -> RingBufferToCreate {
 		capacity: REQUEST_HISTORY_CAPACITY,
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	}
 }
 
@@ -165,6 +167,7 @@ fn statement_stats_schema(namespace: NamespaceId) -> RingBufferToCreate {
 		capacity: STATEMENT_STATS_CAPACITY,
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	}
 }
 
@@ -193,6 +196,7 @@ pub(crate) fn ensure_snapshot_series(
 				partition_by: vec![],
 				time: TimeSource::Processing,
 				encoding: None,
+				durability: Durability::Persistent,
 			},
 			column_ids,
 		)?;
@@ -211,7 +215,6 @@ pub(crate) fn ensure_snapshot_ttl(
 		ttl: Some(Ttl {
 			duration: catalog_api.get_config_duration(ConfigKey::MetricsSnapshotTtl),
 		}),
-		persistent: true,
 	};
 	if catalog_api.find_row_settings(&mut Transaction::Admin(&mut *admin), storage)?.as_ref() != Some(&settings) {
 		create_row_settings(admin, storage, &settings)?;

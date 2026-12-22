@@ -70,7 +70,8 @@ impl CatalogStore {
 				start,
 				end,
 			} => {
-				column_block::set_source_id(&mut row, u64::from(*series_id));
+				column_block::set_source_id(&mut row, series_id.number());
+				column_block::set_source_durability(&mut row, series_id.durability().to_u8());
 				column_block::set_start(&mut row, *start);
 				column_block::set_end(&mut row, *end);
 				set_partition(&mut row, partition.clone());

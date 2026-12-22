@@ -12,7 +12,10 @@ use crate::{
 		identifier::MaybeQualifiedDeferredViewIdentifier,
 		parse::{
 			Parser,
-			create::{DURABLE_SUBSCRIPTION_OPTION_KEYS, unexpected_option, unexpected_queue_option},
+			create::{
+				DURABLE_SUBSCRIPTION_OPTION_KEYS, duplicate_key, unexpected_option,
+				unexpected_queue_option,
+			},
 		},
 	},
 	token::{
@@ -69,6 +72,9 @@ impl Parser {
 					&key,
 					DURABLE_SUBSCRIPTION_OPTION_KEYS,
 				));
+			}
+			if queue.is_some() {
+				return Err(duplicate_key(&self.tokens, &key));
 			}
 			self.advance()?;
 			self.consume_operator(Operator::Colon)?;

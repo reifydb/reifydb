@@ -18,7 +18,7 @@ fn test_set_table_primary_key() {
 fn test_set_table_primary_key_nonexistent() {
 	let mut txn = create_test_admin_transaction();
 
-	let result = CatalogStore::set_table_primary_key(&mut txn, TableId(999), PrimaryKeyId(1));
+	let result = CatalogStore::set_table_primary_key(&mut txn, TableId::persistent(999), PrimaryKeyId(1));
 
 	assert!(result.is_err());
 	let err = result.unwrap_err();

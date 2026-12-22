@@ -5,6 +5,7 @@ use std::ops::RangeBounds;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::{
+	interface::catalog::id::buffer::SeriesId,
 	key::{
 		any::TaggedKey,
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
@@ -16,7 +17,7 @@ use reifydb_value::value::{Value, partition::Partition};
 use super::*;
 
 fn storage() -> StorageId {
-	StorageId::series(7)
+	StorageId::series(SeriesId::persistent(7))
 }
 
 #[allow(clippy::disallowed_methods)]
@@ -586,7 +587,7 @@ use reifydb_value::value::row_number::RowNumber;
 use crate::tier::persistent::sqlite::entry::{SqliteSchema, sqlite_schema};
 
 fn bound_storage() -> StorageId {
-	StorageId::Table(TableId(2))
+	StorageId::Table(TableId::persistent(2))
 }
 
 fn partition_prefix(partition: u8) -> Vec<u8> {
@@ -734,7 +735,7 @@ fn the_stored_integer_round_trips_across_the_whole_range() {
 
 #[test]
 fn the_stored_order_matches_the_encoded_key_order() {
-	let storage = StorageId::table(1);
+	let storage = StorageId::table(TableId::persistent(1));
 	let mut rows: Vec<u64> = vec![7, 1, 900, 0, 42, u64::MAX];
 
 	let mut by_key = rows.clone();
@@ -766,7 +767,7 @@ fn the_stored_partition_and_row_order_as_the_encoded_key_does() {
 
 #[test]
 fn a_row_range_keeps_the_start_below_the_end() {
-	let storage = StorageId::table(1);
+	let storage = StorageId::table(TableId::persistent(1));
 	let start = RowKey::encoded(storage, RowNumber(9));
 	let end = RowKey::encoded(storage, RowNumber(2));
 	assert!(start.as_slice() < end.as_slice(), "row 9 must encode below row 2");
@@ -784,12 +785,18 @@ fn a_row_range_keeps_the_start_below_the_end() {
 
 #[test]
 fn the_static_row_mapping_follows_the_layout_not_the_storage_kind() {
-	assert_eq!(sqlite_schema(EntryKind::Source(StorageId::table(1), EntryLayout::Row)), SqliteSchema::Row);
+	assert_eq!(
+		sqlite_schema(EntryKind::Source(StorageId::table(TableId::persistent(1)), EntryLayout::Row)),
+		SqliteSchema::Row
+	);
 	assert_eq!(sqlite_schema(EntryKind::Source(StorageId::view(1), EntryLayout::Row)), SqliteSchema::Row);
-	assert_eq!(sqlite_schema(EntryKind::Source(StorageId::series(1), EntryLayout::Series)), SqliteSchema::Blob);
+	assert_eq!(
+		sqlite_schema(EntryKind::Source(StorageId::series(SeriesId::persistent(1)), EntryLayout::Series)),
+		SqliteSchema::Blob
+	);
 	assert_eq!(sqlite_schema(EntryKind::Source(StorageId::view(1), EntryLayout::Series)), SqliteSchema::Blob);
 	assert_eq!(
-		sqlite_schema(EntryKind::PartitionedSource(StorageId::table(1), EntryLayout::Row)),
+		sqlite_schema(EntryKind::PartitionedSource(StorageId::table(TableId::persistent(1)), EntryLayout::Row)),
 		SqliteSchema::Partitioned
 	);
 	assert_eq!(

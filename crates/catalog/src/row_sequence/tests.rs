@@ -50,7 +50,7 @@ impl RowSequenceStorage for Recorded {
 }
 
 fn table(id: u64) -> StorageId {
-	StorageId::Table(TableId(id))
+	StorageId::Table(TableId::persistent(id))
 }
 
 #[derive(Default)]

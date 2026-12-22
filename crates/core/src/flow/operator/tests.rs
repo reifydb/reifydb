@@ -85,7 +85,7 @@ fn lookup(right: LookupObject) -> OperatorDef {
 
 #[test]
 fn lookup_always_requests_ticks() {
-	assert!(lookup(LookupObject::Table(TableId(1))).ticks());
+	assert!(lookup(LookupObject::Table(TableId::persistent(1))).ticks());
 }
 
 #[test]
@@ -97,14 +97,14 @@ fn lookup_is_not_a_source_and_has_no_source_object() {
 
 #[test]
 fn lookup_discriminator_is_appended_after_every_existing_operator() {
-	let node = lookup(LookupObject::Table(TableId(1)));
+	let node = lookup(LookupObject::Table(TableId::persistent(1)));
 	assert_eq!(node.discriminator(), 22);
 	assert_eq!(node.label(), "Lookup");
 }
 
 #[test]
 fn lookup_survives_the_persisted_encoding_with_its_right_object_and_forget() {
-	for right in [LookupObject::Table(TableId(3)), LookupObject::View(ViewId(4))] {
+	for right in [LookupObject::Table(TableId::persistent(3)), LookupObject::View(ViewId(4))] {
 		let node = lookup(right);
 		let bytes = to_stdvec(&node).expect("a lookup node must encode");
 		let decoded: OperatorDef = from_bytes(&bytes).expect("a lookup node must decode");

@@ -44,7 +44,6 @@ impl Compiler {
 			storage_kind: create.storage_kind,
 			ttl: create.ttl,
 			ttl_eviction: create.ttl_eviction,
-			persistent: create.persistent,
 		}))
 	}
 }

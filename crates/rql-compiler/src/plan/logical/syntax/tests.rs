@@ -4,6 +4,7 @@
 use reifydb_core::{
 	common::{IndexType, JoinType},
 	interface::catalog::{
+		id::durability::Durability,
 		partition::PartitionColumn,
 		procedure::RunAs,
 		queue::{QueueDispatch, QueueDone, QueueRetry},
@@ -14,12 +15,28 @@ use reifydb_core::{
 use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::ast::ast::{
 	column::{AstIndexType, AstSortDirection},
-	create_object::{AstEvictionVisibility, AstPartitionColumn, AstPartitionForm, AstRunAs},
+	create_object::{AstDurability, AstEvictionVisibility, AstPartitionColumn, AstPartitionForm, AstRunAs},
 	create_view::AstViewStorageKind,
 	query::AstJoinType,
 };
+use reifydb_value::fragment::Fragment;
 
-use super::{eviction_visibility, index_type, join_type, partition_column, run_as, sort_direction, view_storage_kind};
+use super::{
+	durability, eviction_visibility, index_type, join_type, partition_column, run_as, sort_direction,
+	view_storage_kind,
+};
+
+fn eviction(word: &str) -> AstEvictionVisibility {
+	AstEvictionVisibility {
+		word: Fragment::internal(word),
+	}
+}
+
+fn durable(word: &str) -> AstDurability {
+	AstDurability {
+		word: Fragment::internal(word),
+	}
+}
 
 fn declared(name: &str, form: AstPartitionForm) -> AstPartitionColumn {
 	AstPartitionColumn {
@@ -55,9 +72,29 @@ fn every_written_sort_direction_keeps_its_direction() {
 #[test]
 fn every_written_eviction_visibility_keeps_its_visibility() {
 	// Mapping silent to visible makes ttl eviction emit removals that subscribers must never see.
-	assert_eq!(eviction_visibility(AstEvictionVisibility::Visible), EvictionVisibility::Visible);
-	assert_eq!(eviction_visibility(AstEvictionVisibility::Silent), EvictionVisibility::Silent);
-	assert_eq!(eviction_visibility(AstEvictionVisibility::default()), EvictionVisibility::default());
+	assert_eq!(eviction_visibility(Some(&eviction("visible"))).unwrap(), EvictionVisibility::Visible);
+	assert_eq!(eviction_visibility(Some(&eviction("silent"))).unwrap(), EvictionVisibility::Silent);
+	assert_eq!(eviction_visibility(None).unwrap(), EvictionVisibility::Silent);
+}
+
+#[test]
+fn an_unknown_eviction_visibility_word_is_rejected() {
+	// Without the rejection a misspelled word falls back to silent and subscribers never see the removals.
+	assert!(eviction_visibility(Some(&eviction("visble"))).is_err());
+}
+
+#[test]
+fn every_written_durability_keeps_its_durability() {
+	// Mapping volatile to persistent writes a memory-only object to the log and to disk.
+	assert_eq!(durability(Some(&durable("volatile"))).unwrap(), Durability::Volatile);
+	assert_eq!(durability(Some(&durable("persistent"))).unwrap(), Durability::Persistent);
+	assert_eq!(durability(None).unwrap(), Durability::Persistent);
+}
+
+#[test]
+fn an_unknown_durability_word_is_rejected() {
+	// Without the rejection a misspelled word silently creates a persistent object.
+	assert!(durability(Some(&durable("volatil"))).is_err());
 }
 
 #[test]

@@ -8,6 +8,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::Column,
 		dictionary::Dictionary,
+		id::durability::Durability,
 		namespace::Namespace,
 		partition::declare_partition_by,
 		queue::{Queue, QueueDispatch, retry_attempts::RetryAttempts},
@@ -162,6 +163,7 @@ pub fn render_table(
 		));
 	}
 	parts.push(render_time(&table.time));
+	parts.extend(render_durability(table.id.durability()));
 	parts.extend(render_row(row));
 	parts.extend(render_eviction(resolver.visible_ttl.contains(&StorageId::Table(table.id))));
 	Ok(format!(
@@ -191,7 +193,7 @@ pub fn render_ringbuffer(
 	if let Some(eviction) = render_eviction(resolver.visible_ttl.contains(&StorageId::RingBuffer(ringbuffer.id))) {
 		with.push_str(&format!(", {}", eviction));
 	}
-	push_time_and_row(&mut with, &ringbuffer.time, row);
+	push_time_and_row(&mut with, &ringbuffer.time, ringbuffer.id.durability(), row);
 
 	Ok(format!("CREATE RINGBUFFER {} {} WITH {{ {} }};", name, columns, with))
 }
@@ -278,7 +280,7 @@ pub fn render_series(
 			declare_partition_by(&series.partition_by, &series.columns)
 		));
 	}
-	push_time_and_row(&mut with, &series.time, row);
+	push_time_and_row(&mut with, &series.time, series.id.durability(), row);
 	if let Some(eviction) = render_eviction(resolver.visible_ttl.contains(&StorageId::Series(series.id))) {
 		with.push_str(&format!(", {}", eviction));
 	}
@@ -309,8 +311,8 @@ fn render_eviction(ttl_visible: bool) -> Option<String> {
 	ttl_visible.then(|| "eviction: { ttl: visible }".to_string())
 }
 
-fn push_time_and_row(with: &mut String, time: &TimeSource, row: Option<&RowSettings>) {
-	for part in once(render_time(time)).chain(render_row(row)) {
+fn push_time_and_row(with: &mut String, time: &TimeSource, durability: Durability, row: Option<&RowSettings>) {
+	for part in once(render_time(time)).chain(render_durability(durability)).chain(render_row(row)) {
 		with.push_str(", ");
 		with.push_str(&part);
 	}
@@ -325,20 +327,16 @@ fn render_time(time: &TimeSource) -> String {
 	}
 }
 
+fn render_durability(durability: Durability) -> Option<String> {
+	match durability {
+		Durability::Persistent => None,
+		Durability::Volatile => Some(format!("durability: {}", durability.as_str())),
+	}
+}
+
 fn render_row(row: Option<&RowSettings>) -> Option<String> {
-	let row = row?;
-	let mut parts = Vec::new();
-	if let Some(ttl) = &row.ttl {
-		parts.push(format!("ttl: {}", ttl.duration));
-	}
-	if !row.persistent {
-		parts.push("persistent: false".to_string());
-	}
-	if parts.is_empty() {
-		None
-	} else {
-		Some(format!("row: {{ {} }}", parts.join(", ")))
-	}
+	let ttl = row?.ttl.as_ref()?;
+	Some(format!("row: {{ ttl: {} }}", ttl.duration))
 }
 
 fn render_precision(precision: &TimestampPrecision) -> &'static str {

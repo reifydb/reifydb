@@ -23,8 +23,12 @@ use reifydb_value::value::{partition::Partition, row_number::RowNumber};
 
 // IndexEntry appends its tail verbatim, so encoded order still matches the raw string order.
 fn make_key(s: &str) -> TaggedKey {
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(s.as_bytes()))
-		.into()
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(s.as_bytes()),
+	)
+	.into()
 }
 
 fn make_range(start: &str, end: &str) -> TaggedKeyBoundRange {
@@ -186,7 +190,7 @@ fn test_writes_only_drops_reads_and_plain_key_writes() {
 
 #[test]
 fn test_writes_only_keeps_the_partition_of_a_partitioned_table_row() {
-	let storage = StorageId::table(TableId(1));
+	let storage = StorageId::table(TableId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
 	writer.set_writes_only();
@@ -209,7 +213,7 @@ fn test_writes_only_keeps_the_partition_of_a_partitioned_table_row() {
 
 #[test]
 fn test_writes_only_keeps_the_partition_of_a_partitioned_series_row() {
-	let storage = StorageId::Series(SeriesId(1));
+	let storage = StorageId::Series(SeriesId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
 	writer.set_writes_only();

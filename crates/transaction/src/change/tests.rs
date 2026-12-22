@@ -13,7 +13,7 @@ use reifydb_core::{
 		id::{
 			buffer::SeriesId,
 			column::ColumnBlockId,
-			object::{DurableSubscriptionId, NamespaceId, ViewId},
+			object::{DurableSubscriptionId, NamespaceId, TableId, ViewId},
 			routine::MigrationId,
 		},
 		migration::Migration,
@@ -38,7 +38,7 @@ fn column_block_changes_alone_are_not_a_catalog_change() {
 			id: ColumnBlockId(1),
 			namespace: NamespaceId(1),
 			source: ColumnBlockSource::Series {
-				series_id: SeriesId(1),
+				series_id: SeriesId::persistent(1),
 				partition: None,
 				start: 0,
 				end: 1,
@@ -117,12 +117,12 @@ fn an_event_time_advance_carries_the_newest_time_of_the_write_not_its_last_row()
 	let shape = RowShape::testing(RowFamily::Table, &[]);
 	let rows = [timed_row(5_000), timed_row(9_000), timed_row(7_000)];
 
-	let advance = EventTimeAdvance::of(ObjectId::table(1), &event(), &shape, &rows);
+	let advance = EventTimeAdvance::of(ObjectId::table(TableId::persistent(1)), &event(), &shape, &rows);
 
 	assert_eq!(
 		advance,
 		Some(EventTimeAdvance {
-			object: ObjectId::table(1),
+			object: ObjectId::table(TableId::persistent(1)),
 			newest: DateTime::from_millis(9_000),
 		})
 	);
@@ -134,7 +134,10 @@ fn a_processing_object_never_advances_event_time() {
 	let shape = RowShape::testing(RowFamily::Table, &[]);
 	let rows = [timed_row(5_000)];
 
-	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &TimeSource::Processing, &shape, &rows), None);
+	assert_eq!(
+		EventTimeAdvance::of(ObjectId::table(TableId::persistent(1)), &TimeSource::Processing, &shape, &rows),
+		None
+	);
 }
 
 #[test]
@@ -142,5 +145,5 @@ fn an_empty_write_advances_nothing() {
 	// An empty write has no time, and inventing one would move the watermark to the epoch or a stale value.
 	let shape = RowShape::testing(RowFamily::Table, &[]);
 
-	assert_eq!(EventTimeAdvance::of(ObjectId::table(1), &event(), &shape, &[]), None);
+	assert_eq!(EventTimeAdvance::of(ObjectId::table(TableId::persistent(1)), &event(), &shape, &[]), None);
 }

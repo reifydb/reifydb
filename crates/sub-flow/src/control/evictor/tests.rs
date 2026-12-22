@@ -62,7 +62,7 @@ fn queue_with_commits(through: u64) -> (CommitQueue, CommitQueuePosition) {
 	position.adopt(cv(0), || {});
 	for version in 1..=through {
 		let key: TaggedKey = RowKey {
-			storage: StorageId::table(TableId(1)),
+			storage: StorageId::table(TableId::persistent(1)),
 			row: RowNumber(version),
 		}
 		.into();

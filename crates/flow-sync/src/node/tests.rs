@@ -70,7 +70,7 @@ fn column(ordinal: u8, name: &str, constraint: TypeConstraint, dictionary_id: Op
 
 fn trades_table() -> Table {
 	Table {
-		id: TableId(1),
+		id: TableId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "trades".to_string(),
 		columns: vec![
@@ -133,7 +133,7 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 		.apply(
 			&mut txn,
 			Change::from_object(
-				ObjectId::table(TableId(1)),
+				ObjectId::table(TableId::persistent(1)),
 				version(),
 				vec![
 					Diff::insert(trades(&[(1, 10, sol), (2, 20, eth)])),

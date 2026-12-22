@@ -28,7 +28,7 @@ pub(crate) fn create_table(
 		return result_rows(
 			&["id", "namespace", "table", "created"],
 			vec![vec![
-				Value::Uint64(existing.id.0),
+				Value::Uint64(existing.id.number()),
 				Value::Utf8(plan.namespace.name().to_string()),
 				Value::Utf8(plan.table.text().to_string()),
 				Value::Bool(false),
@@ -47,6 +47,7 @@ pub(crate) fn create_table(
 			primary_key_columns: None,
 			partition_by: plan.partition_by.clone(),
 			time: plan.time.clone(),
+			durability: plan.durability,
 		},
 	)?;
 	if let Some(ttl) = plan.ttl {
@@ -55,7 +56,6 @@ pub(crate) fn create_table(
 			StorageId::Table(table.id),
 			&RowSettings {
 				ttl: Some(ttl),
-				persistent: plan.persistent,
 			},
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::Table(table.id), plan.ttl_eviction)?;
@@ -66,7 +66,7 @@ pub(crate) fn create_table(
 	result_rows(
 		&["id", "namespace", "table", "created"],
 		vec![vec![
-			Value::Uint64(table.id.0),
+			Value::Uint64(table.id.number()),
 			Value::Utf8(plan.namespace.name().to_string()),
 			Value::Utf8(plan.table.text().to_string()),
 			Value::Bool(true),

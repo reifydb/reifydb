@@ -30,27 +30,24 @@ fn test_list_row_settings_empty() {
 fn test_list_row_settings_multiple() {
 	let mut txn = create_test_admin_transaction();
 
-	let table_storage = StorageId::Table(TableId(1));
-	let rb_storage = StorageId::RingBuffer(RingBufferId(2));
-	let series_storage = StorageId::Series(SeriesId(3));
+	let table_storage = StorageId::Table(TableId::persistent(1));
+	let rb_storage = StorageId::RingBuffer(RingBufferId::persistent(2));
+	let series_storage = StorageId::Series(SeriesId::persistent(3));
 
 	let settings_table = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(5).unwrap(),
 		}),
-		persistent: true,
 	};
 	let settings_rb = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(10).unwrap(),
 		}),
-		persistent: false,
 	};
 	let settings_series = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_days(1).unwrap(),
 		}),
-		persistent: true,
 	};
 
 	create_row_settings(&mut txn, table_storage, &settings_table).unwrap();

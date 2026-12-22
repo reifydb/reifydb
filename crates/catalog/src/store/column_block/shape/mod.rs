@@ -15,6 +15,7 @@ catalog_shape! {
 		namespace: u64,
 		kind: u8,
 		source_id: u64,
+		source_durability: u8,
 		start: u64,
 		end: u64,
 		partition: blob,

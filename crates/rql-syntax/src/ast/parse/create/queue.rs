@@ -22,7 +22,7 @@ use crate::{
 			create::{
 				PARTITION_KEY_FORMS, QUEUE_DEDUPLICATE_KEYS, QUEUE_DONE_KEYS, QUEUE_FIFO_KEYS,
 				QUEUE_OPTION_KEYS, QUEUE_RETRY_KEYS, TIME_VALUES, duplicate_queue_dispatch,
-				missing_queue_dispatch, unexpected_queue_option,
+				missing_queue_dispatch, reject_repeated_key, unexpected_queue_option,
 			},
 		},
 	},
@@ -51,6 +51,7 @@ impl Parser {
 		if (self.consume_if(TokenKind::Keyword(Keyword::With))?).is_some() {
 			self.consume_operator(Operator::OpenCurly)?;
 
+			let mut seen = Vec::new();
 			loop {
 				self.skip_new_line()?;
 
@@ -61,6 +62,9 @@ impl Parser {
 				let key = self.consume_queue_option_key(QUEUE_OPTION_KEYS)?;
 				self.consume_operator(Operator::Colon)?;
 
+				if !matches!(self.tokens.text(&key), "fifo") {
+					reject_repeated_key(&self.tokens, &mut seen, &key)?;
+				}
 				match self.tokens.text(&key) {
 					"partition" => {
 						partition_by = self.parse_partition_config()?;
@@ -130,6 +134,7 @@ impl Parser {
 
 		let mut ordered_by = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -140,6 +145,7 @@ impl Parser {
 			let key = self.consume_queue_option_key(QUEUE_FIFO_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"ordered_by" => {
 					ordered_by = Some(self.consume_identifier()?);
@@ -172,6 +178,7 @@ impl Parser {
 		let mut by = Vec::new();
 		let mut ttl = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -182,6 +189,7 @@ impl Parser {
 			let key = self.consume_queue_option_key(QUEUE_DEDUPLICATE_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"by" => {
 					self.consume_operator(Operator::OpenCurly)?;
@@ -238,6 +246,7 @@ impl Parser {
 
 		let mut done = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -248,6 +257,7 @@ impl Parser {
 			let key = self.consume_queue_option_key(QUEUE_DONE_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"done" => {
 					done = Some(self.consume_duration("'done'")?);
@@ -282,6 +292,7 @@ impl Parser {
 		let mut attempts = None;
 		let mut backoff = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -292,6 +303,7 @@ impl Parser {
 			let key = self.consume_queue_option_key(QUEUE_RETRY_KEYS)?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"attempts" => {
 					attempts = Some(self.consume(TokenKind::Literal(Literal::Number))?);
@@ -362,6 +374,7 @@ impl Parser {
 	pub(crate) fn parse_partition_config(&mut self) -> Result<Vec<AstPartitionColumn>, ValueError> {
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		self.consume_operator(Operator::OpenCurly)?;
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -371,6 +384,7 @@ impl Parser {
 			let inner_key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &inner_key)?;
 			match self.tokens.text(&inner_key) {
 				"by" => {
 					self.consume_operator(Operator::OpenCurly)?;

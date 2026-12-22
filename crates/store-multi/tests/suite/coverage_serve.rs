@@ -39,10 +39,10 @@ use reifydb_value::{byte_size::ByteSize, cow_vec, util::cowvec::CowVec};
 use crate::common::without_wal;
 
 const STORAGES: [StorageId; 4] = [
-	StorageId::Table(TableId(1)),
-	StorageId::Table(TableId(2)),
-	StorageId::Table(TableId(3)),
-	StorageId::Table(TableId(4)),
+	StorageId::Table(TableId::persistent(1)),
+	StorageId::Table(TableId::persistent(2)),
+	StorageId::Table(TableId::persistent(3)),
+	StorageId::Table(TableId::persistent(4)),
 ];
 /// Enough rows per storage that one scan spans several chunk materializes, so claims coalesce across chunks.
 const ROWS: u64 = 160;
@@ -249,7 +249,7 @@ fn seed_both(pair: &Pair, version: u64) {
 
 fn storage_tag(storage: StorageId) -> u64 {
 	match storage {
-		StorageId::Table(TableId(id)) => id,
+		StorageId::Table(id) => id.number(),
 		_ => 0,
 	}
 }

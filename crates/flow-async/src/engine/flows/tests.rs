@@ -102,7 +102,7 @@ fn removing_a_flow_drops_its_operators_state() {
 	builder.add_node(FlowNode::new(
 		operator,
 		OperatorDef::SourceSeries {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 			time_domain: TimeDomain::Processing,
 		},
 	));
@@ -159,7 +159,7 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 	builder.add_node(FlowNode::new(
 		operator,
 		OperatorDef::SourceSeries {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 			time_domain: TimeDomain::Processing,
 		},
 	));
@@ -253,7 +253,7 @@ fn removing_one_flow_spares_another_flows_operator_of_the_same_id() {
 		builder.add_node(FlowNode::new(
 			operator,
 			OperatorDef::SourceSeries {
-				series: SeriesId(1),
+				series: SeriesId::persistent(1),
 				time_domain: TimeDomain::Processing,
 			},
 		));
@@ -310,7 +310,7 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 	builder.add_node(FlowNode::new(
 		operator,
 		OperatorDef::SourceSeries {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 			time_domain: TimeDomain::Processing,
 		},
 	));

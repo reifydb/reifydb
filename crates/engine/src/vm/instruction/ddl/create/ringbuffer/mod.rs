@@ -28,7 +28,7 @@ pub(crate) fn create_ringbuffer(
 		return result_rows(
 			&["id", "namespace", "ringbuffer", "created"],
 			vec![vec![
-				Value::Uint64(existing.id.0),
+				Value::Uint64(existing.id.number()),
 				Value::Utf8(plan.namespace.name().to_string()),
 				Value::Utf8(plan.ringbuffer.text().to_string()),
 				Value::Bool(false),
@@ -47,6 +47,7 @@ pub(crate) fn create_ringbuffer(
 			capacity: plan.capacity,
 			partition_by: plan.partition_by,
 			time: plan.time.clone(),
+			durability: plan.durability,
 		},
 	)?;
 	let id = result.id;
@@ -57,7 +58,6 @@ pub(crate) fn create_ringbuffer(
 			StorageId::RingBuffer(id),
 			&RowSettings {
 				ttl: Some(ttl),
-				persistent: plan.persistent,
 			},
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::RingBuffer(id), plan.ttl_eviction)?;
@@ -68,7 +68,7 @@ pub(crate) fn create_ringbuffer(
 	result_rows(
 		&["id", "namespace", "ringbuffer", "created"],
 		vec![vec![
-			Value::Uint64(id.0),
+			Value::Uint64(id.number()),
 			Value::Utf8(plan.namespace.name().to_string()),
 			Value::Utf8(plan.ringbuffer.text().to_string()),
 			Value::Bool(true),

@@ -63,14 +63,19 @@ fn test_engine() -> MultiTransaction {
 }
 
 fn coord_key(storage: u64, row: u64) -> RowKey {
-	RowKey::new(StorageId::Table(TableId(storage)), RowNumber(row))
+	RowKey::new(StorageId::Table(TableId::persistent(storage)), RowNumber(row))
 }
 
 fn range_keys(engine: &MultiTransaction, storage: u64) -> Vec<TaggedKey> {
 	let query = MultiReadTransaction::new(engine.clone(), engine.generate_transaction_id(), None).unwrap();
-	query.range(&system_ctx(), RowKey::full_scan(StorageId::Table(TableId(storage))), RangeScope::All, 1024)
-		.map(|r| r.unwrap().key)
-		.collect()
+	query.range(
+		&system_ctx(),
+		RowKey::full_scan(StorageId::Table(TableId::persistent(storage))),
+		RangeScope::All,
+		1024,
+	)
+	.map(|r| r.unwrap().key)
+	.collect()
 }
 
 #[test]

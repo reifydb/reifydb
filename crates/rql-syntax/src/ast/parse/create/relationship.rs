@@ -10,7 +10,7 @@ use crate::{
 	ast::{
 		ast::create::{AstCreate, AstCreateRelationship, AstRelationshipCardinality, AstRelationshipJunction},
 		identifier::MaybeQualifiedTableIdentifier,
-		parse::Parser,
+		parse::{Parser, create::reject_repeated_key},
 	},
 	token::{
 		keyword::Keyword,
@@ -50,6 +50,7 @@ impl Parser {
 
 		let mut cardinality: Option<AstRelationshipCardinality> = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -59,6 +60,7 @@ impl Parser {
 			let key_token = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key_token)?;
 			match self.tokens.text(&key_token) {
 				"cardinality" => {
 					let value = self.consume_literal(Literal::Text)?;

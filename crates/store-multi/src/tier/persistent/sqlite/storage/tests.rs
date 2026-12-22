@@ -9,7 +9,10 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
+		catalog::{
+			id::{buffer::SeriesId, object::TableId},
+			storage::StorageId,
+		},
 		store::EntryLayout,
 	},
 	key::{
@@ -47,15 +50,15 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn table() -> EntryKind {
-	EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row)
+	EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row)
 }
 
 fn key(n: u64) -> EncodedKey {
-	RowKey::encoded(StorageId::Table(TableId(1)), RowNumber(n))
+	RowKey::encoded(StorageId::Table(TableId::persistent(1)), RowNumber(n))
 }
 
 fn row_cursor(n: u64) -> TaggedKey {
-	TaggedKey::from(RowKey::new(StorageId::Table(TableId(1)), RowNumber(n)))
+	TaggedKey::from(RowKey::new(StorageId::Table(TableId::persistent(1)), RowNumber(n)))
 }
 
 fn row(payload: &[u8]) -> CowVec<u8> {
@@ -431,7 +434,7 @@ fn expired_keys_resumes_from_the_cursor_without_gaps_or_repeats() {
 }
 
 fn series_storage() -> StorageId {
-	StorageId::series(1)
+	StorageId::series(SeriesId::persistent(1))
 }
 
 fn series_table() -> EntryKind {
@@ -916,7 +919,7 @@ fn row_schema_full_scan_preserves_the_blob_schemas_descending_ascending_order() 
 	}
 	s.set(CommitVersion(1), HashMap::from([(t, writes)])).unwrap();
 
-	let range = RowKey::full_scan(StorageId::Table(TableId(1))).encode();
+	let range = RowKey::full_scan(StorageId::Table(TableId::persistent(1))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Included(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		_ => panic!("expected an included prefix start and an excluded prefix end"),
@@ -975,7 +978,7 @@ fn row_schema_scan_range_mixes_a_full_cursor_bound_with_a_prefix_only_end_bound(
 	}
 	s.set(CommitVersion(1), HashMap::from([(t, writes)])).unwrap();
 
-	let range = RowKeyRange::scan_range(StorageId::Table(TableId(1)), Some(&row_cursor(4))).encode();
+	let range = RowKeyRange::scan_range(StorageId::Table(TableId::persistent(1)), Some(&row_cursor(4))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Excluded(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an excluded cursor start and an excluded prefix-only end, got {other:?}"),
@@ -1020,12 +1023,12 @@ fn row_schema_expired_keys_scan_finds_rows() {
 }
 
 fn partitioned_table() -> EntryKind {
-	EntryKind::PartitionedSource(StorageId::Table(TableId(2)), EntryLayout::Row)
+	EntryKind::PartitionedSource(StorageId::Table(TableId::persistent(2)), EntryLayout::Row)
 }
 
 fn partitioned_key(partition: u128, n: u64) -> EncodedKey {
 	PartitionedRowKey::encoded(
-		StorageId::Table(TableId(2)),
+		StorageId::Table(TableId::persistent(2)),
 		Partition::from_encoded(&partition.to_be_bytes()),
 		RowNumber(n),
 	)
@@ -1033,7 +1036,7 @@ fn partitioned_key(partition: u128, n: u64) -> EncodedKey {
 
 fn partitioned_cursor(partition: u128, n: u64) -> TaggedKey {
 	TaggedKey::from(PartitionedRowKey::new(
-		StorageId::Table(TableId(2)),
+		StorageId::Table(TableId::persistent(2)),
 		Partition::from_encoded(&partition.to_be_bytes()),
 		RowNumber(n),
 	))
@@ -1069,7 +1072,7 @@ fn partitioned_schema_full_scan_with_both_bounds_prefix_only() {
 	)
 	.unwrap();
 
-	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId(2))).encode();
+	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId::persistent(2))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Included(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an included prefix start and an excluded prefix end, got {other:?}"),
@@ -1109,8 +1112,11 @@ fn partitioned_schema_scan_range_mixes_a_full_cursor_bound_with_a_prefix_only_en
 	)
 	.unwrap();
 
-	let range =
-		PartitionedRowKey::scan_range(StorageId::Table(TableId(2)), Some(&partitioned_cursor(1, 2))).encode();
+	let range = PartitionedRowKey::scan_range(
+		StorageId::Table(TableId::persistent(2)),
+		Some(&partitioned_cursor(1, 2)),
+	)
+	.encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Excluded(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an excluded cursor start and an excluded prefix-only end, got {other:?}"),
@@ -1223,7 +1229,7 @@ fn partitioned_schema_paginated_full_scan_reaches_every_row_across_many_partitio
 	}
 	s.set(CommitVersion(1), HashMap::from([(t, writes)])).unwrap();
 
-	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId(2))).encode();
+	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId::persistent(2))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Included(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an included prefix start and an excluded prefix end, got {other:?}"),
@@ -1275,7 +1281,7 @@ fn partitioned_schema_paginated_scan_yields_exactly_the_encoded_key_order_in_bot
 	let mut reverse_expected = forward_expected.clone();
 	reverse_expected.reverse();
 
-	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId(2))).encode();
+	let range = PartitionedRowKey::full_scan(StorageId::Table(TableId::persistent(2))).encode();
 	let (start, end) = match (&range.start, &range.end) {
 		(Bound::Included(s), Bound::Excluded(e)) => (s.as_slice(), e.as_slice()),
 		other => panic!("expected an included prefix start and an excluded prefix end, got {other:?}"),
@@ -1467,14 +1473,14 @@ fn every_range_shape_runs_its_cached_statement_without_preparing_it_again() {
 	)
 	.unwrap();
 
-	let partitioned_scan = PartitionedRowKey::full_scan(StorageId::Table(TableId(2))).encode();
+	let partitioned_scan = PartitionedRowKey::full_scan(StorageId::Table(TableId::persistent(2))).encode();
 	let one_partition = PartitionedRowKey::partition_range(
-		StorageId::Table(TableId(2)),
+		StorageId::Table(TableId::persistent(2)),
 		Partition::from_encoded(&1u128.to_be_bytes()),
 	)
 	.encode();
 	let scans = [
-		(table(), RowKey::full_scan(StorageId::Table(TableId(1))).encode(), 6),
+		(table(), RowKey::full_scan(StorageId::Table(TableId::persistent(1))).encode(), 6),
 		(partitioned_table(), partitioned_scan, 6),
 		(partitioned_table(), one_partition, 3),
 		(series_table(), SeriesRowKeyRange::full_scan(series_storage(), None).encode(), 6),
@@ -1577,7 +1583,7 @@ fn reverse_read_cost(s: &SqlitePersistentStorage, t: EntryKind, range: &EncodedK
 fn a_reverse_resume_read_of_one_partition_does_not_walk_the_other_partitions() {
 	let (s, _guard) = one_reader();
 	let t = partitioned_table();
-	let storage = StorageId::Table(TableId(2));
+	let storage = StorageId::Table(TableId::persistent(2));
 	let keys: Vec<EncodedKey> = (1u64..=2000).map(|n| partitioned_key(n as u128, n)).collect();
 	s.set(CommitVersion(1), HashMap::from([(t, keys.iter().map(|k| (k.clone(), Some(row(b"v")))).collect())]))
 		.unwrap();

@@ -161,7 +161,7 @@ fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 }
 
 fn level_table(db: &TestDb) -> ObjectId {
-	ObjectId::Table(TableId(catalog_id(db, "tables", "level")))
+	ObjectId::Table(TableId::persistent(catalog_id(db, "tables", "level")))
 }
 
 fn view(db: &TestDb, name: &str) -> ObjectId {

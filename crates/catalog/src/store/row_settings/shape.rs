@@ -7,6 +7,5 @@ use reifydb_value::value::duration::Duration;
 catalog_shape! {
 	pub(crate) row_settings {
 		duration: Duration,
-		persistent: u8,
 	}
 }

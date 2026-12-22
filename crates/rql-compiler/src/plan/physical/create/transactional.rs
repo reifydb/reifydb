@@ -43,7 +43,6 @@ impl Compiler {
 			as_clause: Box::new(physical_plan),
 			storage_kind: create.storage_kind,
 			ttl: create.ttl,
-			persistent: create.persistent,
 		}))
 	}
 }

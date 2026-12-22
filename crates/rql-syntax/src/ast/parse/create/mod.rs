@@ -46,10 +46,15 @@ const QUEUE_FIFO_KEYS: &str = "'ordered_by'";
 const QUEUE_DEDUPLICATE_KEYS: &str = "'by' or 'ttl'";
 const QUEUE_DONE_KEYS: &str = "'done'";
 const QUEUE_RETRY_KEYS: &str = "'attempts' or 'backoff'";
-const ROW_CONFIG_KEYS: &str = "'ttl', 'persistent', or 'on'";
+const ROW_CONFIG_KEYS: &str = "'ttl' or 'on'";
 const EVICTION_REASONS: &str = "'ttl'";
 const EVICTION_VALUES: &str = "'visible' or 'silent'";
-const SERIES_WITH_KEYS: &str = "'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'";
+const DURABILITY_VALUES: &str = "'persistent' or 'volatile'";
+const TABLE_WITH_KEYS: &str = "'row', 'durability', 'partition', 'time', or 'eviction'";
+const RINGBUFFER_WITH_KEYS: &str = "'capacity', 'durability', 'eviction', 'partition', 'row', or 'time'";
+const RINGBUFFER_NON_IDENTIFIER_KEYS: &str = "'capacity', 'durability', 'eviction', 'partition', or 'row'";
+const SERIES_WITH_KEYS: &str =
+	"'key', 'tag', 'precision', 'partition', 'row', 'durability', 'time', 'eviction', or 'column'";
 
 fn unexpected_option(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>, expected: &str) -> ValueError {
 	ValueError::from(TypeError::Ast {
@@ -125,14 +130,28 @@ fn duplicate_queue_dispatch(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>
 	})
 }
 
-fn duplicate_eviction(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
+fn duplicate_key(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
+	let key = tokens.text(token);
 	ValueError::from(TypeError::Ast {
 		kind: AstErrorKind::UnexpectedToken {
-			expected: "a unique `eviction` key".to_string(),
+			expected: format!("a unique `{}` key", key),
 		},
-		message: format!("`eviction` must be unique, found a second `{}`", tokens.text(token)),
+		message: format!("`{}` must be unique, found a second `{}`", key, key),
 		fragment: tokens.fragment(token),
 	})
+}
+
+fn reject_repeated_key(
+	tokens: &Tokens<TokenKind>,
+	seen: &mut Vec<String>,
+	token: &Token<TokenKind>,
+) -> Result<(), ValueError> {
+	let key = tokens.text(token);
+	if seen.iter().any(|earlier| earlier == key) {
+		return Err(duplicate_key(tokens, token));
+	}
+	seen.push(key.to_string());
+	Ok(())
 }
 
 fn duplicate_run_as(tokens: &Tokens<TokenKind>, token: &Token<TokenKind>) -> ValueError {
@@ -182,7 +201,7 @@ fn apply_ttl_eviction(
 		return Ok(());
 	};
 	match settings {
-		Some(settings) if settings.ttl.is_some() => settings.ttl_eviction = ttl,
+		Some(settings) => settings.ttl_eviction = Some(ttl),
 		_ => return Err(ttl_eviction_without_row_ttl(tokens, &token)),
 	}
 	Ok(())

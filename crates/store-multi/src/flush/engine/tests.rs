@@ -57,7 +57,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 fn ek(s: &str) -> EncodedKey {
 	let mut hasher = DefaultHasher::new();
 	s.hash(&mut hasher);
-	RowKey::encoded(StorageId::table(TableId(1)), RowNumber(hasher.finish()))
+	RowKey::encoded(StorageId::table(TableId::persistent(1)), RowNumber(hasher.finish()))
 }
 
 fn val(s: &str) -> CowVec<u8> {
@@ -90,56 +90,23 @@ impl FlushFloor for StaticFlushFloor {
 	}
 }
 
-struct AllPersistent;
-
-impl ObjectPersistence for AllPersistent {
-	fn is_persistent(&self, _storage: StorageId) -> bool {
-		true
-	}
-}
-
-struct NonePersistent;
-
-impl ObjectPersistence for NonePersistent {
-	fn is_persistent(&self, _storage: StorageId) -> bool {
-		false
-	}
-}
-
-fn build_engine(
-	persistence: Arc<dyn ObjectPersistence>,
-	flush_floor: Option<CommitVersion>,
-) -> (FlushEngine, SqliteTempPathGuard) {
+fn build_engine(flush_floor: Option<CommitVersion>) -> (FlushEngine, SqliteTempPathGuard) {
 	let buffer = CommitStore::new();
 	let (persistent, guard) = MultiPersistentTier::sqlite_in_memory();
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(persistence);
 	let flush_floor_lock: Arc<RwLock<Option<Arc<dyn FlushFloor>>>> = Arc::new(RwLock::new(None));
 	if let Some(w) = flush_floor {
 		*flush_floor_lock.write() = Some(Arc::new(StaticFlushFloor(w)));
 	}
-	(
-		FlushEngine::new(
-			buffer,
-			persistent,
-			persistence_lock,
-			no_wal_checkpoint(),
-			flush_floor_lock,
-			Clock::Real,
-		),
-		guard,
-	)
+	(FlushEngine::new(buffer, persistent, no_wal_checkpoint(), flush_floor_lock, Clock::Real), guard)
 }
 
 fn build_engine_over(persistent: MultiPersistentTier, flush_floor: Option<CommitVersion>) -> FlushEngine {
 	let buffer = CommitStore::new();
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(Arc::new(AllPersistent));
 	let flush_floor_lock: Arc<RwLock<Option<Arc<dyn FlushFloor>>>> = Arc::new(RwLock::new(None));
 	if let Some(w) = flush_floor {
 		*flush_floor_lock.write() = Some(Arc::new(StaticFlushFloor(w)));
 	}
-	FlushEngine::new(buffer, persistent, persistence_lock, no_wal_checkpoint(), flush_floor_lock, Clock::Real)
+	FlushEngine::new(buffer, persistent, no_wal_checkpoint(), flush_floor_lock, Clock::Real)
 }
 
 struct NoWalCheckpoint;
@@ -176,47 +143,34 @@ fn no_wal_checkpoint() -> Arc<OnceLock<Arc<dyn WalCheckpoint>>> {
 	lock
 }
 
-fn build_engine_with_point(
-	persistence: Arc<dyn ObjectPersistence>,
-	flush_floor: CommitVersion,
-	point: MultiPointTier,
-) -> (FlushEngine, SqliteTempPathGuard) {
+fn build_engine_with_point(flush_floor: CommitVersion, point: MultiPointTier) -> (FlushEngine, SqliteTempPathGuard) {
 	let buffer = CommitStore::new();
 	let (persistent, guard) = MultiPersistentTier::sqlite_in_memory();
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(persistence);
 	let flush_floor_lock: Arc<RwLock<Option<Arc<dyn FlushFloor>>>> = Arc::new(RwLock::new(None));
 	*flush_floor_lock.write() = Some(Arc::new(StaticFlushFloor(flush_floor)));
 	(
-		FlushEngine::new(
-			buffer,
-			persistent,
-			persistence_lock,
-			no_wal_checkpoint(),
-			flush_floor_lock,
-			Clock::Real,
-		)
-		.with_point(Some(point)),
+		FlushEngine::new(buffer, persistent, no_wal_checkpoint(), flush_floor_lock, Clock::Real)
+			.with_point(Some(point)),
 		guard,
 	)
 }
 
 #[test]
 fn eviction_cutoff_is_none_without_flush_floor() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), None);
+	let (actor, _guard) = build_engine(None);
 	assert!(actor.eviction_cutoff().is_none(), "no flush floor set => no eviction");
 }
 
 #[test]
 fn eviction_cutoff_is_none_at_zero() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(0)));
+	let (actor, _guard) = build_engine(Some(CommitVersion(0)));
 	assert!(actor.eviction_cutoff().is_none());
 }
 
 #[test]
 fn a_pinned_cutoff_reports_the_entries_it_could_not_release() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 	for i in 0..8u64 {
 		write(&actor.commit, kind, &ek(&format!("k{i}")), 10 + i, "v");
 	}
@@ -238,8 +192,8 @@ fn a_pinned_cutoff_reports_the_entries_it_could_not_release() {
 
 #[test]
 fn a_cutoff_that_can_release_reports_what_it_reclaimed() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(20)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(20)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 	for i in 0..8u64 {
 		write(&actor.commit, kind, &ek(&format!("k{i}")), 10 + i, "v");
 	}
@@ -252,8 +206,8 @@ fn a_cutoff_that_can_release_reports_what_it_reclaimed() {
 
 #[test]
 fn sweep_persists_then_evicts_persistent_object_below_flush_floor() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(2)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(2)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 	let key = ek("k");
 	write(&actor.commit, kind, &key, 1, "v1");
 	write(&actor.commit, kind, &key, 2, "v2");
@@ -284,9 +238,9 @@ fn sweep_persists_then_evicts_persistent_object_below_flush_floor() {
 }
 
 #[test]
-fn sweep_keeps_the_live_row_of_a_non_persistent_object_without_persisting() {
-	let (actor, _guard) = build_engine(Arc::new(NonePersistent), Some(CommitVersion(2)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(7)), EntryLayout::Row);
+fn sweep_keeps_the_live_row_of_a_volatile_object_without_persisting() {
+	let (actor, _guard) = build_engine(Some(CommitVersion(2)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::volatile(7)), EntryLayout::Row);
 	let key = ek("ephemeral");
 	write(&actor.commit, kind, &key, 1, "v1");
 	write(&actor.commit, kind, &key, 2, "v2");
@@ -297,7 +251,7 @@ fn sweep_keeps_the_live_row_of_a_non_persistent_object_without_persisting() {
 	assert_eq!(
 		actor.commit.get(kind, key.as_ref(), CommitVersion(2)).value().as_deref(),
 		Some(b"v2".as_slice()),
-		"the live row of a non-persistent object has no other copy, so the sweep must keep it"
+		"the live row of a volatile object has no other copy, so the sweep must keep it"
 	);
 	assert!(
 		matches!(actor.commit.get(kind, key.as_ref(), CommitVersion(1)), VersionedGetResult::NotFound),
@@ -311,19 +265,19 @@ fn sweep_keeps_the_live_row_of_a_non_persistent_object_without_persisting() {
 				.remove(0),
 			VersionedGetResult::NotFound
 		),
-		"non-persistent object must NOT be written to the persistent tier"
+		"a volatile object must NOT be written to the persistent tier"
 	);
 	assert_eq!(
 		actor.commit.get(kind, key.as_ref(), CommitVersion(3)).value().as_deref(),
 		Some(b"v3".as_slice()),
-		"v3 (> cutoff) must stay resident even for a non-persistent object"
+		"v3 (> cutoff) must stay resident even for a volatile object"
 	);
 }
 
 #[test]
 fn sweep_keeps_everything_when_all_above_flush_floor() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(3)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(3)), EntryLayout::Row);
 	let key = ek("k");
 	write(&actor.commit, kind, &key, 5, "v5");
 
@@ -349,8 +303,8 @@ fn sweep_keeps_everything_when_all_above_flush_floor() {
 #[test]
 fn sweep_seeds_evicted_keys_into_the_read_tier() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(AllPersistent), CommitVersion(2), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(11)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(11)), EntryLayout::Row);
 	let key = ek("k");
 	write(&actor.commit, kind, &key, 1, "v1");
 	write(&actor.commit, kind, &key, 2, "v2");
@@ -375,8 +329,8 @@ fn sweep_seeds_evicted_keys_into_the_read_tier() {
 #[test]
 fn sweep_seeds_a_delete_of_a_persisted_row_into_the_read_tier() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(AllPersistent), CommitVersion(2), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(21)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(21)), EntryLayout::Row);
 	let key = ek("k");
 	actor.persistent.set(CommitVersion(1), HashMap::from([(kind, vec![(key.clone(), Some(val("v1")))])])).unwrap();
 	point.insert(kind, vec![(key.clone(), CommitVersion(1), Some(val("v1")))]);
@@ -395,8 +349,8 @@ fn sweep_seeds_a_delete_of_a_persisted_row_into_the_read_tier() {
 #[test]
 fn sweep_invalidates_rejected_key_but_seeds_accepted() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(AllPersistent), CommitVersion(2), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(22)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(22)), EntryLayout::Row);
 	let rejected = ek("rejected");
 	let accepted = ek("accepted");
 
@@ -431,8 +385,8 @@ fn sweep_invalidates_rejected_key_but_seeds_accepted() {
 #[test]
 fn sweep_seed_respects_read_tier_downgrade_guard() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(AllPersistent), CommitVersion(2), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(23)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(23)), EntryLayout::Row);
 	let key = ek("k");
 
 	point.insert(kind, vec![(key.clone(), CommitVersion(5), Some(val("newer")))]);
@@ -454,10 +408,10 @@ fn sweep_seed_respects_read_tier_downgrade_guard() {
 }
 
 #[test]
-fn sweep_invalidates_ephemeral_object_in_read_tier() {
+fn sweep_never_seeds_a_volatile_object_into_the_read_tier() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(NonePersistent), CommitVersion(2), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(24)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::volatile(24)), EntryLayout::Row);
 	let key = ek("k");
 
 	write(&actor.commit, kind, &key, 1, "v1");
@@ -467,7 +421,7 @@ fn sweep_invalidates_ephemeral_object_in_read_tier() {
 
 	assert!(
 		matches!(point.get(kind, storage_key(&key).1, &key, CommitVersion(2)), VersionedGetResult::NotFound),
-		"an ephemeral (persistent:false) object must be invalidated in the point tier, never seeded"
+		"a volatile object must never be seeded into the point tier"
 	);
 	assert!(
 		matches!(
@@ -477,15 +431,15 @@ fn sweep_invalidates_ephemeral_object_in_read_tier() {
 				.remove(0),
 			VersionedGetResult::NotFound
 		),
-		"an ephemeral object must not be persisted"
+		"a volatile object must not be persisted"
 	);
 }
 
 #[test]
 fn sweep_seeds_accepted_keys_across_version_buckets() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
-	let (actor, _guard) = build_engine_with_point(Arc::new(AllPersistent), CommitVersion(4), point.clone());
-	let kind = EntryKind::Source(StorageId::Table(TableId(25)), EntryLayout::Row);
+	let (actor, _guard) = build_engine_with_point(CommitVersion(4), point.clone());
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(25)), EntryLayout::Row);
 	let a = ek("a");
 	let b = ek("b");
 	write(&actor.commit, kind, &a, 1, "a1");
@@ -513,8 +467,8 @@ fn sweep_seeds_accepted_keys_across_version_buckets() {
 
 #[test]
 fn sweep_removes_the_persisted_row_so_deleted_keys_stay_deleted_after_eviction() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(2)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(12)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(2)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(12)), EntryLayout::Row);
 	let key = ek("k");
 	actor.persistent.set(CommitVersion(1), HashMap::from([(kind, vec![(key.clone(), Some(val("v1")))])])).unwrap();
 	write(&actor.commit, kind, &key, 1, "v1");
@@ -540,8 +494,8 @@ fn sweep_removes_the_persisted_row_so_deleted_keys_stay_deleted_after_eviction()
 
 #[test]
 fn sweep_evicts_below_and_keeps_above_across_multiple_keys() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(2)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(13)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(2)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(13)), EntryLayout::Row);
 	let cold = ek("cold");
 	let hot = ek("hot");
 	write(&actor.commit, kind, &cold, 1, "cold1");
@@ -582,8 +536,8 @@ fn sweep_evicts_below_and_keeps_above_across_multiple_keys() {
 
 #[test]
 fn flush_all_persists_every_key_regardless_of_flush_floor() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(101)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(101)), EntryLayout::Row);
 	let cold = ek("cold");
 	let hot = ek("hot");
 	write(&actor.commit, kind, &cold, 2, "cold2");
@@ -620,8 +574,6 @@ fn flush_all_persists_every_key_regardless_of_flush_floor() {
 #[test]
 fn a_sweep_saves_nothing_past_what_the_log_made_durable() {
 	let (persistent, _guard) = MultiPersistentTier::sqlite_in_memory();
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(Arc::new(AllPersistent));
 	let checkpoint = Arc::new(DurableThrough {
 		version: CommitVersion(100),
 		saved: Mutex::new(None),
@@ -631,12 +583,11 @@ fn a_sweep_saves_nothing_past_what_the_log_made_durable() {
 	let engine = FlushEngine::new(
 		CommitStore::new(),
 		persistent,
-		persistence_lock,
 		checkpoint_lock,
 		Arc::new(RwLock::new(None)),
 		Clock::Real,
 	);
-	let kind = EntryKind::Source(StorageId::Table(TableId(34)), EntryLayout::Row);
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(34)), EntryLayout::Row);
 	let durable = ek("durable");
 	let ahead = ek("ahead");
 	write(&engine.commit, kind, &durable, 100, "durable");
@@ -670,8 +621,8 @@ fn a_sweep_saves_nothing_past_what_the_log_made_durable() {
 
 #[test]
 fn sweep_aborts_and_keeps_buffer_when_persist_fails() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(2)));
-	let row_kind = EntryKind::Source(StorageId::Table(TableId(31)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(2)));
+	let row_kind = EntryKind::Source(StorageId::Table(TableId::persistent(31)), EntryLayout::Row);
 	let dict_kind = EntryKind::Multi;
 	let row_key = ek("row-referencing-id-7");
 	let dict_key = ek("dictionary-entry-7");
@@ -700,7 +651,7 @@ fn sweep_panics_and_keeps_buffer_when_persist_fails_on_a_live_tier() {
 		panic!("in_memory must give a memory path")
 	};
 	let actor = build_engine_over(MultiPersistentTier::sqlite(config), Some(CommitVersion(2)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(34)), EntryLayout::Row);
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(34)), EntryLayout::Row);
 	let key = ek("row-locked-out");
 	write(&actor.commit, kind, &key, 1, "v");
 
@@ -721,7 +672,7 @@ fn persist_sweep_errors_when_storage_is_shut_down() {
 	let (persistent, _guard) = MultiPersistentTier::sqlite_in_memory();
 	persistent.shutdown().unwrap();
 
-	let kind = EntryKind::Source(StorageId::Table(TableId(32)), EntryLayout::Row);
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(32)), EntryLayout::Row);
 	let batches = vec![(CommitVersion(1), HashMap::from([(kind, vec![(ek("k"), Some(val("v")))])]))];
 	assert!(
 		persistent.persist_sweep(batches, None).is_err(),
@@ -741,18 +692,15 @@ impl FlushFloor for MovingFlushFloor {
 fn a_pass_whose_cutoff_falls_mid_way_never_marks_rows_it_did_not_write_as_saved() {
 	let (persistent, _guard) = MultiPersistentTier::sqlite_in_memory();
 	let moving = Arc::new(MovingFlushFloor(AtomicU64::new(5)));
-	let persistence_lock: Arc<OnceLock<Arc<dyn ObjectPersistence>>> = Arc::new(OnceLock::new());
-	let _ = persistence_lock.set(Arc::new(AllPersistent));
 	let flush_floor: Arc<dyn FlushFloor> = moving.clone();
 	let engine = FlushEngine::new(
 		CommitStore::new(),
 		persistent,
-		persistence_lock,
 		no_wal_checkpoint(),
 		Arc::new(RwLock::new(Some(flush_floor))),
 		Clock::Real,
 	);
-	let row_kind = EntryKind::Source(StorageId::Table(TableId(33)), EntryLayout::Row);
+	let row_kind = EntryKind::Source(StorageId::Table(TableId::persistent(33)), EntryLayout::Row);
 	let dict_kind = EntryKind::Multi;
 	let rows = [(row_kind, "row-a"), (row_kind, "row-b"), (dict_kind, "dict-a"), (dict_kind, "dict-b")];
 	for (kind, key) in rows {
@@ -788,8 +736,8 @@ fn a_pass_whose_cutoff_falls_mid_way_never_marks_rows_it_did_not_write_as_saved(
 
 #[test]
 fn sweep_persists_all_kinds_and_versions_together() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(3)));
-	let row_kind = EntryKind::Source(StorageId::Table(TableId(33)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(3)));
+	let row_kind = EntryKind::Source(StorageId::Table(TableId::persistent(33)), EntryLayout::Row);
 	let dict_kind = EntryKind::Multi;
 	let row_key = ek("row-referencing-id-9");
 	let dict_key = ek("dictionary-entry-9");
@@ -833,8 +781,8 @@ fn sweep_persists_all_kinds_and_versions_together() {
 
 #[test]
 fn flush_all_removes_the_persisted_row_for_a_delete_above_the_flush_floor() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1)));
-	let kind = EntryKind::Source(StorageId::Table(TableId(102)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1)));
+	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(102)), EntryLayout::Row);
 	let key = ek("k");
 	actor.persistent.set(CommitVersion(5), HashMap::from([(kind, vec![(key.clone(), Some(val("v5")))])])).unwrap();
 	write(&actor.commit, kind, &key, 5, "v5");
@@ -856,7 +804,7 @@ fn flush_all_removes_the_persisted_row_for_a_delete_above_the_flush_floor() {
 
 #[test]
 fn sweep_persists_multi_kind_entries() {
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(10)));
+	let (actor, _guard) = build_engine(Some(CommitVersion(10)));
 	let kind = EntryKind::Multi;
 	let key = ek("dictionary-entry");
 	write(&actor.commit, kind, &key, 5, "mint-id-7");
@@ -880,14 +828,14 @@ fn sweep_persists_multi_kind_entries() {
 fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
 	let budget = budget_for(&(0..KEYS_PER_SLICE_PREFIX).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
 
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
+	let (actor, _guard) = build_engine(Some(CommitVersion(1_000_000)));
 	let kinds: Vec<EntryKind> = (0..KINDS_PREFIX)
-		.map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row))
+		.map(|i| EntryKind::Source(StorageId::Table(TableId::persistent(i + 1)), EntryLayout::Row))
 		.collect();
 
 	let chronological_key = |version: u64, key: u64| {
 		let sequence = version * KEYS_PER_ROUND_PREFIX + key;
-		RowKey::encoded(StorageId::table(TableId(1)), RowNumber(u64::MAX - sequence))
+		RowKey::encoded(StorageId::table(TableId::persistent(1)), RowNumber(u64::MAX - sequence))
 	};
 
 	let round_writes = |version: u64| {
@@ -941,10 +889,11 @@ fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
 fn a_kind_that_sorts_behind_a_deeper_backlog_is_still_reached_by_the_sweep() {
 	let budget = budget_for(&(0..KEYS_PER_SLICE_BACKLOG).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
 
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
-	let hot: Vec<EntryKind> =
-		(0..HOT_KINDS).map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row)).collect();
-	let cold = EntryKind::Source(StorageId::Table(TableId(HOT_KINDS + 1)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1_000_000)));
+	let hot: Vec<EntryKind> = (0..HOT_KINDS)
+		.map(|i| EntryKind::Source(StorageId::Table(TableId::persistent(i + 1)), EntryLayout::Row))
+		.collect();
+	let cold = EntryKind::Source(StorageId::Table(TableId::persistent(HOT_KINDS + 1)), EntryLayout::Row);
 
 	for round in 1..=ROUNDS_BACKLOG {
 		for kind in &hot {
@@ -974,9 +923,9 @@ fn a_kind_that_sorts_behind_a_deeper_backlog_is_still_reached_by_the_sweep() {
 fn a_slice_cut_off_mid_kind_resumes_past_it_instead_of_restarting_at_the_head() {
 	let budget = budget_for(&(0..KEYS_PER_SLICE_RESUME).map(|i| format!("deep-k{i}")).collect::<Vec<_>>(), "x");
 
-	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
-	let deep = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
-	let cold = EntryKind::Source(StorageId::Table(TableId(2)), EntryLayout::Row);
+	let (actor, _guard) = build_engine(Some(CommitVersion(1_000_000)));
+	let deep = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
+	let cold = EntryKind::Source(StorageId::Table(TableId::persistent(2)), EntryLayout::Row);
 
 	for key in 0..DEEP_KEYS {
 		write(&actor.commit, deep, &ek(&format!("deep-k{key}")), 1, "x");
@@ -1013,9 +962,9 @@ fn a_slice_with_no_resume_point_serves_the_kind_holding_the_oldest_pending_write
 	let budget = budget_for(&["k".to_string()], "v");
 
 	for oldest in 0..KINDS_OLDEST {
-		let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
+		let (actor, _guard) = build_engine(Some(CommitVersion(1_000_000)));
 		let kinds: Vec<EntryKind> = (0..KINDS_OLDEST)
-			.map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row))
+			.map(|i| EntryKind::Source(StorageId::Table(TableId::persistent(i + 1)), EntryLayout::Row))
 			.collect();
 		for (index, kind) in kinds.iter().enumerate() {
 			let version = if index as u64 == oldest {

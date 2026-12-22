@@ -11,7 +11,7 @@ use crate::{
 	key::row::{RowKey, partitioned::PartitionedRowKey},
 };
 
-const VAULT: StorageId = StorageId::RingBuffer(RingBufferId(7));
+const VAULT: StorageId = StorageId::RingBuffer(RingBufferId::persistent(7));
 
 fn set(storage: StorageId, partition: u8) -> Delta {
 	Delta::Set {
@@ -98,7 +98,7 @@ fn a_row_key_without_a_partition_counts_for_every_partition() {
 #[test]
 fn an_unregistered_storage_is_not_tracked_and_comes_back_with_a_fresh_seed() {
 	let tracker = WriteTracker::new(16, v(0));
-	let other = StorageId::RingBuffer(RingBufferId(8));
+	let other = StorageId::RingBuffer(RingBufferId::persistent(8));
 	let first = tracker.register(VAULT);
 	let second = tracker.register(VAULT);
 	tracker.record(v(3), &[set(VAULT, 1), set(other, 1)]);

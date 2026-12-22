@@ -26,8 +26,6 @@ pub(crate) fn encode_row_settings(settings: &RowSettings) -> EncodedCatalogRow {
 		}
 	}
 
-	row_settings::set_persistent(&mut row, u8::from(settings.persistent));
-
 	row.freeze()
 }
 
@@ -42,11 +40,8 @@ pub(crate) fn decode_row_settings(bytes: &EncodedCatalogRow) -> Option<RowSettin
 		})
 	};
 
-	let persistent = row_settings::get_persistent(bytes) != 0;
-
 	Some(RowSettings {
 		ttl,
-		persistent,
 	})
 }
 

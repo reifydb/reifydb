@@ -289,7 +289,11 @@ impl testscript::runner::Runner for Runner {
 
 fn script_key(raw: &EncodedKey) -> IndexEntryKey {
 	// extend_raw appends the tail verbatim, so encoded order matches the script's raw byte order.
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(raw.as_slice()))
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(raw.as_slice()),
+	)
 }
 
 fn script_raw(key: &EncodedKey) -> EncodedKey {

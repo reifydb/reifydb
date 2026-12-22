@@ -70,7 +70,7 @@ impl BaseVTable for SystemSeries {
 					} => "integer",
 				};
 				vec![
-					Value::uint64(s.id.0),
+					Value::uint64(s.id.number()),
 					Value::uint64(s.namespace.0),
 					Value::utf8(s.name.as_str()),
 					s.tag.map(|t| Value::Uint64(t.0)).unwrap_or(Value::none_of(ValueType::Uint64)),
@@ -78,6 +78,7 @@ impl BaseVTable for SystemSeries {
 					Value::utf8(key_kind),
 					Value::utf8(s.time.domain().as_str()),
 					s.time.ts().map_or(Value::none(), Value::utf8),
+					Value::utf8(s.id.durability().as_str()),
 				]
 			})
 			.collect();
@@ -94,6 +95,7 @@ impl BaseVTable for SystemSeries {
 				"key_kind",
 				"time_domain",
 				"time_column",
+				"durability",
 			],
 			rows,
 		)?))

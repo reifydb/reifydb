@@ -19,7 +19,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
-			id::{column::ColumnId, object::NamespaceId},
+			id::{column::ColumnId, durability::Durability, object::NamespaceId},
 			partition::PartitionColumn as DeclaredPartition,
 			table::Table,
 		},
@@ -416,6 +416,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 				primary_key_columns: None,
 				partition_by: vec![],
 				time: TimeSource::Processing,
+				durability: Durability::Persistent,
 			},
 		)
 		.unwrap();

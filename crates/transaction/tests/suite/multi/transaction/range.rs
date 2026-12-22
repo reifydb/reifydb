@@ -36,7 +36,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 // String tails encode inverted, so every key in the 'a' group shares the tail prefix !a, and the
 // group sorts in reverse of the plaintext.
 fn prefix_range(prefix: u8) -> TaggedKeyBoundRange {
-	IndexEntryKey::key_prefix_range(ObjectId::Table(TableId(1)), IndexId::primary(1u64), &[!prefix])
+	IndexEntryKey::key_prefix_range(ObjectId::Table(TableId::persistent(1)), IndexId::primary(1u64), &[!prefix])
 }
 
 #[test]

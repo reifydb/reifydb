@@ -18,7 +18,7 @@ use reifydb_wal::lsn::Lsn;
 
 use super::*;
 
-const VAULT: StorageId = StorageId::RingBuffer(RingBufferId(7));
+const VAULT: StorageId = StorageId::RingBuffer(RingBufferId::persistent(7));
 
 fn v(version: u64) -> CommitVersion {
 	CommitVersion(version)

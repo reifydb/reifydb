@@ -109,7 +109,7 @@ fn engine_inner(engine: &TestEngine, fired: Fired) -> FlowEngineInner {
 	builder.add_node(FlowNode::new(
 		OPERATOR,
 		OperatorDef::SourceTable {
-			table: TableId(1),
+			table: TableId::persistent(1),
 			time_domain: TimeDomain::Event,
 		},
 	));

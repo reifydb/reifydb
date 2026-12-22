@@ -141,7 +141,7 @@ fn column(name: &str, ty: ValueType) -> Column {
 
 fn series(key: &str, tagged: bool, encoding: Option<(&str, Vec<(String, Value)>)>) -> Series {
 	Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "prices".into(),
 		columns: vec![column("ts", ValueType::Int64), column("value", ValueType::Int64)],

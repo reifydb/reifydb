@@ -47,7 +47,7 @@ use reifydb_value::{
 use super::build;
 use crate::testing::TestingTx;
 
-const TABLE: TableId = TableId(1);
+const TABLE: TableId = TableId::persistent(1);
 const VIEW: ViewId = ViewId(2);
 const SINK: ViewId = ViewId(9);
 

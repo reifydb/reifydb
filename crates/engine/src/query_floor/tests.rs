@@ -25,7 +25,7 @@ fn effective_gc_cutoff_is_lowered_by_a_held_lease_and_nothing_else() {
 	while t.query_done_until().0 < lagging.0 + 4 {
 		let mut bump = t.multi().begin_command(t.multi().generate_transaction_id()).unwrap();
 		let key = IndexEntryKey::new(
-			ObjectId::Table(TableId(1)),
+			ObjectId::Table(TableId::persistent(1)),
 			IndexId::primary(1u64),
 			EncodedIndexKey::new([1u8]),
 		);

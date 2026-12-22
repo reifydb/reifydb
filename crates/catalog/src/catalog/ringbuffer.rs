@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackRingBufferChangeOperations,
-		id::{buffer::RingBufferId, column::ColumnId, object::NamespaceId},
+		id::{buffer::RingBufferId, column::ColumnId, durability::Durability, object::NamespaceId},
 		partition::PartitionColumn,
 		property::ColumnPropertyKind,
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata},
@@ -54,6 +54,7 @@ pub struct RingBufferToCreate {
 	pub capacity: u64,
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
+	pub durability: Durability,
 }
 
 impl RingBufferToCreate {
@@ -87,6 +88,7 @@ impl From<RingBufferToCreate> for StoreRingBufferToCreate {
 			capacity: to_create.capacity,
 			partition_by: to_create.partition_by,
 			time: to_create.time,
+			durability: to_create.durability,
 		}
 	}
 }

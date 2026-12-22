@@ -43,15 +43,15 @@ fn none_registered(_flow_id: FlowId) -> bool {
 #[test]
 fn direct_sources_route_one_to_one() {
 	let mut graph = empty_graph();
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
-	graph.source_ringbuffers.insert(RingBufferId(2), vec![FlowId(10)]);
-	graph.source_tables.insert(TableId(4), vec![FlowId(99)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
+	graph.source_ringbuffers.insert(RingBufferId::persistent(2), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(4), vec![FlowId(99)]);
 
 	let objects = flow_source_objects(&graph, FlowId(10), &none_registered, &no_views);
 
 	assert_eq!(
 		objects.into_iter().collect::<Vec<_>>(),
-		vec![ObjectId::Table(TableId(1)), ObjectId::RingBuffer(RingBufferId(2))]
+		vec![ObjectId::Table(TableId::persistent(1)), ObjectId::RingBuffer(RingBufferId::persistent(2))]
 	);
 }
 
@@ -60,7 +60,7 @@ fn registered_producer_routes_the_view_and_nothing_else() {
 	let mut graph = empty_graph();
 	graph.source_views.insert(ViewId(5), vec![FlowId(20)]);
 	graph.sink_views.insert(ViewId(5), FlowId(10));
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
 
 	let registered = |f: FlowId| f == FlowId(10);
 	let view_kind = |view_id: ViewId| {
@@ -78,7 +78,7 @@ fn transactional_producer_view_adds_no_indirection() {
 	let mut graph = empty_graph();
 	graph.source_views.insert(ViewId(5), vec![FlowId(20)]);
 	graph.sink_views.insert(ViewId(5), FlowId(10));
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
 
 	let registered = |f: FlowId| f == FlowId(10);
 	let view_kind = |_view_id: ViewId| Some(ViewKind::Transactional);
@@ -93,9 +93,9 @@ fn unregistered_producer_routes_its_direct_sources() {
 	let mut graph = empty_graph();
 	graph.source_views.insert(ViewId(5), vec![FlowId(20)]);
 	graph.sink_views.insert(ViewId(5), FlowId(10));
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
-	graph.source_ringbuffers.insert(RingBufferId(2), vec![FlowId(10)]);
-	graph.source_tables.insert(TableId(7), vec![FlowId(99)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
+	graph.source_ringbuffers.insert(RingBufferId::persistent(2), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(7), vec![FlowId(99)]);
 
 	let view_kind = |_view_id: ViewId| Some(ViewKind::Deferred);
 
@@ -103,7 +103,11 @@ fn unregistered_producer_routes_its_direct_sources() {
 
 	assert_eq!(
 		objects.into_iter().collect::<Vec<_>>(),
-		vec![ObjectId::Table(TableId(1)), ObjectId::View(ViewId(5)), ObjectId::RingBuffer(RingBufferId(2)),]
+		vec![
+			ObjectId::Table(TableId::persistent(1)),
+			ObjectId::View(ViewId(5)),
+			ObjectId::RingBuffer(RingBufferId::persistent(2)),
+		]
 	);
 }
 
@@ -139,7 +143,7 @@ fn a_deferred_view_gates_on_its_producer_whether_or_not_it_is_registered() {
 	graph.source_views.insert(ViewId(6), vec![FlowId(20)]);
 	graph.sink_views.insert(ViewId(5), FlowId(10));
 	graph.sink_views.insert(ViewId(6), FlowId(10));
-	graph.source_tables.insert(TableId(1), vec![FlowId(20)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(20)]);
 
 	let view_kind = |_view_id: ViewId| Some(ViewKind::Deferred);
 
@@ -178,9 +182,9 @@ fn the_admission_set_unions_every_sink_view_the_flow_owns() {
 	graph.sink_views.insert(ViewId(6), FlowId(10));
 	graph.sink_views.insert(ViewId(7), FlowId(99));
 	let closure = BTreeMap::from([
-		(ViewId(5), BTreeSet::from([ObjectId::Table(TableId(1))])),
-		(ViewId(6), BTreeSet::from([ObjectId::Table(TableId(2))])),
-		(ViewId(7), BTreeSet::from([ObjectId::Table(TableId(3))])),
+		(ViewId(5), BTreeSet::from([ObjectId::Table(TableId::persistent(1))])),
+		(ViewId(6), BTreeSet::from([ObjectId::Table(TableId::persistent(2))])),
+		(ViewId(7), BTreeSet::from([ObjectId::Table(TableId::persistent(3))])),
 	]);
 
 	let admitted = flow_completeness_objects(&graph, FlowId(10), &closure);
@@ -193,7 +197,7 @@ fn a_sink_view_missing_from_the_closure_admits_everything() {
 	let mut graph = empty_graph();
 	graph.sink_views.insert(ViewId(5), FlowId(10));
 	graph.sink_views.insert(ViewId(6), FlowId(10));
-	let closure = BTreeMap::from([(ViewId(5), BTreeSet::from([ObjectId::Table(TableId(1))]))]);
+	let closure = BTreeMap::from([(ViewId(5), BTreeSet::from([ObjectId::Table(TableId::persistent(1))]))]);
 
 	assert_eq!(
 		flow_completeness_objects(&graph, FlowId(10), &closure),
@@ -205,7 +209,7 @@ fn a_sink_view_missing_from_the_closure_admits_everything() {
 #[test]
 fn a_flow_that_sinks_nowhere_near_a_view_admits_everything() {
 	let mut graph = empty_graph();
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
 
 	assert_eq!(flow_completeness_objects(&graph, FlowId(10), &BTreeMap::new()), None);
 }
@@ -214,14 +218,14 @@ fn a_flow_that_sinks_nowhere_near_a_view_admits_everything() {
 fn the_admission_set_is_kind_agnostic_because_an_assertion_carries_only_a_raw_id() {
 	let mut graph = empty_graph();
 	graph.sink_views.insert(ViewId(5), FlowId(10));
-	let closure = BTreeMap::from([(ViewId(5), BTreeSet::from([ObjectId::Series(SeriesId(9))]))]);
+	let closure = BTreeMap::from([(ViewId(5), BTreeSet::from([ObjectId::Series(SeriesId::persistent(9))]))]);
 
 	assert_eq!(flow_completeness_objects(&graph, FlowId(10), &closure), Some(BTreeSet::from([9])));
 }
 
 fn chain() -> FlowDependencyGraph {
 	let mut graph = empty_graph();
-	graph.source_tables.insert(TableId(1), vec![FlowId(10)]);
+	graph.source_tables.insert(TableId::persistent(1), vec![FlowId(10)]);
 	graph.sink_views.insert(ViewId(5), FlowId(10));
 	graph.source_views.insert(ViewId(5), vec![FlowId(20)]);
 	graph.sink_views.insert(ViewId(6), FlowId(20));
@@ -254,7 +258,7 @@ fn a_single_parent_chain_of_deferred_views_forms_one_unit_writer_first() {
 #[test]
 fn a_fused_child_is_not_routed_its_parents_change_stream() {
 	let mut graph = chain();
-	graph.source_tables.insert(TableId(9), vec![FlowId(40)]);
+	graph.source_tables.insert(TableId::persistent(9), vec![FlowId(40)]);
 	graph.sink_views.insert(ViewId(8), FlowId(40));
 	graph.lookup_views.insert(ViewId(8), vec![FlowId(30)]);
 	graph.exact_lookup_views.insert(ViewId(8), vec![FlowId(30)]);
@@ -270,7 +274,7 @@ fn a_fused_child_is_not_routed_its_parents_change_stream() {
 fn a_unit_has_readers_only_through_a_flow_outside_it() {
 	let mut graph = chain();
 	graph.source_views.insert(ViewId(7), vec![FlowId(40)]);
-	graph.source_tables.insert(TableId(9), vec![FlowId(40)]);
+	graph.source_tables.insert(TableId::persistent(9), vec![FlowId(40)]);
 	graph.sink_views.insert(ViewId(8), FlowId(40));
 	let units = fused_units(&graph, &all_of(&graph), &all_deferred);
 	assert_eq!(units.len(), 1, "the two-source reader must stay outside the unit: {units:?}");

@@ -78,7 +78,11 @@ pub struct Executor {
 
 fn encode_key(key: &str) -> IndexEntryKey {
 	// extend_raw appends the tail verbatim, so encoded order matches the raw key order.
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(key.as_bytes()))
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(key.as_bytes()),
+	)
 }
 
 fn encode_bytes(value: &str) -> EncodedBytes {

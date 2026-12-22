@@ -209,7 +209,6 @@ pub struct CreateDeferredViewNode {
 	pub as_clause: Box<PhysicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 }
 
@@ -231,7 +230,6 @@ pub struct CreateTransactionalViewNode {
 	pub as_clause: Box<PhysicalPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 }
 
 #[derive(Debug)]

@@ -16,7 +16,10 @@ use reifydb_core::{
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
-use crate::{CatalogStore, store::relationship::shape::relationship as relationship_shape};
+use crate::{
+	CatalogStore,
+	store::{durability::read_durability, relationship::shape::relationship as relationship_shape},
+};
 
 impl CatalogStore {
 	pub(crate) fn list_relationships(rx: &mut Transaction<'_>) -> Result<Vec<Relationship>, ValueError> {
@@ -40,9 +43,21 @@ pub(crate) fn decode_relationship_row(bytes: &EncodedCatalogRow) -> Result<Relat
 	let id = RelationshipId(relationship_shape::get_id(bytes));
 	let namespace = NamespaceId(relationship_shape::get_namespace_id(bytes));
 	let name = relationship_shape::get_name(bytes).to_string();
-	let source_table = TableId(relationship_shape::get_source_table_id(bytes));
+	let source_table = TableId::new(
+		relationship_shape::get_source_table_id(bytes),
+		read_durability(
+			relationship_shape::get_source_table_durability(bytes),
+			format_args!("source table of relationship {}", id.0),
+		)?,
+	);
 	let source_column = ColumnId(relationship_shape::get_source_column_id(bytes));
-	let target_table = TableId(relationship_shape::get_target_table_id(bytes));
+	let target_table = TableId::new(
+		relationship_shape::get_target_table_id(bytes),
+		read_durability(
+			relationship_shape::get_target_table_durability(bytes),
+			format_args!("target table of relationship {}", id.0),
+		)?,
+	);
 	let target_column = ColumnId(relationship_shape::get_target_column_id(bytes));
 
 	let junction_table_raw = relationship_shape::get_junction_table_id(bytes);
@@ -52,7 +67,13 @@ pub(crate) fn decode_relationship_row(bytes: &EncodedCatalogRow) -> Result<Relat
 		let source_column = ColumnId(relationship_shape::get_junction_source_column_id(bytes));
 		let target_column = ColumnId(relationship_shape::get_junction_target_column_id(bytes));
 		Some(RelationshipJunction {
-			table: TableId(junction_table_raw),
+			table: TableId::new(
+				junction_table_raw,
+				read_durability(
+					relationship_shape::get_junction_table_durability(bytes),
+					format_args!("junction table of relationship {}", id.0),
+				)?,
+			),
 			source_column,
 			target_column,
 		})

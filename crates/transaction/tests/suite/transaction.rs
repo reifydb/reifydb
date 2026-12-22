@@ -517,7 +517,7 @@ impl Runner for MvccRunner {
 
 fn script_key(raw: Vec<u8>) -> IndexEntryKey {
 	// extend_raw appends the tail verbatim, so encoded order matches the script's raw byte order.
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(raw))
+	IndexEntryKey::new(ObjectId::Table(TableId::persistent(1)), IndexId::primary(1u64), EncodedIndexKey::new(raw))
 }
 
 fn script_raw(key: &TaggedKey) -> EncodedKey {

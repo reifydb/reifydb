@@ -21,7 +21,6 @@ pub struct WindowedViewGroupMember {
 	pub view: Fragment,
 	pub duration: Duration,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 	pub as_clause: Box<PhysicalPlan>,
 }
@@ -49,7 +48,6 @@ impl Compiler {
 				view: member.view.name.to_owned(),
 				duration: member.duration,
 				ttl: member.ttl,
-				persistent: member.persistent,
 				ttl_eviction: member.ttl_eviction,
 				as_clause: Box::new(as_clause),
 			});

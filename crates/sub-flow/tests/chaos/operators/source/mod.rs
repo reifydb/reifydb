@@ -227,7 +227,7 @@ fn series_view(dictionary: DictionaryId) -> View {
 
 fn table(dictionary: DictionaryId) -> Table {
 	Table {
-		id: TableId(7),
+		id: TableId::persistent(7),
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
 		columns: columns(dictionary),
@@ -240,7 +240,7 @@ fn table(dictionary: DictionaryId) -> Table {
 
 fn ringbuffer(dictionary: DictionaryId) -> RingBuffer {
 	RingBuffer {
-		id: RingBufferId(11),
+		id: RingBufferId::persistent(11),
 		namespace: NamespaceId(1),
 		name: "src".to_string(),
 		columns: columns(dictionary),

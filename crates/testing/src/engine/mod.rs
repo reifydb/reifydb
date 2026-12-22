@@ -27,7 +27,10 @@ use reifydb_core::{
 	default::wal::SEGMENT_BYTES,
 	event::EventBus,
 	interface::{
-		catalog::{config::ConfigKey, id::object::NamespaceId},
+		catalog::{
+			config::ConfigKey,
+			id::{durability::Durability, object::NamespaceId},
+		},
 		commit::{CommitEntry, CommitLog},
 	},
 };
@@ -467,6 +470,7 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 			primary_key_columns: None,
 			partition_by: vec![],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();

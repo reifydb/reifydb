@@ -3,7 +3,11 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::{id::buffer::RingBufferId, partition::PartitionColumn, ringbuffer::RingBufferMetadata},
+	interface::catalog::{
+		id::{buffer::RingBufferId, durability::Durability},
+		partition::PartitionColumn,
+		ringbuffer::RingBufferMetadata,
+	},
 	key::ringbuffer::RingBufferMetadataKey,
 	partition::partition_of_exact_values,
 };
@@ -38,7 +42,7 @@ fn test_drop_ringbuffer() {
 fn test_drop_nonexistent_ringbuffer() {
 	let mut txn = create_test_admin_transaction();
 
-	let non_existent = RingBufferId(999999);
+	let non_existent = RingBufferId::persistent(999999);
 	let result = CatalogStore::drop_ringbuffer(&mut txn, non_existent);
 	assert!(result.is_ok());
 }
@@ -106,6 +110,7 @@ fn test_drop_ringbuffer_removes_all_partition_metadata() {
 			capacity: 10,
 			partition_by: vec![PartitionColumn::stored("region")],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();

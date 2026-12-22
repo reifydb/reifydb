@@ -22,7 +22,7 @@ impl CatalogStore {
 			Some(v) => v,
 			None => return_internal_error!(format!(
 				"Table with ID {} not found when setting primary key. This indicates a critical catalog inconsistency.",
-				table_id.0
+				table_id.number()
 			)),
 		};
 

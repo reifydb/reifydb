@@ -5,6 +5,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
+		durability::Durability,
 		object::{TableId, ViewId},
 	},
 };
@@ -46,6 +47,7 @@ fn create_ringbuffer(txn: &mut AdminTransaction) -> RingBufferId {
 				capacity: 1,
 				partition_by: vec![],
 				time: TimeSource::Processing,
+				durability: Durability::Persistent,
 			},
 		)
 		.unwrap()
@@ -73,10 +75,16 @@ fn ttl_eviction(txn: &mut AdminTransaction, storage: StorageId) -> EvictionVisib
 fn a_ttl_visible_record_round_trips_for_every_storage_kind() {
 	let mut txn = create_test_admin_transaction();
 	for (storage, key) in [
-		(StorageId::Table(TableId(42)), TaggedKey::from(TableEvictionKey::new(TableId(42)))),
+		(
+			StorageId::Table(TableId::persistent(42)),
+			TaggedKey::from(TableEvictionKey::new(TableId::persistent(42))),
+		),
 		(StorageId::View(ViewId(43)), ViewEvictionKey::new(ViewId(43)).into()),
-		(StorageId::RingBuffer(RingBufferId(44)), RingBufferEvictionKey::new(RingBufferId(44)).into()),
-		(StorageId::Series(SeriesId(45)), SeriesEvictionKey::new(SeriesId(45)).into()),
+		(
+			StorageId::RingBuffer(RingBufferId::persistent(44)),
+			RingBufferEvictionKey::new(RingBufferId::persistent(44)).into(),
+		),
+		(StorageId::Series(SeriesId::persistent(45)), SeriesEvictionKey::new(SeriesId::persistent(45)).into()),
 	] {
 		assert_eq!(ttl_eviction(&mut txn, storage), EvictionVisibility::Silent, "absent record reads silent");
 		CatalogStore::store_ttl_eviction(&mut txn, storage, EvictionVisibility::Visible).unwrap();
@@ -88,9 +96,9 @@ fn a_ttl_visible_record_round_trips_for_every_storage_kind() {
 #[test]
 fn a_silent_ttl_writes_no_record() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(42));
+	let storage = StorageId::Table(TableId::persistent(42));
 	CatalogStore::store_ttl_eviction(&mut txn, storage, EvictionVisibility::Silent).unwrap();
-	assert!(!record_present(&mut txn, TableEvictionKey::new(TableId(42)).into()));
+	assert!(!record_present(&mut txn, TableEvictionKey::new(TableId::persistent(42)).into()));
 }
 
 #[test]
@@ -104,9 +112,13 @@ fn a_queue_never_holds_a_ttl_record() {
 #[test]
 fn an_unknown_flag_bit_is_an_error_for_the_ttl_read_too() {
 	let mut txn = create_test_admin_transaction();
-	txn.set(vec![(TableEvictionKey::new(TableId(42)).into(), EncodedBytes(CowVec::new(vec![0b100])))]).unwrap();
-	assert!(CatalogStore::find_ttl_eviction(&mut Transaction::Admin(&mut txn), StorageId::Table(TableId(42)))
-		.is_err());
+	txn.set(vec![(TableEvictionKey::new(TableId::persistent(42)).into(), EncodedBytes(CowVec::new(vec![0b100])))])
+		.unwrap();
+	assert!(CatalogStore::find_ttl_eviction(
+		&mut Transaction::Admin(&mut txn),
+		StorageId::Table(TableId::persistent(42))
+	)
+	.is_err());
 }
 
 #[test]

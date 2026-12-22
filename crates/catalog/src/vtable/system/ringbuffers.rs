@@ -53,7 +53,7 @@ impl BaseVTable for SystemRingBuffers {
 			.into_iter()
 			.map(|ringbuffer| {
 				vec![
-					Value::uint64(ringbuffer.id.0),
+					Value::uint64(ringbuffer.id.number()),
 					Value::uint64(ringbuffer.namespace.0),
 					Value::utf8(ringbuffer.name.as_str()),
 					Value::uint64(ringbuffer.capacity),
@@ -65,6 +65,7 @@ impl BaseVTable for SystemRingBuffers {
 						.unwrap_or(Value::none_of(ValueType::Uint64)),
 					Value::utf8(ringbuffer.time.domain().as_str()),
 					ringbuffer.time.ts().map_or(Value::none(), Value::utf8),
+					Value::utf8(ringbuffer.id.durability().as_str()),
 				]
 			})
 			.collect();
@@ -72,7 +73,16 @@ impl BaseVTable for SystemRingBuffers {
 		self.exhausted = true;
 		Ok(Some(Batch::new(
 			&self.vtable,
-			&["id", "namespace_id", "name", "capacity", "primary_key_id", "time_domain", "time_column"],
+			&[
+				"id",
+				"namespace_id",
+				"name",
+				"capacity",
+				"primary_key_id",
+				"time_domain",
+				"time_column",
+				"durability",
+			],
 			rows,
 		)?))
 	}

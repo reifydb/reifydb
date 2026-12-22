@@ -1273,7 +1273,8 @@ fn a_dropped_or_missing_source_is_an_error() {
 	let (result, changes) = db.backfill(Transaction::Query(&mut q), &[gone], 2);
 	assert!(result.is_err(), "a dropped table must be an error, got {result:?}");
 	assert!(changes.is_empty());
-	let (result, changes) = db.backfill(Transaction::Query(&mut q), &[ObjectId::table(TableId(987_654))], 2);
+	let (result, changes) =
+		db.backfill(Transaction::Query(&mut q), &[ObjectId::table(TableId::persistent(987_654))], 2);
 	assert!(result.is_err(), "a table id that never existed must be an error, got {result:?}");
 	assert!(changes.is_empty());
 }

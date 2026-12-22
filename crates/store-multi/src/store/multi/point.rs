@@ -7,9 +7,12 @@ use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::CommitVersion,
 	delta::Delta,
-	interface::store::{
-		EntryKind, MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow, StorageKey,
-		storage_key,
+	interface::{
+		catalog::id::durability::Durability,
+		store::{
+			EntryKind, MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow,
+			StorageKey, storage_key,
+		},
 	},
 	key::any::TaggedKey,
 };
@@ -157,6 +160,10 @@ impl StandardMultiStore {
 		version: CommitVersion,
 	) -> Result<(Vec<VersionedGetResult>, Vec<VersionedGetResult>), ValueError> {
 		let mut read_aligned = vec![VersionedGetResult::NotFound; key_slices.len()];
+		if table.durability() == Durability::Volatile {
+			let persistent_aligned = read_aligned.clone();
+			return Ok((read_aligned, persistent_aligned));
+		}
 		let mut persistent_idx: Vec<usize> = Vec::new();
 		let mut persistent_slices: Vec<&[u8]> = Vec::new();
 		for (i, result) in commit_results.iter().enumerate() {
@@ -232,6 +239,9 @@ impl StandardMultiStore {
 			return;
 		}
 		for (table, entries) in batches.iter() {
+			if table.durability() == Durability::Volatile {
+				continue;
+			}
 			if let Some(range) = &self.range {
 				for (key, _) in entries {
 					range.invalidate(*table, key);

@@ -96,7 +96,6 @@ pub(crate) fn create_deferred_view(
 			StorageId::View(result.id()),
 			&RowSettings {
 				ttl: Some(ttl.clone()),
-				persistent: plan.persistent,
 			},
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::View(result.id()), plan.ttl_eviction)?;

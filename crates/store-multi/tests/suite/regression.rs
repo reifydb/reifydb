@@ -19,7 +19,7 @@ use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, store::Co
 use reifydb_store_multi::{store::StandardMultiStore, tier::TierStorage};
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
-const STORAGE: StorageId = StorageId::Table(TableId(1));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 const SCAN_CHUNK: u64 = 32;
 const STALE_SCOPE: MultiVersionScope = MultiVersionScope::Between {
 	after: CommitVersion(50),
@@ -39,7 +39,7 @@ fn v(s: &str) -> CowVec<u8> {
 }
 
 fn object() -> EntryKind {
-	EntryKind::Source(StorageId::Table(TableId(2024)), EntryLayout::Row)
+	EntryKind::Source(StorageId::Table(TableId::persistent(2024)), EntryLayout::Row)
 }
 
 fn drain_forward(s: &CommitStore, kind: EntryKind, version: CommitVersion, batch_size: usize) -> Vec<Vec<u8>> {

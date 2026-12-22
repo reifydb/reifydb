@@ -22,7 +22,7 @@ fn bucket(start: u64, width: u64) -> ColumnBlock {
 		id: ColumnBlockId(start),
 		namespace: NamespaceId(1),
 		source: ColumnBlockSource::Series {
-			series_id: SeriesId(1),
+			series_id: SeriesId::persistent(1),
 			partition: None,
 			start,
 			end: start + width,

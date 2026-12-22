@@ -73,7 +73,7 @@ impl FlowBatch for FlowRecording {
 
 fn address(key: u64) -> SeriesRowAddress {
 	SeriesRowAddress {
-		storage: StorageId::series(SeriesId(9)),
+		storage: StorageId::series(SeriesId::persistent(9)),
 		partition: None,
 		variant_tag: None,
 		key,

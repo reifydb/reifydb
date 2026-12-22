@@ -5,7 +5,7 @@ use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{buffer::RingBufferId, index::PrimaryKeyId, object::NamespaceId},
+			id::{index::PrimaryKeyId, object::NamespaceId},
 			key::PrimaryKey,
 			object::ObjectId,
 			partition::decode_partition_by,
@@ -13,7 +13,8 @@ use reifydb_core::{
 		},
 		store::MultiVersionRow,
 	},
-	key::ringbuffer::RingBufferKey,
+	internal_err,
+	key::{any::TaggedKey, ringbuffer::RingBufferKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
@@ -52,9 +53,15 @@ pub(crate) fn load_ringbuffers(rx: &mut Transaction<'_>, catalog: &CatalogCache)
 	Ok(())
 }
 
-fn convert_ringbuffer<K>(multi: MultiVersionRow<K>, primary_key: Option<PrimaryKey>) -> Result<RingBuffer, ValueError> {
+fn convert_ringbuffer(
+	multi: MultiVersionRow<TaggedKey>,
+	primary_key: Option<PrimaryKey>,
+) -> Result<RingBuffer, ValueError> {
 	let bytes = EncodedCatalogRow::from(multi.bytes);
-	let id = RingBufferId(ringbuffer::get_id(&bytes));
+	let TaggedKey::RingBuffer(key) = &multi.key else {
+		return internal_err!("ringbuffer row holds a key of another kind: {:?}", multi.key);
+	};
+	let id = key.ringbuffer;
 	let namespace = NamespaceId(ringbuffer::get_namespace(&bytes));
 	let name = ringbuffer::get_name(&bytes).to_string();
 	let capacity = ringbuffer::get_capacity(&bytes);

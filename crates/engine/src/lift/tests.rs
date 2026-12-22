@@ -25,8 +25,9 @@ fn decoded_target(key: &EncodedKey) -> Option<RowTarget> {
 
 #[test]
 fn test_row_key_maps_to_its_storage_object() {
-	let target = decoded_target(&RowKey::encoded(StorageId::table(3), RowNumber(9))).expect("row target");
-	assert_eq!(target.object, ObjectId::Table(TableId(3)));
+	let target = decoded_target(&RowKey::encoded(StorageId::table(TableId::persistent(3)), RowNumber(9)))
+		.expect("row target");
+	assert_eq!(target.object, ObjectId::Table(TableId::persistent(3)));
 	assert_eq!(target.row, RowNumber(9));
 }
 
@@ -47,7 +48,7 @@ fn test_partitioned_row_key_maps_to_its_storage_object() {
 #[test]
 fn test_series_row_key_uses_the_sequence_as_row_number_never_the_series_key() {
 	let key = SeriesRowKey {
-		storage: StorageId::series(4),
+		storage: StorageId::series(SeriesId::persistent(4)),
 		variant_tag: None,
 		key: 1_000,
 		sequence: 7,
@@ -55,21 +56,21 @@ fn test_series_row_key_uses_the_sequence_as_row_number_never_the_series_key() {
 	.encode();
 	assert!(RowKey::decode(&key).is_none(), "a series row key must no longer decode as a plain row key");
 	let target = decoded_target(&key).expect("row target");
-	assert_eq!(target.object, ObjectId::Series(SeriesId(4)));
+	assert_eq!(target.object, ObjectId::Series(SeriesId::persistent(4)));
 	assert_eq!(target.row, RowNumber(7));
 }
 
 #[test]
 fn test_tagged_series_row_key_maps_to_its_series() {
 	let key = SeriesRowKey {
-		storage: StorageId::series(9),
+		storage: StorageId::series(SeriesId::persistent(9)),
 		variant_tag: Some(3),
 		key: 1_000,
 		sequence: 11,
 	}
 	.encode();
 	let target = decoded_target(&key).expect("row target");
-	assert_eq!(target.object, ObjectId::Series(SeriesId(9)));
+	assert_eq!(target.object, ObjectId::Series(SeriesId::persistent(9)));
 	assert_eq!(target.row, RowNumber(11));
 }
 
@@ -89,9 +90,15 @@ fn test_series_row_key_on_a_view_storage_maps_to_the_view_never_to_a_series() {
 
 #[test]
 fn test_partitioned_series_row_key_uses_the_sequence_as_row_number() {
-	let key = PartitionedSeriesRowKey::encoded(StorageId::series(4), Partition::from_encoded(&[1]), None, 1_000, 7);
+	let key = PartitionedSeriesRowKey::encoded(
+		StorageId::series(SeriesId::persistent(4)),
+		Partition::from_encoded(&[1]),
+		None,
+		1_000,
+		7,
+	);
 	let target = decoded_target(&key).expect("row target");
-	assert_eq!(target.object, ObjectId::Series(SeriesId(4)));
+	assert_eq!(target.object, ObjectId::Series(SeriesId::persistent(4)));
 	assert_eq!(target.row, RowNumber(7));
 }
 

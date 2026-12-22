@@ -32,10 +32,10 @@ fn serialize_index_id(index: &IndexId) -> Vec<u8> {
 
 #[test]
 fn test_object_id_ordering() {
-	let object1 = ObjectId::table(1);
-	let object2 = ObjectId::table(2);
-	let object100 = ObjectId::table(100);
-	let object200 = ObjectId::table(200);
+	let object1 = ObjectId::table(TableId::persistent(1));
+	let object2 = ObjectId::table(TableId::persistent(2));
+	let object100 = ObjectId::table(TableId::persistent(100));
+	let object200 = ObjectId::table(TableId::persistent(200));
 
 	let bytes1 = serialize_object_id(&object1);
 	let bytes2 = serialize_object_id(&object2);
@@ -49,7 +49,7 @@ fn test_object_id_ordering() {
 
 #[test]
 fn test_range_boundaries() {
-	let object10 = ObjectId::table(10);
+	let object10 = ObjectId::table(TableId::persistent(10));
 	let object9 = object10.prev();
 
 	let bytes10 = serialize_object_id(&object10);
@@ -183,7 +183,7 @@ fn test_index_id_range_boundaries() {
 
 #[test]
 fn test_index_entry_key_encoding_with_discriminator() {
-	let object = ObjectId::table(42);
+	let object = ObjectId::table(TableId::persistent(42));
 	let index = IndexId::primary(7);
 
 	let object_bytes = serialize_object_id(&object);
@@ -229,14 +229,14 @@ fn test_index_id() {
 #[test]
 fn test_object_id() {
 	let mut serializer = KeySerializer::new();
-	serializer.extend_object_id(ObjectId::Table(TableId(987654321)));
+	serializer.extend_object_id(ObjectId::Table(TableId::persistent(987654321)));
 	let result = serializer.finish();
 
 	assert_eq!(result.len(), 9);
 	assert_eq!(result[0], 0x01);
 
 	let mut serializer2 = KeySerializer::new();
-	serializer2.extend_object_id(ObjectId::Table(TableId(987654322)));
+	serializer2.extend_object_id(ObjectId::Table(TableId::persistent(987654322)));
 	let result2 = serializer2.finish();
 
 	assert!(result2[1..] < result[1..]);
@@ -245,7 +245,7 @@ fn test_object_id() {
 #[test]
 fn test_read_object_id() {
 	let mut ser = KeySerializer::new();
-	let object = ObjectId::table(42);
+	let object = ObjectId::table(TableId::persistent(42));
 	ser.extend_object_id(object);
 	let bytes = ser.finish();
 
@@ -348,7 +348,7 @@ use crate::key::catalog::index::IndexKey;
 #[test]
 fn index_key_encode_decode() {
 	let key = IndexKey {
-		object: ObjectId::table(0xABCD),
+		object: ObjectId::table(TableId::persistent(0xABCD)),
 		index: IndexId::primary(0x123456789ABCDEF0u64),
 	};
 	let encoded = key.encode();
@@ -368,15 +368,15 @@ fn index_key_encode_decode() {
 #[test]
 fn index_key_order_preserving() {
 	let key1 = IndexKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(100),
 	};
 	let key2 = IndexKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(200),
 	};
 	let key3 = IndexKey {
-		object: ObjectId::table(2),
+		object: ObjectId::table(TableId::persistent(2)),
 		index: IndexId::primary(50),
 	};
 
@@ -403,7 +403,7 @@ fn index_entry_key_2_encode_decode() {
 	layout.set_row_number(&mut index_key, 1, 1u64);
 
 	let entry = IndexEntryKey {
-		object: ObjectId::table(42),
+		object: ObjectId::table(TableId::persistent(42)),
 		index: IndexId::primary(7),
 		key: index_key.clone(),
 	};
@@ -411,7 +411,7 @@ fn index_entry_key_2_encode_decode() {
 	let encoded = entry.encode();
 	let decoded = IndexEntryKey::decode(&encoded).unwrap();
 
-	assert_eq!(decoded.object, ObjectId::table(42));
+	assert_eq!(decoded.object, ObjectId::table(TableId::persistent(42)));
 	assert_eq!(decoded.index, IndexId::primary(7));
 	assert_eq!(decoded.key.as_slice(), index_key.as_slice());
 }
@@ -427,13 +427,13 @@ fn test_ordering() {
 	layout.set_u64(&mut key2, 0, 200u64);
 
 	let entry1 = IndexEntryKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(1),
 		key: key1,
 	};
 
 	let entry2 = IndexEntryKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(1),
 		key: key2,
 	};
@@ -446,7 +446,7 @@ fn test_ordering() {
 
 #[test]
 fn test_index_range() {
-	let range = IndexEntryKey::index_range(ObjectId::table(10), IndexId::primary(5)).encode();
+	let range = IndexEntryKey::index_range(ObjectId::table(TableId::persistent(10)), IndexId::primary(5)).encode();
 
 	let layout = IndexShape::new(&[ValueType::Uint64], &[SortDirection::Asc]).unwrap();
 
@@ -454,7 +454,7 @@ fn test_index_range() {
 	layout.set_u64(&mut key, 0, 50u64);
 
 	let entry = IndexEntryKey {
-		object: ObjectId::table(10),
+		object: ObjectId::table(TableId::persistent(10)),
 		index: IndexId::primary(5),
 		key,
 	};
@@ -469,7 +469,7 @@ fn test_index_range() {
 	}
 
 	let entry2 = IndexEntryKey {
-		object: ObjectId::table(10),
+		object: ObjectId::table(TableId::persistent(10)),
 		index: IndexId::primary(6),
 		key: layout.allocate_key(),
 	};
@@ -492,11 +492,13 @@ fn test_key_prefix_range() {
 	layout.set_row_number(&mut key, 1, 0u64);
 
 	let prefix = &key.as_slice()[..layout.fields[1].offset];
-	let range = IndexEntryKey::key_prefix_range(ObjectId::table(1), IndexId::primary(1), prefix).encode();
+	let range =
+		IndexEntryKey::key_prefix_range(ObjectId::table(TableId::persistent(1)), IndexId::primary(1), prefix)
+			.encode();
 
 	layout.set_row_number(&mut key, 1, 999u64);
 	let entry = IndexEntryKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(1),
 		key: key.clone(),
 	};
@@ -513,7 +515,7 @@ fn test_key_prefix_range() {
 	layout.set_row_number(&mut key2, 1, 1u64);
 
 	let entry2 = IndexEntryKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		index: IndexId::primary(1),
 		key: key2,
 	};
@@ -579,23 +581,23 @@ use crate::key::catalog::object::TableKey;
 #[test]
 fn table_key_encode_decode() {
 	let key = TableKey {
-		table: TableId(0xABCD),
+		table: TableId::persistent(0xABCD),
 	};
 	let encoded = key.encode();
-	let expected = vec![0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x32];
+	let expected = vec![0xFD, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x32];
 	assert_eq!(encoded.as_slice(), expected);
 
 	let key = TableKey::decode(&encoded).unwrap();
-	assert_eq!(key.table, 0xABCD);
+	assert_eq!(key.table, TableId::persistent(0xABCD));
 }
 
 #[test]
 fn table_key_order_preserving() {
 	let key1 = TableKey {
-		table: TableId(1),
+		table: TableId::persistent(1),
 	};
 	let key2 = TableKey {
-		table: TableId(2),
+		table: TableId::persistent(2),
 	};
 
 	let encoded1 = key1.encode();

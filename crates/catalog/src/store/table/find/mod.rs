@@ -8,7 +8,8 @@ use reifydb_core::{
 		partition::decode_partition_by,
 		table::Table,
 	},
-	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
+	internal_err,
+	key::{any::TaggedKey, catalog::object::TableKey, namespace::NamespaceTableKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
@@ -28,7 +29,7 @@ impl CatalogStore {
 		};
 
 		let bytes = EncodedCatalogRow::from(multi.bytes);
-		let id = TableId(table::get_id(&bytes));
+		let id = table;
 		let namespace = NamespaceId(table::get_namespace(&bytes));
 		let name = table::get_name(&bytes).to_string();
 		let partition_by_str = table::get_partition_by(&bytes);
@@ -59,7 +60,13 @@ impl CatalogStore {
 			let bytes = EncodedCatalogRow::view(&multi.bytes);
 			let table_name = table_namespace::get_name(bytes);
 			if name == table_name {
-				found_table = Some(TableId(table_namespace::get_id(bytes)));
+				let TaggedKey::NamespaceTable(key) = &multi.key else {
+					return internal_err!(
+						"table name link holds a key of another kind: {:?}",
+						multi.key
+					);
+				};
+				found_table = Some(key.table);
 				break;
 			}
 		}

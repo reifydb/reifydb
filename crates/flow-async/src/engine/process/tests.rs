@@ -143,7 +143,7 @@ fn a_deleted_completeness_row_asserts_nothing() {
 #[test]
 fn an_assertion_resolves_across_object_kinds_and_only_for_the_asserting_flow() {
 	let sources = BTreeMap::from([(
-		ObjectId::Series(SeriesId(9)),
+		ObjectId::Series(SeriesId::persistent(9)),
 		vec![(FlowId(1), OperatorId(3)), (FlowId(2), OperatorId(4))],
 	)]);
 	let asserted = BTreeMap::from([(9u64, at_millis(9_000))]);
@@ -161,7 +161,7 @@ fn an_assertion_resolves_across_object_kinds_and_only_for_the_asserting_flow() {
 
 #[test]
 fn an_assertion_for_an_object_this_flow_does_not_read_yields_no_arrival() {
-	let sources = BTreeMap::from([(ObjectId::Table(TableId(5)), vec![(FlowId(2), OperatorId(4))])]);
+	let sources = BTreeMap::from([(ObjectId::Table(TableId::persistent(5)), vec![(FlowId(2), OperatorId(4))])]);
 	let asserted = BTreeMap::from([(5u64, at_millis(9_000))]);
 
 	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
@@ -228,7 +228,7 @@ fn a_output_watermark_stamped_at_the_readers_own_version_yields_no_arrival() {
 
 #[test]
 fn a_table_source_no_flow_publishes_for_yields_no_arrival() {
-	let object = ObjectId::Table(TableId(5));
+	let object = ObjectId::Table(TableId::persistent(5));
 	let sources = BTreeMap::from([(object, vec![(FlowId(1), OperatorId(3))])]);
 	let output_watermarks = OutputWatermarks::default();
 
@@ -328,7 +328,7 @@ fn a_withheld_sibling_does_not_count_as_visible_and_keeps_the_report_silent() {
 
 #[test]
 fn an_unpublished_table_is_never_reported_even_beside_a_visible_source() {
-	let table = ObjectId::Table(TableId(5));
+	let table = ObjectId::Table(TableId::persistent(5));
 	let live = ObjectId::View(ViewId(6));
 	let sources =
 		BTreeMap::from([(table, vec![(FlowId(1), OperatorId(3))]), (live, vec![(FlowId(1), OperatorId(4))])]);
@@ -366,7 +366,7 @@ fn process_version_folds_a_published_output_watermark_into_the_source_watermark(
 	builder.add_node(FlowNode::new(
 		SOURCE,
 		OperatorDef::SourceTable {
-			table: TableId(9),
+			table: TableId::persistent(9),
 			time_domain: TimeDomain::Event,
 		},
 	));
@@ -394,7 +394,7 @@ fn lookup_flow(right: LookupObject) -> FlowDag {
 	builder.add_node(FlowNode::new(
 		SOURCE,
 		OperatorDef::SourceTable {
-			table: TableId(3),
+			table: TableId::persistent(3),
 			time_domain: TimeDomain::Event,
 		},
 	));
@@ -488,7 +488,7 @@ fn a_lookup_on_a_table_never_holds_the_flow_watermark() {
 	// A table lookup registers no lookup source, so only the left table source holds the watermark.
 	let engine = TestEngine::new();
 	let mut inner = lookup_engine(&engine);
-	let flow = lookup_flow(LookupObject::Table(TableId(4)));
+	let flow = lookup_flow(LookupObject::Table(TableId::persistent(4)));
 	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
 	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
@@ -540,14 +540,14 @@ fn process_version_folds_an_assertion_into_the_output_watermark() {
 	builder.add_node(FlowNode::new(
 		SOURCE,
 		OperatorDef::SourceSeries {
-			series: SeriesId(9),
+			series: SeriesId::persistent(9),
 			time_domain: TimeDomain::Processing,
 		},
 	));
 	let flow = builder.build();
 	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
 	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
-	inner.sources.insert(ObjectId::Series(SeriesId(9)), vec![(FlowId(1), SOURCE)]);
+	inner.sources.insert(ObjectId::Series(SeriesId::persistent(9)), vec![(FlowId(1), SOURCE)]);
 
 	let mut txn = deferred(&engine);
 	let topo = flow.topological_order();
@@ -572,7 +572,7 @@ fn process_version_folds_an_assertion_into_the_output_watermark() {
 fn an_assertion_advances_a_source_that_produced_no_rows_in_the_commit() {
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
-	let sources = BTreeMap::from([(ObjectId::Series(SeriesId(9)), vec![(FlowId(1), SOURCE)])]);
+	let sources = BTreeMap::from([(ObjectId::Series(SeriesId::persistent(9)), vec![(FlowId(1), SOURCE)])]);
 	let asserted = BTreeMap::from([(9u64, at_millis(30_000))]);
 
 	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
@@ -687,14 +687,14 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 	builder.add_node(FlowNode::new(
 		left,
 		OperatorDef::SourceTable {
-			table: TableId(9),
+			table: TableId::persistent(9),
 			time_domain: TimeDomain::Event,
 		},
 	));
 	builder.add_node(FlowNode::new(
 		right,
 		OperatorDef::SourceTable {
-			table: TableId(3),
+			table: TableId::persistent(3),
 			time_domain: TimeDomain::Processing,
 		},
 	));
@@ -702,7 +702,7 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 		paired,
 		OperatorDef::Lookup {
 			join_type: JoinType::Inner,
-			right: LookupObject::Table(TableId(3)),
+			right: LookupObject::Table(TableId::persistent(3)),
 			left: vec![],
 			alias: Some("price".to_string()),
 			with: LookupWith {
@@ -719,7 +719,7 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
 	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), left)]);
-	inner.sources.insert(ObjectId::Table(TableId(3)), vec![(FlowId(1), right)]);
+	inner.sources.insert(ObjectId::Table(TableId::persistent(3)), vec![(FlowId(1), right)]);
 	let (left_op, _) = recorder(left, InputOrder::Declared);
 	let (right_op, _) = recorder(right, InputOrder::Declared);
 	let (paired_op, calls) = recorder(paired, InputOrder::Reversed);
@@ -734,7 +734,10 @@ fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_ri
 		&flow,
 		FlowId(1),
 		ChangeVersion::from(CommitVersion(5)),
-		vec![one_row_change(ObjectId::View(ViewId(9))), one_row_change(ObjectId::Table(TableId(3)))],
+		vec![
+			one_row_change(ObjectId::View(ViewId(9))),
+			one_row_change(ObjectId::Table(TableId::persistent(3))),
+		],
 		topo,
 	)
 	.unwrap();
@@ -866,7 +869,7 @@ fn run_split_on(node: OperatorDef, operator: BoxedHostOperator) -> (Result<(), V
 	builder.add_node(FlowNode::new(
 		source,
 		OperatorDef::SourceTable {
-			table: TableId(9),
+			table: TableId::persistent(9),
 			time_domain: TimeDomain::Event,
 		},
 	));

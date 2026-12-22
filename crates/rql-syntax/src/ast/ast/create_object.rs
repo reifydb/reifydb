@@ -41,16 +41,13 @@ pub struct AstTtl {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstPersistent {
-	pub value: bool,
-	pub token: Fragment,
+pub struct AstDurability {
+	pub word: Fragment,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum AstEvictionVisibility {
-	#[default]
-	Visible,
-	Silent,
+#[derive(Debug, Clone, PartialEq)]
+pub struct AstEvictionVisibility {
+	pub word: Fragment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -62,9 +59,8 @@ pub enum AstRunAs {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AstRowSettings {
-	pub ttl: Option<AstTtl>,
-	pub persistent: Option<AstPersistent>,
-	pub ttl_eviction: AstEvictionVisibility,
+	pub ttl: AstTtl,
+	pub ttl_eviction: Option<AstEvictionVisibility>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -118,6 +114,7 @@ pub struct AstCreateSeries {
 	pub precision: Option<AstTimestampPrecision>,
 	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings>,
+	pub durability: Option<AstDurability>,
 	pub time_declaration: AstTimeDeclaration,
 	pub column: Option<AstColumnSettings>,
 }
@@ -130,6 +127,7 @@ pub struct AstCreateTable {
 	pub columns: Vec<AstColumnToCreate>,
 	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings>,
+	pub durability: Option<AstDurability>,
 	pub time_declaration: AstTimeDeclaration,
 }
 
@@ -200,6 +198,7 @@ pub struct AstCreateRingBuffer {
 	pub capacity: u64,
 	pub partition_by: Vec<AstPartitionColumn>,
 	pub settings: Option<AstRowSettings>,
+	pub durability: Option<AstDurability>,
 	pub time_declaration: AstTimeDeclaration,
 }
 

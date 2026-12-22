@@ -97,8 +97,12 @@ impl KeyColumn {
 					.to_string()
 			}
 			KeyColumn::AscU64 => "vec![Asc(0u64), Asc(1u64), Asc(u64::MAX - 1), Asc(u64::MAX)]".to_string(),
-			KeyColumn::TableId
-			| KeyColumn::ColumnId
+			KeyColumn::TableId | KeyColumn::SeriesId | KeyColumn::RingBufferId => format!(
+				"vec![{ty}::persistent(0), {ty}::persistent(1), {ty}::persistent(u64::MAX - 1), \
+				 {ty}::persistent(u64::MAX), {ty}::volatile(0), {ty}::volatile(1), {ty}::volatile(u64::MAX - 1), \
+				 {ty}::volatile(u64::MAX)]"
+			),
+			KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
@@ -108,13 +112,11 @@ impl KeyColumn {
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ColumnPropertyId
@@ -163,8 +165,11 @@ impl KeyColumn {
 			KeyColumn::DateTime => vec![desc("$.to_nanos()")],
 			KeyColumn::IndexId => vec![desc("$.as_u64()")],
 			KeyColumn::RowNumber | KeyColumn::RowShapeId => vec![desc("$.0")],
-			KeyColumn::TableId
-			| KeyColumn::ColumnId
+			KeyColumn::TableId | KeyColumn::SeriesId | KeyColumn::RingBufferId => vec![
+				asc("crate::interface::catalog::object::ObjectId::from($).type_tag()"),
+				desc("$.number()"),
+			],
+			KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
@@ -174,13 +179,11 @@ impl KeyColumn {
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ColumnPropertyId

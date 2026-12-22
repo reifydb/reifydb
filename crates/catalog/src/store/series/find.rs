@@ -8,6 +8,7 @@ use reifydb_core::{
 		partition::decode_partition_by,
 		series::{Series, SeriesKey, SeriesPartitionMetadata, decode_series_partition_metadata},
 	},
+	internal_err,
 	key::{
 		any::TaggedKey,
 		namespace::NamespaceSeriesKey,
@@ -35,7 +36,7 @@ impl CatalogStore {
 		};
 
 		let bytes = EncodedCatalogRow::from(multi.bytes);
-		let id = SeriesId(series::get_id(&bytes));
+		let id = series_id;
 		let namespace = NamespaceId(series::get_namespace(&bytes));
 		let name = series::get_name(&bytes).to_string();
 		let tag_raw = series::get_tag(&bytes);
@@ -100,7 +101,13 @@ impl CatalogStore {
 			let bytes = EncodedCatalogRow::view(&multi.bytes);
 			let series_name = series_namespace::get_name(bytes);
 			if name == series_name {
-				found_series = Some(SeriesId(series_namespace::get_id(bytes)));
+				let TaggedKey::NamespaceSeries(key) = &multi.key else {
+					return internal_err!(
+						"series name link holds a key of another kind: {:?}",
+						multi.key
+					);
+				};
+				found_series = Some(key.series);
 				break;
 			}
 		}

@@ -6,7 +6,10 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, RemoveVisibility, SetPre},
 	interface::catalog::{
-		id::{buffer::QueueId, object::ViewId},
+		id::{
+			buffer::QueueId,
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 		storage::StorageId,
 	},
@@ -45,7 +48,7 @@ fn bytes() -> EncodedBytes {
 #[should_panic(expected = "flow commit carries a key outside its views")]
 fn a_flow_commit_carrying_a_table_row_key_is_refused() {
 	let key = TaggedKey::from(RowKey {
-		storage: StorageId::table(1),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(1),
 	});
 

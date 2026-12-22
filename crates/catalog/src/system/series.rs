@@ -93,6 +93,15 @@ pub fn series() -> Arc<VTable> {
 					auto_increment: false,
 					dictionary_id: None,
 				},
+				Column {
+					id: DURABILITY,
+					name: "durability".to_string(),
+					constraint: TypeConstraint::of(ValueType::Utf8),
+					properties: vec![],
+					index: ColumnIndex(8),
+					auto_increment: false,
+					dictionary_id: None,
+				},
 			],
 		})
 	})

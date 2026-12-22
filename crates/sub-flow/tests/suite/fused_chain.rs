@@ -96,7 +96,7 @@ fn view_object(db: &TestDb, name: &str) -> ObjectId {
 }
 
 fn table_object(db: &TestDb, name: &str) -> ObjectId {
-	ObjectId::Table(TableId(catalog_id(db, "tables", name)))
+	ObjectId::Table(TableId::persistent(catalog_id(db, "tables", name)))
 }
 
 fn checkpoint(db: &TestDb, view: &str) -> Option<CommitVersion> {

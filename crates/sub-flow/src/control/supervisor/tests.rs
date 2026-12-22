@@ -260,10 +260,10 @@ fn a_changed_input_wakes_its_readers_and_every_flow_upstream_of_them_and_no_othe
 	let tracker = FlowPositionTracker::new();
 	let (a, b, c, d) = (FlowId(1), FlowId(2), FlowId(3), FlowId(4));
 	let (table_a, table_b, table_c, table_d) = (
-		ObjectId::Table(TableId(11)),
-		ObjectId::Table(TableId(12)),
-		ObjectId::Table(TableId(13)),
-		ObjectId::Table(TableId(14)),
+		ObjectId::Table(TableId::persistent(11)),
+		ObjectId::Table(TableId::persistent(12)),
+		ObjectId::Table(TableId::persistent(13)),
+		ObjectId::Table(TableId::persistent(14)),
 	);
 	let (view_a, view_b) = (ObjectId::View(ViewId(21)), ObjectId::View(ViewId(22)));
 	tracker.set_upstreams(b, FxHashMap::from_iter([(a, FxHashSet::from_iter([view_a]))]));
@@ -293,7 +293,7 @@ fn a_changed_input_wakes_its_readers_and_every_flow_upstream_of_them_and_no_othe
 		"every changed input must add its own readers"
 	);
 	assert!(
-		wake_targets(&sets, &BTreeSet::from([ObjectId::Table(TableId(99))])).is_empty(),
+		wake_targets(&sets, &BTreeSet::from([ObjectId::Table(TableId::persistent(99))])).is_empty(),
 		"an input no flow reads must wake nobody, or every round wakes flows with nothing to do"
 	);
 }

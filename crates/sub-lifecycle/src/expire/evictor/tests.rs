@@ -681,7 +681,7 @@ fn unexpected() -> ValueError {
 }
 
 fn storage() -> StorageId {
-	StorageId::RingBuffer(RingBufferId(1))
+	StorageId::RingBuffer(RingBufferId::persistent(1))
 }
 
 fn fail(state: &mut EvictorState, error: ValueError) -> (u64, ClassTally) {
@@ -1152,14 +1152,11 @@ fn unresolvable_floor_returns_exhausted_not_yielded() {
 	assert_eq!(row_count(&test, "from test::t"), 2, "and nothing may be evicted on a guess about age");
 }
 
-fn registered_row_ttls(engine: &StandardEngine) -> Vec<(i64, bool)> {
+fn registered_row_ttls(engine: &StandardEngine) -> Vec<i64> {
 	engine.catalog()
 		.list_row_settings()
 		.into_iter()
-		.filter_map(|(_, settings)| {
-			let ttl = settings.ttl?;
-			Some((ttl.duration.as_nanos().ok()?, settings.persistent))
-		})
+		.filter_map(|(_, settings)| settings.ttl?.duration.as_nanos().ok())
 		.collect()
 }
 
@@ -1173,47 +1170,36 @@ fn object_with_row_ttl(engine: &StandardEngine, nanos: i64) -> StorageId {
 }
 
 #[test]
-fn a_deferred_view_registers_its_row_ttl_whether_or_not_it_declares_persistence() {
+fn a_deferred_view_registers_its_row_ttl() {
+	// Without the registration the evictor never learns the view ttl and its rows live forever.
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("create table test::src { base: utf8, n: int32 } with { time: processing }");
 	test.admin(
 		"create deferred view test::implicit { base: utf8, n: int32 } with { row: { ttl: 1h } } as { from test::src }",
 	);
-	test.admin(
-		"create deferred view test::explicit { base: utf8, n: int32 } with { row: { ttl: 2h, persistent: false } } as { from test::src }",
-	);
 
 	let registered = registered_row_ttls(&test);
 
-	assert!(
-		registered.contains(&(HOUR_NANOS, true)),
-		"the view declaring only `row: {{ ttl }}` must register a persistent row ttl, got {registered:?}"
-	);
-	assert!(
-		registered.contains(&(2 * HOUR_NANOS, false)),
-		"the view declaring `persistent: false` must register too, got {registered:?}"
-	);
+	assert!(registered.contains(&HOUR_NANOS), "the view must register its one hour row ttl, got {registered:?}");
 }
 
 #[test]
-fn a_view_group_member_registers_its_own_persistent_flag() {
+fn a_view_group_member_registers_its_own_row_ttl() {
+	// Without per-member settings every member expires on the first member ttl.
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("create table test::events { id: int32, ts: datetime } with { time: event(ts) }");
 	test.admin(
-		"create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g1, duration: 1s, row: { ttl: 1h, persistent: false } }, { view: test::g2, duration: 1m, row: { ttl: 2h } } ] } as { from test::events window tumbling { c: math::count(id) } }",
+		"create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g1, duration: 1s, row: { ttl: 1h } }, { view: test::g2, duration: 1m, row: { ttl: 2h } } ] } as { from test::events window tumbling { c: math::count(id) } }",
 	);
 
 	let registered = registered_row_ttls(&test);
 
+	assert!(registered.contains(&HOUR_NANOS), "the first member must register its own ttl, got {registered:?}");
 	assert!(
-		registered.contains(&(HOUR_NANOS, false)),
-		"the member declaring `persistent: false` must register as non-persistent, got {registered:?}"
-	);
-	assert!(
-		registered.contains(&(2 * HOUR_NANOS, true)),
-		"the member declaring only `row: {{ ttl }}` must stay persistent, got {registered:?}"
+		registered.contains(&(2 * HOUR_NANOS)),
+		"the second member must register its own ttl, got {registered:?}"
 	);
 }
 
@@ -1242,7 +1228,6 @@ fn a_cold_catalog_cache_recovers_a_declared_row_ttl_from_storage() {
 		Some(HOUR_NANOS),
 		"the rehydrated ttl must match the declared one, or expiry silently changes across a restart"
 	);
-	assert!(recovered.persistent, "a view that declares no persistence flag rehydrates as persistent");
 }
 
 struct HandoffRecorder {

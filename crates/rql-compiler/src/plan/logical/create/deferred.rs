@@ -141,13 +141,12 @@ impl Compiler {
 			Vec::new()
 		};
 
-		let (ttl, persistent, ttl_eviction) = match ast.settings {
+		let (ttl, ttl_eviction) = match ast.settings {
 			Some(settings) => (
-				settings.ttl.map(Self::compile_ttl).transpose()?,
-				settings.persistent.is_none_or(|p| p.value),
-				syntax::eviction_visibility(settings.ttl_eviction),
+				Some(Self::compile_ttl(settings.ttl)?),
+				syntax::eviction_visibility(settings.ttl_eviction.as_ref())?,
 			),
-			None => (None, true, EvictionVisibility::Silent),
+			None => (None, EvictionVisibility::Silent),
 		};
 
 		Ok(LogicalPlan::CreateDeferredView(CreateDeferredViewNode {
@@ -157,7 +156,6 @@ impl Compiler {
 			as_clause: with,
 			storage_kind,
 			ttl,
-			persistent,
 			ttl_eviction,
 		}))
 	}

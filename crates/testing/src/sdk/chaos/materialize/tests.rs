@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
-		catalog::object::ObjectId,
+		catalog::{id::object::TableId, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
 };
@@ -49,7 +49,7 @@ fn history_layout(history: &[Change]) -> Option<RowLayout> {
 
 fn change(diffs: Vec<Diff>) -> Change {
 	Change {
-		origin: ChangeOrigin::Object(ObjectId::table(1)),
+		origin: ChangeOrigin::Object(ObjectId::table(TableId::persistent(1))),
 		diffs: Diffs::from_iter(diffs),
 		version: ChangeVersion::from(CommitVersion(1)),
 		changed_at: DateTime::default(),

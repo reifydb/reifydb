@@ -32,6 +32,7 @@ pub(crate) fn create_series(
 			partition_by: plan.partition_by.clone(),
 			time: plan.time.clone(),
 			encoding: plan.encoding.as_ref().map(|(_, encoding)| encoding.clone()),
+			durability: plan.durability,
 		},
 	)?;
 
@@ -73,7 +74,6 @@ pub(crate) fn create_series(
 			StorageId::Series(result.id),
 			&RowSettings {
 				ttl: Some(ttl),
-				persistent: plan.persistent,
 			},
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::Series(result.id), plan.ttl_eviction)?;
@@ -82,7 +82,7 @@ pub(crate) fn create_series(
 	result_rows(
 		&["id", "namespace", "series", "created"],
 		vec![vec![
-			Value::Uint64(result.id.0),
+			Value::Uint64(result.id.number()),
 			Value::Utf8(plan.namespace.name().to_string()),
 			Value::Utf8(plan.series.text().to_string()),
 			Value::Bool(true),

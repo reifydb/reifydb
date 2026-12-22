@@ -12,6 +12,7 @@ use reifydb_core::{
 			binding::{BindingFormat, BindingProtocol},
 			id::{
 				column::ColumnId,
+				durability::Durability,
 				object::{NamespaceId, TableId},
 				routine::ProcedureId,
 			},
@@ -73,7 +74,6 @@ pub struct CreateDeferredViewNode {
 	pub as_clause: Box<QueryPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 }
 
@@ -104,7 +104,6 @@ pub struct WindowedViewGroupMember {
 	pub view: Fragment,
 	pub duration: Duration,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 	pub ttl_eviction: EvictionVisibility,
 	pub as_clause: QueryPlan,
 }
@@ -118,7 +117,6 @@ pub struct CreateTransactionalViewNode {
 	pub as_clause: Box<QueryPlan>,
 	pub storage_kind: CompiledViewStorageKind,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -149,7 +147,7 @@ pub struct CreateTableNode {
 	pub columns: Vec<TableColumnToCreate>,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 }
@@ -163,7 +161,7 @@ pub struct CreateRingBufferNode {
 	pub capacity: u64,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 }
@@ -271,7 +269,7 @@ pub struct CreateSeriesNode {
 	pub key: SeriesKey,
 	pub partition_by: Vec<PartitionColumn>,
 	pub ttl: Option<Ttl>,
-	pub persistent: bool,
+	pub durability: Durability,
 	pub ttl_eviction: EvictionVisibility,
 	pub time: TimeSource,
 	pub encoding: Option<(Fragment, SeriesEncoding)>,

@@ -24,7 +24,7 @@ fn partitioned_series_to_create(
 	ColumnBlockToCreate {
 		namespace: NamespaceId(1),
 		source: ColumnBlockSource::Series {
-			series_id: SeriesId(series),
+			series_id: SeriesId::persistent(series),
 			partition: Some(partition),
 			start: bucket_start,
 			end: bucket_start + 100,
@@ -40,7 +40,7 @@ fn series_to_create(series: u64, bucket_start: u64) -> ColumnBlockToCreate {
 	ColumnBlockToCreate {
 		namespace: NamespaceId(1),
 		source: ColumnBlockSource::Series {
-			series_id: SeriesId(series),
+			series_id: SeriesId::persistent(series),
 			partition: None,
 			start: bucket_start,
 			end: bucket_start + 100,
@@ -66,7 +66,7 @@ fn test_find_column_block_exists() {
 	assert_eq!(
 		found.source,
 		ColumnBlockSource::Series {
-			series_id: SeriesId(101),
+			series_id: SeriesId::persistent(101),
 			partition: None,
 			start: 7,
 			end: 107,
@@ -90,7 +90,7 @@ fn test_unpartitioned_lookup_does_not_match_a_partitioned_bucket() {
 
 	let result = CatalogStore::list_column_blocks_for_series_partition(
 		&mut Transaction::Admin(&mut txn),
-		SeriesId(202),
+		SeriesId::persistent(202),
 		Partition::default(),
 	)
 	.unwrap();

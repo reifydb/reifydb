@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::TimeSource, interface::catalog::id::object::NamespaceId};
+use reifydb_core::{
+	common::TimeSource,
+	interface::catalog::id::{durability::Durability, object::NamespaceId},
+};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::fragment::Fragment;
@@ -34,6 +37,7 @@ fn test_list_ringbuffers_multiple() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	CatalogStore::create_ringbuffer(&mut txn, buffer1).unwrap();
 
@@ -44,6 +48,7 @@ fn test_list_ringbuffers_multiple() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	CatalogStore::create_ringbuffer(&mut txn, buffer2).unwrap();
 
@@ -79,6 +84,7 @@ fn test_list_ringbuffers_different_namespaces() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	CatalogStore::create_ringbuffer(&mut txn, buffer1).unwrap();
 
@@ -89,6 +95,7 @@ fn test_list_ringbuffers_different_namespaces() {
 		columns: vec![],
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	};
 	CatalogStore::create_ringbuffer(&mut txn, buffer2).unwrap();
 

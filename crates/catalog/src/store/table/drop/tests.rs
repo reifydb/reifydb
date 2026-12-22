@@ -3,7 +3,10 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::id::object::{NamespaceId, TableId},
+	interface::catalog::id::{
+		durability::Durability,
+		object::{NamespaceId, TableId},
+	},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -46,6 +49,7 @@ fn test_drop_table() {
 			columns: vec![],
 			partition_by: vec![],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();
@@ -65,7 +69,7 @@ fn test_drop_table() {
 fn test_drop_nonexistent_table() {
 	let mut txn = create_test_admin_transaction();
 
-	let non_existent = TableId(999999);
+	let non_existent = TableId::persistent(999999);
 	let result = CatalogStore::drop_table(&mut txn, non_existent);
 	assert!(result.is_ok());
 }

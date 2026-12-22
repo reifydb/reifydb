@@ -71,7 +71,7 @@ fn update_replaces_the_row_wholesale() {
 fn row_reads_stay_pinned_to_requested_version() {
 	// Hydration reads as-of a version, so a row committed above it must never become visible.
 	let engine = TestEngine::new();
-	let row = RowKey::new(StorageId::table(TableId(7)), RowNumber(1));
+	let row = RowKey::new(StorageId::table(TableId::persistent(7)), RowNumber(1));
 	let row_key = row.encode();
 	let row_value = make_value("own_row").into_bytes();
 

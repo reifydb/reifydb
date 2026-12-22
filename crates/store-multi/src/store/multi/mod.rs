@@ -22,7 +22,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::Delta,
 	interface::{
-		catalog::storage::StorageId,
+		catalog::{id::durability::Durability, storage::StorageId},
 		store::{
 			EntryKind, MultiVersionBatch, MultiVersionRow, MultiVersionStore, classify_key_of,
 			classify_range,
@@ -126,7 +126,7 @@ pub fn scan_tiers_latest(
 	} else {
 		RangeCursor::new()
 	};
-	let mut persistent_cursor = if persistent.is_none() {
+	let mut persistent_cursor = if persistent.is_none() || table.durability() == Durability::Volatile {
 		RangeCursor::start_exhausted()
 	} else {
 		RangeCursor::new()

@@ -56,20 +56,18 @@ impl Compiler {
 			inject_member(&mut as_clause, &member)?;
 			let as_clause = self.compile(as_clause, tx)?;
 
-			let (ttl, persistent, ttl_eviction) = match member.settings {
+			let (ttl, ttl_eviction) = match member.settings {
 				Some(settings) => (
-					settings.ttl.map(Self::compile_ttl).transpose()?,
-					settings.persistent.is_none_or(|p| p.value),
-					syntax::eviction_visibility(settings.ttl_eviction),
+					Some(Self::compile_ttl(settings.ttl)?),
+					syntax::eviction_visibility(settings.ttl_eviction.as_ref())?,
 				),
-				None => (None, true, EvictionVisibility::Silent),
+				None => (None, EvictionVisibility::Silent),
 			};
 
 			members.push(WindowedViewGroupMember {
 				view: member.view,
 				duration,
 				ttl,
-				persistent,
 				ttl_eviction,
 				as_clause,
 			});

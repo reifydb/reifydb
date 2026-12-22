@@ -354,7 +354,7 @@ fn txn() -> DeferredTransaction {
 fn two_values_never_share_a_partition_so_each_gets_its_own_registry_row() {
 	let mut txn = txn();
 	let mut verified: HashSet<Partition> = HashSet::new();
-	let object = ObjectId::table(TableId(1));
+	let object = ObjectId::table(TableId::persistent(1));
 	let partition = partition_of_exact_values(&[Value::Utf8("sol".to_string())]).unwrap();
 	let other = partition_of_exact_values(&[Value::Utf8("usdc".to_string())]).unwrap();
 	assert_ne!(partition, other, "two values must never share one partition key");
@@ -378,7 +378,7 @@ fn registered(txn: &mut DeferredTransaction, object: ObjectId, partition: Partit
 fn a_forgotten_partition_loses_its_registry_row_and_is_registered_again_by_the_next_write() {
 	let mut txn = txn();
 	let mut verified: HashSet<Partition> = HashSet::new();
-	let object = ObjectId::table(TableId(1));
+	let object = ObjectId::table(TableId::persistent(1));
 	let partition = partition_of_exact_values(&[Value::Utf8("sol".to_string())]).unwrap();
 	let other = partition_of_exact_values(&[Value::Utf8("usdc".to_string())]).unwrap();
 	resolve_partitions_flow(&mut txn, object, &[partition.clone(), other.clone()], &mut verified).unwrap();

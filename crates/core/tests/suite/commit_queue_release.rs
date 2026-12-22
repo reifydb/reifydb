@@ -28,7 +28,7 @@ fn v(version: u64) -> CommitVersion {
 fn commit(queue: &CommitQueue, version: u64) {
 	let delta = Delta::Set {
 		key: PartitionedRowKey::new(
-			StorageId::RingBuffer(RingBufferId(7)),
+			StorageId::RingBuffer(RingBufferId::persistent(7)),
 			Partition::from_encoded(&[1]),
 			RowNumber(version),
 		)

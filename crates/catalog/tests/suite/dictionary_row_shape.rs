@@ -46,7 +46,7 @@ fn an_optional_dictionary_column_has_an_optional_row_shape() {
 	let dict = catalog.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d").unwrap().unwrap();
 
 	let table = Table {
-		id: TableId(9_999),
+		id: TableId::persistent(9_999),
 		namespace: ns_id,
 		name: "t".to_string(),
 		columns: vec![

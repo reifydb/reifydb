@@ -8,7 +8,7 @@ use super::{EntryKind, EntryLayout, StorageKey, classify_key, classify_range, st
 use crate::{
 	interface::catalog::{
 		id::{
-			buffer::SeriesId,
+			buffer::{RingBufferId, SeriesId},
 			object::{TableId, ViewId},
 		},
 		storage::StorageId,
@@ -37,7 +37,7 @@ fn part(v: &str) -> Partition {
 
 #[test]
 fn storage_key_hands_back_the_identity_it_decoded() {
-	let storage = StorageId::Table(TableId(7));
+	let storage = StorageId::Table(TableId::persistent(7));
 
 	let row = RowKey::encoded(storage, RowNumber(5));
 	assert_eq!(
@@ -62,8 +62,8 @@ fn storage_key_hands_back_the_identity_it_decoded() {
 fn storage_key_names_the_storage_a_row_belongs_to() {
 	let row = StorageRowKey::new(RowNumber(5));
 	for (storage, expected) in [
-		(StorageId::table(7), StorageKey::Table(row)),
-		(StorageId::ringbuffer(7), StorageKey::RingBuffer(row)),
+		(StorageId::table(TableId::persistent(7)), StorageKey::Table(row)),
+		(StorageId::ringbuffer(RingBufferId::persistent(7)), StorageKey::RingBuffer(row)),
 		(StorageId::queue(7), StorageKey::Queue(row)),
 		(StorageId::view(7), StorageKey::View(row)),
 	] {
@@ -75,7 +75,7 @@ fn storage_key_names_the_storage_a_row_belongs_to() {
 fn a_series_key_carries_its_own_identity_on_a_series_and_on_a_view() {
 	let series = StorageSeriesKey::new(None, 5, 1);
 	for (storage, expected) in [
-		(StorageId::series(7), StorageKey::Series(series)),
+		(StorageId::series(SeriesId::persistent(7)), StorageKey::Series(series)),
 		(StorageId::view(7), StorageKey::SeriesView(series)),
 	] {
 		let series = SeriesRowKey {
@@ -90,7 +90,7 @@ fn a_series_key_carries_its_own_identity_on_a_series_and_on_a_view() {
 
 	let partitioned = StoragePartitionedSeriesKey::new(part("us"), None, 5, 1);
 	for (storage, expected) in [
-		(StorageId::series(7), StorageKey::PartitionedSeries(partitioned.clone())),
+		(StorageId::series(SeriesId::persistent(7)), StorageKey::PartitionedSeries(partitioned.clone())),
 		(StorageId::view(7), StorageKey::PartitionedSeriesView(partitioned)),
 	] {
 		let partitioned = PartitionedSeriesRowKey::encoded(storage, part("us"), None, 5, 1);
@@ -121,11 +121,11 @@ fn a_view_row_and_a_view_series_row_do_not_share_a_storage_key() {
 
 #[test]
 fn a_layout_its_storage_cannot_hold_claims_no_entry_at_all() {
-	let storage = StorageId::series(7);
+	let storage = StorageId::series(SeriesId::persistent(7));
 	assert_eq!(storage_key(&RowKey::encoded(storage, RowNumber(5))), (EntryKind::Multi, None));
 
 	let series_on_a_table = SeriesRowKey {
-		storage: StorageId::table(7),
+		storage: StorageId::table(TableId::persistent(7)),
 		variant_tag: None,
 		key: 5,
 		sequence: 1,
@@ -147,11 +147,11 @@ fn a_source_entry_never_holds_a_key_without_an_identity() {
 	};
 
 	for storage in [
-		StorageId::table(7),
-		StorageId::ringbuffer(7),
+		StorageId::table(TableId::persistent(7)),
+		StorageId::ringbuffer(RingBufferId::persistent(7)),
 		StorageId::queue(7),
 		StorageId::view(7),
-		StorageId::series(7),
+		StorageId::series(SeriesId::persistent(7)),
 	] {
 		for key in [
 			RowKey::encoded(storage, RowNumber(5)),
@@ -198,7 +198,7 @@ fn an_entry_never_mixes_the_two_layouts() {
 
 #[test]
 fn storage_key_agrees_with_classify_key_on_the_entry() {
-	let storage = StorageId::Table(TableId(7));
+	let storage = StorageId::Table(TableId::persistent(7));
 	for key in [
 		RowKey::encoded(storage, RowNumber(5)),
 		PartitionedRowKey::encoded(storage, part("us"), RowNumber(5)),
@@ -255,12 +255,15 @@ fn a_sorted_view_scan_range_never_reaches_the_narrowed_row_bucket() {
 
 #[test]
 fn storage_key_leaves_a_key_it_does_not_own_without_an_identity() {
-	assert_eq!(storage_key(&RowSequenceKey::encoded(StorageId::Table(TableId(7)))), (EntryKind::Multi, None));
+	assert_eq!(
+		storage_key(&RowSequenceKey::encoded(StorageId::Table(TableId::persistent(7)))),
+		(EntryKind::Multi, None)
+	);
 }
 
 #[test]
 fn classify_key_partitioned_row_is_partitioned_source() {
-	let storage = StorageId::Table(TableId(7));
+	let storage = StorageId::Table(TableId::persistent(7));
 	let key = PartitionedRowKey::encoded(storage, part("us"), RowNumber(1));
 	assert_eq!(classify_key(&key), EntryKind::PartitionedSource(storage, EntryLayout::Row));
 }
@@ -272,21 +275,21 @@ fn classify_key_partitioned_view_row_is_partitioned_source() {
 	assert_eq!(classify_key(&key), EntryKind::PartitionedSource(storage, EntryLayout::Row));
 	assert_ne!(
 		classify_key(&key),
-		EntryKind::PartitionedSource(StorageId::table(7), EntryLayout::Row),
+		EntryKind::PartitionedSource(StorageId::table(TableId::persistent(7)), EntryLayout::Row),
 		"a view and a table sharing id 7 must not classify to the same entry"
 	);
 }
 
 #[test]
 fn classify_key_row_is_still_source() {
-	let storage = StorageId::Table(TableId(7));
+	let storage = StorageId::Table(TableId::persistent(7));
 	let key = RowKey::encoded(storage, RowNumber(1));
 	assert_eq!(classify_key(&key), EntryKind::Source(storage, EntryLayout::Row));
 }
 
 #[test]
 fn classify_range_all_partition_forms_are_partitioned_source_for_table_and_view() {
-	for storage in [StorageId::Table(TableId(9)), StorageId::view(9)] {
+	for storage in [StorageId::Table(TableId::persistent(9)), StorageId::view(9)] {
 		let p = part("us");
 		let last = TaggedKey::from(PartitionedRowKey::new(storage, p.clone(), RowNumber(5)));
 		assert_eq!(
@@ -310,7 +313,7 @@ fn classify_range_all_partition_forms_are_partitioned_source_for_table_and_view(
 
 #[test]
 fn classify_range_row_range_is_still_source() {
-	let storage = StorageId::Table(TableId(9));
+	let storage = StorageId::Table(TableId::persistent(9));
 	assert_eq!(
 		classify_range(&RowKey::full_scan(storage).encode()),
 		Some(EntryKind::Source(storage, EntryLayout::Row))
@@ -319,7 +322,7 @@ fn classify_range_row_range_is_still_source() {
 
 #[test]
 fn classify_key_and_classify_range_agree_for_the_series_kinds() {
-	let series = StorageId::series(SeriesId(11));
+	let series = StorageId::series(SeriesId::persistent(11));
 	let view = StorageId::View(ViewId(11));
 
 	for storage in [series, view] {

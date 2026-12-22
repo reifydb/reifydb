@@ -218,19 +218,19 @@ use crate::interface::catalog::id::buffer::RingBufferId;
 
 #[test]
 fn namespace_ring_buffer_key_encode_decode() {
-	let key = NamespaceRingBufferKey::new(NamespaceId(0xABCD), RingBufferId(0x123456789ABCDEF0));
+	let key = NamespaceRingBufferKey::new(NamespaceId(0xABCD), RingBufferId::persistent(0x123456789ABCDEF0));
 	let encoded = key.encode();
 	let decoded = NamespaceRingBufferKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.namespace, NamespaceId(0xABCD));
-	assert_eq!(decoded.ringbuffer, RingBufferId(0x123456789ABCDEF0));
+	assert_eq!(decoded.ringbuffer, RingBufferId::persistent(0x123456789ABCDEF0));
 	assert_eq!(key, decoded);
 }
 
 #[test]
 fn namespace_ring_buffer_key_order_preserving() {
-	let key1 = NamespaceRingBufferKey::new(NamespaceId::SYSTEM, RingBufferId(100));
-	let key2 = NamespaceRingBufferKey::new(NamespaceId::SYSTEM, RingBufferId(200));
-	let key3 = NamespaceRingBufferKey::new(NamespaceId::DEFAULT, RingBufferId(0));
+	let key1 = NamespaceRingBufferKey::new(NamespaceId::SYSTEM, RingBufferId::persistent(100));
+	let key2 = NamespaceRingBufferKey::new(NamespaceId::SYSTEM, RingBufferId::persistent(200));
+	let key3 = NamespaceRingBufferKey::new(NamespaceId::DEFAULT, RingBufferId::persistent(0));
 
 	let encoded1 = key1.encode();
 	let encoded2 = key2.encode();
@@ -245,19 +245,19 @@ use crate::interface::catalog::id::buffer::SeriesId;
 
 #[test]
 fn namespace_series_key_encode_decode() {
-	let key = NamespaceSeriesKey::new(NamespaceId(0xABCD), SeriesId(0x123456789ABCDEF0));
+	let key = NamespaceSeriesKey::new(NamespaceId(0xABCD), SeriesId::persistent(0x123456789ABCDEF0));
 	let encoded = key.encode();
 	let decoded = NamespaceSeriesKey::decode(&encoded).unwrap();
 	assert_eq!(decoded.namespace, NamespaceId(0xABCD));
-	assert_eq!(decoded.series, SeriesId(0x123456789ABCDEF0));
+	assert_eq!(decoded.series, SeriesId::persistent(0x123456789ABCDEF0));
 	assert_eq!(key, decoded);
 }
 
 #[test]
 fn namespace_series_key_order_preserving() {
-	let key1 = NamespaceSeriesKey::new(NamespaceId::SYSTEM, SeriesId(100));
-	let key2 = NamespaceSeriesKey::new(NamespaceId::SYSTEM, SeriesId(200));
-	let key3 = NamespaceSeriesKey::new(NamespaceId::DEFAULT, SeriesId(0));
+	let key1 = NamespaceSeriesKey::new(NamespaceId::SYSTEM, SeriesId::persistent(100));
+	let key2 = NamespaceSeriesKey::new(NamespaceId::SYSTEM, SeriesId::persistent(200));
+	let key3 = NamespaceSeriesKey::new(NamespaceId::DEFAULT, SeriesId::persistent(0));
 
 	let encoded1 = key1.encode();
 	let encoded2 = key2.encode();
@@ -458,34 +458,35 @@ use crate::interface::catalog::id::object::TableId;
 fn namespace_table_key_encode_decode() {
 	let key = NamespaceTableKey {
 		namespace: NamespaceId(0xABCD),
-		table: TableId(0x123456789ABCDEF0),
+		table: TableId::persistent(0x123456789ABCDEF0),
 	};
 	let encoded = key.encode();
 
 	let expected: Vec<u8> = vec![
-		0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x32, 0xED, 0xCB, 0xA9, 0x87, 0x65, 0x43, 0x21, 0x0F,
+		0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x32, 0x01, 0xED, 0xCB, 0xA9, 0x87, 0x65, 0x43, 0x21,
+		0x0F,
 	];
 
 	assert_eq!(encoded.as_slice(), expected);
 
 	let key = NamespaceTableKey::decode(&encoded).unwrap();
 	assert_eq!(key.namespace, 0xABCD);
-	assert_eq!(key.table, 0x123456789ABCDEF0);
+	assert_eq!(key.table, TableId::persistent(0x123456789ABCDEF0));
 }
 
 #[test]
 fn namespace_table_key_order_preserving() {
 	let key1 = NamespaceTableKey {
 		namespace: NamespaceId::SYSTEM,
-		table: TableId(100),
+		table: TableId::persistent(100),
 	};
 	let key2 = NamespaceTableKey {
 		namespace: NamespaceId::SYSTEM,
-		table: TableId(200),
+		table: TableId::persistent(200),
 	};
 	let key3 = NamespaceTableKey {
 		namespace: NamespaceId::DEFAULT,
-		table: TableId(0),
+		table: TableId::persistent(0),
 	};
 
 	let encoded1 = key1.encode();

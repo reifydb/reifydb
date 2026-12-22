@@ -114,13 +114,13 @@ impl SeriesColumnBlockKey {
 	}
 
 	pub fn full_scan(series: SeriesId) -> TaggedKeyBoundRange {
-		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U64, series.0 as u128)])
+		TaggedKeyBoundRange::prefix(Self::TAG, object_fields(ObjectId::Series(series)))
 	}
 
 	pub fn partition_scan(series: SeriesId, partition: &Partition) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(
 			Self::TAG,
-			[Field::UDesc(Width::U64, series.0 as u128), partition_field(partition)],
+			object_fields(ObjectId::Series(series)).into_iter().chain([partition_field(partition)]),
 		)
 	}
 }

@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::TimeSource,
 	event::EventBus,
 	interface::catalog::{
-		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		series::{SeriesKey, TimestampPrecision},
 	},
 };
@@ -109,6 +109,7 @@ pub fn bootstrap_runtime(
 					partition_by: vec![],
 					time: TimeSource::Processing,
 					encoding: None,
+					durability: Durability::Persistent,
 				},
 				column_ids,
 			)?;

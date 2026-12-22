@@ -118,7 +118,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		columns.push(column(i as u8 + 1, name, constraint.clone(), dictionary));
 	}
 	let series = Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		columns,
@@ -196,7 +196,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 fn a_catalog_dictionary_column_lays_out_with_its_declared_type() {
 	// A bare dictionary id layout loses the decoded type, so a none from it can never cast back to utf8.
 	let series = Series {
-		id: SeriesId(1),
+		id: SeriesId::persistent(1),
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		columns: vec![

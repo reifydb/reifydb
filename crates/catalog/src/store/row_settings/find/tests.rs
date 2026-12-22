@@ -15,12 +15,11 @@ use crate::store::row_settings::create::create_row_settings;
 #[test]
 fn test_find_row_settings_existing() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(42));
+	let storage = StorageId::Table(TableId::persistent(42));
 	let settings = RowSettings {
 		ttl: Some(Ttl {
 			duration: Duration::from_minutes(5).unwrap(),
 		}),
-		persistent: true,
 	};
 
 	create_row_settings(&mut txn, storage, &settings).unwrap();
@@ -32,7 +31,7 @@ fn test_find_row_settings_existing() {
 #[test]
 fn test_find_row_settings_not_found() {
 	let mut txn = create_test_admin_transaction();
-	let storage = StorageId::Table(TableId(999));
+	let storage = StorageId::Table(TableId::persistent(999));
 
 	let found = CatalogStore::find_row_settings(&mut Transaction::Admin(&mut txn), storage).unwrap();
 	assert_eq!(found, None);

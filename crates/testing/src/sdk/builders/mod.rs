@@ -183,7 +183,7 @@ impl Default for TestChangeBuilder {
 impl TestChangeBuilder {
 	pub fn new() -> Self {
 		Self {
-			origin: ChangeOrigin::Object(ObjectId::Table(TableId(1))),
+			origin: ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))),
 			diffs: Diffs::new(),
 			version: CommitVersion(1),
 			changed_at: DateTime::default(),

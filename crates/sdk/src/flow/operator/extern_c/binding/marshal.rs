@@ -427,7 +427,7 @@ fn marshal_origin(origin: &ChangeOrigin) -> ExternCOrigin {
 		ChangeOrigin::Object(object_id) => match object_id {
 			ObjectId::Table(id) => ExternCOrigin {
 				origin: 1,
-				id: id.0,
+				id: id.number(),
 			},
 			ObjectId::View(id) => ExternCOrigin {
 				origin: 2,
@@ -439,7 +439,7 @@ fn marshal_origin(origin: &ChangeOrigin) -> ExternCOrigin {
 			},
 			ObjectId::RingBuffer(id) => ExternCOrigin {
 				origin: 4,
-				id: id.0,
+				id: id.number(),
 			},
 			ObjectId::Dictionary(id) => ExternCOrigin {
 				origin: 6,
@@ -447,7 +447,7 @@ fn marshal_origin(origin: &ChangeOrigin) -> ExternCOrigin {
 			},
 			ObjectId::Series(id) => ExternCOrigin {
 				origin: 7,
-				id: id.0,
+				id: id.number(),
 			},
 			ObjectId::Queue(id) => ExternCOrigin {
 				origin: 8,

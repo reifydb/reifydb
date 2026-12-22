@@ -10,6 +10,7 @@ use reifydb_core::{
 		binding::{BindingFormat, BindingProtocol},
 		id::{
 			column::ColumnId,
+			durability::Durability,
 			object::{NamespaceId, TableId},
 		},
 		procedure::{RqlTrigger, RunAs},
@@ -92,6 +93,7 @@ fn table_to_create(name: &str, namespace: NamespaceId) -> TableToCreate {
 		primary_key_columns: None,
 		partition_by: vec![],
 		time: TimeSource::Processing,
+		durability: Durability::Persistent,
 	}
 }
 
@@ -164,6 +166,7 @@ fn make_first(kind: &str, catalog: &Catalog, txn: &mut AdminTransaction, namespa
 					partition_by: vec![],
 					time: TimeSource::Processing,
 					encoding: None,
+					durability: Durability::Persistent,
 				},
 			)
 			.expect("the first object is created");
@@ -427,9 +430,9 @@ fn a_relationship_in_the_subscription_queue_namespace_is_refused() {
 			RelationshipToCreate {
 				name: Fragment::internal("r"),
 				namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
-				source_table: TableId(1),
+				source_table: TableId::persistent(1),
 				source_column: ColumnId(1),
-				target_table: TableId(2),
+				target_table: TableId::persistent(2),
 				target_column: ColumnId(2),
 				junction: None,
 				cardinality: RelationshipCardinality::ManyToOne,

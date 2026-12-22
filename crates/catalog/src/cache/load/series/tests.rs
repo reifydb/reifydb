@@ -3,7 +3,10 @@
 
 use reifydb_core::{
 	common::{CommitVersion, TimeSource},
-	interface::catalog::series::{SeriesEncoding, SeriesKey},
+	interface::catalog::{
+		id::durability::Durability,
+		series::{SeriesEncoding, SeriesKey},
+	},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::fragment::Fragment;
@@ -34,6 +37,7 @@ fn the_cache_loader_keeps_the_encoding() {
 			partition_by: vec![],
 			time: TimeSource::Processing,
 			encoding: Some(encoding.clone()),
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap();

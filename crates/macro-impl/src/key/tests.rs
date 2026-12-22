@@ -78,12 +78,24 @@ fn a_byte_array_of_the_wrong_width_is_rejected() {
 }
 
 #[test]
-fn table_id_and_column_id_encode_via_their_wrapped_u64() {
+fn a_column_id_encodes_via_its_wrapped_u64() {
 	let out = expand("#[key(tag = Table)] struct TableKey { table: TableId, column: ColumnId }");
 	assert!(!out.contains("compile_error"), "{out}");
-	assert!(out.contains("self . table . 0"), "{out}");
-	assert!(out.contains("TableId (de . read_u64 () . ok () ?)"), "{out}");
+	assert!(out.contains("self . column . 0"), "{out}");
 	assert!(out.contains("ColumnId (de . read_u64 () . ok () ?)"), "{out}");
+}
+
+#[test]
+fn a_table_series_or_ringbuffer_id_encodes_with_its_object_type_byte() {
+	// Without the type byte a volatile id decodes back as a persistent one and its rows are looked up under the
+	// wrong tag.
+	for (ty, variant) in [("TableId", "Table"), ("SeriesId", "Series"), ("RingBufferId", "RingBuffer")] {
+		let out = expand(&format!("#[key(tag = Table)] struct TableKey {{ id: {ty} }}"));
+		assert!(!out.contains("compile_error"), "{out}");
+		assert!(out.contains("serializer . extend_object_id (self . id)"), "{out}");
+		assert!(out.contains(&format!("ObjectId :: {variant} (id) => id , _ => return None")), "{out}");
+		assert!(!out.contains("read_u64"), "{out}");
+	}
 }
 
 #[test]

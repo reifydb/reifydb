@@ -13,7 +13,7 @@ use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 use super::*;
 
 fn key(row: u64) -> TaggedKey {
-	RowKey::new(TableId(1), RowNumber(row)).into()
+	RowKey::new(TableId::persistent(1), RowNumber(row)).into()
 }
 
 fn bytes(value: u8) -> EncodedBytes {
@@ -79,7 +79,7 @@ fn a_forward_range_sees_rows_written_in_the_same_transaction_in_key_order() {
 	let mut dml = DmlTransaction::over(Transaction::Admin(&mut txn));
 	dml.set_with_pre(vec![(key(2), bytes(2), SetPre::Absent), (key(1), bytes(1), SetPre::Absent)]).unwrap();
 	let rows: Vec<EncodedBytes> = dml
-		.range(RowKeyRange::storage_scan(TableId(1).into()), 16)
+		.range(RowKeyRange::storage_scan(TableId::persistent(1).into()), 16)
 		.unwrap()
 		.map(|row| row.unwrap().bytes)
 		.collect();

@@ -180,7 +180,7 @@ fn an_admin_delete_racing_an_unchecked_bulk_keeps_the_bulk_rows_in_the_metadata(
 fn a_rebased_write_on_a_finished_transaction_is_refused() {
 	// A finished transaction has no writer left; the write must fail like any other instead of panicking.
 	let t = engine();
-	let key: TaggedKey = SeriesPartitionMetadataKey::new(SeriesId(1), Partition::default()).into();
+	let key: TaggedKey = SeriesPartitionMetadataKey::new(SeriesId::persistent(1), Partition::default()).into();
 	let bytes = EncodedBytes(CowVec::new(vec![0]));
 	let rebase: Rebase = Arc::new(|bytes: &EncodedBytes| Ok(bytes.clone()));
 	let mut command = t.begin_command(TestEngine::identity()).expect("begin command");

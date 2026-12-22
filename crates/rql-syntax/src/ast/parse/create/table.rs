@@ -15,7 +15,10 @@ use crate::{
 		identifier::{MaybeQualifiedRingBufferIdentifier, MaybeQualifiedTableIdentifier},
 		parse::{
 			Parser,
-			create::{EVICTION_REASONS, ParsedEviction, apply_ttl_eviction, duplicate_eviction},
+			create::{
+				EVICTION_REASONS, ParsedEviction, RINGBUFFER_NON_IDENTIFIER_KEYS, RINGBUFFER_WITH_KEYS,
+				TABLE_WITH_KEYS, apply_ttl_eviction, reject_repeated_key,
+			},
 		},
 	},
 	token::{
@@ -44,6 +47,7 @@ impl Parser {
 		let table = MaybeQualifiedTableIdentifier::new(name).with_namespace(namespace);
 
 		let mut settings = None;
+		let mut durability = None;
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut eviction = None;
@@ -51,6 +55,7 @@ impl Parser {
 		if self.consume_if(TokenKind::Keyword(Keyword::With))?.is_some() {
 			self.consume_operator(Operator::OpenCurly)?;
 
+			let mut seen = Vec::new();
 			loop {
 				self.skip_new_line()?;
 
@@ -61,9 +66,13 @@ impl Parser {
 				let key = self.consume_identifier()?;
 				self.consume_operator(Operator::Colon)?;
 
+				reject_repeated_key(&self.tokens, &mut seen, &key)?;
 				match self.tokens.text(&key) {
 					"row" => {
 						settings = Some(self.parse_row_config()?);
+					}
+					"durability" => {
+						durability = Some(self.parse_durability()?);
 					}
 					"partition" => {
 						partition_by = self.parse_partition_config()?;
@@ -72,20 +81,17 @@ impl Parser {
 						time_declaration = self.parse_time_declaration()?;
 					}
 					"eviction" => {
-						if eviction.is_some() {
-							return Err(duplicate_eviction(&self.tokens, &key));
-						}
 						eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 					}
 					_other => {
 						let fragment = self.tokens.fragment(&key);
 						return Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::UnexpectedToken {
-								expected: "'row', 'partition', 'time', or 'eviction'"
-									.to_string(),
+								expected: TABLE_WITH_KEYS.to_string(),
 							},
 							message: format!(
-								"expected 'row', 'partition', 'time', or 'eviction', found `{}`",
+								"expected {}, found `{}`",
+								TABLE_WITH_KEYS,
 								fragment.text()
 							),
 							fragment,
@@ -116,6 +122,7 @@ impl Parser {
 			columns,
 			partition_by,
 			settings,
+			durability,
 			time_declaration,
 		}))
 	}
@@ -132,9 +139,11 @@ impl Parser {
 		let mut capacity: Option<u64> = None;
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut settings = None;
+		let mut durability = None;
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut eviction: Option<ParsedEviction> = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -156,12 +165,11 @@ impl Parser {
 					_ => {
 						return Err(ValueError::from(TypeError::Ast {
 							kind: AstErrorKind::UnexpectedToken {
-								expected:
-									"'capacity', 'eviction', 'partition', or 'row'"
-										.to_string(),
+								expected: RINGBUFFER_NON_IDENTIFIER_KEYS.to_string(),
 							},
 							message: format!(
-								"expected 'capacity', 'eviction', 'partition', or 'row', found `{}`",
+								"expected {}, found `{}`",
+								RINGBUFFER_NON_IDENTIFIER_KEYS,
 								self.tokens.text(&current)
 							),
 							fragment: self.tokens.fragment(&current),
@@ -171,6 +179,7 @@ impl Parser {
 			};
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"capacity" => {
 					let capacity_token = self.consume(TokenKind::Literal(Literal::Number))?;
@@ -197,26 +206,24 @@ impl Parser {
 				"row" => {
 					settings = Some(self.parse_row_config()?);
 				}
+				"durability" => {
+					durability = Some(self.parse_durability()?);
+				}
 				"time" => {
 					time_declaration = self.parse_time_declaration()?;
 				}
 				"eviction" => {
-					if eviction.is_some() {
-						return Err(duplicate_eviction(&self.tokens, &key));
-					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
 				_other => {
 					let fragment = self.tokens.fragment(&key);
 					return Err(ValueError::from(TypeError::Ast {
 						kind: AstErrorKind::UnexpectedToken {
-							expected:
-								"'capacity', 'eviction', 'partition', 'row', or 'time'"
-									.to_string(),
+							expected: RINGBUFFER_WITH_KEYS.to_string(),
 						},
 						message: format!(
 							"Unexpected token: expected {}, got {}",
-							"'capacity', 'eviction', 'partition', 'row', or 'time'",
+							RINGBUFFER_WITH_KEYS,
 							fragment.text()
 						),
 						fragment,
@@ -266,6 +273,7 @@ impl Parser {
 			capacity,
 			partition_by,
 			settings,
+			durability,
 			time_declaration,
 		}))
 	}

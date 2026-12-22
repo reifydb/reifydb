@@ -18,7 +18,7 @@ use crate::{
 		parse::{
 			Parser,
 			create::{
-				EVICTION_REASONS, ParsedEviction, ViewStorageKindHint, duplicate_eviction,
+				EVICTION_REASONS, ParsedEviction, ViewStorageKindHint, reject_repeated_key,
 				ttl_eviction_without_row_ttl, unexpected_option,
 			},
 		},
@@ -85,6 +85,7 @@ impl Parser {
 		let mut key_column: Option<String> = None;
 		let mut precision: Option<AstTimestampPrecision> = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -94,6 +95,7 @@ impl Parser {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match (self.tokens.text(&key), &hint) {
 				("members", _) => {
 					members = Some(self.parse_windowed_view_group_members()?);
@@ -102,9 +104,6 @@ impl Parser {
 					partition_by = self.parse_partition_config()?;
 				}
 				("eviction", _) => {
-					if eviction.is_some() {
-						return Err(duplicate_eviction(&self.tokens, &key));
-					}
 					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 				}
 				("capacity", ViewStorageKindHint::RingBuffer) => {
@@ -147,10 +146,8 @@ impl Parser {
 		{
 			let mut applied = false;
 			for member in &mut members {
-				if let Some(settings) = &mut member.settings
-					&& settings.ttl.is_some()
-				{
-					settings.ttl_eviction = ttl.clone();
+				if let Some(settings) = &mut member.settings {
+					settings.ttl_eviction = Some(ttl.clone());
 					applied = true;
 				}
 			}

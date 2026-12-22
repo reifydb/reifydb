@@ -15,9 +15,10 @@ fn test_ok() {
 	create_test_column(&mut txn, "col_2", TypeConstraint::of(ValueType::Int16), vec![]);
 	create_test_column(&mut txn, "col_3", TypeConstraint::of(ValueType::Int32), vec![]);
 
-	let result = CatalogStore::find_column_by_name(&mut Transaction::Admin(&mut txn), TableId(1), "col_3")
-		.unwrap()
-		.unwrap();
+	let result =
+		CatalogStore::find_column_by_name(&mut Transaction::Admin(&mut txn), TableId::persistent(1), "col_3")
+			.unwrap()
+			.unwrap();
 
 	assert_eq!(result.id, ColumnId(16387));
 	assert_eq!(result.name, "col_3");
@@ -30,8 +31,12 @@ fn test_not_found() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::of(ValueType::Int8), vec![]);
 
-	let result =
-		CatalogStore::find_column_by_name(&mut Transaction::Admin(&mut txn), TableId(1), "not_found").unwrap();
+	let result = CatalogStore::find_column_by_name(
+		&mut Transaction::Admin(&mut txn),
+		TableId::persistent(1),
+		"not_found",
+	)
+	.unwrap();
 
 	assert!(result.is_none());
 }

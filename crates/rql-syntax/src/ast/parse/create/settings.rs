@@ -10,7 +10,7 @@ use crate::{
 	ast::{
 		ast::{
 			create_object::{
-				AstColumnSettings, AstEvictionVisibility, AstPersistent, AstRowSettings,
+				AstColumnSettings, AstDurability, AstEvictionVisibility, AstRowSettings,
 				AstSeriesEncoding, AstTtl,
 			},
 			token::AstToken,
@@ -18,8 +18,8 @@ use crate::{
 		parse::{
 			Parser,
 			create::{
-				EVICTION_VALUES, ParsedEviction, ROW_CONFIG_KEYS, duplicate_eviction_reason,
-				unexpected_option,
+				DURABILITY_VALUES, EVICTION_VALUES, ParsedEviction, ROW_CONFIG_KEYS,
+				duplicate_eviction_reason, reject_repeated_key, unexpected_option,
 			},
 		},
 	},
@@ -160,12 +160,17 @@ impl Parser {
 	}
 
 	fn parse_eviction_visibility(&mut self) -> Result<AstEvictionVisibility, ValueError> {
-		let value = self.consume_queue_option_key(EVICTION_VALUES)?;
-		match self.tokens.text(&value) {
-			"visible" => Ok(AstEvictionVisibility::Visible),
-			"silent" => Ok(AstEvictionVisibility::Silent),
-			_ => Err(unexpected_option(&self.tokens, &value, EVICTION_VALUES)),
-		}
+		let word = self.consume_queue_option_key(EVICTION_VALUES)?;
+		Ok(AstEvictionVisibility {
+			word: self.tokens.fragment(&word),
+		})
+	}
+
+	pub(crate) fn parse_durability(&mut self) -> Result<AstDurability, ValueError> {
+		let word = self.consume_queue_option_key(DURABILITY_VALUES)?;
+		Ok(AstDurability {
+			word: self.tokens.fragment(&word),
+		})
 	}
 
 	pub(crate) fn parse_row_config(&mut self) -> Result<AstRowSettings, ValueError> {
@@ -173,8 +178,8 @@ impl Parser {
 
 		let mut duration: Option<Token<TokenKind>> = None;
 		let mut anchor: Option<Token<TokenKind>> = None;
-		let mut persistent: Option<AstPersistent> = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -184,19 +189,13 @@ impl Parser {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"ttl" => {
 					duration = Some(self.consume_duration(ROW_CONFIG_KEYS)?);
 				}
 				"on" => {
 					anchor = Some(self.consume_identifier()?);
-				}
-				"persistent" => {
-					let token = self.consume_boolean("persistent")?;
-					persistent = Some(AstPersistent {
-						value: token.kind == TokenKind::Literal(Literal::True),
-						token: self.tokens.fragment(&token),
-					});
 				}
 				_other => {
 					let fragment = self.tokens.fragment(&key);
@@ -226,7 +225,7 @@ impl Parser {
 
 		self.consume_operator(Operator::CloseCurly)?;
 
-		if duration.is_none() && persistent.is_none() {
+		let Some(duration) = duration else {
 			let fragment = self
 				.current()
 				.ok()
@@ -239,45 +238,17 @@ impl Parser {
 				message: "'ttl' is required in row config".to_string(),
 				fragment,
 			}));
-		}
-
-		if duration.is_none()
-			&& let Some(orphan) = anchor
-		{
-			let fragment = self.tokens.fragment(&orphan);
-			return Err(ValueError::from(TypeError::Ast {
-				kind: AstErrorKind::UnexpectedToken {
-					expected: "a 'ttl' alongside it".to_string(),
-				},
-				message: "'on' qualifies a 'ttl'; add 'ttl' to the row config".to_string(),
-				fragment,
-			}));
-		}
-
-		if let Some(p) = &persistent
-			&& !p.value && duration.is_none()
-		{
-			let fragment = p.token.clone();
-			return Err(ValueError::from(TypeError::Ast {
-				kind: AstErrorKind::UnexpectedToken {
-					expected: "a 'ttl' alongside 'persistent: false'".to_string(),
-				},
-				message: "a non-persistent object requires a row ttl; add 'ttl' to the row config"
-					.to_string(),
-				fragment,
-			}));
-		}
+		};
 
 		Ok(AstRowSettings {
-			ttl: duration.map(|duration| AstTtl {
+			ttl: AstTtl {
 				duration: AstToken {
 					kind: duration.kind,
 					fragment: self.tokens.fragment(&duration),
 				},
 				anchor: anchor.map(|t| self.tokens.fragment(&t)),
-			}),
-			persistent,
-			ttl_eviction: AstEvictionVisibility::Silent,
+			},
+			ttl_eviction: None,
 		})
 	}
 

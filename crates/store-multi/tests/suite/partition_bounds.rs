@@ -51,7 +51,7 @@ impl FlushFloor for FixedFlushFloor {
 }
 
 fn storage() -> StorageId {
-	StorageId::RingBuffer(RingBufferId(1))
+	StorageId::RingBuffer(RingBufferId::persistent(1))
 }
 
 fn key(partition: u128, row: u64) -> EncodedKey {

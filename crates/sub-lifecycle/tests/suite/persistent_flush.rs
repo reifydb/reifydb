@@ -26,10 +26,7 @@ use reifydb_core::{
 	lifecycle::{floor::FlushFloor, progress::Progress, task::LifecycleTask},
 };
 use reifydb_runtime::{context::clock::Clock, version_epoch::VersionEpoch};
-use reifydb_store_multi::{
-	flush::{ObjectPersistence, engine::FLUSH_BYTE_BUDGET},
-	store::StandardMultiStore,
-};
+use reifydb_store_multi::{flush::engine::FLUSH_BYTE_BUDGET, store::StandardMultiStore};
 use reifydb_sub_lifecycle::{
 	plane::{LifecyclePlane, resolver::FloorSource},
 	store::flush::PersistentFlushTask,
@@ -80,14 +77,6 @@ impl FlushFloor for StaticFlushFloor {
 	}
 }
 
-struct AllPersistent;
-
-impl ObjectPersistence for AllPersistent {
-	fn is_persistent(&self, _storage: StorageId) -> bool {
-		true
-	}
-}
-
 struct StubConfig(u64);
 
 impl GetConfig for StubConfig {
@@ -104,7 +93,6 @@ impl GetConfig for StubConfig {
 }
 
 fn seeded_task(store: &StandardMultiStore, budget: u64) -> PersistentFlushTask {
-	store.set_row_settings_provider(Arc::new(AllPersistent));
 	for n in 1..=ROWS {
 		MultiVersionCommit::commit(
 			store,

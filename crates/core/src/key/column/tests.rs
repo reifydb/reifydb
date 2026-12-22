@@ -2,14 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use crate::{
-	interface::catalog::{id::column::ColumnId, object::ObjectId},
+	interface::catalog::{
+		id::{column::ColumnId, object::TableId},
+		object::ObjectId,
+	},
 	key::column::ColumnKey,
 };
 
 #[test]
 fn column_key_encode_decode() {
 	let key = ColumnKey {
-		object: ObjectId::table(0xABCD),
+		object: ObjectId::table(TableId::persistent(0xABCD)),
 		column: ColumnId(0x123456789ABCDEF0),
 	};
 	let encoded = key.encode();
@@ -29,15 +32,15 @@ fn column_key_encode_decode() {
 #[test]
 fn test_order_preserving() {
 	let key1 = ColumnKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		column: ColumnId(100),
 	};
 	let key2 = ColumnKey {
-		object: ObjectId::table(1),
+		object: ObjectId::table(TableId::persistent(1)),
 		column: ColumnId(200),
 	};
 	let key3 = ColumnKey {
-		object: ObjectId::table(2),
+		object: ObjectId::table(TableId::persistent(2)),
 		column: ColumnId(0),
 	};
 
@@ -56,7 +59,7 @@ use super::ColumnSequenceKey;
 #[test]
 fn column_sequence_key_encode_decode() {
 	let key = ColumnSequenceKey {
-		object: ObjectId::table(0x1234),
+		object: ObjectId::table(TableId::persistent(0x1234)),
 		column: ColumnId(0x5678),
 	};
 	let encoded = key.encode();
@@ -64,7 +67,7 @@ fn column_sequence_key_encode_decode() {
 	assert_eq!(encoded[0], 0xF1);
 
 	let decoded = ColumnSequenceKey::decode(&encoded).unwrap();
-	assert_eq!(decoded.object, ObjectId::table(0x1234));
+	assert_eq!(decoded.object, ObjectId::table(TableId::persistent(0x1234)));
 	assert_eq!(decoded.column, ColumnId(0x5678));
 }
 
@@ -117,7 +120,11 @@ fn contains(range: &TaggedKeyBoundRange, key: &EncodedKey) -> bool {
 fn a_block_key_reports_its_own_kind_from_its_first_byte() {
 	assert_eq!(KeyTag::of(ColumnBlockKey::encoded(ColumnBlockId(1))), Some(KeyTag::ColumnBlock));
 	assert_eq!(
-		KeyTag::of(SeriesColumnBlockKey::encoded(SeriesId(1), Partition::from_encoded(&[3]), ColumnBlockId(2))),
+		KeyTag::of(SeriesColumnBlockKey::encoded(
+			SeriesId::persistent(1),
+			Partition::from_encoded(&[3]),
+			ColumnBlockId(2)
+		)),
 		Some(KeyTag::SeriesColumnBlock)
 	);
 }
@@ -142,7 +149,7 @@ fn test_column_block_key_full_scan() {
 #[test]
 fn test_series_column_block_key_encode_decode() {
 	let key = SeriesColumnBlockKey {
-		series: SeriesId(42),
+		series: SeriesId::persistent(42),
 		partition: Partition::from_encoded(&u128::to_be_bytes(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210)),
 		block: ColumnBlockId(99),
 	};
@@ -155,11 +162,22 @@ fn test_series_column_block_key_encode_decode() {
 
 #[test]
 fn test_series_column_block_partition_scan_excludes_other_partitions() {
-	let range = SeriesColumnBlockKey::partition_scan(SeriesId(42), &Partition::from_encoded(&[7]));
-	let inside = SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[7]), ColumnBlockId(1));
-	let other_partition =
-		SeriesColumnBlockKey::encoded(SeriesId(42), Partition::from_encoded(&[8]), ColumnBlockId(1));
-	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition::from_encoded(&[7]), ColumnBlockId(1));
+	let range = SeriesColumnBlockKey::partition_scan(SeriesId::persistent(42), &Partition::from_encoded(&[7]));
+	let inside = SeriesColumnBlockKey::encoded(
+		SeriesId::persistent(42),
+		Partition::from_encoded(&[7]),
+		ColumnBlockId(1),
+	);
+	let other_partition = SeriesColumnBlockKey::encoded(
+		SeriesId::persistent(42),
+		Partition::from_encoded(&[8]),
+		ColumnBlockId(1),
+	);
+	let other_series = SeriesColumnBlockKey::encoded(
+		SeriesId::persistent(43),
+		Partition::from_encoded(&[7]),
+		ColumnBlockId(1),
+	);
 
 	assert!(contains(&range, &inside), "the scanned partition must be inside its own range");
 	assert!(!contains(&range, &other_partition), "a different partition must fall outside");
@@ -168,16 +186,20 @@ fn test_series_column_block_partition_scan_excludes_other_partitions() {
 
 #[test]
 fn test_series_column_block_full_scan_spans_every_partition() {
-	let range = SeriesColumnBlockKey::full_scan(SeriesId(42));
+	let range = SeriesColumnBlockKey::full_scan(SeriesId::persistent(42));
 	for partition in [
 		Partition::from_encoded(&[0]),
 		Partition::from_encoded(&[7]),
 		Partition::from_encoded(&u128::to_be_bytes(u128::MAX)),
 	] {
-		let key = SeriesColumnBlockKey::encoded(SeriesId(42), partition.clone(), ColumnBlockId(1));
+		let key = SeriesColumnBlockKey::encoded(SeriesId::persistent(42), partition.clone(), ColumnBlockId(1));
 		assert!(contains(&range, &key), "partition {:?} must be inside the full scan", partition);
 	}
-	let other_series = SeriesColumnBlockKey::encoded(SeriesId(43), Partition::from_encoded(&[7]), ColumnBlockId(1));
+	let other_series = SeriesColumnBlockKey::encoded(
+		SeriesId::persistent(43),
+		Partition::from_encoded(&[7]),
+		ColumnBlockId(1),
+	);
 	assert!(!contains(&range, &other_series), "a different series must fall outside");
 }
 

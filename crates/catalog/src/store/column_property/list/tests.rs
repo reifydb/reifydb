@@ -19,7 +19,7 @@ fn test_ok() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),

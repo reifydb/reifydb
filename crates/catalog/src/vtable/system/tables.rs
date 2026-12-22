@@ -53,7 +53,7 @@ impl BaseVTable for SystemTables {
 			.into_iter()
 			.map(|table| {
 				vec![
-					Value::uint64(table.id.0),
+					Value::uint64(table.id.number()),
 					Value::uint64(table.namespace.0),
 					Value::utf8(table.name.as_str()),
 					table.primary_key
@@ -63,6 +63,7 @@ impl BaseVTable for SystemTables {
 						.unwrap_or(Value::none_of(ValueType::Uint64)),
 					Value::utf8(table.time.domain().as_str()),
 					table.time.ts().map_or(Value::none(), Value::utf8),
+					Value::utf8(table.id.durability().as_str()),
 				]
 			})
 			.collect();
@@ -70,7 +71,7 @@ impl BaseVTable for SystemTables {
 		self.exhausted = true;
 		Ok(Some(Batch::new(
 			&self.vtable,
-			&["id", "namespace_id", "name", "primary_key_id", "time_domain", "time_column"],
+			&["id", "namespace_id", "name", "primary_key_id", "time_domain", "time_column", "durability"],
 			rows,
 		)?))
 	}

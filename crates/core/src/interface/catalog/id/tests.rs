@@ -3,9 +3,13 @@
 
 use std::collections::HashSet;
 
+use postcard::{from_bytes, to_stdvec};
+
 use crate::interface::catalog::id::{
 	buffer::{RingBufferId, SeriesId},
 	column::ColumnId,
+	durability::Durability,
+	object::TableId,
 };
 
 const USER_ID_START: u64 = 16385;
@@ -37,12 +41,16 @@ fn reserved_column_arrays() -> [&'static [ColumnId]; 7] {
 #[test]
 fn system_series_ids_are_reserved_unique_and_below_user_range() {
 	let mut seen = HashSet::new();
-	assert!(seen.insert(RingBufferId::REQUEST_HISTORY.0), "ringbuffer source id setup");
-	assert!(seen.insert(RingBufferId::STATEMENT_STATS.0), "ringbuffer source id setup");
+	assert!(seen.insert(RingBufferId::REQUEST_HISTORY.number()), "ringbuffer source id setup");
+	assert!(seen.insert(RingBufferId::STATEMENT_STATS.number()), "ringbuffer source id setup");
 
 	for id in reserved_series_ids() {
-		assert!(id.0 < USER_ID_START, "system series id {} leaks into the user range", id.0);
-		assert!(seen.insert(id.0), "system series id {} collides with another reserved source id", id.0);
+		assert!(id.number() < USER_ID_START, "system series id {} leaks into the user range", id.number());
+		assert!(
+			seen.insert(id.number()),
+			"system series id {} collides with another reserved source id",
+			id.number()
+		);
 	}
 }
 
@@ -126,4 +134,41 @@ fn the_namespace_and_name_boundary_is_unambiguous() {
 		"refund",
 	);
 	assert_ne!(a, b);
+}
+
+#[test]
+fn a_volatile_id_reports_volatile_and_a_persistent_id_reports_persistent() {
+	// Without the id carrying its durability the store cannot tell a memory-only object from a durable one.
+	assert_eq!(TableId::volatile(7).durability(), Durability::Volatile);
+	assert_eq!(TableId::persistent(7).durability(), Durability::Persistent);
+	assert_eq!(SeriesId::volatile(7).durability(), Durability::Volatile);
+	assert_eq!(SeriesId::persistent(7).durability(), Durability::Persistent);
+	assert_eq!(RingBufferId::volatile(7).durability(), Durability::Volatile);
+	assert_eq!(RingBufferId::persistent(7).durability(), Durability::Persistent);
+	assert_eq!(TableId::volatile(7).number(), 7);
+	assert_ne!(TableId::volatile(7), TableId::persistent(7));
+}
+
+#[test]
+fn a_volatile_id_keeps_its_durability_through_serde() {
+	// Without both fields serialized a stored operator definition reloads a volatile source as persistent.
+	let table = TableId::volatile(7);
+	let series = SeriesId::volatile(8);
+	let ringbuffer = RingBufferId::volatile(9);
+	assert_eq!(from_bytes::<TableId>(&to_stdvec(&table).unwrap()).unwrap(), table);
+	assert_eq!(from_bytes::<SeriesId>(&to_stdvec(&series).unwrap()).unwrap(), series);
+	assert_eq!(from_bytes::<RingBufferId>(&to_stdvec(&ringbuffer).unwrap()).unwrap(), ringbuffer);
+	assert_eq!(
+		from_bytes::<TableId>(&to_stdvec(&TableId::persistent(7)).unwrap()).unwrap(),
+		TableId::persistent(7)
+	);
+}
+
+#[test]
+fn the_durability_byte_round_trips_and_an_unknown_byte_is_rejected() {
+	// Without the rejection a corrupt catalog byte decodes to a durability nobody declared.
+	assert_eq!(Durability::from_u8(Durability::Persistent.to_u8()), Some(Durability::Persistent));
+	assert_eq!(Durability::from_u8(Durability::Volatile.to_u8()), Some(Durability::Volatile));
+	assert_eq!(Durability::Persistent.to_u8(), 0);
+	assert_eq!(Durability::from_u8(2), None);
 }

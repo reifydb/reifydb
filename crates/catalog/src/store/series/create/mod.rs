@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
+		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		series::{
@@ -59,6 +59,7 @@ pub struct SeriesToCreate {
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
 	pub encoding: Option<SeriesEncoding>,
+	pub durability: Durability,
 }
 
 use reifydb_value::error::ValueError;
@@ -74,7 +75,7 @@ impl CatalogStore {
 		let namespace_id = to_create.namespace;
 		Self::reject_existing_series(txn, namespace_id, &to_create.name)?;
 
-		let series_id = SystemSequence::next_series_id(txn)?;
+		let series_id = SystemSequence::next_series_id(txn, to_create.durability)?;
 		let columns = Self::insert_series_columns(txn, series_id, &to_create)?;
 		let row_shape = Self::register_series_row_shape(txn, &to_create.key, &columns)?;
 		Self::install_series(txn, series_id, namespace_id, &to_create, row_shape)?;
@@ -164,7 +165,7 @@ impl CatalogStore {
 	) -> Result<(), ValueError> {
 		let mut row = series::allocate();
 		series::set_row_shape(&mut row, row_shape.0);
-		series::set_id(&mut row, u64::from(series_id));
+		series::set_id(&mut row, series_id.number());
 		series::set_namespace(&mut row, u64::from(namespace));
 		series::set_name(&mut row, to_create.name.text());
 		series::set_tag(&mut row, to_create.tag.map(|t| *t).unwrap_or(0));
@@ -205,7 +206,7 @@ impl CatalogStore {
 		name: &str,
 	) -> Result<(), ValueError> {
 		let mut row = series_namespace::allocate();
-		series_namespace::set_id(&mut row, u64::from(series_id));
+		series_namespace::set_id(&mut row, series_id.number());
 		series_namespace::set_name(&mut row, name);
 
 		txn.set(vec![(NamespaceSeriesKey::new(namespace, series_id).into(), row.freeze().into())])?;

@@ -9,5 +9,6 @@ pub const NAME: ColumnId = ColumnId(3);
 pub const PRIMARY_KEY_ID: ColumnId = ColumnId(4);
 pub const TIME_DOMAIN: ColumnId = ColumnId(5);
 pub const TIME_COLUMN: ColumnId = ColumnId(6);
+pub const DURABILITY: ColumnId = ColumnId(7);
 
-pub const ALL: [ColumnId; 6] = [ID, NAMESPACE_ID, NAME, PRIMARY_KEY_ID, TIME_DOMAIN, TIME_COLUMN];
+pub const ALL: [ColumnId; 7] = [ID, NAMESPACE_ID, NAME, PRIMARY_KEY_ID, TIME_DOMAIN, TIME_COLUMN, DURABILITY];

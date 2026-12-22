@@ -37,11 +37,11 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn table_row_key(table: u64, row: u64) -> TaggedKey {
-	RowKey::new(StorageId::Table(TableId(table)), RowNumber(row)).into()
+	RowKey::new(StorageId::Table(TableId::persistent(table)), RowNumber(row)).into()
 }
 
 fn partitioned_row_key(table: u64, partition: Partition, row: u64) -> TaggedKey {
-	PartitionedRowKey::new(StorageId::Table(TableId(table)), partition, RowNumber(row)).into()
+	PartitionedRowKey::new(StorageId::Table(TableId::persistent(table)), partition, RowNumber(row)).into()
 }
 
 fn persistent_only_set(store: &StandardMultiStore, k: &TaggedKey, version: u64, value: &str) {
@@ -98,7 +98,7 @@ fn source_removal_hides_the_key_at_or_above_its_version_only() {
 	// A tombstone is version-scoped: a reader pinned below it committed before the removal existed and
 	// must still see what it saw, or every long-running query below a removal silently loses rows.
 	let (store, _guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
-	let storage = StorageId::Table(TableId(1));
+	let storage = StorageId::Table(TableId::persistent(1));
 	let k1 = table_row_key(1, 1);
 	let k2 = table_row_key(1, 2);
 	persistent_only_set(&store, &k1, 5, "v5-a");
@@ -168,7 +168,7 @@ fn partitioned_source_removal_hides_only_the_removed_partition_row() {
 	// The same contract on the PartitionedSource keyspace, which reaches readers through partition
 	// range scans; the sibling partition is the control that a removal never widens past its own key.
 	let (store, _guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
-	let storage = StorageId::Table(TableId(2));
+	let storage = StorageId::Table(TableId::persistent(2));
 	let us = partition_of_exact_values(&[Value::Utf8("us".to_string())]).unwrap();
 	let eu = partition_of_exact_values(&[Value::Utf8("eu".to_string())]).unwrap();
 	let k_us = partitioned_row_key(2, us.clone(), 1);
@@ -199,7 +199,7 @@ fn memory_only_source_removal_keeps_every_version_below_the_tombstone() {
 	// tombstone stay as history and only become invisible from v5 upward. Reclaiming them is
 	// gc's business, not the commit's.
 	let store = StandardMultiStore::testing_memory();
-	let storage = StorageId::Table(TableId(3));
+	let storage = StorageId::Table(TableId::persistent(3));
 	let k = table_row_key(3, 1);
 
 	MultiVersionCommit::commit(

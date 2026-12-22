@@ -10,6 +10,7 @@ pub(crate) mod column_property;
 pub(crate) mod config;
 pub(crate) mod definition;
 pub(crate) mod dictionary;
+pub(crate) mod durability;
 pub(crate) mod durable_subscription;
 pub(crate) mod flow;
 pub(crate) mod flow_edge;

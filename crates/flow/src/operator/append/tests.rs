@@ -235,7 +235,7 @@ impl Dag {
 		self.node(
 			id,
 			OperatorDef::SourceTable {
-				table: TableId(id),
+				table: TableId::persistent(id),
 				time_domain: TimeDomain::Processing,
 			},
 		)

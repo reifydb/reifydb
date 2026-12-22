@@ -99,7 +99,7 @@ fn series_id(db: &TestDb) -> u64 {
 	let mut txn = engine.begin_query(IdentityId::system()).expect("begin query");
 	let mut tx = Transaction::Query(&mut txn);
 	let namespace = catalog.find_namespace_by_name(&mut tx, "test").expect("find namespace").expect("namespace");
-	catalog.find_series_by_name(&mut tx, namespace.id(), "s").expect("find series").expect("series").id.0
+	catalog.find_series_by_name(&mut tx, namespace.id(), "s").expect("find series").expect("series").id.number()
 }
 
 fn await_block(db: &TestDb, rows: u64) -> ColumnBlock {

@@ -200,7 +200,7 @@ fn every_narrow_schema_reports_as_many_columns_as_it_names() {
 
 #[test]
 fn a_table_and_a_view_at_the_same_id_get_distinct_partitioned_table_names() {
-	let table = EntryKind::PartitionedSource(StorageId::table(TableId(42)), EntryLayout::Row);
+	let table = EntryKind::PartitionedSource(StorageId::table(TableId::persistent(42)), EntryLayout::Row);
 	let view = EntryKind::PartitionedSource(StorageId::view(ViewId(42)), EntryLayout::Row);
 
 	assert_ne!(current_table_name(table), current_table_name(view));
@@ -208,8 +208,8 @@ fn a_table_and_a_view_at_the_same_id_get_distinct_partitioned_table_names() {
 
 #[test]
 fn two_storage_variants_at_the_same_id_get_distinct_table_names() {
-	let table = EntryKind::Source(StorageId::table(TableId(5)), EntryLayout::Row);
-	let ringbuffer = EntryKind::Source(StorageId::ringbuffer(RingBufferId(5)), EntryLayout::Row);
+	let table = EntryKind::Source(StorageId::table(TableId::persistent(5)), EntryLayout::Row);
+	let ringbuffer = EntryKind::Source(StorageId::ringbuffer(RingBufferId::persistent(5)), EntryLayout::Row);
 
 	assert_ne!(
 		current_table_name(table),

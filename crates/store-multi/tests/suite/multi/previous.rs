@@ -28,7 +28,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn row(n: u64) -> TaggedKey {
 	RowKey {
-		storage: StorageId::Table(TableId(1)),
+		storage: StorageId::Table(TableId::persistent(1)),
 		row: RowNumber(n),
 	}
 	.into()

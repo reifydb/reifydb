@@ -68,8 +68,8 @@ impl TableLayout {
 
 	fn storage_for(self, thread_id: u64) -> StorageId {
 		match self {
-			TableLayout::SharedTable => StorageId::table(TableId(1)),
-			TableLayout::TablePerThread => StorageId::table(TableId(thread_id + 1)),
+			TableLayout::SharedTable => StorageId::table(TableId::persistent(1)),
+			TableLayout::TablePerThread => StorageId::table(TableId::persistent(thread_id + 1)),
 		}
 	}
 }

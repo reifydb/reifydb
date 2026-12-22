@@ -43,7 +43,7 @@ use super::{Continue, LookupOutcome, LookupTarget, NoFaults, Outcome, SyncHooks,
 use crate::txn::{Changes, ClockNow, Lookup};
 
 const VIEW: ViewId = ViewId(4);
-const TABLE: TableId = TableId(5);
+const TABLE: TableId = TableId::persistent(5);
 const SYMBOLS: DictionaryId = DictionaryId(7);
 
 fn refused() -> ValueError {

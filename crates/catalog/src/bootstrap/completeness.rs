@@ -8,6 +8,7 @@ use reifydb_core::{
 	event::EventBus,
 	interface::catalog::id::{
 		column::ColumnId,
+		durability::Durability,
 		object::{NamespaceId, TableId},
 	},
 };
@@ -72,6 +73,7 @@ pub fn bootstrap_completeness(
 				primary_key_columns: Some(vec!["object_id".to_string()]),
 				partition_by: vec![],
 				time: TimeSource::Processing,
+				durability: Durability::Persistent,
 			},
 			&ColumnId::SOURCE_COMPLETENESS_COLUMNS,
 		)?;

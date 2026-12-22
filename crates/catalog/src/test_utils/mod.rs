@@ -11,6 +11,7 @@ use reifydb_core::{
 		handler::Handler,
 		id::{
 			buffer::RingBufferId,
+			durability::Durability,
 			object::{TableId, ViewId},
 		},
 		namespace::Namespace,
@@ -107,6 +108,7 @@ pub fn create_table(
 			columns: columns.to_vec(),
 			time: TimeSource::Processing,
 			partition_by: vec![],
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap()
@@ -120,11 +122,11 @@ pub fn create_test_column(
 ) {
 	ensure_test_table(txn);
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut *txn), TableId(1)).unwrap();
+	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut *txn), TableId::persistent(1)).unwrap();
 
 	CatalogStore::create_column(
 		txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "test_namespace".to_string(),
@@ -193,6 +195,7 @@ pub fn create_ringbuffer(
 			columns: columns.to_vec(),
 			partition_by: vec![],
 			time: TimeSource::Processing,
+			durability: Durability::Persistent,
 		},
 	)
 	.unwrap()

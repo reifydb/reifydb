@@ -14,7 +14,7 @@ use crate::{
 		parse::{
 			Parser,
 			create::{
-				EVICTION_REASONS, SERIES_WITH_KEYS, apply_ttl_eviction, duplicate_eviction,
+				EVICTION_REASONS, SERIES_WITH_KEYS, apply_ttl_eviction, reject_repeated_key,
 				unexpected_option,
 			},
 		},
@@ -40,6 +40,7 @@ impl Parser {
 		let mut key_field = None;
 		let mut precision = None;
 		let mut settings = None;
+		let mut durability = None;
 		let mut partition_by: Vec<AstPartitionColumn> = Vec::new();
 		let mut time_declaration = AstTimeDeclaration::default();
 		let mut column = None;
@@ -48,6 +49,7 @@ impl Parser {
 		if self.consume_if(TokenKind::Keyword(Keyword::With))?.is_some() {
 			self.consume_operator(Operator::OpenCurly)?;
 
+			let mut seen = Vec::new();
 			loop {
 				self.skip_new_line()?;
 
@@ -83,6 +85,9 @@ impl Parser {
 				};
 				self.consume_operator(Operator::Colon)?;
 
+				if !matches!(self.tokens.text(&with_key), "column") {
+					reject_repeated_key(&self.tokens, &mut seen, &with_key)?;
+				}
 				match self.tokens.text(&with_key) {
 					"key" => {
 						let key_token = self.consume_identifier()?;
@@ -124,6 +129,9 @@ impl Parser {
 					"row" => {
 						settings = Some(self.parse_row_config()?);
 					}
+					"durability" => {
+						durability = Some(self.parse_durability()?);
+					}
 					"partition" => {
 						partition_by = self.parse_partition_config()?;
 					}
@@ -131,9 +139,6 @@ impl Parser {
 						time_declaration = self.parse_time_declaration()?;
 					}
 					"eviction" => {
-						if eviction.is_some() {
-							return Err(duplicate_eviction(&self.tokens, &with_key));
-						}
 						eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
 					}
 					"column" => {
@@ -200,6 +205,7 @@ impl Parser {
 			precision,
 			partition_by,
 			settings,
+			durability,
 			time_declaration,
 			column,
 		}))

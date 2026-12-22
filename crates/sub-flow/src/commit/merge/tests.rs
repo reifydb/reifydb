@@ -51,7 +51,7 @@ fn row(storage: StorageId, version: u64, source: u64) -> Arc<CommitEntry> {
 }
 
 fn table_row(version: u64) -> Arc<CommitEntry> {
-	row(StorageId::table(1), version, version)
+	row(StorageId::table(TableId::persistent(1)), version, version)
 }
 
 fn view_row(version: u64, source: u64) -> Arc<CommitEntry> {
@@ -91,7 +91,7 @@ fn two(first: UpstreamRead, second: UpstreamRead) -> HashMap<FlowId, UpstreamRea
 }
 
 fn sources() -> BTreeSet<ObjectId> {
-	BTreeSet::from([ObjectId::Table(TableId(1)), ObjectId::View(ViewId(5)), ObjectId::View(ViewId(6))])
+	BTreeSet::from([ObjectId::Table(TableId::persistent(1)), ObjectId::View(ViewId(5)), ObjectId::View(ViewId(6))])
 }
 
 fn fold(source_objects: &BTreeSet<ObjectId>) -> StepScope<'_> {
@@ -425,7 +425,7 @@ fn a_row_the_flow_does_not_read_neither_runs_nor_cuts_the_step() {
 	let objects = sources();
 	let merged = merge(
 		cv(0),
-		&read(vec![table_row(5), row(StorageId::table(2), 6, 6), table_row(7)], 20, false),
+		&read(vec![table_row(5), row(StorageId::table(TableId::persistent(2)), 6, 6), table_row(7)], 20, false),
 		&one(upstream(Some(10), read(vec![], 20, false))),
 		&fold(&objects),
 	);
@@ -440,7 +440,14 @@ fn a_stream_whose_sources_go_down_is_rejected() {
 	let objects = sources();
 	merge(
 		cv(0),
-		&read(vec![row(StorageId::table(1), 5, 5), row(StorageId::table(1), 6, 3)], 20, false),
+		&read(
+			vec![
+				row(StorageId::table(TableId::persistent(1)), 5, 5),
+				row(StorageId::table(TableId::persistent(1)), 6, 3),
+			],
+			20,
+			false,
+		),
 		&one(upstream(Some(10), read(vec![], 20, false))),
 		&fold(&objects),
 	);

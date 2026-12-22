@@ -332,7 +332,7 @@ fn flow_named(db: &TestDb, name: &str) -> FlowId {
 }
 
 fn table_object(db: &TestDb, name: &str) -> ObjectId {
-	ObjectId::Table(TableId(catalog_id(db, "tables", name)))
+	ObjectId::Table(TableId::persistent(catalog_id(db, "tables", name)))
 }
 
 fn view_object(db: &TestDb, name: &str) -> ObjectId {

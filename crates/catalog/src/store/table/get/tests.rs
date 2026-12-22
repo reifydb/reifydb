@@ -22,9 +22,9 @@ fn test_ok() {
 	create_table(&mut txn, "namespace_two", "table_two", &[]);
 	create_table(&mut txn, "namespace_three", "table_three", &[]);
 
-	let result = CatalogStore::get_table(&mut Transaction::Admin(&mut txn), TableId(16386)).unwrap();
+	let result = CatalogStore::get_table(&mut Transaction::Admin(&mut txn), TableId::persistent(16386)).unwrap();
 
-	assert_eq!(result.id, TableId(16386));
+	assert_eq!(result.id, TableId::persistent(16386));
 	assert_eq!(result.namespace, NamespaceId(16387));
 	assert_eq!(result.name, "table_two");
 }
@@ -41,9 +41,9 @@ fn test_not_found() {
 	create_table(&mut txn, "namespace_two", "table_two", &[]);
 	create_table(&mut txn, "namespace_three", "table_three", &[]);
 
-	let err = CatalogStore::get_table(&mut Transaction::Admin(&mut txn), TableId(42)).unwrap_err();
+	let err = CatalogStore::get_table(&mut Transaction::Admin(&mut txn), TableId::persistent(42)).unwrap_err();
 
 	assert_eq!(err.code, "INTERNAL_ERROR");
-	assert!(err.message.contains("TableId(42)"));
+	assert!(err.message.contains("TableId { number: 42, durability: Persistent }"));
 	assert!(err.message.contains("not found in catalog"));
 }

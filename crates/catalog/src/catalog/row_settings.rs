@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
-use reifydb_store_multi::flush::ObjectPersistence;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::warn;
@@ -35,11 +34,5 @@ impl Catalog {
 				Some((storage, settings))
 			})
 			.collect()
-	}
-}
-
-impl ObjectPersistence for Catalog {
-	fn is_persistent(&self, storage: StorageId) -> bool {
-		self.cache.find_row_settings(storage).is_none_or(|s| s.persistent)
 	}
 }

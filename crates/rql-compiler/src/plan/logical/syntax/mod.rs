@@ -4,6 +4,7 @@
 use reifydb_core::{
 	common::{IndexType, JoinType},
 	interface::catalog::{
+		id::durability::Durability,
 		partition::PartitionColumn,
 		procedure::RunAs,
 		queue::{QueueDispatch, QueueDone, QueueRetry},
@@ -15,10 +16,17 @@ use reifydb_core::{
 use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::ast::ast::{
 	column::{AstIndexType, AstSortDirection},
-	create_object::{AstEvictionVisibility, AstPartitionColumn, AstPartitionForm, AstRunAs},
+	create_object::{AstDurability, AstEvictionVisibility, AstPartitionColumn, AstPartitionForm, AstRunAs},
 	create_view::{AstTimestampPrecision, AstViewStorageKind},
 	query::AstJoinType,
 };
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
+
+const EVICTION_VALUES: &str = "'visible' or 'silent'";
+const DURABILITY_VALUES: &str = "'persistent' or 'volatile'";
 
 pub(crate) fn join_type(join: AstJoinType) -> JoinType {
 	match join {
@@ -42,11 +50,36 @@ pub(crate) fn sort_direction(direction: AstSortDirection) -> SortDirection {
 	}
 }
 
-pub(crate) fn eviction_visibility(visibility: AstEvictionVisibility) -> EvictionVisibility {
-	match visibility {
-		AstEvictionVisibility::Visible => EvictionVisibility::Visible,
-		AstEvictionVisibility::Silent => EvictionVisibility::Silent,
+pub(crate) fn eviction_visibility(ast: Option<&AstEvictionVisibility>) -> Result<EvictionVisibility, ValueError> {
+	let Some(ast) = ast else {
+		return Ok(EvictionVisibility::Silent);
+	};
+	match ast.word.text() {
+		"visible" => Ok(EvictionVisibility::Visible),
+		"silent" => Ok(EvictionVisibility::Silent),
+		_ => Err(unexpected_word(&ast.word, EVICTION_VALUES)),
 	}
+}
+
+pub(crate) fn durability(ast: Option<&AstDurability>) -> Result<Durability, ValueError> {
+	let Some(ast) = ast else {
+		return Ok(Durability::Persistent);
+	};
+	match ast.word.text() {
+		"persistent" => Ok(Durability::Persistent),
+		"volatile" => Ok(Durability::Volatile),
+		_ => Err(unexpected_word(&ast.word, DURABILITY_VALUES)),
+	}
+}
+
+fn unexpected_word(word: &Fragment, expected: &str) -> ValueError {
+	ValueError::from(TypeError::Ast {
+		kind: AstErrorKind::UnexpectedToken {
+			expected: expected.to_string(),
+		},
+		message: format!("expected {}, found `{}`", expected, word.text()),
+		fragment: word.clone(),
+	})
 }
 
 pub(crate) fn run_as(run_as: AstRunAs) -> RunAs {

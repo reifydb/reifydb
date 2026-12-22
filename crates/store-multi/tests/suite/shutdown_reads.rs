@@ -39,7 +39,7 @@ use crate::common::without_wal;
 /// The store's own persistent chunk size, so a row count stated as a multiple of it lands a known number
 /// of chunks either side of the shutdown.
 const CHUNK: u64 = 32;
-const STORAGE: StorageId = StorageId::Table(TableId(1));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 const WRITTEN_AT: u64 = 5;
 
 fn system_ctx() -> Arc<TransactionContext> {

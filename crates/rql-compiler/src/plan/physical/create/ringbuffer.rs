@@ -44,7 +44,7 @@ impl Compiler {
 			partition_by: create.partition_by,
 			ttl: create.ttl,
 			ttl_eviction: create.ttl_eviction,
-			persistent: create.persistent,
+			durability: create.durability,
 			time: create.time,
 		}))
 	}

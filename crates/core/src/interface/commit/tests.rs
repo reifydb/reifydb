@@ -461,7 +461,7 @@ use crate::{
 
 fn key(row: u64) -> TaggedKey {
 	TaggedKey::from(RowKey {
-		storage: StorageId::table(TableId(1)),
+		storage: StorageId::table(TableId::persistent(1)),
 		row: RowNumber(row),
 	})
 }

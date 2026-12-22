@@ -9,6 +9,7 @@ use reifydb_core::{
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, decode_ringbuffer_metadata},
 		storage::StorageId,
 	},
+	internal_err,
 	key::{
 		any::TaggedKey,
 		namespace::NamespaceRingBufferKey,
@@ -36,7 +37,7 @@ impl CatalogStore {
 		};
 
 		let bytes = EncodedCatalogRow::from(multi.bytes);
-		let id = RingBufferId(ringbuffer::get_id(&bytes));
+		let id = ringbuffer;
 		let namespace = NamespaceId(ringbuffer::get_namespace(&bytes));
 		let name = ringbuffer::get_name(&bytes).to_string();
 		let capacity = ringbuffer::get_capacity(&bytes);
@@ -123,7 +124,13 @@ impl CatalogStore {
 			let bytes = EncodedCatalogRow::view(&multi.bytes);
 			let ringbuffer_name = ringbuffer_namespace::get_name(bytes);
 			if name == ringbuffer_name {
-				found_ringbuffer = Some(RingBufferId(ringbuffer_namespace::get_id(bytes)));
+				let TaggedKey::NamespaceRingBuffer(key) = &multi.key else {
+					return internal_err!(
+						"ringbuffer name link holds a key of another kind: {:?}",
+						multi.key
+					);
+				};
+				found_ringbuffer = Some(key.ringbuffer);
 				break;
 			}
 		}

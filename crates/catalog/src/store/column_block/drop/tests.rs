@@ -22,7 +22,7 @@ fn test_drop_series_bucket_column_block_removes_link_row() {
 		ColumnBlockToCreate {
 			namespace: NamespaceId(1),
 			source: ColumnBlockSource::Series {
-				series_id: SeriesId(202),
+				series_id: SeriesId::persistent(202),
 				partition: None,
 				start: 1000,
 				end: 1100,
@@ -36,7 +36,7 @@ fn test_drop_series_bucket_column_block_removes_link_row() {
 	.unwrap();
 
 	let link_pre = txn
-		.get(&[SeriesColumnBlockKey::new(SeriesId(202), Partition::default(), created.id).into()])
+		.get(&[SeriesColumnBlockKey::new(SeriesId::persistent(202), Partition::default(), created.id).into()])
 		.unwrap()
 		.pop()
 		.flatten();
@@ -48,7 +48,7 @@ fn test_drop_series_bucket_column_block_removes_link_row() {
 	assert!(found.is_none());
 
 	let link_post = txn
-		.get(&[SeriesColumnBlockKey::new(SeriesId(202), Partition::default(), created.id).into()])
+		.get(&[SeriesColumnBlockKey::new(SeriesId::persistent(202), Partition::default(), created.id).into()])
 		.unwrap()
 		.pop()
 		.flatten();
@@ -70,7 +70,7 @@ fn test_drop_does_not_affect_other_blocks() {
 		ColumnBlockToCreate {
 			namespace: NamespaceId(1),
 			source: ColumnBlockSource::Series {
-				series_id: SeriesId(50),
+				series_id: SeriesId::persistent(50),
 				partition: None,
 				start: 0,
 				end: 100,
@@ -87,7 +87,7 @@ fn test_drop_does_not_affect_other_blocks() {
 		ColumnBlockToCreate {
 			namespace: NamespaceId(1),
 			source: ColumnBlockSource::Series {
-				series_id: SeriesId(50),
+				series_id: SeriesId::persistent(50),
 				partition: None,
 				start: 100,
 				end: 200,

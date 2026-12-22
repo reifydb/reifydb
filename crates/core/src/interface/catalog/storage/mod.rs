@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::interface::catalog::{
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
+		durability::Durability,
 		object::{TableId, ViewId},
 	},
 	object::ObjectId,
@@ -68,12 +69,21 @@ impl StorageId {
 		}
 	}
 
+	pub fn durability(&self) -> Durability {
+		match self {
+			StorageId::Table(id) => id.durability(),
+			StorageId::RingBuffer(id) => id.durability(),
+			StorageId::Series(id) => id.durability(),
+			StorageId::View(_) | StorageId::Queue(_) => Durability::Persistent,
+		}
+	}
+
 	pub fn as_u64(&self) -> u64 {
 		match self {
-			StorageId::Table(id) => id.0,
+			StorageId::Table(id) => id.number(),
 			StorageId::View(id) => id.0,
-			StorageId::RingBuffer(id) => id.0,
-			StorageId::Series(id) => id.0,
+			StorageId::RingBuffer(id) => id.number(),
+			StorageId::Series(id) => id.number(),
 			StorageId::Queue(id) => id.0,
 		}
 	}
@@ -123,7 +133,7 @@ impl From<QueueId> for StorageId {
 
 impl PartialEq<TableId> for StorageId {
 	fn eq(&self, other: &TableId) -> bool {
-		matches!(self, StorageId::Table(id) if id.0 == other.0)
+		matches!(self, StorageId::Table(id) if id == other)
 	}
 }
 
@@ -135,13 +145,13 @@ impl PartialEq<ViewId> for StorageId {
 
 impl PartialEq<RingBufferId> for StorageId {
 	fn eq(&self, other: &RingBufferId) -> bool {
-		matches!(self, StorageId::RingBuffer(id) if id.0 == other.0)
+		matches!(self, StorageId::RingBuffer(id) if id == other)
 	}
 }
 
 impl PartialEq<SeriesId> for StorageId {
 	fn eq(&self, other: &SeriesId) -> bool {
-		matches!(self, StorageId::Series(id) if id.0 == other.0)
+		matches!(self, StorageId::Series(id) if id == other)
 	}
 }
 

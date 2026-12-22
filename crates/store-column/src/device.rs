@@ -40,7 +40,7 @@ impl BlockFileKey {
 			..
 		} = block.source;
 		Self {
-			dir: series_id.0,
+			dir: series_id.number(),
 			name: block.id.0,
 		}
 	}

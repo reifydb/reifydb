@@ -288,15 +288,6 @@ pub fn finalize_layers(raw: &[CommitLayer], resolved: &[Delta]) -> Vec<CommitLay
 		.collect()
 }
 
-pub fn persistent_layers(layers: &[CommitLayer], persistent: impl Fn(&TaggedKey) -> bool) -> Vec<CommitLayer> {
-	layers.iter()
-		.map(|layer| CommitLayer {
-			source: layer.source,
-			deltas: layer.deltas.iter().filter(|delta| persistent(delta.key())).cloned().collect(),
-		})
-		.collect()
-}
-
 fn committed_pre(delta: &Delta) -> Option<EncodedBytes> {
 	match delta {
 		Delta::Set {

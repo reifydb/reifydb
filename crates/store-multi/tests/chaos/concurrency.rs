@@ -39,7 +39,7 @@ use reifydb_value::{util::cowvec::CowVec, value::duration::Duration};
 
 use crate::fixtures::NoWalCheckpoint;
 
-const STORAGE: StorageId = StorageId::Table(TableId(1));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 const OP_NODE: OperatorId = OperatorId(9);
 
 fn system_ctx() -> Arc<TransactionContext> {

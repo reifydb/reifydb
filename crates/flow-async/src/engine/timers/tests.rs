@@ -116,7 +116,7 @@ fn dag() -> FlowDag {
 	builder.add_node(FlowNode::new(
 		OPERATOR,
 		OperatorDef::SourceTable {
-			table: TableId(1),
+			table: TableId::persistent(1),
 			time_domain: TimeDomain::Event,
 		},
 	));
@@ -497,7 +497,7 @@ fn dispatch_with(timers: &[(OperatorId, Timer)], probe: impl Fn(OperatorId) -> B
 		builder.add_node(FlowNode::new(
 			id,
 			OperatorDef::SourceTable {
-				table: TableId(view),
+				table: TableId::persistent(view),
 				time_domain: TimeDomain::Event,
 			},
 		));
@@ -696,7 +696,7 @@ fn recording_flow(
 	builder.add_node(FlowNode::new(
 		operator,
 		OperatorDef::SourceTable {
-			table: TableId(operator.0),
+			table: TableId::persistent(operator.0),
 			time_domain: TimeDomain::Event,
 		},
 	));

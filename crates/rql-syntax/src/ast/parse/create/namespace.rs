@@ -10,7 +10,7 @@ use crate::{
 			create_object::{AstCreateNamespace, AstCreateRemoteNamespace},
 		},
 		identifier::MaybeQualifiedNamespaceIdentifier,
-		parse::Parser,
+		parse::{Parser, create::reject_repeated_key},
 	},
 	token::{
 		keyword::Keyword,
@@ -75,6 +75,7 @@ impl Parser {
 		let mut grpc = None;
 		let mut remote_token = None;
 
+		let mut seen = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
@@ -85,6 +86,7 @@ impl Parser {
 			let key = self.consume_identifier()?;
 			self.consume_operator(Operator::Colon)?;
 
+			reject_repeated_key(&self.tokens, &mut seen, &key)?;
 			match self.tokens.text(&key) {
 				"grpc" => {
 					let value = self.consume_literal(Literal::Text)?;

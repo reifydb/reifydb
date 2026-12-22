@@ -212,7 +212,7 @@ impl RingCounters<Memory> for Counters {
 }
 
 fn storage() -> StorageId {
-	StorageId::from(RingBufferId(9))
+	StorageId::from(RingBufferId::persistent(9))
 }
 
 fn row(sequence: u64) -> EncodedBytes {

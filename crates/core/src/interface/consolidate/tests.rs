@@ -157,8 +157,8 @@ fn later_insert_supersedes_earlier() {
 
 #[test]
 fn same_row_number_different_origin_does_not_interact() {
-	let origin_a = Some(ChangeOrigin::Object(ObjectId::Table(TableId(1))));
-	let origin_b = Some(ChangeOrigin::Object(ObjectId::Table(TableId(2))));
+	let origin_a = Some(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))));
+	let origin_b = Some(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(2))));
 	let mut removed = remove(&[(1, 10)]);
 	removed.set_origin(origin_a.clone());
 	let mut inserted = insert(&[(1, 20)]);
@@ -433,7 +433,7 @@ fn merge_folds_a_join_shaped_inbox_to_one_update_per_row() {
 
 fn table_change(table: u64, at: u64, diffs: Vec<Diff>) -> Change {
 	Change::from_object(
-		ObjectId::Table(TableId(table)),
+		ObjectId::Table(TableId::persistent(table)),
 		ChangeVersion {
 			commit: CommitVersion(at + 10),
 			source: SourceVersion(at),

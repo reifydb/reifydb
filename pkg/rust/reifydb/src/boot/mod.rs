@@ -11,7 +11,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	MigrationStatement,
-	boot::start::{apply_migrations, configure_store, ensure_storage_version, require_flow},
+	boot::start::{apply_migrations, ensure_storage_version, require_flow},
 };
 
 pub struct Bootloader {
@@ -32,7 +32,6 @@ impl Bootloader {
 			&Arc::new(TransactionContext::system(self.engine.runtime_context().clone())),
 			&self.engine.single_owned(),
 		)?;
-		configure_store(&self.engine)?;
 		hydrate_queues(&self.engine)?;
 		Ok(())
 	}

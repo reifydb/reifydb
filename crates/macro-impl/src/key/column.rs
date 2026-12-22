@@ -3,6 +3,12 @@
 
 use crate::key::KeyColumn;
 
+fn typed_object_id(variant: &str) -> String {
+	format!(
+		"match de.read_object_id().ok()? {{ crate::interface::catalog::object::ObjectId::{variant}(id) => id, _ => return None }}"
+	)
+}
+
 impl KeyColumn {
 	pub(crate) fn width(self) -> usize {
 		match self {
@@ -19,7 +25,6 @@ impl KeyColumn {
 			KeyColumn::U32 | KeyColumn::RowShapeId => 4,
 			KeyColumn::U64
 			| KeyColumn::RowNumber
-			| KeyColumn::TableId
 			| KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
@@ -31,13 +36,11 @@ impl KeyColumn {
 			| KeyColumn::SequenceId
 			| KeyColumn::EpochSeconds
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ProcedureId
@@ -49,7 +52,11 @@ impl KeyColumn {
 			| KeyColumn::ColumnBlockId
 			| KeyColumn::PrimaryKeyId
 			| KeyColumn::IndexId => 8,
-			KeyColumn::ObjectId | KeyColumn::StorageId => 9,
+			KeyColumn::ObjectId
+			| KeyColumn::StorageId
+			| KeyColumn::TableId
+			| KeyColumn::SeriesId
+			| KeyColumn::RingBufferId => 9,
 			KeyColumn::OptionU8 => 2,
 			KeyColumn::Blob16 | KeyColumn::Partition | KeyColumn::IdentityId => 16,
 			KeyColumn::GroupId => 24,
@@ -121,12 +128,17 @@ impl KeyColumn {
 				format!("Field::UAsc(Width::U8, self.{field}.type_tag() as u128)"),
 				format!("Field::UDesc(Width::U64, self.{field}.as_u64() as u128)"),
 			],
+			KeyColumn::TableId | KeyColumn::SeriesId | KeyColumn::RingBufferId => vec![
+				format!(
+					"Field::UAsc(Width::U8, crate::interface::catalog::object::ObjectId::from(self.{field}).type_tag() as u128)"
+				),
+				format!("Field::UDesc(Width::U64, self.{field}.number() as u128)"),
+			],
 			KeyColumn::OptionU8 => vec![
 				format!("Field::UDesc(Width::U8, self.{field}.is_some() as u128)"),
 				format!("Field::UDesc(Width::U8, self.{field}.unwrap_or(0u8) as u128)"),
 			],
-			KeyColumn::TableId
-			| KeyColumn::ColumnId
+			KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
@@ -136,13 +148,11 @@ impl KeyColumn {
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ColumnPropertyId
@@ -176,8 +186,7 @@ impl KeyColumn {
 			KeyColumn::GroupId => format!("serializer.extend_fixed(*self.{field}.as_bytes());"),
 			KeyColumn::Blob16 => format!("serializer.extend_raw(&self.{field});"),
 			KeyColumn::IdentityId => format!("serializer.extend_identity_id(&self.{field});"),
-			KeyColumn::TableId
-			| KeyColumn::ColumnId
+			KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
@@ -187,13 +196,11 @@ impl KeyColumn {
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ColumnPropertyId
@@ -209,7 +216,11 @@ impl KeyColumn {
 				format!("crate::key::partition::extend_partition(&mut serializer, &self.{field});")
 			}
 			KeyColumn::IndexId => format!("serializer.extend_u64(self.{field}.as_u64());"),
-			KeyColumn::ObjectId | KeyColumn::StorageId => {
+			KeyColumn::ObjectId
+			| KeyColumn::StorageId
+			| KeyColumn::TableId
+			| KeyColumn::SeriesId
+			| KeyColumn::RingBufferId => {
 				format!("serializer.extend_object_id(self.{field});")
 			}
 			KeyColumn::OptionU8 => format!(
@@ -250,8 +261,7 @@ impl KeyColumn {
 				 buf.copy_from_slice(bytes); buf }"
 				.to_string(),
 			KeyColumn::IdentityId => "de.read_identity_id().ok()?".to_string(),
-			KeyColumn::TableId
-			| KeyColumn::ColumnId
+			KeyColumn::ColumnId
 			| KeyColumn::FlowId
 			| KeyColumn::FlowEdgeId
 			| KeyColumn::OperatorId
@@ -261,13 +271,11 @@ impl KeyColumn {
 			| KeyColumn::SumTypeId
 			| KeyColumn::SequenceId
 			| KeyColumn::ViewId
-			| KeyColumn::SeriesId
 			| KeyColumn::SinkId
 			| KeyColumn::WindowedViewGroupId
 			| KeyColumn::DurableSubscriptionId
 			| KeyColumn::SourceId
 			| KeyColumn::QueueId
-			| KeyColumn::RingBufferId
 			| KeyColumn::BindingId
 			| KeyColumn::DictionaryId
 			| KeyColumn::ColumnPropertyId
@@ -282,6 +290,9 @@ impl KeyColumn {
 			KeyColumn::Partition => "crate::key::partition::read_partition(&mut de)?".to_string(),
 			KeyColumn::IndexId => "IndexId::Primary(PrimaryKeyId(de.read_u64().ok()?))".to_string(),
 			KeyColumn::ObjectId => "de.read_object_id().ok()?".to_string(),
+			KeyColumn::TableId => typed_object_id("Table"),
+			KeyColumn::SeriesId => typed_object_id("Series"),
+			KeyColumn::RingBufferId => typed_object_id("RingBuffer"),
 			KeyColumn::StorageId => "StorageId::from_object(de.read_object_id().ok()?)?".to_string(),
 			KeyColumn::OptionU8 => "match de.read_u8().ok()? { 1u8 => Some(de.read_u8().ok()?), 0u8 => { \
 				de.read_u8().ok()?; None }, _ => return None }"

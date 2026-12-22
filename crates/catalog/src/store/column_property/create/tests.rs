@@ -35,7 +35,7 @@ fn test_create_column_property_duplicate_error() {
 
 	CatalogStore::create_column(
 		&mut txn,
-		TableId(1),
+		TableId::persistent(1),
 		ColumnToCreate {
 			fragment: None,
 			namespace_name: "namespace".to_string(),

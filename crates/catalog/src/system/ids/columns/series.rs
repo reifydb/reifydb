@@ -12,5 +12,7 @@ pub const KEY_KIND: ColumnId = ColumnId(6);
 
 pub const TIME_DOMAIN: ColumnId = ColumnId(7);
 pub const TIME_COLUMN: ColumnId = ColumnId(8);
+pub const DURABILITY: ColumnId = ColumnId(9);
 
-pub const ALL: [ColumnId; 8] = [ID, NAMESPACE_ID, NAME, TAG_ID, KEY_COLUMN, KEY_KIND, TIME_DOMAIN, TIME_COLUMN];
+pub const ALL: [ColumnId; 9] =
+	[ID, NAMESPACE_ID, NAME, TAG_ID, KEY_COLUMN, KEY_KIND, TIME_DOMAIN, TIME_COLUMN, DURABILITY];

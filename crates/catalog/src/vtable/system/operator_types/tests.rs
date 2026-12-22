@@ -14,7 +14,7 @@ use super::OPERATOR_TYPE_NAMES;
 fn the_lookup_discriminator_names_the_lookup_row() {
 	let lookup = OperatorDef::Lookup {
 		join_type: JoinType::Inner,
-		right: LookupObject::Table(TableId(1)),
+		right: LookupObject::Table(TableId::persistent(1)),
 		left: vec![],
 		alias: None,
 		with: LookupWith::default(),

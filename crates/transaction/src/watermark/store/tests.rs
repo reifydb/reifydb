@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::object::ViewId, object::ObjectId},
+	interface::catalog::{
+		id::object::{TableId, ViewId},
+		object::ObjectId,
+	},
 	key::{event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
 };
 use reifydb_runtime::context::RuntimeContext;
@@ -43,11 +46,14 @@ impl WatermarkValue for Wide {
 #[test]
 fn a_persisted_watermark_scans_back_out_of_a_real_store() {
 	let single = SingleTransaction::testing();
-	let written = vec![(OBJECT, Stamp(9_000)), (ObjectId::table(7), Stamp(4_000))];
+	let written = vec![(OBJECT, Stamp(9_000)), (ObjectId::table(TableId::persistent(7)), Stamp(4_000))];
 
 	persist::<OutputWatermarkKey, _>(&system_ctx(), &single, &written).unwrap();
 
-	assert_eq!(saved(&single), vec![(ObjectId::table(7), Stamp(4_000)), (OBJECT, Stamp(9_000))]);
+	assert_eq!(
+		saved(&single),
+		vec![(ObjectId::table(TableId::persistent(7)), Stamp(4_000)), (OBJECT, Stamp(9_000))]
+	);
 }
 
 #[test]
@@ -92,11 +98,14 @@ fn a_sweep_persists_every_advanced_watermark() {
 	let single = SingleTransaction::testing();
 	let map = WatermarkMap::<Stamp>::default();
 	map.advance(OBJECT, Stamp(9_000));
-	map.advance(ObjectId::table(7), Stamp(4_000));
+	map.advance(ObjectId::table(TableId::persistent(7)), Stamp(4_000));
 
 	sweep::<OutputWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
 
-	assert_eq!(saved(&single), vec![(ObjectId::table(7), Stamp(4_000)), (OBJECT, Stamp(9_000))]);
+	assert_eq!(
+		saved(&single),
+		vec![(ObjectId::table(TableId::persistent(7)), Stamp(4_000)), (OBJECT, Stamp(9_000))]
+	);
 }
 
 #[test]

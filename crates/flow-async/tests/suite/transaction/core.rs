@@ -38,7 +38,11 @@ fn make_key(s: &str) -> EncodedKey {
 
 fn make_typed_key(s: &str) -> IndexEntryKey {
 	// extend_raw appends the tail verbatim, so make_key("test_") really prefixes make_key("test_a").
-	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(s.as_bytes()))
+	IndexEntryKey::new(
+		ObjectId::Table(TableId::persistent(1)),
+		IndexId::primary(1u64),
+		EncodedIndexKey::new(s.as_bytes()),
+	)
 }
 
 fn key_bound(s: &str) -> TaggedKeyBound {
@@ -53,7 +57,7 @@ fn prefix_range(prefix: &str) -> TaggedKeyBoundRange {
 		start: Bound::Included(key_bound(prefix)),
 		end: Bound::Excluded(TaggedKeyBound::Key(
 			IndexEntryKey::new(
-				ObjectId::Table(TableId(1)),
+				ObjectId::Table(TableId::persistent(1)),
 				IndexId::primary(1u64),
 				EncodedIndexKey::new(&end),
 			)

@@ -41,7 +41,7 @@ fn test_analyze_single_flow_with_table_source() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -53,7 +53,7 @@ fn test_analyze_single_flow_with_table_source() {
 	let summary = analyzer.add(flow);
 
 	assert_eq!(summary.id, FlowId(1));
-	assert_eq!(summary.sources, vec![ObjectReference::Table(TableId(100))]);
+	assert_eq!(summary.sources, vec![ObjectReference::Table(TableId::persistent(100))]);
 	assert_eq!(summary.sinks, vec![SinkReference::View(ViewId(200))]);
 	assert_eq!(summary.node_count, 2);
 	assert_eq!(analyzer.flows().len(), 1);
@@ -95,7 +95,7 @@ fn test_analyze_flow_with_multiple_sources_and_sinks() {
 		3,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(500),
+				table: TableId::persistent(500),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SourceView {
@@ -122,7 +122,7 @@ fn test_analyze_flow_with_multiple_sources_and_sinks() {
 
 	assert_eq!(summary.id, FlowId(3));
 	assert_eq!(summary.sources.len(), 2);
-	assert!(summary.sources.contains(&ObjectReference::Table(TableId(500))));
+	assert!(summary.sources.contains(&ObjectReference::Table(TableId::persistent(500))));
 	assert!(summary.sources.contains(&ObjectReference::View(ViewId(600))));
 	assert_eq!(summary.sinks.len(), 2);
 	assert!(summary.sinks.contains(&SinkReference::View(ViewId(700))));
@@ -135,7 +135,7 @@ fn test_get_sources() {
 		4,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SourceView {
@@ -151,7 +151,7 @@ fn test_get_sources() {
 	let sources = FlowGraphAnalyzer::get_sources(&flow);
 
 	assert_eq!(sources.len(), 2);
-	assert!(sources.contains(&ObjectReference::Table(TableId(100))));
+	assert!(sources.contains(&ObjectReference::Table(TableId::persistent(100))));
 	assert!(sources.contains(&ObjectReference::View(ViewId(200))));
 }
 
@@ -161,7 +161,7 @@ fn test_get_sinks() {
 		5,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -188,7 +188,7 @@ fn test_calculate_dependency_graph_simple() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -221,7 +221,7 @@ fn test_calculate_dependency_graph_simple() {
 	assert_eq!(dependency.target_flow, FlowId(2));
 	assert_eq!(dependency.via_view, ViewId(200));
 
-	assert_eq!(dependency_graph.source_tables.get(&TableId(100)).unwrap(), &vec![FlowId(1)]);
+	assert_eq!(dependency_graph.source_tables.get(&TableId::persistent(100)).unwrap(), &vec![FlowId(1)]);
 	assert_eq!(dependency_graph.source_views.get(&ViewId(200)).unwrap(), &vec![FlowId(2)]);
 	assert_eq!(dependency_graph.sink_views.get(&ViewId(200)).unwrap(), &FlowId(1));
 	assert_eq!(dependency_graph.sink_views.get(&ViewId(300)).unwrap(), &FlowId(2));
@@ -235,7 +235,7 @@ fn test_calculate_dependency_graph_complex() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -248,7 +248,7 @@ fn test_calculate_dependency_graph_complex() {
 		2,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(101),
+				table: TableId::persistent(101),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -322,7 +322,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -335,7 +335,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		2,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -348,7 +348,7 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 		3,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(101),
+				table: TableId::persistent(101),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -362,16 +362,16 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 	analyzer.add(flow3);
 	let dependency_graph = analyzer.get_dependency_graph();
 
-	let flows_using_table_100 = &dependency_graph.source_tables[&TableId(100)];
+	let flows_using_table_100 = &dependency_graph.source_tables[&TableId::persistent(100)];
 	assert_eq!(flows_using_table_100.len(), 2);
 	assert!(flows_using_table_100.contains(&FlowId(1)));
 	assert!(flows_using_table_100.contains(&FlowId(2)));
 
-	let flows_using_table_101 = &dependency_graph.source_tables[&TableId(101)];
+	let flows_using_table_101 = &dependency_graph.source_tables[&TableId::persistent(101)];
 	assert_eq!(flows_using_table_101.len(), 1);
 	assert!(flows_using_table_101.contains(&FlowId(3)));
 
-	assert!(!dependency_graph.source_tables.contains_key(&TableId(999)));
+	assert!(!dependency_graph.source_tables.contains_key(&TableId::persistent(999)));
 }
 
 #[test]
@@ -381,7 +381,7 @@ fn test_upstream_closure_chain() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -403,10 +403,14 @@ fn test_upstream_closure_chain() {
 
 	let closure = analyzer.get_dependency_graph().upstream_closure();
 
-	assert_eq!(closure[&ViewId(200)], BTreeSet::from([ObjectId::Table(TableId(100))]), "direct source only");
+	assert_eq!(
+		closure[&ViewId(200)],
+		BTreeSet::from([ObjectId::Table(TableId::persistent(100))]),
+		"direct source only"
+	);
 	assert_eq!(
 		closure[&ViewId(300)],
-		BTreeSet::from([ObjectId::Table(TableId(100)), ObjectId::View(ViewId(200))]),
+		BTreeSet::from([ObjectId::Table(TableId::persistent(100)), ObjectId::View(ViewId(200))]),
 		"transitive closure must reach through the intermediate view to the table"
 	);
 }
@@ -418,7 +422,7 @@ fn test_upstream_closure_diamond() {
 		1,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -468,7 +472,7 @@ fn test_upstream_closure_diamond() {
 	assert_eq!(
 		closure[&ViewId(203)],
 		BTreeSet::from([
-			ObjectId::Table(TableId(100)),
+			ObjectId::Table(TableId::persistent(100)),
 			ObjectId::View(ViewId(200)),
 			ObjectId::View(ViewId(201)),
 			ObjectId::View(ViewId(202)),
@@ -550,7 +554,7 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 		10,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(100),
+				table: TableId::persistent(100),
 				time_domain: TimeDomain::Processing,
 			},
 			OperatorDef::SinkTableView {
@@ -562,10 +566,10 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 		20,
 		vec![
 			OperatorDef::SourceTable {
-				table: TableId(200),
+				table: TableId::persistent(200),
 				time_domain: TimeDomain::Processing,
 			},
-			lookup(LookupObject::Table(TableId(300))),
+			lookup(LookupObject::Table(TableId::persistent(300))),
 			lookup(LookupObject::View(ViewId(500))),
 			lookup(LookupObject::View(ViewId(500))),
 			OperatorDef::SinkTableView {
@@ -587,7 +591,10 @@ fn test_lookup_view_is_listed_once_per_reader_and_never_as_a_source() {
 		"two lookups on one view list the reader once"
 	);
 	assert!(!graph.source_views.contains_key(&ViewId(500)), "a lookup view must stay out of source_views");
-	assert!(!graph.source_tables.contains_key(&TableId(300)), "a lookup table must stay out of source_tables");
+	assert!(
+		!graph.source_tables.contains_key(&TableId::persistent(300)),
+		"a lookup table must stay out of source_tables"
+	);
 	assert_eq!(graph.lookup_views.len(), 1, "a table read by a lookup is not a lookup view");
 }
 
@@ -611,9 +618,9 @@ fn test_upstream_closure_walks_through_a_lookup_view() {
 	assert_eq!(
 		closure[&ViewId(600)],
 		BTreeSet::from([
-			ObjectId::Table(TableId(200)),
+			ObjectId::Table(TableId::persistent(200)),
 			ObjectId::View(ViewId(500)),
-			ObjectId::Table(TableId(100)),
+			ObjectId::Table(TableId::persistent(100)),
 		]),
 		"the lookup view and its producer's source are upstream; the looked-up table is not"
 	);
@@ -647,7 +654,7 @@ fn join_with(with: JoinWith) -> OperatorDef {
 fn lookup_with(with: LookupWith) -> OperatorDef {
 	OperatorDef::Lookup {
 		join_type: JoinType::Left,
-		right: LookupObject::Table(TableId(9)),
+		right: LookupObject::Table(TableId::persistent(9)),
 		left: vec![],
 		alias: None,
 		with,
@@ -670,7 +677,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 		(
 			"source table",
 			OperatorDef::SourceTable {
-				table: TableId(1),
+				table: TableId::persistent(1),
 				time_domain: TimeDomain::Processing,
 			},
 		),
@@ -683,7 +690,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 		(
 			"source ring buffer",
 			OperatorDef::SourceRingBuffer {
-				ringbuffer: RingBufferId(3),
+				ringbuffer: RingBufferId::persistent(3),
 				time_domain: TimeDomain::Processing,
 			},
 		),
@@ -990,7 +997,7 @@ fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 	builder.add_node(FlowNode::new(
 		OperatorId(1),
 		OperatorDef::SourceTable {
-			table: TableId(1),
+			table: TableId::persistent(1),
 			time_domain: TimeDomain::Processing,
 		},
 	));

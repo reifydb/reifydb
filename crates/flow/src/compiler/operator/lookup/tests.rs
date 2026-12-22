@@ -49,7 +49,7 @@ fn using(pairs: &[(Expression, Expression)]) -> Vec<Expression> {
 
 fn pool(partition_by: &[&str]) -> LookupRight {
 	LookupRight {
-		object: LookupObject::Table(TableId(1)),
+		object: LookupObject::Table(TableId::persistent(1)),
 		name: "pool".to_string(),
 		fragment: Fragment::None,
 		partition_by: partition_by.iter().map(|column| PartitionColumn::stored(*column)).collect(),

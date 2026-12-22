@@ -44,22 +44,22 @@ fn change(origin: ChangeOrigin, version: u64) -> Change {
 
 #[test]
 fn object_changes_match_source_objects() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let lifted = vec![
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(1))), 5),
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(2))), 5),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))), 5),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(2))), 5),
 		change(ChangeOrigin::Object(ObjectId::View(ViewId(9))), 5),
 	];
 
 	let out = retain_relevant(lifted, &sources, None);
 
 	assert_eq!(out.len(), 1);
-	assert!(matches!(out[0].origin, ChangeOrigin::Object(ObjectId::Table(TableId(1)))));
+	assert_eq!(out[0].origin, ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))));
 }
 
 #[test]
 fn flow_origin_changes_always_included() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 
 	let out = retain_relevant(vec![change(ChangeOrigin::Flow(OperatorId(42)), 5)], &sources, None);
 
@@ -69,9 +69,9 @@ fn flow_origin_changes_always_included() {
 
 #[test]
 fn unrelated_object_changes_excluded() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let lifted = vec![
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(2))), 5),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(2))), 5),
 		change(ChangeOrigin::Object(ObjectId::View(ViewId(3))), 6),
 	];
 
@@ -82,14 +82,14 @@ fn unrelated_object_changes_excluded() {
 
 #[test]
 fn completeness_changes_survive_a_source_set_that_excludes_them() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	assert!(
 		!sources.contains(&COMPLETENESS_OBJECT),
 		"the fixture must exclude the completeness table or nothing is proven"
 	);
 	let lifted = vec![
 		change(ChangeOrigin::Object(COMPLETENESS_OBJECT), 5),
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(2))), 5),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(2))), 5),
 	];
 
 	let out = retain_relevant(lifted, &sources, None);
@@ -103,10 +103,10 @@ fn completeness_changes_survive_a_source_set_that_excludes_them() {
 
 #[test]
 fn changes_gathered_across_multiple_commit_log_entries_in_order() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let lifted = vec![
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(1))), 5),
-		change(ChangeOrigin::Object(ObjectId::Table(TableId(1))), 7),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))), 5),
+		change(ChangeOrigin::Object(ObjectId::Table(TableId::persistent(1))), 7),
 	];
 
 	let out = retain_relevant(lifted, &sources, None);
@@ -148,7 +148,7 @@ fn completeness_change(objects: &[u64]) -> Change {
 
 #[test]
 fn an_assertion_outside_the_upstream_closure_does_not_wake_the_flow() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let admitted: BTreeSet<u64> = [1].into_iter().collect();
 
 	let out = retain_relevant(vec![completeness_change(&[77])], &sources, Some(&admitted));
@@ -158,7 +158,7 @@ fn an_assertion_outside_the_upstream_closure_does_not_wake_the_flow() {
 
 #[test]
 fn an_assertion_inside_the_upstream_closure_still_wakes_the_flow() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let admitted: BTreeSet<u64> = [1].into_iter().collect();
 
 	let out = retain_relevant(vec![completeness_change(&[1])], &sources, Some(&admitted));
@@ -168,7 +168,7 @@ fn an_assertion_inside_the_upstream_closure_still_wakes_the_flow() {
 
 #[test]
 fn one_admitted_object_among_many_wakes_the_flow() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let admitted: BTreeSet<u64> = [3].into_iter().collect();
 
 	let out = retain_relevant(vec![completeness_change(&[77, 88, 3, 99])], &sources, Some(&admitted));
@@ -178,7 +178,7 @@ fn one_admitted_object_among_many_wakes_the_flow() {
 
 #[test]
 fn an_absent_admission_set_keeps_the_unconditional_wake() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 
 	let out = retain_relevant(vec![completeness_change(&[77])], &sources, None);
 
@@ -187,7 +187,7 @@ fn an_absent_admission_set_keeps_the_unconditional_wake() {
 
 #[test]
 fn a_retracted_assertion_carries_no_post_image_and_wakes_nothing() {
-	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId(1))].into_iter().collect();
+	let sources: BTreeSet<ObjectId> = [ObjectId::Table(TableId::persistent(1))].into_iter().collect();
 	let admitted: BTreeSet<u64> = [1].into_iter().collect();
 	let pre = completeness_batch(&[1]);
 	let retraction = Change {
@@ -423,7 +423,7 @@ fn a_quiet_flow_still_holds_a_output_watermark_from_state_restored_before_any_ch
 	builder.add_node(FlowNode::new(
 		OperatorId(1),
 		OperatorDef::SourceSeries {
-			series: SeriesId(1),
+			series: SeriesId::persistent(1),
 			time_domain: TimeDomain::Event,
 		},
 	));
@@ -1160,7 +1160,7 @@ fn a_folding_flow_with_two_sources_folds_every_pending_source_version_into_one_s
 	let engine = te.inner().clone();
 	let (flow_id, mut flow_engine, source_objects) = one_view_flow(&te);
 	let mut merging = source_objects.clone();
-	merging.insert(ObjectId::Table(TableId(u64::MAX)));
+	merging.insert(ObjectId::Table(TableId::persistent(u64::MAX)));
 	assert_eq!(merging.len(), 2, "the second source must widen the set, otherwise this repeats the fold test");
 
 	let computer = SliceComputer::new(engine.clone());
@@ -1382,7 +1382,7 @@ fn producer_fed_flow(engine: &StandardEngine) -> (FlowId, FlowEngineInner) {
 	builder.add_node(FlowNode::new(
 		OperatorId(1),
 		OperatorDef::SourceTable {
-			table: TableId(9),
+			table: TableId::persistent(9),
 			time_domain: TimeDomain::Event,
 		},
 	));

@@ -34,7 +34,7 @@ fn test_namespace_def() -> Namespace {
 
 fn test_table() -> Table {
 	Table {
-		id: TableId(1),
+		id: TableId::persistent(1),
 		namespace: NamespaceId::SYSTEM,
 		name: "users".to_string(),
 		columns: vec![

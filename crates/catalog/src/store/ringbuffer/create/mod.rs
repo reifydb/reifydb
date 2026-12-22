@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{buffer::RingBufferId, column::ColumnId, object::NamespaceId},
+		id::{buffer::RingBufferId, column::ColumnId, durability::Durability, object::NamespaceId},
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		ringbuffer::{RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
@@ -51,6 +51,7 @@ pub struct RingBufferToCreate {
 	pub capacity: u64,
 	pub partition_by: Vec<PartitionColumn>,
 	pub time: TimeSource,
+	pub durability: Durability,
 }
 
 use reifydb_value::error::ValueError;
@@ -66,7 +67,7 @@ impl CatalogStore {
 		let namespace_id = to_create.namespace;
 		Self::reject_existing_ringbuffer(txn, namespace_id, &to_create.name)?;
 
-		let ringbuffer_id = SystemSequence::next_ringbuffer_id(txn)?;
+		let ringbuffer_id = SystemSequence::next_ringbuffer_id(txn, to_create.durability)?;
 		let is_partitioned = !to_create.partition_by.is_empty();
 
 		let columns = Self::insert_ringbuffer_columns(txn, ringbuffer_id, to_create.clone())?;
@@ -142,7 +143,7 @@ impl CatalogStore {
 	) -> Result<(), ValueError> {
 		let mut row = ringbuffer::allocate();
 		ringbuffer::set_row_shape(&mut row, row_shape.0);
-		ringbuffer::set_id(&mut row, u64::from(ringbuffer));
+		ringbuffer::set_id(&mut row, ringbuffer.number());
 		ringbuffer::set_namespace(&mut row, u64::from(namespace));
 		ringbuffer::set_name(&mut row, to_create.name.text());
 		ringbuffer::set_capacity(&mut row, to_create.capacity);
@@ -170,7 +171,7 @@ impl CatalogStore {
 		name: &str,
 	) -> Result<(), ValueError> {
 		let mut row = ringbuffer_namespace::allocate();
-		ringbuffer_namespace::set_id(&mut row, u64::from(ringbuffer));
+		ringbuffer_namespace::set_id(&mut row, ringbuffer.number());
 		ringbuffer_namespace::set_name(&mut row, name);
 
 		txn.set(vec![(NamespaceRingBufferKey::new(namespace, ringbuffer).into(), row.freeze().into())])?;

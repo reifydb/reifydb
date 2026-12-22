@@ -33,9 +33,12 @@ use reifydb_value::{
 	byte_size::ByteSize, cow_vec, error::ValueError, util::cowvec::CowVec, value::row_number::RowNumber,
 };
 
-use super::{MultiVersionRangeCursor, RowRangeCursor, TIER_SCAN_CHUNK_SIZE};
+use super::{MultiVersionRangeCursor, RowRangeCursor, TIER_SCAN_CHUNK_SIZE, keys::Keys, scan_tiers_latest};
 
-const STORAGE: StorageId = StorageId::Table(TableId(1));
+const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
+const DURABLE: StorageId = StorageId::Table(TableId::persistent(77));
+const VOLATILE: StorageId = StorageId::Table(TableId::volatile(77));
+const GHOST: u64 = 7;
 const HEAVY: u64 = 192;
 const LIGHT: u64 = 20;
 const ROWS: u64 = 200;
@@ -1323,4 +1326,280 @@ pub(crate) fn read_interlock() {
 	if let Some(hook) = hook {
 		hook();
 	}
+}
+
+#[test]
+fn a_miss_on_a_volatile_key_does_not_probe_the_persistent_tier() {
+	// Without the early return every read of an absent volatile row pays a sqlite lookup that can never hit.
+	let (store, _guard) = store_over_populated_persistent();
+
+	let durable = TaggedKey::from(RowKey::new(StorageId::Table(TableId::persistent(77)), 1));
+	let before = probes(&store);
+	assert!(store.get(&system_ctx(), from_ref(&durable), CommitVersion(9)).unwrap().remove(0).is_none());
+	assert!(
+		probes(&store).0 > before.0,
+		"a miss on a persistent key must reach sqlite, else the check below is vacuous"
+	);
+
+	let volatile = TaggedKey::from(RowKey::new(StorageId::Table(TableId::volatile(77)), 1));
+	let before = probes(&store);
+	assert!(store.get(&system_ctx(), from_ref(&volatile), CommitVersion(9)).unwrap().remove(0).is_none());
+	assert_eq!(probes(&store), before, "a volatile row is never on disk, so its miss must stop at the buffer");
+}
+
+fn plant_on_disk(store: &StandardMultiStore, storage: StorageId) {
+	// A volatile row can never reach sqlite in production; planting one makes a persistent read visible.
+	seed_persistent(store, vec![(RowKey::encoded(storage, GHOST), value("on disk"))]);
+}
+
+fn commit_rows_to(store: &StandardMultiStore, storage: StorageId, rows: RangeInclusive<u64>, version: u64) {
+	let deltas: Vec<Delta> = rows
+		.map(|n| Delta::Set {
+			key: TaggedKey::from(RowKey::new(storage, n)),
+			bytes: EncodedBytes(CowVec::new(format!("v{n}").into_bytes())),
+			pre: SetPre::Unknown,
+		})
+		.collect();
+	MultiVersionCommit::commit(store, CowVec::new(deltas), CommitVersion(version)).unwrap();
+}
+
+fn forward_rows(store: &StandardMultiStore, storage: StorageId, batch_size: u64) -> Vec<u64> {
+	let mut cursor = MultiVersionRangeCursor::new();
+	let mut seen = Vec::new();
+	loop {
+		let batch = store
+			.range_next(
+				&system_ctx(),
+				&mut cursor,
+				RowKey::full_scan(storage).encode(),
+				MultiVersionScope::AsOf {
+					read: CommitVersion(9),
+				},
+				batch_size,
+			)
+			.unwrap();
+		seen.extend(batch.items.iter().map(|row| row.key.clone()));
+		if !batch.has_more {
+			return rows_of(seen);
+		}
+	}
+}
+
+fn reverse_rows(store: &StandardMultiStore, storage: StorageId, batch_size: u64) -> Vec<u64> {
+	let mut cursor = MultiVersionRangeCursor::new();
+	let mut seen = Vec::new();
+	loop {
+		let batch = store
+			.range_rev_next(
+				&system_ctx(),
+				&mut cursor,
+				RowKey::full_scan(storage).encode(),
+				MultiVersionScope::AsOf {
+					read: CommitVersion(9),
+				},
+				batch_size,
+			)
+			.unwrap();
+		seen.extend(batch.items.iter().map(|row| row.key.clone()));
+		if !batch.has_more {
+			return rows_of(seen);
+		}
+	}
+}
+
+fn typed_rows(store: &StandardMultiStore, storage: StorageId, batch_size: u64) -> Vec<u64> {
+	let mut cursor = RowRangeCursor::default();
+	let mut seen = Vec::new();
+	loop {
+		let batch = store
+			.range_next_row(
+				&system_ctx(),
+				&mut cursor,
+				storage,
+				Bound::Unbounded,
+				Bound::Unbounded,
+				MultiVersionScope::AsOf {
+					read: CommitVersion(9),
+				},
+				batch_size,
+			)
+			.unwrap();
+		seen.extend(batch.items.iter().map(|item| item.key.row().0));
+		if !batch.has_more {
+			seen.sort_unstable();
+			return seen;
+		}
+	}
+}
+
+fn latest_rows(store: &StandardMultiStore, storage: StorageId) -> Vec<u64> {
+	let batch = scan_tiers_latest(
+		&system_ctx(),
+		Some(&store.commit),
+		store.persistent(),
+		RowKey::full_scan(storage).encode(),
+		MultiVersionScope::AsOf {
+			read: CommitVersion(9),
+		},
+		Keys::new(WHOLE_SCAN as usize),
+	)
+	.unwrap();
+	rows_of(batch.items.into_iter().map(|row| row.key).collect())
+}
+
+fn range_cache_activity(store: &StandardMultiStore) -> (u64, usize, usize) {
+	let shards = store.range_shard_metrics();
+	(
+		shards.iter()
+			.map(|shard| shard.counters.hits + shard.counters.misses + shard.counters.materializes)
+			.sum(),
+		shards.iter().map(|shard| shard.partitions).sum(),
+		shards.iter().map(|shard| shard.entries).sum(),
+	)
+}
+
+fn point_cache_entries(store: &StandardMultiStore) -> usize {
+	store.point_shard_metrics().iter().map(|shard| shard.entries).sum()
+}
+
+#[test]
+fn a_scan_of_a_volatile_object_does_not_probe_the_persistent_tier() {
+	// Without the skip every scan of a volatile object pays a sqlite range read that can never return a row.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, DURABLE);
+	plant_on_disk(&store, VOLATILE);
+
+	assert_eq!(
+		forward_rows(&store, DURABLE, WHOLE_SCAN),
+		vec![GHOST],
+		"a persistent scan must read the planted row, else the check below is vacuous"
+	);
+	assert_eq!(
+		forward_rows(&store, VOLATILE, WHOLE_SCAN),
+		Vec::<u64>::new(),
+		"a volatile scan must stop at the buffer and never see what sits in sqlite"
+	);
+}
+
+#[test]
+fn a_reverse_scan_of_a_volatile_object_does_not_probe_the_persistent_tier() {
+	// Without the skip every reverse scan of a volatile object pays a sqlite range read that can never return a
+	// row.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, DURABLE);
+	plant_on_disk(&store, VOLATILE);
+
+	assert_eq!(
+		reverse_rows(&store, DURABLE, WHOLE_SCAN),
+		vec![GHOST],
+		"a persistent reverse scan must read the planted row, else the check below is vacuous"
+	);
+	assert_eq!(
+		reverse_rows(&store, VOLATILE, WHOLE_SCAN),
+		Vec::<u64>::new(),
+		"a volatile reverse scan must stop at the buffer and never see what sits in sqlite"
+	);
+}
+
+#[test]
+fn a_row_scan_of_a_volatile_object_does_not_probe_the_persistent_tier() {
+	// Without the skip the typed row scan of a volatile object still reads sqlite on every pass.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, DURABLE);
+	plant_on_disk(&store, VOLATILE);
+
+	assert_eq!(
+		typed_rows(&store, DURABLE, WHOLE_SCAN),
+		vec![GHOST],
+		"a persistent row scan must read the planted row, else the check below is vacuous"
+	);
+	assert_eq!(
+		typed_rows(&store, VOLATILE, WHOLE_SCAN),
+		Vec::<u64>::new(),
+		"a volatile row scan must stop at the buffer and never see what sits in sqlite"
+	);
+}
+
+#[test]
+fn a_latest_scan_of_a_volatile_object_does_not_probe_the_persistent_tier() {
+	// Without the skip the tier scan used at startup reads sqlite for an object that is never on disk.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, DURABLE);
+	plant_on_disk(&store, VOLATILE);
+
+	assert_eq!(
+		latest_rows(&store, DURABLE),
+		vec![GHOST],
+		"a persistent latest scan must read the planted row, else the check below is vacuous"
+	);
+	assert_eq!(
+		latest_rows(&store, VOLATILE),
+		Vec::<u64>::new(),
+		"a volatile latest scan must stop at the buffer and never see what sits in sqlite"
+	);
+}
+
+#[test]
+fn a_scan_of_a_volatile_object_leaves_nothing_in_the_range_cache() {
+	// Without the skip each volatile scan stores an empty span that no commit withdraws any more.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, DURABLE);
+
+	let before = range_cache_activity(&store);
+	forward_rows(&store, DURABLE, WHOLE_SCAN);
+	assert_ne!(
+		range_cache_activity(&store),
+		before,
+		"a persistent scan must touch the range cache, else the check below is vacuous"
+	);
+
+	let before = range_cache_activity(&store);
+	forward_rows(&store, VOLATILE, WHOLE_SCAN);
+	reverse_rows(&store, VOLATILE, WHOLE_SCAN);
+	assert_eq!(
+		range_cache_activity(&store),
+		before,
+		"a volatile scan must neither ask the range cache nor store a span in it"
+	);
+}
+
+#[test]
+fn a_scan_of_a_volatile_object_returns_every_buffered_row() {
+	// Without the buffer walk running to its end a volatile scan that skips sqlite stops early or drops rows.
+	let (store, _guard) = store_over_populated_persistent();
+	plant_on_disk(&store, VOLATILE);
+	commit_rows_to(&store, VOLATILE, 1..=5, 2);
+	commit_rows_to(&store, VOLATILE, 20..=(20 + 2 * TIER_SCAN_CHUNK_SIZE as u64), 3);
+
+	let mut expected: Vec<u64> = (1..=5).collect();
+	expected.extend(20..=(20 + 2 * TIER_SCAN_CHUNK_SIZE as u64));
+
+	assert_eq!(forward_rows(&store, VOLATILE, 2), expected, "a forward scan must return exactly the buffered rows");
+	assert_eq!(reverse_rows(&store, VOLATILE, 2), expected, "a reverse scan must return exactly the buffered rows");
+	assert_eq!(typed_rows(&store, VOLATILE, 2), expected, "a row scan must return exactly the buffered rows");
+	assert_eq!(latest_rows(&store, VOLATILE).len(), expected.len().min(WHOLE_SCAN as usize));
+}
+
+#[test]
+fn a_commit_to_a_volatile_object_sends_no_cache_invalidate() {
+	// Without the skip every write to a volatile object takes a point cache lock for a key that is never cached.
+	let (store, _guard) = store_over_populated_persistent();
+	let point = store.point.clone().expect("point tier configured");
+
+	let durable = RowKey::encoded(DURABLE, GHOST);
+	point.insert(classify_key(&durable), vec![(durable, CommitVersion(1), value("cached"))]);
+	assert_eq!(point_cache_entries(&store), 1, "the persistent entry must be resident before the commit");
+	commit_rows_to(&store, DURABLE, GHOST..=GHOST, 2);
+	assert_eq!(
+		point_cache_entries(&store),
+		0,
+		"a persistent commit must withdraw its key, else the check below is vacuous"
+	);
+
+	// A volatile key is never cached in production; planting one makes a commit invalidate visible.
+	let volatile = RowKey::encoded(VOLATILE, GHOST);
+	point.insert(classify_key(&volatile), vec![(volatile, CommitVersion(1), value("cached"))]);
+	assert_eq!(point_cache_entries(&store), 1, "the planted volatile entry must be resident before the commit");
+	commit_rows_to(&store, VOLATILE, GHOST..=GHOST, 3);
+	assert_eq!(point_cache_entries(&store), 1, "a volatile commit must leave the read caches alone");
 }

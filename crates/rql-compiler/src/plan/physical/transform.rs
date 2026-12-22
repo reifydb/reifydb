@@ -99,7 +99,7 @@ impl Compiler {
 			);
 
 			let table_def = Table {
-				id: TableId(1),
+				id: TableId::persistent(1),
 				namespace: NamespaceId::SYSTEM,
 				name: "_context".to_string(),
 				columns: vec![],

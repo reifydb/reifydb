@@ -181,13 +181,13 @@ impl Compiler {
 			&ast.partition_by,
 		)?;
 
-		let (ttl, persistent, ttl_eviction) = match ast.settings {
+		let durability = syntax::durability(ast.durability.as_ref())?;
+		let (ttl, ttl_eviction) = match ast.settings {
 			Some(settings) => (
-				settings.ttl.map(Self::compile_ttl).transpose()?,
-				settings.persistent.is_none_or(|p| p.value),
-				syntax::eviction_visibility(settings.ttl_eviction),
+				Some(Self::compile_ttl(settings.ttl)?),
+				syntax::eviction_visibility(settings.ttl_eviction.as_ref())?,
 			),
-			None => (None, true, EvictionVisibility::Silent),
+			None => (None, EvictionVisibility::Silent),
 		};
 
 		let time = resolve_declared_source_time(
@@ -202,7 +202,7 @@ impl Compiler {
 			key,
 			partition_by,
 			ttl,
-			persistent,
+			durability,
 			ttl_eviction,
 			time,
 			encoding: ast.column.and_then(|c| c.encoding),

@@ -140,17 +140,21 @@ pub(crate) fn event_time_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>
 		};
 		let (object_id, kind, namespace, name, time) = match storage {
 			StorageId::Table(id) => match catalog.find_table(&mut txn, id)? {
-				Some(table) => (id.0, "table", table.namespace, table.name, table.time),
+				Some(table) => (id.number(), "table", table.namespace, table.name, table.time),
 				None => continue,
 			},
 			StorageId::Series(id) => match catalog.find_series(&mut txn, id)? {
-				Some(series) => (id.0, "series", series.namespace, series.name, series.time),
+				Some(series) => (id.number(), "series", series.namespace, series.name, series.time),
 				None => continue,
 			},
 			StorageId::RingBuffer(id) => match catalog.find_ringbuffer(&mut txn, id)? {
-				Some(ringbuffer) => {
-					(id.0, "ringbuffer", ringbuffer.namespace, ringbuffer.name, ringbuffer.time)
-				}
+				Some(ringbuffer) => (
+					id.number(),
+					"ringbuffer",
+					ringbuffer.namespace,
+					ringbuffer.name,
+					ringbuffer.time,
+				),
 				None => continue,
 			},
 			StorageId::View(_) | StorageId::Queue(_) => continue,
