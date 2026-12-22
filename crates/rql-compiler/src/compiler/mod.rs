@@ -23,6 +23,7 @@ use std::{
 };
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::{
 	common::CommitVersion,
 	error::diagnostic::ephemeral_subscription,
@@ -90,7 +91,7 @@ struct CompilerInner {
 	catalog: Catalog,
 	routines: Routines,
 	cache: SyncLru<CompilationFingerprint, CachedPlan>,
-	last_catalog_change: AtomicU64,
+	stamp: CatalogStamp,
 	hits: AtomicU64,
 	misses: AtomicU64,
 }
@@ -106,23 +107,25 @@ impl Debug for CompilerInner {
 }
 
 impl Compiler {
-	pub fn new(catalog: Catalog, routines: Routines) -> Self {
+	pub fn new(catalog: Catalog, routines: Routines, stamp: CatalogStamp) -> Self {
 		Self(Arc::new(CompilerInner {
 			catalog,
 			routines,
 			cache: SyncLru::new(CompileCapacity::DEFAULT.entries()),
-			last_catalog_change: AtomicU64::new(0),
+			stamp,
 			hits: AtomicU64::new(0),
 			misses: AtomicU64::new(0),
 		}))
 	}
 
 	fn cached(&self, tx: &Transaction<'_>, fingerprint: &CompilationFingerprint) -> Option<Arc<Vec<Compiled>>> {
-		let last = self.0.last_catalog_change.load(Ordering::SeqCst);
-		let found = if tx.has_pending_catalog_changes() || tx.version().0 < last {
-			None
+		let found = if self.0.stamp.may_read(tx.version(), tx.has_pending_catalog_changes()) {
+			self.0.cache
+				.get(fingerprint)
+				.filter(|entry| self.0.stamp.is_fresh(entry.stamp))
+				.map(|entry| entry.plans)
 		} else {
-			self.0.cache.get(fingerprint).filter(|entry| entry.stamp.0 >= last).map(|entry| entry.plans)
+			None
 		};
 		if found.is_some() {
 			self.0.hits.fetch_add(1, Ordering::Relaxed);
@@ -133,10 +136,7 @@ impl Compiler {
 	}
 
 	fn remember(&self, tx: &Transaction<'_>, fingerprint: CompilationFingerprint, plans: &Arc<Vec<Compiled>>) {
-		if tx.has_pending_catalog_changes() {
-			return;
-		}
-		if tx.version().0 < self.0.last_catalog_change.load(Ordering::SeqCst) {
+		if !self.0.stamp.may_store(tx.version(), tx.has_pending_catalog_changes()) {
 			return;
 		}
 		self.0.cache.put(
@@ -267,10 +267,6 @@ impl Compiler {
 			}
 		}
 		Ok(None)
-	}
-
-	pub fn record_catalog_change(&self, version: CommitVersion) {
-		self.0.last_catalog_change.fetch_max(version.0, Ordering::SeqCst);
 	}
 
 	pub fn clear(&self) {

@@ -7,7 +7,11 @@ use reifydb_model::interface::catalog::{
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalDictionaryChanges, history::History},
+	change::{
+		TransactionalDictionaryChanges,
+		entry::{Change, OperationType},
+		history::History,
+	},
 	transaction::admin::AdminTransaction,
 };
 

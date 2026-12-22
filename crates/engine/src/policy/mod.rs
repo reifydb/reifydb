@@ -9,8 +9,7 @@ use reifydb_model::interface::catalog::policy::{
 };
 use reifydb_policy::{
 	enforce::{
-		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
-		enforce_session_policy,
+		CompiledPolicies, PolicyTarget, compile_write_policies, enforce_identity_policy, enforce_session_policy,
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
@@ -50,7 +49,7 @@ impl<'a> PolicyEvaluator<'a> {
 		target_object: &str,
 		operation: DataOp,
 		target_type: PolicyTargetType,
-	) -> Result<Option<CompiledWritePolicies>, ValueError> {
+	) -> Result<Option<CompiledPolicies>, ValueError> {
 		let operation = operation.as_str();
 		let target = PolicyTarget {
 			namespace: target_namespace,
@@ -58,12 +57,12 @@ impl<'a> PolicyEvaluator<'a> {
 			operation,
 			target_type,
 		};
-		compile_write_policies(&self.services.catalog, tx, &target)
+		compile_write_policies(&self.services.policies, &self.services.catalog, tx, &target)
 	}
 
 	pub(crate) fn bind_rows<'c>(
 		&self,
-		compiled: &'c CompiledWritePolicies,
+		compiled: &'c CompiledPolicies,
 		layout: &RowLayout,
 		identity: IdentityId,
 		row_dependent: bool,
@@ -100,7 +99,7 @@ impl<'a> PolicyEvaluator<'a> {
 		deny: DenyDefault,
 	) -> Result<(), ValueError> {
 		let operation = session_type.as_str();
-		enforce_session_policy(&self.services.catalog, tx, operation, deny, self)
+		enforce_session_policy(&self.services.policies, &self.services.catalog, tx, operation, deny, self)
 	}
 
 	pub fn enforce_identity_policy(
@@ -119,7 +118,7 @@ impl<'a> PolicyEvaluator<'a> {
 			operation,
 			target_type,
 		};
-		enforce_identity_policy(&self.services.catalog, tx, identity, &target, self)
+		enforce_identity_policy(&self.services.policies, &self.services.catalog, tx, identity, &target, self)
 	}
 
 	pub fn enforce_durable_subscription_policy(
@@ -136,7 +135,7 @@ impl<'a> PolicyEvaluator<'a> {
 			operation: operation.as_str(),
 			target_type: PolicyTargetType::DurableSubscription,
 		};
-		enforce_identity_policy(&self.services.catalog, tx, identity, &target, self)
+		enforce_identity_policy(&self.services.policies, &self.services.catalog, tx, identity, &target, self)
 	}
 }
 
@@ -163,7 +162,7 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 }
 
 pub(crate) struct RowPolicies<'c> {
-	compiled: &'c CompiledWritePolicies,
+	compiled: &'c CompiledPolicies,
 	conditions: Vec<(&'c str, Result<RowExpr, ValueError>)>,
 	statement: StatementContext,
 }

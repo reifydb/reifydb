@@ -4,6 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::{common::CommitVersion, fingerprint::CompilationFingerprint};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_testing::engine::TestEngine;
@@ -20,9 +21,10 @@ fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 	let tx = Transaction::Query(&mut q);
 	let s = tx.version();
 	assert!(s.0 > 1, "the snapshot must sit above the bootstrap version for an older stamp to exist");
-	let compiler = Compiler::new(Catalog::testing(), Routines::empty());
+	let stamp = CatalogStamp::new();
+	let compiler = Compiler::new(Catalog::testing(), Routines::empty(), stamp.clone());
 	let fingerprint = CompilationFingerprint::from(xxh3_128(b"from test::t"));
-	compiler.record_catalog_change(s);
+	stamp.record(s);
 
 	compiler.0.cache.put(
 		fingerprint,
@@ -48,14 +50,4 @@ fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 	assert!(compiler.cached(&tx, &fingerprint).is_some(), "an entry stamped at the last change must be served");
 	assert_eq!(compiler.0.hits.load(Ordering::Relaxed), 1);
 	assert_eq!(compiler.0.misses.load(Ordering::Relaxed), 1);
-}
-
-#[test]
-fn the_last_catalog_change_never_moves_back() {
-	let compiler = Compiler::new(Catalog::testing(), Routines::empty());
-
-	compiler.record_catalog_change(CommitVersion(5));
-	compiler.record_catalog_change(CommitVersion(3));
-
-	assert_eq!(compiler.0.last_catalog_change.load(Ordering::SeqCst), 5);
 }

@@ -27,7 +27,7 @@ use reifydb_model::{
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
-use reifydb_policy::enforce::CompiledWritePolicies;
+use reifydb_policy::enforce::CompiledPolicies;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{
 	change::{EventTimeAdvance, RowChange},
@@ -136,10 +136,7 @@ impl UpdateInput<'_> {
 		Ok(updated)
 	}
 
-	fn compile_policies(
-		&self,
-		transaction: &mut Transaction<'_>,
-	) -> Result<Option<CompiledWritePolicies>, ValueError> {
+	fn compile_policies(&self, transaction: &mut Transaction<'_>) -> Result<Option<CompiledPolicies>, ValueError> {
 		let evaluator = PolicyEvaluator::new(self.services, self.symbols);
 		evaluator.compile_write_policies(
 			transaction,
@@ -153,7 +150,7 @@ impl UpdateInput<'_> {
 	fn enforce_new_policies(
 		&self,
 		transaction: &mut Transaction<'_>,
-		compiled: &Option<CompiledWritePolicies>,
+		compiled: &Option<CompiledPolicies>,
 		rows: &AddressedRows,
 		builders: &[EncodedSeriesRowBuilder],
 	) -> Result<(), ValueError> {
@@ -239,7 +236,7 @@ impl UpdateInput<'_> {
 	fn prepare_rows(
 		&self,
 		transaction: &mut Transaction<'_>,
-		compiled: &Option<CompiledWritePolicies>,
+		compiled: &Option<CompiledPolicies>,
 		rows: &mut AddressedRows,
 	) -> Result<StampedRows, ValueError> {
 		rows.read_old(transaction)?;
@@ -281,7 +278,7 @@ impl UpdateInput<'_> {
 	fn enforce_stored_policies(
 		&self,
 		transaction: &mut Transaction<'_>,
-		compiled: &Option<CompiledWritePolicies>,
+		compiled: &Option<CompiledPolicies>,
 		rows: &AddressedRows,
 	) -> Result<(), ValueError> {
 		let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) else {

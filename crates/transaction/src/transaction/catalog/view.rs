@@ -9,7 +9,11 @@ use reifydb_model::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType, TransactionalViewChanges, history::History},
+	change::{
+		TransactionalViewChanges,
+		entry::{Change, OperationType},
+		history::History,
+	},
 	transaction::admin::AdminTransaction,
 };
 

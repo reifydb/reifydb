@@ -159,7 +159,12 @@ impl StandardEngine {
 		)));
 
 		let executor = Executor::new(catalog.clone(), config, operator_library.clone());
-		event_bus.register(PlanCacheListener::new(executor.services().compiler.clone()));
+		let services = executor.services();
+		event_bus.register(PlanCacheListener::new(
+			services.catalog_stamp.clone(),
+			services.compiler.clone(),
+			services.policies.clone(),
+		));
 
 		Self(Arc::new(Inner {
 			multi,

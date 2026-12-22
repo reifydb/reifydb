@@ -12,19 +12,23 @@ use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 use tracing::instrument;
 
-use crate::{error::PolicyError, evaluate::PolicyEvaluator, resolve_write_policies};
+use crate::{cache::PolicyCache, error::PolicyError, evaluate::PolicyEvaluator};
 
 pub struct PolicyTarget<'a> {
 	pub namespace: &'a str,
 	pub object: &'a str,
-	pub operation: &'a str,
+	pub operation: &'static str,
 	pub target_type: PolicyTargetType,
 }
 
-pub struct CompiledWritePolicies {
+#[derive(Clone)]
+pub struct CompiledPolicies(Arc<PolicySet>);
+
+struct PolicySet {
 	conditions: Vec<CompiledCondition>,
 	operation: String,
 	target_name: String,
+	matched: usize,
 }
 
 struct CompiledCondition {
@@ -51,22 +55,47 @@ impl<'policies> Iterator for Conditions<'policies> {
 	}
 }
 
-impl CompiledWritePolicies {
+impl CompiledPolicies {
+	pub(crate) fn compile(
+		policies: &[(Policy, PolicyOperation)],
+		target: &PolicyTarget<'_>,
+	) -> Result<Self, ValueError> {
+		let mut conditions = Vec::new();
+		for_each_policy_condition(policies, |policy, condition_expr| {
+			conditions.push(CompiledCondition {
+				policy_name: policy.name.as_deref().unwrap_or("<unnamed>").to_string(),
+				reads_row: reads_row(condition_expr),
+				expr: condition_expr.clone(),
+			});
+			Ok(())
+		})?;
+		Ok(Self(Arc::new(PolicySet {
+			conditions,
+			operation: target.operation.to_string(),
+			target_name: format!("{}::{}", target.namespace, target.object),
+			matched: policies.len(),
+		})))
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.0.matched == 0
+	}
+
 	pub fn reads_row(&self) -> bool {
-		self.conditions.iter().any(|condition| condition.reads_row)
+		self.0.conditions.iter().any(|condition| condition.reads_row)
 	}
 
 	pub fn conditions(&self) -> Conditions<'_> {
 		Conditions {
-			conditions: self.conditions.iter(),
+			conditions: self.0.conditions.iter(),
 		}
 	}
 
 	pub fn denied(&self, policy_name: &str) -> ValueError {
 		PolicyError::PolicyDenied {
 			policy_name: policy_name.to_string(),
-			operation: self.operation.clone(),
-			target: self.target_name.clone(),
+			operation: self.0.operation.clone(),
+			target: self.0.target_name.clone(),
 		}
 		.into()
 	}
@@ -74,32 +103,19 @@ impl CompiledWritePolicies {
 
 #[instrument(name = "policy::compile_write", level = "trace", skip_all)]
 pub fn compile_write_policies(
+	cache: &PolicyCache,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	target: &PolicyTarget<'_>,
-) -> Result<Option<CompiledWritePolicies>, ValueError> {
+) -> Result<Option<CompiledPolicies>, ValueError> {
 	if tx.identity().is_privileged() {
 		return Ok(None);
 	}
-	let identity = tx.identity();
-	let policies = resolve_target_policies(catalog, tx, identity, target)?;
-	if policies.is_empty() {
+	let entry = cache.get_or_compile(catalog, tx, target)?;
+	if entry.is_empty() {
 		return Err(no_policy_error(target));
 	}
-	let mut conditions = Vec::new();
-	for_each_policy_condition(&policies, |policy, condition_expr| {
-		conditions.push(CompiledCondition {
-			policy_name: policy.name.as_deref().unwrap_or("<unnamed>").to_string(),
-			reads_row: reads_row(condition_expr),
-			expr: condition_expr.clone(),
-		});
-		Ok(())
-	})?;
-	Ok(Some(CompiledWritePolicies {
-		conditions,
-		operation: target.operation.to_string(),
-		target_name: format!("{}::{}", target.namespace, target.object),
-	}))
+	Ok(Some(entry))
 }
 
 fn reads_row(expr: &Expression) -> bool {
@@ -147,9 +163,10 @@ fn reads_row(expr: &Expression) -> bool {
 }
 
 pub fn enforce_session_policy(
+	cache: &PolicyCache,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-	session_type: &str,
+	session_type: &'static str,
 	deny: DenyDefault,
 	evaluator: &impl PolicyEvaluator,
 ) -> Result<(), ValueError> {
@@ -157,11 +174,17 @@ pub fn enforce_session_policy(
 		return Ok(());
 	}
 	let identity = tx.identity();
-	let policies = resolve_write_policies(catalog, tx, identity, "", "", session_type, PolicyTargetType::Session)?;
-	if policies.is_empty() {
+	let target = PolicyTarget {
+		namespace: "",
+		object: "",
+		operation: session_type,
+		target_type: PolicyTargetType::Session,
+	};
+	let entry = cache.get_or_compile(catalog, tx, &target)?;
+	if entry.is_empty() {
 		return session_empty_outcome(session_type, deny);
 	}
-	evaluate_session_policies(&policies, session_type, identity, evaluator)
+	evaluate_session_policies(&entry, session_type, identity, evaluator)
 }
 
 #[inline]
@@ -178,33 +201,33 @@ fn session_empty_outcome(session_type: &str, deny: DenyDefault) -> Result<(), Va
 
 #[inline]
 fn evaluate_session_policies(
-	policies: &[(Policy, PolicyOperation)],
-	session_type: &str,
+	entry: &CompiledPolicies,
+	session_type: &'static str,
 	identity: IdentityId,
 	evaluator: &impl PolicyEvaluator,
 ) -> Result<(), ValueError> {
 	reifydb_assertions! {
-		let count = policies.len();
+		let count = entry.0.matched;
 		assert!(
 			count > 0,
 			"enforce_session_policy reached per-condition evaluation with no resolved policies; \
-			 for_each_policy_condition over an empty slice returns Ok and would bypass the \
-			 default-deny decision, silently admitting the session (policies={count})"
+			 a loop over no conditions returns Ok and would bypass the default-deny decision, \
+			 silently admitting the session (policies={count})"
 		);
 	}
-	for_each_policy_condition(policies, |_policy, condition_expr| {
-		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
-		if passed {
-			return Ok(());
+	for (_, condition_expr, _) in entry.conditions() {
+		if !evaluator.evaluate_condition(condition_expr, identity)? {
+			return Err(PolicyError::SessionDenied {
+				session_type: session_type.to_string(),
+			}
+			.into());
 		}
-		Err(PolicyError::SessionDenied {
-			session_type: session_type.to_string(),
-		}
-		.into())
-	})
+	}
+	Ok(())
 }
 
 pub fn enforce_identity_policy(
+	cache: &PolicyCache,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	identity: IdentityId,
@@ -214,60 +237,34 @@ pub fn enforce_identity_policy(
 	if identity.is_privileged() {
 		return Ok(());
 	}
-	let policies = resolve_target_policies(catalog, tx, identity, target)?;
-	if policies.is_empty() {
+	let entry = cache.get_or_compile(catalog, tx, target)?;
+	if entry.is_empty() {
 		return Err(no_policy_error(target));
 	}
-	evaluate_identity_policies(&policies, target, identity, evaluator)
+	evaluate_identity_policies(&entry, identity, evaluator)
 }
 
 #[inline]
 fn evaluate_identity_policies(
-	policies: &[(Policy, PolicyOperation)],
-	target: &PolicyTarget<'_>,
+	entry: &CompiledPolicies,
 	identity: IdentityId,
 	evaluator: &impl PolicyEvaluator,
 ) -> Result<(), ValueError> {
 	reifydb_assertions! {
-		let count = policies.len();
+		let count = entry.0.matched;
 		assert!(
 			count > 0,
 			"enforce_identity_policy reached per-condition evaluation with no resolved policies; \
-			 for_each_policy_condition over an empty slice returns Ok and would silently admit the \
-			 identity past policy enforcement (policies={count})"
+			 a loop over no conditions returns Ok and would silently admit the identity past \
+			 policy enforcement (policies={count})"
 		);
 	}
-	let target_name = format!("{}::{}", target.namespace, target.object);
-	for_each_policy_condition(policies, |policy, condition_expr| {
-		let passed = evaluator.evaluate_condition(condition_expr, identity)?;
-		if passed {
-			return Ok(());
+	for (policy_name, condition_expr, _) in entry.conditions() {
+		if !evaluator.evaluate_condition(condition_expr, identity)? {
+			return Err(entry.denied(policy_name));
 		}
-		Err(PolicyError::PolicyDenied {
-			policy_name: policy.name.as_deref().unwrap_or("<unnamed>").to_string(),
-			operation: target.operation.to_string(),
-			target: target_name.clone(),
-		}
-		.into())
-	})
-}
-
-#[inline]
-fn resolve_target_policies(
-	catalog: &Catalog,
-	tx: &mut Transaction<'_>,
-	identity: IdentityId,
-	target: &PolicyTarget<'_>,
-) -> Result<Vec<(Policy, PolicyOperation)>, ValueError> {
-	resolve_write_policies(
-		catalog,
-		tx,
-		identity,
-		target.namespace,
-		target.object,
-		target.operation,
-		target.target_type,
-	)
+	}
+	Ok(())
 }
 
 #[inline]

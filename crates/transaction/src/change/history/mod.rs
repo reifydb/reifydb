@@ -3,7 +3,7 @@
 
 use std::{collections::HashSet, hash::Hash};
 
-use crate::change::Change;
+use crate::change::entry::Change;
 
 pub(crate) trait History<T> {
 	fn find_latest<'a, K, F>(&'a self, key_of: F, key: K) -> Option<&'a T>

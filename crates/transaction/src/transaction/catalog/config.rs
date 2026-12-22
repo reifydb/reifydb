@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{change::CatalogTrackConfigChangeOperatio
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType},
+	change::entry::{Change, OperationType},
 	transaction::admin::AdminTransaction,
 };
 

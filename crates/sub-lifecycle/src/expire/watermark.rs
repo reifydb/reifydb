@@ -10,7 +10,10 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
-	change::{Change, OperationType, RowChange, TransactionalCatalogChanges},
+	change::{
+		RowChange, TransactionalCatalogChanges,
+		entry::{Change, OperationType},
+	},
 	interceptor::transaction::{PostCommitContext, PostCommitInterceptor},
 	watermark::{
 		HydrateRule,

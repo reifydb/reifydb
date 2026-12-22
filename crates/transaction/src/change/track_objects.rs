@@ -31,7 +31,7 @@ use reifydb_model::{
 	row::RowSettings,
 };
 
-use crate::change::{Change, TransactionalCatalogChanges, operation::Operation};
+use crate::change::{TransactionalCatalogChanges, entry::Change, operation::Operation};
 
 impl TransactionalCatalogChanges {
 	pub fn add_binding_change(&mut self, change: Change<Binding>) {

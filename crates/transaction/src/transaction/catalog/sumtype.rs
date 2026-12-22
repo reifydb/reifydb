@@ -7,7 +7,11 @@ use reifydb_model::interface::catalog::{
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalSumTypeChanges, history::History},
+	change::{
+		TransactionalSumTypeChanges,
+		entry::{Change, OperationType},
+		history::History,
+	},
 	transaction::admin::AdminTransaction,
 };
 

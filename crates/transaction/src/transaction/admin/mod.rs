@@ -27,7 +27,7 @@ use tracing::instrument;
 use crate::{
 	TransactionId,
 	accumulator::ChangeAccumulator,
-	change::{OperationType, RowChange, TransactionalCatalogChanges, TransactionalChanges},
+	change::{RowChange, TransactionalCatalogChanges, TransactionalChanges, entry::OperationType},
 	dictionary::{DictionaryAllocatorRegistry, store::remove_dictionary_entries},
 	error::TransactionError,
 	interceptor::{

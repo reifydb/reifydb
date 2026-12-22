@@ -259,6 +259,7 @@ impl DatabaseBuilder {
 
 		self.ioc = self.ioc.register(engine.clone());
 		metrics_registry.register_collector(Arc::new(engine.services().compiler.clone()));
+		metrics_registry.register_collector(Arc::new(engine.services().policies.clone()));
 
 		let mut clear_on_failure = ClearIocOnFailure::new(self.ioc.clone());
 

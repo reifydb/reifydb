@@ -5,7 +5,11 @@ use reifydb_model::interface::catalog::{change::CatalogTrackIdentityChangeOperat
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{Change, OperationType, TransactionalIdentityChanges, history::History},
+	change::{
+		TransactionalIdentityChanges,
+		entry::{Change, OperationType},
+		history::History,
+	},
 	interceptor::identity::{IdentityPostCreateContext, IdentityPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };

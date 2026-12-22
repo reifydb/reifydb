@@ -8,8 +8,9 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	vtable::{system::operator_libary::OperatorLibrary, user::registry::UserVTableRegistry},
 };
-use reifydb_core::util::ioc::IocContainer;
+use reifydb_core::{event::catalog::CatalogStamp, util::ioc::IocContainer};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
+use reifydb_policy::cache::PolicyCache;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
@@ -34,7 +35,9 @@ pub struct EngineConfig {
 pub struct Services {
 	pub catalog: Catalog,
 	pub runtime_context: RuntimeContext,
+	pub catalog_stamp: CatalogStamp,
 	pub compiler: Compiler,
+	pub policies: PolicyCache,
 	pub routines: Routines,
 	pub block_encodings: BlockEncodings,
 	pub operators: OperatorLibrary,
@@ -49,8 +52,11 @@ pub struct Services {
 
 impl Services {
 	pub fn new(catalog: Catalog, config: EngineConfig, operator_store: OperatorLibrary) -> Self {
+		let catalog_stamp = CatalogStamp::new();
 		Self {
-			compiler: Compiler::new(catalog.clone(), config.routines.clone()),
+			compiler: Compiler::new(catalog.clone(), config.routines.clone(), catalog_stamp.clone()),
+			policies: PolicyCache::new(catalog_stamp.clone()),
+			catalog_stamp,
 			catalog,
 			runtime_context: config.runtime_context,
 			routines: config.routines,

@@ -18,6 +18,7 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-rql-syntax = { workspace = true }

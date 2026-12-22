@@ -8,7 +8,7 @@ use reifydb_model::interface::catalog::{
 	policy::Policy,
 };
 
-use crate::change::{Change, TransactionalCatalogChanges, operation::Operation};
+use crate::change::{TransactionalCatalogChanges, entry::Change, operation::Operation};
 
 impl TransactionalCatalogChanges {
 	pub fn add_identity_change(&mut self, change: Change<Identity>) {

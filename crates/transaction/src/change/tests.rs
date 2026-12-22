@@ -25,7 +25,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
-use super::{Change, EventTimeAdvance, OperationType, TransactionalCatalogChanges};
+use super::{Change, EventTimeAdvance, TransactionalCatalogChanges, entry::OperationType};
 
 #[test]
 fn column_block_changes_alone_are_not_a_catalog_change() {

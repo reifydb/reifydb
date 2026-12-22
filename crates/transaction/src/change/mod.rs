@@ -54,8 +54,12 @@ use reifydb_value::value::{
 	row_number::RowNumber, sumtype::SumTypeId,
 };
 
-use crate::{TransactionId, change::operation::Operation};
+use crate::{
+	TransactionId,
+	change::{entry::Change, operation::Operation},
+};
 
+pub mod entry;
 pub(crate) mod history;
 pub mod operation;
 pub mod savepoint;
@@ -413,25 +417,18 @@ pub struct TransactionalCatalogChanges {
 
 impl TransactionalCatalogChanges {
 	pub fn has_catalog_changes(&self) -> bool {
-		self.log.iter()
-			.any(|operation| !matches!(operation, Operation::ColumnBlock { .. } | Operation::Test { .. }))
+		self.log.iter().any(|operation| {
+			!matches!(
+				operation,
+				Operation::ColumnBlock { .. }
+					| Operation::Test { .. } | Operation::Identity { .. }
+					| Operation::Authentication { .. } | Operation::AuthenticationMethod { .. }
+					| Operation::Role { .. } | Operation::GrantedRole { .. }
+					| Operation::IdentityAttribute { .. }
+					| Operation::IdentityAttributeValue { .. }
+			)
+		})
 	}
-}
-
-#[derive(Debug, Clone)]
-pub struct Change<T> {
-	pub pre: Option<T>,
-
-	pub post: Option<T>,
-
-	pub op: OperationType,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum OperationType {
-	Create,
-	Update,
-	Delete,
 }
 
 #[derive(Debug, Clone)]

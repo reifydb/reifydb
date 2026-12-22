@@ -19,7 +19,7 @@ use reifydb_model::interface::catalog::{
 };
 use reifydb_value::value::{dictionary::DictionaryId, identity::IdentityId, sumtype::SumTypeId};
 
-use crate::change::OperationType;
+use crate::change::entry::OperationType;
 
 #[derive(Debug, Clone)]
 pub enum Operation {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::History;
-use crate::change::{Change, OperationType};
+use crate::change::entry::{Change, OperationType};
 
 #[derive(Debug, PartialEq)]
 struct Item {

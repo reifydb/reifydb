@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+pub mod cache;
 pub mod enforce;
 pub mod error;
 pub mod evaluate;
@@ -20,7 +21,7 @@ use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyT
 use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::walk::{Walk, inject_plans};
@@ -75,19 +76,14 @@ fn unwrap_require(node: Ast) -> Ast {
 	}
 }
 
-pub fn resolve_write_policies(
+pub(crate) fn resolve_policies(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
-	identity: IdentityId,
 	target_namespace: &str,
 	target_object: &str,
 	operation: &str,
 	target_type: PolicyTargetType,
 ) -> Result<Vec<(Policy, PolicyOperation)>, ValueError> {
-	if identity.is_privileged() {
-		return Ok(vec![]);
-	}
-
 	let policies = catalog.list_all_policies(tx)?;
 	let mut result = Vec::new();
 

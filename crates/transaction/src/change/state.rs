@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{namespace::Namespace, table::Table, view
 
 use crate::{
 	TransactionId,
-	change::{Change, TransactionalCatalogChanges},
+	change::{TransactionalCatalogChanges, entry::Change},
 };
 
 impl TransactionalCatalogChanges {
