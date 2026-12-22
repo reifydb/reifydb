@@ -34,15 +34,21 @@ use crate::{
 
 const BUCKET_NANOS: i64 = 1_000_000_000;
 
+pub(crate) struct Popped {
+	pub(crate) due: Vec<DueEntry>,
+	pub(crate) next: Option<DateTime>,
+}
+
 impl RowTtl {
 	pub(crate) fn push(
 		&self,
 		txn: &mut DeferredTransaction,
 		entries: Vec<(Option<Partition>, DateTime, RowNumber, EncodedKey)>,
 	) -> Result<(), ValueError> {
-		let mut groups: BTreeMap<(Option<Partition>, DateTime), Vec<(RowNumber, EncodedKey)>> = BTreeMap::new();
+		let mut groups: BTreeMap<(Option<Partition>, DateTime), Vec<(RowNumber, DateTime, EncodedKey)>> =
+			BTreeMap::new();
 		for (partition, due, row, key) in entries {
-			groups.entry((partition, bucket(due))).or_default().push((row, key));
+			groups.entry((partition, bucket(due))).or_default().push((row, due, key));
 		}
 		let mut plain: Vec<(RowTtlEntryKey, EncodedPodRow)> = Vec::new();
 		let mut partitioned: Vec<(PartitionedRowTtlEntryKey, EncodedPodRow)> = Vec::new();
@@ -55,14 +61,14 @@ impl RowTtl {
 							due: Asc(due),
 							first_row: Asc(first_row),
 						},
-						batch.encode(),
+						batch.encode(due),
 					)),
 					None => plain.push((
 						RowTtlEntryKey {
 							due: Asc(due),
 							first_row: Asc(first_row),
 						},
-						batch.encode(),
+						batch.encode(due),
 					)),
 				}
 			}
@@ -129,61 +135,86 @@ impl RowTtl {
 				.to_suffix_bytes(),
 			),
 		};
-		txn.operator_queue_get(self.operator, id, &key).map(|payload| Batch::decode(&payload)).transpose()
+		txn.operator_queue_get(self.operator, id, &key).map(|payload| Batch::decode(&payload, due)).transpose()
 	}
 
 	pub(crate) fn pop(
 		&self,
 		txn: &mut DeferredTransaction,
 		partition: &Option<Partition>,
-		through: DateTime,
+		line: DateTime,
 		rows: usize,
-	) -> Result<Vec<DueEntry>, ValueError> {
-		let mut out = Vec::new();
-		while out.len() < rows {
-			let popped: Option<EncodedPodRow> = match partition {
+	) -> Result<Popped, ValueError> {
+		let mut due = Vec::new();
+		let mut kept: Vec<Batch> = Vec::new();
+		let mut full = false;
+		loop {
+			if due.len() >= rows {
+				full = true;
+				break;
+			}
+			let popped: Option<(DateTime, EncodedPodRow)> = match partition {
 				Some(partition) => DueOperatorQueue::<PartitionedRowTtlEntry>::pop_range(
 					&mut queue(txn, self.operator),
 					Bound::Included(&(partition.clone(), DateTime::MIN)),
-					&(partition.clone(), through),
+					&(partition.clone(), line),
 					1,
 				)?
 				.into_iter()
 				.next()
-				.map(|(_, payload)| payload),
-				None => DueOperatorQueue::<RowTtlEntry>::pop_due(
-					&mut queue(txn, self.operator),
-					&through,
-					1,
-				)?
-				.into_iter()
-				.next()
-				.map(|(_, payload)| payload),
+				.map(|(key, payload)| (key.due.0, payload)),
+				None => DueOperatorQueue::<RowTtlEntry>::pop_due(&mut queue(txn, self.operator), &line, 1)?
+					.into_iter()
+					.next()
+					.map(|(key, payload)| (key.due.0, payload)),
 			};
-			let Some(payload) = popped else {
+			let Some((bucket, payload)) = popped else {
 				break;
 			};
-			out.extend(Batch::decode(&payload)?.into_rows().into_iter().map(|(row, key)| DueEntry {
+			let (cut, rest) = Batch::decode(&payload, bucket)?.cut(line);
+			due.extend(cut.into_iter().map(|(row, key)| DueEntry {
 				row,
 				key,
 			}));
+			kept.extend(rest);
 		}
-		Ok(out)
+		let queued = self.earliest_after(
+			txn,
+			partition,
+			if full {
+				DateTime::MIN
+			} else {
+				line
+			},
+		)?;
+		let next = kept.iter().map(Batch::earliest_due).chain(queued).min();
+		let back = kept
+			.into_iter()
+			.flat_map(Batch::into_rows)
+			.map(|(row, at, key)| (partition.clone(), at, row, key))
+			.collect();
+		self.push(txn, back)?;
+		Ok(Popped {
+			due,
+			next,
+		})
 	}
 
-	pub(crate) fn earliest(
+	pub(crate) fn earliest_after(
 		&self,
 		txn: &mut DeferredTransaction,
 		partition: &Option<Partition>,
+		after: DateTime,
 	) -> Result<Option<DateTime>, ValueError> {
+		let from = DateTime::from_nanos(after.to_nanos().saturating_add(1));
 		Ok(match partition {
 			Some(partition) => DueOperatorQueue::<PartitionedRowTtlEntry>::earliest_from(
 				&mut queue(txn, self.operator),
-				&(partition.clone(), DateTime::MIN),
+				&(partition.clone(), from),
 			)?
 			.filter(|key| key.partition.0 == *partition)
 			.map(|key| key.due.0),
-			None => DueOperatorQueue::<RowTtlEntry>::earliest(&mut queue(txn, self.operator))?
+			None => DueOperatorQueue::<RowTtlEntry>::earliest_from(&mut queue(txn, self.operator), &from)?
 				.map(|key| key.due.0),
 		})
 	}
@@ -229,8 +260,5 @@ fn queue(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnOperatorQueu
 
 pub(crate) fn bucket(due: DateTime) -> DateTime {
 	let nanos = due.to_nanos();
-	match nanos.rem_euclid(BUCKET_NANOS) {
-		0 => due,
-		rest => DateTime::from_nanos(nanos.saturating_sub(rest).saturating_add(BUCKET_NANOS)),
-	}
+	DateTime::from_nanos(nanos.saturating_sub(nanos.rem_euclid(BUCKET_NANOS)))
 }

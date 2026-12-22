@@ -91,7 +91,7 @@ impl RowTtl {
 			if write.previous.is_some_and(|previous| previous <= time) {
 				continue;
 			}
-			let due = due::bucket(time.saturating_add(self.ttl));
+			let due = time.saturating_add(self.ttl);
 			added.entry(write.partition.clone()).and_modify(|at| *at = (*at).min(due)).or_insert(due);
 			entries.push((write.partition, due, write.row, write.key));
 		}
@@ -141,14 +141,16 @@ impl RowTtl {
 			return Ok(None);
 		}
 		let partition = self.timer_partition(&timer.key)?;
-		let due = self.pop(txn, &partition, timer.due, CUT_PAGE)?;
-		let view_keys: Vec<EncodedKey> = due.iter().map(|entry| entry.key.clone()).collect();
+		let line = txn.flow_watermark().map_or(timer.due, |at| at.max(timer.due));
+		let popped = self.pop(txn, &partition, line, CUT_PAGE)?;
+		let view_keys: Vec<EncodedKey> = popped.due.iter().map(|entry| entry.key.clone()).collect();
 		let stored = txn.get(&view_keys)?;
-		let mut handled = HashSet::with_capacity(due.len());
+		let mut handled = HashSet::with_capacity(popped.due.len());
 		let mut moved = Vec::new();
 		let mut keys = Vec::new();
 		let mut cut_rows = Vec::new();
-		for (entry, stored) in due.into_iter().zip(stored) {
+		let mut next = popped.next;
+		for (entry, stored) in popped.due.into_iter().zip(stored) {
 			let Some(stored) = stored else {
 				continue;
 			};
@@ -156,21 +158,21 @@ impl RowTtl {
 				continue;
 			}
 			let at = stored_time(&stored)?.saturating_add(self.ttl);
-			if at <= timer.due {
+			if at <= line {
 				cut_rows.push(entry.row);
 				keys.push(entry.key);
 			} else {
+				next = Some(next.map_or(at, |due| due.min(at)));
 				moved.push((partition.clone(), at, entry.row, entry.key));
 			}
 		}
 		self.push(txn, moved)?;
-		let earliest = self.earliest(txn, &partition)?;
-		self.arm(txn, &partition, earliest)?;
+		self.arm(txn, &partition, next)?;
 		Ok(Some(DueCut {
 			partition,
 			rows: cut_rows,
 			keys,
-			emptied: earliest.is_none(),
+			emptied: next.is_none(),
 		}))
 	}
 }

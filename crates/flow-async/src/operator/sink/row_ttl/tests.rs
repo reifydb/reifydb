@@ -1089,17 +1089,20 @@ fn moved_write(row: u64, address: u64, time: i64) -> ViewChange {
 fn batch_lens(ttl: &RowTtl, txn: &mut DeferredTransaction) -> Vec<usize> {
 	txn.operator_queue_peek(ttl.operator, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, Bound::Unbounded, usize::MAX)
 		.into_iter()
-		.map(|(_, payload)| batch::Batch::decode(&payload).unwrap().into_rows().len())
+		.map(|(key, payload)| {
+			let due = RowTtlEntryKey::from_suffix_bytes(key.as_slice()).unwrap().due.0;
+			batch::Batch::decode(&payload, due).unwrap().into_rows().len()
+		})
 		.collect()
 }
 
 #[test]
-fn a_due_rounds_up_to_the_next_whole_second_and_a_whole_second_stays() {
-	// Rounding down cuts a row before its ttl; rounding a whole second up delays every aligned row by a second.
+fn a_due_rounds_down_to_its_whole_second_and_a_whole_second_stays() {
+	// A bucket past the due hides the batch from the fire at the due, so the row outlives its ttl.
 	assert_eq!(due::bucket(DateTime::from_nanos(T0)), DateTime::from_nanos(T0));
-	assert_eq!(due::bucket(DateTime::from_nanos(T0 + 1)), DateTime::from_nanos(T0 + SECOND));
-	assert_eq!(due::bucket(DateTime::from_nanos(T0 + SECOND - 1)), DateTime::from_nanos(T0 + SECOND));
-	assert_eq!(due::bucket(DateTime::from_nanos(-1)), DateTime::from_nanos(0));
+	assert_eq!(due::bucket(DateTime::from_nanos(T0 + 1)), DateTime::from_nanos(T0));
+	assert_eq!(due::bucket(DateTime::from_nanos(T0 + SECOND - 1)), DateTime::from_nanos(T0));
+	assert_eq!(due::bucket(DateTime::from_nanos(-1)), DateTime::from_nanos(-SECOND));
 }
 
 #[test]
@@ -1120,17 +1123,17 @@ fn rows_due_within_one_second_share_one_queue_entry() {
 }
 
 #[test]
-fn a_row_is_armed_at_its_whole_second_and_never_cut_before_its_ttl() {
-	// A timer armed at the raw due or a pop through the raw due breaks the one-second bucket contract.
+fn a_row_is_armed_at_its_exact_due_and_never_cut_before_its_ttl() {
+	// A timer armed on the whole second fires early and must cut nothing, or late and outlives the ttl.
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	let mut ttl = row_ttl(EvictionVisibility::Visible);
 	track(&mut ttl, &mut txn, written(1, T0 + 1));
 
-	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR + SECOND));
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 1 + HOUR));
 	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_none(), "a fire before the ttl must cut nothing");
 	assert!(row_removes(&txn).is_empty());
-	assert!(fire(&mut ttl, &mut txn, T0 + HOUR + SECOND).is_some(), "the whole second past the ttl must cut it");
+	assert!(fire(&mut ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire at the exact due must cut it");
 	assert_eq!(row_removes(&txn).len(), 1);
 }
 
@@ -1216,4 +1219,108 @@ fn a_bucket_over_the_page_spills_into_batches_of_at_most_a_page() {
 	track(&mut ttl, &mut txn, writes);
 
 	assert_eq!(batch_lens(&ttl, &mut txn), vec![CUT_PAGE, CUT_PAGE, 3]);
+}
+
+const MILLI: i64 = 1_000_000;
+
+#[test]
+fn a_row_due_mid_second_is_armed_and_cut_at_its_own_due() {
+	// A due rounded up to the next second leaves the row visible for up to a second past its ttl.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, written(1, T0 + 500 * MILLI));
+
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 500 * MILLI + HOUR), "the timer must sit on the exact due");
+	assert!(fire(&mut ttl, &mut txn, T0 + 500 * MILLI + HOUR).is_some(), "the row must be cut at its due");
+	assert_eq!(row_removes(&txn).len(), 1);
+	assert_eq!(armed(&ttl, &mut txn), None, "no row is left to arm for");
+}
+
+#[test]
+fn a_fire_on_the_start_of_a_second_never_cuts_a_row_due_later_in_it() {
+	// A due rounded down cuts the row up to a second early.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, written(1, T0 + 500 * MILLI));
+
+	assert!(fire(&mut ttl, &mut txn, T0 + HOUR).is_none(), "nothing is due on the start of the second");
+	assert_eq!(row_removes(&txn).len(), 0);
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 500 * MILLI + HOUR), "the timer must move to the exact due");
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), 1, "the row must stay queued");
+}
+
+#[test]
+fn a_fire_mid_second_cuts_the_due_row_and_puts_the_later_rows_of_that_second_back() {
+	// A fire that drops the rows it did not cut never expires them; one that cuts them all expires them early.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, written(1, T0 + 100 * MILLI));
+	track(&mut ttl, &mut txn, written(2, T0 + 600 * MILLI));
+	track(&mut ttl, &mut txn, written(3, T0 + 900 * MILLI));
+
+	assert!(fire(&mut ttl, &mut txn, T0 + 100 * MILLI + HOUR).is_some(), "the first row is due");
+	let removes = row_removes(&txn);
+	assert_eq!(removes.len(), 1, "only the first row is due: {removes:?}");
+	assert_eq!(removes[0].0, RowKey::encoded(VIEW, RowNumber(1)));
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 600 * MILLI + HOUR), "the timer must move to the second row");
+
+	assert!(fire(&mut ttl, &mut txn, T0 + 600 * MILLI + HOUR).is_some(), "the second row is due");
+	assert_eq!(row_removes(&txn).len(), 2);
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 900 * MILLI + HOUR), "the timer must move to the third row");
+
+	assert!(fire(&mut ttl, &mut txn, T0 + 900 * MILLI + HOUR).is_some(), "the third row is due");
+	assert_eq!(row_removes(&txn).len(), 3);
+	assert_eq!(armed(&ttl, &mut txn), None);
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), 0, "no entry may be left");
+}
+
+#[test]
+fn one_fire_cuts_every_row_due_by_the_flow_watermark() {
+	// A cut that stops at the timer's own due needs one fire per due time and runs out of timer rounds.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	for row in 1..=5u64 {
+		track(&mut ttl, &mut txn, written(row, T0 + row as i64 * 300 * MILLI));
+	}
+	track(&mut ttl, &mut txn, written(6, T0 + 10 * SECOND));
+
+	txn.set_flow_watermark(DateTime::from_nanos(T0 + 2 * SECOND + HOUR));
+	assert!(fire(&mut ttl, &mut txn, T0 + 300 * MILLI + HOUR).is_some(), "the fire must cut");
+	assert_eq!(row_removes(&txn).len(), 5, "every row due by the watermark must go in the one fire");
+	assert_eq!(armed(&ttl, &mut txn), Some(T0 + 10 * SECOND + HOUR), "the timer must move to the row left");
+}
+
+#[test]
+fn a_flow_watermark_behind_the_timer_never_holds_a_due_row_back() {
+	// A cut line taken from a stale watermark alone leaves the row the timer fired for in the view.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = row_ttl(EvictionVisibility::Visible);
+	track(&mut ttl, &mut txn, written(1, T0 + 500 * MILLI));
+
+	txn.set_flow_watermark(DateTime::from_nanos(T0));
+	assert!(fire(&mut ttl, &mut txn, T0 + 500 * MILLI + HOUR).is_some(), "the row is due by the timer");
+	assert_eq!(row_removes(&txn).len(), 1);
+}
+
+#[test]
+fn a_partitions_mid_second_fire_puts_back_only_its_own_later_rows() {
+	// A put back that lands in the plain queue or a neighbour partition is never cut by the right timer.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = partitioned_row_ttl();
+	track(&mut ttl, &mut txn, written_in(p1(), 1, T0 + 100 * MILLI));
+	track(&mut ttl, &mut txn, written_in(p1(), 2, T0 + 600 * MILLI));
+	track(&mut ttl, &mut txn, written_in(p2(), 3, T0 + 700 * MILLI));
+
+	fire_in(&mut ttl, &mut txn, p1(), T0 + 100 * MILLI + HOUR);
+	assert_eq!(row_removes(&txn).len(), 1, "only the first row of the first partition is due");
+	assert_eq!(armed_in(&ttl, &mut txn, p1()), Some(T0 + 600 * MILLI + HOUR));
+	assert_eq!(armed_in(&ttl, &mut txn, p2()), Some(T0 + 700 * MILLI + HOUR));
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY), 2);
+	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), 0);
 }

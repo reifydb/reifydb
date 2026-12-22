@@ -4,7 +4,10 @@
 use std::{collections::BTreeMap, mem};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_value::{error::ValueError, value::row_number::RowNumber};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, row_number::RowNumber},
+};
 
 use crate::error::FlowAsyncError;
 
@@ -12,21 +15,23 @@ const STATE: &str = "RowTtlBatch";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Batch {
-	rows: Vec<(RowNumber, EncodedKey)>,
+	rows: Vec<(RowNumber, DateTime, EncodedKey)>,
 }
 
 impl Batch {
-	pub(crate) fn new(rows: Vec<(RowNumber, EncodedKey)>) -> Self {
-		let unique: BTreeMap<RowNumber, EncodedKey> = rows.into_iter().collect();
+	pub(crate) fn new(rows: Vec<(RowNumber, DateTime, EncodedKey)>) -> Self {
+		let unique: BTreeMap<RowNumber, (DateTime, EncodedKey)> =
+			rows.into_iter().map(|(row, due, key)| (row, (due, key))).collect();
 		Self {
-			rows: unique.into_iter().collect(),
+			rows: unique.into_iter().map(|(row, (due, key))| (row, due, key)).collect(),
 		}
 	}
 
 	pub(crate) fn merge(&mut self, newer: Batch) {
-		let mut unique: BTreeMap<RowNumber, EncodedKey> = mem::take(&mut self.rows).into_iter().collect();
-		unique.extend(newer.rows);
-		self.rows = unique.into_iter().collect();
+		let mut unique: BTreeMap<RowNumber, (DateTime, EncodedKey)> =
+			mem::take(&mut self.rows).into_iter().map(|(row, due, key)| (row, (due, key))).collect();
+		unique.extend(newer.rows.into_iter().map(|(row, due, key)| (row, (due, key))));
+		self.rows = unique.into_iter().map(|(row, (due, key))| (row, due, key)).collect();
 	}
 
 	pub(crate) fn split(self, cap: usize) -> Vec<Batch> {
@@ -41,23 +46,44 @@ impl Batch {
 			.collect()
 	}
 
-	pub(crate) fn first_row(&self) -> RowNumber {
-		self.rows.first().map(|(row, _)| *row).expect("a row ttl batch is never empty")
+	pub(crate) fn cut(self, line: DateTime) -> (Vec<(RowNumber, EncodedKey)>, Option<Batch>) {
+		let mut due = Vec::new();
+		let mut kept = Vec::new();
+		for (row, at, key) in self.rows {
+			if at <= line {
+				due.push((row, key));
+			} else {
+				kept.push((row, at, key));
+			}
+		}
+		let kept = (!kept.is_empty()).then_some(Batch {
+			rows: kept,
+		});
+		(due, kept)
 	}
 
-	pub(crate) fn into_rows(self) -> Vec<(RowNumber, EncodedKey)> {
+	pub(crate) fn first_row(&self) -> RowNumber {
+		self.rows.first().map(|(row, ..)| *row).expect("a row ttl batch is never empty")
+	}
+
+	pub(crate) fn earliest_due(&self) -> DateTime {
+		self.rows.iter().map(|(_, due, _)| *due).min().expect("a row ttl batch is never empty")
+	}
+
+	pub(crate) fn into_rows(self) -> Vec<(RowNumber, DateTime, EncodedKey)> {
 		self.rows
 	}
 
-	pub(crate) fn encode(&self) -> EncodedPodRow {
+	pub(crate) fn encode(&self, bucket: DateTime) -> EncodedPodRow {
 		let mut body = Vec::new();
 		write_varint(&mut body, self.rows.len() as u64);
 		let mut previous_row = 0u64;
 		let mut previous_key: &[u8] = &[];
-		for (row, key) in &self.rows {
+		for (row, due, key) in &self.rows {
 			let key = key.as_slice();
 			let shared = previous_key.iter().zip(key).take_while(|(a, b)| a == b).count();
 			write_varint(&mut body, row.0 - previous_row);
+			write_varint(&mut body, due.to_nanos().wrapping_sub(bucket.to_nanos()) as u64);
 			write_varint(&mut body, shared as u64);
 			write_varint(&mut body, (key.len() - shared) as u64);
 			body.extend_from_slice(&key[shared..]);
@@ -67,7 +93,7 @@ impl Batch {
 		EncodedPodRow::new(&body)
 	}
 
-	pub(crate) fn decode(row: &EncodedPodRow) -> Result<Self, ValueError> {
+	pub(crate) fn decode(row: &EncodedPodRow, bucket: DateTime) -> Result<Self, ValueError> {
 		let mut reader = Reader {
 			body: row.body(),
 			at: 0,
@@ -78,6 +104,7 @@ impl Batch {
 		let mut previous_key: Vec<u8> = Vec::new();
 		for _ in 0..count {
 			let delta = reader.varint()?;
+			let offset = reader.varint()?;
 			let shared =
 				usize::try_from(reader.varint()?).map_err(|_| corrupt("shared prefix overflows"))?;
 			let rest = usize::try_from(reader.varint()?).map_err(|_| corrupt("key tail overflows"))?;
@@ -85,9 +112,10 @@ impl Batch {
 				return Err(corrupt("shared prefix is longer than the previous key"));
 			}
 			let row = previous_row.checked_add(delta).ok_or_else(|| corrupt("row number overflows"))?;
+			let due = DateTime::from_nanos(bucket.to_nanos().wrapping_add(offset as i64));
 			let mut key = previous_key[..shared].to_vec();
 			key.extend_from_slice(reader.take(rest)?);
-			rows.push((RowNumber(row), EncodedKey::new(key.clone())));
+			rows.push((RowNumber(row), due, EncodedKey::new(key.clone())));
 			previous_row = row;
 			previous_key = key;
 		}

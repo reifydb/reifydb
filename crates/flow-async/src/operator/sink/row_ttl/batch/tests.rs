@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_value::value::row_number::RowNumber;
+use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::Batch;
 
@@ -13,12 +13,23 @@ fn view_key(row: u64) -> EncodedKey {
 	EncodedKey::new(bytes)
 }
 
-fn entry(row: u64, key: &[u8]) -> (RowNumber, EncodedKey) {
-	(RowNumber(row), EncodedKey::new(key.to_vec()))
+const BUCKET: i64 = 1_000_000_000_000;
+const MILLI: i64 = 1_000_000;
+
+fn bucket() -> DateTime {
+	DateTime::from_nanos(BUCKET)
+}
+
+fn entry(row: u64, key: &[u8]) -> (RowNumber, DateTime, EncodedKey) {
+	(RowNumber(row), bucket(), EncodedKey::new(key.to_vec()))
+}
+
+fn due_entry(row: u64, millis: i64) -> (RowNumber, DateTime, EncodedKey) {
+	(RowNumber(row), DateTime::from_nanos(BUCKET + millis * MILLI), view_key(row))
 }
 
 fn rows_of(batch: &Batch) -> Vec<(u64, Vec<u8>)> {
-	batch.clone().into_rows().into_iter().map(|(row, key)| (row.0, key.as_slice().to_vec())).collect()
+	batch.clone().into_rows().into_iter().map(|(row, _, key)| (row.0, key.as_slice().to_vec())).collect()
 }
 
 #[test]
@@ -51,13 +62,13 @@ fn a_merge_keeps_every_row_of_both_and_the_newer_key_wins() {
 #[test]
 fn a_split_caps_every_part_and_loses_no_row() {
 	// A part over the cap breaks the page bound; a lost row is never cut.
-	let rows: Vec<_> = (1..=10u64).rev().map(|row| (RowNumber(row), view_key(row))).collect();
+	let rows: Vec<_> = (1..=10u64).rev().map(|row| (RowNumber(row), bucket(), view_key(row))).collect();
 	let parts = Batch::new(rows).split(4);
 
 	assert_eq!(parts.iter().map(|part| part.clone().into_rows().len()).collect::<Vec<_>>(), vec![4, 4, 2]);
 	assert_eq!(parts.iter().map(|part| part.first_row().0).collect::<Vec<_>>(), vec![1, 5, 9]);
 	let all: Vec<u64> =
-		parts.into_iter().flat_map(|part| part.into_rows().into_iter().map(|(row, _)| row.0)).collect();
+		parts.into_iter().flat_map(|part| part.into_rows().into_iter().map(|(row, ..)| row.0)).collect();
 	assert_eq!(all, (1..=10).collect::<Vec<_>>());
 }
 
@@ -78,18 +89,18 @@ fn a_batch_reads_back_every_row_and_key_byte_for_byte() {
 		entry(3, b"shared-prefix-a"),
 		entry(4, b"shared-prefix-ab"),
 		entry(u64::MAX, b"x"),
-		(RowNumber(5), view_key(5)),
+		(RowNumber(5), bucket(), view_key(5)),
 	]);
 
-	assert_eq!(Batch::decode(&batch.encode()).unwrap(), batch);
+	assert_eq!(Batch::decode(&batch.encode(bucket()), bucket()).unwrap(), batch);
 }
 
 #[test]
 fn view_keys_of_neighbour_rows_cost_a_fraction_of_their_raw_bytes() {
 	// Without front coding a batch costs the raw keys again and batching saves only the queue entries.
-	let rows: Vec<_> = (1..=1_024u64).map(|row| (RowNumber(1_000_000 + row), view_key(1_000_000 + row))).collect();
-	let raw: usize = rows.iter().map(|(_, key)| key.as_slice().len() + 8).sum();
-	let encoded = Batch::new(rows).encode();
+	let rows: Vec<_> = (1..=1_024u64).map(|row| (RowNumber(1_000_000 + row), bucket(), view_key(1_000_000 + row))).collect();
+	let raw: usize = rows.iter().map(|(_, _, key)| key.as_slice().len() + 8).sum();
+	let encoded = Batch::new(rows).encode(bucket());
 
 	assert!(encoded.body().len() * 4 <= raw, "{} encoded bytes for {raw} raw bytes", encoded.body().len());
 }
@@ -97,19 +108,76 @@ fn view_keys_of_neighbour_rows_cost_a_fraction_of_their_raw_bytes() {
 #[test]
 fn a_cut_short_batch_fails_to_decode() {
 	// A torn payload read as a shorter batch silently drops rows from expiry.
-	let rows: Vec<_> = (1..=8u64).map(|row| (RowNumber(row), view_key(row))).collect();
-	let body = Batch::new(rows).encode().body().to_vec();
+	let rows: Vec<_> = (1..=8u64).map(|row| (RowNumber(row), bucket(), view_key(row))).collect();
+	let body = Batch::new(rows).encode(bucket()).body().to_vec();
 
 	for len in 1..body.len() {
-		assert!(Batch::decode(&EncodedPodRow::new(&body[..len])).is_err(), "decoded a batch cut at {len}");
+		assert!(Batch::decode(&EncodedPodRow::new(&body[..len]), bucket()).is_err(), "decoded a batch cut at {len}");
 	}
 }
 
 #[test]
 fn a_batch_with_trailing_bytes_fails_to_decode() {
 	// Bytes after the last row mean the payload was not written by this codec.
-	let mut body = Batch::new(vec![entry(1, b"a")]).encode().body().to_vec();
+	let mut body = Batch::new(vec![entry(1, b"a")]).encode(bucket()).body().to_vec();
 	body.push(0);
 
-	assert!(Batch::decode(&EncodedPodRow::new(&body)).is_err());
+	assert!(Batch::decode(&EncodedPodRow::new(&body), bucket()).is_err());
+}
+
+fn dues_of(batch: &Batch) -> Vec<(u64, i64)> {
+	batch.clone().into_rows().into_iter().map(|(row, due, _)| (row.0, (due.to_nanos() - BUCKET) / MILLI)).collect()
+}
+
+#[test]
+fn a_batch_reads_back_the_due_of_every_row() {
+	// A due that drifts in the codec cuts its row early or late; 999 is the last offset a second holds.
+	let batch = Batch::new(vec![due_entry(1, 0), due_entry(2, 999), due_entry(3, 500), due_entry(4, 1)]);
+
+	let decoded = Batch::decode(&batch.encode(bucket()), bucket()).unwrap();
+	assert_eq!(dues_of(&decoded), vec![(1, 0), (2, 999), (3, 500), (4, 1)]);
+}
+
+#[test]
+fn a_repeated_row_keeps_the_later_due() {
+	// A row rewritten inside one second must expire at its new time, never at the one it left.
+	let batch = Batch::new(vec![due_entry(7, 100), due_entry(7, 800)]);
+	assert_eq!(dues_of(&batch), vec![(7, 800)]);
+
+	let mut stored = Batch::new(vec![due_entry(4, 900)]);
+	stored.merge(Batch::new(vec![due_entry(4, 200)]));
+	assert_eq!(dues_of(&stored), vec![(4, 200)], "the merged in due is the newer one and must win");
+}
+
+#[test]
+fn a_cut_hands_out_the_rows_due_by_the_line_and_keeps_the_rest() {
+	// A cut that hands out a later row expires it early; one that keeps a due row leaves it visible.
+	let batch = Batch::new(vec![due_entry(1, 100), due_entry(2, 600), due_entry(3, 300), due_entry(4, 301)]);
+
+	let (due, kept) = batch.cut(DateTime::from_nanos(BUCKET + 300 * MILLI));
+	assert_eq!(due.iter().map(|(row, _)| row.0).collect::<Vec<_>>(), vec![1, 3], "a row due at the line is due");
+	let kept = kept.expect("two rows are not due yet");
+	assert_eq!(dues_of(&kept), vec![(2, 600), (4, 301)]);
+	assert_eq!(kept.first_row(), RowNumber(2));
+	assert_eq!(kept.earliest_due(), DateTime::from_nanos(BUCKET + 301 * MILLI));
+}
+
+#[test]
+fn a_cut_past_every_due_keeps_no_batch() {
+	// An empty batch put back would be stored under a first row it does not have.
+	let batch = Batch::new(vec![due_entry(1, 100), due_entry(2, 600)]);
+
+	let (due, kept) = batch.cut(DateTime::from_nanos(BUCKET + 600 * MILLI));
+	assert_eq!(due.len(), 2);
+	assert!(kept.is_none());
+}
+
+#[test]
+fn a_cut_before_every_due_hands_out_nothing() {
+	// A timer that fires on the start of a second must never cut rows due later in that second.
+	let batch = Batch::new(vec![due_entry(1, 100), due_entry(2, 600)]);
+
+	let (due, kept) = batch.cut(bucket());
+	assert!(due.is_empty());
+	assert_eq!(dues_of(&kept.expect("no row is due")), vec![(1, 100), (2, 600)]);
 }
