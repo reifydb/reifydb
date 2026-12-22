@@ -11,7 +11,7 @@ use reifydb_codec::{
 	tag::ValueKind,
 };
 use reifydb_core::interface::change::{Change, Diff};
-#[cfg(all(feature = "mount", reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(all(feature = "mount", reifydb_target = "host"))]
 use reifydb_value::error::ColumnReadReason;
 use reifydb_value::value::{
 	Value,
@@ -27,7 +27,7 @@ use reifydb_value::value::{
 };
 
 use super::{ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, RowCell, RowView, ViewCell};
-#[cfg(all(feature = "mount", reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(all(feature = "mount", reifydb_target = "host"))]
 use crate::flow::operator::view::in_process::cell::column_read;
 use crate::{
 	error::SdkError,
@@ -141,7 +141,7 @@ impl<'a> RowColumns<'a> {
 	}
 }
 
-#[cfg(all(feature = "mount", reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(all(feature = "mount", reifydb_target = "host"))]
 pub(crate) fn entry_ids(
 	rows: &[Row],
 	column: &LayoutColumn,

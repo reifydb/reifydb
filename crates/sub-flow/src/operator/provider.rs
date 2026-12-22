@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use std::sync::Arc;
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_codec::value::encode_params;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::operator_with::codec::encode_apply_with;
 use reifydb_core::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_extension::operator::extern_c::loader::extern_c_operator_loader;
 use reifydb_flow::error::FlowGraphError;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_flow_async::error::FlowAsyncError;
 use reifydb_flow_async::operator::{BoxedHostOperator, provider::OperatorProvider};
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_value::params::Params;
 use reifydb_value::{config::ExtensionParams, error::ValueError};
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use tracing::instrument;
 
 use crate::builder::CustomOperators;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use crate::{
 	error::SubFlowError, operator::extern_c::ExternCOperatorHandle,
 	operator::extern_rust::extern_rust_operator_loader,
@@ -53,7 +53,7 @@ impl OperatorProvider for StandardOperatorProvider {
 			return factory(operator_id, params, with);
 		}
 
-		#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+		#[cfg(reifydb_target = "host")]
 		{
 			if extern_rust_operator_loader().read().has_operator(operator) {
 				return extern_rust_operator_loader().write().create_operator_by_name(
@@ -73,14 +73,14 @@ impl OperatorProvider for StandardOperatorProvider {
 			}))
 		}
 
-		#[cfg(not(all(reifydb_target = "host", not(reifydb_dst))))]
+		#[cfg(not(reifydb_target = "host"))]
 		{
 			Err(ValueError::from(FlowGraphError::ExternUnsupportedOnWasm))
 		}
 	}
 }
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 impl StandardOperatorProvider {
 	#[instrument(name = "flow::provider::create_extern_c_operator", level = "debug", skip(self, params, with), fields(operator = %operator, operator_id = ?operator_id))]
 	fn create_extern_c_operator(

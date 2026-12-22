@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 pub mod extern_c;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 pub mod extern_rust;
 pub mod factory;
 pub mod shutdown;
@@ -18,9 +18,9 @@ use std::{
 	thread,
 };
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use extern_c::load_extern_c_operators;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use extern_rust::load_extern_rust_operators;
 use reifydb_core::{
 	commit::{
@@ -267,7 +267,7 @@ impl FlowSubsystem {
 
 	#[inline]
 	fn maybe_load_extern_operators(config: &FlowConfig, engine: &StandardEngine) {
-		#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+		#[cfg(reifydb_target = "host")]
 		if let Some(ref operators_dir) = config.operators_dir {
 			let event_bus = engine.event_bus();
 			if let Err(e) = load_extern_rust_operators(operators_dir, event_bus) {
@@ -277,7 +277,7 @@ impl FlowSubsystem {
 				panic!("Failed to load extern-C operators from {:?}: {}", operators_dir, e);
 			}
 		}
-		#[cfg(not(all(reifydb_target = "host", not(reifydb_dst))))]
+		#[cfg(not(reifydb_target = "host"))]
 		{
 			let _ = (config, engine);
 		}

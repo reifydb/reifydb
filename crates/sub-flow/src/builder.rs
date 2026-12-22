@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use std::fmt::Debug;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
 	common::{OperatorClass, WindowRequirements},
@@ -13,12 +13,12 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_core::{interface::flow::to_bitmask, metrics::heap::HeapSize};
 use reifydb_flow_async::operator::BoxedHostOperator;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::mount::mount;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::{
 	ManagedMount, ManagedOperator, MountedOperator, NostateMount, NostateOperator, UnmanagedMount,
 	UnmanagedOperator,
@@ -30,14 +30,14 @@ use reifydb_sdk::flow::operator::{
 		top_k::TopKDriver,
 	},
 };
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::{OperatorMetadata, column::operator::OperatorColumn as SdkOperatorColumn};
 use reifydb_value::{config::ExtensionParams, error::ValueError};
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 type TopKey<T> = <<T as WindowedOperator>::Output as OutputRows>::Key;
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 type TopRow<T> = <<T as WindowedOperator>::Output as OutputRows>::Row;
 
 pub(crate) type OperatorFactory =
@@ -77,7 +77,7 @@ impl CustomOperators {
 	}
 }
 
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 fn describe_columns(columns: &[SdkOperatorColumn]) -> Vec<OperatorColumn> {
 	columns.iter()
 		.map(|column| OperatorColumn {
@@ -112,7 +112,7 @@ impl FlowConfigurator {
 		self
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_managed_operator<T>(self) -> Self
 	where
 		T: ManagedOperator + 'static,
@@ -120,7 +120,7 @@ impl FlowConfigurator {
 		self.register_mounted::<ManagedMount<T>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_unmanaged_operator<T>(self) -> Self
 	where
 		T: UnmanagedOperator + 'static,
@@ -128,7 +128,7 @@ impl FlowConfigurator {
 		self.register_mounted::<UnmanagedMount<T>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_nostate_operator<T>(self) -> Self
 	where
 		T: NostateOperator + 'static,
@@ -136,7 +136,7 @@ impl FlowConfigurator {
 		self.register_mounted::<NostateMount<T>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_windowed_operator<T>(self) -> Self
 	where
 		T: Emit + 'static,
@@ -147,7 +147,7 @@ impl FlowConfigurator {
 		self.register_mounted::<RowDriver<T>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_carry_operator<T>(self) -> Self
 	where
 		T: CarryEmit + 'static,
@@ -158,7 +158,7 @@ impl FlowConfigurator {
 		self.register_mounted::<RowDriver<T, Carry>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	pub fn register_top_k_operator<T>(self) -> Self
 	where
 		T: Emit + 'static,
@@ -171,7 +171,7 @@ impl FlowConfigurator {
 		self.register_mounted::<TopKDriver<T>>()
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	fn register_mounted<M>(mut self) -> Self
 	where
 		M: MountedOperator + OperatorMetadata + 'static,
