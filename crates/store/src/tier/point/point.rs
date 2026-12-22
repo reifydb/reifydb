@@ -8,7 +8,7 @@ use crate::tier::point::{
 	pool::entry_bucket,
 };
 
-const OVERWRITE_HOLD_KEYS: usize = 256;
+const OVERWRITE_HOLD_KEYS: usize = 16;
 
 impl<D: PointDomain> PointTier<D> {
 	pub fn get(&self, dimension: D::Dimension, key: &D::Key) -> Option<D::Row> {
@@ -56,8 +56,7 @@ impl<D: PointDomain> PointTier<D> {
 			let mut held = 1;
 			while let Some((_, bucket, key, row)) = placed.next_if(|(next, ..)| *next == index) {
 				if held == OVERWRITE_HOLD_KEYS {
-					drop(shard);
-					shard = self.shard(index).lock();
+					shard.bump();
 					held = 0;
 				}
 				held += 1;
@@ -85,7 +84,13 @@ impl<D: PointDomain> PointTier<D> {
 		while let Some((index, key)) = placed.next() {
 			let mut shard = self.shard(index).lock();
 			remove_key(&mut shard, dimension, key);
+			let mut held = 1;
 			while let Some((_, key)) = placed.next_if(|(next, _)| *next == index) {
+				if held == OVERWRITE_HOLD_KEYS {
+					shard.bump();
+					held = 0;
+				}
+				held += 1;
 				remove_key(&mut shard, dimension, key);
 			}
 		}

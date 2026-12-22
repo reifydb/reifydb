@@ -27,18 +27,21 @@ impl<T> MutexInner<T> {
 
 	pub fn lock(&self) -> MutexGuardInner<'_, T> {
 		MutexGuardInner {
+			mutex: &self.inner,
 			inner: Some(self.inner.lock().expect("loom mutex poisoned")),
 		}
 	}
 
 	pub fn try_lock(&self) -> Option<MutexGuardInner<'_, T>> {
 		self.inner.try_lock().ok().map(|guard| MutexGuardInner {
+			mutex: &self.inner,
 			inner: Some(guard),
 		})
 	}
 }
 
 pub struct MutexGuardInner<'a, T> {
+	mutex: &'a Mutex<T>,
 	pub(crate) inner: Option<MutexGuard<'a, T>>,
 }
 
@@ -49,6 +52,11 @@ impl<'a, T> MutexGuardInner<'a, T> {
 
 	pub(crate) fn restore(&mut self, guard: MutexGuard<'a, T>) {
 		self.inner = Some(guard);
+	}
+
+	pub fn bump(&mut self) {
+		drop(self.take());
+		self.inner = Some(self.mutex.lock().expect("loom mutex poisoned"));
 	}
 }
 

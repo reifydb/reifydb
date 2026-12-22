@@ -42,6 +42,10 @@ pub struct MutexGuardInner<'a, T> {
 	pub(crate) inner: RefMut<'a, T>,
 }
 
+impl<'a, T> MutexGuardInner<'a, T> {
+	pub fn bump(&mut self) {}
+}
+
 impl<'a, T> Deref for MutexGuardInner<'a, T> {
 	type Target = T;
 

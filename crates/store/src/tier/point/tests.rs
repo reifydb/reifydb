@@ -657,6 +657,22 @@ fn a_batched_overwrite_longer_than_one_hold_places_every_row_of_a_shard() {
 	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
 }
 
+#[test]
+fn a_batched_invalidate_longer_than_one_hold_drops_every_named_key_of_a_shard() {
+	// Without resuming at the next key after a lock hand-off, a batch past one hold leaves named keys cached.
+	let tier = sharded(ByteSize::from_mib(4).as_bytes(), 1);
+	let keys: Vec<EncodedKey> = (0..1000u32).map(|index| key(group_a(), CACHED, &index.to_be_bytes())).collect();
+	tier.overwrite(OP_A, keys.iter().map(|key| (key.clone(), row("v"))).collect());
+	let dropped: Vec<EncodedKey> = keys.iter().take(900).cloned().collect();
+
+	tier.invalidate(OP_A, &dropped);
+
+	assert!(dropped.iter().all(|key| tier.get(OP_A, key).is_none()), "every named key must go unknown");
+	assert!(keys.iter().skip(900).all(|key| tier.get(OP_A, key).is_some()), "no unnamed key may be dropped");
+	assert_eq!(tier.entries(), 100);
+	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
+}
+
 use std::borrow::Cow;
 
 use reifydb_codec::key::encode_u8;

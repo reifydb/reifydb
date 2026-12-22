@@ -79,6 +79,13 @@ pub struct MutexGuard<'a, T> {
 	pub(crate) inner: MutexGuardInnerImpl<'a, T>,
 }
 
+impl<'a, T> MutexGuard<'a, T> {
+	#[inline]
+	pub fn bump(&mut self) {
+		self.inner.bump();
+	}
+}
+
 impl<'a, T> Deref for MutexGuard<'a, T> {
 	type Target = T;
 
@@ -101,3 +108,6 @@ impl<'a, T: Debug> Debug for MutexGuard<'a, T> {
 		(**self).fmt(f)
 	}
 }
+
+#[cfg(all(test, not(reifydb_loom), not(reifydb_single_threaded)))]
+mod tests;
