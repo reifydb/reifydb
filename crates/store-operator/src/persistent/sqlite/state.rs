@@ -27,6 +27,8 @@ use crate::{
 
 const READ_CHUNK: usize = 100;
 
+const RANGE_CHUNK: usize = 64;
+
 const GET_COLUMNS: &str = r#""key", "row""#;
 
 const EXISTS_COLUMNS: &str = r#""key", x''"#;
@@ -94,18 +96,35 @@ impl SqlitePersistent {
 			}
 			Scan::Backward => ordered.sort_by_key(|range| Reverse(upper_rank(&range.end))),
 		}
-		let mut cursor = after.cloned();
-		let mut rows: Vec<(EncodedKey, Vec<u8>)> = Vec::new();
-		for range in ordered {
-			if rows.len() >= fetch {
-				break;
+		let joined = match joinable(&ordered, after, scan) {
+			true => scan_joined(conn, operator, &ordered, fetch)?,
+			false => None,
+		};
+		let rows = match joined {
+			Some(rows) => rows,
+			None => {
+				let mut cursor = after.cloned();
+				let mut rows: Vec<(EncodedKey, Vec<u8>)> = Vec::new();
+				for range in ordered {
+					if rows.len() >= fetch {
+						break;
+					}
+					let page = scan_range(
+						conn,
+						operator,
+						range,
+						cursor.as_ref(),
+						fetch - rows.len(),
+						scan,
+					)?;
+					if let Some((key, _)) = page.last() {
+						cursor = Some(key.clone());
+					}
+					rows.extend(page);
+				}
+				rows
 			}
-			let page = scan_range(conn, operator, range, cursor.as_ref(), fetch - rows.len(), scan)?;
-			if let Some((key, _)) = page.last() {
-				cursor = Some(key.clone());
-			}
-			rows.extend(page);
-		}
+		};
 		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()
@@ -169,6 +188,66 @@ fn scan_range(
 		})?
 		.collect::<Result<_, _>>()?;
 	Ok(rows)
+}
+
+fn joinable(ranges: &[&EncodedKeyRange], after: Option<&EncodedKey>, scan: Scan) -> bool {
+	scan == Scan::Forward
+		&& after.is_none()
+		&& ranges.len() >= 4
+		&& ranges
+			.iter()
+			.all(|range| matches!((&range.start, &range.end), (Bound::Included(_), Bound::Excluded(_))))
+		&& ranges.windows(2).all(|pair| match (&pair[0].end, &pair[1].start) {
+			(Bound::Excluded(end), Bound::Included(start)) => end <= start,
+			_ => false,
+		})
+}
+
+fn scan_joined(
+	conn: &Connection,
+	operator: OperatorId,
+	ranges: &[&EncodedKeyRange],
+	fetch: usize,
+) -> Result<Option<Vec<(EncodedKey, Vec<u8>)>>, StoreOperatorError> {
+	let mut rows: Vec<(EncodedKey, Vec<u8>)> = Vec::new();
+	for chunk in ranges.chunks(RANGE_CHUNK) {
+		if rows.len() >= fetch {
+			break;
+		}
+		let ask = fetch - rows.len();
+		let values = (0..chunk.len())
+			.map(|at| format!("(?{}, ?{})", 2 * at + 2, 2 * at + 3))
+			.collect::<Vec<_>>()
+			.join(", ");
+		let sql = format!(
+			r#"WITH "r"("lo", "hi") AS (VALUES {values}) SELECT "s"."key", "s"."row" FROM "r" CROSS JOIN "operator_state" AS "s" WHERE "s"."operator" = ?1 AND "s"."key" >= "r"."lo" AND "s"."key" < "r"."hi" LIMIT ?{}"#,
+			2 * chunk.len() + 2
+		);
+		let mut params = Vec::with_capacity(2 * chunk.len() + 2);
+		params.push(Value::Integer(operator.0 as i64));
+		for range in chunk {
+			let (Bound::Included(lo), Bound::Excluded(hi)) = (&range.start, &range.end) else {
+				return Ok(None);
+			};
+			params.push(Value::Blob(lo.as_slice().to_vec()));
+			params.push(Value::Blob(hi.as_slice().to_vec()));
+		}
+		params.push(Value::Integer(i64::try_from(ask).unwrap_or(i64::MAX)));
+		let mut stmt = conn.prepare_cached(&sql)?;
+		let mut page: Vec<(EncodedKey, Vec<u8>)> = stmt
+			.query_map(params_from_iter(params), |row| {
+				Ok((EncodedKey::new(row.get::<_, Vec<u8>>(0)?), row.get::<_, Vec<u8>>(1)?))
+			})?
+			.collect::<Result<_, _>>()?;
+		if !page.windows(2).all(|pair| pair[0].0 < pair[1].0) {
+			if page.len() >= ask {
+				return Ok(None);
+			}
+			page.sort_by(|left, right| left.0.cmp(&right.0));
+		}
+		rows.extend(page);
+	}
+	Ok(Some(rows))
 }
 
 fn lookup(

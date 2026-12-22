@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod seen;
+
 use std::{
 	cmp::Ordering as KeyOrder,
 	collections::BTreeMap,
@@ -24,6 +26,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::byte_size::ByteSize;
+use seen::{Seen, seen_hash};
 
 use crate::types::{BufferedState, OperatorWrite, Scan, StagedWrite};
 
@@ -68,6 +71,7 @@ pub(crate) type Rows = BTreeMap<EncodedKey, Pending>;
 #[derive(Default)]
 struct FrozenRows {
 	rows: Arc<Rows>,
+	seen: Seen,
 	bytes: u64,
 }
 
@@ -80,6 +84,7 @@ impl FrozenRows {
 #[derive(Default)]
 pub(crate) struct OperatorBuffer {
 	active: Rows,
+	active_seen: Seen,
 	active_bytes: u64,
 	frozen: FrozenRows,
 	bytes: ByteSize,
@@ -115,7 +120,15 @@ fn map_bytes(map: &BTreeMap<EncodedKey, Pending>) -> u64 {
 
 impl OperatorBuffer {
 	fn get(&self, key: &EncodedKey) -> Option<&Pending> {
-		self.active.get(key).or_else(|| self.frozen.rows.get(key))
+		let hash = seen_hash(key);
+		let active = match self.active_seen.contains(&hash) {
+			true => self.active.get(key),
+			false => None,
+		};
+		active.or_else(|| match self.frozen.seen.contains(&hash) {
+			true => self.frozen.rows.get(key),
+			false => None,
+		})
 	}
 
 	fn write(&mut self, write: &OperatorWrite, removal: Removal, delta: &mut Delta) {
@@ -160,6 +173,7 @@ impl OperatorBuffer {
 		let previous = match next {
 			Some(next) => {
 				delta.add(key, &next);
+				self.active_seen.insert(seen_hash(key));
 				self.active.insert(key.clone(), next)
 			}
 			None => self.active.remove(key),
@@ -363,6 +377,7 @@ impl WriteBuffer {
 			};
 			let mut inner = buffer.lock();
 			if inner.active.is_empty() {
+				inner.active_seen.clear();
 				continue;
 			}
 			assert!(
@@ -377,6 +392,7 @@ impl WriteBuffer {
 			bytes += frozen_bytes;
 			inner.frozen = FrozenRows {
 				rows: Arc::clone(&rows),
+				seen: mem::take(&mut inner.active_seen),
 				bytes: frozen_bytes,
 			};
 			maps.push((operator, rows));

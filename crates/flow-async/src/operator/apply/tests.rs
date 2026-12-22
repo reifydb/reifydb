@@ -172,13 +172,14 @@ fn a_zero_forget_alone_gives_a_zero_drop_and_no_hold() {
 
 use std::{
 	ops::Bound,
+	slice::from_ref,
 	sync::{
 		Arc,
 		atomic::{AtomicUsize, Ordering},
 	},
 };
 
-use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{id::object::TableId, object::ObjectId},
@@ -196,10 +197,7 @@ use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::secs, util::hash::Hash128};
 
 use crate::{
-	operator::{
-		host::TxnHostContext,
-		state::{due::due_get, tests::whole_keyspace},
-	},
+	operator::{host::TxnHostContext, state::tests::whole_keyspace},
 	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction,
@@ -270,6 +268,17 @@ fn write_at(
 ) -> Result<(), ValueError> {
 	txn.set_batch_time(Some(DateTime::from_millis(millis)));
 	TxnHostContext::with_forget(txn, OP, forget).state_set(vec![(key.clone(), EncodedPodRow::new(&[1]))])
+}
+
+fn write_many_at(
+	txn: &mut DeferredTransaction,
+	millis: i64,
+	forget: Option<Duration>,
+	keys: &[GroupStateKey],
+) -> Result<(), ValueError> {
+	txn.set_batch_time(Some(DateTime::from_millis(millis)));
+	TxnHostContext::with_forget(txn, OP, forget)
+		.state_set(keys.iter().map(|key| (key.clone(), EncodedPodRow::new(&[1]))).collect())
 }
 
 fn keys(txn: &mut DeferredTransaction, group: GroupId, keyspace: KeyspaceId) -> usize {
@@ -533,7 +542,12 @@ fn queued_dues(txn: &mut DeferredTransaction) -> Vec<(DateTime, GroupId)> {
 }
 
 fn latest(txn: &mut DeferredTransaction, group: GroupId) -> Option<DateTime> {
-	due_get::<DateTime>(&mut TxnHostContext::with_forget(txn, OP, None), &managed_latest_key(group)).unwrap()
+	TxnHostContext::with_forget(txn, OP, None)
+		.state_get(from_ref(&managed_latest_key(group)))
+		.unwrap()
+		.pop()
+		.flatten()
+		.map(|row| decode::<DateTime>(&row).unwrap())
 }
 
 fn armed_forget_pass(txn: &mut DeferredTransaction) -> Option<DateTime> {
@@ -566,6 +580,35 @@ fn arming_a_group_twice_leaves_one_due_row_at_the_later_due_and_latest_names_it(
 
 	assert_eq!(queued_dues(&mut txn), vec![(DateTime::from_millis(14_100), group(1))]);
 	assert_eq!(latest(&mut txn, group(1)), Some(DateTime::from_millis(14_100)), "latest must name the one due row");
+}
+
+#[test]
+fn one_write_over_many_groups_gives_each_group_one_due_row_and_moves_only_the_group_armed_before() {
+	// Without a remove for the one group armed before, its stale due row stays queued and frees the rewritten group
+	// early.
+	let engine = TestEngine::new();
+	let mut txn = forget_pass_txn(&engine);
+	let (operator, _) = managed(2);
+	let span = operator.forget();
+	let groups = [group(1), group(2), group(3)];
+	write_at(&mut txn, 10_000, span, &managed_key(group(1))).unwrap();
+
+	write_many_at(&mut txn, 12_000, span, &groups.map(managed_key)).unwrap();
+
+	let dues = queued_dues(&mut txn);
+	assert_eq!(dues.len(), 3, "one due row per group, and none left at the due of the first write");
+	for group in groups {
+		assert!(
+			dues.contains(&(DateTime::from_millis(14_100), group)),
+			"every group written at 12s must be due at the same later instant"
+		);
+		assert_eq!(
+			latest(&mut txn, group),
+			Some(DateTime::from_millis(14_100)),
+			"latest must name the one due row"
+		);
+	}
+	assert_eq!(forget_pass_timers(&mut txn), vec![14_100], "the armed timer must follow the moved due");
 }
 
 #[test]

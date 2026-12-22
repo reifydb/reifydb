@@ -255,6 +255,12 @@ impl<T: FlowTransaction> IdentityForgetPass for TxnHostContext<'_, T> {
 		self.txn.pending_mut().forget_at_flush(self.target, groups);
 		Ok(())
 	}
+
+	fn group_sweep_identity(&mut self, groups: &[GroupId], limit: usize) -> Result<Option<GroupSweep>, ValueError> {
+		let whole =
+			KeyspaceMask::of((KeyspaceId::HIGHEST_DATA + 1..=KeyspaceId::NODE_COUNTER.0).map(KeyspaceId));
+		StateStore::group_sweep(self, groups, limit, whole).map(Some)
+	}
 }
 
 pub(crate) fn framed_state_key(operator: OperatorId, key: &TaggedKey) -> Result<GroupStateKey, ValueError> {

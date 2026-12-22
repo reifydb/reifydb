@@ -4,8 +4,6 @@
 #[cfg(feature = "runtime")]
 use std::slice::from_ref;
 
-#[cfg(feature = "runtime")]
-use reifydb_codec::row::operator::state::{OperatorState, decode};
 use reifydb_core::key::{
 	operator::keyspace::due::{RollingAgeOutKey, TumblingSealSuffix},
 	typed::direction::{Asc, Desc},
@@ -56,26 +54,6 @@ pub(crate) fn managed_latest_key(group: GroupId) -> GroupStateKey {
 }
 
 #[cfg(feature = "runtime")]
-pub(crate) fn due_set<E: OperatorState>(
-	store: &mut dyn StateStore,
-	key: GroupStateKey,
-	entry: E,
-) -> Result<(), ValueError> {
-	store.state_set(vec![(key, entry.encode_state()?)])
-}
-
-#[cfg(feature = "runtime")]
 pub(crate) fn due_drop(store: &mut dyn StateStore, key: &GroupStateKey) -> Result<(), ValueError> {
 	store.state_remove(from_ref(key))
-}
-
-#[cfg(feature = "runtime")]
-pub(crate) fn due_get<E: OperatorState>(
-	store: &mut dyn StateStore,
-	key: &GroupStateKey,
-) -> Result<Option<E>, ValueError> {
-	match store.state_get(from_ref(key))?.pop().flatten() {
-		Some(payload) => Ok(Some(decode::<E>(&payload)?)),
-		None => Ok(None),
-	}
 }

@@ -66,6 +66,8 @@ pub(crate) struct MockStore {
 	batch_time: Option<DateTime>,
 	rows_visited: usize,
 	range_reads: usize,
+	identity_sweeps: bool,
+	identity_scans: usize,
 	forgotten_at_flush: Vec<GroupId>,
 	queues: HashMap<KeyspaceId, OperatorQueue>,
 }
@@ -76,6 +78,17 @@ impl MockStore {
 			timers: Some(Vec::new()),
 			..Self::default()
 		}
+	}
+
+	pub(crate) fn serving_identity_sweeps() -> Self {
+		Self {
+			identity_sweeps: true,
+			..Self::default()
+		}
+	}
+
+	pub(crate) fn identity_scans(&self) -> usize {
+		self.identity_scans
 	}
 
 	pub(crate) fn set_batch_time(&mut self, at: DateTime) {
@@ -136,6 +149,7 @@ impl IdentityForgetPass for MockStore {
 		let mut left = limit;
 		let mut outcomes = Vec::with_capacity(groups.len());
 		for group in groups {
+			self.identity_scans += 1;
 			let outcome = self.forget_one(*group, left);
 			left = left.saturating_sub(outcome.removed.as_u64() as usize);
 			outcomes.push(outcome);
@@ -146,6 +160,15 @@ impl IdentityForgetPass for MockStore {
 	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
 		self.forgotten_at_flush.extend_from_slice(groups);
 		Ok(())
+	}
+
+	fn group_sweep_identity(&mut self, groups: &[GroupId], limit: usize) -> Result<Option<GroupSweep>, ValueError> {
+		if !self.identity_sweeps {
+			return Ok(None);
+		}
+		let whole =
+			KeyspaceMask::of((KeyspaceId::HIGHEST_DATA + 1..=KeyspaceId::NODE_COUNTER.0).map(KeyspaceId));
+		per_key::group_sweep(self, groups, limit, whole).map(Some)
 	}
 }
 

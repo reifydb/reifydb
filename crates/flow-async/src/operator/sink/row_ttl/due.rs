@@ -163,10 +163,14 @@ impl RowTtl {
 				.into_iter()
 				.next()
 				.map(|(key, payload)| (key.due.0, payload)),
-				None => DueOperatorQueue::<RowTtlEntry>::pop_due(&mut queue(txn, self.operator), &line, 1)?
-					.into_iter()
-					.next()
-					.map(|(key, payload)| (key.due.0, payload)),
+				None => DueOperatorQueue::<RowTtlEntry>::pop_due(
+					&mut queue(txn, self.operator),
+					&line,
+					1,
+				)?
+				.into_iter()
+				.next()
+				.map(|(key, payload)| (key.due.0, payload)),
 			};
 			let Some((bucket, payload)) = popped else {
 				break;

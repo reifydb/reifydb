@@ -8,7 +8,12 @@ use std::{
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
+	row::{
+		bytes::EncodedBytes,
+		operator::state::{OperatorState, decode},
+		pod::EncodedPodRow,
+		shape::RowShape,
+	},
 };
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
@@ -38,12 +43,12 @@ use reifydb_value::{
 
 use crate::{
 	operator::state::{
-		due::{due_get, due_set, managed_due_key, managed_latest_key},
+		due::{managed_due_key, managed_latest_key},
 		forget_pass_outcome::ForgetPassOutcome,
 		seal::rule::SEAL_GATE_STEP,
 	},
 	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
-	transaction::{FlowTransaction, LookupAt, join_forget::JoinDueEntry},
+	transaction::{FlowTransaction, LookupAt, join_forget::JoinDueEntry, state::StateExtension},
 	window::driver::store::WindowStore,
 };
 
@@ -214,26 +219,6 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		Ok(self.operator)
 	}
 
-	fn arm_forget_pass(&mut self, group: GroupId) -> Result<(Option<DateTime>, DateTime), ValueError> {
-		let Some(forget) = self.forget else {
-			return internal_err!("operator {} wrote managed state but has no forget", self.operator);
-		};
-		let latest = managed_latest_key(group);
-		let previous = due_get::<DateTime>(self, &latest)?;
-		let due = forget_pass_due(self.batch_time, forget);
-		let due = previous.map_or(due, |previous| previous.max(due));
-		let left = previous.filter(|previous| *previous != due);
-		if let Some(previous) = left {
-			DueOperatorQueue::<CustomManagedDue>::remove(self, &[managed_due_key(previous, group)])?;
-		}
-		DueOperatorQueue::<CustomManagedDue>::arm(
-			self,
-			vec![(managed_due_key(due, group), EncodedPodRow::new(&[]))],
-		)?;
-		due_set(self, latest, due)?;
-		Ok((left, due))
-	}
-
 	fn arm_forget_passes(&mut self, groups: &BTreeSet<GroupId>) -> Result<(), ValueError> {
 		let target = replace(&mut self.target, self.operator);
 		let armed = self.arm_node_forget_passes(groups);
@@ -242,13 +227,34 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 	}
 
 	fn arm_node_forget_passes(&mut self, groups: &BTreeSet<GroupId>) -> Result<(), ValueError> {
+		if groups.is_empty() {
+			return Ok(());
+		}
+		let Some(forget) = self.forget else {
+			return internal_err!("operator {} wrote managed state but has no forget", self.operator);
+		};
+		let latest_keys: Vec<GroupStateKey> = groups.iter().map(|group| managed_latest_key(*group)).collect();
+		let stored = self.txn.state_get(self.target, &latest_keys)?;
+		let fresh = forget_pass_due(self.batch_time, forget);
 		let mut left = BTreeSet::new();
 		let mut lowest: Option<DateTime> = None;
-		for group in groups {
-			let (moved, due) = self.arm_forget_pass(*group)?;
-			left.extend(moved);
+		let mut removes = Vec::new();
+		let mut arms = Vec::with_capacity(groups.len());
+		let mut sets = Vec::with_capacity(groups.len());
+		for ((group, latest), stored) in groups.iter().zip(latest_keys).zip(stored) {
+			let previous = stored.map(|payload| decode::<DateTime>(&payload)).transpose()?;
+			let due = previous.map_or(fresh, |previous| previous.max(fresh));
+			if let Some(previous) = previous.filter(|previous| *previous != due) {
+				removes.push(managed_due_key(previous, *group));
+				left.insert(previous);
+			}
+			arms.push((managed_due_key(due, *group), EncodedPodRow::new(&[])));
+			sets.push((latest, due.encode_state()?));
 			lowest = Some(lowest.map_or(due, |seen| seen.min(due)));
 		}
+		DueOperatorQueue::<CustomManagedDue>::remove(self, &removes)?;
+		DueOperatorQueue::<CustomManagedDue>::arm(self, arms)?;
+		self.txn.state_set(self.target, sets)?;
 		let Some(lowest) = lowest else {
 			return Ok(());
 		};

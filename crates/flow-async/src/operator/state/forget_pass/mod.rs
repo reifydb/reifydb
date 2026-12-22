@@ -18,11 +18,11 @@ use reifydb_core::{
 	},
 	state::{
 		operator_queue::OperatorQueueEntry,
-		timer::{StateStore, sweep_order},
+		timer::{GroupSweep, StateStore, sweep_order},
 		typed::SuffixBytes,
 	},
 };
-use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::{count::Count, error::ValueError, reifydb_assertions};
 
 use crate::operator::state::forget_pass_outcome::ForgetPassOutcome;
 
@@ -39,6 +39,14 @@ pub trait IdentityForgetPass: StateStore {
 	-> Result<Vec<ForgetPassOutcome>, ValueError>;
 
 	fn forget_at_flush(&mut self, groups: &[GroupId]) -> Result<(), ValueError>;
+
+	fn group_sweep_identity(
+		&mut self,
+		_groups: &[GroupId],
+		_limit: usize,
+	) -> Result<Option<GroupSweep>, ValueError> {
+		Ok(None)
+	}
 }
 
 pub struct StoreForgetter;
@@ -359,7 +367,6 @@ where
 		store.remove_root_siblings(&doomed)?;
 		forgetter.forget(store, &doomed)?;
 	}
-
 	let mut spent = 0usize;
 	let mut still_queued: Vec<GroupId> = Vec::new();
 	let mut forgetting: Vec<GroupId> = Vec::new();
@@ -387,7 +394,33 @@ where
 	if available == 0 {
 		still_queued.extend(forgetting);
 	} else if !forgetting.is_empty() {
-		let outcomes = store.forget_identities(&forgetting, available)?;
+		let identities =
+			store.group_sweep_identity(&forgetting, available)?.filter(|identity| identity.complete);
+		let outcomes = match identities {
+			Some(identity) => {
+				let identity = identity.rows;
+				let mut counts: HashMap<GroupId, u64> = HashMap::new();
+				let mut keys: Vec<GroupStateKey> = Vec::with_capacity(identity.len());
+				for (key, _) in identity {
+					let Some(group) = key.group() else {
+						return internal_err!("a swept identity key does not name its group");
+					};
+					*counts.entry(group).or_default() += 1;
+					keys.push(key);
+				}
+				if !keys.is_empty() {
+					store.state_remove(&keys)?;
+				}
+				forgetting
+					.iter()
+					.map(|group| ForgetPassOutcome {
+						removed: Count::new(counts.get(group).copied().unwrap_or(0)),
+						more: false,
+					})
+					.collect()
+			}
+			None => store.forget_identities(&forgetting, available)?,
+		};
 		for (group, outcome) in forgetting.into_iter().zip(outcomes) {
 			spent += outcome.removed.as_u64() as usize;
 			match outcome.more {

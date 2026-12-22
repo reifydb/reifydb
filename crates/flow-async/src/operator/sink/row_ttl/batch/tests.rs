@@ -6,15 +6,15 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::Batch;
 
+const BUCKET: i64 = 1_000_000_000_000;
+const MILLI: i64 = 1_000_000;
+
 fn view_key(row: u64) -> EncodedKey {
 	let mut bytes = vec![0xfc, 0x02];
 	bytes.extend_from_slice(&16_437u64.to_be_bytes());
 	bytes.extend_from_slice(&(!row).to_be_bytes());
 	EncodedKey::new(bytes)
 }
-
-const BUCKET: i64 = 1_000_000_000_000;
-const MILLI: i64 = 1_000_000;
 
 fn bucket() -> DateTime {
 	DateTime::from_nanos(BUCKET)
@@ -98,7 +98,8 @@ fn a_batch_reads_back_every_row_and_key_byte_for_byte() {
 #[test]
 fn view_keys_of_neighbour_rows_cost_a_fraction_of_their_raw_bytes() {
 	// Without front coding a batch costs the raw keys again and batching saves only the queue entries.
-	let rows: Vec<_> = (1..=1_024u64).map(|row| (RowNumber(1_000_000 + row), bucket(), view_key(1_000_000 + row))).collect();
+	let rows: Vec<_> =
+		(1..=1_024u64).map(|row| (RowNumber(1_000_000 + row), bucket(), view_key(1_000_000 + row))).collect();
 	let raw: usize = rows.iter().map(|(_, _, key)| key.as_slice().len() + 8).sum();
 	let encoded = Batch::new(rows).encode(bucket());
 
@@ -112,7 +113,10 @@ fn a_cut_short_batch_fails_to_decode() {
 	let body = Batch::new(rows).encode(bucket()).body().to_vec();
 
 	for len in 1..body.len() {
-		assert!(Batch::decode(&EncodedPodRow::new(&body[..len]), bucket()).is_err(), "decoded a batch cut at {len}");
+		assert!(
+			Batch::decode(&EncodedPodRow::new(&body[..len]), bucket()).is_err(),
+			"decoded a batch cut at {len}"
+		);
 	}
 }
 

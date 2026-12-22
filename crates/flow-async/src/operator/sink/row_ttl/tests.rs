@@ -36,6 +36,7 @@ const T0: i64 = 1_000_000_000_000;
 const HOUR: i64 = 3_600 * 1_000_000_000;
 const HALF: i64 = HOUR / 2;
 const SECOND: i64 = 1_000_000_000;
+const MILLI: i64 = 1_000_000;
 const VIEW: StorageId = StorageId::View(ViewId(1));
 
 fn p1() -> Partition {
@@ -1220,8 +1221,6 @@ fn a_bucket_over_the_page_spills_into_batches_of_at_most_a_page() {
 
 	assert_eq!(batch_lens(&ttl, &mut txn), vec![CUT_PAGE, CUT_PAGE, 3]);
 }
-
-const MILLI: i64 = 1_000_000;
 
 #[test]
 fn a_row_due_mid_second_is_armed_and_cut_at_its_own_due() {

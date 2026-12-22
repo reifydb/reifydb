@@ -667,3 +667,158 @@ fn a_split_batch_keeps_its_rest_under_its_head_key_and_a_spent_batch_leaves_the_
 		"and every group it named is forgotten"
 	);
 }
+
+#[test]
+fn a_batched_drain_over_an_identity_sweep_frees_identity_rows_without_one_scan_per_group() {
+	// Without the whole sweep each queued group costs one more identity range scan, which stalls the data slice
+	// behind the pass.
+	let mut store = MockStore::serving_identity_sweeps();
+	let groups = [doomed_group(), bystander_group(), third_group()];
+	for group in groups {
+		seed(&mut store, &key(group, KeyspaceId::ACCUMULATOR, 1));
+		seed(&mut store, &key(group, KeyspaceId::GUEST_ROW_MAPPING, 1));
+		enqueue(&mut store, &[group]).unwrap();
+	}
+
+	let outcome = drain(&mut store, &mut StoreForgetter, 256).unwrap();
+
+	assert_eq!(
+		store.identity_scans(),
+		0,
+		"a whole sweep already holds every identity key, so no group may be scanned again"
+	);
+	assert_eq!(outcome.freed, 6, "one data row and one identity row from each of the three groups");
+	for group in groups {
+		assert!(
+			!present(&mut store, &key(group, KeyspaceId::ACCUMULATOR, 1)),
+			"the data key must be forgotten"
+		);
+		assert!(
+			!present(&mut store, &key(group, KeyspaceId::GUEST_ROW_MAPPING, 1)),
+			"the identity key must be forgotten in the same pass"
+		);
+	}
+	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "every drained group must leave the queue");
+}
+
+struct MintingForgetter;
+
+impl Forgetter for MintingForgetter {
+	fn forget(
+		&mut self,
+		store: &mut dyn StateStore,
+		rows: &[(GroupStateKey, EncodedPodRow)],
+	) -> Result<(), ValueError> {
+		// Mirrors the engine, where emitting a remove resolves a row number and so writes a mapping row.
+		let mut minted = Vec::new();
+		for (data, _) in rows {
+			let group = data.group().expect("a swept data key names its group");
+			minted.push((key(group, KeyspaceId::GROUP_ROW_MAPPING, 9), EncodedPodRow::new(&[0u8])));
+		}
+		store.state_set(minted)?;
+		let keys: Vec<GroupStateKey> = rows.iter().map(|(key, _)| key.clone()).collect();
+		store.state_remove(&keys)
+	}
+}
+
+#[test]
+fn identity_rows_the_forgetter_writes_during_the_pass_are_removed_by_that_pass() {
+	// Without the identity read after the forgetter, a mapping row it writes outlives its group forever.
+	let mut store = MockStore::serving_identity_sweeps();
+	let groups = [doomed_group(), bystander_group(), third_group()];
+	for group in groups {
+		seed(&mut store, &key(group, KeyspaceId::ACCUMULATOR, 1));
+		enqueue(&mut store, &[group]).unwrap();
+	}
+
+	let outcome = drain(&mut store, &mut MintingForgetter, 256).unwrap();
+
+	assert_eq!(
+		store.identity_scans(),
+		0,
+		"the batched identity read must serve the pass, or the test pins nothing"
+	);
+	for group in groups {
+		assert!(
+			!present(&mut store, &key(group, KeyspaceId::GROUP_ROW_MAPPING, 9)),
+			"a mapping row written while forgetting must not survive the pass that finishes its group"
+		);
+	}
+	assert_eq!(outcome.freed, 6, "one data row and one written mapping row from each of the three groups");
+	assert!(queued(&mut store, 256).unwrap().groups.is_empty(), "every drained group must leave the queue");
+}
+
+#[test]
+fn the_forgetter_of_an_identity_sweep_is_handed_the_data_keys_and_never_an_identity_key() {
+	// Without the split by keyspace the forgetter would be handed row mappings it must never see.
+	let mut store = MockStore::serving_identity_sweeps();
+	let mut data = Vec::new();
+	for group in [doomed_group(), bystander_group(), third_group()] {
+		data.push(key(group, KeyspaceId::ACCUMULATOR, 1));
+		seed(&mut store, &key(group, KeyspaceId::ACCUMULATOR, 1));
+		seed(&mut store, &key(group, KeyspaceId::GUEST_ROW_MAPPING, 1));
+		seed(&mut store, &key(group, KeyspaceId::NODE_COUNTER, 1));
+		enqueue(&mut store, &[group]).unwrap();
+	}
+	let mut forgetter = RecordingForgetter::default();
+
+	drain(&mut store, &mut forgetter, 256).unwrap();
+
+	forgetter.seen.sort_by(|left, right| left.as_encoded().cmp(right.as_encoded()));
+	data.sort_by(|left, right| left.as_encoded().cmp(right.as_encoded()));
+	assert_eq!(forgetter.seen, data, "the forgetter must receive the three data keys and nothing else");
+}
+
+#[test]
+fn a_data_sweep_cut_by_the_budget_falls_back_and_leaves_the_cut_group_wholly_unforgotten() {
+	// Without the fallback a cut sweep reads as complete and the cut group leaves the queue with its rows still
+	// stored.
+	let mut store = MockStore::serving_identity_sweeps();
+	let mut survivors: Vec<GroupStateKey> =
+		(0..3).map(|i| key(bystander_group(), KeyspaceId::ACCUMULATOR, i)).collect();
+	survivors.push(key(bystander_group(), KeyspaceId::GUEST_ROW_MAPPING, 1));
+	let fitting =
+		[key(third_group(), KeyspaceId::ACCUMULATOR, 1), key(third_group(), KeyspaceId::GUEST_ROW_MAPPING, 1)];
+	for k in survivors.iter().chain(&fitting) {
+		seed(&mut store, k);
+	}
+	enqueue(&mut store, &[third_group()]).unwrap();
+	enqueue(&mut store, &[bystander_group()]).unwrap();
+
+	let outcome = drain(&mut store, &mut StoreForgetter, 2).unwrap();
+
+	assert_eq!(outcome.still_queued, vec![bystander_group()], "the cut group must stay queued");
+	assert!(survivors.iter().all(|k| present(&mut store, k)), "not one row of the cut group may be forgotten");
+	assert!(!present(&mut store, &fitting[0]), "the group that fits inside the page must lose its data row");
+}
+
+#[test]
+fn an_identity_read_cut_by_the_budget_keeps_its_group_queued_until_no_identity_row_is_left() {
+	// Without the fallback a cut identity read counts as whole and the group leaves the queue with rows still
+	// stored.
+	let mut store = MockStore::serving_identity_sweeps();
+	let group = doomed_group();
+	let mappings: Vec<GroupStateKey> = (0..5).map(|i| key(group, KeyspaceId::GUEST_ROW_MAPPING, i)).collect();
+	seed(&mut store, &key(group, KeyspaceId::ACCUMULATOR, 1));
+	for mapping in &mappings {
+		seed(&mut store, mapping);
+	}
+	enqueue(&mut store, &[group]).unwrap();
+
+	let first = drain(&mut store, &mut StoreForgetter, 3).unwrap();
+
+	let left = mappings.iter().filter(|mapping| present(&mut store, mapping)).count();
+	assert!(left > 0, "the fixture's budget freed every identity row at once, so the cut is held to nothing");
+	assert_eq!(first.still_queued, vec![group], "a group with identity rows left must stay queued");
+	assert!(is_queued(&mut store, group), "the queue row must outlive a pass that left identity rows behind");
+
+	for _ in 0..5 {
+		drain(&mut store, &mut StoreForgetter, 3).unwrap();
+	}
+
+	assert!(
+		mappings.iter().all(|mapping| !present(&mut store, mapping)),
+		"later passes must free every identity row"
+	);
+	assert!(!is_queued(&mut store, group), "the group must leave the queue once nothing of it is left");
+}
