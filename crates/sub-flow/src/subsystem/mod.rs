@@ -159,7 +159,7 @@ impl FlowSubsystem {
 		let load_batch_bytes =
 			ByteSize::from_bytes(engine.catalog().get_config_uint64(ConfigKey::FlowLoadBatchBytes));
 
-		let supervisor_handle = flow_scope.spawn_flow(
+		let supervisor_handle = flow_scope.spawn_signal(
 			"flow-supervisor",
 			FlowSupervisor::new(FlowSupervisorParams {
 				engine: engine.clone(),
