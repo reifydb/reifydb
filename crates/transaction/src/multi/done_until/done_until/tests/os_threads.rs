@@ -173,3 +173,16 @@ fn done_until_monotonic_under_concurrent_inline_and_advancer() {
 	stop.store(true, Ordering::Relaxed);
 	sampler.join().unwrap();
 }
+
+#[test]
+fn a_mark_wait_lasts_its_whole_timeout() {
+	// A wait that returns early must fail here, otherwise a slow commit is reported as a timeout.
+	let done_until = DoneUntil::new("done_until".into());
+	done_until.register_in_flight(CommitVersion(1));
+
+	let start = Clock::Real.instant();
+	done_until.wait_for_mark_timeout(CommitVersion(1), Duration::from_milliseconds(100).unwrap());
+	let elapsed = start.elapsed();
+
+	assert!(elapsed.as_millis() >= 100 && elapsed.as_millis() < 200, "Should respect timeout duration");
+}

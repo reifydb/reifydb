@@ -93,13 +93,9 @@ fn test_timeout_behavior() {
 	let done_until = DoneUntil::new("done_until".into());
 	done_until.register_in_flight(CommitVersion(1));
 
-	let clock = Clock::Real;
-	let start = clock.instant();
 	let result = done_until.wait_for_mark_timeout(CommitVersion(1), Duration::from_milliseconds(100).unwrap());
-	let elapsed = start.elapsed();
 
 	assert!(!result, "Should timeout waiting for uncompleted version");
-	assert!(elapsed.as_millis() >= 100 && elapsed.as_millis() < 200, "Should respect timeout duration");
 }
 
 #[test]
