@@ -4,6 +4,8 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_core::interface::catalog::id::object::NamespaceId;
+use reifydb_engine::queue::lookup::find_queue_id;
+use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_subscription::delivery::DurableConsumerId;
 use reifydb_testing::prelude::*;
 use reifydb_transaction::transaction::Transaction;
@@ -92,6 +94,27 @@ fn a_new_consume_takes_over() {
 	let stats = h.consumers.consumer_stats();
 	assert_eq!(stats.len(), 1);
 	assert_eq!(stats[0].worker, "w2");
+}
+
+#[test]
+fn a_closing_consumer_passes_its_wake_on() {
+	// Without the hand-over the next consumer must sleep until its idle cap although a record is ready.
+	let h = harness();
+	let queue_name = format!("system::subscription::queue::ds_{}", h.subscription_id("feed"));
+	let queue =
+		find_queue_id(h.db.engine(), IdentityId::root(), &queue_name).expect("the subscription has a queue");
+	let registry = h.db.engine().queue_wake();
+	let connection = h.connection();
+	let (consumer, _) = h.consume(connection, FEED, 1, LONG_LEASE);
+	h.db.poll_until(|| (registry.parked(queue) == 1).then_some(()), TIMEOUT).expect("the idle consumer must park");
+	let next = Arc::new(WaiterHandle::new());
+	registry.register(queue, next.clone());
+
+	h.consumers.cancel(connection, &[consumer]);
+	registry.nudge(queue, 1);
+
+	h.db.poll_until(|| next.wait_timeout(Duration::zero()).then_some(()), TIMEOUT)
+		.expect("the wake of a closing consumer must reach the next one");
 }
 
 #[test]

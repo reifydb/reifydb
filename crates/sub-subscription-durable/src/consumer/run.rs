@@ -195,6 +195,7 @@ impl Actor for ConsumerActor {
 				if let CloseCause::Closed(reason) = cause {
 					self.shared.delivery.deliver_closed(self.shared.id, Some(reason));
 				}
+				self.consumers.engine().queue_wake().nudge(self.shared.queue, 1);
 				Directive::Stop
 			}
 		}
