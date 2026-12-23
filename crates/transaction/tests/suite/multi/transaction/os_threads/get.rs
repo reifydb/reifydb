@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 
-use super::test_multi;
-use crate::{as_key, as_values};
+use crate::{as_key, as_values, multi::transaction::test_multi};
 
 const N: u64 = 100;
 

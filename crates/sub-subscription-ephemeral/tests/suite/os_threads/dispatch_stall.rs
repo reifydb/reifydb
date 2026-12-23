@@ -105,7 +105,7 @@ fn a_worker_that_never_finishes_a_dispatch_aborts_naming_the_worker() {
 	}
 
 	let child = run_child_with_limit(
-		"dispatch_stall::a_worker_that_never_finishes_a_dispatch_aborts_naming_the_worker",
+		"os_threads::dispatch_stall::a_worker_that_never_finishes_a_dispatch_aborts_naming_the_worker",
 		Duration::from_seconds(60).unwrap(),
 	);
 	assert!(

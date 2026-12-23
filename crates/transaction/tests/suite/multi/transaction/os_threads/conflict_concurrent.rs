@@ -22,8 +22,10 @@ use reifydb_core::key::{any::TaggedKey, bound::TaggedKeyBoundRange};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::{RangeScope, transaction::write::MultiWriteTransaction};
 
-use super::test_multi;
-use crate::{as_key, as_values, from_bytes, multi::transaction::FromRow};
+use crate::{
+	as_key, as_values, from_bytes,
+	multi::transaction::{FromRow, test_multi},
+};
 
 const ACCOUNTS: u64 = 40;
 const OPENING: u64 = 100;

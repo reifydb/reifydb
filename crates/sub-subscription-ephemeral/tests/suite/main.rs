@@ -4,10 +4,10 @@
 mod backfill;
 mod consume_worker_loss;
 mod dispatch_commit;
-mod dispatch_stall;
 mod gate;
 mod hydrate;
 mod options;
+mod os_threads;
 mod parity;
 mod poller_delivery;
 mod register_failure;

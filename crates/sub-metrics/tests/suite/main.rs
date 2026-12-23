@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 mod accumulator;
-mod concurrency;
 mod drain;
 mod enforcement;
 mod epoch_domain;
@@ -11,6 +10,7 @@ mod lifecycle_domain;
 mod multi_point;
 mod multi_range;
 mod operator_stream;
+mod os_threads;
 mod proc_domain;
 mod profiler_reader;
 mod runtime_domain;

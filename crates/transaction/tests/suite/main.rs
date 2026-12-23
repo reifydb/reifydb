@@ -3,9 +3,8 @@
 
 mod commit;
 mod dictionary_intern;
-mod done_until_concurrent;
 mod multi;
+mod os_threads;
 mod removal_range_visibility;
 mod simulation;
-mod single_per_key_lock;
 mod transaction;
