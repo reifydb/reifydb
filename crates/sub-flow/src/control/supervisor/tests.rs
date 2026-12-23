@@ -40,8 +40,8 @@ use reifydb_core::{
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_runtime::{
 	actor::{
-		context::Context,
-		mailbox::ActorRef,
+		context::{CancellationToken, Context},
+		mailbox::{ActorRef, SendError},
 		system::{ActorConfig, ActorSystem},
 		traits::{Actor, Directive},
 	},
@@ -59,8 +59,8 @@ use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-	FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams, flow_log_floor,
-	owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
+	FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams, expect_sent_unless_stopping,
+	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
 };
 use crate::{
 	builder::CustomOperators,
@@ -656,4 +656,48 @@ pub(crate) fn log_floor_interlock() {
 	if let Some(interlock) = LOG_FLOOR_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
 		interlock();
 	}
+}
+
+struct SupervisorMailbox;
+
+impl Actor for SupervisorMailbox {
+	type State = ();
+	type Message = FlowSupervisorMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), _msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		Directive::Continue
+	}
+}
+
+fn supervisor_context(cancel: CancellationToken) -> Context<FlowSupervisorMessage> {
+	let system = ActorSystem::testing(Clock::testing());
+	let mailbox: ActorRef<FlowSupervisorMessage> =
+		system.spawner().spawn_flow("supervisor-mailbox", SupervisorMailbox).actor_ref().clone();
+	Context::new(mailbox, system, cancel)
+}
+
+#[test]
+fn a_helper_that_closed_during_a_stop_does_not_stop_the_process() {
+	// A stop closes the helpers while the last scan still runs, so a lost message must not abort a clean stop.
+	let cancel = CancellationToken::new();
+	let ctx = supervisor_context(cancel.clone());
+	cancel.cancel();
+	expect_sent_unless_stopping(&ctx, Err(SendError::Closed(())), || "the evictor is stopped".to_string());
+}
+
+#[test]
+#[should_panic(expected = "the evictor is stopped")]
+fn a_helper_that_closed_without_a_stop_still_stops_the_process() {
+	// Without this panic the supervisor would run on while nobody frees the commit queue.
+	let ctx = supervisor_context(CancellationToken::new());
+	expect_sent_unless_stopping(&ctx, Err(SendError::Closed(())), || "the evictor is stopped".to_string());
+}
+
+#[test]
+fn a_message_that_was_sent_never_stops_the_process() {
+	// An inverted check would abort on every healthy send.
+	let ctx = supervisor_context(CancellationToken::new());
+	expect_sent_unless_stopping(&ctx, Ok::<(), SendError<()>>(()), || "the evictor is stopped".to_string());
 }

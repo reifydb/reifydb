@@ -26,7 +26,7 @@ use crate::{
 	commit::committer::{CommitterMessage, FlowSlice, SliceCommitReply},
 	control::supervisor::{
 		FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, RemoveDroppedGate, SupervisorState,
-		orphan::remove_view_keys, owned_queues_of, retire_flow, wake_sets,
+		expect_sent_unless_stopping, orphan::remove_view_keys, owned_queues_of, retire_flow, wake_sets,
 	},
 	discovery::ddl::{DroppedView, extract_deleted_flow_ids, extract_dropped_views, extract_new_flows},
 };
@@ -78,16 +78,13 @@ impl FlowSupervisor {
 				});
 				let _ = self_ref.send(FlowSupervisorMessage::Stopped);
 			});
-			if handle
-				.actor_ref()
-				.send(FlowActorMessage::Stop {
-					delete_checkpoint: false,
-					reply,
-				})
-				.is_err()
-			{
-				panic!("unit {} stopped before it could be re-formed", head.0);
-			}
+			let sent = handle.actor_ref().send(FlowActorMessage::Stop {
+				delete_checkpoint: false,
+				reply,
+			});
+			expect_sent_unless_stopping(ctx, sent, || {
+				format!("unit {} stopped before it could be re-formed", head.0)
+			});
 			changed = true;
 		}
 		let reformed: BTreeSet<FlowId> = reforms.values().flatten().copied().collect();

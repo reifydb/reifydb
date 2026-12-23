@@ -22,7 +22,7 @@ use crate::control::{
 	health::StallWatch,
 	supervisor::{
 		FLOW_STALL_CHECK_INTERVAL_MS, FLOW_STALL_TIMEOUT_MS, FlowSupervisor, FlowSupervisorMessage,
-		SupervisorState, downstream_units, flow_log_floor, reader_units,
+		SupervisorState, downstream_units, expect_sent_unless_stopping, flow_log_floor, reader_units,
 	},
 };
 
@@ -54,9 +54,9 @@ impl FlowSupervisor {
 				flows: unit,
 				reason,
 			});
-			if sent.is_err() && !ctx.is_cancelled() {
-				panic!("flow supervisor could not queue the downstream poison of view {}", view.0);
-			}
+			expect_sent_unless_stopping(ctx, sent, || {
+				format!("flow supervisor could not queue the downstream poison of view {}", view.0)
+			});
 		}
 	}
 
@@ -102,9 +102,9 @@ impl FlowSupervisor {
 				flows: unit,
 				reason,
 			});
-			if sent.is_err() && !ctx.is_cancelled() {
-				panic!("flow supervisor could not queue the poison of the readers of view {}", view.0);
-			}
+			expect_sent_unless_stopping(ctx, sent, || {
+				format!("flow supervisor could not queue the poison of the readers of view {}", view.0)
+			});
 		}
 	}
 
@@ -230,7 +230,7 @@ impl FlowSupervisor {
 			FlowSupervisorMessage::CheckStalls
 		});
 		self.try_join(state, ctx);
-		self.release_when_idle(state);
+		self.release_when_idle(state, ctx);
 		let timeout = Duration::from_milliseconds(FLOW_STALL_TIMEOUT_MS).unwrap();
 		let safe = self.queue.released_through().min(self.engine.done_until()).min(self.control.get());
 		let positions = self.flow_tracker.all();

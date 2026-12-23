@@ -17,7 +17,9 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::control::{
 	evictor::EvictorMessage,
-	supervisor::{FlowSupervisor, FlowSupervisorMessage, SupervisorState, wake_targets},
+	supervisor::{
+		FlowSupervisor, FlowSupervisorMessage, SupervisorState, expect_sent_unless_stopping, wake_targets,
+	},
 };
 
 impl FlowSupervisor {
@@ -62,24 +64,22 @@ impl FlowSupervisor {
 	) {
 		state.loading = true;
 		let self_ref = ctx.self_ref().clone();
-		if self.loader
-			.send(CommitLoaderMessage::Fetch {
-				after: (state.scan_cursor, state.scan_lsn),
-				up_to: bound,
-				budget: self.load_batch_bytes,
-				reply: Box::new(move |outcome| {
-					let _ = self_ref.send(FlowSupervisorMessage::Loaded {
-						outcome,
-					});
-				}),
-			})
-			.is_err()
-		{
-			panic!(
+		let sent = self.loader.send(CommitLoaderMessage::Fetch {
+			after: (state.scan_cursor, state.scan_lsn),
+			up_to: bound,
+			budget: self.load_batch_bytes,
+			reply: Box::new(move |outcome| {
+				let _ = self_ref.send(FlowSupervisorMessage::Loaded {
+					outcome,
+				});
+			}),
+		});
+		expect_sent_unless_stopping(ctx, sent, || {
+			format!(
 				"flow supervisor fell behind the commit queue at version {} but the commit loader is stopped",
 				state.scan_cursor.0
-			);
-		}
+			)
+		});
 	}
 
 	pub(crate) fn handle_loaded(
@@ -123,7 +123,7 @@ impl FlowSupervisor {
 		self.polled_through.store(advance_to);
 
 		if self.release_due(state) {
-			self.release(state);
+			self.release(state, ctx);
 			state.last_log_floor_at = self.clock.now();
 		}
 
@@ -140,12 +140,12 @@ impl FlowSupervisor {
 		}
 	}
 
-	pub(crate) fn release_when_idle(&self, state: &mut SupervisorState) {
+	pub(crate) fn release_when_idle(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
 		if state.loading || state.joining || state.stops_in_flight > 0 {
 			return;
 		}
 		if self.release_due(state) {
-			self.release(state);
+			self.release(state, ctx);
 		}
 	}
 
@@ -153,22 +153,20 @@ impl FlowSupervisor {
 		self.clock.now() - state.last_log_floor_at >= self.checkpoint_max_age
 	}
 
-	fn release(&self, state: &mut SupervisorState) {
-		self.evict_queue(state);
+	fn release(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
+		self.evict_queue(state, ctx);
 		self.advance_flow_log_floor(state);
 	}
 
-	fn evict_queue(&self, state: &SupervisorState) {
-		if self.evictor
-			.send(EvictorMessage::Evict {
-				scan_cursor: state.scan_cursor,
-			})
-			.is_err()
-		{
-			panic!(
+	fn evict_queue(&self, state: &SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
+		let sent = self.evictor.send(EvictorMessage::Evict {
+			scan_cursor: state.scan_cursor,
+		});
+		expect_sent_unless_stopping(ctx, sent, || {
+			format!(
 				"flow supervisor could not ask the queue evictor to evict through version {} because the evictor is stopped",
 				state.scan_cursor.0
-			);
-		}
+			)
+		});
 	}
 }

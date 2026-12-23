@@ -46,6 +46,7 @@ use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_runtime::{
 	actor::{
+		context::Context,
 		mailbox::{ActorRef, SendError},
 		system::{ActorHandle, ActorSpawner},
 	},
@@ -288,6 +289,16 @@ impl RemoveDroppedGate {
 				dropped: self.dropped.clone(),
 			});
 		}
+	}
+}
+
+fn expect_sent_unless_stopping<M>(
+	ctx: &Context<FlowSupervisorMessage>,
+	sent: Result<(), SendError<M>>,
+	failure: impl FnOnce() -> String,
+) {
+	if sent.is_err() && !ctx.is_cancelled() {
+		panic!("{}", failure());
 	}
 }
 

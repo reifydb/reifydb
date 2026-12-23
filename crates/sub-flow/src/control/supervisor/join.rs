@@ -29,7 +29,7 @@ use crate::{
 	commit::committer::{CommitterMessage, FlowSlice, SliceCommitReply},
 	control::supervisor::{
 		FlowStart, FlowSupervisor, FlowSupervisorMessage, LOOKUP_HISTORY_BATCH_BYTES, SupervisorState,
-		stored_checkpoint, wake_sets,
+		expect_sent_unless_stopping, stored_checkpoint, wake_sets,
 	},
 	discovery::routing,
 	progress::tracker::FlowPositionTracker,
@@ -150,18 +150,15 @@ impl FlowSupervisor {
 						let _ = self_ref.send(FlowSupervisorMessage::TryJoin);
 					});
 					let handle = state.flows.get(&member).expect("a lagging joiner is running");
-					if handle
-						.actor_ref()
-						.send(FlowActorMessage::CheckpointNow {
-							reply,
-						})
-						.is_err()
-					{
-						panic!(
+					let sent = handle.actor_ref().send(FlowActorMessage::CheckpointNow {
+						reply,
+					});
+					expect_sent_unless_stopping(ctx, sent, || {
+						format!(
 							"flow {} stopped before it could checkpoint for unit {}",
 							member.0, unit.head.0
-						);
-					}
+						)
+					});
 				}
 				continue;
 			}
@@ -194,16 +191,13 @@ impl FlowSupervisor {
 					});
 				}
 			});
-			if handle
-				.actor_ref()
-				.send(FlowActorMessage::Stop {
-					delete_checkpoint: false,
-					reply,
-				})
-				.is_err()
-			{
-				panic!("flow {} stopped before it could join unit {}", flow_id.0, head.0);
-			}
+			let sent = handle.actor_ref().send(FlowActorMessage::Stop {
+				delete_checkpoint: false,
+				reply,
+			});
+			expect_sent_unless_stopping(ctx, sent, || {
+				format!("flow {} stopped before it could join unit {}", flow_id.0, head.0)
+			});
 		}
 	}
 
