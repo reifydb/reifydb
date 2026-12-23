@@ -21,6 +21,7 @@ use reifydb_flow_async::{
 	operator::HostOperator,
 	transaction::{FlowTransaction, operator_queue::OperatorQueueExtension},
 };
+use reifydb_store_operator::api::Flush;
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
@@ -75,6 +76,7 @@ impl<O: HostOperator> Harness<O> {
 	}
 
 	pub fn state_items(&mut self) -> Result<Vec<(EncodedKey, EncodedBytes)>, ValueError> {
+		self.engine.inner().operator_state().flush_all();
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());
 		let items = txn
