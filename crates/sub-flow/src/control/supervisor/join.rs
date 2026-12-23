@@ -12,7 +12,7 @@ use std::{
 
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
-	common::SourceVersion,
+	common::{CommitVersion, SourceVersion},
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
@@ -26,6 +26,7 @@ use reifydb_value::byte_size::ByteSize;
 use tracing::debug;
 
 use crate::{
+	commit::committer::{CommitterMessage, FlowSlice, SliceCommitReply},
 	control::supervisor::{
 		FlowStart, FlowSupervisor, FlowSupervisorMessage, LOOKUP_HISTORY_BATCH_BYTES, SupervisorState,
 		stored_checkpoint, wake_sets,
@@ -49,7 +50,50 @@ pub(crate) fn joiner_has_read_head(
 		&& tracker.last_tick_output(head).is_none_or(|tick| joiner_at.version.0 >= tick.0)
 }
 
+pub(crate) fn joined_checkpoints(
+	operators: &OperatorStore,
+	head: FlowId,
+	joiners: &[(FlowId, ViewId)],
+) -> Vec<(FlowId, FlowCheckpoint)> {
+	joiners.iter()
+		.map(|(member, _)| {
+			let stored = stored_checkpoint(operators, *member).unwrap_or_else(|| {
+				panic!("flow {} joins unit {} without a checkpoint", member.0, head.0)
+			});
+			let recorded = FlowCheckpoint {
+				head: Some(head),
+				..stored
+			};
+			(*member, recorded)
+		})
+		.collect()
+}
+
+pub(crate) fn hold_joins_until_read(
+	tracker: &FlowPositionTracker,
+	resumed: &[(FlowId, FlowCheckpoint)],
+	at: CommitVersion,
+) {
+	for (flow_id, _) in resumed {
+		tracker.record_tick_output(*flow_id, SourceVersion(at.0));
+	}
+}
+
 impl FlowSupervisor {
+	fn record_join(&self, head: FlowId, joiners: &[(FlowId, ViewId)]) {
+		let mut slice = FlowSlice::empty();
+		slice.checkpoints = joined_checkpoints(&self.engine.operator_state(), head, joiners);
+		let reply: SliceCommitReply = Box::new(move |result| {
+			if let Err(e) = result {
+				panic!("the join of unit {} could not be recorded: {e}", head.0);
+			}
+		});
+		let _ = self.committers[head.0 as usize % self.committers.len()].send(CommitterMessage::Slice {
+			slice,
+			reply,
+		});
+	}
+
 	pub(crate) fn try_join(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
 		if state.joining {
 			return;
@@ -173,6 +217,7 @@ impl FlowSupervisor {
 				known(*member) && joiner_has_read_head(&operators, &self.flow_tracker, head, *member)
 			});
 		if fused {
+			self.record_join(head, &joiners);
 			for (member, _) in &joiners {
 				state.sources.insert(*member, Arc::new(BTreeSet::new()));
 			}

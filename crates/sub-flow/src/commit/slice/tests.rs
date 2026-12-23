@@ -320,6 +320,7 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: Lsn::new(version + 1_000),
+		head: None,
 	}
 }
 
@@ -2366,4 +2367,20 @@ mod kept_layers_carry_source_watermarks {
 		assert_eq!(versions(&layers), vec![30, 31]);
 		assert_eq!(watermark_in(&layers, 4), vec![(SourceVersion(30), 80_000), (SourceVersion(31), 90_000)]);
 	}
+}
+
+#[test]
+fn every_checkpoint_of_a_unit_names_the_head_on_its_members_only() {
+	// A member checkpoint without its head starts apart after a restart and applies old deletes twice.
+	let te = TestEngine::new();
+	let engine = te.inner().clone();
+	let (head, behind, ahead) = (FlowId(901), FlowId(902), FlowId(903));
+	engine.operator_state().checkpoint_set(ahead, checkpoint_at(50)).unwrap();
+	let computer = SliceComputer::new(engine).with_members(Arc::from([(behind, ViewId(5)), (ahead, ViewId(6))]));
+
+	let checkpoints = computer.unit_checkpoints(head, checkpoint_at(40)).unwrap();
+
+	let named: Vec<(FlowId, u64, Option<FlowId>)> =
+		checkpoints.iter().map(|(flow, at)| (*flow, at.version.0, at.head)).collect();
+	assert_eq!(named, vec![(head, 40, None), (behind, 40, Some(head)), (ahead, 50, Some(head))]);
 }

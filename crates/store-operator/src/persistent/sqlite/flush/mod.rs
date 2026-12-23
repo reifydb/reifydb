@@ -64,7 +64,8 @@ impl SqlitePersistent {
 					.execute(params![
 						flow.0 as i64,
 						checkpoint.version.0 as i64,
-						checkpoint.lsn.as_u64() as i64
+						checkpoint.lsn.as_u64() as i64,
+						checkpoint.head.map(|head| head.0 as i64)
 					])
 					.expect("flow checkpoint write failed"),
 				None => transaction

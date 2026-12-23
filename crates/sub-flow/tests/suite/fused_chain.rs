@@ -531,7 +531,7 @@ fn a_view_created_at_runtime_joins_its_parents_unit() {
 }
 
 #[test]
-fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_the_next_restart() {
+fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_stays_whole_at_the_next_restart() {
 	// A middle member read by a new flow must still publish its view, or the new reader sees nothing.
 	temp_dir(|dir| {
 		let path = dir.join("fused_chain_middle_reader.reifydb");
@@ -557,9 +557,9 @@ fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_
 			db.stop();
 		}
 		let mut db = open(&path, true);
-		let want = under(&db, "a", &["a", "b"]);
+		let want = under(&db, "a", &["a", "b", "c"]);
 		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
-		assert_eq!(got, want, "b now has two readers, so only a and b may fuse at the next start");
+		assert_eq!(got, want, "a unit that ran fused must come back whole, or c applies old deletes twice");
 		db.await_all_flows_advancing(TIMEOUT);
 		db.command("INSERT fu::src [{ id: 5, g: 1, v: 30 }]");
 		db.await_all_flows_advancing(TIMEOUT);
@@ -754,6 +754,9 @@ fn a_chain_built_unfused_fuses_on_the_next_restart() {
 		}
 		let mut db = open(&path, true);
 		db.await_all_flows_advancing(TIMEOUT);
+		let want = under(&db, "a", &["a", "b", "c"]);
+		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
+		assert_eq!(got, want, "a chain that ran unfused must join its unit after the restart");
 		let views = ["a", "b", "c"].map(|view| view_object(&db, view));
 		let before = views.map(|view| commits(&db, view).len());
 		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
@@ -821,5 +824,6 @@ fn checkpoint_at(version: u64) -> reifydb_core::interface::operator::FlowCheckpo
 	reifydb_core::interface::operator::FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: reifydb_wal::lsn::Lsn::new(version + 1_000),
+		head: None,
 	}
 }

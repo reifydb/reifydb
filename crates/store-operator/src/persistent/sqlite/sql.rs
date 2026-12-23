@@ -6,10 +6,11 @@ use std::ops::Bound;
 use reifydb_codec::key::encoded::EncodedKey;
 use rusqlite::types::Value;
 
-pub(crate) const CHECKPOINT_GET_SQL: &str = r#"SELECT "version", "lsn" FROM "flow_checkpoint" WHERE "flow" = ?1"#;
+pub(crate) const CHECKPOINT_GET_SQL: &str =
+	r#"SELECT "version", "lsn", "head" FROM "flow_checkpoint" WHERE "flow" = ?1"#;
 
-pub(crate) const CHECKPOINT_SET_SQL: &str = r#"INSERT INTO "flow_checkpoint" ("flow", "version", "lsn") VALUES (?1, ?2, ?3)
-	   ON CONFLICT ("flow") DO UPDATE SET "version" = excluded."version", "lsn" = excluded."lsn""#;
+pub(crate) const CHECKPOINT_SET_SQL: &str = r#"INSERT INTO "flow_checkpoint" ("flow", "version", "lsn", "head") VALUES (?1, ?2, ?3, ?4)
+	   ON CONFLICT ("flow") DO UPDATE SET "version" = excluded."version", "lsn" = excluded."lsn", "head" = excluded."head""#;
 
 pub(crate) const CHECKPOINT_REMOVE_SQL: &str = r#"DELETE FROM "flow_checkpoint" WHERE "flow" = ?1"#;
 
@@ -22,7 +23,8 @@ pub(crate) const CHECKPOINT_LIST_SQL: &str = r#"SELECT "flow" FROM "flow_checkpo
 pub(crate) const CHECKPOINT_SCHEMA_SQL: &str = r#"CREATE TABLE IF NOT EXISTS "flow_checkpoint" (
 	"flow" INTEGER NOT NULL PRIMARY KEY,
 	"version" INTEGER NOT NULL,
-	"lsn" INTEGER NOT NULL
+	"lsn" INTEGER NOT NULL,
+	"head" INTEGER
 ) WITHOUT ROWID;"#;
 
 pub(crate) const SAVED_LSN_GET_SQL: &str = r#"SELECT "value" FROM "store_meta" WHERE "key" = 'saved_lsn'"#;

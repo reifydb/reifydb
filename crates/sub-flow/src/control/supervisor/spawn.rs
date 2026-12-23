@@ -107,20 +107,9 @@ impl FlowSupervisor {
 	) -> Vec<routing::FusedUnit> {
 		let graph = state.analyzer.get_dependency_graph();
 		let view_kind = |view_id| self.engine.catalog().cache().find_view(view_id).map(|v| v.kind());
-		let starts: BTreeMap<FlowId, Option<CommitVersion>> =
-			to_spawn.iter().map(|(flow, checkpoint)| (flow.id, checkpoint.map(|at| at.version))).collect();
-		let candidates: BTreeSet<FlowId> = starts.keys().copied().collect();
-		routing::fused_units(graph, &candidates, &view_kind)
-			.into_iter()
-			.filter(|unit| {
-				let head = starts.get(&unit.head).copied().flatten();
-				unit.members.iter().all(|(member, _)| {
-					let start = starts.get(member).copied().flatten();
-					start == head
-						|| matches!((head, start), (Some(head), Some(start)) if start >= head)
-				})
-			})
-			.collect()
+		let checkpoints: BTreeMap<FlowId, Option<FlowCheckpoint>> =
+			to_spawn.iter().map(|(flow, checkpoint)| (flow.id, *checkpoint)).collect();
+		routing::units_at_start(graph, &checkpoints, &view_kind)
 	}
 
 	pub(crate) fn publish_routing(&self, state: &SupervisorState, flow_id: FlowId) {

@@ -3,11 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::interface::catalog::id::{
-	buffer::{RingBufferId, SeriesId},
-	object::TableId,
+use reifydb_core::{
+	common::CommitVersion,
+	interface::catalog::id::{
+		buffer::{RingBufferId, SeriesId},
+		object::TableId,
+	},
 };
 use reifydb_flow::analyzer::FlowSummary;
+use reifydb_wal::lsn::Lsn;
 
 use super::*;
 use crate::progress::tracker::FlowPositionTracker;
@@ -495,5 +499,111 @@ fn only_an_exact_reader_is_given_its_lookup_producer_but_every_reader_still_wait
 	assert!(
 		flow_upstreams(&graph, opted_out, &deferred).contains_key(&PRODUCER),
 		"an opted-out reader must still run after its producer, or it pairs with a step-old view"
+	);
+}
+
+fn at(version: u64, head: Option<u64>) -> Option<FlowCheckpoint> {
+	Some(FlowCheckpoint {
+		version: CommitVersion(version),
+		lsn: Lsn::new(version + 1_000),
+		head: head.map(FlowId),
+	})
+}
+
+fn whole_chain() -> Vec<FusedUnit> {
+	vec![FusedUnit {
+		head: FlowId(10),
+		members: vec![(FlowId(20), ViewId(5)), (FlowId(30), ViewId(6))],
+	}]
+}
+
+fn second_reader_of_the_middle_view(graph: &mut FlowDependencyGraph) {
+	graph.source_views.insert(ViewId(6), vec![FlowId(30), FlowId(50)]);
+	graph.sink_views.insert(ViewId(9), FlowId(50));
+}
+
+#[test]
+fn a_recorded_unit_is_rebuilt_in_reading_order_not_in_id_order() {
+	// A member fed before the member it reads from would get no input at all.
+	let mut graph = empty_graph();
+	graph.sink_views.insert(ViewId(5), FlowId(10));
+	graph.source_views.insert(ViewId(5), vec![FlowId(30)]);
+	graph.sink_views.insert(ViewId(6), FlowId(30));
+	graph.source_views.insert(ViewId(6), vec![FlowId(20)]);
+	graph.sink_views.insert(ViewId(7), FlowId(20));
+	let heads = BTreeMap::from([(FlowId(20), FlowId(10)), (FlowId(30), FlowId(10))]);
+
+	assert_eq!(
+		recorded_units(&graph, &heads),
+		vec![FusedUnit {
+			head: FlowId(10),
+			members: vec![(FlowId(30), ViewId(5)), (FlowId(20), ViewId(6))],
+		}]
+	);
+}
+
+#[test]
+#[should_panic(expected = "flow 30 is recorded in the unit of flow 10")]
+fn a_recorded_member_its_head_no_longer_feeds_stops_the_start() {
+	// Silently started apart it would apply again what it already applied inside the unit.
+	let mut graph = chain();
+	graph.source_views.insert(ViewId(6), Vec::new());
+
+	recorded_units(&graph, &BTreeMap::from([(FlowId(20), FlowId(10)), (FlowId(30), FlowId(10))]));
+}
+
+#[test]
+fn a_recorded_unit_stays_whole_when_a_view_inside_it_got_a_second_reader() {
+	// A member split off at the start reads from the log what it already applied inside the unit.
+	let mut graph = chain();
+	second_reader_of_the_middle_view(&mut graph);
+	let checkpoints = BTreeMap::from([
+		(FlowId(10), at(34, None)),
+		(FlowId(20), at(34, Some(10))),
+		(FlowId(30), at(34, Some(10))),
+		(FlowId(50), at(34, None)),
+	]);
+
+	assert_eq!(units_at_start(&graph, &checkpoints, &all_deferred), whole_chain());
+}
+
+#[test]
+fn an_unrecorded_flow_starts_apart_even_at_the_checkpoint_of_its_head() {
+	// A tick commit moves no checkpoint, so equal checkpoints never prove the flow read everything.
+	let checkpoints = BTreeMap::from([
+		(FlowId(10), at(34, None)),
+		(FlowId(20), at(34, Some(10))),
+		(FlowId(30), at(34, None)),
+	]);
+
+	assert_eq!(
+		units_at_start(&chain(), &checkpoints, &all_deferred),
+		vec![FusedUnit {
+			head: FlowId(10),
+			members: vec![(FlowId(20), ViewId(5))],
+		}]
+	);
+}
+
+#[test]
+fn flows_that_never_ran_still_start_as_one_unit() {
+	// Without it every fresh chain backfills one commit per view.
+	let checkpoints = BTreeMap::from([(FlowId(10), None), (FlowId(20), None), (FlowId(30), None)]);
+
+	assert_eq!(units_at_start(&chain(), &checkpoints, &all_deferred), whole_chain());
+}
+
+#[test]
+fn a_flow_that_never_ran_starts_apart_from_a_head_that_did() {
+	// Fused, it is fed only what the head emits from now on and never gets the rows before.
+	let checkpoints =
+		BTreeMap::from([(FlowId(10), at(34, None)), (FlowId(20), at(34, Some(10))), (FlowId(30), None)]);
+
+	assert_eq!(
+		units_at_start(&chain(), &checkpoints, &all_deferred),
+		vec![FusedUnit {
+			head: FlowId(10),
+			members: vec![(FlowId(20), ViewId(5))],
+		}]
 	);
 }

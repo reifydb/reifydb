@@ -32,6 +32,7 @@ use tracing::debug;
 
 use crate::control::supervisor::{
 	FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, SupervisorState,
+	join::hold_joins_until_read,
 	orphan::{remove_orphan_checkpoints, remove_orphan_operators, remove_orphan_view_keys},
 	owned_queues_of, stored_checkpoint, wake_sets,
 };
@@ -162,6 +163,7 @@ impl FlowSupervisor {
 			self.publish_routing(state, unit.head);
 		}
 		self.restore_lookup_history(&resumed);
+		hold_joins_until_read(&self.flow_tracker, &resumed, scan_from);
 		for (flow, start, source_objects, completeness_objects) in heads {
 			let flow_id = flow.id;
 			let checkpoint = match &start {

@@ -35,6 +35,7 @@ impl SqlitePersistent {
 		Ok(Some(FlowCheckpoint {
 			version: CommitVersion(row.get::<_, i64>(0)? as u64),
 			lsn: Lsn::new(row.get::<_, i64>(1)? as u64),
+			head: row.get::<_, Option<i64>>(2)?.map(|head| FlowId(head as u64)),
 		}))
 	}
 

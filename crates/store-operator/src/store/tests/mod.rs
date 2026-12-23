@@ -600,6 +600,7 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: Lsn::new(version + 1_000),
+		head: None,
 	}
 }
 

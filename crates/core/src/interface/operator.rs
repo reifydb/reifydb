@@ -14,6 +14,7 @@ use crate::{
 pub struct FlowCheckpoint {
 	pub version: CommitVersion,
 	pub lsn: Lsn,
+	pub head: Option<FlowId>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

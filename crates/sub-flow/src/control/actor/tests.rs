@@ -2837,6 +2837,7 @@ fn saved_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: Lsn::new(version),
+		head: None,
 	}
 }
 
@@ -2854,7 +2855,16 @@ fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
 	let saved = te.actor_system().await_message(&received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
-		vec![(FLOW, saved_at(7)), (member, saved_at(7))],
+		vec![
+			(FLOW, saved_at(7)),
+			(
+				member,
+				FlowCheckpoint {
+					head: Some(FLOW),
+					..saved_at(7)
+				}
+			)
+		],
 		"the time save must write the head and its member at the same position"
 	);
 }
@@ -2874,7 +2884,16 @@ fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
 	let saved = te.actor_system().await_message(&received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
-		vec![(FLOW, saved_at(7)), (member, saved_at(9))],
+		vec![
+			(FLOW, saved_at(7)),
+			(
+				member,
+				FlowCheckpoint {
+					head: Some(FLOW),
+					..saved_at(9)
+				}
+			)
+		],
 		"a member above its head must keep its own position, never the head's lower one"
 	);
 }

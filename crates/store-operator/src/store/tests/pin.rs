@@ -199,5 +199,6 @@ fn checkpoint_at(version: u64) -> reifydb_core::interface::operator::FlowCheckpo
 	reifydb_core::interface::operator::FlowCheckpoint {
 		version: reifydb_core::common::CommitVersion(version),
 		lsn: reifydb_wal::lsn::Lsn::new(version + 1_000),
+		head: None,
 	}
 }

@@ -9,8 +9,8 @@ use reifydb_value::util::cowvec::CowVec;
 use reifydb_wal::{error::WalError, lsn::Lsn};
 
 use super::{
-	ANNOUNCE_ANNOUNCED, ANNOUNCE_SILENT, ANNOUNCE_UNOBSERVED, OP_REMOVE, OP_SET, PRE_ABSENT, PRE_PRESENT,
-	WRITE_REMOVE, WRITE_SET,
+	ANNOUNCE_ANNOUNCED, ANNOUNCE_SILENT, ANNOUNCE_UNOBSERVED, HEAD_NONE, HEAD_SOME, OP_REMOVE, OP_SET, PRE_ABSENT,
+	PRE_PRESENT, WRITE_REMOVE, WRITE_SET,
 };
 use crate::{
 	common::CommitVersion,
@@ -156,6 +156,7 @@ impl<'a> Reader<'a> {
 				FlowCheckpoint {
 					version,
 					lsn: Lsn::new(self.u64()?),
+					head: self.head()?,
 				},
 			));
 		}
@@ -176,6 +177,15 @@ impl<'a> Reader<'a> {
 			deletes,
 			forgets,
 		})
+	}
+
+	fn head(&mut self) -> Result<Option<FlowId>, WalError> {
+		let at = self.at;
+		match self.u8()? {
+			HEAD_NONE => Ok(None),
+			HEAD_SOME => Ok(Some(FlowId(self.u64()?))),
+			tag => Err(WalError::Body(format!("unknown checkpoint head tag {tag} at byte {at}"))),
+		}
 	}
 
 	fn state_write(&mut self) -> Result<(OperatorId, GroupStateKey, OperatorStateWrite), WalError> {

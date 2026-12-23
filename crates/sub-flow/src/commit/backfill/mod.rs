@@ -348,6 +348,7 @@ pub(crate) fn compute_backfill_piece(
 					FlowCheckpoint {
 						version,
 						lsn: snapshot.lsn,
+						head: (id != flow.id).then_some(flow.id),
 					},
 				)
 			})

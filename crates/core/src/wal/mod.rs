@@ -8,7 +8,10 @@ use reifydb_wal::{body::Body, error::WalError};
 use crate::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::operator::{OperatorSection, OperatorStateWrite},
+	interface::{
+		catalog::flow::FlowId,
+		operator::{OperatorSection, OperatorStateWrite},
+	},
 	wal::reader::Reader,
 };
 
@@ -24,6 +27,9 @@ const ANNOUNCE_UNOBSERVED: u8 = 2;
 
 const WRITE_SET: u8 = 0;
 const WRITE_REMOVE: u8 = 1;
+
+const HEAD_NONE: u8 = 0;
+const HEAD_SOME: u8 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommitRecord {
@@ -81,6 +87,7 @@ impl CommitRecord {
 				out.extend_from_slice(&flow.0.to_le_bytes());
 				out.extend_from_slice(&checkpoint.version.0.to_le_bytes());
 				out.extend_from_slice(&checkpoint.lsn.as_u64().to_le_bytes());
+				put_head(out, checkpoint.head);
 			}
 			put_len(out, slice.deletes.len());
 			for flow in &slice.deletes {
@@ -313,6 +320,16 @@ fn put_delta(out: &mut Vec<u8>, version: CommitVersion, delta: &Delta) {
 				}
 			}
 		}
+	}
+}
+
+fn put_head(out: &mut Vec<u8>, head: Option<FlowId>) {
+	match head {
+		Some(head) => {
+			out.push(HEAD_SOME);
+			out.extend_from_slice(&head.0.to_le_bytes());
+		}
+		None => out.push(HEAD_NONE),
 	}
 }
 

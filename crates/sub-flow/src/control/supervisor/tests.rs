@@ -52,7 +52,10 @@ use super::{
 };
 use crate::{
 	commit::tests::sqlite_store,
-	control::supervisor::{join::joiner_has_read_head, orphan::remove_orphan_checkpoints},
+	control::supervisor::{
+		join::{hold_joins_until_read, joined_checkpoints, joiner_has_read_head},
+		orphan::remove_orphan_checkpoints,
+	},
 	progress::tracker::FlowPositionTracker,
 };
 
@@ -100,10 +103,41 @@ fn a_tick_commit_of_another_flow_never_holds_a_join_back() {
 	assert!(joiner_has_read_head(&checkpointed(Some(34), Some(34)), &tracker, HEAD, JOINER));
 }
 
+#[test]
+fn a_join_records_the_head_on_every_joiner_and_moves_no_checkpoint() {
+	// A tick right after the join writes no checkpoint, so a join left unrecorded is lost by a crash.
+	let store = checkpointed(Some(34), Some(37));
+
+	let recorded = joined_checkpoints(&store, HEAD, &[(JOINER, ViewId(5))]);
+
+	assert_eq!(
+		recorded,
+		vec![(
+			JOINER,
+			FlowCheckpoint {
+				head: Some(HEAD),
+				..checkpoint_at(37)
+			}
+		)]
+	);
+}
+
+#[test]
+fn a_flow_that_started_apart_joins_only_after_it_read_everything_before_the_start() {
+	// The tick commits before a restart are in no memory, so a join at the old checkpoint loses their deletes.
+	let tracker = FlowPositionTracker::new();
+	hold_joins_until_read(&tracker, &[(HEAD, checkpoint_at(34)), (JOINER, checkpoint_at(34))], CommitVersion(40));
+
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), Some(34)), &tracker, HEAD, JOINER));
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), Some(39)), &tracker, HEAD, JOINER));
+	assert!(joiner_has_read_head(&checkpointed(Some(34), Some(40)), &tracker, HEAD, JOINER));
+}
+
 fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {
 		version: CommitVersion(version),
 		lsn: Lsn::new(version + 1_000),
+		head: None,
 	}
 }
 
@@ -159,6 +193,7 @@ fn a_first_checkpoint_landing_between_the_log_floor_reads_never_lets_the_log_flo
 				FlowCheckpoint {
 					version: CommitVersion(7),
 					lsn: Lsn::new(150),
+					head: None,
 				},
 			)
 			.expect("the committer stores the first checkpoint");

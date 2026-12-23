@@ -141,7 +141,13 @@ impl SliceComputer {
 		for (member, _) in self.members.iter() {
 			let stored = operators.checkpoint_get(*member)?;
 			let kept = stored.filter(|stored| stored.version > checkpoint.version).unwrap_or(checkpoint);
-			checkpoints.push((*member, kept));
+			checkpoints.push((
+				*member,
+				FlowCheckpoint {
+					head: Some(head),
+					..kept
+				},
+			));
 		}
 		Ok(checkpoints)
 	}

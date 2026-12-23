@@ -58,6 +58,7 @@ impl FlowActor {
 		let checkpoint = FlowCheckpoint {
 			version: advance_to,
 			lsn: state.cursor_lsn,
+			head: None,
 		};
 		match self.computer.unit_checkpoints(self.flow_id, checkpoint) {
 			Ok(checkpoints) => slice.checkpoints = checkpoints,

@@ -77,6 +77,7 @@ impl SliceComputer {
 				FlowCheckpoint {
 					version: advance_to,
 					lsn,
+					head: None,
 				},
 				cursor.durable_cursor,
 				more,
@@ -164,6 +165,7 @@ impl SliceComputer {
 		let checkpoint = FlowCheckpoint {
 			version: advance_to,
 			lsn,
+			head: None,
 		};
 		Ok(SliceStep::Commit {
 			slice: FlowSlice {

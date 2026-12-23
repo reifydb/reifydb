@@ -6,7 +6,10 @@ use std::{
 	iter::once,
 };
 
-use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind};
+use reifydb_core::interface::{
+	catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind},
+	operator::FlowCheckpoint,
+};
 use reifydb_flow::analyzer::FlowDependencyGraph;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -198,6 +201,51 @@ pub fn fused_units(
 			units.push(unit);
 		}
 	}
+	units
+}
+
+pub fn recorded_units(graph: &FlowDependencyGraph, heads: &BTreeMap<FlowId, FlowId>) -> Vec<FusedUnit> {
+	let mut units = Vec::new();
+	for head in heads.values().copied().collect::<BTreeSet<FlowId>>() {
+		let mut left: BTreeSet<FlowId> =
+			heads.iter().filter(|(_, named)| **named == head).map(|(member, _)| *member).collect();
+		let mut unit = FusedUnit {
+			head,
+			members: Vec::new(),
+		};
+		let mut tail = head;
+		while let Some((member, view)) = produced_by(graph, tail).into_iter().find_map(|view| {
+			let readers = graph.source_views.get(&view)?;
+			readers.iter().find(|reader| left.contains(reader)).map(|reader| (*reader, view))
+		}) {
+			left.remove(&member);
+			unit.members.push((member, view));
+			tail = member;
+		}
+		if let Some(member) = left.first() {
+			panic!(
+				"flow {} is recorded in the unit of flow {}, but no view of that unit feeds it",
+				member.0, head.0
+			);
+		}
+		units.push(unit);
+	}
+	units
+}
+
+pub fn units_at_start(
+	graph: &FlowDependencyGraph,
+	checkpoints: &BTreeMap<FlowId, Option<FlowCheckpoint>>,
+	view_kind: &dyn Fn(ViewId) -> Option<ViewKind>,
+) -> Vec<FusedUnit> {
+	let heads: BTreeMap<FlowId, FlowId> = checkpoints
+		.iter()
+		.filter_map(|(flow, checkpoint)| checkpoint.and_then(|at| at.head).map(|head| (*flow, head)))
+		.collect();
+	let never_ran: BTreeSet<FlowId> =
+		checkpoints.iter().filter(|(_, checkpoint)| checkpoint.is_none()).map(|(flow, _)| *flow).collect();
+	let mut units = recorded_units(graph, &heads);
+	units.extend(fused_units(graph, &never_ran, view_kind));
 	units
 }
 
