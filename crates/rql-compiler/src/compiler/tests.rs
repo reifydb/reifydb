@@ -11,10 +11,12 @@ use reifydb_rql_plan::{instruction::Instruction, nodes::inline::InlineRows, quer
 use reifydb_rql_syntax::{print::printer::print, token::masked::lex_masked};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
+use reifydb_value::error::ValueError;
 
 use super::{
 	CompilationResult, Compiler,
 	cache::{CachedPlan, PlanClass, ShapeKey},
+	visit::{Folding, PlanVisitor, visit_instructions},
 };
 use crate::plan::logical::{LogicalPlan, ScanPolicy};
 
@@ -209,4 +211,55 @@ fn a_hit_serves_the_plan_of_a_compile_without_the_cache() {
 		assert_eq!(compiler.0.hits.load(Ordering::Relaxed), 1, "`{second}` must be a hit");
 		assert_eq!(hit, plans_of(&compiler, second, true), "`{second}` must be served its own plan");
 	}
+}
+
+struct ToNone;
+
+impl PlanVisitor for ToNone {
+	fn expression(&mut self, _: &mut Expression, _: Folding) {}
+
+	fn source(&mut self, _: &mut QueryPlan) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn literal_push(&mut self, instruction: &mut Instruction) -> Result<(), ValueError> {
+		*instruction = Instruction::PushNone;
+		Ok(())
+	}
+}
+
+fn one_literal() -> Arc<[Instruction]> {
+	Arc::from([Instruction::PushLifted {
+		index: 0,
+		negated: false,
+	}])
+}
+
+#[test]
+fn a_walk_changes_an_unshared_plan_in_place() {
+	// A copy here clones every row of a big insert on each miss without any wrong result.
+	let mut plan = one_literal();
+	let place = plan.as_ptr();
+	visit_instructions(&mut plan, &mut ToNone).unwrap();
+	assert!(matches!(*plan, [Instruction::PushNone]), "the walk must change the plan");
+	assert_eq!(plan.as_ptr(), place, "a plan nobody else holds must not be copied");
+}
+
+#[test]
+fn a_walk_never_changes_a_shared_plan() {
+	// Without a copy the first hit would write its values into the stored plan for every later query.
+	let stored = one_literal();
+	let mut copy = Arc::clone(&stored);
+	visit_instructions(&mut copy, &mut ToNone).unwrap();
+	assert!(matches!(*copy, [Instruction::PushNone]), "the walk must change the copy");
+	assert!(
+		matches!(
+			*stored,
+			[Instruction::PushLifted {
+				index: 0,
+				negated: false
+			}]
+		),
+		"the stored plan must stay"
+	);
 }

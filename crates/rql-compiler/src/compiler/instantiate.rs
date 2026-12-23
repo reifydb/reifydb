@@ -226,7 +226,7 @@ pub(crate) fn template_values(chunk: &ChunkLex) -> Arc<[Fragment]> {
 	(0..chunk.template_literals()).map(|index| chunk.value(index, 0).clone()).collect()
 }
 
-pub(crate) fn collapse(units: &[Compiled], chunk: &ChunkLex) -> Option<Vec<CachedCompiled>> {
+pub(crate) fn collapse(units: Vec<Compiled>, chunk: &ChunkLex) -> Option<Vec<CachedCompiled>> {
 	let mut collapse = Collapse {
 		chunk,
 		used: vec![false; chunk.runs.len()],
@@ -234,12 +234,11 @@ pub(crate) fn collapse(units: &[Compiled], chunk: &ChunkLex) -> Option<Vec<Cache
 		misplaced: false,
 	};
 	let mut cached = Vec::with_capacity(units.len());
-	for unit in units {
-		if !is_shareable(&unit.instructions) {
+	for mut compiled in units {
+		if !is_shareable(&compiled.instructions) {
 			return None;
 		}
 		collapse.has_lifted = false;
-		let mut compiled = unit.clone();
 		visit_instructions(&mut compiled.instructions, &mut collapse).expect("collapsing a plan cannot fail");
 		cached.push(CachedCompiled {
 			compiled,
@@ -249,14 +248,13 @@ pub(crate) fn collapse(units: &[Compiled], chunk: &ChunkLex) -> Option<Vec<Cache
 	(!collapse.misplaced && collapse.used.iter().all(|used| *used)).then_some(cached)
 }
 
-pub(crate) fn structural_literals(units: &[Compiled], chunk: &ChunkLex) -> Vec<u32> {
+pub(crate) fn structural_literals(units: &mut [Compiled], chunk: &ChunkLex) -> Result<Vec<u32>, ValueError> {
 	let mut lifted = Lifted {
 		chunk,
 		found: vec![false; chunk.template_literals() as usize],
 	};
 	for unit in units {
-		visit_instructions(&mut unit.instructions.clone(), &mut lifted)
-			.expect("reading the literals of a plan cannot fail");
+		visit_instructions(&mut unit.instructions, &mut lifted)?;
 	}
-	(0..chunk.template_literals()).filter(|index| !lifted.found[*index as usize]).collect()
+	Ok((0..chunk.template_literals()).filter(|index| !lifted.found[*index as usize]).collect())
 }

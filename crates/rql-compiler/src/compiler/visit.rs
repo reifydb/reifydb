@@ -122,11 +122,9 @@ pub(crate) fn visit_instructions(
 	instructions: &mut Arc<[Instruction]>,
 	visitor: &mut dyn PlanVisitor,
 ) -> Result<(), ValueError> {
-	let mut steps = instructions.to_vec();
-	for step in &mut steps {
+	for step in Arc::make_mut(instructions) {
 		visit_instruction(step, visitor)?;
 	}
-	*instructions = steps.into();
 	Ok(())
 }
 

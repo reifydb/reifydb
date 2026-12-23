@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use reifydb_rql_expression::{
 	AliasExpression, Expression,
@@ -122,15 +122,17 @@ impl PlanVisitor for Collapse<'_> {
 					}
 					return Ok(());
 				};
-				let shape = without_values(&rows[0]);
+				let mut rows = mem::take(rows).into_iter();
+				let row = rows.next().expect("a run of rows holds at least one row");
+				let shape = without_values(row.clone());
 				self.has_lifted = true;
 				self.used[run] = true;
-				self.misplaced |= rows.iter().skip(1).any(|row| without_values(row) != shape)
-					|| literals_of(&rows[0])
+				self.misplaced |= rows.any(|other| without_values(other) != shape)
+					|| literals_of(&row)
 						.into_iter()
 						.any(|index| self.run_holding(index) != Some(run));
 				node.rows = InlineRows::Template {
-					row: rows.swap_remove(0),
+					row,
 					run: run as u32,
 				};
 			}
@@ -168,8 +170,7 @@ fn literals_of(row: &[AliasExpression]) -> Vec<u32> {
 	found
 }
 
-fn without_values(row: &[AliasExpression]) -> Vec<AliasExpression> {
-	let mut row = row.to_vec();
+fn without_values(mut row: Vec<AliasExpression>) -> Vec<AliasExpression> {
 	for field in &mut row {
 		field.expression.visit_fragments_mut(&mut |fragment| *fragment = Fragment::None);
 		field.expression.visit_mut(&mut |node| {

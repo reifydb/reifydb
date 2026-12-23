@@ -56,6 +56,7 @@ use crate::{
 		instruction::compile_instructions,
 		materialize::materialize_query_plan_with,
 		position::{Rebase, ShapeSpans, by_chunk},
+		visit::is_shareable,
 	},
 	fingerprint::statement::fingerprint_of,
 	optimize::optimize_physical,
@@ -245,8 +246,19 @@ impl Compiler {
 	{
 		let chunk = &lex.chunks[index];
 		let values = template_values(chunk);
-		let units = self.compile_statements(tx, &lex.tokens, statements, &values, policy)?;
-		let Some(collapsed) = collapse(&units, chunk) else {
+		let mut units = self.compile_statements(tx, &lex.tokens, statements, &values, policy)?;
+		let store = match store_as {
+			Some(class)
+				if self.may_store(tx) && units.iter().all(|unit| is_shareable(&unit.instructions)) =>
+			{
+				let guard = ShapeGuard {
+					structural: structural_literals(&mut units, chunk)?.into(),
+				};
+				Some((class, guard))
+			}
+			_ => None,
+		};
+		let Some(collapsed) = collapse(units, chunk) else {
 			let plain = by_chunk(lex, parse_tokens(lex.tokens.clone())?)
 				.expect("a text that was split by its literals must split without them")
 				.swap_remove(index);
@@ -261,15 +273,10 @@ impl Compiler {
 		let Copy::Units(copied) = instantiate(&cached, &lex.tokens, chunk)? else {
 			panic!("a plan must take its own access path when it is copied for its own query");
 		};
-		if let Some(class) = store_as
-			&& self.may_store(tx)
-		{
+		if let Some((class, guard)) = store {
 			let shape = ShapeKey {
 				masked: chunk.key,
 				class,
-			};
-			let guard = ShapeGuard {
-				structural: structural_literals(&units, chunk).into(),
 			};
 			self.0.plans.plans.put(guard.key(shape, chunk), Arc::new(cached));
 			self.0.plans.guards.put(shape, guard);
