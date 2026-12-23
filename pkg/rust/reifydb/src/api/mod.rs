@@ -84,6 +84,20 @@ pub(crate) fn single_sqlite_config(config: &SqliteConfig) -> SqliteConfig {
 	}
 }
 
+pub(crate) fn operator_sqlite_config(config: &SqliteConfig) -> SqliteConfig {
+	let path = match &config.path {
+		DbPath::File(p) => DbPath::File(p.with_extension("").join("operator.db")),
+		DbPath::Memory(p) => DbPath::Memory(p.with_extension("").join("operator.db")),
+		DbPath::Tmpfs(p) => DbPath::Tmpfs(p.with_extension("").join("operator.db")),
+	};
+	SqliteConfig {
+		path,
+		synchronous_mode: Some(SynchronousMode::Full),
+		wal_autocheckpoint: None,
+		..config.clone()
+	}
+}
+
 #[cfg(all(feature = "column", reifydb_target = "host"))]
 pub(crate) fn column_dir(config: &SqliteConfig) -> PathBuf {
 	match &config.path {
@@ -206,16 +220,7 @@ pub(crate) fn create_sqlite_store_with(
 		clock: Clock::Real,
 	});
 
-	let operator_path = match &config.path {
-		DbPath::File(p) => DbPath::File(p.with_extension("").join("operator.db")),
-		DbPath::Memory(p) => DbPath::Memory(p.with_extension("").join("operator.db")),
-		DbPath::Tmpfs(p) => DbPath::Tmpfs(p.with_extension("").join("operator.db")),
-	};
-	let operator_persistent = PersistentTier::sqlite(SqliteConfig {
-		path: operator_path,
-		wal_autocheckpoint: None,
-		..config.clone()
-	});
+	let operator_persistent = PersistentTier::sqlite(operator_sqlite_config(&config));
 	operator_persistent.set_checkpoint_threshold(operator_wal_autocheckpoint);
 	#[cfg(feature = "testing")]
 	let (operator_persistent, operator_probe) = match operator_hooks {
@@ -282,3 +287,6 @@ pub(crate) fn transaction(
 	multi.store().set_wal_checkpoint(checkpoint);
 	(multi, input.2, input.3)
 }
+
+#[cfg(test)]
+mod tests;
