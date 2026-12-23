@@ -15,6 +15,7 @@ pub mod auth;
 pub mod block_encoding;
 pub mod chaos;
 pub mod clock;
+pub mod crash;
 #[cfg(feature = "db")]
 pub mod db;
 #[cfg(feature = "engine")]
