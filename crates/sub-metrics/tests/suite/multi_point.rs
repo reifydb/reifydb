@@ -25,23 +25,22 @@ fn multi_point_current_and_total_are_queryable_after_bootstrap() {
 }
 
 #[test]
-fn multi_point_spec_separates_a_displaced_hit_from_a_current_one() {
-	// previous_hits is the whole reason this tier keeps two versions. Folded into hits it stops being
-	// observable, and a reader the second slot rescued reads the same as one the first answered.
+fn multi_point_spec_reports_hits_and_misses_apart() {
+	// Without a column of its own a miss reads as a hit, and cache pressure reads as health.
 	let spec = MetricsDomain::StoreMultiPoint.spec();
 
 	let current = spec.columns(Surface::Current);
-	assert_eq!(current.len(), 10, "ts + shard + 3 levels + 5 counters");
+	assert_eq!(current.len(), 9, "ts + shard + 3 levels + 4 counters");
 	assert_eq!(current[0].name, "ts");
 	assert_eq!(current[1].name, "shard");
 
 	let total = spec.columns(Surface::Total);
-	assert_eq!(total.len(), 7, "ts + shard + 5 counters; levels must not reach ::total");
+	assert_eq!(total.len(), 6, "ts + shard + 4 counters; levels must not reach ::total");
 
-	for read in ["hits", "previous_hits", "misses"] {
+	for read in ["hits", "misses"] {
 		assert!(
 			spec.measures.iter().any(|measure| measure.name == read),
-			"{read} is one of the three outcomes a multi point read has, and all three must be reported apart",
+			"{read} is one of the two outcomes a multi point read has, and both must be reported apart",
 		);
 	}
 	assert!(
@@ -51,5 +50,5 @@ fn multi_point_spec_separates_a_displaced_hit_from_a_current_one() {
 
 	let counters = spec.measures.iter().filter(|m| m.kind == MetricKind::Counter).count();
 	let levels = spec.measures.iter().filter(|m| m.kind == MetricKind::Level).count();
-	assert_eq!((levels, counters), (3, 5));
+	assert_eq!((levels, counters), (3, 4));
 }

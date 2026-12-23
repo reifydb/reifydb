@@ -31,7 +31,8 @@ use reifydb_runtime::{
 	sync::rwlock::RwLock,
 	version_epoch::VersionEpoch,
 };
-use reifydb_store_multi::{MultiStore, store::multi::prepared::PreparedCommit};
+use reifydb_store_commit::TierBatch;
+use reifydb_store_multi::MultiStore;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::lsn::Lsn;
 #[cfg(reifydb_assertions)]
@@ -128,10 +129,13 @@ pub(crate) struct OracleState {
 	pub lsns: VecDeque<(CommitVersion, Lsn)>,
 }
 
+pub(crate) type BeforeVisible = Box<dyn FnOnce(CommitVersion) + Send + Sync>;
+
 pub(crate) struct Prepared {
 	pub(crate) snapshot_keys: Vec<TaggedKey>,
 	pub(crate) buf: Option<Vec<u8>>,
-	pub(crate) install: Option<PreparedCommit>,
+	pub(crate) install: Option<TierBatch>,
+	pub(crate) before_visible: Option<BeforeVisible>,
 }
 
 #[derive(Debug)]
@@ -425,6 +429,7 @@ where
 				snapshot_keys: Vec::new(),
 				buf: encoded,
 				install,
+				before_visible: None,
 			}),
 			source,
 			true,

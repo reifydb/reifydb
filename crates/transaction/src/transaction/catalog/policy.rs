@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{change::CatalogTrackPolicyChangeOperations, policy::Policy};
+use reifydb_core::interface::catalog::{
+	change::CatalogTrackPolicyChangeOperations,
+	policy::{Policy, PolicyOperation},
+};
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -10,7 +13,8 @@ use crate::{
 };
 
 impl CatalogTrackPolicyChangeOperations for AdminTransaction {
-	fn track_policy_created(&mut self, policy: Policy) -> Result<(), ValueError> {
+	fn track_policy_created(&mut self, policy: Policy, operations: Vec<PolicyOperation>) -> Result<(), ValueError> {
+		self.changes.policy_operations.push((policy.id, operations));
 		let change = Change {
 			pre: None,
 			post: Some(policy),

@@ -86,24 +86,6 @@ fn a_remembered_row_is_served_back() {
 }
 
 #[test]
-fn invalidate_drops_only_the_named_key() {
-	let tier = roomy();
-	let dropped = key(group_a(), CACHED, b"x");
-	let sibling = key(group_a(), CACHED, b"y");
-	tier.overwrite(OP_A, vec![(dropped.clone(), row("x"))]);
-	tier.overwrite(OP_A, vec![(sibling.clone(), row("y"))]);
-	assert_eq!(tier.entries(), 2, "both keys must be resident, or sibling survival is not under test");
-
-	tier.invalidate(OP_A, &[dropped.clone()]);
-
-	assert_eq!(tier.get(OP_A, &dropped), None, "an invalidated key must go unknown, never stay as a stale row");
-	let served = tier.get(OP_A, &sibling).expect("the sibling sharing the group and keyspace must survive");
-	assert_eq!(body(&served), "y", "invalidating one key must not disturb another key's row");
-	assert_eq!(tier.entries(), 1);
-	assert_eq!(tier.resident_bytes(), tier.tallied_bytes(), "the drop must release exactly the dropped bytes");
-}
-
-#[test]
 fn invalidate_operator_spares_other_operators() {
 	let tier = roomy();
 	let k = key(group_a(), CACHED, b"k");
@@ -177,13 +159,6 @@ fn charge_and_release_balance_across_the_entry_life() {
 	assert_eq!(tier.resident_bytes().as_bytes(), per_entry);
 	balanced("insert");
 
-	tier.invalidate(OP_A, &[sample_key.clone()]);
-	assert_eq!(tier.resident_bytes(), ByteSize::ZERO, "invalidating the last entry must release its bytes");
-	balanced("invalidate");
-
-	fill(&tier, OP_A, sample_key.clone(), sample_row.clone());
-	balanced("re-insert");
-
 	fill(&tier, OP_A, sample_key.clone(), row("a much longer row body"));
 	balanced("overwrite with a larger row");
 	fill(&tier, OP_A, sample_key.clone(), sample_row.clone());
@@ -199,12 +174,12 @@ fn charge_and_release_balance_across_the_entry_life() {
 
 #[test]
 fn a_long_key_charges_its_heap_bytes() {
-	let tier = roomy();
 	let short = key(group_a(), CACHED, b"a");
 	let long = key(group_a(), CACHED, &[7u8; 64]);
 	assert_eq!(short.heap_size(), 0, "the short fixture must stay inline, or the comparison below is meaningless");
 	assert!(long.heap_size() > 0, "the long fixture must spill to the heap, or nothing tests heap accounting");
 
+	let tier = tier((footprint(&short, &row("v")) + footprint(&long, &row("v"))) as u64);
 	tier.overwrite(OP_A, vec![(short.clone(), row("v"))]);
 	let after_short = tier.resident_bytes().as_bytes();
 	tier.overwrite(OP_A, vec![(long.clone(), row("v"))]);
@@ -214,12 +189,18 @@ fn a_long_key_charges_its_heap_bytes() {
 		(ENTRY_OVERHEAD + long.heap_size() + 1) as u64,
 		"a heap allocated key must be charged for its allocation"
 	);
-	tier.invalidate(OP_A, &[short.clone()]);
-	tier.invalidate(OP_A, &[long.clone()]);
+	tier.overwrite(OP_A, vec![(short.clone(), row("vv"))]);
+	assert_eq!(tier.get(OP_A, &long), None, "the long key must be the one evicted, or its release goes untested");
 	assert_eq!(
+		tier.resident_bytes().as_bytes(),
+		footprint(&short, &row("vv")) as u64,
+		"evicting the long key must release the heap bytes it charged"
+	);
+	let charged = tier.shard(0).lock().budget.used();
+	assert_eq!(
+		charged,
 		tier.resident_bytes(),
-		ByteSize::ZERO,
-		"invalidating both keys must release the heap bytes it charged"
+		"the budget must release them too, or the shard evicts for bytes it no longer holds"
 	);
 }
 
@@ -248,7 +229,6 @@ fn a_key_too_short_to_carry_a_keyspace_is_declined_not_cached() {
 
 		tier.overwrite(OP_A, vec![(short.clone(), row("v"))]);
 		assert_eq!(tier.get(OP_A, &short), None, "a declined key must never be served back");
-		tier.invalidate(OP_A, &[short.clone()]);
 	}
 
 	assert_eq!(tier.entries(), 0, "declining must mean not caching, not caching under a wrong keyspace");
@@ -426,11 +406,11 @@ fn an_eviction_is_charged_to_the_evicted_entry_keyspace() {
 
 #[test]
 fn a_tier_that_was_never_read_reports_no_keyspace_rows() {
-	let tier = roomy();
-	assert!(tier.bucket_metrics().is_empty(), "an untouched tier must not surface its 256 empty buckets");
-
 	let resident = key(group_a(), KeyspaceId::JOIN_LEFT, b"a");
 	let charged = footprint(&resident, &row("v")) as u64;
+	let tier = tier(charged);
+	assert!(tier.bucket_metrics().is_empty(), "an untouched tier must not surface its 256 empty buckets");
+
 	tier.overwrite(OP_A, vec![(resident.clone(), row("v"))]);
 	assert_eq!(tier.bucket_metrics().len(), 1, "the keyspace that was written must be the only one reported");
 	assert_eq!(tier.bucket_metrics()[0].bucket, KeyspaceId::JOIN_LEFT);
@@ -444,10 +424,10 @@ fn a_tier_that_was_never_read_reports_no_keyspace_rows() {
 	assert_eq!(tier.bucket_metrics()[0].counters.misses, 0);
 
 	assert!(tier.get(OP_A, &resident).is_some());
-	tier.invalidate(OP_A, &[resident.clone()]);
-	assert_eq!(tier.bucket_metrics().len(), 1, "invalidating drops resident state but not the counters");
-	assert_eq!(tier.bucket_metrics()[0].entries, 0, "and the residency it reports must go with the state");
-	assert_eq!(tier.bucket_metrics()[0].counters.hits, 1, "the hit taken before the invalidate must survive it");
+	tier.overwrite(OP_A, vec![(key(group_a(), KeyspaceId::EMIT, b"a"), row("v"))]);
+	let evicted = keyspace_row(&tier, KeyspaceId::JOIN_LEFT);
+	assert_eq!(evicted.entries, 0, "the residency a keyspace reports must go with its evicted row");
+	assert_eq!(evicted.counters.hits, 1, "the hit taken before the eviction must survive it");
 }
 
 #[test]
@@ -518,8 +498,6 @@ fn the_index_stays_consistent_with_the_slab() {
 	tier.overwrite(OP_A, vec![(key(group_a(), CACHED, b"k1"), row("replaced"))]);
 	assert!(tier.index_is_consistent(), "an overwrite must reuse the slot, not orphan it");
 
-	tier.invalidate(OP_A, &[key(group_a(), CACHED, b"k0").clone()]);
-	assert!(tier.index_is_consistent(), "a removal must repair the index entry of the slot swapped into the hole");
 	assert_eq!(
 		body(&tier.get(OP_A, &key(group_a(), CACHED, b"k1")).expect("k1 must survive")),
 		"replaced",
@@ -530,7 +508,7 @@ fn the_index_stays_consistent_with_the_slab() {
 		fill(&tier, OP_A, key(group_a(), CACHED, format!("k{index}").as_bytes()), sample_row.clone());
 	}
 	assert!(tier.evictions() > 0, "the fixture must actually evict, or the check below repeats the insert case");
-	assert!(tier.index_is_consistent(), "eviction must repair the index the same way an invalidate does");
+	assert!(tier.index_is_consistent(), "eviction must repair the index entry of the slot swapped into the hole");
 
 	tier.overwrite(OP_B, vec![(key(group_a(), CACHED, b"other"), row("b"))]);
 	tier.invalidate_dimensions_where(|candidate| *candidate == OP_A);
@@ -628,22 +606,6 @@ fn a_batched_overwrite_places_every_row_across_every_shard() {
 }
 
 #[test]
-fn a_batched_invalidate_drops_exactly_the_named_keys_across_every_shard() {
-	let tier = sharded(ByteSize::from_mib(1).as_bytes(), 8);
-	let keys: Vec<EncodedKey> = (0..200u32).map(|index| key(group_a(), CACHED, &index.to_be_bytes())).collect();
-	tier.overwrite(OP_A, keys.iter().map(|key| (key.clone(), row("v"))).collect());
-	let dropped: Vec<EncodedKey> = keys.iter().step_by(2).cloned().collect();
-	let kept: Vec<EncodedKey> = keys.iter().skip(1).step_by(2).cloned().collect();
-
-	tier.invalidate(OP_A, &dropped);
-
-	assert!(dropped.iter().all(|key| tier.get(OP_A, key).is_none()), "every named key must go unknown");
-	assert!(kept.iter().all(|key| tier.get(OP_A, key).is_some()), "no unnamed key may be dropped");
-	assert_eq!(tier.entries(), kept.len());
-	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
-}
-
-#[test]
 fn a_batched_overwrite_longer_than_one_hold_places_every_row_of_a_shard() {
 	let tier = sharded(ByteSize::from_mib(4).as_bytes(), 1);
 	let rows: Vec<(EncodedKey, EncodedPodRow)> = (0..1000u32)
@@ -654,22 +616,6 @@ fn a_batched_overwrite_longer_than_one_hold_places_every_row_of_a_shard() {
 
 	assert_eq!(tier.entries(), 1000, "every row of a batch spanning several holds must be resident");
 	assert!(rows.iter().all(|(key, row)| tier.get(OP_A, key).is_some_and(|served| body(&served) == body(row))));
-	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
-}
-
-#[test]
-fn a_batched_invalidate_longer_than_one_hold_drops_every_named_key_of_a_shard() {
-	// Without resuming at the next key after a lock hand-off, a batch past one hold leaves named keys cached.
-	let tier = sharded(ByteSize::from_mib(4).as_bytes(), 1);
-	let keys: Vec<EncodedKey> = (0..1000u32).map(|index| key(group_a(), CACHED, &index.to_be_bytes())).collect();
-	tier.overwrite(OP_A, keys.iter().map(|key| (key.clone(), row("v"))).collect());
-	let dropped: Vec<EncodedKey> = keys.iter().take(900).cloned().collect();
-
-	tier.invalidate(OP_A, &dropped);
-
-	assert!(dropped.iter().all(|key| tier.get(OP_A, key).is_none()), "every named key must go unknown");
-	assert!(keys.iter().skip(900).all(|key| tier.get(OP_A, key).is_some()), "no unnamed key may be dropped");
-	assert_eq!(tier.entries(), 100);
 	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
 }
 

@@ -178,13 +178,13 @@ where
 		let clock_start = timing.mark(&self.clock);
 		let commit_version = self.versions.reserve()?;
 		let source = source.unwrap_or(SourceVersion::from(commit_version));
-		let (buf, install) = match prepared {
-			Some(prepared) if fresh => (prepared.buf, prepared.install),
+		let (buf, install, before_visible) = match prepared {
+			Some(prepared) if fresh => (prepared.buf, prepared.install, prepared.before_visible),
 			Some(prepared) => {
 				self.resolve_keys(deltas, &prepared.snapshot_keys, commit_version)?;
-				(None, prepared.install)
+				(None, prepared.install, prepared.before_visible)
 			}
-			None => (None, None),
+			None => (None, None, None),
 		};
 		let encoded = match buf {
 			Some(mut buf) => {
@@ -236,6 +236,9 @@ where
 				"commit {} is in the commit log but failed to install in the store: {err}",
 				commit_version.0
 			);
+		}
+		if let Some(before_visible) = before_visible {
+			before_visible(commit_version);
 		}
 		self.versions.publish(commit_version);
 		timing.record_micros(clock_start, "clock_next_us");

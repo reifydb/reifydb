@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-mod placed;
-
 use std::{collections::BTreeMap, slice};
 
 use reifydb_core::{key::typed::Edge, util::budget::MemoryBudget};
@@ -265,22 +263,6 @@ impl<D: RangeDomain> RangeTier<D> {
 		entries.len() < before
 	}
 
-	pub fn invalidate(&self, dimension: D::Dimension, key: &D::Key) {
-		self.invalidate_within(dimension, None, key)
-	}
-
-	fn invalidate_within(&self, dimension: D::Dimension, confined: Option<D::Partition>, key: &D::Key) {
-		let Some(partition) = self.cacheable(dimension, confined, key) else {
-			return;
-		};
-		let index = self.shard_index(&partition);
-		self.withdraw(dimension, key);
-		#[cfg(test)]
-		tests::write_interlock();
-		self.discard(index, &partition, key);
-		self.withdraw(dimension, key);
-	}
-
 	pub fn release_partition(&self, dimension: D::Dimension, partition: D::Partition) {
 		let index = self.shard_index(&partition);
 		let claimed = {
@@ -415,11 +397,6 @@ impl<D: RangeDomain> RangeTier<D> {
 		self.coverage().read().contains(D::dimension(partition), key)
 	}
 
-	fn discard(&self, index: usize, partition: &D::Partition, key: &D::Key) {
-		let mut shard = self.shard(index).lock();
-		Self::discard_locked(&mut shard, partition, key);
-	}
-
 	fn discard_locked(shard: &mut Shard<D>, partition: &D::Partition, key: &D::Key) {
 		let Shard {
 			partitions,
@@ -434,18 +411,6 @@ impl<D: RangeDomain> RangeTier<D> {
 		};
 		target.pinned.remove(&previous);
 		account(&mut target.bytes, budget, entry_footprint(key, &previous), 0);
-	}
-
-	pub(crate) fn withdraw(&self, dimension: D::Dimension, key: &D::Key) {
-		let mut coverage = self.coverage().write();
-		coverage.shrink_range(dimension, &Edge::Key(key.clone()), &D::just_past(key));
-		if in_head_band::<D>(dimension, key) {
-			if coverage.head(dimension).is_some_and(|current| current.covers(key)) {
-				coverage.set_head(dimension, Edge::Key(key.clone()));
-			}
-			self.record_head_change();
-		}
-		self.record_retraction();
 	}
 
 	fn withdraw_run(&self, dimension: D::Dimension, keys: &[&D::Key]) {

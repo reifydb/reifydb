@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod commit_leaves_caches;
 mod common;
 mod coverage_precondition;
 mod coverage_serve;

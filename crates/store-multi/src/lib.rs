@@ -43,11 +43,11 @@ use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdo
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_store_commit::{
-	MultiVersionScope, VersionedGetResult,
+	MultiVersionScope, TierBatch, VersionedGetResult,
 	store::{CommitStore, MultiCommitMetrics},
 };
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore, multi::prepared::PreparedCommit};
+use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore};
 use tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics};
 
 pub mod memory {}
@@ -218,15 +218,15 @@ impl MultiVersionGet for MultiStore {
 }
 
 impl MultiStore {
-	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> PreparedCommit {
+	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> TierBatch {
 		match self {
 			MultiStore::Standard(store) => store.prepare_commit(deltas),
 		}
 	}
 
-	pub fn commit_prepared(&self, prepared: PreparedCommit, version: CommitVersion) -> Result<(), ValueError> {
+	pub fn commit_prepared(&self, batches: TierBatch, version: CommitVersion) -> Result<(), ValueError> {
 		match self {
-			MultiStore::Standard(store) => store.commit_prepared(prepared, version),
+			MultiStore::Standard(store) => store.commit_prepared(batches, version),
 		}
 	}
 }

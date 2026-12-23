@@ -27,6 +27,7 @@ use reifydb_core::{
 	},
 	lifecycle::floor::FlushFloor,
 };
+use reifydb_filter::actor::FilterMessage;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, RangeStop, RawEntry, VersionedGetResult};
 use reifydb_value::{
@@ -313,7 +314,7 @@ fn operator_state_commit_does_not_populate_the_point_tier() {
 }
 
 #[test]
-fn source_row_write_clears_coverage_on_its_partition() {
+fn a_source_row_written_into_a_covered_partition_is_read_beside_the_cached_rows() {
 	let (store, _g) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	let range = store.range.clone().expect("range tier configured");
 
@@ -343,16 +344,24 @@ fn source_row_write_clears_coverage_on_its_partition() {
 	assert_eq!(
 		range.complete_partitions().iter().sum::<usize>(),
 		1,
-		"the partition must start range-complete, or the retraction below proves nothing"
+		"the partition must start range-complete, or no scan below is served from it"
 	);
 
 	commit_row(&store, 2, 5);
 
+	assert_eq!(range.complete_partitions().iter().sum::<usize>(), 1, "a commit must leave the claim standing");
 	assert_eq!(
-		range.complete_partitions().iter().sum::<usize>(),
-		0,
-		"writing a source row into a covered partition must retract the claim, or a later read is \
-		 answered from a partition that no longer holds every row it claims"
+		drain_forward(&store, &mut MultiVersionRangeCursor::new(), 5),
+		[1, 2],
+		"row 1 lives only in the cache and row 2 only in the buffer, so losing either source loses a row"
+	);
+
+	store.set_wal_checkpoint(Arc::new(NoWalCheckpoint));
+	flush(&store, CommitVersion(5));
+	assert_eq!(
+		drain_forward(&store, &mut MultiVersionRangeCursor::new(), 5),
+		[1, 2],
+		"the flush must place row 2 in the claimed partition before the buffer lets go of it"
 	);
 }
 
@@ -1102,6 +1111,9 @@ fn store_over_populated_persistent() -> (StandardMultiStore, SqliteTempPathGuard
 	})
 	.unwrap();
 
+	// Without the stop the catch-up rebuild arms the filter mid test and the missing keys never reach sqlite.
+	store.filter.as_ref().expect("filter actor started").send(FilterMessage::Shutdown).unwrap();
+
 	assert!(
 		!store.persistent().expect("persistent tier configured").filter().metrics().enabled,
 		"the filter came up armed over a populated database, so every lookup below is ruled out \
@@ -1458,10 +1470,6 @@ fn range_cache_activity(store: &StandardMultiStore) -> (u64, usize, usize) {
 	)
 }
 
-fn point_cache_entries(store: &StandardMultiStore) -> usize {
-	store.point_shard_metrics().iter().map(|shard| shard.entries).sum()
-}
-
 #[test]
 fn a_scan_of_a_volatile_object_does_not_probe_the_persistent_tier() {
 	// Without the skip every scan of a volatile object pays a sqlite range read that can never return a row.
@@ -1578,44 +1586,4 @@ fn a_scan_of_a_volatile_object_returns_every_buffered_row() {
 	assert_eq!(reverse_rows(&store, VOLATILE, 2), expected, "a reverse scan must return exactly the buffered rows");
 	assert_eq!(typed_rows(&store, VOLATILE, 2), expected, "a row scan must return exactly the buffered rows");
 	assert_eq!(latest_rows(&store, VOLATILE).len(), expected.len().min(WHOLE_SCAN as usize));
-}
-
-#[test]
-fn a_commit_to_a_volatile_object_sends_no_cache_invalidate() {
-	// Without the skip every write to a volatile object takes a point cache lock for a key that is never cached.
-	let (store, _guard) = store_over_populated_persistent();
-	let point = store.point.clone().expect("point tier configured");
-
-	let durable = RowKey::encoded(DURABLE, GHOST);
-	point.insert(classify_key(&durable), vec![(durable, CommitVersion(1), value("cached"))]);
-	assert_eq!(point_cache_entries(&store), 1, "the persistent entry must be resident before the commit");
-	commit_rows_to(&store, DURABLE, GHOST..=GHOST, 2);
-	assert_eq!(
-		point_cache_entries(&store),
-		0,
-		"a persistent commit must withdraw its key, else the check below is vacuous"
-	);
-
-	// A volatile key is never cached in production; planting one makes a commit invalidate visible.
-	let volatile = RowKey::encoded(VOLATILE, GHOST);
-	point.insert(classify_key(&volatile), vec![(volatile, CommitVersion(1), value("cached"))]);
-	assert_eq!(point_cache_entries(&store), 1, "the planted volatile entry must be resident before the commit");
-	commit_rows_to(&store, VOLATILE, GHOST..=GHOST, 3);
-	assert_eq!(point_cache_entries(&store), 1, "a volatile commit must leave the read caches alone");
-}
-
-#[test]
-fn a_commit_of_many_rows_withdraws_every_one_from_the_point_cache() {
-	// Without every key placed, a commit of many rows leaves the older value of some of them served from the cache.
-	let (store, _guard) = store_over_populated_persistent();
-	let point = store.point.clone().expect("point tier configured");
-
-	let cached: Vec<_> =
-		(1..=3u64).map(|n| (RowKey::encoded(DURABLE, n), CommitVersion(1), value("cached"))).collect();
-	point.insert(classify_key(&cached[0].0), cached);
-	assert_eq!(point_cache_entries(&store), 3, "all three rows must be resident before the commit");
-
-	commit_rows_to(&store, DURABLE, 1..=3, 2);
-
-	assert_eq!(point_cache_entries(&store), 0, "one commit must withdraw every row it writes");
 }

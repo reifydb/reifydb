@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod keys;
-pub mod prepared;
 
 mod horizon;
 mod narrow;

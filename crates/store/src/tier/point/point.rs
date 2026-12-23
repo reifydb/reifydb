@@ -73,56 +73,6 @@ impl<D: PointDomain> PointTier<D> {
 		}
 	}
 
-	pub fn invalidate(&self, dimension: D::Dimension, keys: &[D::Key]) {
-		let mut placed: Vec<(usize, &D::Key)> = keys
-			.iter()
-			.filter(|key| D::metric_bucket(key).is_some())
-			.map(|key| (self.shard_index(dimension, key), key))
-			.collect();
-		placed.sort_by_key(|(index, _)| *index);
-		let mut placed = placed.into_iter().peekable();
-		while let Some((index, key)) = placed.next() {
-			let mut shard = self.shard(index).lock();
-			remove_key(&mut shard, dimension, key);
-			let mut held = 1;
-			while let Some((_, key)) = placed.next_if(|(next, _)| *next == index) {
-				if held == OVERWRITE_HOLD_KEYS {
-					shard.bump();
-					held = 0;
-				}
-				held += 1;
-				remove_key(&mut shard, dimension, key);
-			}
-		}
-	}
-
-	pub fn place_keys(&self, dimension: D::Dimension, keys: Vec<D::Key>) -> Vec<(usize, D::Key)> {
-		let mut placed: Vec<(usize, D::Key)> = keys
-			.into_iter()
-			.filter(|key| D::metric_bucket(key).is_some())
-			.map(|key| (self.shard_index(dimension, &key), key))
-			.collect();
-		placed.sort_by_key(|(index, _)| *index);
-		placed
-	}
-
-	pub fn invalidate_placed(&self, dimension: D::Dimension, placed: &[(usize, D::Key)]) {
-		let mut placed = placed.iter().peekable();
-		while let Some((index, key)) = placed.next() {
-			let mut shard = self.shard(*index).lock();
-			remove_key(&mut shard, dimension, key);
-			let mut held = 1;
-			while let Some((_, key)) = placed.next_if(|(next, _)| next == index) {
-				if held == OVERWRITE_HOLD_KEYS {
-					shard.bump();
-					held = 0;
-				}
-				held += 1;
-				remove_key(&mut shard, dimension, key);
-			}
-		}
-	}
-
 	pub fn invalidate_dimensions_where(&self, victim: impl Fn(&D::Dimension) -> bool) {
 		for shard in self.all_shards() {
 			let mut shard = shard.lock();
@@ -155,13 +105,6 @@ impl<D: PointDomain> PointTier<D> {
 			}
 			shard.budget.release(ByteSize::from_bytes(released as u64));
 		}
-	}
-}
-
-fn remove_key<D: PointDomain>(shard: &mut Shard<D>, dimension: D::Dimension, key: &D::Key) {
-	let hash = bucket_hash(&dimension, key);
-	if let Some(slot) = find_slot(shard, hash, dimension, key) {
-		shard.remove_at(slot as usize);
 	}
 }
 

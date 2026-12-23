@@ -39,6 +39,7 @@ impl TransactionalCatalogChanges {
 			identity_attribute: Vec::new(),
 			identity_attribute_value: Vec::new(),
 			policy: Vec::new(),
+			policy_operations: Vec::new(),
 			view: Vec::new(),
 			windowed_view_group: Vec::new(),
 			durable_subscription: Vec::new(),
@@ -91,6 +92,7 @@ impl TransactionalCatalogChanges {
 		self.role.clear();
 		self.granted_role.clear();
 		self.policy.clear();
+		self.policy_operations.clear();
 		self.view.clear();
 		self.windowed_view_group.clear();
 		self.durable_subscription.clear();

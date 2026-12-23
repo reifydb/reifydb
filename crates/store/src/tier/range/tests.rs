@@ -549,10 +549,9 @@ fn a_materialize_that_races_a_retraction_refuses_rather_than_reinstating_the_cla
 	let fired = Arc::new(AtomicBool::new(false));
 	let seen = fired.clone();
 	let victim = key(group_a(), KeyspaceId::ACCUMULATOR, b"a");
-	let raced = victim.clone();
 	let hook: MaterializeInterlock<D> = Box::new(move |tier: &RangeTier<D>, _partition: TestPartition| {
 		if !seen.swap(true, Ordering::Relaxed) {
-			tier.mark_deleted_run(TestPartition::of(OP_A, &raced), &[raced.clone()]);
+			tier.record_retraction();
 		}
 	});
 
@@ -585,7 +584,7 @@ fn a_materialize_that_races_a_retraction_refuses_rather_than_reinstating_the_cla
 	assert_eq!(
 		tier.lookup(OP_A, &victim),
 		None,
-		"the refused materialize must roll its rows back and leave the key falling through to the store"
+		"the refused materialize must place nothing and leave the key falling through to the store"
 	);
 	assert!(
 		!covers(&tier, OP_A, &range),
@@ -595,7 +594,7 @@ fn a_materialize_that_races_a_retraction_refuses_rather_than_reinstating_the_cla
 }
 
 #[test]
-fn a_refused_materialize_must_not_delete_a_row_written_while_it_was_placing() {
+fn a_refused_materialize_must_not_touch_a_row_written_after_its_read() {
 	let fired = Arc::new(AtomicBool::new(false));
 	let seen = fired.clone();
 	let contested = key(group_a(), KeyspaceId::ACCUMULATOR, b"a");
@@ -619,6 +618,15 @@ fn a_refused_materialize_must_not_delete_a_row_written_while_it_was_placing() {
 	)
 	.expect("a tier with a byte budget must be constructed");
 
+	// Without a resident partition this domain drops the raced write, and the row under test never exists.
+	fired.store(true, Ordering::Relaxed);
+	let neighbor = key(group_a(), KeyspaceId::ACCUMULATOR, b"z");
+	let whole = keyspace_inner_range(group_a(), KeyspaceId::ACCUMULATOR);
+	let seeding = tier.plan_scan(OP_A, &KeyRange::from(&whole)).expect("a whole-keyspace range must be plannable");
+	let beside = Interval::new(Edge::Key(neighbor.clone()), D::just_past(&neighbor));
+	assert!(tier.materialize(&seeding, &beside, &[(neighbor, row("v"))]) == Materialize::Materialized);
+	fired.store(false, Ordering::Relaxed);
+
 	let range = keyspace_inner_range(group_a(), KeyspaceId::ACCUMULATOR);
 	let scan = tier.plan_scan(OP_A, &KeyRange::from(&range)).expect("a whole-keyspace range must be plannable");
 	let gap = first_gap(&scan).expect("an uncovered keyspace must plan as a gap");
@@ -626,17 +634,15 @@ fn a_refused_materialize_must_not_delete_a_row_written_while_it_was_placing() {
 	let published = tier.materialize(&scan, &gap, &[(contested.clone(), row("scanned"))]);
 
 	assert!(fired.load(Ordering::Relaxed), "the seam hook never fired, so the invariant went unchecked");
-	assert!(
-		published == Materialize::Refused,
-		"a retraction taken during the placing window must refuse the materialize"
-	);
+	assert!(published == Materialize::Refused, "a retraction taken after the read must refuse the materialize");
 	assert_eq!(
 		tier.lookup(OP_A, &contested),
 		Some(Some(row("flushed"))),
-		"the rollback deleted a row it never placed, so a write the store believes landed is gone"
+		"the refusal took out a row it never placed, so a write the store believes landed is gone"
 	);
-	assert!(
-		!covers(&tier, OP_A, &range),
+	assert_eq!(
+		tier.lookup(OP_A, &key(group_a(), KeyspaceId::ACCUMULATOR, b"m")),
+		None,
 		"and the refused span must carry no claim, or the surviving row is read as proof of its neighbours"
 	);
 	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
@@ -708,7 +714,7 @@ fn a_claim_withdrawn_before_it_publishes_is_taken_back_off_its_keyspace_row() {
 	let scan = tier.plan_scan(OP_A, &KeyRange::from(&range)).expect("a whole-keyspace range must be plannable");
 	let gap = first_gap(&scan).expect("an uncovered keyspace must plan as a gap");
 
-	tier.invalidate(OP_A, &key(group_a(), KeyspaceId::ACCUMULATOR, b"a"));
+	tier.record_retraction();
 
 	assert!(tier.materialize(&scan, &gap, &[]) == Materialize::Refused);
 
@@ -720,7 +726,7 @@ fn a_claim_withdrawn_before_it_publishes_is_taken_back_off_its_keyspace_row() {
 }
 
 #[test]
-fn a_materialize_places_its_rows_before_it_publishes_the_claim() {
+fn a_materialize_shows_neither_its_rows_nor_its_claim_before_both_are_in() {
 	let fired = Arc::new(AtomicBool::new(false));
 	let readable = Arc::new(AtomicBool::new(false));
 	let proven_absent = Arc::new(AtomicBool::new(false));
@@ -753,14 +759,18 @@ fn a_materialize_places_its_rows_before_it_publishes_the_claim() {
 	assert!(tier.materialize(&scan, &gap, &[(scanned.clone(), row("v"))]) == Materialize::Materialized);
 	assert!(fired.load(Ordering::Relaxed), "the seam hook never fired, so the invariant went unchecked");
 	assert!(
-		readable.load(Ordering::Relaxed),
-		"the rows a materialize scanned must be resident before its claim goes up, or a reader crossing the \
-         window is told the span is proven while the rows proving it are still missing"
+		!readable.load(Ordering::Relaxed),
+		"a row must not be readable before its claim is up, or a reader sees a row that a refusal takes back"
 	);
 	assert!(
 		!proven_absent.load(Ordering::Relaxed),
 		"a key the scan did not carry must fall through to the store until the claim is published, never answer \
          proven absent over a span the materialize has not finished"
+	);
+	assert_eq!(
+		tier.lookup(OP_A, &scanned),
+		Some(Some(row("v"))),
+		"once published the scanned row must be resident"
 	);
 	assert_eq!(tier.lookup(OP_A, &unscanned), Some(None), "and once published the claim does prove that absence");
 }
@@ -835,7 +845,7 @@ fn sweep_step<X: Sweep>(tier: &RangeTier<X>, rng: &mut Lcg, domain: &[EncodedKey
 	match MIX[(rng.next() % MIX.len() as u64) as usize] {
 		0 => tier.insert(OP_A, at, row("i")),
 		1 => sweep_materialize(tier, rng.next() as u128 % SWEEP_GROUPS + 1),
-		2 => tier.invalidate(OP_A, &at),
+		2 => tier.record_retraction(),
 		_ => tier.evict_to_capacity(0),
 	}
 }

@@ -32,7 +32,7 @@ use reifydb_core::{
 		migration::{Migration, MigrationEvent},
 		namespace::Namespace,
 		object::ObjectId,
-		policy::Policy,
+		policy::{Policy, PolicyId, PolicyOperation},
 		procedure::Procedure,
 		queue::Queue,
 		relationship::Relationship,
@@ -393,6 +393,8 @@ pub struct TransactionalCatalogChanges {
 	pub identity_attribute_value: Vec<Change<IdentityAttributeValue>>,
 
 	pub policy: Vec<Change<Policy>>,
+
+	pub policy_operations: Vec<(PolicyId, Vec<PolicyOperation>)>,
 
 	pub view: Vec<Change<View>>,
 

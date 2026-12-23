@@ -328,23 +328,16 @@ impl FlushEngine {
 			return;
 		}
 		let mut filled = Vec::new();
-		let mut withdrawn = Vec::new();
 		for (key, version, value) in to_persist {
 			if accepted.contains(key.as_slice()) {
 				if let Some(range) = &self.range {
 					range.insert(table, key.clone(), *version, value.clone());
 				}
 				filled.push((key.clone(), *version, value.clone()));
-			} else {
-				if let Some(range) = &self.range {
-					range.invalidate(table, key);
-				}
-				withdrawn.push(key.clone());
 			}
 		}
 		if let Some(point) = &self.point {
 			point.insert(table, filled);
-			point.invalidate(table, &withdrawn);
 		}
 	}
 

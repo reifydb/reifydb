@@ -47,13 +47,7 @@ fn supersede_versioned(resident: &mut MultiPointRow, incoming: MultiPointRow) ->
 	if resident.version > incoming.version {
 		return false;
 	}
-	resident.previous = if resident.version < incoming.version {
-		Some(Box::new((resident.version, resident.value.take())))
-	} else {
-		None
-	};
-	resident.version = incoming.version;
-	resident.value = incoming.value;
+	*resident = incoming;
 	true
 }
 

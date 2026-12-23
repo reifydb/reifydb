@@ -22,10 +22,6 @@ impl CatalogCache {
 		self.policy_operations.insert(policy_id, ops);
 	}
 
-	pub fn remove_policy_operations(&self, policy_id: PolicyId) {
-		self.policy_operations.remove(&policy_id);
-	}
-
 	pub fn find_policy_at(&self, id: PolicyId, version: CommitVersion) -> Option<Policy> {
 		self.policies.get(&id).and_then(|entry| {
 			let multi = entry.value();

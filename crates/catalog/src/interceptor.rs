@@ -229,6 +229,10 @@ impl PrePublishInterceptor for CatalogCacheInterceptor {
 			self.catalog.set_authentication_method(id, version, change.post.clone());
 		}
 
+		for (id, ops) in &ctx.changes.policy_operations {
+			self.catalog.set_policy_operations(*id, ops.clone());
+		}
+
 		for change in &ctx.changes.policy {
 			let id = change
 				.post

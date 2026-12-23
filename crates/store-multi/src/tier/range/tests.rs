@@ -162,6 +162,21 @@ fn fill_bucket(tier: &MultiRangeTier, bucket: u64, rows: &[u64], version: u64) {
 	);
 }
 
+fn claim_down_to(tier: &MultiRangeTier, from: u64, to: u64, rows: &[u64]) {
+	let entries: Vec<RawEntry> = rows.iter().map(|n| entry(*n, 10)).collect();
+	assert!(
+		tier.materialize_scanned_chunk(
+			source(),
+			&row(from),
+			&row(to),
+			&entries,
+			tier.head_token(),
+			tier.retractions(),
+		),
+		"the chunk must publish its claim, or the test never reaches the case it is here to pin"
+	);
+}
+
 #[test]
 fn a_write_into_a_partition_no_claim_reached_is_still_seated() {
 	let tier = tier();
@@ -336,14 +351,14 @@ fn a_row_placed_into_ram_below_the_head_pulls_the_head_back_to_it() {
 }
 
 #[test]
-fn a_head_raise_that_read_its_token_before_a_withdrawal_publishes_nothing() {
+fn a_head_raise_that_read_its_token_before_a_write_publishes_nothing() {
 	let tier = tier();
 	let token = tier.tier.head_token();
 
-	tier.invalidate(source(), &row(7));
+	tier.insert(source(), row(7), CommitVersion(1), Some(CowVec::new(vec![1])));
 
 	tier.tier.raise_head(source(), &Edge::Bottom, &Edge::Top, Some(&key(3)), token);
-	assert_eq!(tier.tier.head(source()), None, "a head published across a withdrawal");
+	assert_eq!(tier.tier.head(source()), None, "a head published across a write hides the row that write placed");
 
 	tier.tier.raise_head(source(), &Edge::Bottom, &Edge::Top, Some(&key(3)), tier.tier.head_token());
 	assert_eq!(tier.tier.head(source()), Some(Edge::Key(key(3))), "a fresh token must publish");
@@ -412,25 +427,6 @@ fn a_scan_starting_at_a_storage_prefix_serves_once_the_head_names_the_first_row(
 	assert_eq!(rows_of(&chunk), vec![3, 2, 1], "the leading chunk of a prefix scan must serve from ram");
 	assert!(cursor.is_exhausted(), "the claim reaches the storage end, so nothing is left for persistent");
 	assert_eq!(head_advances(&tier), 1, "the serve must be attributed to the head, not to a claim over the prefix");
-}
-
-#[test]
-fn a_commit_below_the_head_pulls_it_back_and_stops_the_scan_skipping_the_new_row() {
-	let tier = tier();
-	materialize_from_prefix(&tier, &[3, 2, 1], 10);
-	assert_eq!(tier.tier.head(source()), Some(Edge::Key(key(3))), "the materialize must have recorded a head");
-
-	tier.invalidate(source(), &row(7));
-
-	assert_eq!(
-		tier.tier.head(source()),
-		Some(Edge::Key(key(7))),
-		"a row committed inside the head span must pull the head back to it"
-	);
-	let mut cursor = RangeCursor::new();
-	let chunk = serve_whole_storage(&tier, &mut cursor);
-	assert!(is_gap(&chunk), "the span the commit landed in is no longer claimed, so the scan must fall through");
-	assert!(!cursor.is_exhausted(), "a gap must leave the cursor untouched");
 }
 
 #[test]
@@ -544,15 +540,12 @@ fn a_long_empty_run_claims_nothing_however_often_it_is_read() {
 #[test]
 fn a_range_ending_on_the_head_is_never_answered_empty() {
 	let tier = tier();
-	materialize_from_prefix(&tier, &[5, 3], 10);
+	tier.tier.raise_head(source(), &Edge::Bottom, &Edge::Top, Some(&key(5)), tier.tier.head_token());
 	assert_eq!(
 		tier.tier.head(source()),
 		Some(Edge::Key(key(5))),
-		"the materialize must name the first row as the head"
+		"only the head may prove anything here, no claim"
 	);
-
-	tier.invalidate(source(), &row(5));
-	tier.invalidate(source(), &row(3));
 
 	let mut cursor = RangeCursor::new();
 	let chunk = tier.serve_persistent_chunk(
@@ -582,16 +575,12 @@ fn a_serve_reports_exhausted_only_when_the_claim_reaches_past_the_range_end() {
 	assert!(whole.is_exhausted(), "a claim spanning the whole range has proven the rest of it empty");
 
 	let punched = tier();
-	fill_bucket(&punched, 0, &[2, 4, 6], 10);
-	punched.invalidate(source(), &row(1));
+	claim_down_to(&punched, BUCKET - 1, 2, &[6, 4, 2]);
 
 	let mut clipped = RangeCursor::new();
 	let chunk = serve(&punched, &mut clipped, 0, BUCKET - 1, 64);
-	assert_eq!(rows_of(&chunk), vec![6, 4, 2], "the rows below the punched key are the same");
-	assert!(
-		!clipped.is_exhausted(),
-		"the claim now ends at the punched key, so the persistent tier still owes the rest"
-	);
+	assert_eq!(rows_of(&chunk), vec![6, 4, 2], "the rows inside the shorter claim are the same");
+	assert!(!clipped.is_exhausted(), "the claim now ends above row 1, so the persistent tier still owes the rest");
 }
 
 #[test]
@@ -605,20 +594,6 @@ fn a_claim_that_scanned_to_the_storage_end_reports_exhausted_there() {
 
 	assert!(cursor.is_exhausted(), "a claim that scanned to the storage end has proven the rest of it empty");
 	assert_eq!(rows_of(&chunk), vec![2, 1]);
-}
-
-#[test]
-fn a_claim_punched_short_of_the_storage_end_is_not_exhausted() {
-	let tier = tier();
-	materialize_from_prefix(&tier, &[3, 2, 1], 10);
-	tier.invalidate(source(), &row(1));
-
-	let mut cursor = RangeCursor::new();
-	cursor.advance(row(3));
-	let chunk = serve_whole_storage(&tier, &mut cursor);
-
-	assert!(!cursor.is_exhausted(), "the claim stops at the punched key, which proves nothing past it");
-	assert_eq!(rows_of(&chunk), vec![2]);
 }
 
 #[test]
@@ -686,10 +661,10 @@ fn a_range_reaching_past_the_storage_end_is_never_reported_exhausted() {
 }
 
 #[test]
-fn a_claim_serves_a_partition_no_longer_covered_end_to_end() {
+fn a_claim_serves_a_partition_not_covered_end_to_end() {
 	let tier = tier();
-	fill_bucket(&tier, 0, &[1, 2, 3, 4, 5], 10);
-	tier.invalidate(source(), &row(3));
+	claim_down_to(&tier, BUCKET - 1, 4, &[5, 4]);
+	claim_down_to(&tier, 2, 0, &[2, 1]);
 
 	let mut cursor = RangeCursor::new();
 	let chunk = serve(&tier, &mut cursor, 0, BUCKET - 1, 64);
@@ -697,9 +672,9 @@ fn a_claim_serves_a_partition_no_longer_covered_end_to_end() {
 	assert_eq!(
 		rows_of(&chunk),
 		vec![5, 4],
-		"the claim below the punched key must still serve, where a whole-partition claim serves nothing"
+		"the claim before the hole at row 3 must still serve, where a whole-partition claim serves nothing"
 	);
-	assert!(!cursor.is_exhausted(), "a claim that stops at the punched key has proven nothing beyond it");
+	assert!(!cursor.is_exhausted(), "a claim that stops at the hole has proven nothing beyond it");
 }
 
 #[test]

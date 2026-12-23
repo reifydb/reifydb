@@ -158,7 +158,11 @@ fn a_materialize_that_read_a_row_before_a_sweep_dropped_its_marker_is_refused() 
 	assert!(outcome == Materialize::Refused, "a read planned before the sweep must never land");
 	let scan = tier.plan_scan(OP, &KeyRange::from(&range)).expect("a whole-keyspace range must be plannable");
 	assert!(!drain(&tier, &scan, &span, 64).contains(&"b1".to_string()), "the removed row must stay gone");
-	assert_eq!(tier.lookup(OP, &at(b"b")), None, "the rolled back key must fall through, never answer a row");
+	assert_eq!(
+		tier.lookup(OP, &at(b"b")),
+		Some(None),
+		"the standing claim must still prove the removed key absent"
+	);
 }
 
 #[test]
@@ -354,7 +358,6 @@ fn a_serve_refuses_a_plan_a_retraction_raced() {
 	let armed = Arc::new(AtomicBool::new(false));
 	let tier = {
 		let armed = armed.clone();
-		let raced = raced.clone();
 		RangeTier::<D>::with_serve_interlock(
 			RangeConfig {
 				shard_bytes: Some(ByteSize::from_mib(1)),
@@ -365,7 +368,7 @@ fn a_serve_refuses_a_plan_a_retraction_raced() {
 			},
 			Box::new(move |tier: &RangeTier<D>| {
 				if armed.swap(false, Ordering::SeqCst) {
-					tier.invalidate(OP, &raced);
+					tier.record_retraction();
 				}
 			}),
 		)
@@ -389,4 +392,46 @@ fn a_serve_refuses_a_plan_a_retraction_raced() {
 		"a chunk whose claim was retracted mid-walk must be refused, not served from a stale plan"
 	);
 	assert!(!cursor.is_exhausted(), "a refused chunk must leave the cursor untouched");
+}
+
+#[test]
+fn a_refused_materialize_leaves_no_older_row_behind_when_another_write_landed_in_its_shard() {
+	// An older row left behind is skipped as resident by the next materialize, which then claims over it and serves
+	// it.
+	let raced = key(CACHED, b"b");
+	let armed = Arc::new(AtomicBool::new(true));
+	let tier = {
+		let armed = armed.clone();
+		RangeTier::<D>::with_interlock(
+			RangeConfig {
+				shard_bytes: Some(ByteSize::from_mib(1)),
+				shards: 1,
+				gap_guard: GapGuard::new(4),
+				coverage_bytes: None,
+				coverage_intervals: CoverageIntervals::DEFAULT,
+			},
+			Box::new(move |tier: &RangeTier<D>, _| {
+				if armed.swap(false, Ordering::SeqCst) {
+					tier.insert(OP, key(CACHED, b"z"), row("other"));
+				}
+			}),
+		)
+		.expect("a tier with a byte budget must be constructed")
+	};
+	let range = keyspace_inner_range(group(), CACHED);
+	let slow = tier.plan_scan(OP, &KeyRange::from(&range)).expect("plannable");
+	let read_before_the_flush = [(raced.clone(), row("old"))];
+	tier.record_retraction();
+	assert!(tier.materialize(&slow, &whole(CACHED), &read_before_the_flush) == Materialize::Refused);
+	assert!(!armed.load(Ordering::SeqCst), "the other write never landed inside the materialize");
+
+	let read_after_the_flush = [(raced.clone(), row("new")), (key(CACHED, b"z"), row("other"))];
+	assert!(claim(&tier, &range, &whole(CACHED), &read_after_the_flush) == Materialize::Materialized);
+	let scan = tier.plan_scan(OP, &KeyRange::from(&range)).expect("plannable");
+	let mut cursor = RangeCursor::new();
+	let ServedChunk::Served(served) = tier.serve(&scan, &whole(CACHED), &mut cursor, 64) else {
+		panic!("the claimed span must be served");
+	};
+	let found = served.into_iter().find(|(at, _)| *at == raced).map(|(_, found)| found);
+	assert_eq!(found, Some(row("new")), "the scan was served the row the refused materialize left behind");
 }

@@ -147,3 +147,17 @@ fn an_empty_write_advances_nothing() {
 
 	assert_eq!(EventTimeAdvance::of(ObjectId::table(TableId::persistent(1)), &event(), &shape, &[]), None);
 }
+
+#[test]
+fn savepoint_rollback_forgets_the_operations_of_a_policy_created_after_it() {
+	// The operations must be cut back with the policy, otherwise the commit caches them for a policy that is not
+	// there.
+	let mut changes = TransactionalCatalogChanges::default();
+	changes.policy_operations.push((1, Vec::new()));
+
+	let savepoint = changes.savepoint();
+	changes.policy_operations.push((2, Vec::new()));
+	changes.restore_savepoint(savepoint);
+
+	assert_eq!(changes.policy_operations.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [1]);
+}

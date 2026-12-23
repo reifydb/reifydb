@@ -31,6 +31,7 @@ pub struct CatalogChangesSavepoint {
 	identity_attribute_len: usize,
 	identity_attribute_value_len: usize,
 	policy_len: usize,
+	policy_operations_len: usize,
 	view_len: usize,
 	windowed_view_group_len: usize,
 	durable_subscription_len: usize,
@@ -70,6 +71,7 @@ impl TransactionalCatalogChanges {
 			identity_attribute_len: self.identity_attribute.len(),
 			identity_attribute_value_len: self.identity_attribute_value.len(),
 			policy_len: self.policy.len(),
+			policy_operations_len: self.policy_operations.len(),
 			view_len: self.view.len(),
 			windowed_view_group_len: self.windowed_view_group.len(),
 			durable_subscription_len: self.durable_subscription.len(),
@@ -108,6 +110,7 @@ impl TransactionalCatalogChanges {
 		self.identity_attribute.truncate(sp.identity_attribute_len);
 		self.identity_attribute_value.truncate(sp.identity_attribute_value_len);
 		self.policy.truncate(sp.policy_len);
+		self.policy_operations.truncate(sp.policy_operations_len);
 		self.view.truncate(sp.view_len);
 		self.windowed_view_group.truncate(sp.windowed_view_group_len);
 		self.durable_subscription.truncate(sp.durable_subscription_len);

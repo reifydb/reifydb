@@ -100,8 +100,7 @@ impl Catalog {
 		to_create: PolicyToCreate,
 	) -> Result<(Policy, Vec<PolicyOperation>), ValueError> {
 		let (policy, ops) = CatalogStore::create_policy(txn, to_create)?;
-		txn.track_policy_created(policy.clone())?;
-		self.cache.set_policy_operations(policy.id, ops.clone());
+		txn.track_policy_created(policy.clone(), ops.clone())?;
 		Ok((policy, ops))
 	}
 
@@ -133,7 +132,6 @@ impl Catalog {
 		} else {
 			CatalogStore::drop_policy(txn, policy_id)?;
 		}
-		self.cache.remove_policy_operations(policy_id);
 		Ok(())
 	}
 
@@ -168,7 +166,9 @@ impl Catalog {
 		txn: &mut Transaction<'_>,
 		policy_id: PolicyId,
 	) -> Result<Vec<PolicyOperation>, ValueError> {
-		if let Some(ops) = self.cache.list_policy_operations(policy_id) {
+		if !txn.has_pending_catalog_changes()
+			&& let Some(ops) = self.cache.list_policy_operations(policy_id)
+		{
 			return Ok(ops);
 		}
 		CatalogStore::list_policy_operations(txn, policy_id)

@@ -56,7 +56,6 @@ fn multi_point_row(metrics: &MultiPointShardMetrics) -> MetricsRow {
 			level_bytes("limit", metrics.limit),
 			level_count("entries", metrics.entries as u64),
 			counter_count("hits", metrics.reads.hits),
-			counter_count("previous_hits", metrics.reads.previous_hits),
 			counter_count("misses", metrics.reads.misses),
 			counter_count("insertions", metrics.counters.insertions),
 			counter_count("evictions", metrics.counters.evictions),

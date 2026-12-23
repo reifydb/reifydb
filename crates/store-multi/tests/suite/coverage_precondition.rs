@@ -182,7 +182,6 @@ fn a_flush_of_a_key_committed_after_a_claim_leaves_it_in_ram() {
 	scan_and_require_claimed(&store, 10);
 
 	commit_set(&store, MID_ROW, 20, "committed-then-flushed");
-	assert_eq!(complete_pages(&store), 0, "the commit must have dropped the claim on its own page");
 
 	let rescanned = scan(&store, 20);
 	assert!(

@@ -88,7 +88,6 @@ fn get(store: &StandardMultiStore, k: &EncodedKey, version: u64) -> Option<Vec<u
 fn reads(store: &StandardMultiStore) -> MultiReadMetrics {
 	store.point_shard_metrics().into_iter().fold(MultiReadMetrics::default(), |mut acc, shard| {
 		acc.hits += shard.reads.hits;
-		acc.previous_hits += shard.reads.previous_hits;
 		acc.misses += shard.reads.misses;
 		acc
 	})
@@ -115,7 +114,7 @@ fn a_cold_read_populates_the_point_tier_and_the_next_read_is_served_by_it() {
 fn a_read_below_every_cached_version_is_counted_a_miss_not_a_hit() {
 	// The shared tier scores a hit on residency alone. If that leaked through, a reader the cache could
 	// not answer would be indistinguishable from one it could, and cache pressure would read as health.
-	// The key must be seated with both versions first, or this exercises a plain absence instead.
+	// The key must be resident first, or this exercises a plain absence instead.
 	let (store, _guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	let store = without_wal(store);
 	let key = row_key(2);
@@ -125,16 +124,16 @@ fn a_read_below_every_cached_version_is_counted_a_miss_not_a_hit() {
 	flush(&store, CommitVersion(30));
 
 	assert_eq!(get(&store, &key, 30).as_deref(), Some(b"thirty".as_slice()));
-	assert_eq!(get(&store, &key, 25).as_deref(), Some(b"twenty".as_slice()));
 	let seated = reads(&store);
-	assert_eq!(
-		seated.previous_hits, 1,
-		"the second read must come from the displaced version, or the entry never held two"
-	);
 
+	assert_eq!(
+		get(&store, &key, 25),
+		None,
+		"a read below the flushed version must not be served the displaced value"
+	);
 	let _ = get(&store, &key, 1);
 	let after = reads(&store);
 
 	assert_eq!(after.hits, seated.hits, "a version the cache cannot serve must not score a hit");
-	assert_eq!(after.misses, seated.misses + 1, "a resident key with no visible version must score a miss");
+	assert_eq!(after.misses, seated.misses + 2, "a resident key with no visible version must score a miss");
 }

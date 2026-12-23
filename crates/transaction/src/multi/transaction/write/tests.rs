@@ -685,3 +685,44 @@ fn a_replay_that_reproduces_the_written_bytes_leaves_the_deltas_untouched() {
 	};
 	assert_eq!(bytes.as_slice().as_ptr(), written.as_slice().as_ptr());
 }
+
+#[test]
+fn no_snapshot_reaches_a_version_before_its_publish_step_ran() {
+	// The version must stay hidden until the step returns, otherwise a reader sees rows without their catalog
+	// entry.
+	let engine = MultiTransaction::testing();
+	let reader = engine.clone();
+	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	txn.set(vec![(test_key("k").into(), test_bytes("v"))]).unwrap();
+
+	let opened = Arc::new(Mutex::new(None));
+	let seen = opened.clone();
+	let committed = txn
+		.commit_before_visible(move |_| {
+			let query = reader.begin_query(reader.generate_transaction_id()).unwrap();
+			*seen.lock() = Some(query.version());
+		})
+		.unwrap();
+
+	let opened = opened.lock().take().expect("the publish step must run for a commit with writes");
+	assert!(opened < committed, "a snapshot opened at {} inside the publish step of {}", opened.0, committed.0);
+	let after = engine.begin_query(engine.generate_transaction_id()).unwrap();
+	assert_eq!(after.version(), committed, "the commit must be visible once it returns");
+}
+
+#[test]
+fn a_conflicting_commit_never_runs_its_publish_step() {
+	// The step fills the catalog cache, so a refused commit must not run it or readers see a change that never
+	// happened.
+	let engine = MultiTransaction::testing();
+	committed_with(&engine, &[("contested", "v1")]);
+	let mut loser = engine.begin_command(engine.generate_transaction_id()).unwrap();
+	loser.set(vec![(test_key("contested").into(), test_bytes("v2"))]).unwrap();
+	loser.remove(&system_ctx(), vec![(test_key("contested").into(), None)]).unwrap();
+	committed_with(&engine, &[("contested", "v3")]);
+
+	let ran = Arc::new(Mutex::new(false));
+	let step = ran.clone();
+	assert!(loser.commit_before_visible(move |_| *step.lock() = true).is_err(), "the commit must conflict");
+	assert!(!*ran.lock(), "a refused commit ran its publish step");
+}

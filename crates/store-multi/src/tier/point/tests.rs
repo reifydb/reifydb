@@ -60,7 +60,6 @@ fn used(tier: &MultiPointTier) -> u64 {
 fn totals(tier: &MultiPointTier) -> MultiReadMetrics {
 	tier.read_metrics().into_iter().fold(MultiReadMetrics::default(), |mut acc, shard| {
 		acc.hits += shard.hits;
-		acc.previous_hits += shard.previous_hits;
 		acc.misses += shard.misses;
 		acc
 	})
@@ -95,95 +94,42 @@ fn an_older_write_is_refused_rather_than_seated() {
 	assert!(!MultiPointDomain::supersede(&mut resident, row(3, "old")), "an older write must be refused");
 	assert_eq!(resident.version, CommitVersion(5), "the refusal moved the version backwards");
 	assert_eq!(body(&resident.value), "new", "the refusal took the older value");
-	assert!(resident.previous.is_none(), "the refusal invented a previous slot");
 }
 
 #[test]
-fn a_write_at_the_same_version_replaces_without_inventing_a_previous() {
+fn a_write_at_the_same_version_replaces_the_value() {
 	let mut resident = row(5, "first");
 
 	assert!(MultiPointDomain::supersede(&mut resident, row(5, "second")), "a same-version write must land");
 	assert_eq!(body(&resident.value), "second", "the newer value at the same version never landed");
-	assert!(resident.previous.is_none(), "a same-version replace fabricated a version that never existed");
 }
 
 #[test]
-fn a_newer_write_pushes_the_displaced_value_into_previous() {
-	let mut resident = row(5, "old");
-
-	assert!(MultiPointDomain::supersede(&mut resident, row(9, "new")), "a newer write must land");
-	assert_eq!(resident.version, CommitVersion(9));
-	assert_eq!(body(&resident.value), "new");
-	let (version, displaced) = resident.previous.as_deref().expect("the displaced value must be kept");
-	assert_eq!(*version, CommitVersion(5), "previous must carry the version it was written at");
-	assert_eq!(body(displaced), "old");
-}
-
-#[test]
-fn a_displaced_tombstone_is_kept_like_any_other_value() {
-	let mut resident = MultiPointRow::new(CommitVersion(5), None);
-
-	assert!(MultiPointDomain::supersede(&mut resident, row(9, "resurrected")), "a newer write must land");
-	let (version, displaced) = resident.previous.as_deref().expect("a displaced tombstone must be kept");
-	assert_eq!(*version, CommitVersion(5));
-	assert!(displaced.is_none(), "the tombstone was rewritten as a value");
-}
-
-#[test]
-fn a_third_write_drops_the_oldest_of_the_three() {
-	let mut resident = row(1, "first");
-	MultiPointDomain::supersede(&mut resident, row(2, "second"));
-	MultiPointDomain::supersede(&mut resident, row(3, "third"));
-
-	assert_eq!(body(&resident.value), "third");
-	let (version, displaced) = resident.previous.as_deref().expect("the chain must still hold one displaced value");
-	assert_eq!(*version, CommitVersion(2), "the chain kept the wrong version");
-	assert_eq!(body(displaced), "second", "a two-deep chain must drop the oldest, not the newest");
-}
-
-#[test]
-fn a_reader_below_the_current_version_is_served_from_previous() {
+fn a_reader_below_the_cached_version_is_not_served_at_all() {
 	let mut resident = row(5, "old");
 	MultiPointDomain::supersede(&mut resident, row(9, "new"));
 
-	let (version, served) =
-		resident.at(CommitVersion(7)).expect("previous must answer a reader below the current version");
-	assert_eq!(version, CommitVersion(5));
-	assert_eq!(body(served), "old");
-	assert!(resident.served_previous(CommitVersion(7)), "the read came from previous and must be counted as such");
+	assert!(resident.at(CommitVersion(7)).is_none(), "a reader below the cached version must fall through");
 }
 
 #[test]
-fn a_reader_below_both_versions_is_not_served_at_all() {
+fn a_reader_at_the_current_version_is_served_the_newest_value() {
 	let mut resident = row(5, "old");
 	MultiPointDomain::supersede(&mut resident, row(9, "new"));
 
-	assert!(resident.at(CommitVersion(4)).is_none(), "a reader below every cached version must fall through");
-	assert!(!resident.served_previous(CommitVersion(4)), "a fall-through must not be counted as a previous hit");
-}
-
-#[test]
-fn a_reader_at_or_above_the_current_version_is_served_from_the_current_slot() {
-	let mut resident = row(5, "old");
-	MultiPointDomain::supersede(&mut resident, row(9, "new"));
-
-	let (version, served) = resident.at(CommitVersion(9)).expect("the current slot must answer its own version");
+	let (version, served) = resident.at(CommitVersion(9)).expect("the cached row must answer its own version");
 	assert_eq!(version, CommitVersion(9));
 	assert_eq!(body(served), "new");
-	assert!(
-		!resident.served_previous(CommitVersion(9)),
-		"a current-slot read must not be counted as a previous hit"
-	);
 }
 
 #[test]
-fn the_footprint_counts_both_slots() {
+fn the_footprint_counts_only_the_newest_value() {
 	let mut resident = row(5, "aaaa");
 	let current_only = resident.row_bytes();
 	MultiPointDomain::supersede(&mut resident, row(9, "bbbbbbbb"));
 
 	assert_eq!(current_only, 4);
-	assert_eq!(resident.row_bytes(), 12, "the displaced value is resident and must be charged for");
+	assert_eq!(resident.row_bytes(), 8, "a displaced value is gone and must not be charged for");
 }
 
 #[test]
@@ -206,37 +152,28 @@ fn a_read_at_the_current_version_is_a_hit() {
 		totals(&tier),
 		MultiReadMetrics {
 			hits: 1,
-			previous_hits: 0,
 			misses: 0
 		}
 	);
 }
 
 #[test]
-fn a_read_below_the_newest_version_is_served_from_previous_and_counted_apart() {
+fn a_read_below_the_newest_version_is_a_miss_even_when_an_older_one_was_cached() {
 	let tier = tier();
 	let key = row_key(2);
 	tier.insert(TABLE, vec![(key.clone(), CommitVersion(5), value("five"))]);
 	tier.insert(TABLE, vec![(key.clone(), CommitVersion(9), value("nine"))]);
 
-	match tier.get(TABLE, storage_key(&key).1, &key, CommitVersion(6)) {
-		VersionedGetResult::Value {
-			value,
-			version,
-		} => {
-			assert_eq!(version, CommitVersion(5));
-			assert_eq!(value.as_ref(), b"five");
-		}
-		other => panic!("expected the displaced value, got {other:?}"),
-	}
+	assert!(
+		matches!(tier.get(TABLE, storage_key(&key).1, &key, CommitVersion(6)), VersionedGetResult::NotFound),
+		"a version between the two may have been skipped, so the displaced value must never be served"
+	);
 	assert_eq!(
 		totals(&tier),
 		MultiReadMetrics {
 			hits: 0,
-			previous_hits: 1,
-			misses: 0
-		},
-		"a read the second slot answered must not be indistinguishable from one the first answered"
+			misses: 1
+		}
 	);
 }
 
@@ -252,7 +189,6 @@ fn a_read_below_every_cached_version_is_a_miss_not_a_hit() {
 		totals(&tier),
 		MultiReadMetrics {
 			hits: 0,
-			previous_hits: 0,
 			misses: 1
 		},
 		"the key was resident, so scoring residency alone would call this a hit and hide a reader the cache could not answer"
@@ -270,25 +206,21 @@ fn a_cached_tombstone_reads_back_as_a_tombstone() {
 		totals(&tier),
 		MultiReadMetrics {
 			hits: 1,
-			previous_hits: 0,
 			misses: 0
 		}
 	);
 }
 
 #[test]
-fn an_invalidated_key_reads_as_a_miss() {
+fn a_key_never_cached_reads_as_a_miss() {
 	let tier = tier();
 	let key = row_key(5);
-	tier.insert(TABLE, vec![(key.clone(), CommitVersion(5), value("five"))]);
-	tier.invalidate(TABLE, &[key.clone()]);
 
 	assert!(matches!(tier.get(TABLE, storage_key(&key).1, &key, CommitVersion(7)), VersionedGetResult::NotFound));
 	assert_eq!(
 		totals(&tier),
 		MultiReadMetrics {
 			hits: 0,
-			previous_hits: 0,
 			misses: 1
 		}
 	);
@@ -433,24 +365,22 @@ fn a_clone_shares_the_entries_and_the_counters() {
 }
 
 #[test]
-fn accounting_survives_supersede_echo_and_invalidate_churn() {
+fn accounting_survives_supersede_and_echo_churn() {
 	let churned = tier();
 	churned.insert(TABLE, vec![(row_key(1), CommitVersion(5), value("aaa"))]);
 	churned.insert(TABLE, vec![(row_key(1), CommitVersion(9), value("bbbbb"))]);
 	churned.insert(TABLE, vec![(row_key(1), CommitVersion(9), value("bbbbb"))]);
 	churned.insert(TABLE, vec![(row_key(2), CommitVersion(5), value("cc"))]);
 	churned.insert(TABLE, vec![(row_key(2), CommitVersion(9), value("d"))]);
-	churned.invalidate(TABLE, &[row_key(2).clone()]);
-	churned.insert(TABLE, vec![(row_key(3), CommitVersion(5), value("x"))]);
-	churned.invalidate(TABLE, &[row_key(3).clone()]);
 
 	let survivor = tier();
 	survivor.insert(TABLE, vec![(row_key(1), CommitVersion(9), value("bbbbb"))]);
+	survivor.insert(TABLE, vec![(row_key(2), CommitVersion(9), value("d"))]);
 
 	assert_eq!(
 		used(&churned),
 		used(&survivor),
-		"after a supersede, an echo that clears the displaced slot, and two invalidates, only one entry remains and the total must say so"
+		"after supersedes and an echo only the newest rows remain and the total must say so"
 	);
 	assert!(used(&churned) > 0, "an empty total would satisfy the comparison without proving anything");
 }
@@ -479,22 +409,6 @@ fn two_tables_sharing_identical_key_bytes_do_not_collide() {
 		} => assert_eq!(value.as_ref(), b"b", "table b's write must not be shadowed by table a's"),
 		other => panic!("expected table b's value, got {other:?}"),
 	}
-
-	tier.invalidate(table_a, &[shared_bytes.clone()]);
-	assert!(
-		matches!(
-			tier.get(table_a, storage_key(&shared_bytes).1, &shared_bytes, CommitVersion(7)),
-			VersionedGetResult::NotFound
-		),
-		"invalidating table a's entry must remove it"
-	);
-	assert!(
-		matches!(
-			tier.get(table_b, storage_key(&shared_bytes).1, &shared_bytes, CommitVersion(7)),
-			VersionedGetResult::Value { .. }
-		),
-		"invalidating table a must not evict table b's entry sharing the same bytes"
-	);
 }
 
 #[test]

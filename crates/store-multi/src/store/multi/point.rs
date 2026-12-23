@@ -22,13 +22,7 @@ use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 use tracing::instrument;
 
 use crate::{
-	store::{
-		StandardMultiStore,
-		multi::{
-			classify_deltas,
-			prepared::{PreparedCommit, PreparedTable},
-		},
-	},
+	store::{StandardMultiStore, multi::classify_deltas},
 	tier::TierStorage,
 };
 
@@ -74,45 +68,11 @@ impl MultiVersionCommit for StandardMultiStore {
 	}
 }
 impl StandardMultiStore {
-	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> PreparedCommit {
-		let tables = classify_deltas(deltas)
-			.into_iter()
-			.map(|(table, rows)| {
-				let cached = table.durability() != Durability::Volatile;
-				let range = match &self.range {
-					Some(range) if cached => {
-						range.prepare_invalidate(table, rows.iter().map(|(key, _)| key))
-					}
-					_ => Vec::new(),
-				};
-				let point = self.point.as_ref().filter(|_| cached).map(|point| {
-					let keys: Vec<EncodedKey> = rows.iter().map(|(key, _)| key.clone()).collect();
-					point.prepare_invalidate(table, &keys)
-				});
-				PreparedTable {
-					table,
-					rows,
-					range,
-					point,
-				}
-			})
-			.collect();
-		PreparedCommit {
-			tables,
-		}
+	pub fn prepare_commit(&self, deltas: &CowVec<Delta>) -> TierBatch {
+		classify_deltas(deltas)
 	}
 
-	pub fn commit_prepared(&self, prepared: PreparedCommit, version: CommitVersion) -> Result<(), ValueError> {
-		let mut batches: TierBatch = HashMap::with_capacity(prepared.tables.len());
-		for prepared in prepared.tables {
-			if let Some(range) = &self.range {
-				range.invalidate_prepared(prepared.table, &prepared.range);
-			}
-			if let (Some(point), Some(placed)) = (&self.point, &prepared.point) {
-				point.invalidate_prepared(prepared.table, placed);
-			}
-			batches.insert(prepared.table, prepared.rows);
-		}
+	pub fn commit_prepared(&self, batches: TierBatch, version: CommitVersion) -> Result<(), ValueError> {
 		self.write_batches(version, batches)
 	}
 

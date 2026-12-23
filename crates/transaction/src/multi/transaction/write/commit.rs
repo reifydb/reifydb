@@ -54,7 +54,10 @@ impl MultiWriteTransaction {
 		let base_version = self.base_version();
 		let rebase = self.take_rebase();
 		let prepared = match self.prepare_record(&mut deltas, base_version, rebase.is_some()) {
-			Ok(prepared) => prepared,
+			Ok(prepared) => Prepared {
+				before_visible: self.before_visible.take(),
+				..prepared
+			},
 			Err(err) => {
 				self.release_read_snapshot(base_version);
 				return Err(err);
@@ -183,6 +186,7 @@ impl MultiWriteTransaction {
 			snapshot_keys,
 			buf,
 			install: None,
+			before_visible: None,
 		})
 	}
 
@@ -287,6 +291,19 @@ impl MultiWriteTransaction {
 	#[instrument(name = "transaction::multi::commit", level = "debug", skip(self), fields(pending_count = self.pending_writes().len()))]
 	pub fn commit(&mut self) -> Result<CommitVersion, ValueError> {
 		self.commit_with(|_| {})
+	}
+
+	pub fn commit_before_visible(
+		&mut self,
+		before_visible: impl FnOnce(CommitVersion) + Send + Sync + 'static,
+	) -> Result<CommitVersion, ValueError> {
+		if self.pending_writes.is_empty() {
+			self.discard();
+			before_visible(CommitVersion(0));
+			return Ok(CommitVersion(0));
+		}
+		self.before_visible = Some(Box::new(before_visible));
+		self.commit()
 	}
 
 	pub fn commit_with(&mut self, before_publish: impl FnOnce(CommitVersion)) -> Result<CommitVersion, ValueError> {

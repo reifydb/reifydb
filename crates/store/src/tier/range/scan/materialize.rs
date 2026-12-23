@@ -214,13 +214,19 @@ impl<D: RangeDomain> RangeTier<D> {
 		let index = self.shard_index(&partition);
 		let bucket = D::metric_bucket(&partition);
 		let lands = rows.iter().any(|(key, _)| span.contains(key));
-		let (fresh, inserted, writes) = {
+
+		#[cfg(test)]
+		if let Some(interlock) = self.inner.interlock.as_ref() {
+			interlock(self, partition);
+		}
+
+		let mut shard = self.shard(index).lock();
+		if !lands && !shard.partitions.contains_key(&partition) {
+			drop(shard);
+			return self.claim_only(scan, span, index, bucket);
+		}
+		{
 			let mut inserted = Vec::new();
-			let mut shard = self.shard(index).lock();
-			if !lands && !shard.partitions.contains_key(&partition) {
-				drop(shard);
-				return self.claim_only(scan, span, index, bucket);
-			}
 			let tick = shard.next_tick;
 			let Shard {
 				partitions,
@@ -274,34 +280,31 @@ impl<D: RangeDomain> RangeTier<D> {
 				return false;
 			}
 
+			let mut coverage = self.coverage().write();
+			if !self.retractions_unchanged(scan.retractions) {
+				drop(coverage);
+				for key in &inserted {
+					if let Some(entry) = resident.entries.remove(key) {
+						resident.pinned.remove(&entry);
+					}
+				}
+				if fresh {
+					partitions.remove(&partition);
+				}
+				budget.release(ByteSize::from_bytes(charge as u64));
+				metrics.materializes_raced += 1;
+				bucket_metrics[bucket].materializes_raced += 1;
+				return false;
+			}
+			coverage.extend(scan.dimension, span.start.clone(), span.end.clone());
+			self.enforce_coverage_limits(&mut coverage, scan.dimension);
+			drop(coverage);
 			resident.bytes += added;
 			resident.materializes += 1;
 			resident.tick = tick;
 			resident.covered = true;
 			shard.next_tick = tick + 1;
-			(fresh, inserted, shard.writes)
-		};
-
-		#[cfg(test)]
-		if let Some(interlock) = self.inner.interlock.as_ref() {
-			interlock(self, partition);
 		}
-
-		{
-			let mut coverage = self.coverage().write();
-			if !self.retractions_unchanged(scan.retractions) {
-				drop(coverage);
-				self.roll_back_materialize(index, partition, fresh, &inserted, writes);
-				let mut shard = self.shard(index).lock();
-				shard.metrics.materializes_raced += 1;
-				shard.bucket_metrics[bucket].materializes_raced += 1;
-				return false;
-			}
-			coverage.extend(scan.dimension, span.start.clone(), span.end.clone());
-			self.enforce_coverage_limits(&mut coverage, scan.dimension);
-		}
-
-		let mut shard = self.shard(index).lock();
 		shard.metrics.materializes += 1;
 		shard.bucket_metrics[bucket].materializes += 1;
 		true
@@ -325,58 +328,5 @@ impl<D: RangeDomain> RangeTier<D> {
 		shard.metrics.materializes += 1;
 		shard.bucket_metrics[bucket].materializes += 1;
 		true
-	}
-
-	fn roll_back_materialize(
-		&self,
-		index: usize,
-		partition: D::Partition,
-		fresh: bool,
-		inserted: &[D::Key],
-		writes: u64,
-	) {
-		let dimension = D::dimension(&partition);
-		for key in inserted {
-			self.withdraw(dimension, key);
-		}
-		self.drop_placed(index, partition, fresh, inserted, writes);
-		for key in inserted {
-			self.withdraw(dimension, key);
-		}
-	}
-
-	fn drop_placed(&self, index: usize, partition: D::Partition, fresh: bool, inserted: &[D::Key], writes: u64) {
-		let mut shard = self.shard(index).lock();
-		if shard.writes != writes {
-			return;
-		}
-		let Shard {
-			partitions,
-			budget,
-			..
-		} = &mut *shard;
-		let Some(resident) = partitions.get_mut(&partition) else {
-			return;
-		};
-
-		let mut released = 0;
-		for key in inserted {
-			let Some(entry) = resident.entries.remove(key) else {
-				continue;
-			};
-			if !matches!(entry, Entry::Row(_)) {
-				resident.entries.insert(key.clone(), entry);
-				continue;
-			}
-			released += entry_footprint(key, &entry);
-			resident.pinned.remove(&entry);
-		}
-		resident.bytes -= released;
-
-		if fresh && resident.entries.is_empty() {
-			released += resident.bytes;
-			partitions.remove(&partition);
-		}
-		budget.release(ByteSize::from_bytes(released as u64));
 	}
 }

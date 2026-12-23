@@ -347,20 +347,28 @@ fn sweep_seeds_a_delete_of_a_persisted_row_into_the_read_tier() {
 }
 
 #[test]
-fn sweep_invalidates_rejected_key_but_seeds_accepted() {
+fn sweep_leaves_refused_keys_alone_but_seeds_accepted() {
 	let point = MultiPointTier::new(MultiPointConfig::testing()).unwrap();
 	let (actor, _guard) = build_engine_with_point(CommitVersion(2), point.clone());
 	let kind = EntryKind::Source(StorageId::Table(TableId::persistent(22)), EntryLayout::Row);
 	let rejected = ek("rejected");
+	let cached = ek("cached");
 	let accepted = ek("accepted");
 
 	actor.persistent
-		.set(CommitVersion(3), HashMap::from([(kind, vec![(rejected.clone(), Some(val("high")))])]))
+		.set(
+			CommitVersion(3),
+			HashMap::from([(
+				kind,
+				vec![(rejected.clone(), Some(val("high"))), (cached.clone(), Some(val("high")))],
+			)]),
+		)
 		.unwrap();
 
-	point.insert(kind, vec![(rejected.clone(), CommitVersion(2), Some(val("stale")))]);
+	point.insert(kind, vec![(cached.clone(), CommitVersion(3), Some(val("high")))]);
 
 	write(&actor.commit, kind, &rejected, 2, "low");
+	write(&actor.commit, kind, &cached, 2, "low");
 	write(&actor.commit, kind, &accepted, 2, "b");
 
 	actor.sweep(CommitVersion(2));
@@ -370,9 +378,17 @@ fn sweep_invalidates_rejected_key_but_seeds_accepted() {
 			point.get(kind, storage_key(&rejected).1, &rejected, CommitVersion(2)),
 			VersionedGetResult::NotFound
 		),
-		"a guard-rejected key must be invalidated in the point tier so reads fall through to the newer \
-		 persisted value, never serving the stale entry"
+		"a refused write must not be seeded, or a read is answered with a row sqlite does not hold"
 	);
+	match point.get(kind, storage_key(&cached).1, &cached, CommitVersion(3)) {
+		VersionedGetResult::Value {
+			value,
+			..
+		} => assert_eq!(value.as_ref(), val("high").as_ref(), "the cached row must still match sqlite"),
+		other => {
+			panic!("a refused write changed nothing in sqlite, so the cached row must stay, got {other:?}")
+		}
+	}
 	match point.get(kind, storage_key(&accepted).1, &accepted, CommitVersion(2)) {
 		VersionedGetResult::Value {
 			value,

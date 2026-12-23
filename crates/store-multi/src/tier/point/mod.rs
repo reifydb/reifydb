@@ -17,7 +17,7 @@ use reifydb_core::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_store::tier::{
-	point::{PointConfig, PointDomain, PointMetrics, PointTier, pool::shard_budgets},
+	point::{PointConfig, PointMetrics, PointTier, pool::shard_budgets},
 	range::RowBytes,
 };
 use reifydb_store_commit::VersionedGetResult;
@@ -54,7 +54,6 @@ impl From<MultiPointConfig> for PointConfig {
 pub struct MultiPointRow {
 	pub version: CommitVersion,
 	pub value: Option<CowVec<u8>>,
-	pub previous: Option<Box<(CommitVersion, Option<CowVec<u8>>)>>,
 }
 
 impl MultiPointRow {
@@ -62,30 +61,17 @@ impl MultiPointRow {
 		Self {
 			version,
 			value,
-			previous: None,
 		}
 	}
 
 	pub fn at(&self, read: CommitVersion) -> Option<(CommitVersion, &Option<CowVec<u8>>)> {
-		if self.version <= read {
-			return Some((self.version, &self.value));
-		}
-		match self.previous.as_deref() {
-			Some((version, value)) if *version <= read => Some((*version, value)),
-			_ => None,
-		}
-	}
-
-	pub fn served_previous(&self, read: CommitVersion) -> bool {
-		self.version > read && self.previous.as_deref().is_some_and(|(version, _)| *version <= read)
+		(self.version <= read).then_some((self.version, &self.value))
 	}
 }
 
 impl RowBytes for MultiPointRow {
 	fn row_bytes(&self) -> usize {
-		let current = self.value.as_ref().map_or(0, |value| value.len());
-		let previous = self.previous.as_deref().map_or(0, |(_, value)| value.as_ref().map_or(0, CowVec::len));
-		current + previous
+		self.value.as_ref().map_or(0, |value| value.len())
 	}
 }
 
@@ -107,7 +93,6 @@ pub struct PartitionedSeriesPointDomain;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MultiReadMetrics {
 	pub hits: u64,
-	pub previous_hits: u64,
 	pub misses: u64,
 }
 
@@ -135,16 +120,7 @@ fn accumulate_point_metrics(parts: [PointMetrics; 5]) -> PointMetrics {
 #[derive(Default)]
 struct ReadCounters {
 	hits: AtomicU64,
-	previous_hits: AtomicU64,
 	misses: AtomicU64,
-}
-
-pub struct MultiPointInvalidation {
-	row: Vec<(usize, <RowPointDomain as PointDomain>::Key)>,
-	partitioned: Vec<(usize, <PartitionedRowPointDomain as PointDomain>::Key)>,
-	series: Vec<(usize, <SeriesPointDomain as PointDomain>::Key)>,
-	partitioned_series: Vec<(usize, <PartitionedSeriesPointDomain as PointDomain>::Key)>,
-	blob: Vec<(usize, TaggedKey)>,
 }
 
 #[derive(Clone)]
@@ -215,17 +191,11 @@ impl MultiPointTier {
 			counters.misses.fetch_add(1, Ordering::Relaxed);
 			return VersionedGetResult::NotFound;
 		};
-		let previous = row.served_previous(version);
 		let Some((served, value)) = row.at(version) else {
 			counters.misses.fetch_add(1, Ordering::Relaxed);
 			return VersionedGetResult::NotFound;
 		};
-		let counter = if previous {
-			&counters.previous_hits
-		} else {
-			&counters.hits
-		};
-		counter.fetch_add(1, Ordering::Relaxed);
+		counters.hits.fetch_add(1, Ordering::Relaxed);
 		match value {
 			Some(value) => VersionedGetResult::Value {
 				value: value.clone(),
@@ -278,94 +248,11 @@ impl MultiPointTier {
 		self.blob.overwrite(table, blobs);
 	}
 
-	pub fn invalidate(&self, table: EntryKind, keys: &[EncodedKey]) {
-		let mut rowed = Vec::new();
-		let mut partitioned = Vec::new();
-		let mut series = Vec::new();
-		let mut partitioned_series = Vec::new();
-		let mut blobs = Vec::new();
-		for key in keys {
-			match storage_key(key).1 {
-				Some(
-					StorageKey::Table(row)
-					| StorageKey::RingBuffer(row)
-					| StorageKey::Queue(row)
-					| StorageKey::View(row),
-				) => rowed.push(row),
-				Some(
-					StorageKey::PartitionedTable(row)
-					| StorageKey::PartitionedRingBuffer(row)
-					| StorageKey::PartitionedQueue(row)
-					| StorageKey::PartitionedView(row),
-				) => partitioned.push(row),
-				Some(StorageKey::Series(row) | StorageKey::SeriesView(row)) => series.push(row),
-				Some(StorageKey::PartitionedSeries(row) | StorageKey::PartitionedSeriesView(row)) => {
-					partitioned_series.push(row)
-				}
-				None => blobs.push(TaggedKey::decode(key).expect(
-					"every key reaching the point tier came from encode and must decode back",
-				)),
-			}
-		}
-		self.row.invalidate(table, &rowed);
-		self.partitioned.invalidate(table, &partitioned);
-		self.series.invalidate(table, &series);
-		self.partitioned_series.invalidate(table, &partitioned_series);
-		self.blob.invalidate(table, &blobs);
-	}
-
-	pub fn prepare_invalidate(&self, table: EntryKind, keys: &[EncodedKey]) -> MultiPointInvalidation {
-		let mut rowed = Vec::new();
-		let mut partitioned = Vec::new();
-		let mut series = Vec::new();
-		let mut partitioned_series = Vec::new();
-		let mut blobs = Vec::new();
-		for key in keys {
-			match storage_key(key).1 {
-				Some(
-					StorageKey::Table(row)
-					| StorageKey::RingBuffer(row)
-					| StorageKey::Queue(row)
-					| StorageKey::View(row),
-				) => rowed.push(row),
-				Some(
-					StorageKey::PartitionedTable(row)
-					| StorageKey::PartitionedRingBuffer(row)
-					| StorageKey::PartitionedQueue(row)
-					| StorageKey::PartitionedView(row),
-				) => partitioned.push(row),
-				Some(StorageKey::Series(row) | StorageKey::SeriesView(row)) => series.push(row),
-				Some(StorageKey::PartitionedSeries(row) | StorageKey::PartitionedSeriesView(row)) => {
-					partitioned_series.push(row)
-				}
-				None => blobs.push(TaggedKey::decode(key).expect(
-					"every key reaching the point tier came from encode and must decode back",
-				)),
-			}
-		}
-		MultiPointInvalidation {
-			row: self.row.place_keys(table, rowed),
-			partitioned: self.partitioned.place_keys(table, partitioned),
-			series: self.series.place_keys(table, series),
-			partitioned_series: self.partitioned_series.place_keys(table, partitioned_series),
-			blob: self.blob.place_keys(table, blobs),
-		}
-	}
-
-	pub fn invalidate_prepared(&self, table: EntryKind, placed: &MultiPointInvalidation) {
-		self.row.invalidate_placed(table, &placed.row);
-		self.partitioned.invalidate_placed(table, &placed.partitioned);
-		self.series.invalidate_placed(table, &placed.series);
-		self.partitioned_series.invalidate_placed(table, &placed.partitioned_series);
-		self.blob.invalidate_placed(table, &placed.blob);
-	}
-
 	pub fn read_metrics(&self) -> Vec<MultiReadMetrics> {
 		self.reads
 			.iter()
 			.map(|counters| MultiReadMetrics {
 				hits: counters.hits.load(Ordering::Relaxed),
-				previous_hits: counters.previous_hits.load(Ordering::Relaxed),
 				misses: counters.misses.load(Ordering::Relaxed),
 			})
 			.collect()

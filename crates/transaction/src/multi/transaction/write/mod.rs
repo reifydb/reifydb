@@ -28,8 +28,12 @@ use crate::{
 	TransactionId,
 	counting::Counters,
 	multi::{
-		conflict::ConflictManager, lease::VersionLeaseGuard, marker::Marker, oracle::Oracle,
-		pending::PendingWrites, types::DeltaEntry,
+		conflict::ConflictManager,
+		lease::VersionLeaseGuard,
+		marker::Marker,
+		oracle::{BeforeVisible, Oracle},
+		pending::PendingWrites,
+		types::DeltaEntry,
 	},
 };
 
@@ -93,6 +97,8 @@ pub struct MultiWriteTransaction {
 	pub(crate) counters: Option<Counters>,
 
 	pending_query_pin: Option<CommitVersion>,
+
+	before_visible: Option<BeforeVisible>,
 }
 
 impl MultiWriteTransaction {
@@ -119,6 +125,7 @@ impl MultiWriteTransaction {
 			phase: Phase::Active,
 			self_lease: None,
 			pending_query_pin: None,
+			before_visible: None,
 			counters: None,
 		})
 	}

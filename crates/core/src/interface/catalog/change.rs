@@ -20,7 +20,7 @@ use crate::{
 		migration::{Migration, MigrationEvent},
 		namespace::Namespace,
 		object::ObjectId,
-		policy::Policy,
+		policy::{Policy, PolicyOperation},
 		procedure::Procedure,
 		queue::Queue,
 		relationship::Relationship,
@@ -171,7 +171,7 @@ pub trait CatalogTrackIdentityAttributeValueChangeOperations {
 }
 
 pub trait CatalogTrackPolicyChangeOperations {
-	fn track_policy_created(&mut self, policy: Policy) -> Result<(), ValueError>;
+	fn track_policy_created(&mut self, policy: Policy, operations: Vec<PolicyOperation>) -> Result<(), ValueError>;
 
 	fn track_policy_updated(&mut self, pre: Policy, post: Policy) -> Result<(), ValueError>;
 

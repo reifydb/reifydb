@@ -211,11 +211,13 @@ impl AdminTransaction {
 		row_changes: Vec<RowChange>,
 	) -> Result<CommitVersion, ValueError> {
 		let id = multi.id();
-		let pre_publish = &self.interceptors.pre_publish;
-		let event_bus = &self.event_bus;
+		let pre_publish = self.interceptors.pre_publish.clone();
+		let event_bus = self.event_bus.clone();
 		let catalog_changed = changes.has_catalog_changes();
-		let version = multi.commit_with(|version| {
-			if let Err(err) = pre_publish.execute(PrePublishContext::new(id, version, &changes)) {
+		let changes = Arc::new(changes);
+		let filled = changes.clone();
+		let version = multi.commit_before_visible(move |version| {
+			if let Err(err) = pre_publish.execute(PrePublishContext::new(id, version, &filled)) {
 				panic!("catalog cache fill for committed version {} failed: {}", version.0, err);
 			}
 			if version.0 == 0 {
@@ -228,7 +230,7 @@ impl AdminTransaction {
 					);
 				}
 			} else if catalog_changed {
-				let payloads = changes
+				let payloads = filled
 					.source
 					.iter()
 					.filter_map(|change| match (change.op, &change.post) {
@@ -243,6 +245,8 @@ impl AdminTransaction {
 				event_bus.emit(CatalogChangedEvent::new(version, payloads));
 			}
 		})?;
+		let changes =
+			Arc::into_inner(changes).expect("the publish step must be dropped once the commit returns");
 		let _self_lease = multi.take_self_lease();
 		self.remove_dropped_dictionaries(&changes)?;
 		self.remove_dropped_queues(&changes)?;

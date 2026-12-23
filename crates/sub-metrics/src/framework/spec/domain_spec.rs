@@ -195,7 +195,6 @@ impl MetricsDomain {
 					level("limit", ValueType::Uint64),
 					level("entries", ValueType::Uint64),
 					counter("hits", ValueType::Uint64),
-					counter("previous_hits", ValueType::Uint64),
 					counter("misses", ValueType::Uint64),
 					counter("insertions", ValueType::Uint64),
 					counter("evictions", ValueType::Uint64),
