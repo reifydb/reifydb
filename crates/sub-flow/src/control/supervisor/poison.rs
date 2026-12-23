@@ -230,6 +230,7 @@ impl FlowSupervisor {
 			FlowSupervisorMessage::CheckStalls
 		});
 		self.try_join(state, ctx);
+		self.release_when_idle(state);
 		let timeout = Duration::from_milliseconds(FLOW_STALL_TIMEOUT_MS).unwrap();
 		let safe = self.queue.released_through().min(self.engine.done_until()).min(self.control.get());
 		let positions = self.flow_tracker.all();

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::path::{Path, PathBuf};
+use std::{
+	path::{Path, PathBuf},
+	sync::Arc,
+};
 
 #[cfg(feature = "profiler")]
 use reifydb::sub_metrics::profiler::builder::ProfilerConfigurator;
@@ -13,6 +16,7 @@ use reifydb::{
 	sub_flow::builder::FlowConfigurator,
 };
 use reifydb_core::interface::{auth::AuthenticationProvider, catalog::config::ConfigKey};
+use reifydb_engine::flow_check::FlowRegistrationCheckRef;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
@@ -31,7 +35,7 @@ use reifydb_value::{
 };
 
 use super::TestDb;
-use crate::{run::TestRuntimeConfig, seed::Seeds};
+use crate::{engine::builder::AcceptAnyFlow, run::TestRuntimeConfig, seed::Seeds};
 
 const MOCK_EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 
@@ -287,6 +291,10 @@ impl TestDbBuilder {
 	pub fn without_flow(mut self) -> Self {
 		self.options.without_flow();
 		self
+	}
+
+	pub fn flow_offline(self) -> Self {
+		self.without_flow().with_dependency::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow))
 	}
 
 	pub fn with_subsystem(mut self, factory: Box<dyn SubsystemFactory>) -> Self {

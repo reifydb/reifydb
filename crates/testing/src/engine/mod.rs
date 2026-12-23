@@ -65,7 +65,7 @@ use reifydb_value::{
 };
 use reifydb_wal::lsn::Lsn;
 
-mod builder;
+pub(crate) mod builder;
 pub mod ext;
 
 pub struct TestEngine {

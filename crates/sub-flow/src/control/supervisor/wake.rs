@@ -120,11 +120,9 @@ impl FlowSupervisor {
 		self.control.store(advance_to);
 		self.polled_through.store(advance_to);
 
-		let now = self.clock.now();
-		if now - state.last_log_floor_at >= self.checkpoint_max_age {
-			self.evict_queue(state);
-			self.advance_flow_log_floor(state);
-			state.last_log_floor_at = now;
+		if self.release_due(state) {
+			self.release(state);
+			state.last_log_floor_at = self.clock.now();
 		}
 
 		let mut targets = wake_targets(&state.wake_sets, &changed);
@@ -138,6 +136,24 @@ impl FlowSupervisor {
 			state.full_wake_armed = true;
 			ctx.schedule_once(self.full_wake_interval, || FlowSupervisorMessage::WakeAll);
 		}
+	}
+
+	pub(crate) fn release_when_idle(&self, state: &mut SupervisorState) {
+		if state.loading || state.joining || state.stops_in_flight > 0 {
+			return;
+		}
+		if self.release_due(state) {
+			self.release(state);
+		}
+	}
+
+	fn release_due(&self, state: &SupervisorState) -> bool {
+		self.clock.now() - state.last_log_floor_at >= self.checkpoint_max_age
+	}
+
+	fn release(&self, state: &mut SupervisorState) {
+		self.evict_queue(state);
+		self.advance_flow_log_floor(state);
 	}
 
 	fn evict_queue(&self, state: &SupervisorState) {

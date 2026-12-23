@@ -222,7 +222,7 @@ impl TestEngineBuilder {
 	}
 }
 
-struct AcceptAnyFlow;
+pub(crate) struct AcceptAnyFlow;
 
 impl FlowRegistrationCheck for AcceptAnyFlow {
 	fn check(&self, _txn: &mut AdminTransaction, _dag: &FlowDag) -> Result<(), ValueError> {
