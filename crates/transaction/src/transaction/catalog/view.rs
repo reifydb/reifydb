@@ -10,11 +10,13 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	change::{Change, OperationType, TransactionalViewChanges, history::History},
+	interceptor::view::{ViewPostCreateContext, ViewPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackViewChangeOperations for AdminTransaction {
 	fn track_view_created(&mut self, view: View) -> Result<(), ValueError> {
+		self.interceptors.view_post_create.execute(ViewPostCreateContext::new(&view))?;
 		let change = Change {
 			pre: None,
 			post: Some(view),
@@ -25,6 +27,7 @@ impl CatalogTrackViewChangeOperations for AdminTransaction {
 	}
 
 	fn track_view_deleted(&mut self, view: View) -> Result<(), ValueError> {
+		self.interceptors.view_pre_delete.execute(ViewPreDeleteContext::new(&view))?;
 		let change = Change {
 			pre: Some(view),
 			post: None,

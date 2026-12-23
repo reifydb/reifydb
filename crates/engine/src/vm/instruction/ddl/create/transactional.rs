@@ -4,10 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::{catalog::view::ViewToCreate, store::view::create::ViewStorage};
-use reifydb_core::{
-	error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported},
-	interface::catalog::change::CatalogTrackViewChangeOperations,
-};
+use reifydb_core::error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -80,7 +77,6 @@ pub(crate) fn create_transactional_view(
 			sort,
 		},
 	)?;
-	txn.track_view_created(result.clone())?;
 
 	create_transactional_view_flow(
 		&services.catalog,

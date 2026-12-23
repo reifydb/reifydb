@@ -59,6 +59,8 @@ pub trait CatalogTrackRelationshipChangeOperations {
 pub trait CatalogTrackNamespaceChangeOperations {
 	fn track_namespace_created(&mut self, namespace: Namespace) -> Result<(), ValueError>;
 
+	fn track_namespace_updated(&mut self, pre: Namespace, post: Namespace) -> Result<(), ValueError>;
+
 	fn track_namespace_deleted(&mut self, namespace: Namespace) -> Result<(), ValueError>;
 }
 

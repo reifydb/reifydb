@@ -14,9 +14,7 @@ use reifydb_catalog::{
 };
 use reifydb_core::{
 	error::diagnostic::{catalog::view_already_exists, flow::flow_source_required},
-	interface::catalog::{
-		change::CatalogTrackViewChangeOperations, namespace::Namespace, storage::StorageId, view::View,
-	},
+	interface::catalog::{namespace::Namespace, storage::StorageId, view::View},
 	internal,
 	operator_with::Windows,
 	row::RowSettings,
@@ -127,7 +125,6 @@ pub(crate) fn create_deferred_windowed_view_group(
 				sort,
 			},
 		)?;
-		txn.track_view_created(view.clone())?;
 
 		if let Some(ttl) = &member.ttl {
 			create_row_settings(

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::namespace::NamespaceToCreate;
-use reifydb_core::interface::catalog::{change::CatalogTrackNamespaceChangeOperations, id::object::NamespaceId};
+use reifydb_core::interface::catalog::id::object::NamespaceId;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -36,7 +36,6 @@ pub(crate) fn create_namespace(
 					token: None,
 				},
 			)?;
-			txn.track_namespace_created(result.clone())?;
 			parent_id = result.id();
 		}
 	}
@@ -61,7 +60,6 @@ pub(crate) fn create_namespace(
 			token: None,
 		},
 	)?;
-	txn.track_namespace_created(result.clone())?;
 
 	result_rows(
 		&["id", "namespace", "created"],
