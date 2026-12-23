@@ -73,6 +73,14 @@ impl<O: HostOperator> Harness<O> {
 		Ok(footprint)
 	}
 
+	pub fn flush_state(&self) {
+		self.substrate
+			.operators
+			.as_ref()
+			.expect("the flow harness is built with an operator store")
+			.flush_all();
+	}
+
 	pub fn state_items(&mut self) -> Result<Vec<(EncodedKey, EncodedBytes)>, ValueError> {
 		self.engine.inner().operator_state().flush_all();
 		let operator = self.operator.id();

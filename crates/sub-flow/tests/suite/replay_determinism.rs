@@ -314,6 +314,8 @@ mod time_window {
 			emitted.extend(change.diffs);
 		}
 		let after = inspect(&mut h);
+		// Without this flush, the background flush timing decides which forgotten rows are still stored.
+		h.flush_state();
 		let run = Run {
 			emitted: render(&h, emitted),
 			state: h.state_items().expect("the state range reads"),
