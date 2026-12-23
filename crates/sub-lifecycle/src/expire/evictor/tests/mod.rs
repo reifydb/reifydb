@@ -42,7 +42,7 @@ use reifydb_runtime::{
 	},
 	version_epoch::EpochSpan,
 };
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope};
 use reifydb_value::{
 	params,
@@ -1238,8 +1238,8 @@ fn record_handoffs(test: &TestEngine, view: ViewId) -> Handoffs {
 	received
 }
 
-fn no_handoff(received: &Handoffs) -> bool {
-	received.recv_timeout(Duration::from_milliseconds(200).unwrap().to_std()).is_err()
+fn no_handoff(test: &TestEngine, received: &Handoffs) -> bool {
+	test.actor_system().no_message(received)
 }
 
 fn stamped_bytes(test: &TestEngine) -> EncodedBytes {
@@ -1281,7 +1281,7 @@ fn the_evictor_never_touches_an_expired_view() {
 	let mut state = EvictorState::default();
 	let progress = evictor.run_tick(&mut state, LifecycleClass::RowTtl, test.mock_clock().now());
 
-	assert!(no_handoff(&received), "an expired view row must never be handed to its flow");
+	assert!(no_handoff(&test, &received), "an expired view row must never be handed to its flow");
 	assert_eq!(test.current_version().unwrap(), before, "the evictor must commit nothing for a view");
 	assert_eq!(storage_rows(&test, StorageId::View(view), false).len(), 2, "a view must keep its rows");
 	let snapshot = evictor.plane().snapshot(LifecycleClass::RowTtl);

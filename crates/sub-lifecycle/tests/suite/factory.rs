@@ -22,7 +22,7 @@ use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_lifecycle::{
 	actor::LifecycleMessage, factory::LifecycleSubsystemFactory, subsystem::LifecycleSubsystem,
 };
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 /// Classes that must register on EVERY boot, under every store configuration. If one of these ever becomes
@@ -303,7 +303,13 @@ fn every_class_reports_a_slice_once_the_lane_has_run_each_task() {
 		);
 		assert!(sent.is_ok(), "the lifecycle lane must accept a drain request for task {index}");
 		assert!(
-			waiter.wait_timeout(Duration::from_seconds(10).unwrap()),
+			test_engine
+				.actor_system()
+				.poll_until(
+					|| waiter.wait_timeout(Duration::zero()).then_some(()),
+					Duration::from_seconds(10).unwrap(),
+				)
+				.is_some(),
 			"task {index} ({}) never finished its slice",
 			lifecycle.task_names()[index]
 		);

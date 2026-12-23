@@ -38,11 +38,10 @@ use reifydb_runtime::{
 	context::transaction::TransactionContext,
 };
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
-use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
+use reifydb_testing::{engine::TestEngine, flow::rows::row_values, prelude::*};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{
-	Value, datetime::DateTime, duration::Duration, identity::IdentityId, partition::Partition,
-	row_number::RowNumber,
+	Value, datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
 };
 
 struct HandoffRecorder {
@@ -279,9 +278,8 @@ fn a_handed_view_item_keeps_its_attempts_until_the_row_is_gone() {
 
 	for slice in 1..=2 {
 		task.run_slice();
-		let (keys, visibility) = received
-			.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-			.expect("expiry must hand the row to the flow");
+		let (keys, visibility) =
+			t.actor_system().await_message(&received, "expiry must hand the row to the flow");
 		assert_eq!(
 			keys,
 			vec![TaggedKey::from(RowKey::new(queue.id, RowNumber(1))).encode()],
@@ -304,7 +302,7 @@ fn a_view_item_whose_row_is_gone_loses_only_its_attempt_keys_and_then_its_state(
 	let (mut task, plane) = expire(&t);
 
 	task.run_slice();
-	received.recv_timeout(Duration::from_seconds(10).unwrap().to_std()).expect("precondition: the row is sent");
+	t.actor_system().await_message(&received, "precondition: the row is sent");
 	let mut txn = t.inner().begin_command(IdentityId::system()).unwrap();
 	txn.remove(vec![(RowKey::new(queue.id, RowNumber(1)).into(), None)]).unwrap();
 	txn.commit().unwrap();
@@ -321,10 +319,7 @@ fn a_view_item_whose_row_is_gone_loses_only_its_attempt_keys_and_then_its_state(
 		"expiry's own commit must hold attempt keys only: {:?}",
 		commits[0]
 	);
-	assert!(
-		received.recv_timeout(Duration::from_milliseconds(200).unwrap().to_std()).is_err(),
-		"a row that is gone must never be handed off again"
-	);
+	assert!(t.actor_system().no_message(&received), "a row that is gone must never be handed off again");
 	assert_eq!(deleted(&plane), 1, "the item must count once, when its attempt keys go");
 
 	task.run_slice();
