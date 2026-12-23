@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_expression::{Expression, binary::InExpression};
+use reifydb_rql_expression::{Expression, binary::InExpression, compound::PrefixOperator};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -17,7 +17,10 @@ use reifydb_value::{
 	},
 };
 
-use crate::tree::common::{Column, Env, batch, col, column, compare, masked, strings, symbols, variable};
+use crate::tree::common::{
+	Column, Env, arith, batch, col, column, compare, in_list, masked, none, number, prefix, strings, symbols, text,
+	variable,
+};
 
 fn member(negated: bool) -> Expression {
 	Expression::In(InExpression {
@@ -234,4 +237,134 @@ fn a_large_list_costs_one_lookup_per_row() {
 	let answers = strings(&answer);
 	assert_eq!(answers.iter().filter(|answer| *answer == "true").count(), count as usize / 2);
 	assert!(elapsed < Duration::from_secs(2), "20,000 rows in a 20,000 item list took {elapsed:?}");
+}
+
+fn negative(value: &str) -> Expression {
+	prefix(PrefixOperator::Minus(Fragment::internal("-")), number(value))
+}
+
+fn assert_written_parity(label: &str, input: Column, lists: Vec<Vec<Expression>>) {
+	// A hit must win over a none item, and only a none item may turn a miss into none.
+	for items in lists {
+		let env = Env::new();
+		let mut found = vec![Some(false); input.2.len()];
+		for item in &items {
+			let equal = compare("==", column("v"), item.clone());
+			let answer = strings(&env.lowered(&equal, batch(vec![input.clone()])).unwrap());
+			for (row, answer) in found.iter_mut().zip(answer) {
+				*row = match (*row, answer.as_str()) {
+					(Some(true), _) | (_, "true") => Some(true),
+					(None, _) | (_, "none") => None,
+					(Some(false), "false") => Some(false),
+					(_, other) => panic!("{item:?} == answered {other}"),
+				};
+			}
+		}
+		for negated in [false, true] {
+			let list = in_list(column("v"), items.clone(), negated);
+			let answer = env.lowered(&list, batch(vec![input.clone()])).unwrap();
+			let expected = found
+				.iter()
+				.map(|row| row.map_or("none".to_string(), |found| (found != negated).to_string()))
+				.collect::<Vec<_>>();
+			assert_eq!(strings(&answer), expected, "{label} items {items:?} negated {negated}");
+		}
+	}
+}
+
+#[test]
+fn a_written_list_answers_what_one_equal_per_item_answers() {
+	// A set that widens, signs or skips an item differently from == would keep or drop different rows.
+	assert_written_parity(
+		"int2",
+		masked(
+			col(
+				"v",
+				ValueType::Int16,
+				vec![Value::Int16(1), Value::Int16(-5), Value::Int16(300), Value::Int16(0)],
+			),
+			vec![true, true, true, false],
+		),
+		vec![
+			vec![number("1"), number("300")],
+			vec![number("1"), number("40000"), number("300")],
+			vec![negative("5"), number("2")],
+			vec![number("1"), none()],
+			vec![none(), number("40000"), number("1")],
+			vec![none()],
+			vec![number("1.0"), number("300.00"), number("0.5")],
+			vec![number("1"), number("1")],
+		],
+	);
+	assert_written_parity(
+		"uint8",
+		col("v", ValueType::Uint64, vec![Value::Uint64(0), Value::Uint64(7), Value::Uint64(u64::MAX)]),
+		vec![
+			vec![number("7"), number("18446744073709551615")],
+			vec![negative("7"), number("0")],
+			vec![number("340282366920938463463374607431768211455"), number("7")],
+		],
+	);
+	assert_written_parity(
+		"utf8",
+		masked(
+			col(
+				"v",
+				ValueType::Utf8,
+				vec![
+					Value::Utf8("a".to_string()),
+					Value::Utf8("A".to_string()),
+					Value::Utf8(String::new()),
+					Value::none(),
+				],
+			),
+			vec![true, true, true, false],
+		),
+		vec![vec![text("a"), text("")], vec![text("a"), none()], vec![text("zz")]],
+	);
+	assert_written_parity(
+		"float8",
+		col("v", ValueType::Float64, vec![float(-0.0), float(0.0), float(1.5), float(-2.25)]),
+		vec![
+			vec![number("0"), number("1.5")],
+			vec![negative("0.0")],
+			vec![negative("2.25"), number("40000"), none()],
+		],
+	);
+	assert_written_parity(
+		"decimal",
+		masked(
+			col(
+				"v",
+				ValueType::decimal(Precision::new(10), Scale::new(2)),
+				vec![
+					decimal("1.50"),
+					decimal("-2.25"),
+					decimal("22.25"),
+					decimal("0.00"),
+					Value::none(),
+				],
+			),
+			vec![true, true, true, true, false],
+		),
+		vec![
+			vec![number("1.5"), number("22.25")],
+			vec![number("1.500"), negative("2.25"), number("0")],
+			vec![number("22.2500001"), none()],
+		],
+	);
+}
+
+#[test]
+fn a_match_before_a_failing_item_gives_no_error() {
+	// A computed item must be reached only after every earlier item missed, otherwise a matching row fails the
+	// query.
+	let list = in_list(column("v"), vec![number("1"), arith("/", number("1"), number("0"))], false);
+	let env = Env::new();
+
+	let hit = env.lowered(&list, batch(vec![col("v", ValueType::Int32, vec![Value::Int32(1)])])).unwrap();
+	assert_eq!(strings(&hit), vec!["true"]);
+
+	let miss = env.lowered(&list, batch(vec![col("v", ValueType::Int32, vec![Value::Int32(2)])]));
+	assert!(miss.is_err(), "a row that misses the first item must reach the division by zero, got {miss:?}");
 }

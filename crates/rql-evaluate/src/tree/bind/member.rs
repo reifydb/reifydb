@@ -7,6 +7,8 @@ use reifydb_model::internal_error;
 use reifydb_rql_expression::{
 	Expression,
 	binary::{ContainsExpression, InExpression},
+	compound::PrefixOperator,
+	constant::ConstantExpression,
 	reference::ParameterExpression,
 };
 use reifydb_value::{
@@ -24,7 +26,7 @@ use crate::{
 			operator::{enum_comparable, is_enum, not_applicable},
 		},
 		cell::refit,
-		eval::enum_text,
+		eval::{arith::prefix_value, enum_text},
 	},
 };
 
@@ -43,6 +45,65 @@ fn items(list: &Expression) -> &[Expression] {
 	}
 }
 
+fn is_plain(item: &Expression) -> bool {
+	match item {
+		Expression::Constant(_) => true,
+		Expression::Prefix(prefix) => {
+			matches!(prefix.operator, PrefixOperator::Minus(_) | PrefixOperator::Plus(_))
+				&& matches!(
+					prefix.expression.as_ref(),
+					Expression::Constant(ConstantExpression::Number { .. })
+				)
+		}
+		_ => false,
+	}
+}
+
+fn plain_constant(item: Node) -> Result<Option<Node>, ValueError> {
+	let value = match &item.kind {
+		Kind::Constant(_) => return Ok(Some(item)),
+		Kind::Prefix {
+			operator,
+			inner,
+			fragment,
+		} => match &inner.kind {
+			Kind::Constant(value) => prefix_value(operator, value, &inner.shape, fragment),
+			_ => return Ok(None),
+		},
+		_ => return Ok(None),
+	};
+	match value {
+		Ok(Some(value)) => Ok(Some(Node::new(Kind::Constant(value), item.field)?)),
+		_ => Ok(None),
+	}
+}
+
+fn members_of(target: ValueType, items: &[Node]) -> Result<Members, ValueError> {
+	if let ValueType::Decimal {
+		precision,
+		scale,
+	} = target
+	{
+		let mut unscaled = Vec::with_capacity(items.len());
+		for node in items {
+			unscaled.push(decimal_unscaled(&refit(constant_value(node)?, &node.shape)?, precision, scale)?);
+		}
+		return Ok(Members::Target {
+			precision,
+			scale,
+			items: unscaled,
+		});
+	}
+	let mut values = HashSet::with_capacity(items.len());
+	for node in items {
+		values.insert(widen_value(refit(constant_value(node)?, &node.shape)?, &target)?);
+	}
+	Ok(Members::Values {
+		target,
+		items: values,
+	})
+}
+
 impl Binder<'_, '_> {
 	pub(crate) fn membership(&mut self, e: &InExpression) -> Result<Node, ValueError> {
 		if let Some(values) = self.list_values(&e.list)? {
@@ -53,6 +114,9 @@ impl Binder<'_, '_> {
 		if items.is_empty() {
 			self.node(&e.value)?;
 			return Ok(constant_of(name, Value::Bool(e.negated))?);
+		}
+		if let Some(node) = self.plain_membership(e, items)? {
+			return Ok(node);
 		}
 		let mut nullable = false;
 		let mut tests = Vec::with_capacity(items.len());
@@ -68,6 +132,89 @@ impl Binder<'_, '_> {
 			},
 			bool_field(name, nullable),
 		)?)
+	}
+
+	fn plain_membership(&mut self, e: &InExpression, items: &[Expression]) -> Result<Option<Node>, ValueError> {
+		if !items.iter().all(is_plain) {
+			return Ok(None);
+		}
+		let name = e.fragment.text();
+		let value = self.node(&e.value)?;
+		let value_type = match value.is_untyped() {
+			true => None,
+			false => Some(value.inner_type()?),
+		};
+		if value_type.as_ref().is_some_and(is_enum) {
+			return Ok(None);
+		}
+		let mut has_none = false;
+		let mut groups: Vec<(ValueType, Vec<Node>)> = Vec::new();
+		for item in items {
+			let node = self.node(item)?;
+			if node.is_untyped() {
+				has_none = true;
+				continue;
+			}
+			let Some(value_type) = &value_type else {
+				continue;
+			};
+			let item_type = node.inner_type()?;
+			let target =
+				field_compare_target((&value.field.1, value_type), (&node.field.1, &item_type), true)
+					.ok_or_else(|| {
+					not_applicable(
+						BinaryOp::Equal,
+						value_type.clone(),
+						item_type.clone(),
+						e.fragment.clone(),
+					)
+				})?;
+			let Some(constant) = plain_constant(node)? else {
+				return Ok(None);
+			};
+			match groups.iter_mut().find(|(group, _)| *group == target) {
+				Some((_, constants)) => constants.push(constant),
+				None => groups.push((target, vec![constant])),
+			}
+		}
+		if value_type.is_none() {
+			return Ok(Some(none_bool(name)?));
+		}
+		let field = bool_field(name, value.is_nullable() || has_none);
+		if groups.len() < 2 {
+			let members = match groups.pop() {
+				Some((target, constants)) => members_of(target, &constants)?,
+				None => Members::Never,
+			};
+			return Ok(Some(Node::new(
+				Kind::Member {
+					value: Box::new(value),
+					members,
+					has_none,
+					negated: e.negated,
+				},
+				field,
+			)?));
+		}
+		let mut tests = Vec::with_capacity(groups.len());
+		for (target, constants) in groups {
+			tests.push(Node::new(
+				Kind::Member {
+					value: Box::new(self.node(&e.value)?),
+					members: members_of(target, &constants)?,
+					has_none,
+					negated: false,
+				},
+				field.clone(),
+			)?);
+		}
+		Ok(Some(Node::new(
+			Kind::AnyOf {
+				tests,
+				negated: e.negated,
+			},
+			field,
+		)?))
 	}
 
 	fn list_values(&self, list: &Expression) -> Result<Option<Vec<Value>>, ValueError> {
@@ -172,34 +319,7 @@ impl Binder<'_, '_> {
 		}
 		let members = match target {
 			_ if !enum_items.is_empty() => Members::EnumText(enum_items),
-			Some(ValueType::Decimal {
-				precision,
-				scale,
-			}) => {
-				let mut items = Vec::with_capacity(columns.len());
-				for node in &columns {
-					items.push(decimal_unscaled(
-						&refit(constant_value(node)?, &node.shape)?,
-						precision,
-						scale,
-					)?);
-				}
-				Members::Target {
-					precision,
-					scale,
-					items,
-				}
-			}
-			Some(target) => {
-				let mut items = HashSet::with_capacity(columns.len());
-				for node in &columns {
-					items.insert(widen_value(refit(constant_value(node)?, &node.shape)?, &target)?);
-				}
-				Members::Values {
-					target,
-					items,
-				}
-			}
+			Some(target) => members_of(target, &columns)?,
 			None => Members::Never,
 		};
 		Ok(Node::new(
