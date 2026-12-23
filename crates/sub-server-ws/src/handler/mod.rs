@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use reifydb_core::{
 	actors::server::ServerMessage, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 };
@@ -12,6 +12,7 @@ use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription;
 use reifydb_sub_server::{
 	actor::{ServerActor, ServerActorHandle},
+	auth::{AuthError, is_token_revoked},
 	execute::ExecuteError,
 	state::AppState,
 };
@@ -43,7 +44,7 @@ use crate::{
 		registry::{EphemeralSubscriptionRegistry, PushMessage},
 	},
 	handler::{
-		auth::{handle_auth, handle_logout},
+		auth::{auth_error_response, handle_auth, handle_logout},
 		call::handle_call,
 		statement::{handle_admin, handle_command, handle_query, handle_queue_claim},
 	},
@@ -156,6 +157,10 @@ pub async fn handle_connection<S>(
 			}
 
 			_ = keepalive.tick() => {
+				if connection_is_revoked(&state, connection_id, auth_token.as_deref()) {
+					close_revoked(&mut sender, "0").await;
+					break;
+				}
 				if sender.send(Message::Ping(Default::default())).await.is_err() {
 					debug!("Failed to send keepalive ping to {:?}", peer);
 					break;
@@ -166,6 +171,10 @@ pub async fn handle_connection<S>(
 				deadline.as_mut().reset(Instant::now() + idle_limit);
 				match msg {
 					Some(Ok(Message::Text(text))) => {
+						if connection_is_revoked(&state, connection_id, auth_token.as_deref()) {
+							close_revoked(&mut sender, &request_id_of(&text)).await;
+							break;
+						}
 						let response = process_message(
 							&text,
 							&mut ConnectionContext {
@@ -244,6 +253,25 @@ pub async fn handle_connection<S>(
 	}
 
 	debug!("WebSocket connection {} from {:?} cleaned up", connection_id, peer);
+}
+
+fn connection_is_revoked(state: &AppState, connection_id: Uuid7, token: Option<&str>) -> bool {
+	is_token_revoked(state.auth_service(), token)
+		.unwrap_or_else(|e| panic!("websocket connection {connection_id} could not check its token: {e}"))
+}
+
+fn request_id_of(text: &str) -> String {
+	from_str::<Request>(text).map_or_else(|_| "0".to_string(), |request| request.id)
+}
+
+async fn close_revoked<S: AsyncRead + AsyncWrite + Unpin>(
+	sender: &mut SplitSink<WebSocketStream<S>, Message>,
+	request_id: &str,
+) {
+	let (code, message) = auth_error_response(&AuthError::InvalidToken);
+	let refusal = build_error(request_id, code, &message);
+	let _ = sender.send(Message::Text(refusal.into())).await;
+	let _ = sender.send(Message::Close(None)).await;
 }
 
 #[inline]

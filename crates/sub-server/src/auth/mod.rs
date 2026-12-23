@@ -4,7 +4,7 @@
 use std::{error::Error as StdError, fmt};
 
 use reifydb_auth::service::AuthService;
-use reifydb_value::value::identity::IdentityId;
+use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use tracing::error;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +51,13 @@ pub fn extract_identity_from_ws_auth(auth_service: &AuthService, token: Option<&
 	match token {
 		Some(t) if !t.is_empty() => validate_bearer_token(auth_service, t),
 		_ => Ok(IdentityId::anonymous()),
+	}
+}
+
+pub fn is_token_revoked(auth_service: &AuthService, token: Option<&str>) -> Result<bool, ValueError> {
+	match token {
+		Some(token) => Ok(auth_service.validate_token(token)?.is_none()),
+		None => Ok(false),
 	}
 }
 

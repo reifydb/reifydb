@@ -48,8 +48,10 @@ use crate::{
 		EphemeralSubscriptionEvent, OperationResponse, Params as ProtoParams, QueryRequest, QueryResponse,
 	},
 	server_state::GrpcServerState,
+	service::revoke::{revoked_status, until_revoked},
 };
 
+mod revoke;
 mod rpc;
 
 type StreamSink = (
@@ -116,6 +118,11 @@ impl ReifyDbService {
 		}
 
 		Ok(IdentityId::anonymous())
+	}
+
+	fn bearer_token<T>(request: &Request<T>) -> Option<String> {
+		let header = request.metadata().get("authorization")?.to_str().ok()?;
+		header.strip_prefix("Bearer ").map(|token| token.trim().to_string())
 	}
 
 	fn build_metadata<T>(request: &Request<T>) -> RequestMetadata {
@@ -228,9 +235,11 @@ impl ReifyDbService {
 		rx: mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>,
 		connection_id: Uuid7,
 		owner: Option<StreamOwner>,
+		token: Option<String>,
 	) -> Response<UnboundedReceiverStream<Result<EphemeralSubscriptionEvent, Status>>> {
 		let registry = self.registry.clone();
 		let engine = self.state.engine_clone();
+		let state = self.state.clone();
 		let mut shutdown_rx = self.shutdown_rx.clone();
 		let remote_handles = ack.remote_handles;
 		let owners = self.owners.clone();
@@ -240,6 +249,10 @@ impl ReifyDbService {
 		spawn(async move {
 			let client_disconnected = select! {
 				_ = tx.closed() => true,
+				_ = until_revoked(&state, connection_id, token.as_deref()) => {
+					let _ = tx.send(Err(revoked_status()));
+					true
+				}
 				_ = shutdown_rx.changed() => { drop(tx); false }
 			};
 
@@ -297,8 +310,10 @@ impl ReifyDbService {
 		rx: mpsc::UnboundedReceiver<Result<DurableSubscriptionEvent, Status>>,
 		connection_id: Uuid7,
 		stream: DurableStream,
+		token: Option<String>,
 	) -> Response<UnboundedReceiverStream<Result<DurableSubscriptionEvent, Status>>> {
 		let streams = self.durable_streams.clone();
+		let state = self.state.clone();
 		let mut shutdown_rx = self.shutdown_rx.clone();
 		let done = stream.done.clone();
 		streams.insert(connection_id, stream);
@@ -306,6 +321,9 @@ impl ReifyDbService {
 			select! {
 				_ = tx.closed() => {}
 				_ = done.notified() => {}
+				_ = until_revoked(&state, connection_id, token.as_deref()) => {
+					let _ = tx.send(Err(revoked_status()));
+				}
 				_ = shutdown_rx.changed() => {}
 			}
 			drop(tx);

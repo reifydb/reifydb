@@ -91,6 +91,7 @@ impl ReifyDb for ReifyDbService {
 		let identity = self.extract_identity(&request)?;
 		let metadata = Self::build_metadata(&request);
 		let owner = Self::stream_owner(&request, identity);
+		let token = Self::bearer_token(&request);
 		let inner = request.into_inner();
 		let format = WireFormat::Rbcf;
 
@@ -124,7 +125,7 @@ impl ReifyDb for ReifyDbService {
 		.await
 		.unwrap_or_else(|e| panic!("gRPC subscribe failed: {e}"))
 		{
-			Ok(ack) => Ok(self.spawn_stream_cleanup(ack, tx, rx, connection_id, owner)),
+			Ok(ack) => Ok(self.spawn_stream_cleanup(ack, tx, rx, connection_id, owner, token)),
 			Err(err) => Err(ephemeral_subscribe_error_to_status(err)),
 		}
 	}
@@ -321,6 +322,7 @@ impl ReifyDb for ReifyDbService {
 		request: Request<DurableSubscriptionConsumeRequest>,
 	) -> Result<Response<Self::DurableSubscriptionConsumeStream>, Status> {
 		let identity = self.extract_identity(&request)?;
+		let token = Self::bearer_token(&request);
 		let consume = parse_consume(request.into_inner()).map_err(invalid_request)?;
 		let durable = self.durable()?;
 
@@ -341,7 +343,14 @@ impl ReifyDb for ReifyDbService {
 					done,
 				};
 				delivery.start(tx.clone(), connection_id, consuming);
-				Ok(self.spawn_durable_stream_cleanup(durable.clone(), tx, rx, connection_id, stream))
+				Ok(self.spawn_durable_stream_cleanup(
+					durable.clone(),
+					tx,
+					rx,
+					connection_id,
+					stream,
+					token,
+				))
 			}
 			Err(refusal) => Err(refusal_status(refusal)),
 		}
