@@ -234,7 +234,8 @@ fn a_mutation_after_the_seal_leaves_the_published_row_where_the_seal_found_it() 
 	aggregate_fed_left_join(&db);
 	fill_one_aggregate_pair(&db);
 	advance_aggregate_past_the_seal(&db);
-	await_state_keys(&db, ANCHORED_KEYS, 0, TIMEOUT);
+	let sealed = db.poll_until_advancing(|| (state_keys(&db, ANCHORED_KEYS) == 0).then_some(()), TIMEOUT);
+	assert_eq!(sealed, Some(()), "precondition: the pair is sealed before the late mutation");
 
 	db.command(r#"INSERT app::lraw [{ id: 3, k: 1, lv: 99, ts: "2026-01-01T00:03:00Z" }]"#);
 	db.await_all_flows_advancing(TIMEOUT);
