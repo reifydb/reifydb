@@ -174,6 +174,12 @@ pub fn scan_from<F: Open>(fs: &F, path: &Path, from: LogOffset) -> Result<Scan, 
 	walk(&file, path, capacity, from, None, None, true, None)
 }
 
+pub(crate) fn scan_tail<F: Open>(fs: &F, path: &Path) -> Result<Scan, StoreLogError> {
+	let file = fs.open(path)?;
+	let capacity = ByteSize::from_bytes(file.len()?);
+	walk(&file, path, capacity, LogOffset::ZERO, None, None, false, None)
+}
+
 pub fn scan_upto<F: Open>(
 	fs: &F,
 	path: &Path,

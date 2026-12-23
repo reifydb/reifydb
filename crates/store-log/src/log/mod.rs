@@ -16,13 +16,37 @@ use reifydb_value::{byte_size::ByteSize, clock::ClockNow, value::duration::Durat
 use crate::{
 	cursor::Cursor,
 	error::StoreLogError,
-	partition::{Config, Partition, sync},
+	partition::{Config, Partition, bases_in, files::last_of, log_name, sync},
 	reader::{readers, record, register, unregister, version_of},
-	segment::{Scan, discard, parent, staging, write_all},
+	segment::{Scan, discard, parent, scan_tail, staging, write_all},
 	writer::Writer,
 };
 
 pub const META_NAME: &str = "meta";
+
+pub fn check_positions<F: Filesystem + Open + ReadDir>(fs: &F, dir: &Path) -> Result<(), StoreLogError> {
+	let meta = load(fs, &dir.join(META_NAME))?;
+	for at in 0..meta.partitions {
+		let dir = dir.join(partition_name(at));
+		let bases = bases_in(fs, &dir)?;
+		let Some(base) = bases.last() else {
+			return Err(StoreLogError::NotFound(dir));
+		};
+		let newest = scan_tail(fs, &dir.join(log_name(*base)))?;
+		let end = last_of(fs, &dir, &bases, newest.records.last())?.map(|(version, _, _)| version);
+		for (reader, position) in readers(fs, &dir)? {
+			if position > end.unwrap_or(LogVersion::ZERO) {
+				return Err(StoreLogError::PositionPastEnd {
+					dir,
+					reader,
+					position,
+					end,
+				});
+			}
+		}
+	}
+	Ok(())
+}
 
 pub struct Log<F: Filesystem, C: ClockNow> {
 	fs: F,

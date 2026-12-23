@@ -25,7 +25,7 @@ use reifydb_store_commit::store::CommitStore;
 use reifydb_store_log::{
 	cursor::Cursor,
 	error::StoreLogError,
-	log::{Log, META_NAME},
+	log::{Log, META_NAME, check_positions},
 	partition::Config,
 	segment::{Scan, Stop},
 };
@@ -95,6 +95,7 @@ pub fn open_wal(fs: Fs, clock: Clock, dir: &Path, config: WalConfig) -> Result<C
 		};
 		drop(Log::create_detached(fs.clone(), clock.clone(), dir, log_config, 1)?);
 	}
+	check_positions(&fs, dir)?;
 	let (log, scans) = Log::open_detached(fs, clock, dir)?;
 	let found = log.segment_bytes(0)?;
 	if found != config.segment_bytes {

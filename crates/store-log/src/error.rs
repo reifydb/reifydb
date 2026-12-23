@@ -117,6 +117,12 @@ pub enum StoreLogError {
 		high: LogIndex,
 		found: LogIndex,
 	},
+	PositionPastEnd {
+		dir: PathBuf,
+		reader: String,
+		position: LogVersion,
+		end: Option<LogVersion>,
+	},
 	Io {
 		path: PathBuf,
 		message: String,
@@ -233,6 +239,10 @@ impl StoreLogError {
 				dir,
 				..
 			} => dir,
+			StoreLogError::PositionPastEnd {
+				dir,
+				..
+			} => dir,
 			StoreLogError::Io {
 				path,
 				..
@@ -249,6 +259,19 @@ impl Display for StoreLogError {
 			StoreLogError::NoSpace(path) => write!(f, "log device out of space: {}", path.display()),
 			StoreLogError::NotADirectory(path) => {
 				write!(f, "log path is not a directory: {}", path.display())
+			}
+			StoreLogError::PositionPastEnd {
+				dir,
+				reader,
+				position,
+				end,
+			} => {
+				write!(f, "log {}: {reader} is saved through version {position}, but ", dir.display())?;
+				match end {
+					Some(end) => write!(f, "the log ends at version {end}")?,
+					None => write!(f, "the log holds no readable record")?,
+				}
+				write!(f, "; synced records are damaged or missing, and no log file was changed")
 			}
 			StoreLogError::SegmentFull {
 				path,
