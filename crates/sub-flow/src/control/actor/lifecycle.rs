@@ -148,11 +148,11 @@ impl FlowActor {
 	}
 
 	pub(crate) fn rebuild_flow_engine(&self, state: &mut FlowActorState, reason: &str) -> Result<bool, ValueError> {
-		if self.member_dropped() {
+		if self.flow_dropped() {
 			debug!(
 				flow_id = self.flow_id.0,
 				reason = %reason,
-				"flow error after a member was dropped, waiting for the supervisor's stop"
+				"flow error after a flow was dropped, waiting for the supervisor's stop"
 			);
 			return Ok(false);
 		}
@@ -163,8 +163,10 @@ impl FlowActor {
 		Ok(true)
 	}
 
-	pub(crate) fn member_dropped(&self) -> bool {
-		self.members.iter().any(|(member, _)| self.engine.catalog().cache().find_flow(member.id).is_none())
+	pub(crate) fn flow_dropped(&self) -> bool {
+		let catalog = self.engine.catalog();
+		self.members.iter().any(|(member, _)| catalog.cache().find_flow(member.id).is_none())
+			|| self.flow.sink_views().any(|view| catalog.cache().find_view(view).is_none())
 	}
 
 	pub(crate) fn retry_or_poison(

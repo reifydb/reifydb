@@ -2887,6 +2887,34 @@ fn a_commit_conflict_from_a_concurrent_view_drop_neither_panics_nor_wedges_the_f
 }
 
 #[test]
+fn a_flow_failing_after_its_own_drop_waits_for_the_stop_instead_of_poisoning() {
+	// Without the wait a plain drop is reported as a poisoned flow, because its view can no longer be registered.
+	let (te, actor, _w, _received) = expire_actor();
+	let mut harness = TestHarness::new(actor);
+	harness.state_mut().backfilling = false;
+	harness.state_mut().committing = true;
+	te.admin("DROP VIEW app::w");
+
+	harness.send(FlowActorMessage::SliceCommitted {
+		advance_to: CommitVersion(7),
+		more: false,
+		result: Err(internal_error!("the drop won the conflict")),
+		committed: None,
+	});
+	assert_eq!(harness.process_one(), Some(Directive::Continue), "a lost commit must not stop the actor alone");
+	assert!(!harness.state().poisoned, "a dropped flow must wait for its stop, not report itself failed");
+
+	let replied = Arc::new(AtomicBool::new(false));
+	let flag = replied.clone();
+	harness.send(FlowActorMessage::Stop {
+		delete_checkpoint: true,
+		reply: Box::new(move || flag.store(true, Ordering::SeqCst)),
+	});
+	assert_eq!(harness.process_one(), Some(Directive::Stop), "the supervisor's stop must still land");
+	assert!(replied.load(Ordering::SeqCst), "the supervisor waits on this reply");
+}
+
+#[test]
 fn a_stop_during_a_commit_waits_for_the_commit_to_land() {
 	let (_te, _health, actor) = quiet_actor();
 	let mut harness = TestHarness::new(actor);

@@ -316,11 +316,11 @@ impl FlowActor {
 				if !state.backfilling && TransactionError::is_commit_too_large(&e) {
 					let span = (advance_to.0 - state.cursor.0) / 2;
 					if span == 0 {
-						if self.member_dropped() {
+						if self.flow_dropped() {
 							debug!(
 								flow_id = self.flow_id.0,
 								reason = %e,
-								"version over the commit record limit after a member was dropped, waiting for the supervisor's stop"
+								"version over the commit record limit after a flow was dropped, waiting for the supervisor's stop"
 							);
 							return;
 						}
