@@ -389,6 +389,36 @@ fn test_actor_stop() {
 }
 
 #[test]
+fn an_actor_that_stops_is_freed_while_a_live_one_is_kept() {
+	// Without the release on stop, what a stopped actor holds stays alive until the system shuts down.
+	struct Holder(#[allow(dead_code)] Arc<()>);
+
+	impl Actor for Holder {
+		type State = ();
+		type Message = ();
+
+		fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+		fn handle(&self, _state: &mut Self::State, _msg: (), _ctx: &Context<Self::Message>) -> Directive {
+			Directive::Stop
+		}
+	}
+
+	let system = test_system();
+	let held = Arc::new(());
+	let live = system.spawn_signal("live", Holder(held.clone()));
+	let short = system.spawn_ephemeral("short", Holder(held.clone()));
+
+	short.actor_ref.send(()).unwrap();
+	system.run_until_idle_or_panic();
+	assert_eq!(Arc::strong_count(&held), 2, "a stopped actor must drop what it holds");
+
+	live.actor_ref.send(()).unwrap();
+	system.run_until_idle_or_panic();
+	assert_eq!(Arc::strong_count(&held), 1, "the live actor must be kept until its own stop");
+}
+
+#[test]
 fn test_multiple_actors_fifo() {
 	let system = test_system();
 	let log = Arc::new(Mutex::new(Vec::<String>::new()));

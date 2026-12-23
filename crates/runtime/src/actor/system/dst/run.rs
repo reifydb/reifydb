@@ -64,6 +64,7 @@ impl ActorSystem {
 					}
 					cell.mark_dead();
 					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
+					self.release(actor_id);
 					return StepResult::Stopped {
 						actor_id,
 					};
@@ -82,6 +83,7 @@ impl ActorSystem {
 					}
 					cell.mark_dead();
 					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
+					self.release(actor_id);
 					return StepResult::Panicked {
 						actor_id,
 						payload,
@@ -89,6 +91,11 @@ impl ActorSystem {
 				}
 			}
 		}
+	}
+
+	fn release(&self, actor_id: usize) {
+		let released = self.inner.actors.borrow_mut()[actor_id].take();
+		drop(released);
 	}
 
 	pub fn advance_time(&self, delta: Duration) {
