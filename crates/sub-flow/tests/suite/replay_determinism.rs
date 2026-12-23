@@ -322,7 +322,7 @@ mod time_window {
 		(run, before, after)
 	}
 
-	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+	#[cfg(reifydb_target = "host")]
 	#[test]
 	fn time_window_state_is_identical_across_wall_clocks() {
 		// A clock stamped at arm time is gone after settling, so pre-settle state and armed timers must match.

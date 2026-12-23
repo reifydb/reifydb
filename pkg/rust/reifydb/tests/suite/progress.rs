@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::WithSubsystem;
 use reifydb_core::common::CommitVersion;
-use reifydb_testing::db::TestDb;
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const WAIT: Duration = Duration::from_seconds_const(1);

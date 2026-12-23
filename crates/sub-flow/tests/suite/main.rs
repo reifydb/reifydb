@@ -51,7 +51,7 @@ mod view_calling_a_udf;
 mod view_kind_chains;
 mod window_epoch;
 mod window_metadata;
-#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
+#[cfg(reifydb_target = "host")]
 mod window_replay_determinism;
 mod window_rolling;
 mod window_seal;

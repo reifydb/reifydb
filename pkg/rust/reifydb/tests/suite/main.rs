@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod bootstrap_config;
-#[cfg(all(feature = "sub_flow", not(reifydb_dst)))]
+#[cfg(feature = "sub_flow")]
 mod caught_up;
 #[cfg(feature = "sub_console")]
 mod console;
