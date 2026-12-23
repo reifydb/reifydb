@@ -15,9 +15,14 @@ use crate::{
 
 impl Compiler {
 	pub(crate) fn compile_aggregate(&self, ast: AstAggregate) -> Result<LogicalPlan, ValueError> {
-		let by = ast.by.into_iter().map(ExpressionCompiler::compile).collect::<Result<Vec<_>, ValueError>>()?;
+		let by =
+			ast.by.into_iter()
+				.map(ExpressionCompiler::compile_projection)
+				.collect::<Result<Vec<_>, ValueError>>()?;
 		let map =
-			ast.map.into_iter().map(ExpressionCompiler::compile).collect::<Result<Vec<_>, ValueError>>()?;
+			ast.map.into_iter()
+				.map(ExpressionCompiler::compile_projection)
+				.collect::<Result<Vec<_>, ValueError>>()?;
 		reject_reserved_output_names(&map)?;
 		let with = Self::compile_aggregate_with(ast.with.as_ref())?;
 		Ok(LogicalPlan::Aggregate(AggregateNode {

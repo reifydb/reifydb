@@ -10,7 +10,7 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::{
 	binary::{AndExpression, EqExpression, GreaterThanExpression, InExpression, OrExpression},
-	compound::ListExpression,
+	compound::{ListExpression, ListItems},
 	constant::{CastExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
 };
@@ -356,7 +356,7 @@ fn in_list(value: Expression, items: Vec<Expression>) -> Expression {
 	Expression::In(InExpression {
 		value: Box::new(value),
 		list: Box::new(Expression::List(ListExpression {
-			expressions: items,
+			expressions: ListItems::Items(items),
 			fragment: Fragment::internal("list"),
 		})),
 		negated: false,

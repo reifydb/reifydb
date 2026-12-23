@@ -55,6 +55,9 @@ macro_rules! impl_to_temporal {
 				{
 					if let Fragment::Statement {
 						..
+					}
+					| Fragment::Derived {
+						..
 					} = &proper_fragment
 					{
 						let source_text = proper_fragment.text();

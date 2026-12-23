@@ -236,6 +236,12 @@ impl UnitCursor {
 	fn record(&mut self, active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
 		self.symbols = Some(active.vm.symbols);
 		let compiled = active.unit.compiled();
+		let run_result = run_result.map_err(|mut error| {
+			if let Some(rebase) = &compiled.rebase {
+				rebase.apply(&mut error);
+			}
+			error
+		});
 		let rows_affected = match &run_result {
 			Ok(()) => extract_rows_affected(&self.result)?,
 			Err(_) => 0,

@@ -77,6 +77,14 @@ impl PartialEq<i32> for StatementLine {
 	}
 }
 
+#[derive(Debug, Clone)]
+pub struct Origin {
+	pub source: Arc<str>,
+	pub range: Range<u32>,
+	pub line: StatementLine,
+	pub column: StatementColumn,
+}
+
 #[derive(Clone, Default)]
 pub enum Fragment {
 	#[default]
@@ -92,6 +100,11 @@ pub enum Fragment {
 	Internal {
 		text: Arc<str>,
 	},
+
+	Derived {
+		text: Arc<str>,
+		origin: Arc<Origin>,
+	},
 }
 
 impl Fragment {
@@ -105,6 +118,10 @@ impl Fragment {
 			} => &source[range.start as usize..range.end as usize],
 			Fragment::Internal {
 				text,
+			}
+			| Fragment::Derived {
+				text,
+				..
 			} => text,
 		}
 	}
@@ -115,6 +132,10 @@ impl Fragment {
 				line,
 				..
 			} => *line,
+			Fragment::Derived {
+				origin,
+				..
+			} => origin.line,
 			_ => StatementLine(1),
 		}
 	}
@@ -125,6 +146,10 @@ impl Fragment {
 				column,
 				..
 			} => *column,
+			Fragment::Derived {
+				origin,
+				..
+			} => origin.column,
 			_ => StatementColumn(0),
 		}
 	}
@@ -152,22 +177,35 @@ impl Fragment {
 			} => Fragment::Internal {
 				text: Arc::from(&text[start..end]),
 			},
+			Fragment::Derived {
+				origin,
+				..
+			} => Fragment::Derived {
+				text: Arc::from(&text[start..end]),
+				origin: Arc::new(Origin {
+					column: StatementColumn(origin.column.0 + offset as u32),
+					..Origin::clone(origin)
+				}),
+			},
 		}
 	}
 
 	pub fn with_text(&self, text: impl AsRef<str>) -> Fragment {
+		Fragment::derived(text, self)
+	}
+
+	pub(crate) fn into_statement(self) -> Fragment {
 		match self {
-			Fragment::Statement {
-				line,
-				column,
-				..
-			} => Fragment::statement(text, line.0, column.0),
-			Fragment::Internal {
-				..
-			}
-			| Fragment::None => Fragment::Internal {
-				text: Arc::from(text.as_ref()),
+			Fragment::Derived {
+				text,
+				origin,
+			} => Fragment::Statement {
+				range: 0..text.len() as u32,
+				source: text,
+				line: origin.line,
+				column: origin.column,
 			},
+			other => other,
 		}
 	}
 }
@@ -222,6 +260,14 @@ impl fmt::Debug for Fragment {
 			Fragment::Internal {
 				text,
 			} => f.debug_struct("Internal").field("text", text).finish(),
+			Fragment::Derived {
+				text,
+				origin,
+			} => f.debug_struct("Derived")
+				.field("text", text)
+				.field("line", &origin.line)
+				.field("column", &origin.column)
+				.finish(),
 		}
 	}
 }
@@ -281,6 +327,19 @@ impl Serialize for Fragment {
 				state.serialize_field("text", &**text)?;
 				state.end()
 			}
+			Fragment::Derived {
+				text,
+				..
+			} => {
+				let source_id = sources::source_id(text)
+					.ok_or_else(|| ser::Error::custom("fragment serialized outside WithSources"))?;
+				let mut state = serializer.serialize_struct_variant("Fragment", 1, "Statement", 4)?;
+				state.serialize_field("source_id", &source_id)?;
+				state.serialize_field("range", &(0..text.len() as u32))?;
+				state.serialize_field("line", &self.line())?;
+				state.serialize_field("column", &self.column())?;
+				state.end()
+			}
 		}
 	}
 }
@@ -309,6 +368,39 @@ impl Fragment {
 			source,
 			line: StatementLine(line),
 			column: StatementColumn(column),
+		}
+	}
+
+	pub fn derived(text: impl AsRef<str>, origin: &Fragment) -> Self {
+		let text: Arc<str> = Arc::from(text.as_ref());
+		match origin {
+			Fragment::Statement {
+				source,
+				range,
+				line,
+				column,
+			} => Fragment::Derived {
+				text,
+				origin: Arc::new(Origin {
+					source: source.clone(),
+					range: range.clone(),
+					line: *line,
+					column: *column,
+				}),
+			},
+			Fragment::Derived {
+				origin,
+				..
+			} => Fragment::Derived {
+				text,
+				origin: origin.clone(),
+			},
+			Fragment::Internal {
+				..
+			}
+			| Fragment::None => Fragment::Internal {
+				text,
+			},
 		}
 	}
 

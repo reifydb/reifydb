@@ -7,7 +7,7 @@ use reifydb_rql_evaluate::tree::Layout;
 use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	binary::{AndExpression, EqExpression, InExpression, NotEqExpression, OrExpression, XorExpression},
-	compound::{ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
+	compound::{ListExpression, ListItems, PrefixExpression, PrefixOperator, TupleExpression},
 	constant::ConstantExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
@@ -125,8 +125,8 @@ impl Binder<'_> {
 	fn list(&mut self, value: &Expression, list: &Expression) -> Option<(Expression, Expression)> {
 		let (index, _) = self.dictionary_column(value)?;
 		let items = match list {
-			Expression::Tuple(tuple) => &tuple.expressions,
-			Expression::List(list) => &list.expressions,
+			Expression::Tuple(tuple) => tuple.expressions.as_slice(),
+			Expression::List(list) => list.expressions.items(),
 			single => slice::from_ref(single),
 		};
 		let texts: Vec<Value> = items.iter().map(text_constant).collect::<Option<_>>()?;
@@ -140,7 +140,7 @@ impl Binder<'_> {
 				fragment: tuple.fragment.clone(),
 			}),
 			Expression::List(list) => Expression::List(ListExpression {
-				expressions: bound,
+				expressions: ListItems::Items(bound),
 				fragment: list.fragment.clone(),
 			}),
 			_ => bound.into_iter().next().expect("a single list item binds to one literal"),
@@ -214,6 +214,9 @@ pub(crate) fn mentions(expression: &Expression, name: &str) -> bool {
 	match expression {
 		Expression::Column(column) => column.0.name.text() == name,
 		Expression::AccessSource(access) => access.column.name.text() == name,
+		Expression::LiftedLiteral(_) => {
+			panic!("a lifted literal reached a flow before the copy step restored it")
+		}
 		Expression::Constant(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_)
@@ -250,7 +253,7 @@ pub(crate) fn mentions(expression: &Expression, name: &str) -> bool {
 				}) || e.else_expr.as_ref().is_some_and(|branch| mentions(branch, name))
 		}
 		Expression::Tuple(e) => e.expressions.iter().any(|item| mentions(item, name)),
-		Expression::List(e) => e.expressions.iter().any(|item| mentions(item, name)),
+		Expression::List(e) => e.expressions.items().iter().any(|item| mentions(item, name)),
 		Expression::Map(e) => e.expressions.iter().any(|item| mentions(item, name)),
 		Expression::Extend(e) => e.expressions.iter().any(|item| mentions(item, name)),
 		Expression::Record(e) => e.fields.iter().any(|(_, item)| mentions(item, name)),

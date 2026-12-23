@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use crate::plan::physical::{
 	mutate::node::{
 		DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
@@ -55,7 +57,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 use tracing::instrument;
 
-use crate::plan::logical::LogicalPlan;
+use crate::plan::{access::PendingAccessNode, logical::LogicalPlan};
 
 #[derive(Debug)]
 pub enum PhysicalPlan {
@@ -157,6 +159,7 @@ pub enum PhysicalPlan {
 	RowRangeScan(RowRangeScanNode),
 	PartitionParameterScan(PartitionParameterScanNode),
 	SeriesParameterScan(SeriesParameterScanNode),
+	PendingAccess(PendingAccessNode),
 	JoinInner(JoinInnerNode),
 	JoinLeft(JoinLeftNode),
 	JoinNatural(JoinNaturalNode),
@@ -457,6 +460,7 @@ pub struct WindowNode {
 
 pub(crate) struct Compiler {
 	pub catalog: Catalog,
+	pub lifted: Arc<[Fragment]>,
 }
 
 #[instrument(name = "rql::compile::physical", level = "debug", skip(catalog, rx, logical))]
@@ -467,6 +471,7 @@ pub fn compile_physical<'a>(
 ) -> Result<Option<PhysicalPlan>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
+		lifted: Arc::from([]),
 	}
 	.compile(rx, logical)
 }

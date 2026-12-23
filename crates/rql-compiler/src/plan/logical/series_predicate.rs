@@ -7,7 +7,8 @@ use reifydb_rql_expression::{
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_rql_plan::nodes::SeriesBound;
-use reifydb_value::value::number::parse::parse_primitive_uint;
+
+use crate::plan::logical::whole_number;
 
 #[derive(Debug, Clone, Default)]
 pub struct SeriesPredicate {
@@ -244,7 +245,7 @@ fn extract_constant_u64(expr: &Expression) -> Option<u64> {
 	match expr {
 		Expression::Constant(ConstantExpression::Number {
 			fragment,
-		}) => parse_primitive_uint::<u64>(fragment.clone()).ok(),
+		}) => whole_number(fragment),
 		_ => None,
 	}
 }
@@ -253,7 +254,7 @@ fn extract_constant_u8(expr: &Expression) -> Option<u8> {
 	match expr {
 		Expression::Constant(ConstantExpression::Number {
 			fragment,
-		}) => parse_primitive_uint::<u8>(fragment.clone()).ok(),
+		}) => whole_number(fragment),
 		_ => None,
 	}
 }

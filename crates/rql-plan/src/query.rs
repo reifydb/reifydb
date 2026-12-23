@@ -11,7 +11,7 @@ use crate::nodes::{
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode,
 	QueueScanNode, RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowPointLookupNode,
 	RowRangeScanNode, RunTestsNode, SeriesParameterScanNode, SeriesScanNode, SortNode, TableScanNode,
-	TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode,
+	TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode, access::PendingAccessNode,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -33,6 +33,8 @@ pub enum QueryPlan {
 	PartitionParameterScan(PartitionParameterScanNode),
 
 	SeriesParameterScan(SeriesParameterScanNode),
+
+	PendingAccess(PendingAccessNode),
 
 	Aggregate(AggregateNode),
 	Assert(AssertNode),
@@ -85,6 +87,7 @@ impl QueryPlan {
 			QueryPlan::RowRangeScan(_) => "row_range_scan",
 			QueryPlan::PartitionParameterScan(_) => "partition_parameter_scan",
 			QueryPlan::SeriesParameterScan(_) => "series_parameter_scan",
+			QueryPlan::PendingAccess(_) => "pending_access",
 			QueryPlan::Aggregate(_) => "aggregate",
 			QueryPlan::Assert(_) => "assert",
 			QueryPlan::Distinct(_) => "distinct",

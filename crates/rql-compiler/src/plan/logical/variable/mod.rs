@@ -40,7 +40,7 @@ impl Compiler {
 				plans.push(plan);
 				Ok(ExprOrPlan::Plan(plans))
 			}
-			other => Ok(ExprOrPlan::Expr(ExpressionCompiler::compile(other)?)),
+			other => Ok(ExprOrPlan::Expr(ExpressionCompiler::compile_script(other)?)),
 		}
 	}
 
@@ -101,18 +101,21 @@ impl Compiler {
 	}
 
 	fn none_scalar(&self) -> Result<LogicalPlan, ValueError> {
-		let none_literal = Ast::Literal(AstLiteral::None(AstLiteralNone(Fragment::internal("none"))));
+		let none_literal = Ast::Literal(AstLiteral::None(AstLiteralNone {
+			fragment: Fragment::internal("none"),
+			lifted: None,
+		}));
 		self.compile_scalar(none_literal)
 	}
 
 	pub(crate) fn compile_if(&self, ast: AstIf, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
-		let condition = ExpressionCompiler::compile(*ast.condition)?;
+		let condition = ExpressionCompiler::compile_script(*ast.condition)?;
 
 		let then_branch = self.compile_branch(ast.then_block, tx)?;
 
 		let mut else_ifs = Vec::new();
 		for else_if in ast.else_ifs {
-			let condition = ExpressionCompiler::compile(*else_if.condition)?;
+			let condition = ExpressionCompiler::compile_script(*else_if.condition)?;
 			let then_branch = self.compile_branch(else_if.then_block, tx)?;
 
 			else_ifs.push(ElseIfBranch {
@@ -183,7 +186,7 @@ impl Compiler {
 	}
 
 	pub(crate) fn compile_while(&self, ast: AstWhile, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
-		let condition = ExpressionCompiler::compile(*ast.condition)?;
+		let condition = ExpressionCompiler::compile_script(*ast.condition)?;
 		let body = self.compile_block(ast.body, tx)?;
 		Ok(LogicalPlan::While(WhileNode {
 			condition,
@@ -289,19 +292,12 @@ impl Compiler {
 				qualified.push_str("::");
 			}
 			qualified.push_str(ast.function.name.text());
-			match first_ns {
-				Fragment::Statement {
-					line,
-					column,
-					..
-				} => Fragment::statement(&qualified, line.0, column.0),
-				_ => Fragment::internal(&qualified),
-			}
+			Fragment::derived(&qualified, first_ns)
 		};
 
 		let mut arguments = Vec::new();
 		for arg in ast.arguments.nodes {
-			arguments.push(ExpressionCompiler::compile(arg)?);
+			arguments.push(ExpressionCompiler::compile_script(arg)?);
 		}
 
 		Ok(LogicalPlan::CallFunction(CallFunctionNode {
@@ -322,19 +318,12 @@ impl Compiler {
 				qualified.push_str("::");
 			}
 			qualified.push_str(ast.function.name.text());
-			match first_ns {
-				Fragment::Statement {
-					line,
-					column,
-					..
-				} => Fragment::statement(&qualified, line.0, column.0),
-				_ => Fragment::internal(&qualified),
-			}
+			Fragment::derived(&qualified, first_ns)
 		};
 
 		let mut arguments = Vec::new();
 		for arg in ast.arguments.nodes {
-			arguments.push(ExpressionCompiler::compile(arg)?);
+			arguments.push(ExpressionCompiler::compile_script(arg)?);
 		}
 
 		Ok(LogicalPlan::CallFunction(CallFunctionNode {

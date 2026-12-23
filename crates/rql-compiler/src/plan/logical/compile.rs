@@ -109,7 +109,7 @@ impl Compiler {
 					};
 					let mut arguments = Vec::new();
 					for arg in args_nodes {
-						arguments.push(ExpressionCompiler::compile(arg)?);
+						arguments.push(ExpressionCompiler::compile_script(arg)?);
 					}
 					Ok(LogicalPlan::CallFunction(function::CallFunctionNode {
 						name: var.token.to_owned(),
@@ -258,7 +258,7 @@ impl Compiler {
 					}
 				};
 
-				let expr = ExpressionCompiler::compile(*node.right)?;
+				let expr = ExpressionCompiler::compile_script(*node.right)?;
 				let value = AssignValue::Expression(expr);
 
 				let name_text = variable.token.text();

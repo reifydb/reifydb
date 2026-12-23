@@ -115,11 +115,7 @@ impl Layout {
 						|| (qualified && name == column && !name.contains('.')))
 			})
 			.ok_or_else(|| {
-				error!(column_not_found(Fragment::statement(
-					qualified_name.as_str(),
-					*expr.column.name.line(),
-					*expr.column.name.column(),
-				)))
+				error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name)))
 			})
 	}
 

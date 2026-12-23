@@ -156,7 +156,7 @@ impl Vm {
 				break;
 			};
 			let source = migration.body(next)?;
-			let compiled = services.compiler.compile(
+			let compiled = services.compiler.compile_exact(
 				&mut Transaction::Admin(&mut *txn),
 				source,
 				inject_from_policies,

@@ -40,7 +40,7 @@ impl Compiler {
 	fn compile_expressions(asts: Vec<Ast>) -> Result<Vec<Expression>, ValueError> {
 		let mut expressions = Vec::new();
 		for ast in asts {
-			expressions.push(ExpressionCompiler::compile(ast)?);
+			expressions.push(ExpressionCompiler::compile_projection(ast)?);
 		}
 		Ok(expressions)
 	}

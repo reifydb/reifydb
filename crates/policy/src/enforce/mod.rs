@@ -125,7 +125,10 @@ fn reads_row(expr: &Expression) -> bool {
 		| Expression::Call(_)
 		| Expression::Map(_)
 		| Expression::Extend(_) => true,
-		Expression::Constant(_) | Expression::Parameter(_) | Expression::Variable(_) => false,
+		Expression::Constant(_)
+		| Expression::LiftedLiteral(_)
+		| Expression::Parameter(_)
+		| Expression::Variable(_) => false,
 		Expression::Alias(e) => reads_row(&e.expression),
 		Expression::Cast(e) => reads_row(&e.expression),
 		Expression::Prefix(e) => reads_row(&e.expression),
@@ -149,7 +152,7 @@ fn reads_row(expr: &Expression) -> bool {
 		Expression::In(e) => reads_row(&e.value) || reads_row(&e.list),
 		Expression::Contains(e) => reads_row(&e.value) || reads_row(&e.list),
 		Expression::Tuple(e) => e.expressions.iter().any(reads_row),
-		Expression::List(e) => e.expressions.iter().any(reads_row),
+		Expression::List(e) => e.expressions.items().iter().any(reads_row),
 		Expression::Record(e) => e.fields.iter().any(|(_, field)| reads_row(field)),
 		Expression::If(e) => {
 			reads_row(&e.condition)

@@ -107,8 +107,8 @@ pub(crate) fn constant_value(expr: &Expression) -> Result<Option<Value>, ValueEr
 	match expr {
 		Expression::Constant(c) => Ok(Some(c.to_value()?)),
 		Expression::List(l) => {
-			let mut values = Vec::with_capacity(l.expressions.len());
-			for expression in &l.expressions {
+			let mut values = Vec::with_capacity(l.expressions.items().len());
+			for expression in l.expressions.items() {
 				match constant_value(expression)? {
 					Some(value) => values.push(value),
 					None => return Ok(None),

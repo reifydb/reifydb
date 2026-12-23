@@ -239,8 +239,8 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 			),
 		),
 		PhysicalPlan::InlineData(node) => {
-			let total_fields: usize = node.rows.iter().map(|row| row.len()).sum();
-			("InlineData", format!("rows={} fields={}", node.rows.len(), total_fields))
+			let total_fields: usize = node.rows.rows().iter().map(|row| row.len()).sum();
+			("InlineData", format!("rows={} fields={}", node.rows.rows().len(), total_fields))
 		}
 		PhysicalPlan::Distinct(DistinctNode {
 			columns,
@@ -292,6 +292,7 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 			let keys = lookup.keys.iter().map(row_key_text).collect::<Vec<_>>().join(", ");
 			("RowPointLookup", format!("source={} keys=[{}]", source_name, keys))
 		}
+		PhysicalPlan::PendingAccess(node) => return describe(&node.chosen),
 		PhysicalPlan::RowRangeScan(scan) => {
 			let source_name = source_name_of(&scan.source);
 			let range = format!("{}..={}", row_key_text(&scan.start), row_key_text(&scan.end));

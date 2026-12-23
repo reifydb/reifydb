@@ -13,7 +13,7 @@ use reifydb_rql_expression::{
 		GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression, MulExpression,
 		NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
-	compound::{IfExpression, ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
+	compound::{IfExpression, ListExpression, ListItems, PrefixExpression, PrefixOperator, TupleExpression},
 	constant::{CastExpression, ConstantExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
@@ -578,7 +578,7 @@ fn non_scalar_expressions_stay_on_the_tree() {
 			Expression::In(InExpression {
 				value: Box::new(col("a")),
 				list: Box::new(Expression::List(ListExpression {
-					expressions: vec![num("1"), num("2")],
+					expressions: ListItems::Items(vec![num("1"), num("2")]),
 					fragment: Fragment::internal("["),
 				})),
 				negated: false,

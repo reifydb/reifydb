@@ -162,6 +162,9 @@ impl Binder<'_, '_> {
 		match expression {
 			Expression::Column(column) => Ok(self.column(column)?),
 			Expression::AccessSource(access) => Ok(self.access(access)?),
+			Expression::LiftedLiteral(_) => Err(internal_error!(
+				"a lifted literal reached the binder before the copy step restored it"
+			)),
 			Expression::Constant(constant) => {
 				let (value, field_type) = constant_value(constant)?;
 				Ok(Node::constant(value, (display_label(expression).text().to_string(), field_type))?)
@@ -245,7 +248,7 @@ impl Binder<'_, '_> {
 				self.construct(Construct::Tuple, e.expressions.iter().collect(), &e.fragment)
 			}
 			Expression::List(e) => {
-				self.construct(Construct::List, e.expressions.iter().collect(), &e.fragment)
+				self.construct(Construct::List, e.expressions.items().iter().collect(), &e.fragment)
 			}
 			Expression::Record(e) => self.construct(
 				Construct::Record(e.fields.iter().map(|(name, _)| name.text().to_string()).collect()),

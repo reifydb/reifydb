@@ -35,11 +35,12 @@ impl Compiler {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
 
-		let (left, right) =
-			match try_remote_join(left, right, |query| inner_join_ast(&on, &alias, &with, query))? {
-				PushDown::Pushed(pushed) => return Ok(pushed),
-				PushDown::Local(pair) => pair,
-			};
+		let (left, right) = match try_remote_join(left, right, |query| {
+			inner_join_ast(&on, &alias, &with, query, &self.lifted)
+		})? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(pair) => pair,
+		};
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinInner(JoinInnerNode {
@@ -64,11 +65,12 @@ impl Compiler {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
 
-		let (left, right) =
-			match try_remote_join(left, right, |query| left_join_ast(&on, &alias, &with, query))? {
-				PushDown::Pushed(pushed) => return Ok(pushed),
-				PushDown::Local(pair) => pair,
-			};
+		let (left, right) = match try_remote_join(left, right, |query| {
+			left_join_ast(&on, &alias, &with, query, &self.lifted)
+		})? {
+			PushDown::Pushed(pushed) => return Ok(pushed),
+			PushDown::Local(pair) => pair,
+		};
 
 		let alias = alias.map(|a| a.to_owned());
 		return Ok(PhysicalPlan::JoinLeft(JoinLeftNode {
@@ -95,7 +97,7 @@ impl Compiler {
 		let right = self.compile_tree(rx, *right)?;
 
 		let (left, right) = match try_remote_join(left, right, |query| {
-			natural_join_ast(join_type, &alias, &with, query)
+			natural_join_ast(join_type, &alias, &with, query, &self.lifted)
 		})? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(pair) => pair,

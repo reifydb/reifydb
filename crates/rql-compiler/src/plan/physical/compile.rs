@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{error::diagnostic::catalog::table_not_found, interface::catalog::namespace::Namespace};
-use reifydb_rql_plan::nodes::{EnvironmentNode, InlineDataNode};
+use reifydb_rql_plan::nodes::{EnvironmentNode, InlineDataNode, inline::InlineRows};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
@@ -93,7 +93,7 @@ impl Compiler {
 				node: inline,
 			} => {
 				return Ok(PhysicalPlan::InlineData(InlineDataNode {
-					rows: inline.rows,
+					rows: InlineRows::Rows(inline.rows),
 				}));
 			}
 

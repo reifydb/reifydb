@@ -35,11 +35,15 @@ impl SourceMap {
 		Some(Fragment::merge_all(within))
 	}
 
+	pub fn fragments(&self) -> impl Iterator<Item = &Fragment> {
+		self.spans.iter().map(|(_, fragment)| fragment)
+	}
+
 	pub fn first_user(&self) -> Option<&Fragment> {
 		self.spans.iter().map(|(_, fragment)| fragment).find(|fragment| is_user(fragment))
 	}
 }
 
 fn is_user(fragment: &Fragment) -> bool {
-	matches!(fragment, Fragment::Statement { .. })
+	matches!(fragment, Fragment::Statement { .. } | Fragment::Derived { .. })
 }

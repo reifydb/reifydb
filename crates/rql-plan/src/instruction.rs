@@ -61,6 +61,10 @@ pub enum ScopeType {
 pub enum Instruction {
 	PushConst(Value),
 	PushNone,
+	PushLifted {
+		index: u32,
+		negated: bool,
+	},
 	Pop,
 	Dup,
 

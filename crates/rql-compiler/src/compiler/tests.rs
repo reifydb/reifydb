@@ -5,49 +5,208 @@ use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::event::catalog::CatalogStamp;
-use reifydb_model::{common::CommitVersion, fingerprint::CompilationFingerprint};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_expression::{Expression, compound::ListItems};
+use reifydb_rql_plan::{instruction::Instruction, nodes::inline::InlineRows, query::QueryPlan};
+use reifydb_rql_syntax::{print::printer::print, token::masked::lex_masked};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::util::hash::xxh3_128;
 
-use super::{CachedPlan, Compiler};
+use super::{
+	CompilationResult, Compiler,
+	cache::{CachedPlan, PlanClass, ShapeKey},
+};
+use crate::plan::logical::{LogicalPlan, ScanPolicy};
 
 #[test]
 fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 	let t = TestEngine::new();
 	t.admin("create namespace plan_cache_stamp");
+	let body = "map { x: 1 }";
+	for exact in [false, true] {
+		// Both caches check the stamp on their own; without either check a changed table keeps its old plan.
+		let stamp = CatalogStamp::new();
+		let compiler = Compiler::new(Catalog::testing(), Routines::empty(), stamp.clone());
+		let compile = || {
+			let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
+			let mut tx = Transaction::Query(&mut q);
+			let compiled = if exact {
+				compiler.compile_exact(&mut tx, body, |plans, _, _| Ok(plans))
+			} else {
+				compiler.compile(&mut tx, body, |plans, _, _| Ok(plans))
+			};
+			assert!(matches!(compiled.unwrap(), CompilationResult::Ready(_)));
+			let hits = compiler.0.hits.load(Ordering::Relaxed);
+			(tx.version(), hits, compiler.0.misses.load(Ordering::Relaxed))
+		};
+
+		let (old, hits, misses) = compile();
+		assert_eq!((hits, misses), (0, 1));
+		stamp.record(old);
+		assert_eq!(compile(), (old, 1, 1), "an entry stamped at the last change must be served");
+
+		t.admin(&format!("create namespace plan_cache_stamp_{exact}"));
+		let new = t.inner().begin_query(TestEngine::identity()).unwrap().version();
+		assert!(new > old, "a newer snapshot must exist for the entry to be older than the change");
+		stamp.record(new);
+		assert_eq!(compile(), (new, 1, 2), "an entry stamped before the last change must not be served");
+	}
+}
+
+fn stored(setup: &[&str], rql: &str) -> Arc<CachedPlan> {
+	let t = TestEngine::new();
+	for statement in setup {
+		t.admin(statement);
+	}
+	let compiler = Compiler::new(t.inner().catalog(), Routines::empty(), CatalogStamp::new());
 	let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
-	let tx = Transaction::Query(&mut q);
-	let s = tx.version();
-	assert!(s.0 > 1, "the snapshot must sit above the bootstrap version for an older stamp to exist");
-	let stamp = CatalogStamp::new();
-	let compiler = Compiler::new(Catalog::testing(), Routines::empty(), stamp.clone());
-	let fingerprint = CompilationFingerprint::from(xxh3_128(b"from test::t"));
-	stamp.record(s);
+	let mut tx = Transaction::Query(&mut q);
+	compiler.compile(&mut tx, rql, |plans, _, _| Ok(plans.into_iter().map(privileged).collect())).unwrap();
+	let lex = lex_masked(Arc::from(rql)).unwrap();
+	let shape = ShapeKey {
+		masked: lex.chunks[0].key,
+		class: PlanClass::Privileged,
+	};
+	let guard = compiler.0.plans.guards.get(&shape).expect("the shape must have a guard");
+	compiler.0.plans.plans.get(&guard.key(shape, &lex.chunks[0])).expect("the plan must be stored")
+}
 
-	compiler.0.cache.put(
-		fingerprint,
-		CachedPlan {
-			stamp: CommitVersion(s.0 - 1),
-			plans: Arc::new(Vec::new()),
-		},
-	);
-	assert!(
-		compiler.cached(&tx, &fingerprint).is_none(),
-		"an entry stamped before the last change must not be served"
-	);
-	assert_eq!(compiler.0.misses.load(Ordering::Relaxed), 1);
-	assert_eq!(compiler.0.hits.load(Ordering::Relaxed), 0);
+fn privileged(plan: LogicalPlan) -> LogicalPlan {
+	match plan {
+		LogicalPlan::SourceScan(mut scan) => {
+			scan.policy = ScanPolicy::Privileged;
+			LogicalPlan::SourceScan(scan)
+		}
+		other => other,
+	}
+}
 
-	compiler.0.cache.put(
-		fingerprint,
-		CachedPlan {
-			stamp: s,
-			plans: Arc::new(Vec::new()),
-		},
-	);
-	assert!(compiler.cached(&tx, &fingerprint).is_some(), "an entry stamped at the last change must be served");
-	assert_eq!(compiler.0.hits.load(Ordering::Relaxed), 1);
-	assert_eq!(compiler.0.misses.load(Ordering::Relaxed), 1);
+fn queries(plan: &CachedPlan) -> Vec<QueryPlan> {
+	plan.units
+		.iter()
+		.flat_map(|unit| unit.compiled.instructions.iter())
+		.filter_map(|instruction| match instruction {
+			Instruction::Query(plan) => Some(plan.clone()),
+			Instruction::InsertTable(node) => Some((*node.input).clone()),
+			_ => None,
+		})
+		.collect()
+}
+
+#[test]
+fn an_insert_of_many_rows_is_stored_as_one_row() {
+	// Per-row objects in the cache would let a few big loads fill the memory without any wrong result.
+	let rows: Vec<String> = (0..10_000).map(|v| format!("{{ v: {v} }}")).collect();
+	let rql = format!("insert test::t [{}]", rows.join(", "));
+	let plan = stored(&["create namespace test", "create table test::t { v: int32 }"], &rql);
+	let plans = queries(&plan);
+	let [QueryPlan::InlineData(node)] = plans.as_slice() else {
+		panic!("the insert must hold one inline input, got {} plans", plans.len());
+	};
+	let InlineRows::Template {
+		row,
+		..
+	} = &node.rows
+	else {
+		panic!("the rows must be stored as a template");
+	};
+	assert_eq!(row.len(), 1);
+}
+
+#[test]
+fn a_list_of_many_items_is_stored_as_one_item() {
+	// Per-item objects in the cache would let long lists fill the memory without any wrong result.
+	let items: Vec<String> = (0..10_000).map(|v| v.to_string()).collect();
+	let rql = format!("from test::t filter {{ v in [{}] }}", items.join(", "));
+	let plan = stored(&["create namespace test", "create table test::t { v: int32 }"], &rql);
+	let mut runs = 0;
+	for query in queries(&plan) {
+		let conditions = match query {
+			QueryPlan::Filter(node) => node.conditions,
+			QueryPlan::PendingAccess(node) => node.conditions,
+			_ => continue,
+		};
+		for condition in &conditions {
+			condition.visit(|expression| {
+				if let Expression::List(list) = expression {
+					assert!(
+						matches!(list.expressions, ListItems::Run { .. }),
+						"the items must be stored as a run"
+					);
+					runs += 1;
+				}
+			});
+		}
+	}
+	assert_eq!(runs, 1, "the stored filter must hold the list");
+}
+
+#[test]
+fn a_remote_step_with_a_shared_literal_is_still_pushed() {
+	// A step kept local returns the right rows but fetches the whole remote table on every run.
+	let setup = ["create remote namespace far with { grpc: 'localhost:1' }"];
+	let plan = stored(&setup, "from far::t filter { v > 10 }");
+	let plans = queries(&plan);
+	let [QueryPlan::RemoteScan(node)] = plans.as_slice() else {
+		panic!("the whole query must be one remote scan, got {plans:?}");
+	};
+	assert_eq!(node.query.nodes.len(), 2, "the remote tree must hold the source and the filter");
+	assert!(node.lifted.is_empty(), "the cached node must not keep the first query's values");
+	assert!(print(&node.query).is_err(), "a stored tree must never print without the current values");
+}
+
+#[test]
+fn a_hit_serves_the_plan_of_a_compile_without_the_cache() {
+	// A lifted key planned like a variable returns the right rows but adds a fallback or reads the whole table.
+	let t = TestEngine::new();
+	for statement in [
+		"create namespace test",
+		"create table test::t { v: int32 }",
+		"create table test::parts { g: int32, v: int32 } with { partition: { by: { g } } }",
+		"create series test::ticks { ts: int64, v: int64 } with { key: ts }",
+	] {
+		t.admin(statement);
+	}
+	let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
+	let mut tx = Transaction::Query(&mut q);
+	let mut plans_of = |compiler: &Compiler, rql: &str, exact: bool| {
+		let policy = |plans: Vec<LogicalPlan>, _: &Catalog, _: &mut Transaction<'_>| {
+			Ok(plans.into_iter().map(privileged).collect())
+		};
+		let compiled = if exact {
+			compiler.compile_exact(&mut tx, rql, policy)
+		} else {
+			compiler.compile(&mut tx, rql, policy)
+		};
+		let CompilationResult::Ready(units) = compiled.unwrap() else {
+			panic!("`{rql}` must compile at once");
+		};
+		let plans: Vec<QueryPlan> = units
+			.iter()
+			.flat_map(|unit| unit.instructions.iter())
+			.filter_map(|instruction| match instruction {
+				Instruction::Query(plan) => Some(plan.clone()),
+				_ => None,
+			})
+			.collect();
+		assert_eq!(plans.len(), 1, "`{rql}` must be one query");
+		plans
+	};
+	for (first, second) in [
+		("from test::t filter { #rownum == 1 }", "from test::t filter { #rownum == 3 }"),
+		("from test::t filter { #rownum in [1] }", "from test::t filter { #rownum in [3, 2] }"),
+		("from test::t filter { #rownum between 1 and 2 }", "from test::t filter { #rownum between 2 and 3 }"),
+		("from test::t filter { v > 1 }", "from test::t filter { v > 3 }"),
+		("from test::t map { v: v } filter { v > 1 + 2 }", "from test::t map { v: v } filter { v > 3 + 4 }"),
+		("from test::t map { x: 1 + 2 }", "from test::t map { x: 3 + 4 }"),
+		("from test::parts filter { g == 1 }", "from test::parts filter { g == 3 }"),
+		("from test::ticks filter { ts > 100 }", "from test::ticks filter { ts > 200 }"),
+	] {
+		// A miss runs the same copy step as a hit, so only the exact compile can show a mistake in it.
+		let compiler = Compiler::new(t.inner().catalog(), Routines::empty(), CatalogStamp::new());
+		plans_of(&compiler, first, false);
+		let hit = plans_of(&compiler, second, false);
+		assert_eq!(compiler.0.hits.load(Ordering::Relaxed), 1, "`{second}` must be a hit");
+		assert_eq!(hit, plans_of(&compiler, second, true), "`{second}` must be served its own plan");
+	}
 }

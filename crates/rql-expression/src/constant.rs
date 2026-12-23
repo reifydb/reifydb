@@ -111,6 +111,13 @@ impl ConstantExpression {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiftedLiteralExpression {
+	pub index: u32,
+	pub negated: bool,
+	pub constant: ConstantExpression,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CastExpression {
 	pub fragment: Fragment,
 	pub expression: Box<Expression>,

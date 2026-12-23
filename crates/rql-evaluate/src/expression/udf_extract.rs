@@ -9,8 +9,8 @@ use reifydb_rql_expression::{
 		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
 	compound::{
-		ElseIfExpression, ExtendExpression, IfExpression, ListExpression, MapExpression, PrefixExpression,
-		RecordExpression, TupleExpression,
+		ElseIfExpression, ExtendExpression, IfExpression, ListExpression, ListItems, MapExpression,
+		PrefixExpression, RecordExpression, TupleExpression,
 	},
 	constant::CastExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
@@ -208,7 +208,7 @@ fn rewrite_expr(
 			fragment: e.fragment.clone(),
 		}),
 		Expression::List(e) => Expression::List(ListExpression {
-			expressions: rw_vec(&e.expressions, symbols, counter, extracted),
+			expressions: ListItems::Items(rw_vec(e.expressions.items(), symbols, counter, extracted)),
 			fragment: e.fragment.clone(),
 		}),
 		Expression::Map(e) => Expression::Map(MapExpression {
@@ -230,6 +230,9 @@ fn rewrite_expr(
 			fragment: e.fragment.clone(),
 		}),
 
+		Expression::LiftedLiteral(_) => {
+			panic!("a lifted literal reached the evaluator before the copy step restored it")
+		}
 		Expression::Constant(_)
 		| Expression::Column(_)
 		| Expression::AccessSource(_)

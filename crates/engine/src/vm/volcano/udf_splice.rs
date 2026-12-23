@@ -40,11 +40,14 @@ fn splice_into(expr: &mut Expression, spliced: &[(String, Expression)]) {
 		Expression::FieldAccess(e) => splice_into(&mut e.object, spliced),
 
 		Expression::Tuple(e) => splice_all(&mut e.expressions, spliced),
-		Expression::List(e) => splice_all(&mut e.expressions, spliced),
+		Expression::List(e) => splice_all(e.expressions.items_mut(), spliced),
 		Expression::Map(e) => splice_all(&mut e.expressions, spliced),
 		Expression::Extend(e) => splice_all(&mut e.expressions, spliced),
 		Expression::Record(e) => splice_fields(&mut e.fields, spliced),
 
+		Expression::LiftedLiteral(_) => {
+			panic!("a lifted literal reached the engine before the copy step restored it")
+		}
 		Expression::Constant(_)
 		| Expression::AccessSource(_)
 		| Expression::Parameter(_)

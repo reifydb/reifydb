@@ -4,7 +4,6 @@
 use std::fmt::Write;
 
 use super::Diagnostic;
-use crate::fragment::Fragment;
 
 pub trait DiagnosticRenderer {
 	fn render(&self, diagnostic: &Diagnostic) -> String;
@@ -59,15 +58,10 @@ impl DefaultRenderer {
 
 	#[inline]
 	fn render_flat_location(&self, output: &mut String, diagnostic: &Diagnostic) {
-		if let Fragment::Statement {
-			line,
-			column,
-			..
-		} = &diagnostic.fragment
-		{
-			let fragment = diagnostic.fragment.text();
-			let line = line.0;
-			let col = column.0;
+		if let Some(located) = diagnostic.fragment() {
+			let fragment = located.text();
+			let line = located.line().0;
+			let col = located.column().0;
 			let rql = diagnostic.rql.as_deref().unwrap_or("");
 
 			let _ = writeln!(output, "LOCATION");
@@ -168,15 +162,10 @@ impl DefaultRenderer {
 
 	#[inline]
 	fn render_nested_location(&self, output: &mut String, diagnostic: &Diagnostic, indent: &str) {
-		if let Fragment::Statement {
-			line,
-			column,
-			..
-		} = &diagnostic.fragment
-		{
-			let fragment = diagnostic.fragment.text();
-			let line = line.0;
-			let col = column.0;
+		if let Some(located) = diagnostic.fragment() {
+			let fragment = located.text();
+			let line = located.line().0;
+			let col = located.column().0;
 			let rql = diagnostic.rql.as_deref().unwrap_or("");
 
 			let _ = writeln!(

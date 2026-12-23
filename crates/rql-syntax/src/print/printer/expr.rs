@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::borrow::Cow;
+
+use reifydb_value::fragment::{Fragment, StatementColumn};
+
 use super::Printer;
 use crate::{
 	ast::ast::{
@@ -15,7 +19,7 @@ use crate::{
 	token::token::{Literal, TokenKind},
 };
 
-impl Printer {
+impl Printer<'_> {
 	pub(crate) fn token(&mut self, token: &AstToken) -> Result<(), PrintError> {
 		match token.kind {
 			TokenKind::Literal(Literal::Text) => self.text(token.fragment.text())?,
@@ -28,20 +32,45 @@ impl Printer {
 		Ok(())
 	}
 
+	pub(crate) fn value<'a>(&self, literal: &'a AstLiteral) -> Result<Cow<'a, Fragment>, PrintError> {
+		let own = match literal {
+			AstLiteral::Bool(literal) => &literal.fragment,
+			AstLiteral::Number(literal) => &literal.fragment,
+			AstLiteral::Text(literal) => &literal.fragment,
+			AstLiteral::Temporal(literal) => &literal.fragment,
+			AstLiteral::Duration(literal) => &literal.fragment,
+			AstLiteral::None(literal) => &literal.fragment,
+		};
+		let Some(index) = literal.lifted() else {
+			return Ok(Cow::Borrowed(own));
+		};
+		let Some(current) = self.lifted.and_then(|lifted| lifted.get(index as usize)) else {
+			return Err(PrintError::Unsupported {
+				construct: "shared literal without its value",
+			});
+		};
+		Ok(Cow::Owned(match own.text().starts_with('-') {
+			true if matches!(literal, AstLiteral::Number(_)) => {
+				Fragment::derived(format!("-{}", current.text()), &minus_before(current))
+			}
+			_ => current.clone(),
+		}))
+	}
+
 	pub(crate) fn literal(&mut self, literal: &AstLiteral) -> Result<(), PrintError> {
+		let value = self.value(literal)?;
 		match literal {
-			AstLiteral::Bool(value) => self.out.push_str(if value.value() {
+			AstLiteral::Bool(_) => self.out.push_str(if value.text().eq_ignore_ascii_case("true") {
 				"true"
 			} else {
 				"false"
 			}),
-			AstLiteral::Number(number) => self.out.push_str(number.0.text()),
-			AstLiteral::Duration(duration) => self.out.push_str(duration.0.text()),
-			AstLiteral::Temporal(temporal) => {
+			AstLiteral::Number(_) | AstLiteral::Duration(_) => self.out.push_str(value.text()),
+			AstLiteral::Temporal(_) => {
 				self.out.push('@');
-				self.out.push_str(temporal.0.text());
+				self.out.push_str(value.text());
 			}
-			AstLiteral::Text(text) => self.text(text.0.text())?,
+			AstLiteral::Text(_) => self.text(value.text())?,
 			AstLiteral::None(_) => self.out.push_str("none"),
 		}
 		Ok(())
@@ -247,4 +276,24 @@ impl Printer {
 			p.node(&infix.right, Precedence::Comparison, Side::Right)
 		})
 	}
+}
+
+fn minus_before(number: &Fragment) -> Fragment {
+	if let Fragment::Statement {
+		source,
+		range,
+		line,
+		column,
+	} = number && let Some(minus) = source[..range.start as usize].rfind('-')
+		&& let between = &source[minus..range.start as usize]
+		&& !between.contains('\n')
+	{
+		return Fragment::Statement {
+			source: source.clone(),
+			range: minus as u32..minus as u32 + 1,
+			line: *line,
+			column: StatementColumn(column.0.saturating_sub(between.chars().count() as u32)),
+		};
+	}
+	number.clone()
 }

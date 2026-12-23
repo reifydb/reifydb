@@ -10,7 +10,7 @@ use reifydb_rql_plan::nodes::{
 	RingBufferScanNode as RqlRingBufferScanNode, SeriesScanNode as RqlSeriesScanNode,
 	TableScanNode as RqlTableScanNode, ViewScanNode as RqlViewScanNode,
 };
-use reifydb_rql_syntax::print::printer::print_mapped;
+use reifydb_rql_syntax::print::printer::print_mapped_lifted;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -108,6 +108,6 @@ pub(crate) fn compile_remote_scan(
 	if let Mode::Type(typing) = mode {
 		return Err(typing.refuse("a remote source"));
 	}
-	let (remote_rql, map) = print_mapped(&node.query)?;
+	let (remote_rql, map) = print_mapped_lifted(&node.query, &node.lifted)?;
 	Ok(Box::new(RemoteFetchNode::new(node.address, node.token, remote_rql, map, node.variables, &context)?))
 }

@@ -89,9 +89,7 @@ impl Parser {
 						.collect::<Vec<_>>()
 						.join("::");
 					let first = segments[0].fragment();
-					let line = first.line();
-					let column = first.column();
-					Fragment::statement(&combined, line.0, column.0)
+					Fragment::derived(&combined, first)
 				};
 				let (nodes, _has_braces) = self.parse_expressions(true, None)?;
 

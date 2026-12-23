@@ -206,6 +206,7 @@ pub fn walk_expressions_mut(
 		PhysicalPlan::RowPointLookup(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
 		PhysicalPlan::RowRangeScan(n) => walk_expressions_mut(&mut n.fallback, internal, projection),
 		PhysicalPlan::PartitionParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
+		PhysicalPlan::PendingAccess(n) => walk_expressions_mut(&mut n.chosen, internal, projection),
 		PhysicalPlan::SeriesParameterScan(n) => walk_expressions_mut(&mut n.scan, internal, projection),
 		PhysicalPlan::InsertTable(n) => walk_expressions_mut(&mut n.input, internal, projection),
 		PhysicalPlan::InsertRingBuffer(n) => walk_expressions_mut(&mut n.input, internal, projection),

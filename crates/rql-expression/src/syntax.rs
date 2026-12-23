@@ -60,7 +60,8 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 			expression: Box::new(build(&cast.expression, label)?),
 			ty: cast_type(&cast.to, label)?,
 		}),
-		Expression::Constant(constant) => Ast::Literal(literal(constant)),
+		Expression::Constant(constant) => Ast::Literal(literal(constant, None)),
+		Expression::LiftedLiteral(lifted) => Ast::Literal(literal(&lifted.constant, Some(lifted.index))),
 		Expression::Column(column) => ident(&column.0.name),
 		Expression::Add(e) => binary(InfixOperator::Add(op("+")), &e.left, &e.right, label)?,
 		Expression::Sub(e) => binary(InfixOperator::Subtract(op("-")), &e.left, &e.right, label)?,
@@ -126,7 +127,7 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 		}),
 		Expression::List(list) => Ast::List(AstList {
 			token: op("["),
-			nodes: all(&list.expressions, label)?,
+			nodes: all(list.expressions.items(), label)?,
 		}),
 		Expression::Record(record) => Ast::Inline(AstInline {
 			token: op("{"),
@@ -176,7 +177,10 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 		Expression::IsVariant(e) => infix(
 			InfixOperator::Equal(op("==")),
 			build(&e.expression, label)?,
-			Ast::Literal(AstLiteral::Text(AstLiteralText(e.variant_name.clone()))),
+			Ast::Literal(AstLiteral::Text(AstLiteralText {
+				fragment: e.variant_name.clone(),
+				lifted: None,
+			})),
 		),
 		Expression::FieldAccess(access) => {
 			infix(InfixOperator::AccessTable(op(".")), build(&access.object, label)?, ident(&access.field))
@@ -228,26 +232,44 @@ fn block(expr: &Expression, label: bool) -> Result<AstBlock, PrintError> {
 	})
 }
 
-fn literal(constant: &ConstantExpression) -> AstLiteral {
+fn literal(constant: &ConstantExpression, lifted: Option<u32>) -> AstLiteral {
 	match constant {
 		ConstantExpression::None {
 			..
-		} => AstLiteral::None(AstLiteralNone(op("none"))),
+		} => AstLiteral::None(AstLiteralNone {
+			fragment: op("none"),
+			lifted,
+		}),
 		ConstantExpression::Bool {
 			fragment,
-		} => AstLiteral::Bool(AstLiteralBoolean(fragment.clone())),
+		} => AstLiteral::Bool(AstLiteralBoolean {
+			fragment: fragment.clone(),
+			lifted,
+		}),
 		ConstantExpression::Number {
 			fragment,
-		} => AstLiteral::Number(AstLiteralNumber(fragment.clone())),
+		} => AstLiteral::Number(AstLiteralNumber {
+			fragment: fragment.clone(),
+			lifted,
+		}),
 		ConstantExpression::Temporal {
 			fragment,
-		} => AstLiteral::Temporal(AstLiteralTemporal(fragment.clone())),
+		} => AstLiteral::Temporal(AstLiteralTemporal {
+			fragment: fragment.clone(),
+			lifted,
+		}),
 		ConstantExpression::Duration {
 			fragment,
-		} => AstLiteral::Duration(AstLiteralDuration(fragment.clone())),
+		} => AstLiteral::Duration(AstLiteralDuration {
+			fragment: fragment.clone(),
+			lifted,
+		}),
 		ConstantExpression::Text {
 			fragment,
-		} => AstLiteral::Text(AstLiteralText(fragment.clone())),
+		} => AstLiteral::Text(AstLiteralText {
+			fragment: fragment.clone(),
+			lifted,
+		}),
 	}
 }
 
@@ -315,7 +337,10 @@ fn cast_type(to: &TypeExpression, label: bool) -> Result<AstType, PrintError> {
 }
 
 fn number(text: String) -> AstTypeParameter {
-	AstTypeParameter::Literal(AstLiteral::Number(AstLiteralNumber(Fragment::internal(text))))
+	AstTypeParameter::Literal(AstLiteral::Number(AstLiteralNumber {
+		fragment: Fragment::internal(text),
+		lifted: None,
+	}))
 }
 
 fn type_name(ty: &ValueType) -> Option<&'static str> {

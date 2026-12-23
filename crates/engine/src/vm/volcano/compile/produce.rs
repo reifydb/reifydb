@@ -27,7 +27,7 @@ pub(crate) fn compile_inline_data(
 	context: Arc<QueryContext>,
 	rx: &mut Transaction<'_>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(InlineDataNode::new(node.rows, context, rx)?))
+	Ok(Box::new(InlineDataNode::new(node.rows.into_rows(), context, rx)?))
 }
 
 pub(crate) fn compile_generator(

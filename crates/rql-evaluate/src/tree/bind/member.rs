@@ -38,7 +38,7 @@ fn constant_value(node: &Node) -> Result<Value, ValueError> {
 fn items(list: &Expression) -> &[Expression] {
 	match list {
 		Expression::Tuple(tuple) => &tuple.expressions,
-		Expression::List(list) => &list.expressions,
+		Expression::List(list) => list.expressions.items(),
 		other => from_ref(other),
 	}
 }

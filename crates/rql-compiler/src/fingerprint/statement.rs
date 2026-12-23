@@ -7,7 +7,7 @@ use reifydb_model::fingerprint::StatementFingerprint;
 use reifydb_rql_syntax::{
 	ast::{ast::AstStatement, parse_tokens},
 	token::{
-		masked::shape_hash,
+		masked::{once_per_run, shape_hash},
 		operator::Operator,
 		separator::Separator,
 		token::{Token, TokenKind, Tokens},
@@ -47,7 +47,7 @@ fn statement_tokens<'a>(tokens: &'a Tokens<TokenKind>, statement: &AstStatement)
 fn normalized_text(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Arc<str> {
 	let mut text = String::new();
 	let mut after_joiner = true;
-	for token in part {
+	for token in once_per_run(tokens, part) {
 		let is_joiner = token.is_operator(Operator::DoubleColon) || token.is_operator(Operator::Dot);
 		if !after_joiner && !is_joiner {
 			text.push(' ');

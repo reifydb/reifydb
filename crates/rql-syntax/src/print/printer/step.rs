@@ -14,7 +14,7 @@ use crate::{
 	print::{Side, error::PrintError, precedence::Precedence},
 };
 
-impl Printer {
+impl Printer<'_> {
 	pub(crate) fn from(&mut self, from: &AstFrom) -> Result<(), PrintError> {
 		match from {
 			AstFrom::Source {

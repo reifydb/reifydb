@@ -10,8 +10,8 @@ use crate::{
 	AliasExpression, Expression,
 	binary::{AddExpression, BetweenExpression, InExpression},
 	compound::{
-		ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, PrefixExpression, PrefixOperator,
-		TupleExpression,
+		ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, ListItems, PrefixExpression,
+		PrefixOperator, TupleExpression,
 	},
 	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
@@ -200,7 +200,7 @@ fn in_collects_from_value_and_list() {
 	let expr = Expression::In(InExpression {
 		value: Box::new(col("status")),
 		list: Box::new(Expression::List(ListExpression {
-			expressions: vec![col("s1"), col("s2")],
+			expressions: ListItems::Items(vec![col("s1"), col("s2")]),
 			fragment: frag("[]"),
 		})),
 		negated: false,

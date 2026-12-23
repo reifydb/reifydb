@@ -117,9 +117,5 @@ fn access_fragment(acc: &AccessObjectExpression) -> Fragment {
 		} => name,
 		ColumnObject::Alias(alias) => alias,
 	};
-	Fragment::statement(
-		format!("{}.{}", source.text(), acc.column.name.text()),
-		*acc.column.name.line(),
-		*acc.column.name.column(),
-	)
+	Fragment::derived(format!("{}.{}", source.text(), acc.column.name.text()), &acc.column.name)
 }

@@ -103,8 +103,7 @@ impl Parser {
 
 	fn parse_qualified_name_argument(&mut self) -> Result<Ast, ValueError> {
 		let start = self.current()?;
-		let line = start.span.line;
-		let column = start.span.column;
+		let origin = self.tokens.fragment(&start);
 
 		let segments = self.parse_double_colon_separated_identifiers()?;
 		let mut joined = String::new();
@@ -115,7 +114,10 @@ impl Parser {
 			joined.push_str(segment.text());
 		}
 
-		Ok(Ast::Literal(AstLiteral::Text(AstLiteralText(Fragment::statement(&joined, line, column)))))
+		Ok(Ast::Literal(AstLiteral::Text(AstLiteralText {
+			fragment: Fragment::derived(&joined, &origin),
+			lifted: None,
+		})))
 	}
 
 	pub(crate) fn parse_function_call(&mut self) -> Result<AstCallFunction, ValueError> {

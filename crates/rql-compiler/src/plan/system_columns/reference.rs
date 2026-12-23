@@ -77,13 +77,16 @@ fn collect(expression: &Expression, found: &mut Vec<Reference>) {
 			}
 		}
 		Expression::Tuple(e) => e.expressions.iter().for_each(|inner| collect(inner, found)),
-		Expression::List(e) => e.expressions.iter().for_each(|inner| collect(inner, found)),
+		Expression::List(e) => e.expressions.items().iter().for_each(|inner| collect(inner, found)),
 		Expression::Map(e) => e.expressions.iter().for_each(|inner| collect(inner, found)),
 		Expression::Extend(e) => e.expressions.iter().for_each(|inner| collect(inner, found)),
 		Expression::Record(e) => e.fields.iter().for_each(|(_, inner)| collect(inner, found)),
 		Expression::IsVariant(e) => collect(&e.expression, found),
 		Expression::FieldAccess(e) => collect(&e.object, found),
-		Expression::Constant(_) | Expression::Parameter(_) | Expression::Variable(_) => {}
+		Expression::Constant(_)
+		| Expression::LiftedLiteral(_)
+		| Expression::Parameter(_)
+		| Expression::Variable(_) => {}
 	}
 }
 

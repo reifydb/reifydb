@@ -31,11 +31,10 @@ impl Parser {
 		if matches!(operator, AstPrefixOperator::Negate(_))
 			&& let Ast::Literal(AstLiteral::Number(literal)) = &expr
 		{
-			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber(Fragment::statement(
-				format!("-{}", literal.0.text()),
-				operator.token().line().0,
-				operator.token().column().0,
-			)))));
+			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber {
+				fragment: Fragment::derived(format!("-{}", literal.fragment.text()), operator.token()),
+				lifted: literal.lifted,
+			})));
 		}
 
 		Ok(Ast::Prefix(AstPrefix {

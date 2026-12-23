@@ -246,11 +246,7 @@ impl Compiler {
 			for (i, value_ast) in tuple.nodes.into_iter().enumerate() {
 				let col_name = &column_names[i];
 				let value_token_fragment = &value_ast.token();
-				let fragment = Fragment::statement(
-					col_name.as_str(),
-					*value_token_fragment.line(),
-					*value_token_fragment.column(),
-				);
+				let fragment = Fragment::derived(col_name.as_str(), value_token_fragment);
 				let alias = IdentExpression(fragment.clone());
 				let expr = ExpressionCompiler::compile(value_ast)?;
 

@@ -2,14 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::error::diagnostic::query;
-use reifydb_rql_plan::{nodes, query::QueryPlan};
+use reifydb_rql_plan::{
+	nodes::{self, access::PendingAccessNode},
+	query::QueryPlan,
+};
 use reifydb_value::{
 	error,
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
 };
 
-use crate::plan::{physical, physical::PhysicalPlan};
+use crate::plan::{access::choose_access, physical, physical::PhysicalPlan};
 
 pub(crate) fn is_write(plan: &PhysicalPlan) -> bool {
 	matches!(
@@ -72,6 +75,15 @@ pub(crate) fn materialize_query_plan_with(
 				ends: node.ends,
 				partition_keys: node.partition_keys,
 				scan: Box::new(materialize_query_plan(*node.scan)?),
+			})
+		}
+		PhysicalPlan::PendingAccess(node) => {
+			let kept: Vec<_> =
+				node.conditions.iter().map(|condition| condition.clone().keep_literals()).collect();
+			QueryPlan::PendingAccess(PendingAccessNode {
+				kind: choose_access(&kept, &node.scan)?.kind(),
+				conditions: node.conditions,
+				scan: node.scan,
 			})
 		}
 		PhysicalPlan::InlineData(node) => QueryPlan::InlineData(node),

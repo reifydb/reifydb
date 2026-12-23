@@ -163,6 +163,7 @@ impl Compiler {
 			local_namespace: scan.local_namespace,
 			remote_name: scan.remote_name,
 			variables: Vec::new(),
+			lifted: Arc::clone(&self.lifted),
 		}));
 	}
 

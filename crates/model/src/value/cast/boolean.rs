@@ -36,7 +36,7 @@ pub(crate) fn value_to_bool(value: &Value, lazy_fragment: &impl LazyFragment) ->
 
 fn invalid_number_boolean(value: impl Display, lazy_fragment: &impl LazyFragment) -> ValueError {
 	let base_fragment = lazy_fragment.fragment();
-	let error_fragment = Fragment::statement(value.to_string(), *base_fragment.line(), *base_fragment.column());
+	let error_fragment = Fragment::derived(value.to_string(), &base_fragment);
 	TypeError::InvalidNumberBoolean {
 		fragment: error_fragment,
 	}

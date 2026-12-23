@@ -22,7 +22,7 @@ impl Compiler {
 		let map = ast
 			.nodes
 			.into_iter()
-			.map(ExpressionCompiler::compile)
+			.map(ExpressionCompiler::compile_projection)
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		reject_reserved_output_names(&map)?;
 		Ok(LogicalPlan::Map(MapNode {

@@ -13,6 +13,7 @@ mod vtable;
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
+use reifydb_model::internal_err;
 use reifydb_rql_plan::query::QueryPlan as RqlQueryPlan;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -160,6 +161,9 @@ fn compile_plan<'a>(
 		}
 		RqlQueryPlan::SeriesParameterScan(node) => {
 			parameter::compile_series_parameter_scan(node, rx, context, mode)
+		}
+		RqlQueryPlan::PendingAccess(_) => {
+			internal_err!("a pending access path reached the engine before the copy step chose it")
 		}
 		RqlQueryPlan::InlineData(node) => produce::compile_inline_data(node, context, rx),
 		RqlQueryPlan::Generator(node) => produce::compile_generator(node, context, rx, mode),

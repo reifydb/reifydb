@@ -169,7 +169,10 @@ impl Parser {
 		let value_token = self.consume(TokenKind::Literal(Literal::Number))?;
 
 		let column = column_token.into_fragment();
-		let value = AstLiteral::Number(AstLiteralNumber(self.tokens.fragment(&value_token)));
+		let value = AstLiteral::Number(AstLiteralNumber {
+			fragment: self.tokens.fragment(&value_token),
+			lifted: None,
+		});
 
 		Ok(AstAlter::Sequence(AstAlterSequence {
 			token: self.tokens.fragment(&token),

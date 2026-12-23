@@ -20,15 +20,32 @@ use crate::{
 impl Parser {
 	pub(crate) fn parse_literal(&mut self, kind: Literal) -> Result<AstLiteral, ValueError> {
 		let token = self.consume_literal(kind)?;
+		let lifted = self.numbers.get(self.token_index - 1).copied().flatten();
 		Ok(match kind {
-			Literal::Number => AstLiteral::Number(AstLiteralNumber(self.tokens.fragment(&token))),
-			Literal::Text => AstLiteral::Text(AstLiteralText(self.tokens.fragment(&token))),
-			Literal::True | Literal::False => {
-				AstLiteral::Bool(AstLiteralBoolean(self.tokens.fragment(&token)))
-			}
-			Literal::None => AstLiteral::None(AstLiteralNone(self.tokens.fragment(&token))),
-			Literal::Temporal => AstLiteral::Temporal(AstLiteralTemporal(self.tokens.fragment(&token))),
-			Literal::Duration => AstLiteral::Duration(AstLiteralDuration(self.tokens.fragment(&token))),
+			Literal::Number => AstLiteral::Number(AstLiteralNumber {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
+			Literal::Text => AstLiteral::Text(AstLiteralText {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
+			Literal::True | Literal::False => AstLiteral::Bool(AstLiteralBoolean {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
+			Literal::None => AstLiteral::None(AstLiteralNone {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
+			Literal::Temporal => AstLiteral::Temporal(AstLiteralTemporal {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
+			Literal::Duration => AstLiteral::Duration(AstLiteralDuration {
+				fragment: self.tokens.fragment(&token),
+				lifted,
+			}),
 		})
 	}
 

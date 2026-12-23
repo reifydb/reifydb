@@ -7,7 +7,7 @@ use reifydb_model::internal_err;
 use reifydb_rql_plan::nodes;
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, AstStatement},
-	print::{error::PrintError, printer::print_node},
+	print::{error::PrintError, printer::print_node_lifted},
 };
 use reifydb_value::error::ValueError;
 
@@ -36,6 +36,7 @@ pub(crate) fn try_remote_join(
 		local_namespace,
 		remote_name,
 		variables,
+		lifted,
 	} = right;
 	let Some(statement) = Arc::into_inner(query) else {
 		return internal_err!(
@@ -54,6 +55,7 @@ pub(crate) fn try_remote_join(
 				local_namespace,
 				remote_name,
 				variables,
+				lifted,
 			};
 			return Ok(PushDown::Local((PhysicalPlan::RemoteScan(left), PhysicalPlan::RemoteScan(right))));
 		}
@@ -84,7 +86,7 @@ pub(crate) fn try_remote_push_down(
 		return Ok(PushDown::Local(input));
 	};
 	let step = match step() {
-		Ok(step) if print_node(&step).is_ok() => step,
+		Ok(step) if print_node_lifted(&step, &remote.lifted).is_ok() => step,
 		_ => return Ok(PushDown::Local(PhysicalPlan::RemoteScan(remote))),
 	};
 	let Some(query) = Arc::get_mut(&mut remote.query) else {

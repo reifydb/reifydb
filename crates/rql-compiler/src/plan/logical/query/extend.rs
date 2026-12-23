@@ -18,7 +18,7 @@ impl Compiler {
 		let extend = ast
 			.nodes
 			.into_iter()
-			.map(ExpressionCompiler::compile)
+			.map(ExpressionCompiler::compile_projection)
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		reject_reserved_output_names(&extend)?;
 		Ok(LogicalPlan::Extend(ExtendNode {

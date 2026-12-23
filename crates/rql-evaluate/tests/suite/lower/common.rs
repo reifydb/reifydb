@@ -22,8 +22,8 @@ use reifydb_rql_expression::{
 		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
 	},
 	compound::{
-		ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression, PrefixExpression,
-		PrefixOperator, TupleExpression,
+		ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, ListItems, MapExpression,
+		PrefixExpression, PrefixOperator, TupleExpression,
 	},
 	constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
@@ -519,7 +519,7 @@ pub fn tuple(expressions: Vec<Expression>) -> Expression {
 
 pub fn list(expressions: Vec<Expression>) -> Expression {
 	Expression::List(ListExpression {
-		expressions,
+		expressions: ListItems::Items(expressions),
 		fragment: frag("[..]"),
 	})
 }

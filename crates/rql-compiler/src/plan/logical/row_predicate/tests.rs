@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_rql_expression::{
-	compound::ListExpression,
+	compound::{ListExpression, ListItems},
 	identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_value::fragment::Fragment;
@@ -65,7 +65,7 @@ fn test_point_lookup_reversed() {
 #[test]
 fn test_list_lookup() {
 	let list = ListExpression {
-		expressions: vec![make_constant(1), make_constant(5), make_constant(10)],
+		expressions: ListItems::Items(vec![make_constant(1), make_constant(5), make_constant(10)]),
 		fragment: Fragment::internal("[]"),
 	};
 	let in_expr = InExpression {
@@ -157,7 +157,7 @@ fn make_in(list: Vec<Expression>, negated: bool) -> Expression {
 	Expression::In(InExpression {
 		value: Box::new(make_rownum_column()),
 		list: Box::new(Expression::List(ListExpression {
-			expressions: list,
+			expressions: ListItems::Items(list),
 			fragment: Fragment::internal("[]"),
 		})),
 		negated,

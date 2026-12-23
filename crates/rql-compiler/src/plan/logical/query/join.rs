@@ -18,7 +18,7 @@ use reifydb_rql_syntax::{
 		},
 		identifier::UnresolvedObjectIdentifier,
 	},
-	print::{error::PrintError, printer::print_node},
+	print::{error::PrintError, printer::print_node_lifted},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -85,6 +85,7 @@ pub(crate) fn inner_join_ast(
 	alias: &Option<Fragment>,
 	with: &JoinWith,
 	right: AstStatement,
+	lifted: &[Fragment],
 ) -> Result<Ast, (PrintError, AstStatement)> {
 	let Some(alias) = alias else {
 		return Err((
@@ -98,16 +99,19 @@ pub(crate) fn inner_join_ast(
 		Ok(using_clause) => using_clause,
 		Err(error) => return Err((error, right)),
 	};
-	checked(AstJoin::InnerJoin {
-		token: Fragment::internal("join"),
-		subquery: AstSubQuery {
-			token: Fragment::internal("{"),
-			statement: right,
+	checked(
+		AstJoin::InnerJoin {
+			token: Fragment::internal("join"),
+			subquery: AstSubQuery {
+				token: Fragment::internal("{"),
+				statement: right,
+			},
+			using_clause,
+			alias: Fragment::internal(alias.text()),
+			with: join_with_ast(with),
 		},
-		using_clause,
-		alias: Fragment::internal(alias.text()),
-		with: join_with_ast(with),
-	})
+		lifted,
+	)
 }
 
 pub(crate) fn left_join_ast(
@@ -115,6 +119,7 @@ pub(crate) fn left_join_ast(
 	alias: &Option<Fragment>,
 	with: &JoinWith,
 	right: AstStatement,
+	lifted: &[Fragment],
 ) -> Result<Ast, (PrintError, AstStatement)> {
 	let Some(alias) = alias else {
 		return Err((
@@ -128,16 +133,19 @@ pub(crate) fn left_join_ast(
 		Ok(using_clause) => using_clause,
 		Err(error) => return Err((error, right)),
 	};
-	checked(AstJoin::LeftJoin {
-		token: Fragment::internal("left"),
-		subquery: AstSubQuery {
-			token: Fragment::internal("{"),
-			statement: right,
+	checked(
+		AstJoin::LeftJoin {
+			token: Fragment::internal("left"),
+			subquery: AstSubQuery {
+				token: Fragment::internal("{"),
+				statement: right,
+			},
+			using_clause,
+			alias: Fragment::internal(alias.text()),
+			with: join_with_ast(with),
 		},
-		using_clause,
-		alias: Fragment::internal(alias.text()),
-		with: join_with_ast(with),
-	})
+		lifted,
+	)
 }
 
 pub(crate) fn natural_join_ast(
@@ -145,6 +153,7 @@ pub(crate) fn natural_join_ast(
 	alias: &Option<Fragment>,
 	with: &JoinWith,
 	right: AstStatement,
+	lifted: &[Fragment],
 ) -> Result<Ast, (PrintError, AstStatement)> {
 	let Some(alias) = alias else {
 		return Err((
@@ -154,19 +163,22 @@ pub(crate) fn natural_join_ast(
 			right,
 		));
 	};
-	checked(AstJoin::NaturalJoin {
-		token: Fragment::internal("natural"),
-		subquery: AstSubQuery {
-			token: Fragment::internal("{"),
-			statement: right,
+	checked(
+		AstJoin::NaturalJoin {
+			token: Fragment::internal("natural"),
+			subquery: AstSubQuery {
+				token: Fragment::internal("{"),
+				statement: right,
+			},
+			join_type: Some(match join_type {
+				JoinType::Inner => AstJoinType::Inner,
+				JoinType::Left => AstJoinType::Left,
+			}),
+			alias: Fragment::internal(alias.text()),
+			with: join_with_ast(with),
 		},
-		join_type: Some(match join_type {
-			JoinType::Inner => AstJoinType::Inner,
-			JoinType::Left => AstJoinType::Left,
-		}),
-		alias: Fragment::internal(alias.text()),
-		with: join_with_ast(with),
-	})
+		lifted,
+	)
 }
 
 fn using_clause(on: &[Expression]) -> Result<AstUsingClause, PrintError> {
@@ -218,9 +230,9 @@ fn using_clause(on: &[Expression]) -> Result<AstUsingClause, PrintError> {
 	})
 }
 
-fn checked(join: AstJoin) -> Result<Ast, (PrintError, AstStatement)> {
+fn checked(join: AstJoin, lifted: &[Fragment]) -> Result<Ast, (PrintError, AstStatement)> {
 	let join = Ast::Join(Box::new(join));
-	let Err(error) = print_node(&join) else {
+	let Err(error) = print_node_lifted(&join, lifted) else {
 		return Ok(join);
 	};
 	let Ast::Join(join) = join else {

@@ -162,7 +162,7 @@ impl ExpressionCompiler {
 				let alias_fragment = match *ast.right {
 					Ast::Identifier(ident) => ident.token.to_owned(),
 					Ast::Literal(AstLiteral::Text(text)) => {
-						let raw = text.0.text();
+						let raw = text.fragment.text();
 						let unquoted = raw.trim_matches('"');
 						Fragment::internal(unquoted)
 					}
@@ -263,7 +263,7 @@ impl ExpressionCompiler {
 					let right = Self::compile(*ast.right)?;
 
 					Ok(Expression::Alias(AliasExpression {
-						alias: IdentExpression(text.0.to_owned()),
+						alias: IdentExpression(text.fragment.to_owned()),
 						expression: Box::new(right),
 						fragment: token.to_owned(),
 					}))
@@ -329,11 +329,7 @@ impl ExpressionCompiler {
 				};
 
 				Ok(Expression::Call(CallExpression {
-					func: IdentExpression(Fragment::statement(
-						&full_name,
-						namespace.line().0,
-						namespace.column().0,
-					)),
+					func: IdentExpression(Fragment::derived(&full_name, namespace)),
 					args: tuple.expressions,
 					fragment: infix.token.to_owned(),
 					full_fragment,
@@ -360,11 +356,7 @@ impl ExpressionCompiler {
 				}
 
 				Ok(Expression::Call(CallExpression {
-					func: IdentExpression(Fragment::statement(
-						&full_name,
-						namespace.line().0,
-						namespace.column().0,
-					)),
+					func: IdentExpression(Fragment::derived(&full_name, namespace)),
 					args: arg_expressions,
 					fragment: call.token.to_owned(),
 					full_fragment,
@@ -382,11 +374,7 @@ impl ExpressionCompiler {
 								text: Arc::from("_context"),
 							},
 						},
-						name: Fragment::statement(
-							&full_name,
-							namespace.line().0,
-							namespace.column().0,
-						),
+						name: Fragment::derived(&full_name, namespace),
 					})))
 				} else {
 					let compiled = Self::compile(other)?;
@@ -395,11 +383,7 @@ impl ExpressionCompiler {
 							let full_name = format!("{}::{}", namespace, col.name.text());
 							Ok(Expression::Column(ColumnExpression(ColumnIdentifier {
 								object: col.object,
-								name: Fragment::statement(
-									&full_name,
-									namespace.line().0,
-									namespace.column().0,
-								),
+								name: Fragment::derived(&full_name, namespace),
 							})))
 						}
 						other => unimplemented!(

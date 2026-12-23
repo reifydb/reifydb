@@ -14,7 +14,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
-	expression::ExpressionCompiler,
+	expression::{ExpressionCompiler, script_value},
 	plan::logical::{Compiler, ElseIfBranch, LogicalPlan, control::ConditionalNode},
 };
 
@@ -92,7 +92,7 @@ impl Compiler {
 					}
 
 					let result_plan = self.compile_match_arm_result(result, tx)?;
-					branches.push((condition, result_plan));
+					branches.push((script_value(condition), result_plan));
 				}
 				AstMatchArm::Condition {
 					condition,
@@ -111,7 +111,7 @@ impl Compiler {
 					}
 
 					let result_plan = self.compile_match_arm_result(result, tx)?;
-					branches.push((cond, result_plan));
+					branches.push((script_value(cond), result_plan));
 				}
 			}
 		}

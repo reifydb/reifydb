@@ -114,6 +114,9 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		QueryPlan::Filter(node) => (node.conditions.iter_mut().collect(), vec![&mut node.input]),
 		QueryPlan::RowPointLookup(node) => (Vec::new(), vec![&mut node.fallback]),
 		QueryPlan::RowRangeScan(node) => (Vec::new(), vec![&mut node.fallback]),
+		QueryPlan::PendingAccess(_) => {
+			panic!("a pending access path reached a create statement before the copy step chose it")
+		}
 		QueryPlan::PartitionParameterScan(node) => (Vec::new(), vec![&mut node.scan]),
 		QueryPlan::SeriesParameterScan(node) => (Vec::new(), vec![&mut node.scan]),
 		QueryPlan::Gate(node) => (node.conditions.iter_mut().collect(), vec![&mut node.input]),
@@ -151,9 +154,10 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		QueryPlan::Distinct(node) => (Vec::new(), vec![&mut node.input]),
 		QueryPlan::Sort(node) => (Vec::new(), vec![&mut node.input]),
 		QueryPlan::Take(node) => (Vec::new(), vec![&mut node.input]),
-		QueryPlan::InlineData(node) => {
-			(node.rows.iter_mut().flatten().map(|field| field.expression.as_mut()).collect(), Vec::new())
-		}
+		QueryPlan::InlineData(node) => (
+			node.rows.rows_mut().iter_mut().flatten().map(|field| field.expression.as_mut()).collect(),
+			Vec::new(),
+		),
 		QueryPlan::Generator(node) => (node.expressions.iter_mut().collect(), Vec::new()),
 		QueryPlan::CallFunction(node) => (node.arguments.iter_mut().collect(), Vec::new()),
 		QueryPlan::RemoteScan(_)

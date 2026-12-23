@@ -23,7 +23,11 @@ fn test_negative_number() {
 	let result = parse(tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Ast::Literal(AstLiteral::Number(AstLiteralNumber(token)))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Number(AstLiteralNumber {
+		fragment: token,
+		..
+	}))) = result[0].nodes.first()
+	else {
 		panic!()
 	};
 	assert_eq!(token.text(), "-2");
@@ -101,7 +105,11 @@ fn test_group_negate_negative_number() {
 	let Ast::Tuple(tuple) = node.deref() else {
 		panic!()
 	};
-	let Ast::Literal(AstLiteral::Number(AstLiteralNumber(token))) = &tuple.nodes.first().unwrap() else {
+	let Ast::Literal(AstLiteral::Number(AstLiteralNumber {
+		fragment: token,
+		..
+	})) = &tuple.nodes.first().unwrap()
+	else {
 		panic!()
 	};
 	assert_eq!(token.text(), "-2");

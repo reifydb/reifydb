@@ -49,8 +49,6 @@ impl Parser {
 				.into());
 			}
 		}
-		let start_line = first_token.span.line;
-		let start_column = first_token.span.column;
 		let first_fragment = self.tokens.fragment(&first_token);
 
 		if self.is_eof()
@@ -58,7 +56,7 @@ impl Parser {
 			|| self.token_index + 1 >= self.tokens.as_slice().len()
 			|| !is_identifier_like(&self.tokens.as_slice()[self.token_index + 1])
 		{
-			let fragment = Fragment::statement(self.tokens.text(&first_token), start_line, start_column);
+			let fragment = Fragment::derived(self.tokens.text(&first_token), &first_fragment);
 			return Ok(UnqualifiedIdentifier::from_fragment(fragment));
 		}
 
@@ -83,7 +81,7 @@ impl Parser {
 			.into());
 		}
 
-		let fragment = Fragment::statement(&combined, start_line, start_column);
+		let fragment = Fragment::derived(&combined, &first_fragment);
 
 		Ok(UnqualifiedIdentifier::from_fragment(fragment))
 	}

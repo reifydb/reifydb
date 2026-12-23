@@ -35,10 +35,10 @@ impl Parser {
 		match take {
 			Ast::Literal(literal) => match literal {
 				AstLiteral::Number(number) => {
-					let take_value: i64 = number.0.text().parse().unwrap();
+					let take_value: i64 = number.fragment.text().parse().unwrap();
 					if take_value < 0 {
 						return Err(AstError::TakeNegativeValue {
-							fragment: number.0.to_owned(),
+							fragment: number.fragment.to_owned(),
 						}
 						.into());
 					}

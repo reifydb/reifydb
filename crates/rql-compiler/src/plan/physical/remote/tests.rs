@@ -42,6 +42,7 @@ fn remote_at(address: &str, first: usize, variables: &[&str]) -> RemoteScanNode 
 		local_namespace: "far".to_string(),
 		remote_name: "t".to_string(),
 		variables: variables.iter().map(|v| v.to_string()).collect(),
+		lifted: Arc::from([]),
 	}
 }
 

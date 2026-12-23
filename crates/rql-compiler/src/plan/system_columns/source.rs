@@ -44,7 +44,7 @@ impl Source<'_> {
 			Source::Queue(queue) => queue.columns().iter().any(|column| column.name == name),
 			Source::Dictionary => name == "id" || name == "value",
 			Source::InlineData(node) => {
-				node.rows.iter().flatten().any(|alias| alias.alias.0.text() == name)
+				node.rows.rows().iter().flatten().any(|alias| alias.alias.0.text() == name)
 			}
 		}
 	}

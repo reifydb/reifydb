@@ -290,6 +290,11 @@ impl InstructionCompiler {
 					node,
 				))?));
 			}
+			PhysicalPlan::PendingAccess(node) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::PendingAccess(
+					node,
+				))?));
+			}
 			PhysicalPlan::RowRangeScan(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::RowRangeScan(
 					node,

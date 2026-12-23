@@ -302,7 +302,10 @@ impl Vm {
 			let frames = registry
 				.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)
 				.map_err(|mut err| {
-					if matches!(err.0.fragment, Fragment::Statement { .. }) {
+					if matches!(
+						err.0.fragment,
+						Fragment::Statement { .. } | Fragment::Derived { .. }
+					) {
 						err.0.with_fragment(name.clone());
 					}
 					err
@@ -373,7 +376,7 @@ fn compile_body(
 	procedure: &Procedure,
 ) -> Result<Arc<Vec<Compiled>>, ValueError> {
 	let source = procedure.body().unwrap_or_default();
-	match services.compiler.compile(tx, source, inject_from_policies)? {
+	match services.compiler.compile_exact(tx, source, inject_from_policies)? {
 		CompilationResult::Ready(compiled_list) => Ok(compiled_list),
 		CompilationResult::Incremental(_) => {
 			Err(internal_error!("Procedure body should not require incremental compilation"))

@@ -159,7 +159,7 @@ fn in_key_for(expr: &Expression, col_name: &str, value_type: &ValueType) -> Opti
 		return None;
 	}
 	match in_expr.list.as_ref() {
-		Expression::List(list) => item_keys(&list.expressions, value_type),
+		Expression::List(list) => item_keys(list.expressions.items(), value_type),
 		Expression::Tuple(tuple) => item_keys(&tuple.expressions, value_type),
 		other => variable_of(other).map(|variable| PartitionKey::InList {
 			variable,

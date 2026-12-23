@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_syntax::ast::ast::AstStatement;
@@ -12,25 +14,30 @@ use crate::{
 	error::RqlError,
 	plan::{
 		logical::{LogicalPlan, compile_logical},
-		physical::{PhysicalPlan, compile_physical},
+		physical::{Compiler, PhysicalPlan},
 	},
 };
 
+pub mod access;
 pub mod logical;
 pub mod physical;
 pub mod system_columns;
 
-#[instrument(name = "rql::plan", level = "trace", skip(catalog, rx, statement, policy))]
+#[instrument(name = "rql::plan", level = "trace", skip(catalog, rx, statement, lifted, policy))]
 pub fn plan(
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
 	statement: AstStatement,
+	lifted: &Arc<[Fragment]>,
 	policy: impl Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 ) -> Result<Option<PhysicalPlan>, ValueError> {
 	let logical = compile_logical(catalog, rx, statement)?;
 	let logical = policy(logical, catalog, rx)?;
-	let physical = compile_physical(catalog, rx, logical)?;
-	Ok(physical)
+	Compiler {
+		catalog: catalog.clone(),
+		lifted: Arc::clone(lifted),
+	}
+	.compile(rx, logical)
 }
 
 pub(crate) fn view_not_writable(

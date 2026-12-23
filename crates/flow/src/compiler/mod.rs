@@ -357,11 +357,8 @@ impl FlowCompiler {
 			.into()),
 			QueryPlan::SeriesScan(series_scan) => SeriesScanCompiler::from(series_scan).compile(self, txn),
 			QueryPlan::RemoteScan(_) => Err(ValueError(Box::new(flow_remote_source_unsupported()))),
-			QueryPlan::RunTests(_) => {
-				panic!("RunTests is not supported in flow graphs");
-			}
-			QueryPlan::CallFunction(_) => {
-				panic!("CallFunction is not supported in flow graphs");
+			plan @ (QueryPlan::RunTests(_) | QueryPlan::CallFunction(_) | QueryPlan::PendingAccess(_)) => {
+				panic!("{} is not supported in flow graphs", plan.name());
 			}
 			QueryPlan::SharedInput => match self.shared_input {
 				Some(operator_id) => Ok(operator_id),
@@ -425,6 +422,9 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		QueryPlan::Filter(n) => vec![&n.input],
 		QueryPlan::RowPointLookup(n) => vec![&n.fallback],
 		QueryPlan::RowRangeScan(n) => vec![&n.fallback],
+		QueryPlan::PendingAccess(_) => {
+			panic!("a pending access path reached a flow before the copy step chose it")
+		}
 		QueryPlan::PartitionParameterScan(n) => vec![&n.scan],
 		QueryPlan::SeriesParameterScan(n) => vec![&n.scan],
 		QueryPlan::Gate(n) => vec![&n.input],

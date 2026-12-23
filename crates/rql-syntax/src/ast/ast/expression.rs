@@ -47,56 +47,74 @@ pub struct AstInfix {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralNumber(pub Fragment);
+pub struct AstLiteralNumber {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralNumber {
 	pub fn value(&self) -> &str {
-		self.0.text()
+		self.fragment.text()
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralTemporal(pub Fragment);
+pub struct AstLiteralTemporal {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralTemporal {
 	pub fn value(&self) -> &str {
-		self.0.text()
+		self.fragment.text()
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralDuration(pub Fragment);
+pub struct AstLiteralDuration {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralDuration {
 	pub fn value(&self) -> &str {
-		self.0.text()
+		self.fragment.text()
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralText(pub Fragment);
+pub struct AstLiteralText {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralText {
 	pub fn value(&self) -> &str {
-		self.0.text()
+		self.fragment.text()
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralBoolean(pub Fragment);
+pub struct AstLiteralBoolean {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralBoolean {
 	pub fn value(&self) -> bool {
-		self.0.text().eq_ignore_ascii_case("true")
+		self.fragment.text().eq_ignore_ascii_case("true")
 	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstLiteralNone(pub Fragment);
+pub struct AstLiteralNone {
+	pub fragment: Fragment,
+	pub lifted: Option<u32>,
+}
 
 impl AstLiteralNone {
 	pub fn value(&self) -> &str {
-		self.0.text()
+		self.fragment.text()
 	}
 }
 

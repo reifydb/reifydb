@@ -24,7 +24,11 @@ use reifydb_rql_syntax::ast::{
 	},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	value::{is::IsUint, number::parse::parse_primitive_uint},
+};
 use tracing::instrument;
 
 use crate::plan::logical::{
@@ -100,6 +104,13 @@ pub fn compile_logical(
 		remote_target: Cell::new(None),
 	}
 	.compile(ast, tx)
+}
+
+pub(crate) fn whole_number<T: IsUint + 'static>(fragment: &Fragment) -> Option<T> {
+	if fragment.text().contains(['.', 'e', 'E']) {
+		return None;
+	}
+	parse_primitive_uint(fragment.clone()).ok()
 }
 
 #[derive(Debug)]

@@ -23,16 +23,7 @@ impl Fragment {
 
 		match &fragments[0] {
 			Fragment::None => Fragment::None,
-			Fragment::Statement {
-				line,
-				column,
-				..
-			} => Fragment::statement(text, line.0, column.0),
-			Fragment::Internal {
-				..
-			} => Fragment::Internal {
-				text: Arc::from(text),
-			},
+			first => first.with_text(text),
 		}
 	}
 

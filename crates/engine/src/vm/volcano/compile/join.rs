@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_flow::time_domain::{JoinTime, view_time_domain};
-use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject};
+use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject, internal_err};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
@@ -150,6 +150,9 @@ fn event_only(catalog: &Catalog, rx: &mut Transaction<'_>, plan: &QueryPlan) -> 
 		}
 		QueryPlan::RowRangeScan(node) => {
 			Ok(object_event_only(catalog, rx, &node.source)? && event_only(catalog, rx, &node.fallback)?)
+		}
+		QueryPlan::PendingAccess(_) => {
+			internal_err!("a pending access path reached the engine before the copy step chose it")
 		}
 		QueryPlan::ReturningScan(node) => object_event_only(catalog, rx, &node.source),
 		QueryPlan::PartitionParameterScan(node) => event_only(catalog, rx, &node.scan),

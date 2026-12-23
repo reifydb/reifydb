@@ -4,7 +4,10 @@
 use std::fmt;
 
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
-use reifydb_rql_plan::{nodes, nodes::InlineDataNode};
+use reifydb_rql_plan::{
+	nodes,
+	nodes::{InlineDataNode, inline::InlineRows},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
@@ -192,7 +195,7 @@ impl Compiler {
 				AppendPhysicalSource::Statement(physical_plans)
 			}
 			logical::AppendSourcePlan::Inline(inline) => AppendPhysicalSource::Inline(InlineDataNode {
-				rows: inline.rows,
+				rows: InlineRows::Rows(inline.rows),
 			}),
 		};
 		return Ok(PhysicalPlan::Append(AppendPhysicalNode::IntoVariable {

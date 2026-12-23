@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_model::internal_error;
 use reifydb_rql_expression::{
 	Expression,
 	binary::{BetweenExpression, InExpression},
@@ -43,6 +44,15 @@ impl<'c, 'a> Infer<'c, 'a> {
 			Instruction::Nop => {}
 			Instruction::Halt => return Ok(Step::Result(end_of(&state)?)),
 			Instruction::PushConst(value) => state.stack.push(constant(value)?),
+			Instruction::PushLifted {
+				index,
+				..
+			} => {
+				return Err(internal_error!(
+					"lifted literal {} reached type inference before the copy step restored it",
+					index
+				));
+			}
 			Instruction::PushNone => state.stack.push(Typed::Column(untyped())),
 			Instruction::Pop => {
 				state.pop()?;

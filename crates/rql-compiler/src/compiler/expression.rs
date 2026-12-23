@@ -26,6 +26,12 @@ impl InstructionCompiler {
 					self.emit(Instruction::PushConst(value));
 				}
 			}
+			Expression::LiftedLiteral(literal) => {
+				self.emit(Instruction::PushLifted {
+					index: literal.index,
+					negated: literal.negated,
+				});
+			}
 			Expression::Variable(v) => {
 				self.emit(Instruction::LoadVar(v.fragment.clone()));
 			}
@@ -152,8 +158,8 @@ impl InstructionCompiler {
 				self.compile_expression(&i.value)?;
 
 				let items = match i.list.as_ref() {
-					Expression::Tuple(t) => &t.expressions,
-					Expression::List(l) => &l.expressions,
+					Expression::Tuple(t) => t.expressions.as_slice(),
+					Expression::List(l) => l.expressions.items(),
 					_ => {
 						self.compile_expression(&i.list)?;
 						self.emit(Instruction::InList {
@@ -231,11 +237,11 @@ impl InstructionCompiler {
 				}
 				None => match expr {
 					Expression::List(l) => {
-						for expression in &l.expressions {
+						for expression in l.expressions.items() {
 							self.compile_expression(expression)?;
 						}
 						self.emit(Instruction::MakeList {
-							count: l.expressions.len(),
+							count: l.expressions.items().len(),
 						});
 					}
 					Expression::Record(r) => {

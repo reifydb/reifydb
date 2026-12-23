@@ -29,7 +29,10 @@ use reifydb_model::{
 	value::rows::typed_rows,
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_rql_plan::{nodes::InlineDataNode, query::QueryPlan};
+use reifydb_rql_plan::{
+	nodes::{InlineDataNode, inline::InlineRows},
+	query::QueryPlan,
+};
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -510,7 +513,7 @@ fn per_cell_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Ve
 
 fn pipeline_rows(fixture: &mut Fixture, input: &(RowLayout, Vec<Row>)) -> Vec<Vec<u8>> {
 	let fragments = InputFragments::of(&QueryPlan::InlineData(InlineDataNode {
-		rows: vec![],
+		rows: InlineRows::Rows(vec![]),
 	}));
 	let pipeline = ColumnPipeline {
 		columns: &fixture.table.columns,

@@ -41,7 +41,7 @@ use crate::{
 		ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression, PrefixExpression,
 		RecordExpression, TupleExpression,
 	},
-	constant::{AccessObjectExpression, CastExpression, ConstantExpression},
+	constant::{AccessObjectExpression, CastExpression, ConstantExpression, LiftedLiteralExpression},
 	identifier::ColumnObject,
 	reference::{
 		CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
@@ -126,9 +126,19 @@ pub enum Expression {
 	Extend(ExtendExpression),
 	IsVariant(IsVariantExpression),
 	FieldAccess(FieldAccessExpression),
+	LiftedLiteral(LiftedLiteralExpression),
 }
 
 impl Expression {
+	pub fn keep_literals(mut self) -> Expression {
+		self.visit_mut(&mut |expression| {
+			if let Expression::LiftedLiteral(literal) = expression {
+				*expression = Expression::Constant(literal.constant.clone());
+			}
+		});
+		self
+	}
+
 	pub fn infer_type(&self) -> Option<ValueType> {
 		match self {
 			Expression::Constant(c) => Some(c.infer_type()),
@@ -167,6 +177,7 @@ impl Display for Expression {
 			Expression::Constant(fragment) => {
 				write!(f, "Constant({})", fragment)
 			}
+			Expression::LiftedLiteral(literal) => write!(f, "Constant({})", literal.constant),
 			Expression::Column(ColumnExpression(column)) => {
 				write!(f, "{}", column.name.text())
 			}

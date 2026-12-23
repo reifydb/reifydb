@@ -100,7 +100,7 @@ fn collect_variable_names(expr: &Expression, names: &mut Vec<String>) {
 			}
 		}
 		Expression::List(e) => {
-			for expr in &e.expressions {
+			for expr in e.expressions.items() {
 				collect_variable_names(expr, names);
 			}
 		}
@@ -133,6 +133,7 @@ fn collect_variable_names(expr: &Expression, names: &mut Vec<String>) {
 		Expression::IsVariant(e) => collect_variable_names(&e.expression, names),
 		Expression::FieldAccess(e) => collect_variable_names(&e.object, names),
 		Expression::Constant(_)
+		| Expression::LiftedLiteral(_)
 		| Expression::Column(_)
 		| Expression::AccessSource(_)
 		| Expression::Parameter(_) => {}

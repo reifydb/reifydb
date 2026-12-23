@@ -67,7 +67,7 @@ fn skip_extends(input: &QueryPlan) -> &QueryPlan {
 }
 
 fn collect_inline_fragments(inline: &InlineDataNode, fragments: &mut HashMap<String, Fragment>) {
-	for alias in inline.rows.iter().flatten() {
+	for alias in inline.rows.rows().iter().flatten() {
 		let name = alias.alias.name();
 		fragments.entry(name.to_string()).or_insert_with(|| alias.fragment.with_text(name));
 	}

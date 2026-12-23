@@ -43,10 +43,10 @@ use reifydb_rql_expression::{
 	Expression,
 	binary::BetweenExpression,
 	compound::{
-		ElseIfExpression, ExtendExpression, IfExpression, ListExpression, MapExpression, PrefixExpression,
-		PrefixOperator, RecordExpression, TupleExpression,
+		ElseIfExpression, ExtendExpression, IfExpression, ListExpression, ListItems, MapExpression,
+		PrefixExpression, PrefixOperator, RecordExpression, TupleExpression,
 	},
-	constant::{CastExpression, ConstantExpression, TypeExpression},
+	constant::{CastExpression, ConstantExpression, LiftedLiteralExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::{CallExpression, ColumnExpression, IdentExpression, VariableExpression},
 };
@@ -60,29 +60,61 @@ use reifydb_value::{
 
 pub struct ExpressionCompiler {}
 
+fn literal_expression(literal: AstLiteral) -> Expression {
+	let lifted = literal.lifted();
+	let constant = match literal {
+		AstLiteral::Bool(literal) => ConstantExpression::Bool {
+			fragment: literal.fragment,
+		},
+		AstLiteral::Number(literal) => ConstantExpression::Number {
+			fragment: literal.fragment,
+		},
+		AstLiteral::Temporal(literal) => ConstantExpression::Temporal {
+			fragment: literal.fragment,
+		},
+		AstLiteral::Duration(literal) => ConstantExpression::Duration {
+			fragment: literal.fragment,
+		},
+		AstLiteral::Text(literal) => ConstantExpression::Text {
+			fragment: literal.fragment,
+		},
+		AstLiteral::None(literal) => ConstantExpression::None {
+			fragment: literal.fragment,
+		},
+	};
+	match lifted {
+		None => Expression::Constant(constant),
+		Some(index) => Expression::LiftedLiteral(LiftedLiteralExpression {
+			index,
+			negated: matches!(&constant, ConstantExpression::Number { fragment } if fragment.text().starts_with('-')),
+			constant,
+		}),
+	}
+}
+
+pub(crate) fn script_value(expression: Expression) -> Expression {
+	match expression {
+		Expression::LiftedLiteral(_) => expression,
+		other => other.keep_literals(),
+	}
+}
+
 impl ExpressionCompiler {
+	pub(crate) fn compile_projection(ast: Ast) -> Result<Expression, ValueError> {
+		let expression = Self::compile(ast)?;
+		Ok(match expression {
+			Expression::Alias(_) => expression,
+			unnamed => unnamed.keep_literals(),
+		})
+	}
+
+	pub(crate) fn compile_script(ast: Ast) -> Result<Expression, ValueError> {
+		Ok(script_value(Self::compile(ast)?))
+	}
+
 	pub fn compile(ast: Ast) -> Result<Expression, ValueError> {
 		match ast {
-			Ast::Literal(literal) => match literal {
-				AstLiteral::Bool(_) => Ok(Expression::Constant(ConstantExpression::Bool {
-					fragment: literal.fragment().to_owned(),
-				})),
-				AstLiteral::Number(_) => Ok(Expression::Constant(ConstantExpression::Number {
-					fragment: literal.fragment().to_owned(),
-				})),
-				AstLiteral::Temporal(_) => Ok(Expression::Constant(ConstantExpression::Temporal {
-					fragment: literal.fragment().to_owned(),
-				})),
-				AstLiteral::Duration(_) => Ok(Expression::Constant(ConstantExpression::Duration {
-					fragment: literal.fragment().to_owned(),
-				})),
-				AstLiteral::Text(_) => Ok(Expression::Constant(ConstantExpression::Text {
-					fragment: literal.fragment().to_owned(),
-				})),
-				AstLiteral::None(_) => Ok(Expression::Constant(ConstantExpression::None {
-					fragment: literal.fragment().to_owned(),
-				})),
-			},
+			Ast::Literal(literal) => Ok(literal_expression(literal)),
 			Ast::Identifier(identifier) => {
 				let column = ColumnIdentifier {
 					object: ColumnObject::Qualified {
@@ -118,11 +150,7 @@ impl ExpressionCompiler {
 
 				let start = call.function.namespaces.first().unwrap_or(&call.function.name);
 				Ok(Expression::Call(CallExpression {
-					func: IdentExpression(Fragment::statement(
-						&full_name,
-						start.line().0,
-						start.column().0,
-					)),
+					func: IdentExpression(Fragment::derived(&full_name, start)),
 					args: arg_expressions,
 					fragment: call.token.to_owned(),
 					full_fragment: call.full_fragment.to_owned(),
@@ -281,7 +309,7 @@ impl ExpressionCompiler {
 					expressions.push(Self::compile(ast)?);
 				}
 				Ok(Expression::List(ListExpression {
-					expressions,
+					expressions: ListItems::Items(expressions),
 					fragment: list.token.to_owned(),
 				}))
 			}

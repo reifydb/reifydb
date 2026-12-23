@@ -30,7 +30,7 @@ pub(crate) fn compile_returning_clause(returning: Option<Vec<Ast>>) -> Result<Op
 	};
 	let mut exprs = Vec::with_capacity(returning_asts.len());
 	for ast_node in returning_asts {
-		exprs.push(ExpressionCompiler::compile(ast_node)?);
+		exprs.push(ExpressionCompiler::compile_projection(ast_node)?);
 	}
 	reject_reserved_output_names(&exprs)?;
 	Ok(Some(exprs))

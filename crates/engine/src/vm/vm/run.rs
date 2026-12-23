@@ -189,6 +189,15 @@ impl Vm {
 				Instruction::MakeRecord {
 					fields,
 				} => self.exec_make_record(fields)?,
+				Instruction::PushLifted {
+					index,
+					..
+				} => {
+					return Err(internal_error!(
+						"lifted literal {} reached the vm before the copy step restored it",
+						index
+					));
+				}
 				Instruction::PushNone => self.exec_push_none()?,
 				Instruction::Pop => self.exec_pop()?,
 				Instruction::Dup => self.exec_dup()?,

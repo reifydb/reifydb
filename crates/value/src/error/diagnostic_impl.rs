@@ -35,6 +35,7 @@ impl Display for Diagnostic {
 impl Diagnostic {
 	pub fn with_rql(&mut self, rql: String) {
 		self.rql = Some(rql.clone());
+		self.fragment = mem::take(&mut self.fragment).into_statement();
 
 		if let Some(ref mut cause) = self.cause {
 			let mut updated_cause = mem::take(cause.as_mut());
@@ -54,6 +55,9 @@ impl Diagnostic {
 	pub fn fragment(&self) -> Option<Fragment> {
 		match &self.fragment {
 			Fragment::Statement {
+				..
+			}
+			| Fragment::Derived {
 				..
 			} => Some(self.fragment.clone()),
 			_ => None,

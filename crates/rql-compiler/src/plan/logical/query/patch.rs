@@ -18,7 +18,7 @@ impl Compiler {
 		let assignments = ast
 			.assignments
 			.into_iter()
-			.map(ExpressionCompiler::compile)
+			.map(ExpressionCompiler::compile_projection)
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		reject_reserved_output_names(&assignments)?;
 		Ok(LogicalPlan::Patch(PatchNode {

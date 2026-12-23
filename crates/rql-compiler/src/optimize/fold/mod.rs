@@ -121,7 +121,7 @@ fn fold_children(expr: &mut Expression) {
 			}
 		}
 		Expression::List(e) => {
-			for child in &mut e.expressions {
+			for child in e.expressions.items_mut() {
 				fold(child);
 			}
 		}
@@ -159,6 +159,7 @@ fn fold_children(expr: &mut Expression) {
 			}
 		}
 		Expression::Constant(_)
+		| Expression::LiftedLiteral(_)
 		| Expression::Column(_)
 		| Expression::AccessSource(_)
 		| Expression::Variable(_)

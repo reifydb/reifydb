@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod access;
 pub mod create;
 pub mod drop;
+pub mod inline;
 pub mod mutate;
 pub mod security;
 
@@ -35,7 +37,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::query::QueryPlan;
+use crate::{nodes::inline::InlineRows, query::QueryPlan};
 
 pub const QUEUE_DEDUPLICATION_KEY_FIELD: &str = "__queue_deduplication_key";
 pub const QUEUE_NOT_BEFORE_FIELD: &str = "__queue_not_before";
@@ -252,7 +254,7 @@ pub struct ApplyNode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct InlineDataNode {
-	pub rows: Vec<Vec<AliasExpression>>,
+	pub rows: InlineRows,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -269,6 +271,7 @@ pub struct RemoteScanNode {
 	pub local_namespace: String,
 	pub remote_name: String,
 	pub variables: Vec<String>,
+	pub lifted: Arc<[Fragment]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

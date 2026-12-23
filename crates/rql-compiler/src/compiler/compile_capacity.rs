@@ -7,7 +7,7 @@ pub struct CompileCapacity(usize);
 impl CompileCapacity {
 	pub const DEFAULT: Self = Self(1024 * 8);
 
-	pub const CACHED_QUERY_BYTES_MAX: usize = 4 * 1024;
+	pub const TEMPLATE_LITERALS_MAX: u32 = 1024;
 
 	pub const fn new(entries: usize) -> Self {
 		Self(entries)

@@ -104,7 +104,15 @@ const fn get_precedence_for_operator(op: Operator) -> Precedence {
 }
 
 pub fn parse(tokens: Tokens<TokenKind>) -> Result<Vec<AstStatement>, ValueError> {
+	parse_numbered(tokens, Vec::new())
+}
+
+pub(crate) fn parse_numbered(
+	tokens: Tokens<TokenKind>,
+	numbers: Vec<Option<u32>>,
+) -> Result<Vec<AstStatement>, ValueError> {
 	let mut parser = Parser::new(tokens);
+	parser.numbers = numbers;
 	parser.parse()
 }
 
@@ -137,6 +145,7 @@ pub(crate) struct Parser {
 	tokens: Tokens<TokenKind>,
 	token_index: usize,
 	depth: usize,
+	numbers: Vec<Option<u32>>,
 }
 
 impl Parser {
@@ -145,6 +154,7 @@ impl Parser {
 			tokens,
 			token_index: 0,
 			depth: 0,
+			numbers: Vec::new(),
 		}
 	}
 

@@ -109,14 +109,42 @@ impl Display for TupleExpression {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ListItems {
+	Items(Vec<Expression>),
+	Run {
+		run: u32,
+	},
+}
+
+impl ListItems {
+	pub fn items(&self) -> &[Expression] {
+		match self {
+			ListItems::Items(items) => items,
+			ListItems::Run {
+				run,
+			} => panic!("list run {run} reached a reader before the copy step expanded it"),
+		}
+	}
+
+	pub fn items_mut(&mut self) -> &mut Vec<Expression> {
+		match self {
+			ListItems::Items(items) => items,
+			ListItems::Run {
+				run,
+			} => panic!("list run {run} reached a reader before the copy step expanded it"),
+		}
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListExpression {
-	pub expressions: Vec<Expression>,
+	pub expressions: ListItems,
 	pub fragment: Fragment,
 }
 
 impl Display for ListExpression {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		let items = self.expressions.iter().map(|e| format!("{}", e)).collect::<Vec<_>>().join(", ");
+		let items = self.expressions.items().iter().map(|e| format!("{}", e)).collect::<Vec<_>>().join(", ");
 		write!(f, "[{}]", items)
 	}
 }

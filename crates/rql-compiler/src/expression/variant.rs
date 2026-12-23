@@ -171,7 +171,7 @@ fn children_mut(expr: &mut Expression) -> Vec<&mut Expression> {
 		Expression::Contains(e) => vec![&mut e.value, &mut e.list],
 		Expression::Call(e) => e.args.iter_mut().collect(),
 		Expression::Tuple(e) => e.expressions.iter_mut().collect(),
-		Expression::List(e) => e.expressions.iter_mut().collect(),
+		Expression::List(e) => e.expressions.items_mut().iter_mut().collect(),
 		Expression::Map(e) => e.expressions.iter_mut().collect(),
 		Expression::Extend(e) => e.expressions.iter_mut().collect(),
 		Expression::Record(e) => e.fields.iter_mut().map(|(_, expression)| expression).collect(),
@@ -187,6 +187,7 @@ fn children_mut(expr: &mut Expression) -> Vec<&mut Expression> {
 		Expression::AccessSource(_)
 		| Expression::Column(_)
 		| Expression::Constant(_)
+		| Expression::LiftedLiteral(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_) => vec![],
 	}

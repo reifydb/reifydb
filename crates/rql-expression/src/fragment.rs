@@ -40,26 +40,8 @@ impl LazyFragment for ExpressionFragment<'_> {
 				expression: expr,
 				..
 			}) => expr.full_fragment_owned(),
-			Expression::Constant(expr) => match expr {
-				ConstantExpression::None {
-					fragment,
-				}
-				| ConstantExpression::Bool {
-					fragment,
-				}
-				| ConstantExpression::Number {
-					fragment,
-				}
-				| ConstantExpression::Temporal {
-					fragment,
-				}
-				| ConstantExpression::Duration {
-					fragment,
-				}
-				| ConstantExpression::Text {
-					fragment,
-				} => fragment.clone(),
-			},
+			Expression::LiftedLiteral(expr) => expr.constant.fragment().clone(),
+			Expression::Constant(expr) => expr.fragment().clone(),
 			Expression::Column(expr) => expr.full_fragment_owned(),
 
 			Expression::Add(expr) => expr.full_fragment_owned(),
@@ -85,8 +67,12 @@ impl LazyFragment for ExpressionFragment<'_> {
 				Fragment::merge_all(fragments)
 			}
 			Expression::List(expr) => {
-				let fragments =
-					expr.expressions.iter().map(|e| e.full_fragment_owned()).collect::<Vec<_>>();
+				let fragments = expr
+					.expressions
+					.items()
+					.iter()
+					.map(|e| e.full_fragment_owned())
+					.collect::<Vec<_>>();
 				Fragment::merge_all(fragments)
 			}
 			Expression::Prefix(expr) => expr.full_fragment_owned(),

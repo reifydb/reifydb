@@ -81,9 +81,18 @@ impl Compiler {
 		let left = self.identifier_ast(column_name);
 
 		let right = match &field.value {
-			AstValue::Int(t) => Ast::Literal(AstLiteral::Number(AstLiteralNumber(t.clone()))),
-			AstValue::String(t) => Ast::Literal(AstLiteral::Text(AstLiteralText(t.clone()))),
-			AstValue::Bool(t) => Ast::Literal(AstLiteral::Bool(AstLiteralBoolean(t.clone()))),
+			AstValue::Int(t) => Ast::Literal(AstLiteral::Number(AstLiteralNumber {
+				fragment: t.clone(),
+				lifted: None,
+			})),
+			AstValue::String(t) => Ast::Literal(AstLiteral::Text(AstLiteralText {
+				fragment: t.clone(),
+				lifted: None,
+			})),
+			AstValue::Bool(t) => Ast::Literal(AstLiteral::Bool(AstLiteralBoolean {
+				fragment: t.clone(),
+				lifted: None,
+			})),
 			_ => return Err(CompilerError::UnsupportedOperation("Complex where values".to_string())),
 		};
 

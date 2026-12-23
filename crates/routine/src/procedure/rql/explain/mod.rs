@@ -168,6 +168,7 @@ impl PhysicalWalker {
 					self.walk(&node.fallback, depth, parent)
 				}
 			}
+			PhysicalPlan::PendingAccess(node) => self.walk(&node.chosen, depth, parent),
 			PhysicalPlan::RowRangeScan(node) => {
 				if node.has_variable_key() {
 					self.walk(&node.fallback, depth, parent)

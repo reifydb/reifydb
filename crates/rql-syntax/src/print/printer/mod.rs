@@ -27,16 +27,34 @@ pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 		out: String::new(),
 		label: false,
 		spans: None,
+		lifted: None,
 	};
 	printer.statement(statement)?;
 	Ok(printer.out)
 }
 
 pub fn print_mapped(statement: &AstStatement) -> Result<(String, SourceMap), PrintError> {
+	mapped(statement, None)
+}
+
+pub fn print_node(node: &Ast) -> Result<String, PrintError> {
+	plain(node, None)
+}
+
+pub fn print_mapped_lifted(statement: &AstStatement, lifted: &[Fragment]) -> Result<(String, SourceMap), PrintError> {
+	mapped(statement, Some(lifted))
+}
+
+pub fn print_node_lifted(node: &Ast, lifted: &[Fragment]) -> Result<String, PrintError> {
+	plain(node, Some(lifted))
+}
+
+fn mapped(statement: &AstStatement, lifted: Option<&[Fragment]>) -> Result<(String, SourceMap), PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: false,
 		spans: Some(Vec::new()),
+		lifted,
 	};
 	printer.statement(statement)?;
 	let spans = printer.spans.unwrap_or_default();
@@ -48,11 +66,12 @@ pub fn print_mapped(statement: &AstStatement) -> Result<(String, SourceMap), Pri
 	))
 }
 
-pub fn print_node(node: &Ast) -> Result<String, PrintError> {
+fn plain(node: &Ast, lifted: Option<&[Fragment]>) -> Result<String, PrintError> {
 	let mut printer = Printer {
 		out: String::new(),
 		label: false,
 		spans: None,
+		lifted,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -63,18 +82,20 @@ pub fn print_label(node: &Ast) -> Result<String, PrintError> {
 		out: String::new(),
 		label: true,
 		spans: None,
+		lifted: None,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
 }
 
-struct Printer {
+struct Printer<'a> {
 	out: String,
 	label: bool,
 	spans: Option<Vec<(Range<u32>, Fragment)>>,
+	lifted: Option<&'a [Fragment]>,
 }
 
-impl Printer {
+impl Printer<'_> {
 	fn statement(&mut self, statement: &AstStatement) -> Result<(), PrintError> {
 		if statement.nodes.is_empty() {
 			return Err(PrintError::Unsupported {
@@ -91,18 +112,27 @@ impl Printer {
 	}
 
 	fn node(&mut self, node: &Ast, parent: Precedence, side: Side) -> Result<(), PrintError> {
-		let Some(spans) = self.spans.as_mut() else {
+		if self.spans.is_none() {
 			return self.node_text(node, parent, side);
-		};
+		}
+		let origin = self.origin(node)?;
+		let spans = self.spans.get_or_insert_default();
 		let start = self.out.len() as u32;
 		let index = spans.len();
-		spans.push((start..start, node.token().clone()));
+		spans.push((start..start, origin));
 		self.node_text(node, parent, side)?;
 		let end = self.out.len() as u32;
 		if let Some(spans) = self.spans.as_mut() {
 			spans[index].0.end = end;
 		}
 		Ok(())
+	}
+
+	fn origin(&self, node: &Ast) -> Result<Fragment, PrintError> {
+		match node {
+			Ast::Literal(literal) => Ok(self.value(literal)?.into_owned()),
+			node => Ok(node.token().clone()),
+		}
 	}
 
 	fn node_text(&mut self, node: &Ast, parent: Precedence, side: Side) -> Result<(), PrintError> {

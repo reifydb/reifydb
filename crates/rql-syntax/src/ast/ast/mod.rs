@@ -200,12 +200,12 @@ impl Ast {
 			Ast::Skip(node) => &node.token,
 			Ast::List(node) => &node.token,
 			Ast::Literal(node) => match node {
-				AstLiteral::Bool(node) => &node.0,
-				AstLiteral::Number(node) => &node.0,
-				AstLiteral::Temporal(node) => &node.0,
-				AstLiteral::Duration(node) => &node.0,
-				AstLiteral::Text(node) => &node.0,
-				AstLiteral::None(node) => &node.0,
+				AstLiteral::Bool(node) => &node.fragment,
+				AstLiteral::Number(node) => &node.fragment,
+				AstLiteral::Temporal(node) => &node.fragment,
+				AstLiteral::Duration(node) => &node.fragment,
+				AstLiteral::Text(node) => &node.fragment,
+				AstLiteral::None(node) => &node.fragment,
 			},
 			Ast::Join(node) => match &**node {
 				AstJoin::InnerJoin {

@@ -16,7 +16,10 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_rql_plan::{nodes::InlineDataNode, query::QueryPlan};
+use reifydb_rql_plan::{
+	nodes::{InlineDataNode, inline::InlineRows},
+	query::QueryPlan,
+};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -120,7 +123,7 @@ fn test_drive_with_negative_zero_panics() {
 		None,
 	);
 	let fragments = InputFragments::of(&QueryPlan::InlineData(InlineDataNode {
-		rows: vec![],
+		rows: InlineRows::Rows(vec![]),
 	}));
 	let mut txn = Transaction::Admin(&mut txn);
 	let mut input = DmlInput::new(Box::new(NegativeZeroNode::new()), (*context).clone());

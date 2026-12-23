@@ -104,7 +104,7 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &AssertBlockNode,
 	) -> Result<(), ValueError> {
-		let compiled = services.compiler.compile(tx, &node.rql, inject_from_policies);
+		let compiled = services.compiler.compile_exact(tx, &node.rql, inject_from_policies);
 		let compiled = match (compiled, node.expect_error) {
 			(Err(error), true) => return self.push_diagnostic(&error.0),
 			(compiled, _) => compiled?,

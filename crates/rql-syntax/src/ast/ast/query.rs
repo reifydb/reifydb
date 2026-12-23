@@ -157,12 +157,23 @@ pub enum AstLiteral {
 impl AstLiteral {
 	pub fn fragment(self) -> Fragment {
 		match self {
-			AstLiteral::Bool(literal) => literal.0,
-			AstLiteral::Number(literal) => literal.0,
-			AstLiteral::Text(literal) => literal.0,
-			AstLiteral::Temporal(literal) => literal.0,
-			AstLiteral::Duration(literal) => literal.0,
-			AstLiteral::None(literal) => literal.0,
+			AstLiteral::Bool(literal) => literal.fragment,
+			AstLiteral::Number(literal) => literal.fragment,
+			AstLiteral::Text(literal) => literal.fragment,
+			AstLiteral::Temporal(literal) => literal.fragment,
+			AstLiteral::Duration(literal) => literal.fragment,
+			AstLiteral::None(literal) => literal.fragment,
+		}
+	}
+
+	pub fn lifted(&self) -> Option<u32> {
+		match self {
+			AstLiteral::Bool(literal) => literal.lifted,
+			AstLiteral::Number(literal) => literal.lifted,
+			AstLiteral::Text(literal) => literal.lifted,
+			AstLiteral::Temporal(literal) => literal.lifted,
+			AstLiteral::Duration(literal) => literal.lifted,
+			AstLiteral::None(literal) => literal.lifted,
 		}
 	}
 }
