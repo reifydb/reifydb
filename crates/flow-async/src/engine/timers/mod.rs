@@ -58,6 +58,10 @@ impl FlowEngineInner {
 		take(&mut self.forget_pass_held)
 	}
 
+	pub fn take_timers_held(&mut self) -> bool {
+		take(&mut self.timers_held)
+	}
+
 	fn dispatch_capped_timers<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
@@ -79,11 +83,31 @@ impl FlowEngineInner {
 		let mut seal_slice_left = SealSlicesPerDispatch::MAX.slices();
 		let mut held: Vec<(OperatorId, Timer)> = Vec::new();
 		let mut cells_closed: BTreeSet<OperatorId> = BTreeSet::new();
+		let mut oldest_first: Option<DateTime> = None;
+		let mut oldest_last: Option<DateTime> = None;
 		loop {
 			let flow_watermark = SourceWatermarks::flow_watermark(&sources, txn)?;
 			txn.set_flow_watermark(flow_watermark);
+			let wheels = due_wheels(txn, flow, flow_watermark)?;
+			if rounds == TimerRounds::MAX.rounds() && !wheels.is_empty() {
+				if let Some(stuck) = oldest_first.filter(|first| oldest_last == Some(*first)) {
+					panic!(
+						"timer dispatch made no progress in {} rounds at version {}: an operator \
+						 re-arms at the time it just fired, {} ms, with the flow watermark at {} ms",
+						rounds,
+						version.commit.0,
+						stuck.to_millis(),
+						flow_watermark.to_millis()
+					);
+				}
+				self.timers_held = true;
+				for (operator_id, timer) in held {
+					TimerWheel::arm(operator_id, txn, &timer)?;
+				}
+				return Ok(fired_total);
+			}
 			let mut due: Vec<(OperatorId, Timer)> = Vec::new();
-			for operator_id in due_wheels(txn, flow, flow_watermark)? {
+			for operator_id in wheels {
 				if budget == 0 {
 					break;
 				}
@@ -127,20 +151,13 @@ impl FlowEngineInner {
 				return Ok(fired_total);
 			}
 			rounds += 1;
-			if rounds > TimerRounds::MAX.rounds() {
-				let oldest = due.iter().map(|(_, timer)| timer.due).min().map(|at| at.to_millis());
-				panic!(
-					"timer dispatch did not reach quiescence within {} rounds at \
-					 version {}: flow_watermark {} ms, {} timers still due, oldest armed at {:?} ms, \
-					 {:?} ms behind the flow_watermark; a lag near zero means an operator re-arms \
-					 what it just fired, a large lag means the flow_watermark jumped past a backlog",
-					TimerRounds::MAX.rounds(),
-					version.commit.0,
-					flow_watermark.to_millis(),
-					due.len(),
-					oldest,
-					oldest.map(|at| flow_watermark.to_millis() - at)
-				);
+			oldest_last = due
+				.iter()
+				.filter(|(_, timer)| timer.kind != TimerKind::RowTtl)
+				.map(|(_, timer)| timer.due)
+				.min();
+			if rounds == 1 {
+				oldest_first = oldest_last;
 			}
 
 			due.sort_by(|(left_node, left), (right_node, right)| {

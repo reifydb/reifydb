@@ -77,6 +77,7 @@ pub struct FlowEngineInner {
 	pub(crate) forget_scans: ForgetScans,
 	pub(crate) row_scans: RowScans,
 	pub(crate) cell_scans: CellScans,
+	pub(crate) timers_held: bool,
 }
 
 impl FlowEngineInner {
@@ -117,6 +118,7 @@ impl FlowEngineInner {
 			forget_scans: ForgetScans::default(),
 			row_scans: RowScans::default(),
 			cell_scans: CellScans::default(),
+			timers_held: false,
 		}
 	}
 

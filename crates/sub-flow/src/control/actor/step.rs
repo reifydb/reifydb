@@ -306,7 +306,9 @@ impl FlowActor {
 				self.request_row_scan(state, ctx);
 				self.request_cell_scan(state, ctx);
 				let held = state.flow_engine.take_forget_pass_held();
-				if !more && (held || state.flow_engine.scan_answered()) {
+				if !more && (state.flow_engine.take_timers_held()
+					|| held || state.flow_engine.scan_answered())
+				{
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
 			}
@@ -394,7 +396,7 @@ impl FlowActor {
 				self.request_forget_scan(state, ctx);
 				self.request_row_scan(state, ctx);
 				self.request_cell_scan(state, ctx);
-				if state.flow_engine.scan_answered() {
+				if state.flow_engine.take_timers_held() || state.flow_engine.scan_answered() {
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
 			}

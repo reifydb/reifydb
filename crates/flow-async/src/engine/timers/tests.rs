@@ -41,7 +41,8 @@ use crate::{
 		FlowEngineInner,
 		timers::{
 			forget_passes_per_dispatch::ForgetPassesPerDispatch,
-			seal_slices_per_dispatch::SealSlicesPerDispatch, timers_per_dispatch::TimersPerDispatch,
+			seal_slices_per_dispatch::SealSlicesPerDispatch, timer_rounds::TimerRounds,
+			timers_per_dispatch::TimersPerDispatch,
 		},
 	},
 	operator::{
@@ -62,6 +63,7 @@ const OPERATOR: OperatorId = OperatorId(1);
 const OTHER: OperatorId = OperatorId(2);
 const DUE_MS: i64 = 5_000;
 const FLOW_WATERMARK_MS: i64 = 10_000;
+const ROUNDS: i64 = TimerRounds::MAX.rounds() as i64;
 
 struct TimerProbe {
 	fails: bool,
@@ -820,4 +822,153 @@ fn a_change_below_the_lookup_floor_fails_at_the_engine() {
 		at_millis(DUE_MS),
 	);
 	inner.process(&mut txn, vec![change], FLOW).unwrap();
+}
+
+type FiredTimers = Arc<Mutex<Vec<(TimerKind, i64)>>>;
+
+struct RearmingProbe {
+	step_ms: fn(&Timer) -> i64,
+	fired: FiredTimers,
+}
+
+impl HostOperator for RearmingProbe {
+	fn id(&self) -> OperatorId {
+		OPERATOR
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		Ok(change.into())
+	}
+
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
+		self.fired.lock().unwrap().push((timer.kind, timer.due.to_millis()));
+		if timer.kind != TimerKind::ForgetPass {
+			let next = at_millis(timer.due.to_millis() + (self.step_ms)(&timer));
+			host.arm_timer(next, timer.kind, &timer.key)?;
+		}
+		Ok(None)
+	}
+}
+
+fn rearming(
+	engine: &TestEngine,
+	timers: &[Timer],
+	step_ms: fn(&Timer) -> i64,
+	watermark_ms: i64,
+) -> (FlowEngineInner, FlowDag, FiredTimers) {
+	let mut inner = engine_inner(engine);
+	let flow = dag();
+	let mut query = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut query), flow.clone()).unwrap();
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(watermark_ms)).unwrap();
+	for timer in timers {
+		TimerWheel::arm(OPERATOR, &mut seed, timer).unwrap();
+	}
+	persist(&engine.inner().operator_state(), &seed.take_pending());
+
+	let fired = FiredTimers::default();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RearmingProbe {
+			step_ms,
+			fired: fired.clone(),
+		}),
+	);
+	(inner, flow, fired)
+}
+
+fn dispatch(engine: &TestEngine, inner: &mut FlowEngineInner, flow: &FlowDag) -> bool {
+	let mut txn = engine.flow_txn().deferred();
+	inner.dispatch_due_timers(&mut txn, flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+	persist(&engine.inner().operator_state(), &txn.take_pending());
+	inner.take_timers_held()
+}
+
+#[test]
+fn a_backlog_past_the_round_cap_pauses_and_the_next_dispatch_fires_the_rest_exactly_once() {
+	// Without a pause that keeps the wheel intact, a long gap panics, or loses or repeats an interval.
+	for step_ms in [(|_: &Timer| 1) as fn(&Timer) -> i64, |_| 1_000] {
+		let engine = TestEngine::new();
+		let timer = timer_at(DUE_MS, TimerKind::Tick, "tick");
+		let step = step_ms(&timer);
+		let (mut inner, flow, fired) = rearming(&engine, &[timer], step_ms, DUE_MS + ROUNDS * step);
+
+		assert!(dispatch(&engine, &mut inner, &flow), "one interval is left, so the pause must be reported");
+		assert_eq!(fired.lock().unwrap().len() as i64, ROUNDS);
+		assert!(!dispatch(&engine, &mut inner, &flow), "nothing is left after the second dispatch");
+
+		let expected: Vec<_> = (0..=ROUNDS).map(|n| (TimerKind::Tick, DUE_MS + n * step)).collect();
+		assert_eq!(*fired.lock().unwrap(), expected);
+	}
+}
+
+#[test]
+fn a_backlog_that_ends_exactly_at_the_round_cap_reports_nothing_left() {
+	// Without checking for due timers first, a finished dispatch asks for a tick that has no work.
+	let engine = TestEngine::new();
+	let timer = timer_at(DUE_MS, TimerKind::Tick, "tick");
+	let (mut inner, flow, fired) = rearming(&engine, &[timer], |_| 1_000, DUE_MS + (ROUNDS - 1) * 1_000);
+
+	assert!(!dispatch(&engine, &mut inner, &flow));
+	assert_eq!(fired.lock().unwrap().len() as i64, ROUNDS);
+}
+
+#[test]
+#[should_panic(expected = "re-arms at the time it just fired")]
+fn a_timer_that_never_moves_forward_still_stops_the_process() {
+	// Without this panic a broken operator loops forever and nothing reports it.
+	let engine = TestEngine::new();
+	let timer = timer_at(DUE_MS, TimerKind::Tick, "tick");
+	let (mut inner, flow, _) = rearming(&engine, &[timer], |_| 0, FLOW_WATERMARK_MS);
+	dispatch(&engine, &mut inner, &flow);
+}
+
+#[test]
+#[should_panic(expected = "re-arms at the time it just fired")]
+fn a_stuck_timer_is_caught_beside_one_that_moves_forward() {
+	// Without comparing the oldest due, the healthy timer hides the stuck one.
+	let engine = TestEngine::new();
+	let timers = [timer_at(DUE_MS, TimerKind::Tick, "stuck"), timer_at(DUE_MS, TimerKind::Tick, "moving")];
+	let step: fn(&Timer) -> i64 = |timer| match timer.key == timer_at(0, TimerKind::Tick, "moving").key {
+		true => 1_000,
+		false => 0,
+	};
+	let (mut inner, flow, _) = rearming(&engine, &timers, step, DUE_MS + 2 * ROUNDS * 1_000);
+	dispatch(&engine, &mut inner, &flow);
+}
+
+#[test]
+fn a_row_ttl_backlog_that_shares_one_due_pauses_instead_of_panicking() {
+	// Row ttl must be exempt: it re-arms at the same due while rows are left, otherwise a large expiry aborts.
+	let engine = TestEngine::new();
+	let timer = timer_at(DUE_MS, TimerKind::RowTtl, "");
+	let (mut inner, flow, fired) = rearming(&engine, &[timer], |_| 0, FLOW_WATERMARK_MS);
+
+	assert!(dispatch(&engine, &mut inner, &flow));
+	assert_eq!(fired.lock().unwrap().len() as i64, ROUNDS);
+}
+
+#[test]
+fn a_forget_pass_held_before_a_pause_fires_exactly_once_afterwards() {
+	// A held forget pass is already off the wheel, so a pause that skips re-arming it loses it.
+	let engine = TestEngine::new();
+	let passes = ForgetPassesPerDispatch::MAX.passes() + 1;
+	let mut timers: Vec<Timer> =
+		(0..passes).map(|n| timer_at(DUE_MS, TimerKind::ForgetPass, &format!("{n:03}"))).collect();
+	timers.push(timer_at(DUE_MS, TimerKind::Tick, "tick"));
+	let (mut inner, flow, fired) = rearming(&engine, &timers, |_| 1_000, DUE_MS + ROUNDS * 1_000);
+	let forgets = || fired.lock().unwrap().iter().filter(|(kind, _)| *kind == TimerKind::ForgetPass).count();
+
+	assert!(dispatch(&engine, &mut inner, &flow));
+	assert_eq!(forgets(), passes - 1);
+	dispatch(&engine, &mut inner, &flow);
+	assert_eq!(forgets(), passes);
 }
