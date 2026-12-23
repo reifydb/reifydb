@@ -88,6 +88,7 @@ impl Actor for FlowActor {
 			backlog: false,
 			split: None,
 			expired: None,
+			forget_scan: 0,
 			waits: WaitSpans::default(),
 		};
 
@@ -182,6 +183,13 @@ impl Actor for FlowActor {
 				visibility,
 			} => {
 				self.on_remove_expired(state, ctx, keys, visibility);
+				Directive::Continue
+			}
+			FlowActorMessage::ForgetScanned {
+				scan,
+				outcome,
+			} => {
+				self.on_forget_scanned(state, ctx, scan, outcome);
 				Directive::Continue
 			}
 			FlowActorMessage::ExpireCommitted {

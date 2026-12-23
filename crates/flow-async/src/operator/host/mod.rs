@@ -42,8 +42,10 @@ use reifydb_value::{
 };
 
 use crate::{
+	engine::forget_scans::ForgetScans,
 	operator::state::{
 		due::{managed_due_key, managed_latest_key},
+		forget_pass::dequeue,
 		forget_pass_outcome::ForgetPassOutcome,
 		seal::rule::SEAL_GATE_STEP,
 	},
@@ -180,6 +182,7 @@ pub struct TxnHostContext<'a, T: FlowTransaction> {
 	members: Vec<OperatorId>,
 	batch_time: DateTime,
 	forget: Option<Duration>,
+	scans: Option<&'a mut ForgetScans>,
 	#[cfg(test)]
 	pub dictionary_resolves: usize,
 }
@@ -198,9 +201,15 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 			members: Vec::new(),
 			batch_time,
 			forget,
+			scans: None,
 			#[cfg(test)]
 			dictionary_resolves: 0,
 		}
+	}
+
+	pub fn with_scans(mut self, scans: &'a mut ForgetScans) -> Self {
+		self.scans = Some(scans);
+		self
 	}
 
 	pub fn with_member_states(mut self, members: Vec<OperatorId>) -> Self {
@@ -223,6 +232,9 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		let target = replace(&mut self.target, self.operator);
 		let armed = self.arm_node_forget_passes(groups);
 		self.target = target;
+		if let Some(scans) = self.scans.as_deref_mut() {
+			scans.cancel(self.operator, groups);
+		}
 		armed
 	}
 
@@ -255,6 +267,7 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 		DueOperatorQueue::<CustomManagedDue>::remove(self, &removes)?;
 		DueOperatorQueue::<CustomManagedDue>::arm(self, arms)?;
 		self.txn.state_set(self.target, sets)?;
+		dequeue(self, &groups.iter().copied().collect::<Vec<_>>())?;
 		let Some(lowest) = lowest else {
 			return Ok(());
 		};

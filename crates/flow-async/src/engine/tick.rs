@@ -64,7 +64,8 @@ impl FlowEngineInner {
 				continue;
 			};
 			let mut host = TxnHostContext::with_forget(txn, operator.id(), operator.forget())
-				.with_member_states(operator.member_states());
+				.with_member_states(operator.member_states())
+				.with_scans(&mut self.forget_scans);
 			let Some(result) = operator.on_tick(&mut host)? else {
 				continue;
 			};

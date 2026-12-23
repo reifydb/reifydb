@@ -298,6 +298,7 @@ impl FlowActor {
 				self.move_lookup_lease(state);
 				self.publish_position(advance_to);
 				self.resume_after_commit(state, ctx, more);
+				self.request_forget_scan(state, ctx);
 				if !more && state.flow_engine.take_forget_pass_held() {
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
@@ -383,6 +384,7 @@ impl FlowActor {
 				self.move_lookup_lease(state);
 				self.flow_tracker.record_tick(self.flow_id);
 				self.resume_after_commit(state, ctx, false);
+				self.request_forget_scan(state, ctx);
 			}
 			Err(e) => {
 				self.retry_or_poison(state, ctx, Strike::Tick, format!("tick commit failed: {e}"));

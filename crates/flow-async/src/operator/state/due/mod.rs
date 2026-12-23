@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(feature = "runtime")]
-use std::slice::from_ref;
-
 use reifydb_core::key::{
 	operator::keyspace::due::{RollingAgeOutKey, TumblingSealSuffix},
 	typed::direction::{Asc, Desc},
@@ -14,11 +11,11 @@ use reifydb_core::{
 		keyspace::due::{CustomManagedDueKey, CustomManagedLatest, CustomManagedLatestKey},
 		state::{GroupStateKey, group::GroupId},
 	},
-	state::{timer::StateStore, typed::typed_key},
+	state::typed::typed_key,
 };
 use reifydb_value::util::hash::Hash128;
 #[cfg(feature = "runtime")]
-use reifydb_value::{error::ValueError, value::datetime::DateTime};
+use reifydb_value::value::datetime::DateTime;
 
 pub(crate) fn rolling_age_out_key(threshold: u64, owner: Hash128) -> RollingAgeOutKey {
 	RollingAgeOutKey {
@@ -51,9 +48,4 @@ pub(crate) fn managed_latest_key(group: GroupId) -> GroupStateKey {
 			group: Desc(group),
 		},
 	)
-}
-
-#[cfg(feature = "runtime")]
-pub(crate) fn due_drop(store: &mut dyn StateStore, key: &GroupStateKey) -> Result<(), ValueError> {
-	store.state_remove(from_ref(key))
 }

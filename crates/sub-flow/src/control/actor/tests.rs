@@ -11,7 +11,7 @@ use std::{
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
 	actors::{
-		flow::{FlowActorHandle, FlowActorMessage},
+		flow::{FlowActorHandle, FlowActorMessage, ForgetScanned},
 		pending::Pending,
 	},
 	commit::{
@@ -32,12 +32,15 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 		commit::{CommitEntry, FlowWal},
 		operator::FlowCheckpoint,
-		store::WalkStep,
+		store::{RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{KeyspaceId, OperatorStateKey},
+		operator::state::{
+			GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask,
+			range::managed_key_in,
+		},
 		tag::KeyTag,
 	},
 	metrics::{collect::MetricsCollector, sample::Reading},
@@ -74,7 +77,10 @@ use crate::{
 		quiescence::FlowMaterialization,
 		tests::{persist, sqlite_store},
 	},
-	control::actor::spans::WaitSpans,
+	control::{
+		actor::spans::WaitSpans,
+		scanner::{ForgetScan, ForgetScanner},
+	},
 	discovery::routing,
 	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowUpstreams, FlowWaker},
 };
@@ -102,6 +108,8 @@ struct Harness {
 	tracker: FlowPositionTracker,
 	committer_handle: CommitterHandle,
 	loader_handle: CommitLoaderHandle,
+	scanner: ActorRef<ForgetScan>,
+	custom_operators: CustomOperators,
 	flow: FlowDag,
 	flow_id: FlowId,
 	source_objects: Arc<BTreeSet<ObjectId>>,
@@ -187,6 +195,12 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		CommitLoader::new(flow_wal.log.clone(), CommitLoaderMetrics::default()),
 	);
 
+	let scanner = engine
+		.spawner()
+		.spawn_maintenance("pull-protocol-scanner", ForgetScanner::new(engine.operator_state()))
+		.actor_ref()
+		.clone();
+
 	let queue = engine.ioc().resolve::<CommitQueue>().expect("test harness must register the commit queue");
 	let FlowQueuePosition(flow_position) = engine
 		.ioc()
@@ -202,6 +216,8 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		tracker,
 		committer_handle,
 		loader_handle,
+		scanner,
+		custom_operators: CustomOperators::new(HashMap::new()),
 		flow,
 		flow_id,
 		source_objects,
@@ -254,8 +270,9 @@ impl Harness {
 				terminal_committer: self.committer_handle.actor_ref().clone(),
 				queue,
 				loader: self.loader_handle.actor_ref().clone(),
+				scanner: self.scanner.clone(),
 				control: self.control.clone(),
-				custom_operators: CustomOperators::new(HashMap::new()),
+				custom_operators: self.custom_operators.clone(),
 				substrate,
 				operator_metrics: OperatorMetricsRegistry::new(),
 				clock: self.engine.clock().clone(),
@@ -305,6 +322,7 @@ impl Harness {
 			terminal_committer: self.committer_handle.actor_ref().clone(),
 			queue: self.queue.clone(),
 			loader: self.loader_handle.actor_ref().clone(),
+			scanner: self.scanner.clone(),
 			control: self.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate,
@@ -1560,6 +1578,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 			terminal_committer: committer2_handle.actor_ref().clone(),
 			queue: h.queue.clone(),
 			loader: h.loader_handle.actor_ref().clone(),
+			scanner: h.scanner.clone(),
 			control: h.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate: substrate2.clone(),
@@ -1678,7 +1697,7 @@ use std::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::pending::PendingWrite,
-	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
+	common::{OperatorClass, TimeDomain, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
 		catalog::{flow::FlowEdge, id::object::ViewId},
@@ -1688,11 +1707,15 @@ use reifydb_core::{
 	internal_error,
 	key::row::RowKey,
 	operator_with::ApplyWith,
-	state::timer::TimerKind,
+	state::timer::{StateStore, TimerKind},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext},
+	operator::{
+		BoxedHostOperator, HostOperator, OperatorOutput,
+		host::{HostContext, TxnHostContext},
+		state::forget_pass::enqueue,
+	},
 	timer::{Timer, wheel::TimerWheel},
 };
 use reifydb_runtime::{
@@ -1707,6 +1730,7 @@ use reifydb_runtime::{
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,
+	util::hash::Hash128,
 	value::{
 		row_number::RowNumber,
 		system_columns::SystemColumn,
@@ -2172,6 +2196,7 @@ fn unit_actor_with(
 			engine.clock().clone(),
 		),
 		loader: idle(&engine, "unit-tick-loader"),
+		scanner: idle(&engine, "unit-tick-scanner"),
 		control: PullLimit::new(),
 		custom_operators: operators,
 		substrate,
@@ -2283,6 +2308,7 @@ fn expire_actor() -> (TestEngine, FlowActor, ViewId, mpsc::Receiver<Pending>) {
 			engine.clock().clone(),
 		),
 		loader: idle(&engine, "expire-loader"),
+		scanner: idle(&engine, "expire-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -2451,6 +2477,7 @@ fn actor_with(
 			engine.clock().clone(),
 		),
 		loader: idle(&engine, "tick-failures-loader"),
+		scanner: idle(&engine, "tick-failures-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -3859,4 +3886,272 @@ fn a_handed_row_of_a_queue_the_flow_does_not_own_trips_the_ownership_assertion()
 		visibility: RemoveVisibility::Announced,
 	});
 	harness.process_one();
+}
+
+struct ScanRecorder {
+	asked: mpsc::Sender<(OperatorId, Vec<GroupId>)>,
+}
+
+impl Actor for ScanRecorder {
+	type State = ();
+	type Message = ForgetScan;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		self.asked.send((msg.operator, msg.groups)).expect("the test outlives the scanner");
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+struct Swallow {
+	id: OperatorId,
+}
+
+impl HostOperator for Swallow {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		// Without a state write the step has nothing to commit, and a scan is only asked for after a commit.
+		let key = OperatorStateKey::inner_encoded(GroupId::ROOT, KeyspaceId::CUSTOM_UNMANAGED, []);
+		host.state_set(vec![(key, EncodedPodRow::new(&[1]))])?;
+		Ok(OperatorOutput::all(Diffs::new(), change.changed_at))
+	}
+}
+
+fn swallow_operators() -> CustomOperators {
+	let entry = test_entry(Arc::new(|id| {
+		Box::new(Swallow {
+			id,
+		}) as BoxedHostOperator
+	}));
+	CustomOperators::new(HashMap::from([("swallow".to_string(), entry)]))
+}
+
+fn expired_group() -> GroupId {
+	GroupId::hashed(Hash128(7))
+}
+
+fn managed_harness() -> Harness {
+	let mut h = harness_with(
+		"CREATE TABLE app::t { id: int32 } with { time: processing }",
+		"CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }",
+	);
+	let table = h
+		.source_objects
+		.iter()
+		.find_map(|object| match object {
+			ObjectId::Table(table) => Some(*table),
+			_ => None,
+		})
+		.expect("the view reads the table");
+	let mut flow = FlowDag::builder(h.flow_id);
+	flow.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceTable {
+			table,
+			time_domain: TimeDomain::Processing,
+		},
+	));
+	flow.add_node(FlowNode::new(
+		TIMED,
+		OperatorDef::Apply {
+			operator: "swallow".to_string(),
+			params: Vec::new(),
+			with: ApplyWith {
+				forget: Some(seconds(2)),
+				..ApplyWith::default()
+			},
+		},
+	));
+	flow.add_node(FlowNode::new(
+		SINK,
+		OperatorDef::SinkTableView {
+			view: view_named(&h.engine, "v"),
+		},
+	));
+	flow.add_edge(FlowEdge::new(1, flow.id(), SOURCE, TIMED)).expect("edge");
+	flow.add_edge(FlowEdge::new(2, flow.id(), TIMED, SINK)).expect("edge");
+	h.flow = flow.build();
+	h.custom_operators = swallow_operators();
+	expire_group(&h);
+	h
+}
+
+fn expire_group(h: &Harness) {
+	// Mirrors a fired pass: the group sits in the durable forget queue and its row is still stored.
+	let mut txn = deferred_txn(&h.engine, &h.substrate);
+	let key = managed_key_in(expired_group(), b"k").expect("a fixture id fits the keyspace").into();
+	let mut host = TxnHostContext::with_forget(&mut txn, TIMED, Some(seconds(2)));
+	host.state_set(vec![(key, EncodedPodRow::new(&[1]))]).expect("write the managed row");
+	enqueue(&mut host, &[expired_group()]).expect("queue the group");
+	let pending = txn.take_pending();
+	persist(&h.substrate.operators.clone().expect("the harness substrate carries an operator store"), &pending);
+}
+
+fn group_rows(h: &Harness) -> usize {
+	let store = h.substrate.operators.clone().expect("the harness substrate carries an operator store");
+	store.group_pages(TIMED, &[expired_group()], RowLimit::new(NonZeroU64::new(16).unwrap()), KeyspaceMask::all())
+		.unwrap()
+		.items
+		.len()
+}
+
+fn insert_and_wake(h: &Harness, actor: &FlowActorHandle, id: usize) {
+	h.te.command(&format!("INSERT app::t [{{ id: {id} }}]"));
+	let target = h.engine.current_version().expect("current version");
+	h.await_readable_through(target);
+	h.wake(actor);
+	assert!(h.await_position_at_least(target, seconds(5)).is_some(), "commit {id} must not wait for a scan");
+}
+
+#[test]
+fn a_scanner_that_never_answers_delays_no_commit_and_gets_one_request() {
+	// Waiting on the scan would put its reads back in front of the data; asking again would pile up work.
+	let (asked, requests) = mpsc::channel();
+	let mut h = managed_harness();
+	h.scanner =
+		h.engine.spawner()
+			.spawn_maintenance(
+				"silent-scanner",
+				ScanRecorder {
+					asked,
+				},
+			)
+			.actor_ref()
+			.clone();
+	let actor = h.spawn_actor(h.engine.current_version().expect("current version"));
+
+	for id in 1..=5 {
+		insert_and_wake(&h, &actor, id);
+	}
+
+	let first = h.poll_until(|| requests.try_recv().ok(), seconds(5));
+	assert_eq!(first, Some((TIMED, vec![expired_group()])));
+	assert!(requests.try_recv().is_err(), "a second request went out while the first had no answer");
+	assert_eq!(group_rows(&h), 1, "nothing may be deleted before the scan answers");
+	drop(actor);
+}
+
+#[test]
+fn an_answer_that_finds_the_flow_idle_is_deleted_without_waiting_for_new_data() {
+	// The harness tick is an hour long, so without its own commit an idle flow keeps the group stored.
+	let h = managed_harness();
+	let actor = h.spawn_actor(h.engine.current_version().expect("current version"));
+
+	insert_and_wake(&h, &actor, 1);
+
+	assert!(
+		h.poll_until(|| (group_rows(&h) == 0).then_some(()), seconds(5)).is_some(),
+		"the expired group is still stored although its scan had nothing to wait for"
+	);
+	drop(actor);
+}
+
+struct ScanHolder {
+	held: mpsc::Sender<ForgetScan>,
+}
+
+impl Actor for ScanHolder {
+	type State = ();
+	type Message = ForgetScan;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		self.held.send(msg).expect("the test outlives the scanner");
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+fn managed_row(name: &[u8]) -> (GroupStateKey, EncodedPodRow) {
+	let key = managed_key_in(expired_group(), name).expect("a fixture id fits the keyspace").into();
+	(key, EncodedPodRow::new(&[1]))
+}
+
+#[test]
+fn an_answer_to_a_scan_from_before_a_rebuild_does_not_finish_the_scan_asked_after_it() {
+	// The old answer never saw the late row, so finishing the group on it would leave that row stored for good.
+	let (held, scans) = mpsc::channel();
+	let mut h = managed_harness();
+	let mut txn = deferred_txn(&h.engine, &h.substrate);
+	TxnHostContext::with_forget(&mut txn, TIMED, Some(seconds(2)))
+		.state_set(vec![managed_row(b"late")])
+		.expect("write the late row");
+	enqueue(&mut TxnHostContext::new(&mut txn, TIMED), &[expired_group()]).expect("queue the group");
+	persist(&h.engine.operator_state(), &txn.take_pending());
+	h.scanner =
+		h.engine.spawner()
+			.spawn_maintenance(
+				"holding-scanner",
+				ScanHolder {
+					held,
+				},
+			)
+			.actor_ref()
+			.clone();
+	let actor = h.spawn_actor(h.engine.current_version().expect("current version"));
+	let next_scan = || h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("a commit must ask for a scan");
+	let answer = |rows| {
+		Ok(ForgetScanned {
+			operator: TIMED,
+			whole: vec![expired_group()],
+			rows,
+		})
+	};
+
+	insert_and_wake(&h, &actor, 1);
+	let before = next_scan();
+	let rejected = FlowActorMessage::TickCommitted {
+		result: Err(internal_error!("commit rejected")),
+	};
+	assert!(actor.actor_ref().send(rejected).is_ok(), "send the failed commit that rebuilds the engine");
+	insert_and_wake(&h, &actor, 2);
+	let after = next_scan();
+
+	(before.reply)(answer(vec![managed_row(b"k")]));
+	insert_and_wake(&h, &actor, 3);
+	(after.reply)(answer(vec![managed_row(b"k"), managed_row(b"late")]));
+
+	assert!(
+		h.poll_until(|| (group_rows(&h) == 0).then_some(()), seconds(5)).is_some(),
+		"a row the first scan never saw is still stored after the second scan named it"
+	);
+	drop(actor);
+}
+
+fn deferred_txn(engine: &StandardEngine, substrate: &FlowSubstrate) -> DeferredTransaction {
+	let (version, lease) = engine.acquire_current_snapshot_lease().expect("lease");
+	let query =
+		engine.multi().begin_query_at_version(engine.multi().generate_transaction_id(), &lease).expect("query");
+	let state_query = engine
+		.multi()
+		.begin_query_at_version(engine.multi().generate_transaction_id(), &lease)
+		.expect("state query");
+	DeferredTransaction::new(DeferredParams {
+		ctx: system_ctx(),
+		version,
+		pending: Pending::new(),
+		query: Some(query),
+		state_query: Some(state_query),
+		catalog: engine.catalog(),
+		interceptors: engine.create_interceptors(),
+		clock: engine.clock().clone(),
+		substrate: substrate.clone(),
+		lookup: None,
+	})
 }

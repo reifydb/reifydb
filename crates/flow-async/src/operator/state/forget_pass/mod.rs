@@ -71,6 +71,13 @@ pub fn queue_key(group: GroupId) -> EncodedKey {
 	)
 }
 
+pub(crate) fn queued_group(key: &EncodedKey) -> Result<GroupId, ValueError> {
+	let Some(suffix) = ForgetPassQueueKey::from_suffix_bytes(key.as_slice()) else {
+		return internal_err!("a forget pass queue key of {} bytes does not decode", key.len());
+	};
+	Ok(suffix.group.0)
+}
+
 pub fn enqueue(store: &mut dyn StateStore, groups: &[GroupId]) -> Result<(), ValueError> {
 	reifydb_assertions! {
 		for group in groups {
@@ -125,10 +132,7 @@ pub fn queued(store: &mut dyn StateStore, limit: usize) -> Result<Queued, ValueE
 	let more = page.len() > limit;
 	let mut groups = Vec::with_capacity(page.len().min(limit));
 	for (key, _) in page.into_iter().take(limit) {
-		let Some(suffix) = ForgetPassQueueKey::from_suffix_bytes(key.as_slice()) else {
-			return internal_err!("a forget pass queue key of {} bytes does not decode", key.len());
-		};
-		groups.push(suffix.group.0);
+		groups.push(queued_group(&key)?);
 	}
 	Ok(Queued {
 		groups,

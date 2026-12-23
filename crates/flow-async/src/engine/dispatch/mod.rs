@@ -173,7 +173,8 @@ impl FlowEngineInner {
 			Node::Operator(operator) => {
 				enforce_apply_capabilities(operator.id(), operator.capabilities(), &change);
 				let mut host = TxnHostContext::with_forget(txn, operator.id(), operator.forget())
-					.with_member_states(operator.member_states());
+					.with_member_states(operator.member_states())
+					.with_scans(&mut self.forget_scans);
 				operator.apply(&mut host, change)?
 			}
 			Node::DurableSink(sink) => {

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod drain;
+mod forget;
 mod handler;
 mod lifecycle;
 mod spans;
@@ -48,7 +49,10 @@ use crate::{
 		merge::{HeldReads, ReadCache, ReadStream, StreamRead, UpstreamReads},
 		slice::{HoldCache, SliceComputer, SliceConfig},
 	},
-	control::{actor::spans::WaitSpans, health::FlowHealthRegistry, supervisor::FlowSupervisorMessage},
+	control::{
+		actor::spans::WaitSpans, health::FlowHealthRegistry, scanner::ForgetScan,
+		supervisor::FlowSupervisorMessage,
+	},
 	marker::MarkerMap,
 	progress::{pull_limit::PullLimit, tracker::FlowPositionTracker},
 };
@@ -60,6 +64,7 @@ pub struct FlowActorParams {
 	pub terminal_committer: ActorRef<CommitterMessage>,
 	pub queue: CommitQueue,
 	pub loader: ActorRef<CommitLoaderMessage>,
+	pub scanner: ActorRef<ForgetScan>,
 	pub control: PullLimit,
 	pub custom_operators: CustomOperators,
 	pub substrate: FlowSubstrate,
@@ -90,6 +95,7 @@ pub struct FlowActor {
 	terminal_committer: ActorRef<CommitterMessage>,
 	queue: CommitQueue,
 	loader: ActorRef<CommitLoaderMessage>,
+	scanner: ActorRef<ForgetScan>,
 	control: PullLimit,
 	custom_operators: CustomOperators,
 	substrate: FlowSubstrate,
@@ -201,6 +207,7 @@ pub struct FlowActorState {
 	backlog: bool,
 	split: Option<Split>,
 	expired: Option<Pending>,
+	forget_scan: u64,
 	waits: WaitSpans,
 }
 
@@ -231,6 +238,7 @@ impl FlowActor {
 			terminal_committer: params.terminal_committer,
 			queue: params.queue,
 			loader: params.loader,
+			scanner: params.scanner,
 			control: params.control,
 			custom_operators: params.custom_operators,
 			substrate: params.substrate,

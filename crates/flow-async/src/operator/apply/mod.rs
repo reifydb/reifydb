@@ -41,8 +41,7 @@ use crate::{
 		host::HostContext,
 		join::kept::dictionary_columns,
 		state::{
-			due::{due_drop, managed_latest_key},
-			forget_pass::{StoreForgetter, drain, drain_groups, enqueue},
+			forget_pass::enqueue,
 			seal::{
 				check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted},
 				ledger::{FiredAt, SealLedger},
@@ -412,24 +411,18 @@ fn input_seal(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
 }
 
 pub fn engine_forget(with: &ApplyWith) -> Option<Duration> {
-	with.forget
+	match with.windows.is_windowed() {
+		true => None,
+		false => with.forget,
+	}
 }
 
 fn fire_forget_pass(host: &mut dyn HostContext, fired: DateTime) -> Result<(), ValueError> {
-	let mut retry = !drain(host, &mut StoreForgetter, FORGET_PASS_BATCH)?.queue_is_empty();
 	let due = DueOperatorQueue::<CustomManagedDue>::pop_due(host, &fired.to_order(), FORGET_PASS_BATCH)?;
-	retry |= due.len() == FORGET_PASS_BATCH;
 	let groups: Vec<GroupId> = due.iter().map(|(key, _)| key.group.0).collect();
-	if !groups.is_empty() {
-		enqueue(host, &groups)?;
-		let outcome = drain_groups(host, &groups, &mut StoreForgetter, FORGET_PASS_BATCH * groups.len())?;
-		retry |= !outcome.still_queued.is_empty() || outcome.more;
-		for group in &groups {
-			due_drop(host, &managed_latest_key(*group))?;
-		}
-	}
+	enqueue(host, &groups)?;
 	let retry_at = fired.saturating_add(SEAL_GATE_STEP);
-	let next = match retry {
+	let next = match due.len() == FORGET_PASS_BATCH {
 		true => Some(retry_at),
 		false => DueOperatorQueue::<CustomManagedDue>::earliest(host)?
 			.map(|key| DateTime::from_order(key.threshold.0).max(retry_at)),

@@ -67,6 +67,7 @@ impl FlowEngineInner {
 		if sources.is_empty() {
 			return Ok(0);
 		}
+		self.forget_scans.apply(txn)?;
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
 		let mut budget = TimersPerDispatch::MAX.timers();
@@ -164,7 +165,8 @@ impl FlowEngineInner {
 								operator.id(),
 								operator.forget(),
 							)
-							.with_member_states(operator.member_states());
+							.with_member_states(operator.member_states())
+							.with_scans(&mut self.forget_scans);
 							let outputs = operator.on_timers(&mut host, run)?;
 							if outputs.len() != count {
 								return internal_err!(
@@ -185,7 +187,8 @@ impl FlowEngineInner {
 									operator.id(),
 									operator.forget(),
 								)
-								.with_member_states(operator.member_states());
+								.with_member_states(operator.member_states())
+								.with_scans(&mut self.forget_scans);
 								outputs.push(operator.on_timer(&mut host, timer)?);
 							}
 							outputs

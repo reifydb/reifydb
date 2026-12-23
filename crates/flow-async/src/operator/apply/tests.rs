@@ -7,6 +7,7 @@ use reifydb_core::{
 };
 
 use super::*;
+use crate::{engine::forget_scans::ForgetScans, operator::state::due::managed_latest_key};
 
 const OP: OperatorId = OperatorId(1);
 const MINTS: DictionaryId = DictionaryId(1);
@@ -171,6 +172,7 @@ fn a_zero_forget_alone_gives_a_zero_drop_and_no_hold() {
 }
 
 use std::{
+	num::NonZeroU64,
 	ops::Bound,
 	slice::from_ref,
 	sync::{
@@ -181,18 +183,24 @@ use std::{
 
 use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
+	actors::flow::ForgetScanned,
 	common::CommitVersion,
-	interface::catalog::{id::object::TableId, object::ObjectId},
+	interface::{
+		catalog::{id::object::TableId, object::ObjectId},
+		store::RowLimit,
+	},
 	key::operator::{
 		keyspace::{due::CustomManagedDueKey, timer::TimerWheelKey},
 		state::{
 			GroupStateKey, KeyspaceId,
 			group::GroupId,
+			mask::KeyspaceMask,
 			range::{managed_key_in, unmanaged_key_in},
 		},
 	},
 	state::{timer::StateStore, typed::SuffixBytes},
 };
+use reifydb_store_operator::api::StateRead;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::secs, util::hash::Hash128};
 
@@ -324,6 +332,32 @@ fn fire(
 	.unwrap()
 }
 
+fn fire_and_free(
+	engine: &TestEngine,
+	operator: &mut ApplyOperator,
+	txn: &mut DeferredTransaction,
+	millis: i64,
+) -> Option<OperatorOutput> {
+	// The pass only queues groups, so without a scan and its answer no row is ever freed.
+	let store = engine.inner().operator_state();
+	let emitted = fire(operator, txn, TimerKind::ForgetPass, millis);
+	persist(&store, &txn.take_pending());
+	let mut scans = ForgetScans::default();
+	while let Some(asked) = scans.request(&store, &[OP]).unwrap() {
+		let page = store
+			.group_pages(OP, &asked.groups, RowLimit::new(NonZeroU64::MAX), KeyspaceMask::all())
+			.unwrap();
+		scans.accept(ForgetScanned {
+			operator: OP,
+			whole: asked.groups,
+			rows: page.items,
+		});
+		scans.apply(txn).unwrap();
+		persist(&store, &txn.take_pending());
+	}
+	emitted
+}
+
 #[test]
 fn a_managed_write_arms_at_the_next_tenth_of_a_second_after_forget_never_earlier() {
 	let engine = TestEngine::new();
@@ -369,7 +403,7 @@ fn a_rewrite_inside_the_forget_moves_the_groups_due_entry_to_the_last_write() {
 	assert_eq!(due_entries(&mut txn), 1, "the rewrite replaces the first due entry instead of adding one");
 	assert_eq!(latest_entries(&mut txn), 1);
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 13_000);
 
 	assert_eq!(
 		keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED),
@@ -377,7 +411,7 @@ fn a_rewrite_inside_the_forget_moves_the_groups_due_entry_to_the_last_write() {
 		"the first write's due must not free the rewritten group"
 	);
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 15_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 15_000);
 
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "the rewrite's due frees the group");
 	assert_eq!(due_entries(&mut txn), 0);
@@ -397,7 +431,7 @@ fn a_late_write_never_moves_a_groups_forget_pass_earlier() {
 	assert_eq!(due_entries(&mut txn), 1, "the late write keeps one due entry for the group");
 	assert_eq!(latest_entries(&mut txn), 1);
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 13_000);
 
 	assert_eq!(
 		keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED),
@@ -405,7 +439,7 @@ fn a_late_write_never_moves_a_groups_forget_pass_earlier() {
 		"the late write's due must not free the group the newer write keeps"
 	);
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 15_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 15_000);
 
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "the newer write's due frees the group");
 	assert_eq!(due_entries(&mut txn), 0);
@@ -470,7 +504,7 @@ fn a_forget_pass_fire_frees_the_groups_due_by_it_and_keeps_the_rest() {
 	write_at(&mut txn, 11_500, span, &managed_key(group(2))).unwrap();
 	write_at(&mut txn, 10_000, span, &managed_key(GroupId::ROOT)).unwrap();
 
-	let emitted = fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+	let emitted = fire_and_free(&engine, &mut operator, &mut txn, 13_000);
 
 	assert!(emitted.is_none(), "a forget pass fire emits nothing");
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "group 1 was due at 13s");
@@ -490,7 +524,7 @@ fn a_capped_forget_pass_fire_arms_a_retry_that_frees_the_rest() {
 		write_at(&mut txn, 10_000, span, &managed_key(group(n))).unwrap();
 	}
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 13_000);
 
 	assert_eq!(due_entries(&mut txn), 1, "one fire frees at most 256 groups");
 	assert_eq!(
@@ -499,7 +533,7 @@ fn a_capped_forget_pass_fire_arms_a_retry_that_frees_the_rest() {
 		"the capped fire moves its one timer to the retry 1ms later"
 	);
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_001);
+	fire_and_free(&engine, &mut operator, &mut txn, 13_001);
 
 	assert_eq!(due_entries(&mut txn), 0);
 	assert_eq!((1..=257).map(|n| keys(&mut txn, group(n), KeyspaceId::CUSTOM_MANAGED)).sum::<usize>(), 0);
@@ -518,13 +552,13 @@ fn each_group_is_forgotten_at_its_own_due_through_one_timer() {
 
 	assert_eq!(forget_pass_timers(&mut txn), vec![12_100], "one timer, at the earliest due");
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 13_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 13_000);
 
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "group 1 was due at 13s");
 	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 1, "group 2 is due at 14.6s");
 	assert_eq!(forget_pass_timers(&mut txn), vec![14_600], "the fire re-arms the next earliest due");
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 15_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 15_000);
 
 	assert_eq!(keys(&mut txn, group(2), KeyspaceId::CUSTOM_MANAGED), 0, "group 2 is forgotten at its due");
 	assert_eq!(due_entries(&mut txn), 0);
@@ -624,7 +658,7 @@ fn a_fire_pops_dues_through_its_own_in_due_order_up_to_the_batch() {
 		write_at(&mut txn, 11_000, span, &managed_key(group(n))).unwrap();
 	}
 
-	fire(&mut operator, &mut txn, TimerKind::ForgetPass, 14_000);
+	fire_and_free(&engine, &mut operator, &mut txn, 14_000);
 
 	assert_eq!(keys(&mut txn, group(1), KeyspaceId::CUSTOM_MANAGED), 0, "the earliest due pops first");
 	let left = queued_dues(&mut txn);

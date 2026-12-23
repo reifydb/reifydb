@@ -56,6 +56,9 @@ pub(crate) fn message_kind(message: &FlowActorMessage) -> &'static str {
 		FlowActorMessage::ExpireCommitted {
 			..
 		} => "expire_committed",
+		FlowActorMessage::ForgetScanned {
+			..
+		} => "forget_scanned",
 		FlowActorMessage::CheckpointNow {
 			..
 		} => "checkpoint_now",

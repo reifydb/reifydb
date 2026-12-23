@@ -3,6 +3,7 @@
 
 mod dispatch;
 mod flows;
+pub mod forget_scans;
 pub mod output_watermark_hold;
 mod process;
 pub mod register;
@@ -17,6 +18,7 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
+	actors::flow::ForgetScanned,
 	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
@@ -24,13 +26,16 @@ use reifydb_core::{
 		id::object::{TableId, ViewId},
 		object::ObjectId,
 	},
+	internal_err,
 };
 use reifydb_flow::analyzer::{FlowDependencyGraph, FlowGraphAnalyzer};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
+	engine::forget_scans::{ForgetScanRequest, ForgetScans},
 	operator::{
 		BoxedHostOperator, HostOperator, metrics::OperatorMetricsRegistry, provider::OperatorProvider,
 		sink::BoxedDurableSink,
@@ -60,6 +65,7 @@ pub struct FlowEngineInner {
 	pub(crate) source_domains: BTreeMap<(FlowId, OperatorId), TimeDomain>,
 	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
 	pub(crate) forget_pass_held: bool,
+	pub(crate) forget_scans: ForgetScans,
 }
 
 impl FlowEngineInner {
@@ -97,7 +103,28 @@ impl FlowEngineInner {
 			source_domains: BTreeMap::new(),
 			staged_source_watermarks: HashMap::new(),
 			forget_pass_held: false,
+			forget_scans: ForgetScans::default(),
 		}
+	}
+
+	pub fn request_forget_scan(&mut self) -> Result<Option<ForgetScanRequest>, ValueError> {
+		let operators: Vec<OperatorId> = self
+			.operators
+			.values()
+			.filter(|operator| operator.forget().is_some())
+			.map(|operator| operator.id())
+			.collect();
+		if operators.is_empty() {
+			return Ok(None);
+		}
+		let Some(store) = self.substrate.operators.as_ref() else {
+			return internal_err!("an engine without an operator store runs an operator with forget");
+		};
+		self.forget_scans.request(store, &operators)
+	}
+
+	pub fn accept_forget_scan(&mut self, scanned: ForgetScanned) {
+		self.forget_scans.accept(scanned);
 	}
 
 	#[instrument(name = "flow::engine::sample", level = "debug", skip_all)]

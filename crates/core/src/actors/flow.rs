@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorHandle},
 	sync::rwlock::RwLock,
@@ -17,12 +17,23 @@ use crate::{
 	common::CommitVersion,
 	delta::RemoveVisibility,
 	interface::{
-		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
+		catalog::{
+			flow::{FlowId, OperatorId},
+			id::object::ViewId,
+			object::ObjectId,
+		},
 		commit::Loaded,
 	},
+	key::operator::state::{GroupStateKey, group::GroupId},
 };
 
 pub type FlowActorHandle = ActorHandle<FlowActorMessage>;
+
+pub struct ForgetScanned {
+	pub operator: OperatorId,
+	pub whole: Vec<GroupId>,
+	pub rows: Vec<(GroupStateKey, EncodedPodRow)>,
+}
 
 pub enum FlowActorMessage {
 	Drain,
@@ -66,6 +77,11 @@ pub enum FlowActorMessage {
 
 	ExpireCommitted {
 		result: Result<(), ValueError>,
+	},
+
+	ForgetScanned {
+		scan: u64,
+		outcome: Result<ForgetScanned, ValueError>,
 	},
 
 	CheckpointNow {

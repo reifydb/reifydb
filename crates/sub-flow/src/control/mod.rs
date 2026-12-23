@@ -4,4 +4,5 @@
 pub(crate) mod actor;
 pub(crate) mod evictor;
 pub(crate) mod health;
+pub(crate) mod scanner;
 pub(crate) mod supervisor;
