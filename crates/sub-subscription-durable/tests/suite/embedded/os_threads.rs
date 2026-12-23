@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::{
+	sync::mpsc::{Receiver, Sender, channel},
+	thread,
+};
 
 use super::*;
 
@@ -36,6 +39,29 @@ impl Gate {
 
 	fn pass(&self) {
 		self.open.send(()).unwrap();
+	}
+}
+
+#[test]
+fn the_callback_runs_on_a_subscription_thread() {
+	// User code must never run outside the subscription pool, otherwise it can block the pool it lands on.
+	for acknowledge in [DurableAcknowledge::PerBatch, DurableAcknowledge::PerRecord] {
+		let h = harness();
+		let threads = Arc::new(Mutex::new(Vec::new()));
+		let names = threads.clone();
+		h.db.durable_consume_as_root(FEED, "w1", options(3, acknowledge), move |_| {
+			names.lock().unwrap().push(thread::current().name().unwrap_or_default().to_string());
+			DurableMark::Accept
+		})
+		.unwrap();
+
+		h.insert(&[1, 2, 3, 4, 5, 6, 7]);
+		h.insert(&[8]);
+
+		h.await_counters("feed", |counters| counters.done == 8);
+		let threads = threads.lock().unwrap();
+		assert_eq!(threads.len(), 8, "{acknowledge:?}");
+		assert!(threads.iter().all(|name| name.starts_with("subscription")), "{threads:?}");
 	}
 }
 

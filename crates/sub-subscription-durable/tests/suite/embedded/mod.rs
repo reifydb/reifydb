@@ -3,10 +3,7 @@
 
 mod os_threads;
 
-use std::{
-	sync::{Arc, Mutex},
-	thread,
-};
+use std::sync::{Arc, Mutex};
 
 use reifydb::{DurableAcknowledge, DurableConsumeOptions, DurableMark, DurableRecord};
 use reifydb_testing::{db::TestDb, prelude::*};
@@ -45,16 +42,14 @@ fn await_seen(db: &TestDb, seen: &Seen, count: usize) -> Vec<(i32, u32)> {
 }
 
 #[test]
-fn accepted_records_arrive_once_in_order_on_a_subscription_thread() {
-	// Every batch must be answered before the next one, and user code must never run outside the subscription pool.
+fn accepted_records_arrive_once_in_order() {
+	// Every batch must be answered before the next one, otherwise a record is lost or arrives twice.
 	for acknowledge in [DurableAcknowledge::PerBatch, DurableAcknowledge::PerRecord] {
 		let h = harness();
 		let seen = Seen::default();
-		let threads = Arc::new(Mutex::new(Vec::new()));
-		let (log, names) = (seen.clone(), threads.clone());
+		let log = seen.clone();
 		let consumer =
 			h.db.durable_consume_as_root(FEED, "w1", options(3, acknowledge), move |record| {
-				names.lock().unwrap().push(thread::current().name().unwrap_or_default().to_string());
 				log.lock().unwrap().push(id_and_attempt(record));
 				DurableMark::Accept
 			})
@@ -68,8 +63,6 @@ fn accepted_records_arrive_once_in_order_on_a_subscription_thread() {
 		assert_eq!((counters.depth, counters.in_flight, counters.dead), (0, 0, 0), "{acknowledge:?}");
 		let want: Vec<(i32, u32)> = (1..=8).map(|id| (id, 1)).collect();
 		assert_eq!(*seen.lock().unwrap(), want, "{acknowledge:?}");
-		let threads = threads.lock().unwrap();
-		assert!(threads.iter().all(|name| name.starts_with("subscription")), "{threads:?}");
 	}
 }
 
