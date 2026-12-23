@@ -335,6 +335,20 @@ pub trait DbExt: AsDatabase {
 		}
 	}
 
+	fn poll_until_advancing<T>(&self, poll: impl FnMut() -> Option<T>, timeout: impl Into<Duration>) -> Option<T> {
+		let mut poll = poll;
+		let mut wait = Wait::new(self.database(), timeout.into(), true);
+		loop {
+			if let Some(value) = poll() {
+				return Some(value);
+			}
+			if wait.expired() {
+				return None;
+			}
+			wait.step();
+		}
+	}
+
 	fn idle_for_advancing(&self, window: impl Into<Duration>) {
 		let mut wait = Wait::new(self.database(), window.into(), true);
 		while !wait.expired() {
