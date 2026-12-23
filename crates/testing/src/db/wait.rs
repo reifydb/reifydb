@@ -35,7 +35,7 @@ impl<'a> Wait<'a> {
 
 	#[cfg(reifydb_dst)]
 	pub(crate) fn new(db: &'a Database, timeout: ValueDuration, moves_time: bool) -> Self {
-		let steps = timeout.to_std().as_nanos() / POLL_STEP.to_std().as_nanos();
+		let steps = timeout.to_std().as_nanos().div_ceil(POLL_STEP.to_std().as_nanos());
 		Self {
 			db,
 			moves_time,
