@@ -11,7 +11,7 @@ use std::{
 use parking_lot::{Mutex, MutexGuard};
 
 pub struct MutexInner<T> {
-	inner: Mutex<T>,
+	pub(crate) inner: Mutex<T>,
 }
 
 impl<T: fmt::Debug> fmt::Debug for MutexInner<T> {

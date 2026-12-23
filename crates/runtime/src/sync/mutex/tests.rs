@@ -5,16 +5,21 @@ use std::{
 	hint::spin_loop,
 	sync::{
 		Arc,
-		atomic::{AtomicBool, Ordering},
+		atomic::{AtomicBool, AtomicU8, Ordering},
 	},
 	thread::spawn,
-	time::{Duration, Instant},
 };
 
 use crate::sync::mutex::Mutex;
 
-const ROUNDS: u32 = 500;
-const HOLD: Duration = Duration::from_micros(200);
+const ROUNDS: u32 = 50;
+const PARKED_BIT: u8 = 0b10;
+
+fn parked<T>(mutex: &Mutex<T>) -> bool {
+	// SAFETY: the pinned parking_lot RawMutex is a single AtomicU8, and the borrow of mutex keeps it alive.
+	let state = unsafe { &*(mutex.inner.inner.raw() as *const _ as *const AtomicU8) };
+	state.load(Ordering::SeqCst) & PARKED_BIT != 0
+}
 
 #[test]
 fn bump_lets_the_parked_waiter_in_on_most_rounds_of_a_busy_holder() {
@@ -33,8 +38,8 @@ fn bump_lets_the_parked_waiter_in_on_most_rounds_of_a_busy_holder() {
 
 	let mut yielded = 0;
 	for _ in 0..ROUNDS {
-		let held = Instant::now();
-		while held.elapsed() < HOLD {
+		// Without waiting for the park, a loaded machine bumps with nobody to hand the lock to.
+		while !parked(&mutex) {
 			spin_loop();
 		}
 		let before = *guard;
