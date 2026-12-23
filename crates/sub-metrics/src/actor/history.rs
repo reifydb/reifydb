@@ -85,7 +85,7 @@ fn request_history_rows(pending: &[RequestExecutedEvent]) -> Vec<Params> {
 					Value::Utf8(
 						statements
 							.iter()
-							.map(|s| s.normalized_rql.as_str())
+							.map(|s| s.normalized_rql.as_ref())
 							.collect::<Vec<&str>>()
 							.join("; "),
 					),

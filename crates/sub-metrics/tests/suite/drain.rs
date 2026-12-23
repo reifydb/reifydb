@@ -67,7 +67,7 @@ fn executed_requests_drain_into_both_ringbuffers() {
 			fingerprint: RequestFingerprint::default(),
 			statements: vec![StatementMetrics {
 				fingerprint: StatementFingerprint::new(7),
-				normalized_rql: "from test::t".to_string(),
+				normalized_rql: "from test::t".into(),
 				compile_duration: Duration::from_microseconds(40).unwrap(),
 				execute_duration: Duration::from_microseconds(80).unwrap(),
 				rows_affected: 2,

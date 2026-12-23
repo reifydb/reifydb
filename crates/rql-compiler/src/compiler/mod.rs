@@ -36,13 +36,16 @@ use reifydb_rql_plan::{
 	instruction::{Addr, Instruction},
 	query::QueryPlan,
 };
-use reifydb_rql_syntax::ast::{ast::AstStatement, parse};
+use reifydb_rql_syntax::{
+	ast::{ast::AstStatement, parse, parse_tokens},
+	token::masked::lex_masked,
+};
 use reifydb_runtime::cache::sync::SyncLru;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, util::hash::xxh3_128, value::system_columns::SystemColumn};
 
 use crate::{
-	fingerprint::statement::{fingerprint_statement, normalize_statement},
+	fingerprint::statement::fingerprint_of,
 	optimize::optimize_physical,
 	plan::{
 		logical::{LogicalPlan, compile::find_remote_target},
@@ -63,7 +66,7 @@ pub struct Compiled {
 	pub instructions: Arc<[Instruction]>,
 	pub is_output: bool,
 	pub fingerprint: StatementFingerprint,
-	pub normalized_rql: String,
+	pub normalized_rql: Arc<str>,
 	pub named_system_columns: Vec<SystemColumn>,
 }
 
@@ -163,8 +166,9 @@ impl Compiler {
 			return Ok(CompilationResult::Ready(cached));
 		}
 
-		let source: Arc<str> = Arc::from(query);
-		let statements = parse(&source)?;
+		let lex = lex_masked(Arc::from(query))?;
+		let tokens = lex.tokens.clone();
+		let statements = parse_tokens(lex.tokens)?;
 
 		let has_ddl = statements.iter().any(|s| s.contains_ddl());
 		let total_statements = statements.len();
@@ -181,8 +185,7 @@ impl Compiler {
 		let mut plans = Vec::new();
 		for statement in statements {
 			let is_output = statement.is_output;
-			let fingerprint = fingerprint_statement(&statement);
-			let normalized_rql = normalize_statement(&statement)?;
+			let (fingerprint, normalized_rql) = fingerprint_of(&tokens, &statement);
 			if let Some(mut physical) = plan(&self.0.catalog, tx, statement, &policy)? {
 				optimize_physical(&mut physical);
 				let named_system_columns = named_system_columns(&mut physical)?;
@@ -235,15 +238,15 @@ impl Compiler {
 			return Ok(None);
 		}
 
-		let source: Arc<str> = Arc::from(state.query.as_str());
-		let statements = parse(&source)?;
+		let lex = lex_masked(Arc::from(state.query.as_str()))?;
+		let tokens = lex.tokens.clone();
+		let statements = parse_tokens(lex.tokens)?;
 		let idx = state.current;
 		state.current += 1;
 
 		let statement = statements.into_iter().nth(idx).unwrap();
 		let is_output = statement.is_output;
-		let fingerprint = fingerprint_statement(&statement);
-		let normalized_rql = normalize_statement(&statement)?;
+		let (fingerprint, normalized_rql) = fingerprint_of(&tokens, &statement);
 		if let Some(mut physical) = plan(&self.0.catalog, tx, statement, policy)? {
 			optimize_physical(&mut physical);
 			let named_system_columns = named_system_columns(&mut physical)?;

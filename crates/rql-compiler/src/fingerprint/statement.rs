@@ -5,45 +5,59 @@ use std::sync::Arc;
 
 use reifydb_model::fingerprint::StatementFingerprint;
 use reifydb_rql_syntax::{
-	ast::ast::AstStatement,
-	token::{token::TokenKind, tokenize},
+	ast::{ast::AstStatement, parse_tokens},
+	token::{
+		masked::shape_hash,
+		operator::Operator,
+		separator::Separator,
+		token::{Token, TokenKind, Tokens},
+		tokenize,
+	},
 };
-use reifydb_value::{error::ValueError, util::hash::xxh3_128};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use super::walk::{FingerprintBuffer, fingerprint_ast_slice};
-
-pub fn fingerprint_statement(statement: &AstStatement) -> StatementFingerprint {
-	let mut buf = FingerprintBuffer::new();
-	buf.write_u8(statement.has_pipes as u8);
-	buf.write_u8(statement.is_output as u8);
-	fingerprint_ast_slice(&mut buf, &statement.nodes);
-	StatementFingerprint(xxh3_128(buf.as_bytes()))
+pub fn statement_fingerprints(source: &Arc<str>) -> Result<Vec<(StatementFingerprint, Arc<str>)>, ValueError> {
+	let tokens = tokenize(Arc::clone(source))?;
+	let statements = parse_tokens(tokens.clone())?;
+	Ok(statements.iter().map(|statement| fingerprint_of(&tokens, statement)).collect())
 }
 
-pub fn normalize_statement(statement: &AstStatement) -> Result<String, ValueError> {
-	let rql = statement.rql.text();
-	let tokens = tokenize(Arc::from(rql))?;
+pub(crate) fn fingerprint_of(tokens: &Tokens<TokenKind>, statement: &AstStatement) -> (StatementFingerprint, Arc<str>) {
+	let part = statement_tokens(tokens, statement);
+	(StatementFingerprint(shape_hash(tokens, part).0), normalized_text(tokens, part))
+}
 
-	let mut normalized = String::with_capacity(rql.len());
-	let mut last_end = 0;
+fn statement_tokens<'a>(tokens: &'a Tokens<TokenKind>, statement: &AstStatement) -> &'a [Token<TokenKind>] {
+	let Fragment::Statement {
+		range,
+		..
+	} = &statement.rql
+	else {
+		panic!("a parsed statement must hold its range in the query");
+	};
+	let all = tokens.as_slice();
+	let start = all.partition_point(|token| token.span.outer_start < range.start);
+	let end = all.partition_point(|token| token.span.outer_end <= range.end);
+	match &all[start..end] {
+		[part @ .., last] if last.is_separator(Separator::Semicolon) => part,
+		part => part,
+	}
+}
 
-	for token in tokens.as_slice() {
-		let offset = token.span.outer_start as usize;
-		let source_end = token.span.outer_end as usize;
-		if offset > last_end {
-			normalized.push_str(&rql[last_end..offset]);
+fn normalized_text(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Arc<str> {
+	let mut text = String::new();
+	let mut after_joiner = true;
+	for token in part {
+		let is_joiner = token.is_operator(Operator::DoubleColon) || token.is_operator(Operator::Dot);
+		if !after_joiner && !is_joiner {
+			text.push(' ');
 		}
 		if matches!(token.kind, TokenKind::Literal(_)) {
-			normalized.push('?');
+			text.push('?');
 		} else {
-			normalized.push_str(&rql[offset..source_end]);
+			text.push_str(&tokens.source()[token.span.outer_start as usize..token.span.outer_end as usize]);
 		}
-		last_end = source_end;
+		after_joiner = is_joiner;
 	}
-
-	if last_end < rql.len() {
-		normalized.push_str(&rql[last_end..]);
-	}
-
-	Ok(normalized)
+	Arc::from(text)
 }

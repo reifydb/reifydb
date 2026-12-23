@@ -259,14 +259,14 @@ fn one_text_argument_routines_answer_like_the_column_form() {
 		"Ok(Utf8(\"499f7be5356c270a820bced10f881623a2c625479f8e0d94d5e8dcacfd2a15d9\"))",
 		"Ok(Utf8(\"888e69aa5f530f20ef950a44e4699a6405d6b013ec98d9351175d4b342308239\"))",
 		"Ok(Utf8(\"0x99aa06d3014798d86001c324468d497f\"))",
-		"Ok(Utf8(\"0x57c914f69eb2c5584455c989e3667a2e\"))",
+		"Ok(Utf8(\"0xa5c281a6793f4a474230f3141f303ddb\"))",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"Error AST_001\\\\n  Unexpected character 'ü' at line 1, column 5\\\\n\\\\nHELP\\\\n  Check syntax and token format\\\\n\\\\n\\\" }\")",
 		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"Error AST_001\\\\n  Unexpected character 'ß' at line 1, column 1\\\\n\\\\nHELP\\\\n  Check syntax and token format\\\\n\\\\n\\\" }\")",
-		"Ok(Utf8(\"0x2be5f525453bb91e91676501616ac288\"))",
-		"Ok(Utf8(\"0x9ecdc3ca6092a74319ba73eb2529c9de\"))",
-		"Ok(Utf8(\"0x1b55fe52b490813c3bbcc11bb6271ce0\"))",
-		"Ok(Utf8(\"0x01b65795f6e08c4794c335c6a7378613\"))",
-		"Ok(Utf8(\"0x5362ad015fe5a8adaf6571337c6bb0ba\"))",
+		"Ok(Utf8(\"0xb096c92855f62066d2ac2b58f0f0df8c\"))",
+		"Ok(Utf8(\"0x37534992debdd280b40aebccc581cd30\"))",
+		"Ok(Utf8(\"0xde90431f609946d2c222c13defef1901\"))",
+		"Ok(Utf8(\"0x639ef7dfe65d33dcac106eacb3c791aa\"))",
+		"Ok(Utf8(\"0x91ea70739173dea35f368d61f5f1fc99\"))",
 	]);
 	let inputs = ["", "a", "  Grüße Ünïcode  ", "ß", "deadbeef", "3yZe7d", "aGVsbG8=", "aGVsbG8", "from a::b"];
 	for function in single_text_routines() {

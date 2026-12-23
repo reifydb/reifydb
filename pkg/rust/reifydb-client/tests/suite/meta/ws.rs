@@ -55,7 +55,7 @@ fn query_with_meta_json() {
 	run_with_format(WireFormat::Frames, |client| async move {
 		let result = client.query_with_meta("MAP {v: 1}", None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
-		assert_eq!(meta.fingerprint, "0x2090d86891040dcd68a505f1a1ae93f9");
+		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
 		assert_eq!(result.frames.len(), 1);
 		client.close().await.unwrap();
@@ -89,7 +89,7 @@ fn query_with_meta_rbcf() {
 	run_with_format(WireFormat::Rbcf, |client| async move {
 		let result = client.query_with_meta("MAP {v: 1}", None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
-		assert_eq!(meta.fingerprint, "0x2090d86891040dcd68a505f1a1ae93f9");
+		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
 		assert_eq!(result.frames.len(), 1);
 		client.close().await.unwrap();

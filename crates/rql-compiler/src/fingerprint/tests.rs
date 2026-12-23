@@ -4,21 +4,18 @@
 use std::sync::Arc;
 
 use reifydb_model::fingerprint::{RequestFingerprint, StatementFingerprint};
-use reifydb_rql_syntax::ast::parse;
 
-use super::{request::fingerprint_request, statement::fingerprint_statement};
+use super::{request::fingerprint_request, statement::statement_fingerprints};
 
 fn fp(query: &str) -> StatementFingerprint {
-	let shared_source: Arc<str> = Arc::from(query);
-	let stmts = parse(&shared_source).unwrap();
-	assert_eq!(stmts.len(), 1, "expected single statement for: {query}");
-	fingerprint_statement(&stmts[0])
+	let statements = statement_fingerprints(&Arc::from(query)).unwrap();
+	assert_eq!(statements.len(), 1, "expected single statement for: {query}");
+	statements[0].0
 }
 
 fn fp_request(query: &str) -> (Vec<StatementFingerprint>, RequestFingerprint) {
-	let shared_source: Arc<str> = Arc::from(query);
-	let stmts = parse(&shared_source).unwrap();
-	let fps: Vec<_> = stmts.iter().map(|s| fingerprint_statement(s)).collect();
+	let statements = statement_fingerprints(&Arc::from(query)).unwrap();
+	let fps: Vec<_> = statements.iter().map(|(fingerprint, _)| *fingerprint).collect();
 	let req = fingerprint_request(&fps);
 	(fps, req)
 }
@@ -203,4 +200,61 @@ fn lookup_using_columns_are_part_of_the_fingerprint() {
 		fp("FROM orders INNER LOOKUP { FROM users } AS u USING (user_id, u.id) WITH { emit: false }"),
 		fp("FROM orders INNER LOOKUP { FROM users } AS u USING (buyer_id, u.id) WITH { emit: false }"),
 	);
+}
+
+fn normalized(query: &str) -> Vec<String> {
+	statement_fingerprints(&Arc::from(query)).unwrap().into_iter().map(|(_, text)| text.to_string()).collect()
+}
+
+#[test]
+fn the_normalized_text_joins_tokens_by_one_space_and_hides_literals() {
+	// The stats show this text; source spacing or a literal value in it would give one row per spelling.
+	assert_eq!(normalized("FROM  users\n\tFILTER {id == 42}"), vec!["FROM users FILTER { id == ? }"]);
+	assert_eq!(
+		normalized("INSERT users [{id: 1, name: 'alice', on: true, gone: none}]"),
+		vec!["INSERT users [ { id : ? , name : ? , on : ? , gone : ? } ]"]
+	);
+}
+
+#[test]
+fn the_normalized_text_keeps_qualified_names_unspaced() {
+	// A name must read as written in the stats; a space around `::` or `.` shows `test :: t` to the user.
+	assert_eq!(normalized("from test::t filter { v > 10 }"), vec!["from test::t filter { v > ? }"]);
+	assert_eq!(normalized("from test :: t map { t . v }"), vec!["from test::t map { t.v }"]);
+}
+
+#[test]
+fn each_statement_of_a_text_gets_its_own_fingerprint_and_text() {
+	// Only the parser knows where a statement ends; one fingerprint per `;` would merge the first two.
+	let rql = "if $x { insert t [{ id: 1 }] } from t filter { v > 10 }; from u";
+
+	let statements = statement_fingerprints(&Arc::from(rql)).unwrap();
+
+	assert_eq!(statements.len(), 3);
+	assert_eq!(statements[1].0, fp("from t filter { v > 99 }"), "a statement hashes alike alone and inside a text");
+	assert_eq!(statements[2].0, fp("from u"));
+	assert_eq!(
+		normalized(rql),
+		vec!["if $x { insert t [ { id : ? } ] }", "from t filter { v > ? }", "from u"],
+		"a statement's text must hold its own tokens only"
+	);
+}
+
+#[test]
+fn booleans_share_a_fingerprint_and_none_does_not_share_with_a_number() {
+	// Two fingerprints per boolean flag double the stats rows; none hashed as a number hides a different plan.
+	assert_eq!(fp("FROM users FILTER {x == true}"), fp("FROM users FILTER {x == false}"));
+	assert_ne!(fp("FROM users FILTER {x == none}"), fp("FROM users FILTER {x == 5}"));
+}
+
+#[test]
+fn keyword_case_is_part_of_the_fingerprint() {
+	// The fingerprint follows the text as written, exactly as the plan cache key does.
+	assert_ne!(fp("FROM users"), fp("from users"));
+}
+
+#[test]
+fn spacing_and_comments_are_not_part_of_the_fingerprint() {
+	// A fingerprint that hashes raw text splits one statement shape into one stats row per formatting.
+	assert_eq!(fp("FROM users FILTER {id == 1}"), fp("FROM users\n  FILTER { id == 1 } # note"));
 }

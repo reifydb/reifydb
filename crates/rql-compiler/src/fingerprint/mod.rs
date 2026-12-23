@@ -3,7 +3,6 @@
 
 pub mod request;
 pub mod statement;
-mod walk;
 
 #[cfg(test)]
 mod tests;
