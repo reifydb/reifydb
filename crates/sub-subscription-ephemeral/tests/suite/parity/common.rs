@@ -233,6 +233,7 @@ pub fn run_path_hydrate_then_commands(rql: &str, hydrated: &[Row], commands: &[S
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
 
 	for command in commands {
+		db.idle_for_advancing(Duration::from_milliseconds_const(1));
 		db.command(command);
 	}
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
