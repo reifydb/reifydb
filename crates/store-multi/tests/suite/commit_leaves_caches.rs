@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, HashMap},
+	ops::Bound,
 	slice::from_ref,
 	sync::{
 		Arc,
@@ -11,7 +12,7 @@ use std::{
 	thread::scope,
 };
 
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::{key::encoded::EncodedKeyRange, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
@@ -38,6 +39,8 @@ const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 const BUCKETS: u64 = 6;
 const ROWS_PER_BUCKET: u64 = 120;
 const VERSIONS: u64 = 40;
+const SAVED_BUCKETS: u64 = 64;
+const FULL_BUCKETS: u64 = 8;
 
 type Rows = BTreeMap<u64, String>;
 
@@ -333,4 +336,66 @@ fn scans_racing_commits_and_flushes_stay_right_while_the_range_cache_evicts() {
 	let store = race(ByteSize::from_kib(48));
 	let evictions: u64 = store.range_shard_metrics().iter().map(|shard| shard.counters.evictions).sum();
 	assert!(evictions > 0, "the budget never forced an eviction, so the race under test never ran");
+}
+
+fn scan_row(store: &StandardMultiStore, row: u64, read: u64) -> Option<String> {
+	let at = RowKey::encoded(STORAGE, row);
+	let only = EncodedKeyRange::new(Bound::Included(at.clone()), Bound::Included(at));
+	let scope = MultiVersionScope::AsOf {
+		read: CommitVersion(read),
+	};
+	store.range(&system_ctx(), only, scope, 2)
+		.next()
+		.map(|found| String::from_utf8(found.unwrap().bytes.to_vec()).unwrap())
+}
+
+#[test]
+fn a_scan_before_a_commit_of_half_a_million_rows_keeps_every_saved_row_while_that_commit_runs() {
+	// A commit that clears cached rows one by one leaves a claim without its row for as long as it runs.
+	let (store, _guard) = store_with(ByteSize::from_mib(64));
+	let saved: Vec<u64> = (1..=SAVED_BUCKETS).map(|bucket| (bucket << 16) | 7).collect();
+	commit(&store, &saved.iter().map(|row| (*row, Some("old".into()))).collect::<Vec<_>>(), 1);
+	flush(&store, 1);
+	for row in &saved {
+		assert_eq!(
+			scan_row(&store, *row, 1).as_deref(),
+			Some("old"),
+			"row {row} must be cached before the commit"
+		);
+	}
+
+	let mut changes: Vec<(u64, Option<String>)> = (1..=FULL_BUCKETS)
+		.flat_map(|bucket| (0..=u16::MAX as u64).map(move |n| ((bucket << 16) | n, Some("new".into()))))
+		.collect();
+	changes.extend(saved.iter().skip(FULL_BUCKETS as usize).map(|row| (*row, Some("new".into()))));
+
+	let running = AtomicUsize::new(1);
+	let scans_during_the_commit = scope(|threads| {
+		threads.spawn(|| {
+			commit(&store, &changes, 2);
+			running.store(0, Ordering::SeqCst);
+		});
+		let mut scans = 0;
+		while running.load(Ordering::SeqCst) == 1 {
+			for row in &saved {
+				assert_eq!(
+					scan_row(&store, *row, 1).as_deref(),
+					Some("old"),
+					"row {row} went missing at version 1"
+				);
+			}
+			scans += 1;
+		}
+		scans
+	});
+
+	assert!(scans_during_the_commit > 1, "no scan ran beside the commit, so the race under test never ran");
+	for row in &saved {
+		assert_eq!(
+			scan_row(&store, *row, 1).as_deref(),
+			Some("old"),
+			"row {row} at the version before the commit"
+		);
+		assert_eq!(scan_row(&store, *row, 2).as_deref(), Some("new"), "row {row} at the version of the commit");
+	}
 }
