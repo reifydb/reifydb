@@ -189,6 +189,14 @@ fn run(db: &TestDb, statements: &[String]) {
 	}
 }
 
+fn run_apart(db: &TestDb, statements: &[String]) {
+	// Without a pause two writes can share one timestamp, and an update then never makes its row the newer one.
+	for rql in statements {
+		db.command(rql);
+		db.idle_for_advancing(Duration::from_milliseconds_const(20));
+	}
+}
+
 fn render(cells: Vec<(String, Value)>, cols: Cols) -> String {
 	if matches!(cols, Cols::WithRownum) {
 		assert!(cells.iter().any(|(name, _)| name == "#rownum"), "a row came back without #rownum: {cells:?}");
@@ -243,6 +251,10 @@ fn twins(db: &TestDb, create: impl Fn(&str) -> String, cols: Cols, past: &[Strin
 	db.admin(&create("bf::early"));
 	settle(db);
 	run(db, past);
+	late_follows(db, create, cols, want, future);
+}
+
+fn late_follows(db: &TestDb, create: impl Fn(&str) -> String, cols: Cols, want: &[&str], future: &[String]) {
 	settle(db);
 	await_rows(db, "FROM bf::early", Cols::User, &sorted(want), "after the history, fed live");
 	db.admin(&create("bf::late"));
@@ -621,12 +633,14 @@ fn a_late_take_view_equals_an_early_one() {
 	// Take ranks by stored stamps, so the snapshot must keep the same rows the early view kept from live changes.
 	let db = memory();
 	let (past, future) = only("bf::src");
-	late_equals_early(
+	let create = |name: &str| format!("CREATE DEFERRED VIEW {name} {{ {COLUMNS} }} AS {{ FROM bf::src | take 3 }}");
+	db.admin(&create("bf::early"));
+	settle(&db);
+	run_apart(&db, &past);
+	late_follows(
 		&db,
-		COLUMNS,
-		"FROM bf::src | take 3",
+		create,
 		Cols::User,
-		&past,
 		&["g=2,id=2,sym=b,v=80", "g=3,id=5,sym=e,v=70", "g=3,id=7,sym=g,v=25"],
 		&future,
 	);
