@@ -179,35 +179,38 @@ impl Binder<'_, '_> {
 			Expression::Or(e) => {
 				self.logical(expression, (&e.left, &e.right), &e.full_fragment_owned(), Logic::Or)
 			}
-			Expression::Equal(e) => {
-				self.compare(expression, (&e.left, &e.right), e.full_fragment_owned(), BinaryOp::Equal)
-			}
+			Expression::Equal(e) => self.compare(
+				display_label(expression).text(),
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::Equal,
+			),
 			Expression::NotEqual(e) => self.compare(
-				expression,
+				display_label(expression).text(),
 				(&e.left, &e.right),
 				e.full_fragment_owned(),
 				BinaryOp::NotEqual,
 			),
 			Expression::LessThan(e) => self.compare(
-				expression,
+				display_label(expression).text(),
 				(&e.left, &e.right),
 				e.full_fragment_owned(),
 				BinaryOp::LessThan,
 			),
 			Expression::LessThanEqual(e) => self.compare(
-				expression,
+				display_label(expression).text(),
 				(&e.left, &e.right),
 				e.full_fragment_owned(),
 				BinaryOp::LessThanEqual,
 			),
 			Expression::GreaterThan(e) => self.compare(
-				expression,
+				display_label(expression).text(),
 				(&e.left, &e.right),
 				e.full_fragment_owned(),
 				BinaryOp::GreaterThan,
 			),
 			Expression::GreaterThanEqual(e) => self.compare(
-				expression,
+				display_label(expression).text(),
 				(&e.left, &e.right),
 				e.full_fragment_owned(),
 				BinaryOp::GreaterThanEqual,
@@ -241,7 +244,7 @@ impl Binder<'_, '_> {
 			},
 			Expression::Alias(alias) => Ok(self.node(&alias.expression)?.renamed(alias.alias.name())?),
 			Expression::Cast(cast) => self.cast(expression, cast),
-			Expression::In(e) => self.membership(expression, e),
+			Expression::In(e) => self.membership(e),
 			Expression::If(e) => self.conditional(e),
 			Expression::Xor(e) => self.xor(expression, e),
 			Expression::Tuple(e) => {
@@ -311,3 +314,6 @@ impl Binder<'_, '_> {
 		})
 	}
 }
+
+#[cfg(test)]
+mod tests;

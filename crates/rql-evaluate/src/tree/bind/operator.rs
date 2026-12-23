@@ -200,15 +200,14 @@ impl Binder<'_, '_> {
 
 	pub(crate) fn compare(
 		&mut self,
-		expression: &Expression,
+		name: &str,
 		(left, right): (&Expression, &Expression),
 		fragment: Fragment,
 		op: BinaryOp,
 	) -> Result<Node, ValueError> {
 		let left = self.node(left)?;
 		let right = self.node(right)?;
-		let name = display_label(expression);
-		let field = bool_field(name.text(), left.is_nullable() || right.is_nullable());
+		let field = bool_field(name, left.is_nullable() || right.is_nullable());
 		if left.is_untyped() || right.is_untyped() {
 			return Ok(Node::new(
 				Kind::Constant(Value::None {

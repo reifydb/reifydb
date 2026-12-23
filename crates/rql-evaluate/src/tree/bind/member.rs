@@ -44,7 +44,7 @@ fn items(list: &Expression) -> &[Expression] {
 }
 
 impl Binder<'_, '_> {
-	pub(crate) fn membership(&mut self, expression: &Expression, e: &InExpression) -> Result<Node, ValueError> {
+	pub(crate) fn membership(&mut self, e: &InExpression) -> Result<Node, ValueError> {
 		if let Some(values) = self.list_values(&e.list)? {
 			return self.membership_values(e, values);
 		}
@@ -57,7 +57,7 @@ impl Binder<'_, '_> {
 		let mut nullable = false;
 		let mut tests = Vec::with_capacity(items.len());
 		for item in items {
-			let equal = self.compare(expression, (&e.value, item), e.fragment.clone(), BinaryOp::Equal)?;
+			let equal = self.compare(name, (&e.value, item), e.fragment.clone(), BinaryOp::Equal)?;
 			nullable |= equal.is_nullable();
 			tests.push(equal);
 		}
