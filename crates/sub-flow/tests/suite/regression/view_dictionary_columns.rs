@@ -5,9 +5,6 @@
 // column. The source table carries no dictionary, so the sink is the only thing that can intern:
 // resolving existing ids instead would materialize nothing, and no decode would return integers.
 
-use std::thread;
-
-use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
@@ -64,17 +61,11 @@ fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
 }
 
 fn await_syms(db: &TestDb, expected_rows: usize) -> Vec<(i32, String)> {
-	let deadline = Clock::Real.instant() + Duration::from_seconds(10).unwrap().to_std();
-	loop {
-		let rows = read_syms(db);
-		if rows.len() >= expected_rows {
-			return rows;
-		}
-		if Clock::Real.instant() >= deadline {
-			return rows;
-		}
-		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
-	}
+	db.poll_until(
+		|| Some(read_syms(db)).filter(|rows| rows.len() >= expected_rows),
+		Duration::from_seconds_const(10),
+	)
+	.unwrap_or_else(|| read_syms(db))
 }
 
 #[test]

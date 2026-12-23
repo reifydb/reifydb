@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::thread::sleep;
-
-use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
@@ -27,22 +24,21 @@ fn insert_matching_rows(db: &TestDb) {
 	db.command("INSERT app::x [{ a: 2, b: 99, g: 7 }]");
 }
 
+fn flow_status(db: &TestDb) -> HealthStatus {
+	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
+}
+
 fn poisoned_flows(db: &TestDb) -> Result<String, String> {
-	let deadline = Clock::Real.instant() + SETTLE;
-	loop {
-		let status =
-			db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status;
-		if let HealthStatus::Degraded {
-			description,
-		} = &status
-		{
-			return Ok(description.clone());
-		}
-		if Clock::Real.instant() >= deadline {
-			return Err(format!("the view flow must be poisoned, last status: {status:?}"));
-		}
-		sleep(Duration::from_milliseconds_const(20).to_std());
-	}
+	db.poll_until_advancing(
+		|| match flow_status(db) {
+			HealthStatus::Degraded {
+				description,
+			} => Some(description),
+			_ => None,
+		},
+		SETTLE,
+	)
+	.ok_or_else(|| format!("the view flow must be poisoned, last status: {:?}", flow_status(db)))
 }
 
 fn assert_view_fills_in(view: &str) -> Result<(), String> {

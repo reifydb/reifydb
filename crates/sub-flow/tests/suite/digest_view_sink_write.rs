@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::thread::sleep;
-
-use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
@@ -23,23 +20,22 @@ fn insert_rows(db: &TestDb) {
 	db.command("INSERT app::t [{ ts: 1, g: 1, latency: 1.5 }, { ts: 2, g: 2, latency: 3.0 }]");
 }
 
+fn flow_status(db: &TestDb) -> HealthStatus {
+	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
+}
+
 fn failed_sink_writes(db: &TestDb, expected: usize) -> String {
-	let deadline = Clock::Real.instant() + TIMEOUT;
-	loop {
-		let status =
-			db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status;
-		if let HealthStatus::Degraded {
-			description,
-		} = &status && description.starts_with(&format!("{expected} deferred flow(s) poisoned"))
-		{
-			return description.clone();
-		}
-		assert!(
-			Clock::Real.instant() < deadline,
-			"{expected} flows must fail their sink write, last status: {status:?}"
-		);
-		sleep(Duration::from_milliseconds_const(20).to_std());
-	}
+	let poisoned = format!("{expected} deferred flow(s) poisoned");
+	db.poll_until_advancing(
+		|| match flow_status(db) {
+			HealthStatus::Degraded {
+				description,
+			} if description.starts_with(&poisoned) => Some(description),
+			_ => None,
+		},
+		TIMEOUT,
+	)
+	.unwrap_or_else(|| panic!("{expected} flows must fail their sink write, last status: {:?}", flow_status(db)))
 }
 
 fn assert_names_both_types(description: &str, expected: &str, got: &str) {

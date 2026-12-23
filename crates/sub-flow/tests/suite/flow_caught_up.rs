@@ -5,9 +5,6 @@
 // uses it, and one that advances on discovery rather than on commit races the following query
 // against an unmaterialized view. The wall-clock deadline turns the first into a timeout.
 
-use std::thread::sleep;
-
-use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
@@ -28,23 +25,19 @@ fn flow_consumer_position_advances_to_committed_version() {
 	// The highest committed version right after the insert, which the pipeline must catch up to.
 	let target = db.progress().tx().current().expect("current version");
 
-	// A wall-clock deadline, so a position that never advances fails as a timeout, not a hang.
-	let deadline = Clock::Real.instant() + Duration::from_seconds_const(10);
-	loop {
-		let flow_consumer = db.progress().reader().flow_caught_up();
-		if flow_consumer >= target {
-			break;
-		}
-		if Clock::Real.instant() >= deadline {
+	// Without a limit on this wait a position that never advances would hang the test instead of failing it.
+	let caught_up = || db.progress().reader().flow_caught_up();
+	db.poll_until(|| (caught_up() >= target).then_some(()), Duration::from_seconds_const(10)).unwrap_or_else(
+		|| {
 			panic!(
 				"flow consumer position did not reach the committed version within 10s: \
-				 flow_consumer={} target={} (the flow subsystem is not advancing \
-				 FlowCaughtUpPosition - every await-based flow test will hang)",
-				flow_consumer.0, target.0
-			);
-		}
-		sleep(Duration::from_milliseconds_const(5).to_std());
-	}
+			 flow_consumer={} target={} (the flow subsystem is not advancing \
+			 FlowCaughtUpPosition - every await-based flow test will hang)",
+				caught_up().0,
+				target.0
+			)
+		},
+	);
 
 	// Queried with no seal poll, so `flow_consumer() >= target` has to be a true materialization
 	// barrier: a position that advanced on discovery reads an empty view here.

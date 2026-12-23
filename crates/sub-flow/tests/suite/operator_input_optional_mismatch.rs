@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{path::Path, thread::sleep};
+use std::path::Path;
 
 use reifydb::SqliteConfig;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };
-use reifydb_runtime::context::clock::Clock;
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{
@@ -90,20 +89,21 @@ fn open<O: NostateOperator + OperatorMetadata + 'static>(path: &Path) -> TestDb 
 		.sqlite(SqliteConfig::new(path))
 }
 
+fn flow_status(db: &TestDb) -> HealthStatus {
+	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
+}
+
 fn poisoned_description(db: &TestDb) -> String {
-	let deadline = Clock::Real.instant() + TIMEOUT;
-	loop {
-		let status =
-			db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status;
-		if let HealthStatus::Degraded {
-			description,
-		} = &status
-		{
-			return description.clone();
-		}
-		assert!(Clock::Real.instant() < deadline, "the view flow must be poisoned, last status: {status:?}");
-		sleep(Duration::from_milliseconds_const(20).to_std());
-	}
+	db.poll_until_advancing(
+		|| match flow_status(db) {
+			HealthStatus::Degraded {
+				description,
+			} => Some(description),
+			_ => None,
+		},
+		TIMEOUT,
+	)
+	.unwrap_or_else(|| panic!("the view flow must be poisoned, last status: {:?}", flow_status(db)))
 }
 
 #[test]

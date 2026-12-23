@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::thread::sleep;
-
-use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
@@ -11,6 +8,10 @@ use reifydb_value::value::duration::Duration;
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
 const PICK_ON_A_MISSING_COLUMN: &str = "CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_e: int32 } AS { FROM app::t INNER JOIN { FROM app::w } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }";
+
+fn flow_status(db: &TestDb) -> HealthStatus {
+	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
+}
 
 fn make_db() -> TestDb {
 	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
@@ -34,15 +35,12 @@ fn a_join_pick_on_a_column_an_aggregate_right_side_lacks_poisons_the_flow_naming
 	);
 	insert_matching_rows(&db);
 
-	let deadline = Clock::Real.instant() + SETTLE;
-	let status = loop {
-		let status =
-			db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status;
-		if matches!(status, HealthStatus::Degraded { .. }) || Clock::Real.instant() >= deadline {
-			break status;
-		}
-		sleep(Duration::from_milliseconds_const(20).to_std());
-	};
+	let status = db
+		.poll_until_advancing(
+			|| Some(flow_status(&db)).filter(|status| matches!(status, HealthStatus::Degraded { .. })),
+			SETTLE,
+		)
+		.unwrap_or_else(|| flow_status(&db));
 
 	let HealthStatus::Degraded {
 		description,
