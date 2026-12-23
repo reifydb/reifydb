@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 mod actor;
-mod actor_pool;
 mod event_time_watermark;
 mod factory;
 mod gc_epoch_durable;
