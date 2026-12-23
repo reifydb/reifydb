@@ -256,7 +256,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Instant, spawner::Spawner, transaction::TransactionContext};
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{engine::TestEngine, run::await_message};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -297,7 +297,7 @@ fn spawn_committer(engine: &StandardEngine) -> CommitterHandle {
 	engine.spawner().spawn_flow("slice-test-committer", CommitterActor::new(committer))
 }
 
-fn commit(committer: &CommitterHandle, slice: FlowSlice) -> CommitVersion {
+fn commit(te: &TestEngine, committer: &CommitterHandle, slice: FlowSlice) -> CommitVersion {
 	let (sender, receiver) = mpsc::channel();
 	let sent = committer
 		.actor_ref()
@@ -309,9 +309,7 @@ fn commit(committer: &CommitterHandle, slice: FlowSlice) -> CommitVersion {
 		})
 		.is_ok();
 	assert!(sent, "the committer must accept the slice");
-	receiver.recv_timeout(Duration::from_seconds_const(10).to_std())
-		.expect("slice reply timed out")
-		.expect("commit slice")
+	await_message(&te.actor_system(), &receiver, "slice reply timed out").expect("commit slice")
 }
 
 fn commit_queue(engine: &StandardEngine) -> CommitQueue {
@@ -569,7 +567,7 @@ fn deferred_view_materializes_through_slice_step() {
 				advance_to,
 				..
 			}) => {
-				commit(&committer, slice);
+				commit(&te, &committer, slice);
 				cursor = advance_to;
 				durable = advance_to;
 				committed_any = true;
@@ -669,7 +667,7 @@ fn pinned_slice_reads_prior_commit_from_the_store() {
 					.map(|(k, _)| k.clone())
 					.collect();
 				assert!(!row_keys.is_empty(), "the slice must have produced view rows");
-				let commit_version = commit(&committer, slice);
+				let commit_version = commit(&te, &committer, slice);
 				assert!(
 					commit_version.0 > advance_to.0 + 1,
 					"the slice output must commit beyond the read window pinned at chunk_end"
@@ -793,7 +791,7 @@ fn a_flow_never_commits_a_key_it_would_later_read_through_the_pinned_query() {
 						live_keys.push(key.clone());
 					}
 				}
-				commit(&committer, slice);
+				commit(&te, &committer, slice);
 
 				let mut pinned = DeferredTransaction::new(DeferredParams {
 					ctx: system_ctx(),
@@ -1139,7 +1137,7 @@ fn a_folding_flow_folds_every_pending_source_version_into_one_step() {
 				advance_to >= inserted,
 				"the folded step must advance past the last insert, got {advance_to:?} for {inserted:?}"
 			);
-			commit(&committer, slice);
+			commit(&te, &committer, slice);
 			assert_eq!(
 				view_row_count(&te, "FROM app::v"),
 				3,
@@ -1262,7 +1260,7 @@ fn a_step_that_writes_view_rows_commits_and_advances_the_materialized_through() 
 		panic!("a step that writes view rows must commit them")
 	};
 	assert!(slice.combined.rows_ordered().next().is_some(), "the step must carry the view rows it wrote");
-	let version = commit(&committer, slice);
+	let version = commit(&te, &committer, slice);
 
 	assert_eq!(materialization.materialized_through(), version);
 	assert_eq!(view_row_count(&te, "FROM app::v"), 2);
@@ -1312,7 +1310,7 @@ fn a_ringbuffer_step_whose_capacity_skips_rows_commits_only_the_rows_that_fit() 
 	else {
 		panic!("a step that stored the rows that fit skipped its commit")
 	};
-	let version = commit(&committer, slice);
+	let version = commit(&te, &committer, slice);
 
 	assert_eq!(materialization.materialized_through(), version);
 	assert_eq!(view_row_count(&te, "FROM app::v"), 2);

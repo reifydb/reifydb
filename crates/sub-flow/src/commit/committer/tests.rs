@@ -9,7 +9,6 @@ use std::{
 		atomic::{AtomicUsize, Ordering},
 		mpsc,
 	},
-	time::Duration as StdDuration,
 };
 
 use reifydb_codec::{
@@ -38,8 +37,9 @@ use reifydb_core::{
 	wal::{CommitRecord, WalRecord},
 };
 use reifydb_runtime::{
+	actor::system::ActorSystem,
 	context::{RuntimeContext, transaction::TransactionContext},
-	sync::{mutex::Mutex, waiter::WaiterHandle},
+	sync::mutex::Mutex,
 };
 use reifydb_store_multi::testing::MultiStoreHooks;
 use reifydb_store_operator::{
@@ -49,14 +49,17 @@ use reifydb_store_operator::{
 	persistent::{PersistentTier, testing::PersistentHooks},
 	types::OperatorWrite,
 };
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{
+	engine::TestEngine,
+	run::{await_message, await_until},
+};
 use reifydb_transaction::{
 	queue::scheduling::counters::queue_partition_counters, transaction::Transaction, wal::CommitWal,
 };
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::{cowvec::CowVec, hash::Hash128},
-	value::{duration::Duration, identity::IdentityId, partition::Partition, row_number::RowNumber},
+	value::{identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
@@ -80,7 +83,6 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 struct SliceReplies {
 	results: Mutex<Vec<(usize, Result<CommitVersion, ValueError>)>>,
 	remaining: AtomicUsize,
-	done: WaiterHandle,
 }
 
 impl SliceReplies {
@@ -88,7 +90,6 @@ impl SliceReplies {
 		Arc::new(Self {
 			results: Mutex::new(Vec::new()),
 			remaining: AtomicUsize::new(expected),
-			done: WaiterHandle::new(),
 		})
 	}
 
@@ -96,14 +97,14 @@ impl SliceReplies {
 		let replies = Arc::clone(self);
 		Box::new(move |result| {
 			replies.results.lock().push((index, result));
-			if replies.remaining.fetch_sub(1, Ordering::SeqCst) == 1 {
-				replies.done.notify();
-			}
+			replies.remaining.fetch_sub(1, Ordering::SeqCst);
 		})
 	}
 
-	fn wait(&self) {
-		assert!(self.done.wait_timeout(Duration::from_seconds(10).unwrap()), "slice replies timed out");
+	fn wait(&self, system: &ActorSystem) {
+		await_until(system, "every slice must reply", || {
+			(self.remaining.load(Ordering::SeqCst) == 0).then_some(())
+		});
 	}
 
 	fn versions(&self) -> Vec<(usize, CommitVersion)> {
@@ -194,11 +195,11 @@ fn counting_reads(engine: &StandardEngine, keys: &[EncodedKey]) -> Arc<CountingR
 	hook
 }
 
-fn send_tick(handle: &CommitterHandle, pending: Pending) -> Result<CommitVersion, ValueError> {
+fn send_tick(te: &TestEngine, handle: &CommitterHandle, pending: Pending) -> Result<CommitVersion, ValueError> {
 	let (done, finished) = mpsc::channel();
 	let reply: TickCommitReply = Box::new(move |result| done.send(result).expect("the test waits for the tick"));
 	assert!(handle.actor_ref().send(tick_of(pending, reply)).is_ok(), "send tick");
-	finished.recv_timeout(StdDuration::from_secs(10)).expect("the tick must reply")
+	await_message(&te.actor_system(), &finished, "the tick must reply")
 }
 
 fn synthetic_key(index: u64) -> EncodedKey {
@@ -248,7 +249,7 @@ fn each_slice_commits_in_its_own_version() {
 
 	let replies = SliceReplies::new(2);
 	send_slices(&handle, &replies, 2);
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	let mut versions: Vec<CommitVersion> = replies.versions().iter().map(|(_, v)| *v).collect();
 	versions.sort();
@@ -269,7 +270,7 @@ fn a_committed_slice_writes_its_checkpoint_to_the_operator_store() {
 
 	let replies = SliceReplies::new(2);
 	send_slices(&handle, &replies, 2);
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	for flow in 1..=2u64 {
 		assert_eq!(
@@ -316,7 +317,7 @@ fn depth(engine: &StandardEngine, queue: QueueId) -> Vec<(Partition, u64)> {
 
 #[test]
 fn a_committed_slice_admits_its_queue_items_through_the_plain_queue_interceptor() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let (handle, _committer) = build_committer_actor(&engine);
 
 	let mut slice = synthetic_slice(1);
@@ -330,14 +331,14 @@ fn a_committed_slice_admits_its_queue_items_through_the_plain_queue_interceptor(
 		})
 		.is_ok();
 	assert!(sent, "send slice");
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 2)]);
 }
 
 #[test]
 fn a_committed_tick_admits_its_queue_items_too() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let (handle, _committer) = build_committer_actor(&engine);
 
 	let mut pending = Pending::new();
@@ -355,14 +356,14 @@ fn a_committed_tick_admits_its_queue_items_too() {
 			reply: Box::new(move |result| done.send(result).expect("the test waits for the tick")),
 		})
 		.is_ok());
-	finished.recv_timeout(StdDuration::from_secs(10)).expect("the tick must reply").expect("the tick commits");
+	await_message(&te.actor_system(), &finished, "the tick must reply").expect("the tick commits");
 
 	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 3)]);
 }
 
 #[test]
 fn a_slice_carrying_its_owned_queue_commits_a_row_of_that_queue() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let (handle, _committer) = build_committer_actor(&engine);
 
 	let mut slice = synthetic_slice(1);
@@ -378,14 +379,14 @@ fn a_slice_carrying_its_owned_queue_commits_a_row_of_that_queue() {
 		})
 		.is_ok();
 	assert!(sent, "send slice");
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	assert!(replies.versions()[0].1 > CommitVersion(0), "the slice with its own queue row must commit");
 }
 
 #[test]
 fn a_tick_carrying_its_owned_queue_commits_a_row_of_that_queue() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let (handle, _committer) = build_committer_actor(&engine);
 
 	let mut pending = Pending::new();
@@ -403,14 +404,13 @@ fn a_tick_carrying_its_owned_queue_commits_a_row_of_that_queue() {
 		})
 		.is_ok());
 
-	finished.recv_timeout(StdDuration::from_secs(10))
-		.expect("the tick must reply")
+	await_message(&te.actor_system(), &finished, "the tick must reply")
 		.expect("the tick with its own queue row must commit");
 }
 
 #[test]
 fn a_retried_slice_admits_its_queue_items_exactly_once() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let attempts = Arc::new(FailFirstQueueRead {
 		reads: AtomicUsize::new(0),
 	});
@@ -427,7 +427,7 @@ fn a_retried_slice_admits_its_queue_items_exactly_once() {
 		Arc::new(vec![first, second]),
 		vec![(0, replies.reply(0)), (1, replies.reply(1))],
 	);
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	assert_eq!(replies.versions().len(), 2, "both slices must land through their retries");
 	assert_eq!(attempts.reads.load(Ordering::SeqCst), 3, "one failed batch, then one retry per slice");
@@ -436,7 +436,7 @@ fn a_retried_slice_admits_its_queue_items_exactly_once() {
 
 #[test]
 fn a_retried_slice_keeps_its_owned_queue() {
-	let (_te, engine, queue) = queue_engine();
+	let (te, engine, queue) = queue_engine();
 	let attempts = Arc::new(FailFirstQueueRead {
 		reads: AtomicUsize::new(0),
 	});
@@ -460,7 +460,7 @@ fn a_retried_slice_keeps_its_owned_queue() {
 		Arc::new(vec![first, second]),
 		vec![(0, replies.reply(0)), (1, replies.reply(1))],
 	);
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	assert_eq!(attempts.reads.load(Ordering::SeqCst), 3, "one failed batch, then one retry per slice");
 	let versions = replies.versions();
@@ -494,7 +494,7 @@ fn a_slice_committing_after_its_queue_was_dropped_leaves_nothing_behind() {
 		})
 		.is_ok();
 	assert!(sent, "send slice");
-	replies.wait();
+	replies.wait(&te.actor_system());
 	assert_eq!(replies.versions().len(), 1, "the rest of the slice still commits");
 
 	assert!(depth(&engine, queue).is_empty(), "no scheduling state may outlive the queue");
@@ -557,7 +557,7 @@ fn a_failed_commit_leaves_the_operator_state_untouched() {
 			reply: replies.reply(0),
 		})
 		.is_ok());
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	{
 		let results = replies.results.lock();
@@ -602,7 +602,7 @@ fn operator_state_becomes_visible_only_with_the_commit() {
 		})
 		.is_ok());
 
-	replies.wait();
+	replies.wait(&te.actor_system());
 	assert_ne!(
 		replies.versions()[0].1,
 		CommitVersion(0),
@@ -665,7 +665,7 @@ fn slices_of_one_source_queued_together_commit_in_one_version() {
 	send_slice(&handle, sourced_slice(2, 7), replies.reply(2));
 	send_slice(&handle, sourced_slice(3, 7), replies.reply(3));
 	release.send(()).expect("release the first commit");
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	let versions: BTreeMap<usize, CommitVersion> = replies.versions().into_iter().collect();
 	assert!(versions[&0] < versions[&1], "the gate slice must commit on its own first: {versions:?}");
@@ -704,7 +704,7 @@ fn a_group_queued_after_a_flush_still_commits() {
 	for (round, source) in [(1u64, 7u64), (2, 8), (3, 8)] {
 		let replies = SliceReplies::new(1);
 		send_slice(&handle, sourced_slice(round, source), replies.reply(0));
-		replies.wait();
+		replies.wait(&te.actor_system());
 		assert!(replies.versions()[0].1 > CommitVersion(0), "round {round} must commit its write");
 	}
 	assert_eq!(committer.flow_tracker.all().get(&FlowId(3)).copied(), Some(CommitVersion(103)));
@@ -722,7 +722,7 @@ fn slices_of_different_sources_never_share_a_version() {
 	send_slice(&handle, sourced_slice(2, 8), replies.reply(2));
 	send_slice(&handle, sourced_slice(3, 7), replies.reply(3));
 	release.send(()).expect("release the first commit");
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	let versions: BTreeMap<usize, CommitVersion> = replies.versions().into_iter().collect();
 	assert_eq!(versions[&1], versions[&3], "slices of source 7 must still group around source 8: {versions:?}");
@@ -743,7 +743,7 @@ fn a_checkpoint_delete_commits_after_the_slices_queued_before_it() {
 	send_slice(&handle, sourced_slice(1, 7), replies.reply(1));
 	send_slice(&handle, delete, replies.reply(2));
 	release.send(()).expect("release the first commit");
-	replies.wait();
+	replies.wait(&te.actor_system());
 	replies.versions();
 
 	assert_eq!(
@@ -773,7 +773,7 @@ fn a_slice_that_cannot_commit_fails_alone_and_its_group_still_commits() {
 	send_slice(&handle, bad, replies.reply(2));
 	send_slice(&handle, sourced_slice(3, 7), replies.reply(3));
 	release.send(()).expect("release the first commit");
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	{
 		let results = replies.results.lock();
@@ -800,10 +800,10 @@ fn control_slice(emitted: bool) -> FlowSlice {
 	slice
 }
 
-fn commit_one(handle: &CommitterHandle, slice: FlowSlice) -> CommitVersion {
+fn commit_one(te: &TestEngine, handle: &CommitterHandle, slice: FlowSlice) -> CommitVersion {
 	let replies = SliceReplies::new(1);
 	send_slice(handle, slice, replies.reply(0));
-	replies.wait();
+	replies.wait(&te.actor_system());
 	replies.versions()[0].1
 }
 
@@ -813,14 +813,14 @@ fn a_slice_that_emitted_without_writing_records_output() {
 	let engine = te.inner().clone();
 	let (handle, committer) = build_committer_actor(&engine);
 
-	commit_one(&handle, control_slice(false));
+	commit_one(&te, &handle, control_slice(false));
 	assert_eq!(
 		committer.materialization.materialized_through(),
 		CommitVersion(0),
 		"a control-only slice produced no output, or the assertion below says nothing"
 	);
 
-	let version = commit_one(&handle, control_slice(true));
+	let version = commit_one(&te, &handle, control_slice(true));
 
 	assert!(version > CommitVersion(0), "the checkpoint must commit, or no version can be recorded");
 	assert_eq!(committer.materialization.materialized_through(), version);
@@ -1154,7 +1154,7 @@ fn a_slice_whose_state_sizing_fails_fails_alone_and_the_rest_of_its_group_commit
 		Arc::new(vec![blind_slice(failing, &inner, 1), blind_slice(healthy, &inner, 2)]),
 		vec![(0, replies.reply(0)), (1, replies.reply(1))],
 	);
-	replies.wait();
+	replies.wait(&te.actor_system());
 
 	let mut results: Vec<(usize, bool)> =
 		replies.results.lock().iter().map(|(index, result)| (*index, result.is_ok())).collect();
@@ -1216,10 +1216,10 @@ fn plain_committer(engine: &StandardEngine, store: OperatorStore) -> Committer {
 	)
 }
 
-fn commit_direct(committer: &Committer, slice: FlowSlice) -> Result<CommitVersion, ValueError> {
+fn commit_direct(te: &TestEngine, committer: &Committer, slice: FlowSlice) -> Result<CommitVersion, ValueError> {
 	let replies = SliceReplies::new(1);
 	committer.commit_slices("commit-test", Arc::new(vec![slice]), vec![(0, replies.reply(0))]);
-	replies.wait();
+	replies.wait(&te.actor_system());
 	replies.results.lock().pop().expect("the slice must reply").1
 }
 
@@ -1241,7 +1241,7 @@ fn a_slice_commit_logs_its_writes_and_checkpoints_in_one_record() {
 	let mut slice = state_slice(&[(operator, &inner, 1)]);
 	slice.combined.insert(vec![synthetic_key(1)], vec![EncodedBytes(CowVec::new(vec![1u8; 4]))]);
 
-	let version = commit_direct(&committer, slice).expect("the slice commits");
+	let version = commit_direct(&te, &committer, slice).expect("the slice commits");
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "exactly one record carries the slice's operator section: {records:?}");
@@ -1271,7 +1271,7 @@ fn a_slice_commit_logs_its_forgets_beside_its_writes() {
 	let mut slice = state_slice(&[(operator, &inner, 1)]);
 	slice.combined.forget_at_flush(operator, &[doomed]);
 
-	commit_direct(&committer, slice).expect("the slice commits");
+	commit_direct(&te, &committer, slice).expect("the slice commits");
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "exactly one record carries the slice's operator section: {records:?}");
@@ -1292,11 +1292,11 @@ fn a_checkpoint_behind_the_current_one_never_reaches_the_log() {
 	let engine = te.inner().clone();
 	let committer = plain_committer(&engine, engine.operator_state());
 	let inner = state_inner(b"a");
-	commit_direct(&committer, state_slice(&[(OperatorId(3), &inner, 1)])).expect("the first slice commits");
+	commit_direct(&te, &committer, state_slice(&[(OperatorId(3), &inner, 1)])).expect("the first slice commits");
 
 	let mut behind = synthetic_slice(5);
 	behind.checkpoints = vec![(FlowId(1), checkpoint_at(5))];
-	let result = commit_direct(&committer, behind);
+	let result = commit_direct(&te, &committer, behind);
 
 	assert!(result.is_err(), "a checkpoint behind the stored one must fail its slice");
 	let logged: Vec<CommitVersion> = logged_sections(&engine)
@@ -1331,7 +1331,7 @@ fn a_tick_commit_logs_its_operator_writes() {
 			reply: Box::new(move |result| done.send(result).expect("the test waits for the tick")),
 		})
 		.is_ok());
-	finished.recv_timeout(StdDuration::from_secs(10)).expect("the tick must reply").expect("the tick commits");
+	await_message(&te.actor_system(), &finished, "the tick must reply").expect("the tick commits");
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "the tick's operator writes must be in its record: {records:?}");
@@ -1382,7 +1382,8 @@ fn the_operator_store_is_applied_with_the_lsn_of_the_record() {
 	);
 	let committer = plain_committer(&engine, store.clone());
 
-	commit_direct(&committer, state_slice(&[(OperatorId(5), &state_inner(b"m"), 3)])).expect("the slice commits");
+	commit_direct(&te, &committer, state_slice(&[(OperatorId(5), &state_inner(b"m"), 3)]))
+		.expect("the slice commits");
 	store.flush_all();
 
 	let records = logged_sections(&engine);
@@ -1430,7 +1431,8 @@ fn the_operator_guard_is_taken_before_the_section_reaches_the_log() {
 	);
 	let committer = plain_committer(&engine, store);
 
-	commit_direct(&committer, state_slice(&[(OperatorId(5), &state_inner(b"g"), 3)])).expect("the slice commits");
+	commit_direct(&te, &committer, state_slice(&[(OperatorId(5), &state_inner(b"g"), 3)]))
+		.expect("the slice commits");
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "one record carries the slice: {records:?}");
@@ -1467,7 +1469,7 @@ fn a_slice_group_commit_reads_the_store_once_for_its_pre_images() {
 		Arc::new(vec![first, second]),
 		vec![(0, replies.reply(0)), (1, replies.reply(1))],
 	);
-	replies.wait();
+	replies.wait(&te.actor_system());
 	let observed = reads.reads.load(Ordering::SeqCst);
 	engine.multi().store().clear_testing_hooks();
 
@@ -1491,7 +1493,7 @@ fn a_slice_with_two_layers_commits_the_same_deltas_and_layers_as_before() {
 	slice.combined.insert(vec![view_partition(1)], vec![payload(2)]);
 	slice.source = Some(SourceVersion(20));
 	slice.layers = vec![(SourceVersion(10), early), (SourceVersion(20), late)];
-	let version = commit_one(&handle, slice);
+	let version = commit_one(&te, &handle, slice);
 
 	let entry: Arc<CommitEntry> = te
 		.commit_entries()
@@ -1513,7 +1515,7 @@ fn a_remove_only_tick_commits_silent_removes_without_reading_the_store() {
 	let mut pending = Pending::new();
 	pending.remove_silent(view_partition(1));
 	pending.remove_silent(view_partition(2));
-	send_tick(&handle, pending).expect("the hand-off commits");
+	send_tick(&te, &handle, pending).expect("the hand-off commits");
 	let observed = reads.reads.load(Ordering::SeqCst);
 	engine.multi().store().clear_testing_hooks();
 
@@ -1540,7 +1542,7 @@ fn a_remove_only_tick_of_keys_already_gone_commits_and_announces_nothing() {
 
 	let mut pending = Pending::new();
 	pending.remove(vec![view_partition(1), view_partition(2)]);
-	let result = send_tick(&handle, pending);
+	let result = send_tick(&te, &handle, pending);
 	let observed = reads.reads.load(Ordering::SeqCst);
 	engine.multi().store().clear_testing_hooks();
 
@@ -1569,10 +1571,10 @@ fn a_set_after_a_remove_only_commit_carries_no_old_value() {
 
 	let mut pending = Pending::new();
 	pending.remove(vec![view_partition(1)]);
-	send_tick(&handle, pending).expect("the remove-only tick commits");
+	send_tick(&te, &handle, pending).expect("the remove-only tick commits");
 	let mut slice = FlowSlice::empty();
 	slice.combined.insert(vec![view_partition(1)], vec![payload(2)]);
-	let version = commit_one(&handle, slice);
+	let version = commit_one(&te, &handle, slice);
 
 	let entry: Arc<CommitEntry> = te
 		.commit_entries()

@@ -61,6 +61,7 @@ use reifydb_store_operator::{
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
+	run::{await_message, no_message},
 };
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
@@ -2333,12 +2334,12 @@ fn hand_off(harness: &mut TestHarness<FlowActor>, keys: Vec<EncodedKey>) {
 	assert_eq!(harness.process_one(), Some(Directive::Continue), "the hand-off must be handled");
 }
 
-fn next_expire_commit(ticks: &mpsc::Receiver<Pending>) -> Pending {
-	ticks.recv_timeout(Duration::from_seconds(10).unwrap().to_std()).expect("the expire commit must go out")
+fn next_expire_commit(te: &TestEngine, ticks: &mpsc::Receiver<Pending>) -> Pending {
+	await_message(&te.actor_system(), ticks, "the expire commit must go out")
 }
 
-fn no_expire_commit(ticks: &mpsc::Receiver<Pending>) -> bool {
-	ticks.recv_timeout(Duration::from_milliseconds(200).unwrap().to_std()).is_err()
+fn no_expire_commit(te: &TestEngine, ticks: &mpsc::Receiver<Pending>) -> bool {
+	no_message(&te.actor_system(), ticks)
 }
 
 fn announced_remove(pending: &Pending, key: &EncodedKey) -> bool {
@@ -2549,9 +2550,8 @@ fn a_unit_past_the_retry_limit_reports_every_member_and_the_reason_to_the_superv
 	}
 	assert!(harness.state().poisoned, "precondition: the unit must poison past the retry limit");
 
-	let (flows, reason) = reports
-		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("a poisoned unit must report to the supervisor");
+	let (flows, reason) =
+		await_message(&te.actor_system(), &reports, "a poisoned unit must report to the supervisor");
 	assert_eq!(
 		flows,
 		vec![FLOW, flow_named(te.inner(), "x")],
@@ -2584,7 +2584,7 @@ fn a_unit_failing_after_a_member_drop_waits_for_the_stop_instead_of_poisoning() 
 	}
 	assert!(!harness.state().poisoned, "a unit whose member is gone must not poison past the retry limit");
 	assert!(
-		reports.recv_timeout(Duration::from_milliseconds(200).unwrap().to_std()).is_err(),
+		no_message(&te.actor_system(), &reports),
 		"a unit whose member is gone must report no poison to the supervisor"
 	);
 
@@ -2631,7 +2631,7 @@ fn a_single_version_over_the_record_limit_after_a_member_drop_waits_for_the_stop
 	assert_eq!(harness.process_one(), Some(Directive::Continue), "the refused commit must be handled");
 	assert!(!harness.state().poisoned, "one version over the limit must not poison a unit whose member is gone");
 	assert!(
-		reports.recv_timeout(Duration::from_milliseconds(200).unwrap().to_std()).is_err(),
+		no_message(&te.actor_system(), &reports),
 		"a unit whose member is gone must report no poison to the supervisor"
 	);
 
@@ -2823,9 +2823,7 @@ fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
 
 	let _harness = time_save(actor, 7);
 
-	let saved = received
-		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("the time save must reach the committer");
+	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
 		vec![(FLOW, saved_at(7)), (member, saved_at(7))],
@@ -2845,9 +2843,7 @@ fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
 
 	let _harness = time_save(actor, 7);
 
-	let saved = received
-		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("the time save must reach the committer");
+	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
 		vec![(FLOW, saved_at(7)), (member, saved_at(9))],
@@ -2858,13 +2854,11 @@ fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
 #[test]
 fn a_time_save_of_a_flow_without_members_writes_exactly_its_own_position() {
 	let (saved, received) = mpsc::channel();
-	let (_te, _health, actor) = actor_with(false, "boom", move |engine| slice_recorder(engine, saved));
+	let (te, _health, actor) = actor_with(false, "boom", move |engine| slice_recorder(engine, saved));
 
 	let _harness = time_save(actor, 7);
 
-	let saved = received
-		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("the time save must reach the committer");
+	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
 	assert_eq!(saved, vec![(FLOW, saved_at(7))], "a flow with no members must save one row, its own");
 }
 
@@ -3070,7 +3064,7 @@ fn a_clean_tick_clears_tick_strikes_and_leaves_step_strikes_alone() {
 #[test]
 fn a_tick_commit_is_stamped_one_past_the_cursor_it_ticked_from() {
 	let (sent, sources) = mpsc::channel();
-	let (_te, _health, actor) = actor_with(true, "silent", |engine| recorder(engine, sent));
+	let (te, _health, actor) = actor_with(true, "silent", |engine| recorder(engine, sent));
 	let mut harness = TestHarness::new(actor);
 	assert!(!harness.state().poisoned, "precondition: registration must succeed");
 	harness.state_mut().cursor = CommitVersion(7);
@@ -3083,8 +3077,7 @@ fn a_tick_commit_is_stamped_one_past_the_cursor_it_ticked_from() {
 		"precondition: the timer must fire cleanly, otherwise no tick commit is sent"
 	);
 	assert_eq!(
-		sources.recv_timeout(Duration::from_seconds(5).unwrap().to_std())
-			.expect("a fired timer must send a tick commit"),
+		await_message(&te.actor_system(), &sources, "a fired timer must send a tick commit"),
 		SourceVersion(8),
 		"a reader level with this flow skips view rows at or below cursor 7, so a tick stamped at the cursor \
 		 is never read"
@@ -3094,7 +3087,7 @@ fn a_tick_commit_is_stamped_one_past_the_cursor_it_ticked_from() {
 #[test]
 fn a_tick_that_dispatches_a_commit_drops_the_cached_hold_check() {
 	let (sent, sources) = mpsc::channel();
-	let (_te, _health, actor) = actor_with(true, "silent", |engine| recorder(engine, sent));
+	let (te, _health, actor) = actor_with(true, "silent", |engine| recorder(engine, sent));
 	let mut harness = TestHarness::new(actor);
 	assert!(!harness.state().poisoned, "precondition: registration must succeed");
 	harness.state_mut().hold_cache = Some(HoldCache {
@@ -3104,8 +3097,7 @@ fn a_tick_that_dispatches_a_commit_drops_the_cached_hold_check() {
 
 	tick(&mut harness);
 
-	sources.recv_timeout(Duration::from_seconds(5).unwrap().to_std())
-		.expect("precondition: a fired timer must send a tick commit");
+	await_message(&te.actor_system(), &sources, "precondition: a fired timer must send a tick commit");
 	assert!(harness.state().hold_cache.is_none(), "a tick commit left a stale hold check cached");
 }
 
@@ -3223,9 +3215,8 @@ fn unregistering_a_flow_drops_every_view_it_wrote_and_no_other() {
 	assert!(reader.flow_writers().find(ViewId(3)).is_some(), "another flow's view must stay registered");
 }
 
-fn next_message(received: &mpsc::Receiver<&'static str>) -> &'static str {
-	received.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("the recorder must receive the next message")
+fn next_message(te: &TestEngine, received: &mpsc::Receiver<&'static str>) -> &'static str {
+	await_message(&te.actor_system(), received, "the recorder must receive the next message")
 }
 
 #[test]
@@ -3239,8 +3230,12 @@ fn wakes_sent_before_the_flow_drains_merge_into_one_message() {
 	waker.wake();
 	waker.wake();
 	assert!(recorder.send(FlowActorMessage::Sample).is_ok(), "send marker");
-	assert_eq!(next_message(&received), "wake", "the first wake must be delivered");
-	assert_eq!(next_message(&received), "sample", "a second wake before the drain must be merged into the first");
+	assert_eq!(next_message(&te, &received), "wake", "the first wake must be delivered");
+	assert_eq!(
+		next_message(&te, &received),
+		"sample",
+		"a second wake before the drain must be merged into the first"
+	);
 
 	let mut harness = TestHarness::new(actor);
 	harness.send(FlowActorMessage::Drain);
@@ -3250,11 +3245,11 @@ fn wakes_sent_before_the_flow_drains_merge_into_one_message() {
 	waker.wake();
 	assert!(recorder.send(FlowActorMessage::Tick).is_ok(), "send marker");
 	assert_eq!(
-		next_message(&received),
+		next_message(&te, &received),
 		"wake",
 		"a wake after the drain started must be delivered, or the flow misses data that landed after it read"
 	);
-	assert_eq!(next_message(&received), "tick", "exactly one wake must follow the drain");
+	assert_eq!(next_message(&te, &received), "tick", "exactly one wake must follow the drain");
 }
 
 #[test]
@@ -3298,14 +3293,14 @@ fn a_tick_with_nothing_due_dispatches_no_commit() {
 
 #[test]
 fn a_handed_batch_goes_out_as_one_remove_only_commit() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	let keys = vec![RowKey::encoded(sink, RowNumber(1)), RowKey::encoded(sink, RowNumber(2))];
 
 	hand_off(&mut harness, keys.clone());
 
-	let pending = next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "one hand-off must go out as exactly one commit");
+	let pending = next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "one hand-off must go out as exactly one commit");
 	assert_eq!(pending.len(), 2, "the commit must hold only the handed keys");
 	for key in &keys {
 		assert!(announced_remove(&pending, key), "each handed key must be an announced remove");
@@ -3316,34 +3311,34 @@ fn a_handed_batch_goes_out_as_one_remove_only_commit() {
 
 #[test]
 fn a_batch_handed_during_a_commit_waits_and_goes_out_when_it_lands() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().committing = true;
 	let shared = RowKey::encoded(sink, RowNumber(1));
 
 	hand_off(&mut harness, vec![shared.clone()]);
 	hand_off(&mut harness, vec![shared.clone(), RowKey::encoded(sink, RowNumber(2))]);
-	assert!(no_expire_commit(&ticks), "a hand-off during a commit must wait for it to land");
+	assert!(no_expire_commit(&te, &ticks), "a hand-off during a commit must wait for it to land");
 
 	harness.send(FlowActorMessage::TickCommitted {
 		result: Ok(()),
 	});
 	harness.process_one();
 
-	let pending = next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "the parked set must go out as one commit");
+	let pending = next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "the parked set must go out as one commit");
 	assert_eq!(pending.len(), 2, "a key handed twice must land once");
 	assert!(announced_remove(&pending, &shared), "the shared key must be removed");
 }
 
 #[test]
 fn a_batch_handed_during_a_slice_commit_goes_out_when_it_lands() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().committing = true;
 
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-	assert!(no_expire_commit(&ticks), "a hand-off during a commit must wait for it to land");
+	assert!(no_expire_commit(&te, &ticks), "a hand-off during a commit must wait for it to land");
 
 	harness.send(FlowActorMessage::SliceCommitted {
 		advance_to: CommitVersion(0),
@@ -3353,28 +3348,28 @@ fn a_batch_handed_during_a_slice_commit_goes_out_when_it_lands() {
 	});
 	harness.process_one();
 
-	next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "the parked set must go out as one commit");
+	next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "the parked set must go out as one commit");
 }
 
 #[test]
 fn a_batch_parked_during_an_expire_commit_goes_out_when_it_lands() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	let (first, second) = (RowKey::encoded(sink, RowNumber(1)), RowKey::encoded(sink, RowNumber(2)));
 
 	hand_off(&mut harness, vec![first.clone()]);
-	next_expire_commit(&ticks);
+	next_expire_commit(&te, &ticks);
 	hand_off(&mut harness, vec![second.clone()]);
-	assert!(no_expire_commit(&ticks), "a hand-off during an expire commit must wait for it");
+	assert!(no_expire_commit(&te, &ticks), "a hand-off during an expire commit must wait for it");
 
 	harness.send(FlowActorMessage::ExpireCommitted {
 		result: Ok(()),
 	});
 	harness.process_one();
 
-	let pending = next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "two hand-offs make exactly two commits");
+	let pending = next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "two hand-offs make exactly two commits");
 	assert_eq!(pending.len(), 1, "the second commit must hold only the second batch");
 	assert!(announced_remove(&pending, &second), "the second commit must remove the second key");
 	assert!(!announced_remove(&pending, &first), "the first batch must not be committed twice");
@@ -3382,19 +3377,19 @@ fn a_batch_parked_during_an_expire_commit_goes_out_when_it_lands() {
 
 #[test]
 fn a_poisoned_flow_drops_a_handed_batch() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().poisoned = true;
 
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
 
-	assert!(no_expire_commit(&ticks), "a poisoned flow must not commit a hand-off");
+	assert!(no_expire_commit(&te, &ticks), "a poisoned flow must not commit a hand-off");
 	assert!(harness.state().expired.is_none(), "a poisoned flow must not park a hand-off");
 }
 
 #[test]
 fn a_flow_that_turns_poisoned_drops_its_parked_batch() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().backfilling = true;
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
@@ -3408,19 +3403,19 @@ fn a_flow_that_turns_poisoned_drops_its_parked_batch() {
 
 	assert!(harness.state().poisoned, "precondition: the failed load must poison past the retry limit");
 	assert!(harness.state().expired.is_none(), "the poison must drop the parked set");
-	assert!(no_expire_commit(&ticks), "a poisoned flow must not commit its parked set");
+	assert!(no_expire_commit(&te, &ticks), "a poisoned flow must not commit its parked set");
 }
 
 #[test]
 fn a_batch_handed_during_backfill_waits_and_goes_out_when_the_backfill_commit_lands() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().backfilling = true;
 	harness.state_mut().committing = false;
 	let key = RowKey::encoded(sink, RowNumber(1));
 
 	hand_off(&mut harness, vec![key.clone()]);
-	assert!(no_expire_commit(&ticks), "a hand-off during backfill must wait for its end");
+	assert!(no_expire_commit(&te, &ticks), "a hand-off during backfill must wait for its end");
 	assert!(harness.state().expired.is_some(), "a hand-off during backfill must stay parked");
 
 	let mut progress = BackfillProgress::new(Vec::new(), 1);
@@ -3440,14 +3435,14 @@ fn a_batch_handed_during_backfill_waits_and_goes_out_when_the_backfill_commit_la
 	});
 	harness.process_one();
 
-	let pending = next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "the parked set must go out as one commit");
+	let pending = next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "the parked set must go out as one commit");
 	assert!(announced_remove(&pending, &key), "the parked key must be committed once the backfill ends");
 }
 
 #[test]
 fn a_failed_backfill_commit_keeps_the_batch_parked() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().backfilling = true;
 	harness.state_mut().committing = false;
@@ -3462,14 +3457,14 @@ fn a_failed_backfill_commit_keeps_the_batch_parked() {
 	});
 	harness.process_one();
 
-	assert!(no_expire_commit(&ticks), "a failed backfill commit must not release the parked set");
+	assert!(no_expire_commit(&te, &ticks), "a failed backfill commit must not release the parked set");
 	assert!(harness.state().expired.is_some(), "the set must stay parked after a failed backfill commit");
 	assert!(harness.state().backfilling, "precondition: a failed backfill commit must keep the backfill");
 }
 
 #[test]
 fn a_stopping_flow_drops_a_parked_batch_and_refuses_new_ones() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().committing = true;
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
@@ -3490,28 +3485,28 @@ fn a_stopping_flow_drops_a_parked_batch_and_refuses_new_ones() {
 		result: Ok(()),
 	});
 	assert_eq!(harness.process_one(), Some(Directive::Stop), "the held stop must run once the commit lands");
-	assert!(no_expire_commit(&ticks), "a stopping flow must commit no hand-off");
+	assert!(no_expire_commit(&te, &ticks), "a stopping flow must commit no hand-off");
 	assert!(replied.load(Ordering::SeqCst), "the stop reply must run");
 }
 
 #[test]
 fn a_batch_handed_during_a_load_goes_out_at_once() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().awaiting_load = true;
 
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
 
-	next_expire_commit(&ticks);
-	assert!(no_expire_commit(&ticks), "one hand-off must go out as exactly one commit");
+	next_expire_commit(&te, &ticks);
+	assert!(no_expire_commit(&te, &ticks), "one hand-off must go out as exactly one commit");
 }
 
 #[test]
 fn a_failed_expire_commit_counts_a_retry() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-	next_expire_commit(&ticks);
+	next_expire_commit(&te, &ticks);
 
 	harness.send(FlowActorMessage::ExpireCommitted {
 		result: Err(internal_error!("commit rejected")),
@@ -3524,13 +3519,13 @@ fn a_failed_expire_commit_counts_a_retry() {
 
 #[test]
 fn a_landed_expire_commit_drains_again_and_is_not_a_tick() {
-	let (_te, actor, sink, ticks) = expire_actor();
+	let (te, actor, sink, ticks) = expire_actor();
 	let mut harness = TestHarness::new(actor);
 	harness.state_mut().retry_count = 1;
 	let backlog = harness.state().backlog;
 	let cursor = harness.state().cursor;
 	hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-	next_expire_commit(&ticks);
+	next_expire_commit(&te, &ticks);
 	assert!(harness.state().drain_after_commit, "precondition: the expire commit must ask for a drain");
 
 	harness.send(FlowActorMessage::ExpireCommitted {
@@ -3613,11 +3608,11 @@ fn wait(name: &'static str, kind: Option<&str>) -> (&'static str, Option<String>
 #[test]
 fn an_expire_commit_in_flight_is_one_commit_wait_that_closes_when_it_lands() {
 	recording(|spans| {
-		let (_te, actor, sink, ticks) = expire_actor();
+		let (te, actor, sink, ticks) = expire_actor();
 		let mut harness = TestHarness::new(actor);
 
 		hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-		next_expire_commit(&ticks);
+		next_expire_commit(&te, &ticks);
 		assert!(spans.waits().is_empty(), "a commit still in flight must not be reported as finished");
 		assert_eq!(
 			harness.state().waits.commit.as_ref().map(|(kind, _)| *kind),
@@ -3658,10 +3653,10 @@ fn a_tick_commit_in_flight_is_a_commit_wait_of_kind_tick() {
 #[test]
 fn a_failed_commit_closes_its_wait() {
 	recording(|spans| {
-		let (_te, actor, sink, ticks) = expire_actor();
+		let (te, actor, sink, ticks) = expire_actor();
 		let mut harness = TestHarness::new(actor);
 		hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-		next_expire_commit(&ticks);
+		next_expire_commit(&te, &ticks);
 
 		harness.send(FlowActorMessage::ExpireCommitted {
 			result: Err(internal_error!("commit rejected")),
@@ -3763,11 +3758,11 @@ fn a_wait_seen_on_several_drains_is_one_span_from_the_first_sighting() {
 #[test]
 fn a_handled_message_is_one_handle_span_named_after_its_kind() {
 	recording(|spans| {
-		let (_te, actor, sink, ticks) = expire_actor();
+		let (te, actor, sink, ticks) = expire_actor();
 		let mut harness = TestHarness::new(actor);
 
 		hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
-		next_expire_commit(&ticks);
+		next_expire_commit(&te, &ticks);
 
 		let closed = spans.closed.lock().unwrap().clone();
 		let handled: Vec<_> = closed.iter().filter(|(name, _)| *name == "flow::actor::handle").collect();
@@ -3819,7 +3814,7 @@ fn each_commit_kind_labels_its_own_wait() {
 
 #[test]
 fn a_handed_row_of_an_owned_queue_passes_the_ownership_assertion() {
-	let (_te, actor, _sink, ticks) = expire_actor();
+	let (te, actor, _sink, ticks) = expire_actor();
 	let actor = actor.with_owned_queues(Arc::new(BTreeSet::from([QueueId(1)])));
 	let mut harness = TestHarness::new(actor);
 	let key = RowKey::encoded(QueueId(1), RowNumber(1));
@@ -3830,9 +3825,7 @@ fn a_handed_row_of_an_owned_queue_passes_the_ownership_assertion() {
 	});
 	assert_eq!(harness.process_one(), Some(Directive::Continue));
 
-	let pending = ticks
-		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
-		.expect("the expire commit must go out");
+	let pending = await_message(&te.actor_system(), &ticks, "the expire commit must go out");
 	assert_eq!(pending.len(), 1);
 	assert!(matches!(
 		pending.write_at(&key),

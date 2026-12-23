@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	mem::forget,
-	sync::{
-		Arc,
-		atomic::{AtomicBool, Ordering},
-		mpsc,
-	},
+use std::sync::{
+	Arc,
+	atomic::{AtomicBool, Ordering},
+	mpsc,
 };
 
 use reifydb_core::{
@@ -24,7 +21,7 @@ use reifydb_runtime::{
 	},
 	context::clock::{Clock, MockClock},
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_testing::run::await_message;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{COMPLETION_HISTORY, FlowPositionTracker, FlowProgress, FlowWaker};
@@ -233,9 +230,8 @@ impl Actor for WakeRecorder {
 	}
 }
 
-fn next_message(received: &mpsc::Receiver<&'static str>) -> &'static str {
-	received.recv_timeout(Duration::from_seconds_const(10).to_std())
-		.expect("the recorder must receive the next message")
+fn next_message(system: &ActorSystem, received: &mpsc::Receiver<&'static str>) -> &'static str {
+	await_message(system, received, "the recorder must receive the next message")
 }
 
 fn send_marker(reader: &ActorRef<FlowActorMessage>, marker: FlowActorMessage) {
@@ -266,9 +262,9 @@ fn upstream_steps_to_a_reader_with_a_pending_wake_merge_into_one_message() {
 	tracker.update(PRODUCER, CommitVersion(2));
 	tracker.update_committed(PRODUCER, CommitVersion(3), CommitVersion(3), SourceVersion(3));
 	send_marker(&reader, FlowActorMessage::Sample);
-	assert_eq!(next_message(&received), "wake", "the first upstream step must wake the reader");
+	assert_eq!(next_message(&actor_system, &received), "wake", "the first upstream step must wake the reader");
 	assert_eq!(
-		next_message(&received),
+		next_message(&actor_system, &received),
 		"sample",
 		"upstream steps before the reader drains must merge into the first wake"
 	);
@@ -277,15 +273,16 @@ fn upstream_steps_to_a_reader_with_a_pending_wake_merge_into_one_message() {
 	tracker.update_committed(PRODUCER, CommitVersion(4), CommitVersion(4), SourceVersion(4));
 	send_marker(&reader, FlowActorMessage::Tick);
 	assert_eq!(
-		next_message(&received),
+		next_message(&actor_system, &received),
 		"wake",
 		"a step after the reader cleared its wake must wake it again, or it never sees that step"
 	);
-	assert_eq!(next_message(&received), "tick", "exactly one wake must follow the cleared flag");
+	assert_eq!(next_message(&actor_system, &received), "tick", "exactly one wake must follow the cleared flag");
 }
 
 fn coalescing_harness()
--> (Clock, FlowPositionTracker, ActorRef<FlowActorMessage>, Arc<AtomicBool>, mpsc::Receiver<&'static str>) {
+-> (ActorSystem, Clock, FlowPositionTracker, ActorRef<FlowActorMessage>, Arc<AtomicBool>, mpsc::Receiver<&'static str>)
+{
 	let clock = Clock::Mock(MockClock::from_millis(0));
 	let actor_system = ActorSystem::testing(Clock::testing());
 	let (sender, received) = mpsc::channel();
@@ -299,25 +296,28 @@ fn coalescing_harness()
 		)
 		.actor_ref()
 		.clone();
-	forget(actor_system);
 	let pending = Arc::new(AtomicBool::new(false));
 	let tracker = FlowPositionTracker::new();
 	tracker.set_upstreams(READER, FxHashMap::from_iter([(PRODUCER, FxHashSet::default())]));
 	tracker.set_waker(READER, FlowWaker::new(reader.clone(), Arc::clone(&pending), clock.clone()));
-	(clock, tracker, reader, pending, received)
+	(actor_system, clock, tracker, reader, pending, received)
 }
 
 #[test]
 fn a_folding_reader_merges_wakes_while_pending_and_is_woken_after_every_drain() {
-	let (clock, tracker, reader, pending, received) = coalescing_harness();
+	let (actor_system, clock, tracker, reader, pending, received) = coalescing_harness();
 
 	tracker.update(PRODUCER, CommitVersion(1));
-	assert_eq!(next_message(&received), "wake", "the first upstream step must wake a folding reader");
+	assert_eq!(
+		next_message(&actor_system, &received),
+		"wake",
+		"the first upstream step must wake a folding reader"
+	);
 
 	tracker.update(PRODUCER, CommitVersion(2));
 	send_marker(&reader, FlowActorMessage::Sample);
 	assert_eq!(
-		next_message(&received),
+		next_message(&actor_system, &received),
 		"sample",
 		"a step while the first wake is still pending must merge into it, or the reader never folds"
 	);
@@ -326,34 +326,42 @@ fn a_folding_reader_merges_wakes_while_pending_and_is_woken_after_every_drain() 
 	tracker.update(PRODUCER, CommitVersion(3));
 	send_marker(&reader, FlowActorMessage::Tick);
 	assert_eq!(
-		next_message(&received),
+		next_message(&actor_system, &received),
 		"wake",
 		"a step inside the window after the reader drained must wake it, or it stalls until an unrelated drain"
 	);
-	assert_eq!(next_message(&received), "tick", "exactly one wake must follow the drained flag");
+	assert_eq!(next_message(&actor_system, &received), "tick", "exactly one wake must follow the drained flag");
 
 	clock.as_mock().expect("the harness drives a mock clock").advance_millis(21);
 	pending.store(false, Ordering::SeqCst);
 	tracker.update(PRODUCER, CommitVersion(4));
-	assert_eq!(next_message(&received), "wake", "a step after the window elapses must wake the reader");
+	assert_eq!(
+		next_message(&actor_system, &received),
+		"wake",
+		"a step after the window elapses must wake the reader"
+	);
 }
 
 #[test]
 fn the_full_wake_ignores_the_coalesce_window() {
-	let (_clock, tracker, reader, pending, received) = coalescing_harness();
+	let (actor_system, _clock, tracker, reader, pending, received) = coalescing_harness();
 
 	tracker.update(PRODUCER, CommitVersion(1));
-	assert_eq!(next_message(&received), "wake", "the first upstream step must wake a folding reader");
+	assert_eq!(
+		next_message(&actor_system, &received),
+		"wake",
+		"the first upstream step must wake a folding reader"
+	);
 
 	pending.store(false, Ordering::SeqCst);
 	tracker.wake_flows_now([READER]);
 	send_marker(&reader, FlowActorMessage::Sample);
 	assert_eq!(
-		next_message(&received),
+		next_message(&actor_system, &received),
 		"wake",
 		"the full wake must reach a reader inside its coalesce window, or liveness rests on nothing"
 	);
-	assert_eq!(next_message(&received), "sample", "exactly one wake must follow the full wake");
+	assert_eq!(next_message(&actor_system, &received), "sample", "exactly one wake must follow the full wake");
 }
 
 #[test]

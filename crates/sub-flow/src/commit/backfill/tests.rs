@@ -18,11 +18,8 @@ use reifydb_flow_async::{
 	transaction::{FlowTransaction, substrate::FlowSubstrate},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
-use reifydb_testing::engine::TestEngine;
-use reifydb_value::{
-	util::cowvec::CowVec,
-	value::{duration::Duration, partition::Partition},
-};
+use reifydb_testing::{engine::TestEngine, run::await_message};
+use reifydb_value::{util::cowvec::CowVec, value::partition::Partition};
 
 use super::*;
 use crate::{
@@ -103,10 +100,8 @@ fn backfill_and_commit(te: &TestEngine) -> (CommitVersion, FlowMaterialization) 
 			.is_ok(),
 		"the committer must accept the backfill slice"
 	);
-	let committed = receiver
-		.recv_timeout(Duration::from_seconds_const(10).to_std())
-		.expect("backfill reply timed out")
-		.expect("commit backfill");
+	let committed =
+		await_message(&te.actor_system(), &receiver, "backfill reply timed out").expect("commit backfill");
 	(committed, materialization)
 }
 

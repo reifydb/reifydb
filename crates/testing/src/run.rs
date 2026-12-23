@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::env;
 #[cfg(reifydb_dst)]
 use std::panic::resume_unwind;
+use std::{env, sync::mpsc::Receiver};
 
 #[cfg(reifydb_dst)]
 use reifydb_runtime::actor::system::dst::StepResult;
@@ -17,6 +17,10 @@ use crate::seed::{Seeds, resolve};
 const WAIT_LIMIT: Duration = Duration::from_seconds_const(5);
 #[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(1);
+#[cfg(not(reifydb_dst))]
+const MESSAGE_LIMIT: Duration = Duration::from_seconds_const(10);
+#[cfg(not(reifydb_dst))]
+const QUIET_FOR: Duration = Duration::from_milliseconds_const(200);
 #[cfg(reifydb_dst)]
 const STEP_LIMIT: u64 = 1_000_000;
 
@@ -65,6 +69,28 @@ pub fn await_until<T>(_system: &ActorSystem, what: &str, mut probe: impl FnMut()
 		}
 		pause.wait_timeout(POLL_EVERY);
 	}
+}
+
+#[cfg(reifydb_dst)]
+pub fn await_message<T>(system: &ActorSystem, receiver: &Receiver<T>, what: &str) -> T {
+	system.run_until_idle_or_panic();
+	receiver.try_recv().unwrap_or_else(|err| panic!("{what}: {err} once every actor was idle"))
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn await_message<T>(_system: &ActorSystem, receiver: &Receiver<T>, what: &str) -> T {
+	receiver.recv_timeout(MESSAGE_LIMIT.to_std()).unwrap_or_else(|err| panic!("{what}: {err}"))
+}
+
+#[cfg(reifydb_dst)]
+pub fn no_message<T>(system: &ActorSystem, receiver: &Receiver<T>) -> bool {
+	system.run_until_idle_or_panic();
+	receiver.try_recv().is_err()
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn no_message<T>(_system: &ActorSystem, receiver: &Receiver<T>) -> bool {
+	receiver.recv_timeout(QUIET_FOR.to_std()).is_err()
 }
 
 #[cfg(reifydb_dst)]
