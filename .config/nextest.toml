@@ -4,3 +4,6 @@
 [[profile.default.overrides]]
 filter = 'package(tests-integration)'
 priority = 50
+
+[profile.dst]
+default-filter = 'not test(/(^|::)os_threads::/)'

@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	collections::{BTreeMap, BTreeSet},
+	fmt::Debug,
+	panic::{AssertUnwindSafe, catch_unwind},
+	thread,
+};
+
+use reifydb_runtime::{
+	actor::{
+		context::Context,
+		mailbox::{ActorRef, SendError},
+		system::{ActorHandle, ActorSystem},
+		traits::{Actor, Directive},
+	},
+	context::clock::Clock,
+	sync::mutex::Mutex,
+};
+use reifydb_testing::engine::TestEngine;
+use reifydb_value::{
+	params::Params,
+	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
+};
+
+use super::*;
+use crate::store::store_capacity::StoreCapacity;
+
+mod os_threads;
+
+const SUBSCRIPTION: EphemeralSubscriptionId = EphemeralSubscriptionId(4242);
+const WORKER: &str = "subscription-worker-0";
+
+struct ReplyDroppingWorker;
+
+impl Actor for ReplyDroppingWorker {
+	type State = ();
+	type Message = EphemeralSubscriptionWorkerMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		drop(msg);
+		Directive::Continue
+	}
+}
+
+struct Fixture {
+	service: EphemeralSubscriptionServiceImpl,
+	worker: ActorHandle<EphemeralSubscriptionWorkerMessage>,
+}
+
+fn fixture(t: &TestEngine, spawner: ActorSpawner) -> Fixture {
+	let worker = spawner.spawn_signal("reply-dropping-worker", ReplyDroppingWorker);
+	let state = Arc::new(EphemeralSubscriptionState {
+		store: Arc::new(EphemeralSubscriptionStore::new(StoreCapacity::new(16))),
+		workers: vec![worker.actor_ref().clone()],
+		ephemeral_subscription_flows: RwLock::new(HashMap::new()),
+		multi: t.inner().multi_owned(),
+		position_tracker: EphemeralSubscriptionPositionTracker::new(),
+		subscribed: EphemeralSubscribedObjects::new(),
+		spawner,
+	});
+	Fixture {
+		service: EphemeralSubscriptionServiceImpl {
+			state,
+		},
+		worker,
+	}
+}
+
+fn track(fixture: &Fixture, id: EphemeralSubscriptionId) {
+	fixture.service.state.store.register(id);
+	fixture.service.state.ephemeral_subscription_flows.write().insert(id, FlowId(id.0));
+}
+
+fn probe() -> EphemeralSubscriptionWorkerMessage {
+	EphemeralSubscriptionWorkerMessage::Unregister {
+		flow_id: FlowId(0),
+		reply: Box::new(|| {}),
+	}
+}
+
+fn wait_until_closed(worker: &ActorRef<EphemeralSubscriptionWorkerMessage>) {
+	for _ in 0..2000 {
+		match worker.send(probe()) {
+			Err(SendError::Closed(_)) => return,
+			_ => thread::sleep(Duration::from_milliseconds(5).unwrap().to_std()),
+		}
+	}
+	panic!("the shut down worker's mailbox never closed");
+}
+
+fn shut_down_service(t: &TestEngine, system: &ActorSystem) -> EphemeralSubscriptionServiceImpl {
+	let Fixture {
+		service,
+		worker,
+	} = fixture(t, system.spawner());
+	system.shutdown();
+	worker.join().expect("the worker must finish once the actor system shuts down");
+	wait_until_closed(&service.state.workers[0]);
+	service
+}
+
+fn context() -> EphemeralSubscriptionContext {
+	EphemeralSubscriptionContext {
+		id: SUBSCRIPTION,
+		identity: IdentityId::root(),
+		symbols: Default::default(),
+		params: Params::None,
+		named_system_columns: vec![],
+		partitions: BTreeMap::new(),
+	}
+}
+
+fn panic_message<T: Debug>(call: impl FnOnce() -> T) -> String {
+	match catch_unwind(AssertUnwindSafe(call)) {
+		Ok(returned) => panic!("expected a panic, but the call returned {:?}", returned),
+		Err(payload) => payload
+			.downcast_ref::<String>()
+			.cloned()
+			.or_else(|| payload.downcast_ref::<&str>().map(|message| message.to_string()))
+			.expect("the panic must carry a message"),
+	}
+}
+
+fn assert_names_op_worker_and_ephemeral_subscription(message: &str, op: &str) {
+	assert!(message.contains(op), "the panic must name the {} op: {}", op, message);
+	assert!(message.contains(WORKER), "the panic must name the worker: {}", message);
+	assert!(message.contains(&SUBSCRIPTION.0.to_string()), "the panic must name the subscription: {}", message);
+}
+
+#[test]
+fn unregister_panics_naming_the_worker_when_the_reply_is_dropped() {
+	let t = TestEngine::new();
+	let fixture = fixture(&t, t.inner().spawner());
+	track(&fixture, SUBSCRIPTION);
+
+	let message = panic_message(|| fixture.service.unregister_ephemeral_subscription(&SUBSCRIPTION));
+
+	assert_names_op_worker_and_ephemeral_subscription(&message, "unregister");
+}
+
+#[test]
+fn hydrate_panics_naming_the_worker_when_the_reply_is_dropped() {
+	let t = TestEngine::new();
+	let fixture = fixture(&t, t.inner().spawner());
+	track(&fixture, SUBSCRIPTION);
+	let version = t.inner().current_version().expect("current version");
+	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
+
+	let message = panic_message(|| {
+		fixture.service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16))
+	});
+
+	assert_names_op_worker_and_ephemeral_subscription(&message, "hydrate");
+}
+
+#[test]
+fn register_panics_naming_the_worker_when_the_reply_is_dropped() {
+	let t = TestEngine::new();
+	let fixture = fixture(&t, t.inner().spawner());
+	let mut query = t.inner().begin_query(IdentityId::system()).expect("begin query");
+	let ctx = EphemeralSubscriptionContext {
+		id: SUBSCRIPTION,
+		identity: IdentityId::root(),
+		symbols: Default::default(),
+		params: Params::None,
+		named_system_columns: vec![],
+		partitions: BTreeMap::new(),
+	};
+
+	let message = panic_message(|| {
+		fixture.service.register_ephemeral_subscription(
+			FlowDag::builder(FlowId(SUBSCRIPTION.0)).build(),
+			false,
+			ctx,
+			&mut Transaction::Query(&mut query),
+		)
+	});
+
+	assert_names_op_worker_and_ephemeral_subscription(&message, "register");
+	assert!(!message.contains("unregister"), "a register failure must not be reported as unregister: {}", message);
+}
+
+#[test]
+fn unregister_during_shutdown_still_reports_whether_the_ephemeral_subscription_existed() {
+	let t = TestEngine::new();
+	let system = ActorSystem::testing(Clock::testing());
+	let fixture = fixture(&t, system.spawner());
+	track(&fixture, SUBSCRIPTION);
+	let worker = fixture.service.state.workers[0].clone();
+	system.shutdown();
+	fixture.worker.join().expect("the worker must finish once the actor system shuts down");
+	wait_until_closed(&worker);
+
+	let existed = fixture.service.unregister_ephemeral_subscription(&SUBSCRIPTION);
+
+	assert!(
+		matches!(existed, Ok(true)),
+		"unregister during shutdown must return Ok(true) for a tracked subscription, got {:?}",
+		existed
+	);
+}
+
+#[test]
+fn register_during_shutdown_fails_as_shutting_down_and_leaves_nothing_behind() {
+	let t = TestEngine::new();
+	let system = ActorSystem::testing(Clock::testing());
+	let service = shut_down_service(&t, &system);
+	let mut query = t.inner().begin_query(IdentityId::system()).expect("begin query");
+
+	let result = service.register_ephemeral_subscription(
+		FlowDag::builder(FlowId(SUBSCRIPTION.0)).build(),
+		false,
+		context(),
+		&mut Transaction::Query(&mut query),
+	);
+
+	let error = result.expect_err("register during shutdown must not succeed");
+	assert!(
+		TransactionError::is_shutting_down(&error),
+		"register during shutdown must fail as shutting down, got {:?}",
+		error
+	);
+	assert!(!service.state.store.contains(&SUBSCRIPTION), "a register lost to shutdown must leave no store entry");
+	assert!(
+		!service.state.position_tracker.all().contains_key(&SUBSCRIPTION),
+		"a register lost to shutdown must leave no tracked position"
+	);
+	assert!(
+		!service.state.ephemeral_subscription_flows.read().contains_key(&SUBSCRIPTION),
+		"a register lost to shutdown must leave no flow mapping"
+	);
+}
+
+#[test]
+fn hydrate_during_shutdown_fails_as_shutting_down() {
+	let t = TestEngine::new();
+	let system = ActorSystem::testing(Clock::testing());
+	let service = shut_down_service(&t, &system);
+	service.state.store.register(SUBSCRIPTION);
+	service.state.ephemeral_subscription_flows.write().insert(SUBSCRIPTION, FlowId(SUBSCRIPTION.0));
+	let version = t.inner().current_version().expect("current version");
+	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
+
+	match service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16)) {
+		Err(HydrateError::Engine(error)) if TransactionError::is_shutting_down(&error) => {}
+		other => panic!("hydrate during shutdown must fail as shutting down, got {:?}", other),
+	}
+}
+
+struct RecordingWorker {
+	flows: Arc<Mutex<BTreeSet<FlowId>>>,
+}
+
+impl Actor for RecordingWorker {
+	type State = ();
+	type Message = EphemeralSubscriptionWorkerMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			EphemeralSubscriptionWorkerMessage::Register {
+				flow_id,
+				reply,
+				..
+			} => {
+				self.flows.lock().insert(flow_id);
+				reply(Ok(()));
+			}
+			EphemeralSubscriptionWorkerMessage::Terminate {
+				done,
+			} => {
+				self.flows.lock().clear();
+				done.complete(Ok(()));
+			}
+			other => drop(other),
+		}
+		Directive::Continue
+	}
+}
