@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	sync::{
-		Arc, Condvar, Mutex,
-		atomic::{AtomicBool, AtomicU64, Ordering},
-	},
-	thread::sleep,
-	time::Instant,
+use std::sync::{
+	Arc, Condvar, Mutex,
+	atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 use reifydb_core::{
@@ -16,6 +12,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::SqliteConfig;
+use reifydb_testing::run::{await_until_advancing, settle_advancing};
 use reifydb_value::{util::hash::Hash128, value::duration::Duration};
 
 use crate::{
@@ -40,6 +37,7 @@ mod os_threads;
 
 const OP: OperatorId = OperatorId(21);
 const FLUSH_EVERY: Duration = Duration::from_seconds_const(300);
+const PAGE: Duration = Duration::from_milliseconds_const(5);
 const WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 type Hold = fn(usize) -> bool;
@@ -149,11 +147,17 @@ impl FlushHooks for SettleGate {
 	}
 }
 
-fn open(config: &SqliteConfig, gate: Arc<Gate>) -> BufferedDiskOperatorStore {
-	open_probed(config, gate, FlushProbe::Off)
+fn open(system: &ActorSystem, config: &SqliteConfig, gate: Arc<Gate>) -> BufferedDiskOperatorStore {
+	open_probed(system, config, gate, FlushProbe::Off)
 }
 
-fn open_probed(config: &SqliteConfig, gate: Arc<Gate>, probe: FlushProbe) -> BufferedDiskOperatorStore {
+fn open_probed(
+	system: &ActorSystem,
+	config: &SqliteConfig,
+	gate: Arc<Gate>,
+	probe: FlushProbe,
+) -> BufferedDiskOperatorStore {
+	// Under DST the filter actor runs only while its actor system lives, so the caller must own the system.
 	let tier = PersistentTier::Testing(TestingPersistent::over_tier(PersistentTier::sqlite(config.clone()), gate));
 	BufferedDiskOperatorStore::new(
 		BufferedDiskConfig {
@@ -163,7 +167,7 @@ fn open_probed(config: &SqliteConfig, gate: Arc<Gate>, probe: FlushProbe) -> Buf
 		},
 		BufferedDiskWiring {
 			persistent: OperatorPersistentConfig::opened(tier),
-			spawner: ActorSystem::testing(Clock::testing()).spawner(),
+			spawner: system.spawner(),
 			hooks: probe,
 		},
 	)
@@ -182,7 +186,7 @@ fn inserts(seeds: impl IntoIterator<Item = u64>) -> Vec<OperatorWrite> {
 }
 
 fn first_life(config: &SqliteConfig, writes: &[OperatorWrite]) {
-	let store = open(config, Arc::new(Gate::default()));
+	let store = open(&ActorSystem::testing(Clock::testing()), config, Arc::new(Gate::default()));
 	apply(&store, writes);
 	store.flush_all();
 	store.shutdown().unwrap();
@@ -202,12 +206,9 @@ fn all_found(store: &BufferedDiskOperatorStore, seeds: impl IntoIterator<Item = 
 	seeds.into_iter().zip(exists).filter(|(_, exists)| !exists).map(|(seed, _)| seed).collect()
 }
 
-fn wait_builds(store: &BufferedDiskOperatorStore, builds: u64) {
-	let deadline = Instant::now() + WAIT;
-	while store.flush.filters().metrics().builds < builds {
-		assert!(Instant::now() < deadline, "the operator key filter never finished build {builds}");
-		sleep(std::time::Duration::from_millis(1));
-	}
+fn wait_builds(system: &ActorSystem, store: &BufferedDiskOperatorStore, builds: u64) {
+	let what = format!("the operator key filter never finished build {builds}");
+	await_until_advancing(system, PAGE, &what, || (store.flush.filters().metrics().builds >= builds).then_some(()));
 }
 
 fn lowest_fresh_seed(taken: impl IntoIterator<Item = u64>) -> u64 {
@@ -223,12 +224,13 @@ fn a_key_in_sqlite_is_found_while_the_boot_build_runs_and_after_it_lands() {
 	let (config, _guard) = SqliteConfig::in_memory();
 	first_life(&config, &inserts([7]));
 	let gate = Gate::holding(|_| true);
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 7), "the boot read must reach sqlite before any build exists");
 	gate.wait_reached();
 	assert!(found(&store, 7), "a not ready filter must send the miss to sqlite");
 	gate.release();
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	assert!(found(&store, 7), "the built filter must hold every key the scan saw");
 	assert!(!found(&store, 8));
 }
@@ -241,13 +243,14 @@ fn a_key_flushed_while_the_build_scans_past_it_is_found_after_the_swap() {
 	first_life(&config, &inserts(taken.clone()));
 	let fresh = lowest_fresh_seed(taken.clone());
 	let gate = Gate::holding(|len| len == FILTER_SCAN_SLICE);
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
 	gate.wait_reached();
 	apply(&store, &inserts([fresh]));
 	store.flush_all();
 	gate.release();
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	assert!(found(&store, fresh), "a key flushed behind the scan cursor must survive the swap");
 	assert_eq!(all_found(&store, taken), Vec::<u64>::new(), "every scanned key must stay present");
 }
@@ -260,13 +263,14 @@ fn a_key_flushed_after_the_scan_ends_but_before_the_swap_is_found() {
 	first_life(&config, &inserts(taken.clone()));
 	let fresh = lowest_fresh_seed(taken.clone());
 	let gate = Gate::holding(|len| len < FILTER_SCAN_SLICE);
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
 	gate.wait_reached();
 	apply(&store, &inserts([fresh]));
 	store.flush_all();
 	gate.release();
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	assert!(found(&store, fresh), "a key flushed after the final page must be in the swapped filter");
 	assert_eq!(all_found(&store, taken), Vec::<u64>::new());
 }
@@ -277,9 +281,10 @@ fn an_absent_key_is_answered_without_sqlite_once_the_filter_is_ready() {
 	let (config, _guard) = SqliteConfig::in_memory();
 	first_life(&config, &inserts(1..=10));
 	let gate = Arc::new(Gate::default());
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	let before = gate.sqlite_reads();
 	let absent_before = store.flush.filters().metrics().absent_keys;
 	for seed in 100..120 {
@@ -298,9 +303,10 @@ fn a_removed_or_forgotten_key_inserted_again_is_found() {
 	// A filter that shrinks on remove or forget can drop a sibling key or the key's second life.
 	let (config, _guard) = SqliteConfig::in_memory();
 	first_life(&config, &inserts([1]));
-	let store = open(&config, Arc::new(Gate::default()));
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, Arc::new(Gate::default()));
 	assert!(found(&store, 1));
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	apply(&store, &inserts([5, 6]));
 	store.flush_all();
 	apply(&store, &[remove(OP, 5)]);
@@ -324,12 +330,13 @@ fn every_flushed_key_is_found_after_a_stale_rebuild() {
 	let (config, _guard) = SqliteConfig::in_memory();
 	first_life(&config, &inserts([1]));
 	let gate = Arc::new(Gate::default());
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	apply(&store, &inserts(1000..1900));
 	store.flush_all();
-	wait_builds(&store, 2);
+	wait_builds(&system, &store, 2);
 	assert_eq!(all_found(&store, [1].into_iter().chain(1000..1900)), Vec::<u64>::new());
 	let before = gate.sqlite_reads();
 	for seed in 5000..5005 {
@@ -344,14 +351,15 @@ fn a_dropped_operator_recreated_under_its_id_finds_keys_written_after_the_drop()
 	let (config, _guard) = SqliteConfig::in_memory();
 	first_life(&config, &inserts([1]));
 	let gate = Gate::holding(|_| true);
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
 	gate.wait_reached();
 	store.drop_operator(OP).unwrap();
 	apply(&store, &inserts([2]));
 	store.flush_all();
 	gate.release();
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	assert!(found(&store, 2), "a key written after the drop must be found by the recreated operator");
 	assert!(!found(&store, 1), "a key of the dropped operator must stay gone");
 }
@@ -364,9 +372,10 @@ fn a_large_operator_answers_absent_keys_without_sqlite_from_its_first_build() {
 	let stored = FILTER_KEYS_MIN * 5;
 	first_life(&config, &inserts(1..=stored));
 	let gate = Arc::new(Gate::default());
-	let store = open(&config, gate.clone());
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, &config, gate.clone());
 	assert!(found(&store, 1));
-	wait_builds(&store, 1);
+	wait_builds(&system, &store, 1);
 	let before = gate.sqlite_reads();
 	for seed in (stored + 1000)..(stored + 1100) {
 		assert!(!found(&store, seed));
@@ -376,7 +385,7 @@ fn a_large_operator_answers_absent_keys_without_sqlite_from_its_first_build() {
 		before,
 		"the first filter of a large operator must answer never-written keys itself"
 	);
-	sleep(std::time::Duration::from_millis(200));
+	settle_advancing(&system, PAGE, Duration::from_milliseconds_const(200));
 	assert_eq!(
 		store.flush.filters().metrics().builds,
 		1,

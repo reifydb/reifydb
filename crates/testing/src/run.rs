@@ -166,6 +166,21 @@ pub fn settle(_system: &ActorSystem, window: Duration) {
 }
 
 #[cfg(reifydb_dst)]
+pub fn settle_advancing(system: &ActorSystem, step: Duration, window: Duration) {
+	let end = system.clock().now() + window;
+	system.run_until_idle_or_panic();
+	while system.clock().now() < end {
+		system.advance_time(step);
+		system.run_until_idle_or_panic();
+	}
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn settle_advancing(system: &ActorSystem, _step: Duration, window: Duration) {
+	settle(system, window);
+}
+
+#[cfg(reifydb_dst)]
 pub fn step_until<T>(system: &ActorSystem, what: &str, mut probe: impl FnMut() -> Option<T>) -> T {
 	let mut steps = 0;
 	loop {
