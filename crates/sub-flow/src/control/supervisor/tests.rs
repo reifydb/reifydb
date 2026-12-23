@@ -7,6 +7,7 @@ use std::{
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
+		mpsc,
 	},
 };
 
@@ -38,12 +39,11 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 	shutdown::Shutdown,
-	sync::waiter::WaiterHandle,
 };
 use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{engine::TestEngine, run::await_message};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{duration::Duration, identity::IdentityId};
+use reifydb_value::value::identity::IdentityId;
 use reifydb_wal::lsn::Lsn;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -64,7 +64,7 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 
 struct StopRecorder {
 	deleted: Arc<AtomicBool>,
-	waiter: Arc<WaiterHandle>,
+	stopped: mpsc::Sender<()>,
 }
 
 impl Actor for StopRecorder {
@@ -80,7 +80,7 @@ impl Actor for StopRecorder {
 		} = msg
 		{
 			self.deleted.store(delete_checkpoint, Ordering::Release);
-			self.waiter.notify();
+			self.stopped.send(()).expect("the test waits for the stop message");
 		}
 		Directive::Continue
 	}
@@ -214,12 +214,12 @@ fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
 
 	let actor_system = ActorSystem::testing(Clock::testing());
 	let deleted = Arc::new(AtomicBool::new(false));
-	let waiter = Arc::new(WaiterHandle::new());
+	let (sender, stops) = mpsc::channel();
 	let handle = actor_system.spawner().spawn_flow(
 		"retire-test",
 		StopRecorder {
 			deleted: Arc::clone(&deleted),
-			waiter: Arc::clone(&waiter),
+			stopped: sender,
 		},
 	);
 
@@ -235,7 +235,7 @@ fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
 		"the supervisor must not delete out of band; only the stop slice may, because it is ordered \
 		 behind every slice the flow already has in flight"
 	);
-	assert!(waiter.wait_timeout(Duration::from_seconds(5).unwrap()), "the stop message must arrive");
+	await_message(&actor_system, &stops, "the stop message must arrive");
 	assert!(deleted.load(Ordering::Acquire), "the stop must carry the delete, or nothing ever removes the row");
 }
 

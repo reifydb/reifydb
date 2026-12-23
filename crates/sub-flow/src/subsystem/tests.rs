@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc, thread::sleep};
+use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
@@ -15,7 +15,6 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
-use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::duration::Duration};
@@ -101,6 +100,10 @@ fn description(status: &HealthStatus) -> Option<&str> {
 	}
 }
 
+fn flow_status(db: &TestDb) -> HealthStatus {
+	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
+}
+
 #[test]
 fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_failure() {
 	let db = TestDb::builder()
@@ -115,15 +118,9 @@ fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_f
 	));
 	db.command("INSERT app::t [{ a: 1 }]");
 
-	let deadline = Clock::Real.instant() + SETTLE;
-	let status = loop {
-		let status =
-			db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status;
-		if description(&status).is_some() || Clock::Real.instant() >= deadline {
-			break status;
-		}
-		sleep(Duration::from_milliseconds_const(20).to_std());
-	};
+	let status = db
+		.poll_until_advancing(|| Some(flow_status(&db)).filter(|status| description(status).is_some()), SETTLE)
+		.unwrap_or_else(|| flow_status(&db));
 
 	let Some(description) = description(&status) else {
 		panic!("the flow step panicked in {PANICKING_OPERATOR}, so flow health must not stay {status:?}");

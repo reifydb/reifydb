@@ -6,7 +6,6 @@ use std::{
 	num::NonZeroU64,
 	panic::{AssertUnwindSafe, catch_unwind},
 	sync::{Arc, atomic::Ordering, mpsc},
-	thread::sleep,
 };
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
@@ -50,10 +49,7 @@ use reifydb_flow_async::{
 		DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::SourceWatermarks,
 	},
 };
-use reifydb_runtime::{
-	context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext},
-	sync::waiter::WaiterHandle,
-};
+use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_store_operator::{
 	api::{Checkpoints, StateRead},
 	store::OperatorStore,
@@ -61,7 +57,7 @@ use reifydb_store_operator::{
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
-	run::{await_message, no_message},
+	run::{await_message, no_message, poll_until, settle},
 };
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
@@ -367,26 +363,15 @@ impl Harness {
 	}
 
 	fn await_view_rows(&self, want: usize, timeout: Duration) -> usize {
-		let deadline = Clock::Real.instant() + timeout;
-		loop {
-			let got = self.view_rows();
-			if got >= want || Clock::Real.instant() >= deadline {
-				return got;
-			}
-			sleep(millis(10).to_std());
-		}
+		self.poll_until(timeout, || Some(self.view_rows()).filter(|got| *got >= want))
+			.unwrap_or_else(|| self.view_rows())
 	}
 
 	fn await_readable_through(&self, want: CommitVersion) {
-		let deadline = Clock::Real.instant() + seconds(10);
-		loop {
-			let safe = self.queue.released_through().min(self.engine.done_until());
-			if safe >= want {
-				return;
-			}
-			assert!(Clock::Real.instant() < deadline, "readable through never reached {}", want.0);
-			sleep(millis(5).to_std());
-		}
+		let reached = self.poll_until(seconds(10), || {
+			(self.queue.released_through().min(self.engine.done_until()) >= want).then_some(())
+		});
+		assert!(reached.is_some(), "readable through never reached {}", want.0);
 	}
 
 	fn await_position(&self, want: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
@@ -399,28 +384,12 @@ impl Harness {
 		want: CommitVersion,
 		timeout: Duration,
 	) -> Option<CommitVersion> {
-		let deadline = Clock::Real.instant() + timeout;
-		loop {
-			let got = self.tracker.all().get(&flow_id).copied();
-			if got == Some(want) || Clock::Real.instant() >= deadline {
-				return got;
-			}
-			sleep(millis(10).to_std());
-		}
+		let position = || self.tracker.all().get(&flow_id).copied();
+		self.poll_until(timeout, || position().filter(|got| *got == want)).or_else(position)
 	}
 
-	fn poll_until<T>(&self, timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
-		let started = Clock::Real.instant();
-		let timeout = timeout.to_std();
-		loop {
-			if let Some(found) = probe() {
-				return Some(found);
-			}
-			if started.elapsed() >= timeout {
-				return None;
-			}
-			sleep(millis(10).to_std());
-		}
+	fn poll_until<T>(&self, timeout: Duration, probe: impl FnMut() -> Option<T>) -> Option<T> {
+		poll_until(&self.te.actor_system(), timeout, probe)
 	}
 
 	fn await_position_at_least(&self, target: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
@@ -652,7 +621,7 @@ fn a_flow_behind_the_backlog_recovers_through_the_loader() {
 		 recovered through"
 	);
 
-	sleep(millis(200).to_std());
+	settle(&h.te.actor_system(), millis(200));
 	assert_eq!(
 		h.view_rows(),
 		total,
@@ -829,9 +798,9 @@ fn a_held_reader_wakes_its_lagging_producer_once_per_safe_bound() {
 	h.await_readable_through(safe);
 	for _ in 0..5 {
 		assert!(consumer.actor_ref().send(FlowActorMessage::Drain).is_ok(), "send drain");
-		sleep(millis(30).to_std());
+		settle(&h.te.actor_system(), millis(30));
 	}
-	sleep(millis(100).to_std());
+	settle(&h.te.actor_system(), millis(100));
 
 	let wakes = received.try_iter().count();
 	assert_eq!(
@@ -910,7 +879,7 @@ fn the_pull_limit_bounds_how_far_a_flow_may_pull() {
 	h.await_readable_through(target);
 	h.wake(&actor);
 
-	sleep(millis(300).to_std());
+	settle(&h.te.actor_system(), millis(300));
 	assert_eq!(
 		h.tracker.all().get(&h.flow_id).copied(),
 		Some(v0),
@@ -1529,16 +1498,15 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 		.count();
 	assert_eq!(logged_state_keys, 0, "no logged commit entry may carry an OperatorState key either");
 
-	let stopped = Arc::new(WaiterHandle::new());
-	let notify = Arc::clone(&stopped);
+	let (notify, stopped) = mpsc::channel();
 	assert!(actor
 		.actor_ref()
 		.send(FlowActorMessage::Stop {
 			delete_checkpoint: false,
-			reply: Box::new(move || notify.notify()),
+			reply: Box::new(move || notify.send(()).expect("the test waits for the stop")),
 		})
 		.is_ok());
-	assert!(stopped.wait_timeout(seconds(10)), "the first actor must stop before the restart");
+	await_message(&h.te.actor_system(), &stopped, "the first actor must stop before the restart");
 
 	let (restarted_store, _restarted_guard) = sqlite_store(&h.engine.spawner());
 	let substrate2 = FlowSubstrate::with_dictionary(

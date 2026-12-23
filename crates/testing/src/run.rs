@@ -18,6 +18,8 @@ const WAIT_LIMIT: Duration = Duration::from_seconds_const(5);
 #[cfg(not(reifydb_dst))]
 const POLL_EVERY: Duration = Duration::from_milliseconds_const(1);
 #[cfg(not(reifydb_dst))]
+const LOOK_EVERY: Duration = Duration::from_milliseconds_const(10);
+#[cfg(not(reifydb_dst))]
 const MESSAGE_LIMIT: Duration = Duration::from_seconds_const(10);
 #[cfg(not(reifydb_dst))]
 const QUIET_FOR: Duration = Duration::from_milliseconds_const(200);
@@ -91,6 +93,38 @@ pub fn no_message<T>(system: &ActorSystem, receiver: &Receiver<T>) -> bool {
 #[cfg(not(reifydb_dst))]
 pub fn no_message<T>(_system: &ActorSystem, receiver: &Receiver<T>) -> bool {
 	receiver.recv_timeout(QUIET_FOR.to_std()).is_err()
+}
+
+#[cfg(reifydb_dst)]
+pub fn poll_until<T>(system: &ActorSystem, _timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+	system.run_until_idle_or_panic();
+	probe()
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn poll_until<T>(_system: &ActorSystem, timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+	let clock = Clock::Real;
+	let pause = WaiterHandle::on_clock(clock.clone());
+	let deadline = clock.instant() + timeout;
+	loop {
+		if let Some(value) = probe() {
+			return Some(value);
+		}
+		if clock.instant() >= deadline {
+			return None;
+		}
+		pause.wait_timeout(LOOK_EVERY);
+	}
+}
+
+#[cfg(reifydb_dst)]
+pub fn settle(system: &ActorSystem, _window: Duration) {
+	system.run_until_idle_or_panic();
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn settle(_system: &ActorSystem, window: Duration) {
+	WaiterHandle::on_clock(Clock::Real).wait_timeout(window);
 }
 
 #[cfg(reifydb_dst)]
