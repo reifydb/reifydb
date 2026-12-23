@@ -513,7 +513,9 @@ fn a_view_created_at_runtime_joins_its_parents_unit() {
 		settle(&db);
 		await_groups(&db, "fu::d", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
 		let want = under(&db, "a", &["a", "b", "c", "d"]);
-		let got = db.await_value(want.clone(), TIMEOUT, || units(&db));
+		let got = db
+			.poll_until_advancing(|| Some(units(&db)).filter(|got| *got == want), TIMEOUT)
+			.unwrap_or_else(|| units(&db));
 		assert_eq!(got, want, "d must join a's unit without a restart");
 
 		db.command("INSERT fu::src [{ id: 4, g: 2, v: 40 }]");
@@ -586,7 +588,7 @@ fn a_quiet_fused_member_follows_its_head_past_writes_the_unit_does_not_read() {
 			db.command(&format!("INSERT fu::other [{{ id: {id} }}]"));
 		}
 		let written = db.engine().current_version().expect("the current version after the unrelated writes");
-		db.poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
+		db.poll_until_advancing(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
 			.expect("the quiet head never saved a position past the unrelated writes");
 		for member in ["b", "c"] {
 			let at = checkpoint(&db, member);
