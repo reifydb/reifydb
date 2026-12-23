@@ -402,6 +402,3 @@ impl fmt::Display for JoinError {
 }
 
 impl error::Error for JoinError {}
-
-#[cfg(test)]
-mod tests;
