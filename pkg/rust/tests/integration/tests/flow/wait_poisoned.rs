@@ -15,9 +15,18 @@ fn waiting_on_a_poisoned_flow_fails_fast_naming_the_cause() {
 	db.command("insert test::src [{ id: 1, s: 'abc' }]");
 	let target = db.progress().tx().current().unwrap();
 	let started = Clock::Real.instant();
-	let result = db.progress().reader().wait_for_flow_caught_up(target, ValueDuration::from_seconds(30).unwrap());
+	let err = db
+		.poll_until_advancing(
+			|| {
+				db.progress()
+					.reader()
+					.wait_for_flow_caught_up(target, ValueDuration::from_seconds(30).unwrap())
+					.err()
+			},
+			ValueDuration::from_seconds(30).unwrap(),
+		)
+		.expect("a poisoned flow must make the wait an error, never a plain timeout");
 	let elapsed = started.elapsed();
-	let err = result.expect_err("a poisoned flow must make the wait an error, never a plain timeout");
 	assert!(
 		elapsed < ValueDuration::from_seconds(10).unwrap().to_std(),
 		"the wait must fail soon after the poison, took {elapsed:?}"

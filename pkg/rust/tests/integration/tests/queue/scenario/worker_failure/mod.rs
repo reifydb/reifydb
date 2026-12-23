@@ -112,7 +112,7 @@ fn a_late_ack_after_lease_expiry_and_reassignment_is_rejected_as_stale() {
 
 	// the lease timeout task (sped up above) must return the expired lease to the ready set on its own.
 	let second = db
-		.poll_until(|| try_claim(&db, "worker-b", 30_000), Duration::from_seconds_const(5))
+		.poll_until_advancing(|| try_claim(&db, "worker-b", 30_000), Duration::from_seconds_const(5))
 		.expect("the lease timeout task must return the expired lease within the timeout");
 	assert_eq!(uint32(&second, "attempt"), 2, "reassignment must be recorded as a fresh attempt");
 
@@ -140,15 +140,18 @@ fn repeated_crashes_exhaust_the_retry_budget_and_an_operator_replays_the_dead_it
 	let item = uint64(&first, "item");
 	assert_eq!(uint32(&first, "attempt"), 1);
 	let second = db
-		.poll_until(|| try_claim(&db, "doomed-2", 100), Duration::from_seconds_const(5))
+		.poll_until_advancing(|| try_claim(&db, "doomed-2", 100), Duration::from_seconds_const(5))
 		.expect("the first crash must time out and be redelivered");
 	assert_eq!(uint32(&second, "attempt"), 2);
 
 	// attempt 2 crashes too - the budget of 2 is spent, so the lease timeout task must bury the item, not retry
 	// again.
 	assert!(
-		db.poll_until(|| (depth_and_in_flight(&db) == (0, 0)).then_some(()), Duration::from_seconds_const(5))
-			.is_some(),
+		db.poll_until_advancing(
+			|| (depth_and_in_flight(&db) == (0, 0)).then_some(()),
+			Duration::from_seconds_const(5)
+		)
+		.is_some(),
 		"the second crash must spend the last of the retry budget"
 	);
 	assert!(try_claim(&db, "prober", 30_000).is_none(), "a dead item must never be redelivered on its own");
@@ -159,7 +162,7 @@ fn repeated_crashes_exhaust_the_retry_budget_and_an_operator_replays_the_dead_it
 
 	// a third worker now completes it normally, proving the replay is a real second chance.
 	let third = db
-		.poll_until(|| try_claim(&db, "worker-final", 30_000), Duration::from_seconds_const(5))
+		.poll_until_advancing(|| try_claim(&db, "worker-final", 30_000), Duration::from_seconds_const(5))
 		.expect("the replayed item must be claimable again");
 	assert_eq!(ack(&db, &utf8(&third, "token")), "ok");
 	assert_eq!(depth_and_in_flight(&db), (0, 0));
@@ -195,7 +198,7 @@ fn a_crashed_worker_holding_the_head_of_a_key_keeps_its_sibling_parked_until_tim
 
 	// the lease timeout task settles the crashed head - redelivery, not promotion, since the head never finished.
 	let redelivered = db
-		.poll_until(|| try_claim(&db, "worker-c", 30_000), Duration::from_seconds_const(5))
+		.poll_until_advancing(|| try_claim(&db, "worker-c", 30_000), Duration::from_seconds_const(5))
 		.expect("the lease timeout task must return the head's expired lease");
 	assert_eq!(uint32(&redelivered, "attempt"), 2, "redelivery of the head must be recorded as a fresh attempt");
 	assert_eq!(int32(&redelivered, "id"), 1, "the redelivered item must be the original head, never its sibling");
@@ -203,7 +206,7 @@ fn a_crashed_worker_holding_the_head_of_a_key_keeps_its_sibling_parked_until_tim
 	// only a terminal transition on the head may promote the parked sibling.
 	assert_eq!(ack(&db, &utf8(&redelivered, "token")), "ok");
 	let sibling = db
-		.poll_until(|| try_claim(&db, "worker-d", 30_000), Duration::from_seconds_const(5))
+		.poll_until_advancing(|| try_claim(&db, "worker-d", 30_000), Duration::from_seconds_const(5))
 		.expect("the sibling must be promoted once the head is done");
 	assert_eq!(int32(&sibling, "id"), 2, "the promoted item must be the previously parked sibling");
 }

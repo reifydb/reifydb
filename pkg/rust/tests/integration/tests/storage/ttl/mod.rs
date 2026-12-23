@@ -19,7 +19,7 @@ pub const DRAIN_TIMEOUT: Duration = Duration::from_seconds_const(90);
 pub const PARTITIONS: usize = 64;
 pub const BACKLOG_ROWS: usize = 8;
 
-const TICK_MILLIS: u64 = 1_000;
+const TICK: Duration = Duration::from_seconds_const(1);
 
 pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item = (ConfigKey, Value)>) -> TestDb {
 	// Without the production evict budget a drain needs 1024x the ticks; overrides must replace, not repeat.
@@ -64,7 +64,7 @@ fn await_ticked(db: &TestDb, rql: &str, want: usize, budget: Duration) -> usize 
 		if got == want {
 			return got;
 		}
-		db.mock_clock().advance_millis(TICK_MILLIS);
+		db.advance_clock(TICK);
 		lifecycle.settle();
 	}
 	db.row_count(rql)
@@ -88,7 +88,7 @@ pub fn age_past_ttl(db: &TestDb) {
 }
 
 pub fn age_past(db: &TestDb, secs: u64) {
-	db.mock_clock().advance_millis(secs * 1000 + 500);
+	db.advance_clock(Duration::from_milliseconds_const((secs * 1000 + 500) as i64));
 }
 
 pub fn await_evicted(db: &TestDb, rql: &str, want: usize) {

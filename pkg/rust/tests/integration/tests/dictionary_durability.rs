@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::thread;
-
-use reifydb::{Frame, SqliteConfig, Value, runtime::context::clock::Clock, value::value::duration::Duration};
+use reifydb::{Frame, SqliteConfig, Value, value::value::duration::Duration};
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
 fn sorted_syms(frames: &[Frame]) -> Vec<Value> {
@@ -74,16 +72,15 @@ fn dictionary_entries_interned_by_a_deferred_flow_sink_survive_a_reopen() {
 
 			db.command("insert app::src [{ id: 1, sym: 'wsol' }, { id: 2, sym: 'usdc' }]");
 
-			let deadline = Clock::Real.instant() + Duration::from_seconds_const(10);
-			loop {
-				let frames = db.query("from app::v");
-				let n = frames.first().map_or(0, |f| f.row_count());
-				if n >= 2 || Clock::Real.instant() >= deadline {
-					assert_eq!(n, 2, "precondition: the deferred view must materialize both rows");
-					break;
-				}
-				thread::sleep(Duration::from_milliseconds_const(20).to_std());
-			}
+			db.poll_until(
+				|| (db.row_count("from app::v") >= 2).then_some(()),
+				Duration::from_seconds_const(10),
+			);
+			assert_eq!(
+				db.row_count("from app::v"),
+				2,
+				"precondition: the deferred view must materialize both rows"
+			);
 
 			db.stop();
 		}
