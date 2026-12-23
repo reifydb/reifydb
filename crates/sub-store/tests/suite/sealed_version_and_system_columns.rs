@@ -69,7 +69,7 @@ fn series_block_records_sealed_at_commit_version() {
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
 	let block_store = storage.block_store().clone();
 
-	db.poll_until(
+	db.poll_until_advancing(
 		|| {
 			if !series_blocks(&db, &block_store, "s").is_empty() {
 				Some(())
@@ -123,7 +123,7 @@ fn series_block_system_columns_match_row_metadata() {
 	let block_store = storage.block_store().clone();
 
 	let data = db
-		.poll_until(
+		.poll_until_advancing(
 			|| series_blocks(&db, &block_store, "s").into_iter().find(|b| !b.is_empty()),
 			Duration::from_seconds(5).unwrap().to_std(),
 		)

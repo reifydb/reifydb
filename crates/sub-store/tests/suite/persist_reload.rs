@@ -69,7 +69,7 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 		let block_store = storage.block_store().clone();
 
 		let (block, _) = db
-			.poll_until(
+			.poll_until_advancing(
 				|| series_blocks(&db, &block_store, "s").into_iter().find(|(_, b)| b.len() == 3),
 				Duration::from_seconds(5).unwrap().to_std(),
 			)

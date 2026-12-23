@@ -25,7 +25,7 @@ fn sealing_db() -> TestDb {
 
 fn sealed_blocks(db: &TestDb) -> Vec<ColumnBlock> {
 	let mut blocks = db
-		.poll_until(
+		.poll_until_advancing(
 			|| {
 				let engine = db.engine();
 				let catalog = engine.catalog();

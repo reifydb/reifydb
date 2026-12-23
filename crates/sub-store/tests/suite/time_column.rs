@@ -98,7 +98,7 @@ fn a_timed_series_block_carries_time_and_an_undeclared_one_runs_on_processing() 
 
 	for (name, timed) in [("timed", true), ("undeclared", false)] {
 		let blocks = db
-			.poll_until(
+			.poll_until_advancing(
 				|| {
 					let blocks = owned_blocks(&db, &store, &Object::Series, name);
 					(blocks.len() >= 2).then_some(blocks)

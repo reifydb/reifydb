@@ -3,8 +3,6 @@
 
 #![cfg(feature = "column")]
 
-use std::thread::sleep;
-
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;
@@ -35,7 +33,7 @@ fn materialize_off_keeps_series_rows_and_writes_no_block() {
 	);
 
 	// About 20 ticks: a live seal would have drained the closed buckets well within this window.
-	sleep(Duration::from_seconds(1).unwrap().to_std());
+	db.idle_for_advancing(Duration::from_seconds(1).unwrap());
 
 	{
 		let engine = db.engine();

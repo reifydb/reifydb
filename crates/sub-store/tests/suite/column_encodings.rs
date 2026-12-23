@@ -95,7 +95,7 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		let block_store = storage.block_store().clone();
 
 		let (block, data) = db
-			.poll_until(
+			.poll_until_advancing(
 				|| series_blocks(&db, &block_store, "s").into_iter().find(|(_, b)| b.len() == ROWS),
 				Duration::from_seconds(5).unwrap().to_std(),
 			)

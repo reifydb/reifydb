@@ -103,7 +103,7 @@ fn series_id(db: &TestDb) -> u64 {
 }
 
 fn await_block(db: &TestDb, rows: u64) -> ColumnBlock {
-	db.poll_until(
+	db.poll_until_advancing(
 		|| series_blocks(db).into_iter().find(|block| block.row_count == rows),
 		Duration::from_seconds(5).unwrap().to_std(),
 	)
@@ -339,7 +339,7 @@ fn the_root_is_synced_once_per_new_object_folder_and_the_object_folder_once_per_
 fn assert_folder_syncs(db: &TestDb, log: &SyncDirLog, object: &Path) {
 	// The actor writes on its own thread, so a one-shot read can land between a create and its folder sync.
 	let events = db
-		.poll_until(
+		.poll_until_advancing(
 			|| {
 				let events = log.events();
 				settled(&events).then_some(events)

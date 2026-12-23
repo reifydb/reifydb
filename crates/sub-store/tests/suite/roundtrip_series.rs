@@ -41,7 +41,7 @@ fn series_materialization_populates_block_store() {
 	let block_store = storage.block_store().clone();
 
 	let blocks = db
-		.poll_until(
+		.poll_until_advancing(
 			|| {
 				let engine = db.engine();
 				let catalog = engine.catalog();
