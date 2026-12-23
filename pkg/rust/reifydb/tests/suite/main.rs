@@ -8,8 +8,6 @@ mod caught_up;
 mod console;
 #[cfg(all(feature = "sub_flow", not(reifydb_dst)))]
 mod flow_default;
-#[cfg(reifydb_dst)]
-mod progress;
 mod test_runner;
 mod typed_builder;
 #[cfg(all(feature = "sub_server_ws", not(reifydb_dst)))]
