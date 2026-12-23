@@ -20,23 +20,23 @@ use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::internal::internal,
 	interface::{catalog::storage::StorageId, store::EntryKind},
+	metrics::page_cache::PageCacheMetrics,
 };
 use reifydb_runtime::sync::{
 	map::Map,
 	mutex::{Mutex, MutexGuard},
 };
-use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::{
-	filter::KeyFilter,
-	metrics::PageCacheMetrics,
-	sqlite::{OpenMessages, open, page_cache_metrics, pool::ReadPool, sample::Samples},
+use reifydb_sqlite::{
+	SqliteConfig, SqliteTempPathGuard,
+	memory::page_cache_metrics,
+	pool::{OpenMessages, ReadPool, open},
 };
 use reifydb_value::{error, error::ValueError};
 use rusqlite::{Connection, Error as SqliteError, Error, Transaction};
 use tracing::{instrument, warn};
 
 use crate::{
-	filter::{FILTER_KEYS_MIN, MultiKeys},
+	filter::{FILTER_KEYS_MIN, MultiKeys, key::KeyFilter},
 	tier::persistent::{
 		EstimatedTableSize,
 		sqlite::{
@@ -59,6 +59,7 @@ use crate::{
 				},
 				version_from_bytes,
 			},
+			sample::Samples,
 			storage::sample::MultiSample,
 		},
 	},

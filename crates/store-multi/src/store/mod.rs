@@ -20,7 +20,7 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 	lifecycle::floor::FlushFloor,
-	metrics::collect::MetricsCollector,
+	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_filter::{actor::FilterActor, config::FilterConfig};
@@ -33,7 +33,6 @@ use reifydb_runtime::{
 };
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_store_commit::store::{CommitStore, MultiCommitMetrics};
 use reifydb_value::{byte_size::ByteSize, count::Count};
 use tracing::instrument;

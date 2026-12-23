@@ -8,9 +8,11 @@
 use reifydb_catalog::{bootstrap::read_configs, error::CatalogError};
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig};
-use reifydb_store::coverage::plan::gap_guard::GapGuard;
 use reifydb_store_commit::store::CommitStore;
-use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
+use reifydb_store_multi::{
+	cache::coverage::plan::gap_guard::GapGuard,
+	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
+};
 use reifydb_store_operator::config::BufferLimits;
 use reifydb_value::{
 	byte_size::ByteSize,

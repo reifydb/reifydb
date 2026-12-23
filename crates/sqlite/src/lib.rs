@@ -19,6 +19,8 @@ pub mod error;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod memory;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod pool;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod pragma;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod wal;

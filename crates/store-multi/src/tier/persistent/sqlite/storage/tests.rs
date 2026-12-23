@@ -13,7 +13,7 @@ use reifydb_core::{
 			id::{buffer::SeriesId, object::TableId},
 			storage::StorageId,
 		},
-		store::EntryLayout,
+		store::{EntryLayout, cursor::Cursor},
 	},
 	key::{
 		any::TaggedKey,
@@ -31,7 +31,6 @@ use reifydb_runtime::{
 	context::{RuntimeContext, transaction::TransactionContext},
 	shutdown::Shutdown,
 };
-use reifydb_store::coverage::cursor::Cursor;
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RangeStop, VersionedGetResult};
 use reifydb_value::{
 	util::cowvec::CowVec,

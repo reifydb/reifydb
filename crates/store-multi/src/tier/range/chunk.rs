@@ -5,26 +5,24 @@ use std::{ops::Bound, sync::atomic::Ordering};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	interface::store::EntryKind,
+	interface::store::{EntryKind, cursor::Cursor},
 	key::{
 		row::StorageRowKey,
 		typed::{BoundedKey, DenseKey, Edge, range::KeyRange},
 	},
 };
-use reifydb_store::{
-	coverage::{
-		cursor::{Cursor, ServedChunk as TierChunk},
-		interval::Interval,
-		plan::Segment,
-	},
-	tier::range::{Materialize, RangeDomain, RangeRows},
-};
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RawEntry};
 use reifydb_value::reifydb_assertions;
 
-use crate::tier::range::{
-	MultiDomain, MultiRangeTier, MultiRow, NarrowLayout, PartitionId, ServedChunk, narrow, narrow_bound,
-	stops_in_band,
+use crate::{
+	cache::{
+		coverage::{cursor::ServedChunk as TierChunk, interval::Interval, plan::Segment},
+		range::{Materialize, RangeDomain, RangeRows},
+	},
+	tier::range::{
+		MultiDomain, MultiRangeTier, MultiRow, NarrowLayout, PartitionId, ServedChunk, narrow, narrow_bound,
+		stops_in_band,
+	},
 };
 
 impl MultiRangeTier {

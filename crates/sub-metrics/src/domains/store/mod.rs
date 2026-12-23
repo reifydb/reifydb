@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::metrics::page_cache::PageCacheMetrics;
 use reifydb_filter::adaptive::FilterMetrics;
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_store_commit::store::MultiCommitMetrics;
 use reifydb_store_multi::{
 	MultiStore,

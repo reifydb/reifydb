@@ -6,10 +6,12 @@ use std::fmt::{self, Debug, Formatter};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::EntryKind;
 use reifydb_filter::source::{FilterSlice, KeyFilterSource};
-use reifydb_store::filter::FilterDomain;
 use reifydb_value::error::ValueError;
 
-use crate::{filter::MultiKeys, tier::persistent::sqlite::storage::SqlitePersistentStorage};
+use crate::{
+	filter::{MultiKeys, key::FilterDomain},
+	tier::persistent::sqlite::storage::SqlitePersistentStorage,
+};
 
 pub struct MultiCurrentKeySource {
 	storage: SqlitePersistentStorage,

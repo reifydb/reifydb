@@ -8,6 +8,7 @@
 
 use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
 
+pub mod cache;
 pub mod filter;
 pub mod flush;
 pub mod tier;
@@ -35,13 +36,12 @@ use reifydb_core::{
 		any::TaggedKey,
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
-	metrics::collect::MetricsCollector,
+	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_store_commit::{
 	MultiVersionScope, TierBatch, VersionedGetResult,
 	store::{CommitStore, MultiCommitMetrics},

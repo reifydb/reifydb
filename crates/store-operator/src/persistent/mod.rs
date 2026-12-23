@@ -20,12 +20,11 @@ use reifydb_core::{
 		operator::FlowCheckpoint,
 	},
 	key::operator::state::{GroupStateKey, KeyspaceId},
-	metrics::collect::MetricsCollector,
+	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_runtime::shutdown::Shutdown;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 

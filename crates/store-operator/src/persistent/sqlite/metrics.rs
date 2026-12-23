@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::metrics::{collect::MetricsCollector, sample::MetricsSample};
-use reifydb_store::{metrics::PageCacheMetrics, sqlite::page_cache_metrics};
+use reifydb_core::metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics, sample::MetricsSample};
+use reifydb_sqlite::memory::page_cache_metrics;
 
 use crate::persistent::sqlite::{SqlitePersistent, StoreInner};
 

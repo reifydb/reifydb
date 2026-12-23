@@ -31,11 +31,10 @@ use reifydb_runtime::{
 	shutdown::Shutdown,
 };
 use reifydb_sqlite::SqliteConfig;
-use reifydb_store::filter::KeyFilter;
 use reifydb_store_commit::{TierBatch, store::CommitStore};
 use reifydb_store_multi::{
 	config::{CommitStoreConfig, MultiStoreConfig, PersistentConfig},
-	filter::{FILTER_KEYS_MIN, MultiKeys, size::EstimatedRows, source::MultiCurrentKeySource},
+	filter::{FILTER_KEYS_MIN, MultiKeys, key::KeyFilter, size::EstimatedRows, source::MultiCurrentKeySource},
 	store::StandardMultiStore,
 	tier::{
 		TierStorage, persistent::sqlite::storage::SqlitePersistentStorage, point::MultiPointConfig,

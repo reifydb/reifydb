@@ -13,7 +13,7 @@ doctest = false
 
 [features]
 default = ["sqlite"]
-sqlite = ["rusqlite", "reifydb-sqlite", "reifydb-store/sqlite"]
+sqlite = ["rusqlite", "reifydb-sqlite"]
 chaos = ["sqlite"]
 testing = ["sqlite"]
 
@@ -25,7 +25,6 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-filter = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-store = { workspace = true }
 reifydb-sqlite = { workspace = true, optional = true }
 reifydb-value = { workspace = true }
 reifydb-wal = { workspace = true }

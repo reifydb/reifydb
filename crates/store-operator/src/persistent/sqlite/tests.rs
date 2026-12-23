@@ -30,8 +30,7 @@ use reifydb_core::{
 	state::typed::typed_key,
 };
 use reifydb_runtime::shutdown::Shutdown;
-use reifydb_sqlite::SqliteConfig;
-use reifydb_store::sqlite::pool::ReadPool;
+use reifydb_sqlite::{SqliteConfig, pool::ReadPool};
 use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 use rusqlite::{Connection, params};
 

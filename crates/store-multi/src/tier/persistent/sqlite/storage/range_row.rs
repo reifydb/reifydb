@@ -5,12 +5,11 @@ use std::ops::Bound;
 
 use reifydb_core::{
 	error::diagnostic::internal::internal,
-	interface::store::EntryKind,
+	interface::store::{EntryKind, cursor::Cursor},
 	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store::coverage::cursor::Cursor;
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeStop, RawEntry};
 use reifydb_value::{
 	error,

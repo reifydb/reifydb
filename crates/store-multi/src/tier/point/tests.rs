@@ -20,7 +20,6 @@ use reifydb_core::{
 		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
-use reifydb_store::tier::point::PointDomain;
 use reifydb_value::{
 	byte_size::ByteSize,
 	value::{partition::Partition, row_number::RowNumber},
@@ -30,6 +29,7 @@ use super::{
 	CommitVersion, CowVec, MultiPointConfig, MultiPointDomain, MultiPointRow, MultiPointTier, MultiReadMetrics,
 	PointConfig, RowBytes, VersionedGetResult,
 };
+use crate::cache::point::PointDomain;
 
 const TABLE: EntryKind = EntryKind::Source(StorageId::Table(TableId::persistent(1)), EntryLayout::Row);
 

@@ -5,11 +5,11 @@ use std::ops::Bound;
 
 use reifydb_core::{
 	error::diagnostic::internal::internal,
+	interface::store::cursor::Cursor,
 	key::series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store::coverage::cursor::Cursor;
 use reifydb_store_commit::{RangeBatch, RangeStop, RawEntry};
 use reifydb_value::{error, error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Error as SqliteError, ToSql, params_from_iter};

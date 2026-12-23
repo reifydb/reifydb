@@ -5,7 +5,6 @@ use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{common::CommitVersion, error::diagnostic::internal::internal, interface::store::EntryKind};
-use reifydb_store::sqlite::sample::{ByKeyHash, SampleChange};
 use reifydb_store_commit::TierBatch;
 use reifydb_value::{error, error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Connection, Error as SqliteError, ToSql, Transaction, TransactionBehavior, params_from_iter};
@@ -13,6 +12,7 @@ use tracing::{instrument, warn};
 
 use crate::tier::persistent::sqlite::{
 	query::version_to_bytes,
+	sample::{ByKeyHash, SampleChange},
 	storage::{
 		SqlitePersistentStorage, TableSql, UPSERT_CHUNK,
 		bounds::expiry_stamp,

@@ -15,10 +15,9 @@ use reifydb_core::{
 		bound::TaggedKeyBoundRange,
 		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	},
-	metrics::collect::MetricsCollector,
+	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_runtime::{shutdown::Shutdown, sync::mutex::Mutex};
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use reifydb_wal::lsn::Lsn;
 

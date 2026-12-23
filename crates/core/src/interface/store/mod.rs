@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod cursor;
+
 use std::num::NonZeroU64;
 
 use reifydb_codec::{

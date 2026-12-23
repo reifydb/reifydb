@@ -6,16 +6,16 @@ use std::ops::Bound;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::CommitVersion,
-	interface::store::EntryKind,
+	interface::store::{EntryKind, cursor::Cursor},
 	key::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 	},
+	metrics::page_cache::PageCacheMetrics,
 };
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::{coverage::cursor::Cursor, filter::KeyFilter, metrics::PageCacheMetrics};
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RangeStop, TierBatch, VersionedGetResult};
 use reifydb_value::{byte_size::ByteSize, count::Count, value::datetime::DateTime};
 
@@ -30,6 +30,8 @@ pub mod sqlite;
 use reifydb_value::error::ValueError;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use sqlite::storage::SqlitePersistentStorage;
+
+use crate::filter::key::KeyFilter;
 
 pub struct NarrowRangeRequest<'a, K> {
 	pub table: EntryKind,

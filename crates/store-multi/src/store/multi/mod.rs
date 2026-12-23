@@ -25,7 +25,7 @@ use reifydb_core::{
 		catalog::{id::durability::Durability, storage::StorageId},
 		store::{
 			EntryKind, MultiVersionBatch, MultiVersionRow, MultiVersionStore, classify_key_of,
-			classify_range,
+			classify_range, cursor::Cursor,
 		},
 	},
 	key::{
@@ -34,7 +34,6 @@ use reifydb_core::{
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store::coverage::cursor::Cursor;
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, RangeStop, RawEntry, TierBatch, store::CommitStore};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 

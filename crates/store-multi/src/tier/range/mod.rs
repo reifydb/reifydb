@@ -23,16 +23,17 @@ use reifydb_core::{
 	},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
-use reifydb_store::{
+use reifydb_store_commit::RangeBatch;
+use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec, value::row_number::RowNumber};
+use tracing::instrument;
+
+use crate::cache::{
 	coverage::plan::gap_guard::GapGuard,
-	tier::range::{
+	range::{
 		RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier, RowBytes,
 		coverage_intervals::CoverageIntervals,
 	},
 };
-use reifydb_store_commit::RangeBatch;
-use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec, value::row_number::RowNumber};
-use tracing::instrument;
 
 const ROW_BUCKET_SHIFT: u32 = 16;
 const BUCKETS: u64 = 1 << (u64::BITS - ROW_BUCKET_SHIFT);
@@ -67,7 +68,7 @@ impl From<MultiRangeConfig> for RangeConfig {
 		}
 	}
 }
-pub type ServedChunk = reifydb_store::coverage::cursor::ServedChunk<RangeBatch>;
+pub type ServedChunk = crate::cache::coverage::cursor::ServedChunk<RangeBatch>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct MultiDomain;

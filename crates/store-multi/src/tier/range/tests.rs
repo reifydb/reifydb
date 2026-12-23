@@ -15,7 +15,6 @@ use reifydb_core::{
 		typed::range::KeyRange,
 	},
 };
-use reifydb_store::coverage::plan::{Segment, gap_guard::GapGuard};
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, RawEntry};
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec, value::row_number::RowNumber};
 
@@ -23,6 +22,7 @@ use super::{
 	Edge, EncodedKey, EntryKind, MultiDomain, MultiRangeConfig, MultiRangeTier, PartitionId, ROW_BUCKET_SHIFT,
 	RangeDomain, ServedChunk, narrow, narrow_bound,
 };
+use crate::cache::coverage::plan::{Segment, gap_guard::GapGuard};
 
 const STORAGE: StorageId = StorageId::Table(TableId::persistent(1));
 const NEIGHBOUR: StorageId = StorageId::Table(TableId::persistent(0));

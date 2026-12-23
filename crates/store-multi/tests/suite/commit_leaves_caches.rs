@@ -24,9 +24,9 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_store::coverage::plan::gap_guard::GapGuard;
 use reifydb_store_commit::MultiVersionScope;
 use reifydb_store_multi::{
+	cache::coverage::plan::gap_guard::GapGuard,
 	store::StandardMultiStore,
 	tier::{TierStorage, point::MultiPointConfig, range::MultiRangeConfig},
 };

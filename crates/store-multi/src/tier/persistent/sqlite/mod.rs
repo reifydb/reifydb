@@ -3,6 +3,7 @@
 
 pub mod entry;
 pub mod query;
+pub mod sample;
 pub mod schema;
 mod series_key;
 pub mod storage;

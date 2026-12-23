@@ -15,9 +15,8 @@ use reifydb_core::{
 		bound::TaggedKeyBoundRange,
 		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	},
-	metrics::collect::MetricsCollector,
+	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
-use reifydb_store::metrics::PageCacheMetrics;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{

@@ -20,9 +20,9 @@ use reifydb_runtime::{
 	shutdown::{Shutdown, ShutdownErrors},
 	sync::mutex::{Mutex, MutexGuard},
 };
+use reifydb_sqlite::pool::{OpenMessages, ReadPool, open};
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store::sqlite::{OpenMessages, open, pool::ReadPool};
 use reifydb_value::error::ValueError;
 use rusqlite::Connection;
 use tracing::instrument;

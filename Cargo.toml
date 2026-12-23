@@ -33,7 +33,6 @@ members = [
     "crates/rql-syntax",
     "crates/rql-graphql",
     "crates/sqlite",
-    "crates/store",
     "crates/store-column",
     "crates/store-commit",
     "crates/store-log",
@@ -125,7 +124,6 @@ default-members = [
     "crates/rql-syntax",
     "crates/rql-graphql",
     "crates/sqlite",
-    "crates/store",
     "crates/store-column",
     "crates/store-commit",
     "crates/store-log",
@@ -273,7 +271,6 @@ reifydb-rql-plan = { version = "0.10.6", path = "crates/rql-plan" }
 reifydb-rql-syntax = { version = "0.10.6", path = "crates/rql-syntax" }
 reifydb-rql-graphql = { version = "0.10.6", path = "crates/rql-graphql" }
 reifydb-sqlite = { version = "0.10.6", path = "crates/sqlite" }
-reifydb-store = { version = "0.10.6", path = "crates/store" }
 reifydb-store-column = { version = "0.10.6", path = "crates/store-column" }
 reifydb-store-commit = { version = "0.10.6", path = "crates/store-commit" }
 reifydb-store-log = { version = "0.10.6", path = "crates/store-log" }

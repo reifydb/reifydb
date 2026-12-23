@@ -2,9 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::store::EntryKind;
-use reifydb_store::sqlite::sample::{ListReader, SampleDomain};
 
-use crate::tier::persistent::sqlite::entry::{current_table_name, current_table_name_to_entry};
+use crate::tier::persistent::sqlite::{
+	entry::{current_table_name, current_table_name_to_entry},
+	sample::{ListReader, SampleDomain},
+};
 
 const REMOVED: u64 = u64::MAX;
 

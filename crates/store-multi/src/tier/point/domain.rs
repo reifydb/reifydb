@@ -11,11 +11,13 @@ use reifydb_core::{
 		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 	},
 };
-use reifydb_store::tier::point::PointDomain;
 
-use crate::tier::point::{
-	MultiPointDomain, MultiPointRow, PartitionedRowPointDomain, PartitionedSeriesPointDomain, RowPointDomain,
-	SeriesPointDomain,
+use crate::{
+	cache::point::PointDomain,
+	tier::point::{
+		MultiPointDomain, MultiPointRow, PartitionedRowPointDomain, PartitionedSeriesPointDomain,
+		RowPointDomain, SeriesPointDomain,
+	},
 };
 
 impl PointDomain for MultiPointDomain {
