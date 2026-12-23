@@ -1524,3 +1524,16 @@ fn a_set_after_a_remove_only_commit_carries_no_old_value() {
 		.expect("the commit must reach the commit queue");
 	assert_eq!(entry.deltas, vec![insert(view_partition(1), 2)]);
 }
+
+#[test]
+#[cfg(reifydb_assertions)]
+#[should_panic(expected = "a known stored row differs from the row in the store")]
+fn a_slice_hands_the_rows_it_read_to_the_commit() {
+	// A wrong row goes unnoticed only if the committer never hands it over, and then every row is read twice.
+	let te = TestEngine::builder().with_commit_queue().build();
+	seed(te.inner(), &[(row(1), 11)]);
+	let mut pending = Pending::new();
+	pending.remember(row(1), Some(payload(99)));
+	pending.insert(vec![row(1)], vec![payload(12)]);
+	commit_pending(&te, &pending);
+}

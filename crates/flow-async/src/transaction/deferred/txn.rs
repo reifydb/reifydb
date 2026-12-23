@@ -15,7 +15,7 @@ use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	common::{CommitVersion, SourceVersion},
 	interface::{
-		catalog::{dictionary::Dictionary, flow::OperatorId, id::object::ViewId},
+		catalog::{dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId},
 		change::{Change, Diff},
 		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
@@ -54,7 +54,7 @@ use crate::{
 		dictionary::DictionaryExtension,
 		operator_queue::TxnOperatorQueues,
 		pending_get,
-		read::{ReadFrom, flow_merge_pending_iterator, range_read_from},
+		read::{ReadFrom, flow_merge_pending_iterator, range_read_from, read_from},
 		substrate::FlowSubstrate,
 	},
 };
@@ -161,13 +161,19 @@ impl FlowTransaction for DeferredTransaction {
 		{
 			self.storage_counts.get_many_calls += 1;
 		}
-		deferred_storage_get(
+		let rows = deferred_storage_get(
 			&self.ctx,
 			self.substrate.operators.as_ref(),
 			self.query.as_ref(),
 			self.state_query.as_ref(),
 			keys,
-		)
+		)?;
+		for (key, row) in keys.iter().zip(&rows) {
+			if is_view_row(key) {
+				self.pending.remember(key.clone(), row.clone());
+			}
+		}
+		Ok(rows)
 	}
 
 	fn storage_range(
@@ -358,4 +364,9 @@ impl Intern for DeferredTransaction {
 
 		Ok(outcomes.into_iter().map(|outcome| outcome.id).collect())
 	}
+}
+
+fn is_view_row(key: &EncodedKey) -> bool {
+	read_from(key) == ReadFrom::OwnedRow
+		&& TaggedKey::decode(key).is_some_and(|key| matches!(key.flow_storage(), Some(StorageId::View(_))))
 }

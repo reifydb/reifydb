@@ -178,7 +178,7 @@ impl TableRows<'_> {
 		let keys = self.run_pre_update(transaction, rows)?;
 		let posts = freeze_rows(rows);
 		self.refuse_update_hook(rows, &posts, keys)?;
-		let posts = self.store_updated(transaction, posts)?;
+		let posts = self.store_updated(transaction, posts, pres)?;
 		TableRowInterceptor::post_update(transaction, self.table, self.ids, &posts, pres)?;
 		Ok(posts)
 	}
@@ -227,13 +227,13 @@ impl TableRows<'_> {
 		&self,
 		transaction: &mut T,
 		posts: Vec<EncodedBytes>,
+		pres: &[EncodedBytes],
 	) -> Result<Vec<EncodedBytes>, ValueError>
 	where
 		T: TableDml,
 	{
 		let keys = row_keys(self.table, self.ids, self.partitions);
-		let known = read_known_pres(transaction, &keys)?;
-		let entries = update_entries(keys, posts, known);
+		let entries = update_entries(keys, posts, pres);
 		write_updates(transaction, entries)
 	}
 
@@ -367,23 +367,16 @@ pub(crate) fn row_keys(table: &Table, ids: &[RowNumber], partitions: &[Partition
 		.collect()
 }
 
-fn read_known_pres<T>(transaction: &mut T, keys: &[TaggedKey]) -> Result<Vec<SetPre>, ValueError>
-where
-	T: TableDml,
-{
-	Ok(transaction
-		.get_committed(keys)?
-		.into_iter()
-		.map(|committed| committed.map_or(SetPre::Unknown, |row| SetPre::Present(row.bytes)))
-		.collect())
-}
-
 fn update_entries(
 	keys: Vec<TaggedKey>,
 	posts: Vec<EncodedBytes>,
-	known: Vec<SetPre>,
+	pres: &[EncodedBytes],
 ) -> Vec<(TaggedKey, EncodedBytes, SetPre)> {
-	keys.into_iter().zip(posts).zip(known).map(|((key, post), pre)| (key, post, pre)).collect()
+	keys.into_iter()
+		.zip(posts)
+		.zip(pres)
+		.map(|((key, post), pre)| (key, post, SetPre::Present(pre.clone())))
+		.collect()
 }
 
 fn write_updates<T>(

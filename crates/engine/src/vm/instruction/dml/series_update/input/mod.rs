@@ -12,6 +12,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
+	delta::SetPre,
 	error::diagnostic::query::column_not_found,
 	interface::{
 		catalog::{
@@ -346,7 +347,7 @@ impl UpdateInput<'_> {
 		let series = self.target.series;
 		let posts = intercept_pre_update(transaction, series, stamped.builders)?;
 		self.refuse_moved_partitions(transaction, &rows.partitions, &posts)?;
-		let posts = write_posts(transaction, rows.storage_keys, posts)?;
+		let posts = write_posts(transaction, rows.storage_keys, posts, &stamped.pres)?;
 		track_event_time(transaction, series, self.shape, &posts);
 		intercept_post_update(transaction, series, &posts, &stamped.pres)?;
 		let updated = UpdatedSeriesRows {
@@ -424,11 +425,17 @@ fn write_posts(
 	transaction: &mut Transaction<'_>,
 	keys: Vec<TaggedKey>,
 	posts: Vec<EncodedBytes>,
+	pres: &[EncodedBytes],
 ) -> Result<Vec<EncodedBytes>, ValueError> {
 	if posts.is_empty() {
 		return Ok(posts);
 	}
-	let rows = keys.into_iter().zip(posts).collect();
+	let rows = keys
+		.into_iter()
+		.zip(posts)
+		.zip(pres)
+		.map(|((key, post), pre)| (key, post, SetPre::Present(pre.clone())))
+		.collect();
 	let written = SeriesWriter::new(&mut DmlTransaction::over(transaction.reborrow())).update(rows)?.written;
 	Ok(written)
 }
@@ -461,3 +468,6 @@ fn track_series_update_flow_change(
 		changed_at,
 	});
 }
+
+#[cfg(test)]
+mod tests;

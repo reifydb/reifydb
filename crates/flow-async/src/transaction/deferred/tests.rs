@@ -3,10 +3,10 @@
 
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
-	interface::catalog::storage::StorageId,
+	interface::catalog::{id::buffer::QueueId, storage::StorageId},
 	key::row::{RowKey, RowKeyRange},
 };
-use reifydb_flow::txn::{Emit, FlowBatch, Range};
+use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Range};
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
@@ -72,6 +72,23 @@ fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	let layout = layout_of(&[("c", TypeSpec::bare(ValueType::Int32))]);
 	txn.emit(ViewId(1), 1, |_| Ok(Diff::insert(rows_of(&layout, vec![vec![("c", Value::Int32(1))]])))).unwrap();
 	assert!(txn.emitted, "a diff with a row must mark the transaction emitted");
+}
+
+#[test]
+fn only_view_rows_read_from_storage_are_remembered() {
+	// Queue items also change outside the flow, so a remembered one could be stale at commit.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let view_row = RowKey::encoded(StorageId::from(ViewId(1)), RowNumber(1));
+	let queue_row = RowKey::encoded(StorageId::Queue(QueueId(1)), RowNumber(1));
+	let written = RowKey::encoded(StorageId::from(ViewId(1)), RowNumber(2));
+	FlowBatch::set(&mut txn, vec![written.clone()], vec![EncodedBytes(CowVec::new(vec![2]))]).unwrap();
+
+	txn.get(&[view_row.clone(), queue_row.clone(), written.clone()]).unwrap();
+
+	assert_eq!(txn.pending.stored_at(&view_row), Some(None), "the view row was read and is missing");
+	assert_eq!(txn.pending.stored_at(&queue_row), None, "a queue row must be read again at commit");
+	assert_eq!(txn.pending.stored_at(&written), None, "a pending write is not the stored row");
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

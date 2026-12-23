@@ -224,8 +224,8 @@ impl<'a, T: StorageTransaction> RingWriter<'a, T> {
 		self.set_tagged(rows)
 	}
 
-	pub fn update(&mut self, rows: Vec<(TaggedKey, EncodedBytes)>) -> Result<Written, ValueError> {
-		self.set_tagged(rows.into_iter().map(|(key, row)| (key, row, SetPre::Unknown)).collect())
+	pub fn update(&mut self, rows: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<Written, ValueError> {
+		self.set_tagged(rows)
 	}
 
 	pub fn delete(&mut self, rows: Vec<(TaggedKey, EncodedBytes)>) -> Result<Written, ValueError> {

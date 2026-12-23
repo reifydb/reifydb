@@ -39,23 +39,10 @@ impl TableRemoval<'_> {
 		T: TableDml,
 	{
 		let keys = rows::row_keys(self.table, self.ids, self.partitions);
-		let removed = self.read_removed(transaction, &keys)?;
+		let removed = transaction.get_committed_or(&keys, self.displayed)?;
 		TableRowInterceptor::pre_delete(transaction, self.table, self.ids)?;
 		let replaced = delete_rows(transaction, keys, removed)?;
 		TableRowInterceptor::post_delete(transaction, self.table, self.ids, &replaced)
-	}
-
-	fn read_removed<T>(&self, transaction: &mut T, keys: &[TaggedKey]) -> Result<Vec<EncodedBytes>, ValueError>
-	where
-		T: TableDml,
-	{
-		let committed: Vec<Option<EncodedBytes>> =
-			transaction.get_committed(keys)?.into_iter().map(|row| row.map(|row| row.bytes)).collect();
-		Ok(committed
-			.iter()
-			.zip(self.displayed)
-			.map(|(committed, displayed)| committed.clone().unwrap_or_else(|| displayed.clone()))
-			.collect())
 	}
 
 	pub(crate) fn track_remove_diff<T, S>(&self, transaction: &mut T, mut stored_shape: S) -> Result<(), ValueError>

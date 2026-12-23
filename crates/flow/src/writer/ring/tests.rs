@@ -454,14 +454,14 @@ fn an_emptied_partition_drops_all_its_rows_and_metadata_in_one_call_each() {
 }
 
 #[test]
-fn an_insert_and_a_delete_carry_the_callers_pre_and_an_update_stays_unknown() {
+fn an_insert_an_update_and_a_delete_carry_the_callers_pre() {
 	let mut txn = Memory::default();
 	let mut writer = RingWriter::new(&mut txn);
 	let key = |row: u64| ring_row_tagged(storage(), None, RowNumber(row));
 	let inserted = writer
 		.insert(vec![(key(1), row(1), SetPre::Absent), (key(2), row(3), SetPre::Present(row(9)))])
 		.unwrap();
-	let updated = writer.update(vec![(key(1), row(2))]).unwrap();
+	let updated = writer.update(vec![(key(1), row(2), SetPre::Present(row(1)))]).unwrap();
 	let deleted = writer.delete(vec![(key(1), row(2))]).unwrap();
 	assert_eq!((inserted.written, inserted.replaced), (vec![row(1), row(3)], vec![]));
 	assert_eq!((updated.written, updated.replaced), (vec![row(2)], vec![]));
@@ -473,7 +473,7 @@ fn an_insert_and_a_delete_carry_the_callers_pre_and_an_update_stays_unknown() {
 				(key(1), row(1), SetPre::Absent),
 				(key(2), row(3), SetPre::Present(row(9)))
 			]),
-			Seam::SetWithPre(vec![(key(1), row(2), SetPre::Unknown)]),
+			Seam::SetWithPre(vec![(key(1), row(2), SetPre::Present(row(1)))]),
 			Seam::RemoveWithPre(vec![(key(1), row(2))]),
 		]
 	);

@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::error::CoreError;
-use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::{error::IntoDiagnostic, value::value_type::ValueType};
 
 use super::{ROW_SHAPE_KEY, next_row_shape_id};

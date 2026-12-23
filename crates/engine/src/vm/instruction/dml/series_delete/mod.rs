@@ -263,7 +263,9 @@ impl SeriesDelete<'_> {
 		let keys = series_delete_keys(self.target.series, layout, rows)?;
 		let candidates = self.build_candidates(layout, rows, &keys)?;
 		let found = self.read_stored(transaction, candidates)?;
-		let committed = read_committed(transaction, &found)?;
+		let (keys, shown): (Vec<TaggedKey>, Vec<EncodedBytes>) =
+			found.iter().map(|stored| (stored.candidate.key.clone(), stored.bytes.clone())).unzip();
+		let committed = transaction.get_committed_or(&keys, &shown)?;
 		let removal = self.collect_removal(found, committed);
 		self.remove(transaction, removal)
 	}
@@ -370,11 +372,10 @@ impl SeriesDelete<'_> {
 			.collect()
 	}
 
-	fn collect_removal(&self, found: Vec<StoredSeriesRow>, committed: Vec<Option<EncodedBytes>>) -> SeriesRemoval {
+	fn collect_removal(&self, found: Vec<StoredSeriesRow>, committed: Vec<EncodedBytes>) -> SeriesRemoval {
 		let mut removal = SeriesRemoval::default();
-		for (stored, committed) in found.into_iter().zip(committed) {
+		for (stored, logged) in found.into_iter().zip(committed) {
 			let candidate = stored.candidate;
-			let logged = committed.unwrap_or_else(|| stored.bytes.clone());
 			if self.has_returning {
 				removal.deleted.returned.push((candidate.row_number, stored.bytes));
 			}
@@ -419,18 +420,6 @@ impl SeriesDelete<'_> {
 		emit_series_remove_change(transaction, self.target.series, pre);
 		Ok(())
 	}
-}
-
-fn read_committed(
-	transaction: &mut Transaction<'_>,
-	found: &[StoredSeriesRow],
-) -> Result<Vec<Option<EncodedBytes>>, ValueError> {
-	if found.is_empty() {
-		return Ok(Vec::new());
-	}
-	let keys: Vec<TaggedKey> = found.iter().map(|stored| stored.candidate.key.clone()).collect();
-	let committed = transaction.get_committed(&keys)?;
-	Ok(committed.into_iter().map(|entry| entry.map(|entry| entry.bytes)).collect())
 }
 
 fn series_delete_keys(series: &Series, layout: &RowLayout, rows: &[Row]) -> Result<Vec<u64>, ValueError> {

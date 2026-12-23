@@ -580,3 +580,40 @@ fn is_empty_except_ignores_only_the_ignored_keys() {
 	forgetting.forget_at_flush(OperatorId(3), &[forgotten(1)]);
 	assert!(!forgetting.is_empty_except(ignored), "a forget must force a commit even beside ignored keys");
 }
+
+#[test]
+fn a_stored_row_is_unknown_until_it_is_remembered_and_the_first_one_wins() {
+	// Unknown and missing must stay apart, otherwise an unread row is logged as an insert.
+	let mut pending = Pending::new();
+	assert_eq!(pending.stored_at(&make_key("k")), None, "nobody read the key");
+	pending.remember(make_key("k"), Some(make_value("committed")));
+	pending.remember(make_key("k"), Some(make_value("later")));
+	pending.remember(make_key("gone"), None);
+	assert_eq!(pending.stored_at(&make_key("k")), Some(Some(&make_value("committed"))));
+	assert_eq!(pending.stored_at(&make_key("gone")), Some(None), "the key was read and holds no row");
+}
+
+#[test]
+fn remembering_a_stored_row_is_not_a_write() {
+	// A slice that only read rows must stay empty, otherwise it commits for nothing.
+	let mut pending = Pending::new();
+	pending.remember(make_key("k"), Some(make_value("committed")));
+	assert!(pending.is_empty());
+	assert_eq!(pending.len(), 0);
+	assert!(!pending.contains_key(&make_key("k")));
+}
+
+#[test]
+fn merged_keeps_the_stored_row_of_the_first_layer() {
+	// Only the first layer read the committed row, so a later one must never replace it.
+	let mut pending = Pending::new();
+	pending.remember(make_key("k"), Some(make_value("committed")));
+	pending.push_layer();
+	pending.remember(make_key("k"), Some(make_value("later")));
+	pending.remember(make_key("other"), None);
+
+	let merged = Pending::merged(vec![pending]);
+
+	assert_eq!(merged.stored_at(&make_key("k")), Some(Some(&make_value("committed"))));
+	assert_eq!(merged.stored_at(&make_key("other")), Some(None));
+}

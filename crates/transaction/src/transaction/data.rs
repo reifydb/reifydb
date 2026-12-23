@@ -40,6 +40,19 @@ impl<'a> Transaction<'a> {
 		}
 	}
 
+	pub fn get_committed_or(
+		&mut self,
+		keys: &[TaggedKey],
+		shown: &[EncodedBytes],
+	) -> Result<Vec<EncodedBytes>, ValueError> {
+		match self {
+			Transaction::Command(txn) => txn.get_committed_or(keys, shown),
+			Transaction::Admin(txn) => txn.get_committed_or(keys, shown),
+			Transaction::Query(_) => Ok(shown.to_vec()),
+			Transaction::Test(t) => t.inner.get_committed_or(keys, shown),
+		}
+	}
+
 	pub fn get(&mut self, keys: &[TaggedKey]) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
 		match self {
 			Transaction::Command(txn) => txn.get(keys),

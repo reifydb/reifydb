@@ -43,6 +43,7 @@ pub struct Pending {
 	entries: Vec<(EncodedKey, PendingWrite)>,
 	index: BTreeMap<EncodedKey, usize>,
 	pre: BTreeMap<EncodedKey, bool>,
+	stored: BTreeMap<EncodedKey, Option<EncodedBytes>>,
 	queue_items: Vec<PendingQueueItem>,
 	forgets: Vec<(OperatorId, GroupId)>,
 	below: Vec<Pending>,
@@ -57,6 +58,7 @@ impl Pending {
 			entries: Vec::new(),
 			index: BTreeMap::new(),
 			pre: BTreeMap::new(),
+			stored: BTreeMap::new(),
 			queue_items: Vec::new(),
 			forgets: Vec::new(),
 			below: Vec::new(),
@@ -93,6 +95,9 @@ impl Pending {
 			for (key, pre) in layer.pre {
 				merged.pre.entry(key).or_insert(pre);
 			}
+			for (key, row) in layer.stored {
+				merged.remember(key, row);
+			}
 			merged.queue_items.extend(layer.queue_items);
 			merged.forgets.extend(layer.forgets);
 		}
@@ -128,6 +133,14 @@ impl Pending {
 
 	pub fn pre_at(&self, key: &EncodedKey) -> Option<bool> {
 		self.pre.get(key).copied()
+	}
+
+	pub fn remember(&mut self, key: EncodedKey, row: Option<EncodedBytes>) {
+		self.stored.entry(key).or_insert(row);
+	}
+
+	pub fn stored_at(&self, key: &EncodedKey) -> Option<Option<&EncodedBytes>> {
+		self.stored.get(key).map(Option::as_ref)
 	}
 
 	pub fn put(&mut self, writes: Vec<(EncodedKey, PendingWrite)>) {

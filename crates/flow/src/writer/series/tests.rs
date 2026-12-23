@@ -116,11 +116,11 @@ fn a_delete_with_pre_hands_every_pre_image_to_the_transaction_and_returns_them()
 }
 
 #[test]
-fn a_tagged_append_and_update_hand_rows_over_with_an_unknown_pre_in_one_call() {
+fn an_append_hands_rows_over_with_an_unknown_pre_and_an_update_with_the_callers_pre() {
 	let mut txn = Recording::default();
 	let mut writer = SeriesWriter::new(&mut txn);
 	let appended = writer.append(vec![(tagged(1), bytes(1)), (tagged(2), bytes(2))]).unwrap();
-	let updated = writer.update(vec![(tagged(1), bytes(3))]).unwrap();
+	let updated = writer.update(vec![(tagged(1), bytes(3), SetPre::Present(bytes(1)))]).unwrap();
 	assert_eq!(appended.written, vec![bytes(1), bytes(2)], "hooks and the flow diff read the written rows");
 	assert_eq!(updated.written, vec![bytes(3)]);
 	assert!(appended.replaced.is_empty() && updated.replaced.is_empty());
@@ -131,7 +131,7 @@ fn a_tagged_append_and_update_hand_rows_over_with_an_unknown_pre_in_one_call() {
 				(tagged(1), bytes(1), SetPre::Unknown),
 				(tagged(2), bytes(2), SetPre::Unknown),
 			]),
-			Call::SetWithPre(vec![(tagged(1), bytes(3), SetPre::Unknown)]),
+			Call::SetWithPre(vec![(tagged(1), bytes(3), SetPre::Present(bytes(1)))]),
 		]
 	);
 	assert_eq!(txn.reads, 0);

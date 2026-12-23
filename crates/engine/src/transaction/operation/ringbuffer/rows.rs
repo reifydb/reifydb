@@ -237,10 +237,12 @@ impl RingUpdate<'_> {
 		let entries =
 			self.ids.iter()
 				.zip(posts)
+				.zip(self.pres)
 				.enumerate()
-				.map(|(index, (&row_number, row))| {
+				.map(|(index, ((&row_number, row), pre))| {
 					let partition = self.partitions.get(index).cloned();
-					(ringbuffer_key(self.ringbuffer, partition, row_number), row)
+					let key = ringbuffer_key(self.ringbuffer, partition, row_number);
+					(key, row, SetPre::Present(pre.clone()))
 				})
 				.collect();
 		let mut dml = DmlTransaction::over(transaction.transaction());
@@ -298,7 +300,7 @@ impl RingRemoval<'_> {
 		T: TableDml,
 	{
 		let keys = self.keys();
-		let removed = self.read_removed(transaction, &keys)?;
+		let removed = transaction.get_committed_or(&keys, self.displayed)?;
 		run_pre_delete(transaction, self.ringbuffer, self.ids)?;
 		let removed = delete_rows(transaction, keys, removed)?;
 		run_post_delete(transaction, self.ringbuffer, self.ids, &removed)?;
@@ -311,19 +313,6 @@ impl RingRemoval<'_> {
 			.enumerate()
 			.map(|(index, &id)| ringbuffer_key(self.ringbuffer, self.partitions.get(index).cloned(), id))
 			.collect()
-	}
-
-	fn read_removed<T>(&self, transaction: &mut T, keys: &[TaggedKey]) -> Result<Vec<EncodedBytes>, ValueError>
-	where
-		T: TableDml,
-	{
-		let committed: Vec<Option<EncodedBytes>> =
-			transaction.get_committed(keys)?.into_iter().map(|row| row.map(|row| row.bytes)).collect();
-		Ok(committed
-			.iter()
-			.zip(self.displayed)
-			.map(|(committed, displayed)| committed.clone().unwrap_or_else(|| displayed.clone()))
-			.collect())
 	}
 
 	fn track<T>(&self, transaction: &mut T, removed: &[EncodedBytes])

@@ -166,7 +166,7 @@ fn an_insert_removes_the_evicted_row_with_its_pre_and_writes_fresh_rows_absent()
 }
 
 #[test]
-fn an_update_keeps_the_callers_pre_for_its_hook_and_tells_the_store_none() {
+fn an_update_hands_the_callers_pre_to_its_hook_and_to_the_store() {
 	let mut txn = create_test_admin_transaction();
 	let log = hooked(&mut txn);
 	let stored = txn.update_ringbuffer(&ringbuffer(), &[], &[RowNumber(1)], &[row(7)], &[row(4)]).unwrap();
@@ -175,10 +175,7 @@ fn an_update_keeps_the_callers_pre_for_its_hook_and_tells_the_store_none() {
 	let key = ringbuffer_key(&ringbuffer(), None, RowNumber(1));
 	assert!(matches!(
 		pending(&txn, &key),
-		Delta::Set {
-			pre: SetPre::Unknown,
-			..
-		}
+		Delta::Set { pre: SetPre::Present(pre), .. } if pre == row(4)
 	));
 }
 

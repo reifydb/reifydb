@@ -83,10 +83,10 @@ impl<'a, T: StorageTransaction> SeriesWriter<'a, T> {
 	}
 
 	pub fn append(&mut self, rows: Vec<(TaggedKey, EncodedBytes)>) -> Result<Written, ValueError> {
-		self.set_tagged(rows)
+		self.set_tagged(rows.into_iter().map(|(key, row)| (key, row, SetPre::Unknown)).collect())
 	}
 
-	pub fn update(&mut self, rows: Vec<(TaggedKey, EncodedBytes)>) -> Result<Written, ValueError> {
+	pub fn update(&mut self, rows: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<Written, ValueError> {
 		self.set_tagged(rows)
 	}
 
@@ -99,9 +99,9 @@ impl<'a, T: StorageTransaction> SeriesWriter<'a, T> {
 		})
 	}
 
-	fn set_tagged(&mut self, rows: Vec<(TaggedKey, EncodedBytes)>) -> Result<Written, ValueError> {
-		let written = rows.iter().map(|(_, row)| row.clone()).collect();
-		self.txn.set_with_pre(rows.into_iter().map(|(key, row)| (key, row, SetPre::Unknown)).collect())?;
+	fn set_tagged(&mut self, rows: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<Written, ValueError> {
+		let written = rows.iter().map(|(_, row, _)| row.clone()).collect();
+		self.txn.set_with_pre(rows)?;
 		Ok(Written {
 			written,
 			replaced: Vec::new(),

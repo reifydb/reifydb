@@ -59,6 +59,34 @@ impl MultiWriteTransaction {
 			.collect())
 	}
 
+	pub fn get_committed_or(
+		&mut self,
+		ctx: &TransactionContext,
+		keys: &[TaggedKey],
+		shown: &[EncodedBytes],
+	) -> Result<Vec<EncodedBytes>, ValueError> {
+		assert_eq!(keys.len(), shown.len(), "keys/shown length mismatch");
+		if self.phase == Phase::Discarded {
+			return Err(TransactionError::RolledBack.into());
+		}
+		let mut rows = shown.to_vec();
+		let (slots, own): (Vec<usize>, Vec<TaggedKey>) = keys
+			.iter()
+			.enumerate()
+			.filter(|(_, key)| self.pending_writes.get(key).is_some())
+			.map(|(slot, key)| (slot, key.clone()))
+			.unzip();
+		if own.is_empty() {
+			return Ok(rows);
+		}
+		for (slot, committed) in slots.into_iter().zip(self.get_committed(ctx, &own)?) {
+			if let Some(committed) = committed {
+				rows[slot] = committed.bytes().clone();
+			}
+		}
+		Ok(rows)
+	}
+
 	#[instrument(name = "transaction::command::get", level = "trace", skip(self, ctx, keys), fields(
 		txn_id = %self.id,
 		keys = keys.len()

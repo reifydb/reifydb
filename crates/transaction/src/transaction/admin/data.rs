@@ -46,6 +46,16 @@ impl AdminTransaction {
 	}
 
 	#[inline]
+	pub fn get_committed_or(
+		&mut self,
+		keys: &[TaggedKey],
+		shown: &[EncodedBytes],
+	) -> Result<Vec<EncodedBytes>, ValueError> {
+		self.check_active()?;
+		self.cmd.as_mut().unwrap().get_committed_or(&self.context, keys, shown)
+	}
+
+	#[inline]
 	pub fn get(&mut self, keys: &[TaggedKey]) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
 		self.check_active()?;
 		Ok(self.cmd
@@ -217,8 +227,12 @@ impl Read for AdminTransaction {
 		AdminTransaction::get(self, keys)
 	}
 	#[inline]
-	fn get_committed(&mut self, keys: &[TaggedKey]) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
-		AdminTransaction::get_committed(self, keys)
+	fn get_committed_or(
+		&mut self,
+		keys: &[TaggedKey],
+		shown: &[EncodedBytes],
+	) -> Result<Vec<EncodedBytes>, ValueError> {
+		AdminTransaction::get_committed_or(self, keys, shown)
 	}
 }
 
