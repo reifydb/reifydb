@@ -40,6 +40,7 @@ impl FlowActor {
 		more: bool,
 	) -> Result<SliceStep, ValueError> {
 		let computer = self.lookup_computer(state);
+		state.flow_engine.scan_expired_rows(!state.backfilling);
 		catch_unwind(AssertUnwindSafe(|| {
 			computer.compute_pulled(
 				&mut state.flow_engine,
@@ -93,6 +94,7 @@ impl FlowActor {
 				}
 				self.move_lookup_lease(state);
 				self.publish_position(advance_to);
+				self.request_row_scan(state, ctx);
 				if more {
 					let _ = ctx.self_ref().send(FlowActorMessage::Drain);
 				} else {
@@ -214,6 +216,7 @@ impl FlowActor {
 		state.hold_cache = None;
 		state.committing = true;
 		state.waits.begin_commit(CommitWait::Slice);
+		state.flow_engine.drop_written_rows(&slice.combined);
 		state.pending_lsn = lsn;
 		state.pending_holds = holds;
 		let self_ref = ctx.self_ref().clone();
@@ -299,7 +302,9 @@ impl FlowActor {
 				self.publish_position(advance_to);
 				self.resume_after_commit(state, ctx, more);
 				self.request_forget_scan(state, ctx);
-				if !more && state.flow_engine.take_forget_pass_held() {
+				self.request_row_scan(state, ctx);
+				let held = state.flow_engine.take_forget_pass_held();
+				if !more && (held || state.flow_engine.row_scan_answered()) {
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
 			}
@@ -385,6 +390,10 @@ impl FlowActor {
 				self.flow_tracker.record_tick(self.flow_id);
 				self.resume_after_commit(state, ctx, false);
 				self.request_forget_scan(state, ctx);
+				self.request_row_scan(state, ctx);
+				if state.flow_engine.row_scan_answered() {
+					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
+				}
 			}
 			Err(e) => {
 				self.retry_or_poison(state, ctx, Strike::Tick, format!("tick commit failed: {e}"));

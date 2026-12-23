@@ -30,6 +30,7 @@ use crate::{
 mod batch;
 mod due;
 mod keys;
+pub(crate) mod peek;
 
 const CUT_PAGE: usize = 1024;
 

@@ -1594,3 +1594,27 @@ fn a_slice_hands_the_rows_it_read_to_the_commit() {
 	pending.insert(vec![row(1)], vec![payload(12)]);
 	commit_pending(&te, &pending);
 }
+
+#[test]
+fn a_committed_tick_is_reported_as_output_of_the_flow_and_of_every_member() {
+	// Unreported, a flow reading the view may join before it has read this commit and loses it.
+	let te = TestEngine::new();
+	let engine = te.inner().clone();
+	let (handle, committer) = build_committer_actor(&engine);
+	let mut pending = Pending::new();
+	pending.insert(vec![synthetic_key(2)], vec![EncodedBytes(CowVec::new(vec![2u8; 4]))]);
+	let (done, finished) = mpsc::channel();
+	let tick = CommitterMessage::Tick {
+		flow_id: FlowId(1),
+		members: vec![FlowId(2)],
+		source: SourceVersion(37),
+		pending,
+		owned_queues: Arc::default(),
+		reply: Box::new(move |result| done.send(result).expect("the test waits for the tick")),
+	};
+	assert!(handle.actor_ref().send(tick).is_ok(), "send tick");
+	te.actor_system().await_message(&finished, "the tick must reply").expect("the tick commits");
+
+	assert_eq!(committer.flow_tracker.last_tick_output(FlowId(1)), Some(SourceVersion(37)));
+	assert_eq!(committer.flow_tracker.last_tick_output(FlowId(2)), Some(SourceVersion(37)));
+}

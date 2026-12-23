@@ -31,6 +31,7 @@ impl FlowActor {
 	pub(crate) fn on_tick(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>, rearm: bool) {
 		let mut retrying = false;
 		if self.ticks_enabled && !state.poisoned && !state.committing && !state.backfilling {
+			state.flow_engine.scan_expired_rows(true);
 			let ticked =
 				self.lookup_computer(state).tick(&mut state.flow_engine, self.flow_id, state.cursor);
 			match ticked {
@@ -42,6 +43,7 @@ impl FlowActor {
 						state.flow_engine.accept_source_watermarks(false);
 						self.publish_tick_holds(state.cursor, holds);
 						self.flow_tracker.record_tick(self.flow_id);
+						self.request_row_scan(state, ctx);
 					}
 				}
 				Err(e) => {
@@ -110,6 +112,7 @@ impl FlowActor {
 		state.hold_cache = None;
 		state.committing = true;
 		state.waits.begin_commit(CommitWait::Tick);
+		state.flow_engine.drop_written_rows(&pending);
 		state.drain_after_commit = true;
 		let self_ref = ctx.self_ref().clone();
 		let output_watermarks = self.substrate.output_watermarks.clone();
@@ -203,6 +206,7 @@ impl FlowActor {
 		state.hold_cache = None;
 		state.committing = true;
 		state.waits.begin_commit(CommitWait::Expire);
+		state.flow_engine.drop_written_rows(&pending);
 		state.drain_after_commit = true;
 		let self_ref = ctx.self_ref().clone();
 		let reply: TickCommitReply = Box::new(move |result| {

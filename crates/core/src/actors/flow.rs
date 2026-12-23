@@ -6,7 +6,10 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, pod::EncodedPodRow},
+};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorHandle},
 	sync::rwlock::RwLock,
@@ -28,6 +31,8 @@ use crate::{
 };
 
 pub type FlowActorHandle = ActorHandle<FlowActorMessage>;
+
+pub type ScannedRows = Vec<(EncodedKey, Option<EncodedBytes>)>;
 
 pub struct ForgetScanned {
 	pub operator: OperatorId,
@@ -82,6 +87,11 @@ pub enum FlowActorMessage {
 	ForgetScanned {
 		scan: u64,
 		outcome: Result<ForgetScanned, ValueError>,
+	},
+
+	RowsScanned {
+		scan: u64,
+		outcome: Result<ScannedRows, ValueError>,
 	},
 
 	CheckpointNow {

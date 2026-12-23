@@ -13,7 +13,7 @@ use std::{
 
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
-	common::CommitVersion,
+	common::{CommitVersion, SourceVersion},
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
@@ -51,9 +51,54 @@ use super::{
 	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
 };
 use crate::{
-	commit::tests::sqlite_store, control::supervisor::orphan::remove_orphan_checkpoints,
+	commit::tests::sqlite_store,
+	control::supervisor::{join::joiner_has_read_head, orphan::remove_orphan_checkpoints},
 	progress::tracker::FlowPositionTracker,
 };
+
+const HEAD: FlowId = FlowId(1);
+const JOINER: FlowId = FlowId(2);
+
+fn checkpointed(head: Option<u64>, joiner: Option<u64>) -> OperatorStore {
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	for (flow, version) in [(HEAD, head), (JOINER, joiner)] {
+		if let Some(version) = version {
+			store.checkpoint_set(flow, checkpoint_at(version)).unwrap();
+		}
+	}
+	store
+}
+
+#[test]
+fn a_flow_that_has_not_read_the_last_tick_commit_of_its_head_never_joins_it() {
+	// Once joined it no longer reads its head's commits, so the rows that tick deleted stay in its result for good.
+	let tracker = FlowPositionTracker::new();
+	tracker.record_tick_output(HEAD, SourceVersion(37));
+
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), Some(34)), &tracker, HEAD, JOINER));
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), Some(36)), &tracker, HEAD, JOINER));
+	assert!(joiner_has_read_head(&checkpointed(Some(34), Some(37)), &tracker, HEAD, JOINER));
+}
+
+#[test]
+fn a_flow_behind_the_checkpoint_of_its_head_never_joins_it() {
+	// The head resumes at its own checkpoint, so everything between the two would never reach the joiner.
+	let tracker = FlowPositionTracker::new();
+
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), Some(33)), &tracker, HEAD, JOINER));
+	assert!(!joiner_has_read_head(&checkpointed(Some(34), None), &tracker, HEAD, JOINER));
+	assert!(!joiner_has_read_head(&checkpointed(None, Some(34)), &tracker, HEAD, JOINER));
+	assert!(joiner_has_read_head(&checkpointed(Some(34), Some(34)), &tracker, HEAD, JOINER));
+}
+
+#[test]
+fn a_tick_commit_of_another_flow_never_holds_a_join_back() {
+	// Mixed up flows would keep two idle views apart forever.
+	let tracker = FlowPositionTracker::new();
+	tracker.record_tick_output(FlowId(3), SourceVersion(99));
+
+	assert!(joiner_has_read_head(&checkpointed(Some(34), Some(34)), &tracker, HEAD, JOINER));
+}
 
 fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {

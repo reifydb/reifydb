@@ -21,7 +21,7 @@ use reifydb_core::{
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::actor::context::Context;
-use reifydb_store_operator::api::Checkpoints;
+use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
 use reifydb_value::byte_size::ByteSize;
 use tracing::debug;
 
@@ -31,7 +31,23 @@ use crate::{
 		stored_checkpoint, wake_sets,
 	},
 	discovery::routing,
+	progress::tracker::FlowPositionTracker,
 };
+
+pub(crate) fn joiner_has_read_head(
+	operators: &OperatorStore,
+	tracker: &FlowPositionTracker,
+	head: FlowId,
+	joiner: FlowId,
+) -> bool {
+	let (Some(head_at), Some(joiner_at)) =
+		(stored_checkpoint(operators, head), stored_checkpoint(operators, joiner))
+	else {
+		return false;
+	};
+	joiner_at.version >= head_at.version
+		&& tracker.last_tick_output(head).is_none_or(|tick| joiner_at.version.0 >= tick.0)
+}
 
 impl FlowSupervisor {
 	pub(crate) fn try_join(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
@@ -64,15 +80,14 @@ impl FlowSupervisor {
 			}) {
 				continue;
 			}
-			let Some(head_at) = stored_checkpoint(&operators, unit.head) else {
+			if stored_checkpoint(&operators, unit.head).is_none() {
 				continue;
-			};
+			}
 			let lagging: Vec<FlowId> = joiners
 				.iter()
 				.map(|(member, _)| *member)
 				.filter(|member| {
-					!stored_checkpoint(&operators, *member)
-						.is_some_and(|at| at.version >= head_at.version)
+					!joiner_has_read_head(&operators, &self.flow_tracker, unit.head, *member)
 				})
 				.collect();
 			if !lagging.is_empty() {
@@ -154,12 +169,8 @@ impl FlowSupervisor {
 				&& state.analyzer.flows().iter().any(|flow| flow.id == flow_id)
 		};
 		let fused = known(head)
-			&& stored_checkpoint(&operators, head).is_some_and(|head_at| {
-				joiners.iter().all(|(member, _)| {
-					known(*member)
-						&& stored_checkpoint(&operators, *member)
-							.is_some_and(|at| at.version >= head_at.version)
-				})
+			&& joiners.iter().all(|(member, _)| {
+				known(*member) && joiner_has_read_head(&operators, &self.flow_tracker, head, *member)
 			});
 		if fused {
 			for (member, _) in &joiners {

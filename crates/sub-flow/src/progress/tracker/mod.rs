@@ -243,6 +243,7 @@ pub struct FlowPositionTracker {
 struct FlowProgress {
 	positions: HashMap<FlowId, CommitVersion>,
 	last_commits: HashMap<FlowId, CommitVersion>,
+	tick_outputs: HashMap<FlowId, SourceVersion>,
 	completions: HashMap<FlowId, VecDeque<Completion>>,
 	upstreams: HashMap<FlowId, Arc<FlowUpstreams>>,
 	readers: HashMap<FlowId, BTreeSet<FlowId>>,
@@ -275,6 +276,11 @@ impl FlowProgress {
 		if version > *current {
 			*current = version;
 		}
+	}
+
+	fn advance_tick_output(&mut self, flow_id: FlowId, source: SourceVersion) {
+		let current = self.tick_outputs.entry(flow_id).or_insert(source);
+		*current = source.max(*current);
 	}
 
 	fn advance_source(&mut self, flow_id: FlowId, source: SourceVersion) {

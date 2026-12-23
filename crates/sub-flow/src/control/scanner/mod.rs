@@ -18,6 +18,8 @@ use reifydb_runtime::actor::{
 use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_value::error::ValueError;
 
+pub mod rows;
+
 pub const FORGET_SCAN_ROWS: u64 = 4_096;
 
 pub type ForgetScannerHandle = ActorHandle<ForgetScan>;

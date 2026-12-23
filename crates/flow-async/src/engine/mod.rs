@@ -7,6 +7,7 @@ pub mod forget_scans;
 pub mod output_watermark_hold;
 mod process;
 pub mod register;
+pub mod row_scans;
 mod source_watermarks;
 mod tick;
 mod timers;
@@ -18,7 +19,10 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
-	actors::flow::ForgetScanned,
+	actors::{
+		flow::{ForgetScanned, ScannedRows},
+		pending::Pending,
+	},
 	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
@@ -35,7 +39,10 @@ use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::{
-	engine::forget_scans::{ForgetScanRequest, ForgetScans},
+	engine::{
+		forget_scans::{ForgetScanRequest, ForgetScans},
+		row_scans::{RowScanRequest, RowScans},
+	},
 	operator::{
 		BoxedHostOperator, HostOperator, metrics::OperatorMetricsRegistry, provider::OperatorProvider,
 		sink::BoxedDurableSink,
@@ -66,6 +73,7 @@ pub struct FlowEngineInner {
 	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
 	pub(crate) forget_pass_held: bool,
 	pub(crate) forget_scans: ForgetScans,
+	pub(crate) row_scans: RowScans,
 }
 
 impl FlowEngineInner {
@@ -104,6 +112,7 @@ impl FlowEngineInner {
 			staged_source_watermarks: HashMap::new(),
 			forget_pass_held: false,
 			forget_scans: ForgetScans::default(),
+			row_scans: RowScans::default(),
 		}
 	}
 
@@ -121,6 +130,29 @@ impl FlowEngineInner {
 			return internal_err!("an engine without an operator store runs an operator with forget");
 		};
 		self.forget_scans.request(store, &operators)
+	}
+
+	pub fn scan_expired_rows(&mut self, enabled: bool) {
+		self.row_scans.enable(enabled);
+	}
+
+	pub fn request_row_scan(&mut self) -> Result<Option<RowScanRequest>, ValueError> {
+		let Some(store) = self.substrate.operators.as_ref() else {
+			return Ok(None);
+		};
+		self.row_scans.request(store)
+	}
+
+	pub fn accept_row_scan(&mut self, scanned: ScannedRows) {
+		self.row_scans.accept(scanned);
+	}
+
+	pub fn drop_written_rows(&mut self, pending: &Pending) {
+		self.row_scans.written(pending);
+	}
+
+	pub fn row_scan_answered(&self) -> bool {
+		self.row_scans.answered()
 	}
 
 	pub fn accept_forget_scan(&mut self, scanned: ForgetScanned) {

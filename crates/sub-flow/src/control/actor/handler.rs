@@ -89,11 +89,15 @@ impl Actor for FlowActor {
 			split: None,
 			expired: None,
 			forget_scan: 0,
+			row_scan: 0,
 			waits: WaitSpans::default(),
 		};
 
 		if !state.poisoned {
 			let _ = ctx.self_ref().send(FlowActorMessage::Drain);
+			if state.cursor > CommitVersion(0) {
+				let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
+			}
 		}
 
 		state
@@ -190,6 +194,13 @@ impl Actor for FlowActor {
 				outcome,
 			} => {
 				self.on_forget_scanned(state, ctx, scan, outcome);
+				Directive::Continue
+			}
+			FlowActorMessage::RowsScanned {
+				scan,
+				outcome,
+			} => {
+				self.on_rows_scanned(state, ctx, scan, outcome);
 				Directive::Continue
 			}
 			FlowActorMessage::ExpireCommitted {

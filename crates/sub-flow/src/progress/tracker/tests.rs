@@ -494,3 +494,17 @@ fn pruning_for_a_lookup_reader_keeps_the_entry_its_next_source_needs() {
 	assert_eq!(tracker.commit_through_source(PRODUCER, sv(26)), Some(cv(20)));
 	assert_eq!(tracker.commit_through_source(PRODUCER, sv(50)), Some(cv(50)));
 }
+
+#[test]
+fn the_newest_tick_output_of_a_flow_is_kept_until_the_flow_is_removed() {
+	// An older source replacing a newer one lets a reader join before it read the newer tick commit.
+	let tracker = FlowPositionTracker::new();
+	assert_eq!(tracker.last_tick_output(PRODUCER), None);
+
+	tracker.record_tick_output(PRODUCER, SourceVersion(37));
+	tracker.record_tick_output(PRODUCER, SourceVersion(35));
+	assert_eq!(tracker.last_tick_output(PRODUCER), Some(SourceVersion(37)));
+
+	tracker.remove(PRODUCER);
+	assert_eq!(tracker.last_tick_output(PRODUCER), None);
+}

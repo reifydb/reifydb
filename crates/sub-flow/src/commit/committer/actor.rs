@@ -104,8 +104,10 @@ impl CommitterActor {
 				let version = committed.version;
 				self.committer.materialization.record_output(version);
 				self.committer.flow_tracker.record_commit(flow_id, version);
+				self.committer.flow_tracker.record_tick_output(flow_id, source);
 				for member in &members {
 					self.committer.flow_tracker.record_commit(*member, version);
+					self.committer.flow_tracker.record_tick_output(*member, source);
 				}
 				(reply)(Ok(version));
 			}

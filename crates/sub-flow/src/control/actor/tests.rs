@@ -79,12 +79,16 @@ use crate::{
 	},
 	control::{
 		actor::spans::WaitSpans,
-		scanner::{ForgetScan, ForgetScanner},
+		scanner::{
+			ForgetScan, ForgetScanner,
+			rows::{RowScan, RowScanner, scan_rows},
+		},
 	},
 	discovery::routing,
 	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowUpstreams, FlowWaker},
 };
 
+const REFRESHED: &str = "| aggregate { v: math::max(v) } by { id }";
 const FLOW: FlowId = FlowId(9_000);
 const SOURCE: OperatorId = OperatorId(9_001);
 const TIMED: OperatorId = OperatorId(9_002);
@@ -109,6 +113,7 @@ struct Harness {
 	committer_handle: CommitterHandle,
 	loader_handle: CommitLoaderHandle,
 	scanner: ActorRef<ForgetScan>,
+	row_scanner: ActorRef<RowScan>,
 	custom_operators: CustomOperators,
 	flow: FlowDag,
 	flow_id: FlowId,
@@ -201,6 +206,12 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		.actor_ref()
 		.clone();
 
+	let row_scanner = engine
+		.spawner()
+		.spawn_maintenance("pull-protocol-row-scanner", RowScanner::new(engine.clone()))
+		.actor_ref()
+		.clone();
+
 	let queue = engine.ioc().resolve::<CommitQueue>().expect("test harness must register the commit queue");
 	let FlowQueuePosition(flow_position) = engine
 		.ioc()
@@ -217,6 +228,7 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		committer_handle,
 		loader_handle,
 		scanner,
+		row_scanner,
 		custom_operators: CustomOperators::new(HashMap::new()),
 		flow,
 		flow_id,
@@ -271,6 +283,7 @@ impl Harness {
 				queue,
 				loader: self.loader_handle.actor_ref().clone(),
 				scanner: self.scanner.clone(),
+				row_scanner: self.row_scanner.clone(),
 				control: self.control.clone(),
 				custom_operators: self.custom_operators.clone(),
 				substrate,
@@ -323,6 +336,7 @@ impl Harness {
 			queue: self.queue.clone(),
 			loader: self.loader_handle.actor_ref().clone(),
 			scanner: self.scanner.clone(),
+			row_scanner: self.row_scanner.clone(),
 			control: self.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate,
@@ -1579,6 +1593,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 			queue: h.queue.clone(),
 			loader: h.loader_handle.actor_ref().clone(),
 			scanner: h.scanner.clone(),
+			row_scanner: h.row_scanner.clone(),
 			control: h.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate: substrate2.clone(),
@@ -2197,6 +2212,7 @@ fn unit_actor_with(
 		),
 		loader: idle(&engine, "unit-tick-loader"),
 		scanner: idle(&engine, "unit-tick-scanner"),
+		row_scanner: idle(&engine, "unit-tick-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: operators,
 		substrate,
@@ -2309,6 +2325,7 @@ fn expire_actor() -> (TestEngine, FlowActor, ViewId, mpsc::Receiver<Pending>) {
 		),
 		loader: idle(&engine, "expire-loader"),
 		scanner: idle(&engine, "expire-scanner"),
+		row_scanner: idle(&engine, "expire-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -2478,6 +2495,7 @@ fn actor_with(
 		),
 		loader: idle(&engine, "tick-failures-loader"),
 		scanner: idle(&engine, "tick-failures-scanner"),
+		row_scanner: idle(&engine, "tick-failures-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -4131,6 +4149,178 @@ fn an_answer_to_a_scan_from_before_a_rebuild_does_not_finish_the_scan_asked_afte
 		h.poll_until(|| (group_rows(&h) == 0).then_some(()), seconds(5)).is_some(),
 		"a row the first scan never saw is still stored after the second scan named it"
 	);
+	drop(actor);
+}
+
+struct RowScanHolder {
+	held: mpsc::Sender<RowScan>,
+}
+
+impl Actor for RowScanHolder {
+	type State = ();
+	type Message = RowScan;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		self.held.send(msg).expect("the test outlives the scanner");
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+fn expiring_harness(body: &str) -> (Harness, mpsc::Receiver<RowScan>) {
+	let (held, scans) = mpsc::channel();
+	let mut h = harness_with(
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		&format!("CREATE DEFERRED VIEW app::v {{ id: int32, v: int32 }} \
+			 WITH {{ row: {{ ttl: 1s }} }} AS {{ FROM app::t {body} }}"),
+	);
+	h.row_scanner =
+		h.engine.spawner()
+			.spawn_maintenance(
+				"holding-row-scanner",
+				RowScanHolder {
+					held,
+				},
+			)
+			.actor_ref()
+			.clone();
+	(h, scans)
+}
+
+fn write_and_wake(h: &Harness, actor: &FlowActorHandle, rql: &str) {
+	h.te.command(rql);
+	let target = h.engine.current_version().expect("current version");
+	h.await_readable_through(target);
+	h.wake(actor);
+	assert!(h.await_position_at_least(target, seconds(20)).is_some(), "the write must not wait for a scan");
+}
+
+fn answer_from_store(h: &Harness, scan: RowScan) {
+	let rows = scan_rows(&h.engine, scan.keys).expect("read the scanned rows");
+	(scan.reply)(Ok(rows));
+}
+
+#[test]
+fn a_row_refreshed_while_its_scan_runs_is_not_deleted() {
+	// The answer still holds the old time, so trusting it would delete a row that is alive again.
+	let (h, scans) = expiring_harness(REFRESHED);
+	let substrate = h.substrate.clone();
+	h.control.store(CommitVersion(u64::MAX));
+	let actor = h.spawn_actor_with_substrate(h.engine.current_version().unwrap(), substrate);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 2, v: 20, ts: "1970-01-01T00:02:00Z" }]"#);
+	let scan = h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("the expired row must be asked for");
+	assert_eq!(scan.keys.len(), 1);
+	let stale = scan_rows(&h.engine, scan.keys.clone()).unwrap();
+
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 1, v: 11, ts: "1970-01-01T00:02:00Z" }]"#);
+	let before = h.engine.current_version().unwrap();
+	(scan.reply)(Ok(stale));
+
+	assert!(h.await_version_beyond(before, seconds(5)).is_some(), "the answer must lead to a commit");
+	assert_eq!(h.view_rows(), 2, "the refreshed row was deleted on its old time");
+	drop(actor);
+}
+
+#[test]
+fn a_row_removed_by_the_evictor_while_its_scan_runs_is_removed_once() {
+	// The answer still holds the row, so trusting it would announce the same removal a second time.
+	let (h, scans) = expiring_harness("map { id, v }");
+	let substrate = h.substrate.clone();
+	h.control.store(CommitVersion(u64::MAX));
+	let actor = h.spawn_actor_with_substrate(h.engine.current_version().unwrap(), substrate);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 2, v: 20, ts: "1970-01-01T00:02:00Z" }]"#);
+	let scan = h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("the expired row must be asked for");
+	let stale = scan_rows(&h.engine, scan.keys.clone()).unwrap();
+	let expired = FlowActorMessage::RemoveExpired {
+		keys: scan.keys.clone(),
+		visibility: RemoveVisibility::Announced,
+	};
+	assert!(actor.actor_ref().send(expired).is_ok(), "send the evictor's removal");
+	assert!(h.poll_until(|| (h.view_rows() == 1).then_some(()), seconds(5)).is_some(), "the evictor's removal");
+
+	let before = h.engine.current_version().unwrap();
+	(scan.reply)(Ok(stale));
+	assert!(h.await_version_beyond(before, seconds(5)).is_some(), "the answer must lead to a commit");
+
+	let removed = h
+		.logged_entries()
+		.into_iter()
+		.flat_map(|entry| entry.deltas.clone())
+		.filter(|delta| matches!(delta, Delta::Remove { key, .. } if key.kind() == KeyTag::Row))
+		.count();
+	assert_eq!(removed, 1, "the row was removed twice");
+	drop(actor);
+}
+
+fn counted_rows(h: &Harness) -> usize {
+	// Returning every row would run into the memory limit of one query.
+	let frames = h.te.query("FROM app::v | aggregate { n: math::count(id) }");
+	let count = frames.first().and_then(|frame| frame.rows().next()).and_then(|row| row.get::<i64>("n").unwrap());
+	count.unwrap_or(0) as usize
+}
+
+#[test]
+fn a_large_expiry_is_spread_over_commits_and_finishes_without_new_data() {
+	// Without the row limit one commit deletes everything; without the follow-up the rest stays stored.
+	let (h, scans) = expiring_harness("map { id, v }");
+	let substrate = h.substrate.clone();
+	h.control.store(CommitVersion(u64::MAX));
+	let actor = h.spawn_actor_with_substrate(h.engine.current_version().unwrap(), substrate);
+	let rows: Vec<String> =
+		(0..9_216).map(|id| format!(r#"{{ id: {id}, v: 1, ts: "1970-01-01T00:01:00Z" }}"#)).collect();
+	for chunk in rows.chunks(1_024) {
+		write_and_wake(&h, &actor, &format!("INSERT app::t [{}]", chunk.join(",")));
+	}
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 9216, v: 1, ts: "1970-01-01T00:02:00Z" }]"#);
+
+	let first = h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("a first scan");
+	assert_eq!(counted_rows(&h), 9_217, "nothing may be deleted before the answer");
+	answer_from_store(&h, first);
+	let second = h.poll_until(|| scans.try_recv().ok(), seconds(10)).expect("a scan for the rest");
+	assert_eq!(counted_rows(&h), 1_025, "one answer must delete exactly its 8192 rows");
+	answer_from_store(&h, second);
+
+	assert!(
+		h.poll_until(|| (counted_rows(&h) == 1).then_some(()), seconds(10)).is_some(),
+		"the rest of the expired rows are still stored"
+	);
+	drop(actor);
+}
+
+#[test]
+fn an_answer_from_before_a_rebuild_is_ignored() {
+	// The rebuilt engine no longer tracks writes since that scan, so its rows may be stale.
+	let (h, scans) = expiring_harness(REFRESHED);
+	let substrate = h.substrate.clone();
+	h.control.store(CommitVersion(u64::MAX));
+	let actor = h.spawn_actor_with_substrate(h.engine.current_version().unwrap(), substrate);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 2, v: 20, ts: "1970-01-01T00:02:00Z" }]"#);
+	let before = h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("a first scan");
+	let stale = scan_rows(&h.engine, before.keys.clone()).unwrap();
+	let rejected = FlowActorMessage::TickCommitted {
+		result: Err(internal_error!("commit rejected")),
+	};
+	assert!(actor.actor_ref().send(rejected).is_ok(), "send the failed commit that rebuilds the engine");
+	write_and_wake(&h, &actor, r#"INSERT app::t [{ id: 1, v: 11, ts: "1970-01-01T00:02:00Z" }]"#);
+	let after = h.poll_until(|| scans.try_recv().ok(), seconds(5)).expect("a scan after the rebuild");
+
+	let at = h.engine.current_version().unwrap();
+	(before.reply)(Ok(stale));
+	assert!(
+		h.await_version_beyond(at, Duration::from_milliseconds(500).unwrap()).is_none(),
+		"an old answer must do nothing"
+	);
+	answer_from_store(&h, after);
+	assert!(h.await_version_beyond(at, seconds(5)).is_some(), "the new answer must lead to a commit");
+	assert_eq!(h.view_rows(), 2, "the refreshed row was deleted on its old time");
 	drop(actor);
 }
 

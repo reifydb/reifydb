@@ -104,6 +104,14 @@ impl FlowPositionTracker {
 		self.inner.write().advance_last_commit(flow_id, commit);
 	}
 
+	pub fn record_tick_output(&self, flow_id: FlowId, source: SourceVersion) {
+		self.inner.write().advance_tick_output(flow_id, source);
+	}
+
+	pub fn last_tick_output(&self, flow_id: FlowId) -> Option<SourceVersion> {
+		self.inner.read().tick_outputs.get(&flow_id).copied()
+	}
+
 	pub fn record_tick(&self, flow_id: FlowId) {
 		*self.inner.write().ticks.entry(flow_id).or_insert(0) += 1;
 	}
@@ -257,6 +265,7 @@ impl FlowPositionTracker {
 		let mut progress = self.inner.write();
 		progress.positions.remove(&flow_id);
 		progress.last_commits.remove(&flow_id);
+		progress.tick_outputs.remove(&flow_id);
 		progress.unlink_reader(flow_id);
 		progress.wakers.remove(&flow_id);
 		progress.source_counts.remove(&flow_id);

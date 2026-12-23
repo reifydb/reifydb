@@ -68,6 +68,7 @@ impl FlowEngineInner {
 			return Ok(0);
 		}
 		self.forget_scans.apply(txn)?;
+		self.row_scans.offer(txn);
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
 		let mut budget = TimersPerDispatch::MAX.timers();
@@ -91,6 +92,12 @@ impl FlowEngineInner {
 							continue;
 						}
 						forget_left -= 1;
+					}
+					if timer.kind == TimerKind::RowTtl
+						&& !self.row_scans.admit(operator_id, &timer, flow_watermark)
+					{
+						held.push((operator_id, timer));
+						continue;
 					}
 					if timer.kind == TimerKind::SealSlice {
 						if seal_slice_left == 0 {

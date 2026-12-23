@@ -5,6 +5,7 @@ mod drain;
 mod forget;
 mod handler;
 mod lifecycle;
+mod row_scan;
 mod spans;
 mod step;
 mod tick;
@@ -50,7 +51,9 @@ use crate::{
 		slice::{HoldCache, SliceComputer, SliceConfig},
 	},
 	control::{
-		actor::spans::WaitSpans, health::FlowHealthRegistry, scanner::ForgetScan,
+		actor::spans::WaitSpans,
+		health::FlowHealthRegistry,
+		scanner::{ForgetScan, rows::RowScan},
 		supervisor::FlowSupervisorMessage,
 	},
 	marker::MarkerMap,
@@ -65,6 +68,7 @@ pub struct FlowActorParams {
 	pub queue: CommitQueue,
 	pub loader: ActorRef<CommitLoaderMessage>,
 	pub scanner: ActorRef<ForgetScan>,
+	pub row_scanner: ActorRef<RowScan>,
 	pub control: PullLimit,
 	pub custom_operators: CustomOperators,
 	pub substrate: FlowSubstrate,
@@ -96,6 +100,7 @@ pub struct FlowActor {
 	queue: CommitQueue,
 	loader: ActorRef<CommitLoaderMessage>,
 	scanner: ActorRef<ForgetScan>,
+	row_scanner: ActorRef<RowScan>,
 	control: PullLimit,
 	custom_operators: CustomOperators,
 	substrate: FlowSubstrate,
@@ -208,6 +213,7 @@ pub struct FlowActorState {
 	split: Option<Split>,
 	expired: Option<Pending>,
 	forget_scan: u64,
+	row_scan: u64,
 	waits: WaitSpans,
 }
 
@@ -239,6 +245,7 @@ impl FlowActor {
 			queue: params.queue,
 			loader: params.loader,
 			scanner: params.scanner,
+			row_scanner: params.row_scanner,
 			control: params.control,
 			custom_operators: params.custom_operators,
 			substrate: params.substrate,

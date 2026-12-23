@@ -157,21 +157,36 @@ impl FlowTransaction for DeferredTransaction {
 	}
 
 	fn storage_get_many(&mut self, keys: &[EncodedKey]) -> Result<Vec<Option<EncodedBytes>>, ValueError> {
+		let mut rows: Vec<Option<EncodedBytes>> = Vec::with_capacity(keys.len());
+		let mut slots = Vec::new();
+		let mut unknown = Vec::new();
+		for (slot, key) in keys.iter().enumerate() {
+			let known = self.pending.stored_at(key);
+			if known.is_none() {
+				slots.push(slot);
+				unknown.push(key.clone());
+			}
+			rows.push(known.flatten().cloned());
+		}
+		if unknown.is_empty() {
+			return Ok(rows);
+		}
 		#[cfg(test)]
 		{
 			self.storage_counts.get_many_calls += 1;
 		}
-		let rows = deferred_storage_get(
+		let found = deferred_storage_get(
 			&self.ctx,
 			self.substrate.operators.as_ref(),
 			self.query.as_ref(),
 			self.state_query.as_ref(),
-			keys,
+			&unknown,
 		)?;
-		for (key, row) in keys.iter().zip(&rows) {
-			if is_view_row(key) {
-				self.pending.remember(key.clone(), row.clone());
+		for ((slot, key), row) in slots.into_iter().zip(unknown).zip(found) {
+			if is_view_row(&key) {
+				self.pending.remember(key, row.clone());
 			}
+			rows[slot] = row;
 		}
 		Ok(rows)
 	}
