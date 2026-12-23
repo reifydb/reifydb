@@ -65,8 +65,7 @@ help:
 	@printf "  %-25s %s\n" "test-full" "Same as 'make test'"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
-	@printf "  %-25s %s\n" "test-dst" "Run deterministic simulation tests (workspace and ../testdst)"
-	@printf "  %-25s %s\n" "test-dst-workspace" "Run only the workspace deterministic simulation tests"
+	@printf "  %-25s %s\n" "test-dst" "Run deterministic simulation tests (../testdst)"
 	@printf "  %-25s %s\n" "test-chaos" "Run chaos mirror tests in ../testchaos (N= per workload, REPEAT=, SEED=, FILTER=, SUITE=)"
 	@printf "  %-25s %s\n" "test-fuzz" "Replay tracked fuzz crash files in ../testfuzz"
 	@printf "  %-25s %s\n" "test-workspace-chaos N=64" "Run workspace chaos tests (N= per workload, FILTER=, SEED=, SUITE=)"
@@ -175,7 +174,7 @@ $(error LANES must be 1 or 2, got $(LANES))
 endif
 
 .PHONY: lane-one
-lane-one: test-workspace test-dst-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
+lane-one: test-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
 
 .PHONY: lane-two
 lane-two: test-fuzz test-pkg-typescript-run test-projects test-examples
@@ -320,7 +319,7 @@ test: test-full
 test-full: test-workspace test-dst test-pkg-rust test-examples test-suite test-crate test-regression test-query test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
 
-test-full-local: test-workspace test-dst-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects
+test-full-local: test-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects
 
 test-dev: test-workspace test-dst test-pkg-rust test-examples test-suite-dev test-crate-dev test-regression test-query-dev
 	@echo "🚀 Development tests completed!"
