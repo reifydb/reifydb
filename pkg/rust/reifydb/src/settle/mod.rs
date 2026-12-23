@@ -11,8 +11,10 @@
 #[cfg(reifydb_dst)]
 pub mod passes;
 
+#[cfg(any(test, reifydb_dst))]
+use std::cell::Cell;
 #[cfg(reifydb_dst)]
-use std::{cell::Cell, fmt};
+use std::fmt;
 
 #[cfg(reifydb_dst)]
 use passes::Passes;
@@ -81,7 +83,7 @@ impl Settled {
 
 /// The four signals the settle loop composes. All must hold at the same sample for the pipeline to
 /// be quiescent.
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 struct SettleState {
 	/// Messages still sitting in the actor system's ready queue.
 	actors_pending: bool,
@@ -96,9 +98,10 @@ struct SettleState {
 	pending_batches: usize,
 }
 
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 impl SettleState {
 	/// Whether everything committed up to `target` has been materialized and staged.
+	#[cfg(reifydb_dst)]
 	fn has_reached(&self, target: CommitVersion) -> bool {
 		!self.actors_pending
 			&& self.released >= target
@@ -140,7 +143,7 @@ impl fmt::Display for SettleState {
 	}
 }
 
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 thread_local! {
 	static SETTLING: Cell<bool> = const { Cell::new(false) };
 }
@@ -152,10 +155,10 @@ thread_local! {
 /// mid-`process_one`, whose state is already mutably borrowed; that panics, and the panic is caught
 /// by the executor and turned into a silently dead actor. Failing the nested call loudly is the
 /// only way to make that visible from here.
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 struct SettleGuard;
 
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 impl SettleGuard {
 	fn enter() -> Result<Self, ValueError> {
 		if SETTLING.with(|flag| flag.replace(true)) {
@@ -169,7 +172,7 @@ impl SettleGuard {
 	}
 }
 
-#[cfg(reifydb_dst)]
+#[cfg(any(test, reifydb_dst))]
 impl Drop for SettleGuard {
 	fn drop(&mut self) {
 		SETTLING.with(|flag| flag.set(false));
@@ -383,5 +386,5 @@ fn lagged_ephemeral_subscriptions(store: &EphemeralSubscriptionStore) -> Vec<Eph
 	lagged
 }
 
-#[cfg(all(test, reifydb_dst))]
+#[cfg(test)]
 mod tests;

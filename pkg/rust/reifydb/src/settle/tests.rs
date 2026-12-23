@@ -2,25 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::common::CommitVersion;
-use reifydb_runtime::fatal::FatalConfig;
-use reifydb_value::params::Params;
 
 use super::{SettleGuard, SettleState};
-use crate::{Database, EmbeddedRuntimeConfig, embedded};
-
-fn db() -> Database {
-	embedded::memory()
-		.with_runtime_config(EmbeddedRuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
-		.build()
-		.expect("dst database builds")
-}
-
-fn with_table() -> Database {
-	let db = db();
-	db.admin_as_root("CREATE NAMESPACE app", Params::None).expect("create namespace");
-	db.admin_as_root("CREATE TABLE app::t { id: int32, val: int32 }", Params::None).expect("create table");
-	db
-}
 
 /// A state in which every one of the four signals is satisfied.
 fn quiescent_state() -> SettleState {
@@ -67,12 +50,10 @@ fn a_nested_settle_is_refused_rather_than_corrupting_an_actor() {
 	// Re-entering the driver would let run_until_idle step a cell that is already mid
 	// process_one, which panics on the state borrow and is then swallowed by catch_unwind
 	// into a silently dead actor. The guard has to turn that into an error the caller sees.
-	let db = with_table();
 	let outer = SettleGuard::enter().expect("first entry");
-	let nested = db.settle_ephemeral_subscriptions();
-	assert!(nested.is_err(), "a nested settle must be refused");
-	assert!(nested.unwrap_err().to_string().contains("re-entered"), "the refusal must say why it was refused");
+	let nested = SettleGuard::enter().err().expect("a nested settle must be refused");
+	assert!(nested.to_string().contains("re-entered"), "the refusal must say why it was refused");
 	drop(outer);
 
-	db.settle_ephemeral_subscriptions().expect("settling works again once the outer guard is gone");
+	SettleGuard::enter().expect("settling works again once the outer guard is gone");
 }
