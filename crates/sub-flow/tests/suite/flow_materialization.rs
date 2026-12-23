@@ -5,11 +5,8 @@
 // passing version V does not mean the effects of V are visible: in a multi-hop chain those effects
 // exist only as a later commit, so a plain min-of-cursors reports caught-up one commit early.
 
-use std::thread::sleep;
-
 use reifydb::{ConfigKey, Value};
-use reifydb_runtime::context::clock::Clock;
-use reifydb_testing::{db::TestDb, prelude::*};
+use reifydb_testing::{db::TestDb, prelude::*, run::spin_until};
 use reifydb_value::value::duration::Duration;
 
 const BARRIER_TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -23,16 +20,16 @@ fn await_caught_up(db: &TestDb) {
 	// Spins rather than delegating to `await_all_flows`: the defect is a caught-up position that crosses too
 	// early, so a sleep interval hands the chain enough time to finish and hides it.
 	let target = db.progress().tx().current().expect("current commit version");
-	let deadline = Clock::Real.instant() + BARRIER_TIMEOUT;
-	while db.progress().reader().flow_caught_up() < target {
-		assert!(
-			Clock::Real.instant() < deadline,
+	spin_until(&db.runtime().actor_system(), BARRIER_TIMEOUT, || {
+		(db.progress().reader().flow_caught_up() >= target).then_some(())
+	})
+	.unwrap_or_else(|| {
+		panic!(
 			"the caught-up position never reached committed version {} - the materialization gate is \
 			 stalled, not just imprecise",
 			target.0
-		);
-		std::thread::yield_now();
-	}
+		)
+	});
 }
 
 fn setup() -> TestDb {
@@ -47,7 +44,7 @@ fn prime_flows(db: &TestDb) {
 	// Primes every hop to skip-advance the moment the next insert lands; a chain that is still
 	// quiet cannot expose the race in the first rounds.
 	db.await_all_flows_advancing(BARRIER_TIMEOUT);
-	sleep(Duration::from_milliseconds_const(100).to_std());
+	db.idle_for_advancing(Duration::from_milliseconds_const(100));
 }
 
 fn create_table(db: &TestDb) {
@@ -93,16 +90,12 @@ fn zero_outstanding_means_the_whole_chain_is_materialized() {
 	for round in 0..OUTSTANDING_ROUNDS {
 		db.command(&format!("INSERT app::t [{{ id: {round} }}]"));
 
-		let deadline = Clock::Real.instant() + BARRIER_TIMEOUT;
-		loop {
+		spin_until(&db.runtime().actor_system(), BARRIER_TIMEOUT, || {
 			let flow = db.progress().flow().expect("flow watermarks");
 			let rows = flow.all();
-			if !rows.is_empty() && rows.iter().all(|r| r.outstanding == 0) {
-				break;
-			}
-			assert!(Clock::Real.instant() < deadline, "round {round}: outstanding never reached zero");
-			std::thread::yield_now();
-		}
+			(!rows.is_empty() && rows.iter().all(|r| r.outstanding == 0)).then_some(())
+		})
+		.unwrap_or_else(|| panic!("round {round}: outstanding never reached zero"));
 
 		let want = round + 1;
 		let got = db.row_count("FROM app::v2");

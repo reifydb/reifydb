@@ -3,6 +3,8 @@
 
 #[cfg(reifydb_dst)]
 use std::panic::resume_unwind;
+#[cfg(not(reifydb_dst))]
+use std::thread::yield_now;
 use std::{env, sync::mpsc::Receiver};
 
 #[cfg(reifydb_dst)]
@@ -114,6 +116,42 @@ pub fn poll_until<T>(_system: &ActorSystem, timeout: Duration, mut probe: impl F
 			return None;
 		}
 		pause.wait_timeout(LOOK_EVERY);
+	}
+}
+
+#[cfg(reifydb_dst)]
+pub fn spin_until<T>(system: &ActorSystem, _timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+	loop {
+		if let Some(value) = probe() {
+			return Some(value);
+		}
+		match system.step() {
+			StepResult::Processed {
+				..
+			}
+			| StepResult::Stopped {
+				..
+			} => {}
+			StepResult::Panicked {
+				payload,
+				..
+			} => resume_unwind(payload),
+			StepResult::Idle => return None,
+		}
+	}
+}
+
+#[cfg(not(reifydb_dst))]
+pub fn spin_until<T>(_system: &ActorSystem, timeout: Duration, mut probe: impl FnMut() -> Option<T>) -> Option<T> {
+	let deadline = Clock::Real.instant() + timeout;
+	loop {
+		if let Some(value) = probe() {
+			return Some(value);
+		}
+		if Clock::Real.instant() >= deadline {
+			return None;
+		}
+		yield_now();
 	}
 }
 
