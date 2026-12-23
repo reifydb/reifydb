@@ -185,12 +185,12 @@ impl EphemeralSubscriptionSubsystem {
 
 	#[inline]
 	fn resolve_worker_count(catalog: &Catalog, spawner: &ActorSpawner) -> usize {
+		let configured = catalog.get_config_uint16(ConfigKey::EphemeralSubscriptionWorkerThreads) as usize;
 		// A single worker keeps dispatch order deterministic when there is only one thread to
 		// dispatch on, which is what the dst/wasm builds need.
-		if cfg!(reifydb_single_threaded) {
+		if cfg!(reifydb_single_threaded) && configured == 0 {
 			return 1;
 		}
-		let configured = catalog.get_config_uint16(ConfigKey::EphemeralSubscriptionWorkerThreads) as usize;
 		if configured == 0 {
 			spawner.pools().subscription_thread_count()
 		} else {

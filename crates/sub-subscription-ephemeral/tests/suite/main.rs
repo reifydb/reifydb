@@ -3,6 +3,8 @@
 
 mod backfill;
 mod consume_worker_loss;
+#[cfg(reifydb_dst)]
+mod dst;
 mod gate;
 mod hydrate;
 mod options;
