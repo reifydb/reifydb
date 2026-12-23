@@ -37,6 +37,7 @@ use reifydb_runtime::{
 	sync::waiter::WaiterHandle,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_testing::run::{poll_until, settle};
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::hash::Hash128,
@@ -53,7 +54,7 @@ use crate::{
 	store::{
 		OperatorStore,
 		buffered_disk::BufferedDiskOperatorStore,
-		tests::{buffered_disk::buffered_disk, next_lsn},
+		tests::{buffered_disk::buffered_disk_on, next_lsn},
 	},
 	types::{BufferedState, FlushBatch, OperatorWrite, StagedWrite},
 };
@@ -66,7 +67,16 @@ const FLOW: FlowId = FlowId(7);
 const INTERVAL: Duration = Duration::from_seconds_const(3600);
 
 fn store_with(limits: BufferLimits) -> (BufferedDiskOperatorStore, SqlitePersistent, SqliteTempPathGuard) {
-	let (store, guard) = buffered_disk(limits, FlushProbe::Off, OperatorPersistentConfig::opened);
+	store_on(&ActorSystem::testing(Clock::testing()), limits)
+}
+
+fn store_on(
+	system: &ActorSystem,
+	limits: BufferLimits,
+) -> (BufferedDiskOperatorStore, SqlitePersistent, SqliteTempPathGuard) {
+	// Under DST the flusher runs only while its actor system lives, so a test that waits for it must own the
+	// system.
+	let (store, guard) = buffered_disk_on(system, limits, FlushProbe::Off, OperatorPersistentConfig::opened);
 	let PersistentTier::Sqlite(storage) = &store.persistent else {
 		panic!("the fixture tier is sqlite")
 	};
@@ -499,7 +509,6 @@ fn a_cancelled_flusher_also_drains_a_buffer_far_past_its_limits() {
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)]
 fn a_buffer_that_crosses_the_byte_limit_is_flushed_without_waiting_for_the_interval() {
 	let entries = 16u8;
 	let (probe, _probe_storage, _probe_guard) = store_with(wide_limits());
@@ -507,15 +516,19 @@ fn a_buffer_that_crosses_the_byte_limit_is_flushed_without_waiting_for_the_inter
 		put(&probe, OP_A, key(index), row("under-the-limit"));
 	}
 	let resting = probe.buffer.dirty().0;
-	let (store, storage, _guard) = store_with(BufferLimits {
-		dirty_bytes: resting,
-		dirty_entries: 1_000_000,
-	});
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, storage, _guard) = store_on(
+		&system,
+		BufferLimits {
+			dirty_bytes: resting,
+			dirty_entries: 1_000_000,
+		},
+	);
 
 	for index in 0..entries - 1 {
 		put(&store, OP_A, key(index), row("under-the-limit"));
 	}
-	thread::sleep(Duration::from_milliseconds_const(100).to_std());
+	settle(&system, Duration::from_milliseconds_const(100));
 	assert!(
 		durable(&storage, OP_A, 0).is_none(),
 		"a buffer resting exactly on the byte limit must not be flushed early; the limit is the window, \
@@ -524,10 +537,9 @@ fn a_buffer_that_crosses_the_byte_limit_is_flushed_without_waiting_for_the_inter
 
 	put(&store, OP_A, key(entries - 1), row("under-the-limit"));
 
-	let deadline = Instant::now() + Duration::from_seconds_const(5).to_std();
-	while Instant::now() < deadline && (durable(&storage, OP_A, 0).is_none() || store.buffer.dirty().0 > resting) {
-		thread::sleep(Duration::from_milliseconds_const(5).to_std());
-	}
+	poll_until(&system, Duration::from_seconds_const(5), || {
+		(durable(&storage, OP_A, 0).is_some() && store.buffer.dirty().0 <= resting).then_some(())
+	});
 	assert_eq!(
 		durable(&storage, OP_A, 0).as_deref(),
 		Some("under-the-limit"),
@@ -595,13 +607,16 @@ fn a_store_with_no_limits_given_keeps_the_compiled_testing_defaults() {
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)]
 fn a_buffer_that_fills_with_tombstones_flushes_even_though_they_cost_almost_no_bytes() {
 	let limit = 32u64;
-	let (store, _storage, _guard) = store_with(BufferLimits {
-		dirty_entries: limit,
-		..BufferLimits::default()
-	});
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, _storage, _guard) = store_on(
+		&system,
+		BufferLimits {
+			dirty_entries: limit,
+			..BufferLimits::default()
+		},
+	);
 
 	for index in 0..=limit as u8 {
 		erase(&store, OP_A, &key(index));
@@ -612,10 +627,7 @@ fn a_buffer_that_fills_with_tombstones_flushes_even_though_they_cost_almost_no_b
 		 the entry trigger"
 	);
 
-	let deadline = Instant::now() + Duration::from_seconds_const(5).to_std();
-	while Instant::now() < deadline && store.buffer.dirty().1 > limit {
-		thread::sleep(Duration::from_milliseconds_const(5).to_std());
-	}
+	poll_until(&system, Duration::from_seconds_const(5), || (store.buffer.dirty().1 <= limit).then_some(()));
 	assert!(
 		store.buffer.dirty().1 <= limit,
 		"a tombstone carries a key but no row, so it is nearly free in bytes and can never trip the byte \
@@ -626,19 +638,22 @@ fn a_buffer_that_fills_with_tombstones_flushes_even_though_they_cost_almost_no_b
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)]
 fn a_tombstone_count_resting_on_the_entry_limit_does_not_flush() {
 	let limit = 32u64;
-	let (store, _storage, _guard) = store_with(BufferLimits {
-		dirty_entries: limit,
-		..BufferLimits::default()
-	});
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, _storage, _guard) = store_on(
+		&system,
+		BufferLimits {
+			dirty_entries: limit,
+			..BufferLimits::default()
+		},
+	);
 
 	for index in 0..limit as u8 {
 		erase(&store, OP_A, &key(index));
 	}
 
-	thread::sleep(Duration::from_milliseconds_const(100).to_std());
+	settle(&system, Duration::from_milliseconds_const(100));
 	assert_eq!(
 		store.buffer.dirty().1,
 		limit,

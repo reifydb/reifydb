@@ -35,7 +35,15 @@ pub(crate) fn buffered_disk(
 	hooks: FlushProbe,
 	persistent: impl FnOnce(PersistentTier) -> OperatorPersistentConfig,
 ) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
-	let actor_system = ActorSystem::testing(Clock::testing());
+	buffered_disk_on(&ActorSystem::testing(Clock::testing()), buffer, hooks, persistent)
+}
+
+pub(crate) fn buffered_disk_on(
+	system: &ActorSystem,
+	buffer: BufferLimits,
+	hooks: FlushProbe,
+	persistent: impl FnOnce(PersistentTier) -> OperatorPersistentConfig,
+) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
 	let (tier, guard) = PersistentTier::sqlite_in_memory();
 	let store = BufferedDiskOperatorStore::new(
 		BufferedDiskConfig {
@@ -45,7 +53,7 @@ pub(crate) fn buffered_disk(
 		},
 		BufferedDiskWiring {
 			persistent: persistent(tier),
-			spawner: actor_system.spawner(),
+			spawner: system.spawner(),
 			hooks,
 		},
 	);
