@@ -53,7 +53,7 @@ fn probe() -> EphemeralSubscriptionWorkerMessage {
 }
 
 fn closed_worker() -> ActorRef<EphemeralSubscriptionWorkerMessage> {
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	let handle = system.spawn_signal("closed-subscription-worker", StoppedWorker);
 	let worker = handle.actor_ref().clone();
 	system.shutdown();

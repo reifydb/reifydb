@@ -3,5 +3,6 @@
 
 mod config;
 mod shutdown_paths;
+#[cfg(not(reifydb_dst))]
 mod tasks;
 mod time;

@@ -148,7 +148,7 @@ fn no_deltas() -> CowVec<Delta> {
 
 fn build_oracle(start: impl Into<CommitVersion>, config: Arc<dyn GetConfig>) -> Oracle<MockVersionProvider> {
 	let clock = MockVersionProvider::new(start);
-	let actor_system = ActorSystem::testing(Clock::Real);
+	let actor_system = ActorSystem::testing(Clock::testing());
 	let spawner = actor_system.spawner();
 
 	let time = Clock::Mock(MockClock::from_millis(1000));
@@ -742,7 +742,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 	let time = Clock::Mock(MockClock::from_millis(1000));
 	let oracle = Oracle::new(
 		MockVersionProvider::new(0),
-		ActorSystem::testing(Clock::Real).spawner(),
+		ActorSystem::testing(Clock::testing()).spawner(),
 		MultiStore::testing_memory(),
 		time.clone(),
 		VersionEpoch::new(),
@@ -786,7 +786,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 fn an_unchecked_commit_marks_the_oracle_and_a_flow_commit_does_not() {
 	let oracle = Oracle::new(
 		MockVersionProvider::new(0),
-		ActorSystem::testing(Clock::Real).spawner(),
+		ActorSystem::testing(Clock::testing()).spawner(),
 		MultiStore::testing_memory(),
 		Clock::Mock(MockClock::from_millis(1000)),
 		VersionEpoch::new(),

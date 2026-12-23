@@ -58,7 +58,7 @@ fn test_tiered_sqlite_reads(path: &Path) {
 fn run_tiered(path: &Path, sqlite_reads: bool) {
 	temp_dir(|_db_path| {
 		let pools = Pools::new(PoolConfig::default());
-		let actor_system = ActorSystem::new(pools, Clock::Real);
+		let actor_system = ActorSystem::new(pools, Clock::testing());
 		let spawner = actor_system.spawner();
 		std::mem::forget(actor_system);
 		let (persistent, _guard) = PersistentConfig::sqlite_in_memory(Arc::new(NoWal));

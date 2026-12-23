@@ -38,7 +38,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn memory_store() -> StandardMultiStore {
 	let pools = Pools::new(PoolConfig::default());
-	let actor_system = ActorSystem::new(pools, Clock::Real);
+	let actor_system = ActorSystem::new(pools, Clock::testing());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
 	StandardMultiStore::new(MultiStoreConfig {

@@ -12,7 +12,7 @@ mod flow_default;
 mod progress;
 mod test_runner;
 mod typed_builder;
-#[cfg(feature = "sub_server_ws")]
+#[cfg(all(feature = "sub_server_ws", not(reifydb_dst)))]
 mod ws_keepalive;
-#[cfg(all(feature = "sub_server_ws", feature = "sub_flow"))]
+#[cfg(all(feature = "sub_server_ws", feature = "sub_flow", not(reifydb_dst)))]
 mod ws_stream_acceptor;

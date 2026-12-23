@@ -18,5 +18,8 @@ reifydb-store-operator = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine", "db"] }
 
+[build-dependencies]
+reifydb-build = { workspace = true }
+
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

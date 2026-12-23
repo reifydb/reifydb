@@ -97,7 +97,7 @@ impl LifecycleTask for Stall {
 }
 
 fn attempt() -> (usize, usize, usize) {
-	let system = ActorSystem::new(Pools::default(), Clock::Real);
+	let system = ActorSystem::new(Pools::default(), Clock::testing());
 	let spawner = system.spawner();
 
 	let slices = Arc::new(AtomicUsize::new(0));
@@ -199,7 +199,7 @@ fn a_task_runs_on_the_thread_group_its_lane_names() {
 		(LifecycleLane::Wal, "wal-"),
 		(LifecycleLane::Maintenance, "maintenance-"),
 	] {
-		let system = ActorSystem::new(Pools::default(), Clock::Real);
+		let system = ActorSystem::new(Pools::default(), Clock::testing());
 		let ran_on = Arc::new(Mutex::new(None));
 		let actor = LifecycleActor::spawn(
 			&system.spawner(),

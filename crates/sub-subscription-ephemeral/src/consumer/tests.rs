@@ -56,7 +56,7 @@ fn a_worker_that_drops_its_done_fails_the_batch_naming_the_worker() {
 		reply: Mutex::new(Some(reply)),
 		error: Mutex::new(None),
 	});
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 
 	drop(WorkerDone::new(barrier.clone(), 0, system.spawner()));
 	WorkerDone::new(barrier.clone(), 1, system.spawner()).complete(Ok(()));
@@ -77,7 +77,7 @@ fn a_done_dropped_during_shutdown_neither_replies_nor_panics() {
 		reply: Mutex::new(Some(reply)),
 		error: Mutex::new(None),
 	});
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	system.shutdown();
 
 	drop(WorkerDone::new(barrier.clone(), 0, system.spawner()));

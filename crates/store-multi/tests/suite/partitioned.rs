@@ -60,7 +60,7 @@ fn partitioned_rows_route_to_partsource_across_tiers() {
 	// A missing partitioned arm in range classification routes range reads to the multi table, which
 	// is empty after a flush, so the flushed rows would silently disappear from the scan.
 	let pools = Pools::new(PoolConfig::default());
-	let actor_system = ActorSystem::new(pools, Clock::Real);
+	let actor_system = ActorSystem::new(pools, Clock::testing());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
 	let (sqlite_config, _guard) = SqliteConfig::in_memory();

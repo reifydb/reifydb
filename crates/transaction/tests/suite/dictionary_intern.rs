@@ -27,7 +27,7 @@ use reifydb_value::value::{
 };
 
 fn registry() -> DictionaryAllocatorRegistry {
-	let actor_system = ActorSystem::new(Pools::default(), Clock::Real);
+	let actor_system = ActorSystem::new(Pools::default(), Clock::testing());
 	let spawner = actor_system.spawner();
 	let bus = EventBus::new(&spawner);
 	let wal = memory_wal(Clock::Real).unwrap();

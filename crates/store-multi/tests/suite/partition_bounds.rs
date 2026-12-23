@@ -71,7 +71,7 @@ fn prefix(partition: u128) -> EncodedKey {
 fn flushed_store(partitions: u128, rows: u64) -> (StandardMultiStore, SqliteTempPathGuard) {
 	// Every row is flushed, otherwise the reads below are answered from memory and never reach sqlite.
 	let pools = Pools::new(PoolConfig::default());
-	let actor_system = ActorSystem::new(pools, Clock::Real);
+	let actor_system = ActorSystem::new(pools, Clock::testing());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
 	let (sqlite_config, guard) = SqliteConfig::in_memory();

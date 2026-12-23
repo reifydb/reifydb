@@ -191,7 +191,7 @@ fn register_panics_naming_the_worker_when_the_reply_is_dropped() {
 #[test]
 fn unregister_during_shutdown_still_reports_whether_the_ephemeral_subscription_existed() {
 	let t = TestEngine::new();
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	let fixture = fixture(&t, system.spawner());
 	track(&fixture, SUBSCRIPTION);
 	let worker = fixture.service.state.workers[0].clone();
@@ -211,7 +211,7 @@ fn unregister_during_shutdown_still_reports_whether_the_ephemeral_subscription_e
 #[test]
 fn register_during_shutdown_fails_as_shutting_down_and_leaves_nothing_behind() {
 	let t = TestEngine::new();
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	let service = shut_down_service(&t, &system);
 	let mut query = t.inner().begin_query(IdentityId::system()).expect("begin query");
 
@@ -242,7 +242,7 @@ fn register_during_shutdown_fails_as_shutting_down_and_leaves_nothing_behind() {
 #[test]
 fn hydrate_during_shutdown_fails_as_shutting_down() {
 	let t = TestEngine::new();
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	let service = shut_down_service(&t, &system);
 	service.state.store.register(SUBSCRIPTION);
 	service.state.ephemeral_subscription_flows.write().insert(SUBSCRIPTION, FlowId(SUBSCRIPTION.0));

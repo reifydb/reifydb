@@ -27,7 +27,7 @@ fn test_tiered(path: &Path) {
 	for read_pool_size in [1u32, 2, 4] {
 		temp_dir(|_db_path| {
 			let pools = Pools::new(PoolConfig::default());
-			let actor_system = ActorSystem::new(pools, Clock::Real);
+			let actor_system = ActorSystem::new(pools, Clock::testing());
 			let spawner = actor_system.spawner();
 			std::mem::forget(actor_system);
 			let (sqlite_config, _guard) = SqliteConfig::in_memory();

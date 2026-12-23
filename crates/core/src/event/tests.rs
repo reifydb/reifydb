@@ -14,7 +14,7 @@ use crate::event::{Event, EventBus, EventListener};
 
 fn test_actor_system() -> ActorSystem {
 	let pools = Pools::new(PoolConfig::default());
-	ActorSystem::new(pools, Clock::Real)
+	ActorSystem::new(pools, Clock::testing())
 }
 
 define_event! {

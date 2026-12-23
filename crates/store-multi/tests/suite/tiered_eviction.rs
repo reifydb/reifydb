@@ -49,7 +49,7 @@ fn store_with_persistent() -> (StandardMultiStore, SqliteTempPathGuard) {
 fn store_with_fast_flush() -> (StandardMultiStore, SqliteTempPathGuard) {
 	// The flush engine is wired so a set flush floor plus flush_pending_blocking drives the genuine sweep.
 	let pools = Pools::new(PoolConfig::default());
-	let clock = Clock::Real;
+	let clock = Clock::testing();
 	let actor_system = ActorSystem::new(pools, clock.clone());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);

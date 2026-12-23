@@ -271,7 +271,7 @@ fn test_notify_callback_reentrancy_no_deadlock() {
 
 #[cfg(not(reifydb_single_threaded))]
 fn done_until_with_live_advancer(name: &str) -> (ActorSystem, DoneUntil) {
-	let system = ActorSystem::testing(Clock::Real);
+	let system = ActorSystem::testing(Clock::testing());
 	let spawner = system.spawner();
 	let done_until = DoneUntil::with_advancer(name.into(), &spawner);
 	(system, done_until)

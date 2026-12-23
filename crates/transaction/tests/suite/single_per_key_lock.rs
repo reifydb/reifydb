@@ -35,7 +35,7 @@ fn concurrent_read_modify_write_on_a_fresh_key_is_serialized() {
 	// row-number generator from handing two rows the same id and silently overwriting one.
 	// Every round uses a fresh key and a barrier so all threads race its very first lock creation,
 	// which is where a non-atomic get-then-insert hands each of them a different lock.
-	let actor_system = ActorSystem::new(Pools::default(), Clock::Real);
+	let actor_system = ActorSystem::new(Pools::default(), Clock::testing());
 	let spawner = actor_system.spawner();
 	let bus = EventBus::new(&spawner);
 	let wal = memory_wal(Clock::Real).unwrap();

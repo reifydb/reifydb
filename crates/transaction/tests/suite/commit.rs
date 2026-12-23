@@ -43,7 +43,7 @@ impl Harness {
 
 fn harness() -> Harness {
 	let multi_store = MultiStore::testing_memory();
-	let actor_system = ActorSystem::new(Pools::default(), Clock::Real);
+	let actor_system = ActorSystem::new(Pools::default(), Clock::testing());
 	let spawner = actor_system.spawner();
 	let bus = EventBus::new(&spawner);
 	let wal = memory_wal(Clock::Mock(MockClock::from_millis(1000))).unwrap();

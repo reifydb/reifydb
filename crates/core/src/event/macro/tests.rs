@@ -88,7 +88,7 @@ fn testine_event_send_sync() {
 #[test]
 fn testine_event_with_event_bus() {
 	let pools = Pools::new(PoolConfig::default());
-	let actor_system = ActorSystem::new(pools, Clock::Real);
+	let actor_system = ActorSystem::new(pools, Clock::testing());
 	let event_bus = EventBus::new(&actor_system.spawner());
 
 	#[derive(Clone)]

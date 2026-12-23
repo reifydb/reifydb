@@ -42,7 +42,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 
 fn test_engine() -> MultiTransaction {
 	let multi_store = MultiStore::testing_memory();
-	let actor_system = ActorSystem::new(Pools::default(), Clock::Real);
+	let actor_system = ActorSystem::new(Pools::default(), Clock::testing());
 	let spawner = actor_system.spawner();
 	std::mem::forget(actor_system);
 	let bus = EventBus::new(&spawner);

@@ -67,7 +67,7 @@ impl Runner {
 	#[allow(dead_code)]
 	pub fn new(storage: CommitStore) -> Self {
 		let pools = Pools::new(PoolConfig::default());
-		let actor_system = ActorSystem::new(pools, Clock::Real);
+		let actor_system = ActorSystem::new(pools, Clock::testing());
 		let spawner = actor_system.spawner();
 		std::mem::forget(actor_system);
 		let store = StandardMultiStore::new(MultiStoreConfig {
