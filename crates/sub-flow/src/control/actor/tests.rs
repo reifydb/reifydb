@@ -57,7 +57,7 @@ use reifydb_store_operator::{
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
-	run::{await_message, no_message, poll_until, settle},
+	prelude::*,
 };
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
@@ -389,7 +389,7 @@ impl Harness {
 	}
 
 	fn poll_until<T>(&self, timeout: Duration, probe: impl FnMut() -> Option<T>) -> Option<T> {
-		poll_until(&self.te.actor_system(), timeout, probe)
+		self.te.actor_system().poll_until(probe, timeout)
 	}
 
 	fn await_position_at_least(&self, target: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
@@ -621,7 +621,7 @@ fn a_flow_behind_the_backlog_recovers_through_the_loader() {
 		 recovered through"
 	);
 
-	settle(&h.te.actor_system(), millis(200));
+	h.te.actor_system().idle_for(millis(200));
 	assert_eq!(
 		h.view_rows(),
 		total,
@@ -798,9 +798,9 @@ fn a_held_reader_wakes_its_lagging_producer_once_per_safe_bound() {
 	h.await_readable_through(safe);
 	for _ in 0..5 {
 		assert!(consumer.actor_ref().send(FlowActorMessage::Drain).is_ok(), "send drain");
-		settle(&h.te.actor_system(), millis(30));
+		h.te.actor_system().idle_for(millis(30));
 	}
-	settle(&h.te.actor_system(), millis(100));
+	h.te.actor_system().idle_for(millis(100));
 
 	let wakes = received.try_iter().count();
 	assert_eq!(
@@ -879,7 +879,7 @@ fn the_pull_limit_bounds_how_far_a_flow_may_pull() {
 	h.await_readable_through(target);
 	h.wake(&actor);
 
-	settle(&h.te.actor_system(), millis(300));
+	h.te.actor_system().idle_for(millis(300));
 	assert_eq!(
 		h.tracker.all().get(&h.flow_id).copied(),
 		Some(v0),
@@ -1506,7 +1506,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 			reply: Box::new(move || notify.send(()).expect("the test waits for the stop")),
 		})
 		.is_ok());
-	await_message(&h.te.actor_system(), &stopped, "the first actor must stop before the restart");
+	h.te.actor_system().await_message(&stopped, "the first actor must stop before the restart");
 
 	let (restarted_store, _restarted_guard) = sqlite_store(&h.engine.spawner());
 	let substrate2 = FlowSubstrate::with_dictionary(
@@ -2303,11 +2303,11 @@ fn hand_off(harness: &mut TestHarness<FlowActor>, keys: Vec<EncodedKey>) {
 }
 
 fn next_expire_commit(te: &TestEngine, ticks: &mpsc::Receiver<Pending>) -> Pending {
-	await_message(&te.actor_system(), ticks, "the expire commit must go out")
+	te.actor_system().await_message(ticks, "the expire commit must go out")
 }
 
 fn no_expire_commit(te: &TestEngine, ticks: &mpsc::Receiver<Pending>) -> bool {
-	no_message(&te.actor_system(), ticks)
+	te.actor_system().no_message(ticks)
 }
 
 fn announced_remove(pending: &Pending, key: &EncodedKey) -> bool {
@@ -2519,7 +2519,7 @@ fn a_unit_past_the_retry_limit_reports_every_member_and_the_reason_to_the_superv
 	assert!(harness.state().poisoned, "precondition: the unit must poison past the retry limit");
 
 	let (flows, reason) =
-		await_message(&te.actor_system(), &reports, "a poisoned unit must report to the supervisor");
+		te.actor_system().await_message(&reports, "a poisoned unit must report to the supervisor");
 	assert_eq!(
 		flows,
 		vec![FLOW, flow_named(te.inner(), "x")],
@@ -2552,7 +2552,7 @@ fn a_unit_failing_after_a_member_drop_waits_for_the_stop_instead_of_poisoning() 
 	}
 	assert!(!harness.state().poisoned, "a unit whose member is gone must not poison past the retry limit");
 	assert!(
-		no_message(&te.actor_system(), &reports),
+		te.actor_system().no_message(&reports),
 		"a unit whose member is gone must report no poison to the supervisor"
 	);
 
@@ -2599,7 +2599,7 @@ fn a_single_version_over_the_record_limit_after_a_member_drop_waits_for_the_stop
 	assert_eq!(harness.process_one(), Some(Directive::Continue), "the refused commit must be handled");
 	assert!(!harness.state().poisoned, "one version over the limit must not poison a unit whose member is gone");
 	assert!(
-		no_message(&te.actor_system(), &reports),
+		te.actor_system().no_message(&reports),
 		"a unit whose member is gone must report no poison to the supervisor"
 	);
 
@@ -2791,7 +2791,7 @@ fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
 
 	let _harness = time_save(actor, 7);
 
-	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
+	let saved = te.actor_system().await_message(&received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
 		vec![(FLOW, saved_at(7)), (member, saved_at(7))],
@@ -2811,7 +2811,7 @@ fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
 
 	let _harness = time_save(actor, 7);
 
-	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
+	let saved = te.actor_system().await_message(&received, "the time save must reach the committer");
 	assert_eq!(
 		saved,
 		vec![(FLOW, saved_at(7)), (member, saved_at(9))],
@@ -2826,7 +2826,7 @@ fn a_time_save_of_a_flow_without_members_writes_exactly_its_own_position() {
 
 	let _harness = time_save(actor, 7);
 
-	let saved = await_message(&te.actor_system(), &received, "the time save must reach the committer");
+	let saved = te.actor_system().await_message(&received, "the time save must reach the committer");
 	assert_eq!(saved, vec![(FLOW, saved_at(7))], "a flow with no members must save one row, its own");
 }
 
@@ -3045,7 +3045,7 @@ fn a_tick_commit_is_stamped_one_past_the_cursor_it_ticked_from() {
 		"precondition: the timer must fire cleanly, otherwise no tick commit is sent"
 	);
 	assert_eq!(
-		await_message(&te.actor_system(), &sources, "a fired timer must send a tick commit"),
+		te.actor_system().await_message(&sources, "a fired timer must send a tick commit"),
 		SourceVersion(8),
 		"a reader level with this flow skips view rows at or below cursor 7, so a tick stamped at the cursor \
 		 is never read"
@@ -3065,7 +3065,7 @@ fn a_tick_that_dispatches_a_commit_drops_the_cached_hold_check() {
 
 	tick(&mut harness);
 
-	await_message(&te.actor_system(), &sources, "precondition: a fired timer must send a tick commit");
+	te.actor_system().await_message(&sources, "precondition: a fired timer must send a tick commit");
 	assert!(harness.state().hold_cache.is_none(), "a tick commit left a stale hold check cached");
 }
 
@@ -3184,7 +3184,7 @@ fn unregistering_a_flow_drops_every_view_it_wrote_and_no_other() {
 }
 
 fn next_message(te: &TestEngine, received: &mpsc::Receiver<&'static str>) -> &'static str {
-	await_message(&te.actor_system(), received, "the recorder must receive the next message")
+	te.actor_system().await_message(received, "the recorder must receive the next message")
 }
 
 #[test]
@@ -3793,7 +3793,7 @@ fn a_handed_row_of_an_owned_queue_passes_the_ownership_assertion() {
 	});
 	assert_eq!(harness.process_one(), Some(Directive::Continue));
 
-	let pending = await_message(&te.actor_system(), &ticks, "the expire commit must go out");
+	let pending = te.actor_system().await_message(&ticks, "the expire commit must go out");
 	assert_eq!(pending.len(), 1);
 	assert!(matches!(
 		pending.write_at(&key),

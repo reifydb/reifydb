@@ -6,7 +6,7 @@
 // exist only as a later commit, so a plain min-of-cursors reports caught-up one commit early.
 
 use reifydb::{ConfigKey, Value};
-use reifydb_testing::{db::TestDb, prelude::*, run::spin_until};
+use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
 const BARRIER_TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -20,16 +20,16 @@ fn await_caught_up(db: &TestDb) {
 	// Spins rather than delegating to `await_all_flows`: the defect is a caught-up position that crosses too
 	// early, so a sleep interval hands the chain enough time to finish and hides it.
 	let target = db.progress().tx().current().expect("current commit version");
-	spin_until(&db.runtime().actor_system(), BARRIER_TIMEOUT, || {
-		(db.progress().reader().flow_caught_up() >= target).then_some(())
-	})
-	.unwrap_or_else(|| {
-		panic!(
-			"the caught-up position never reached committed version {} - the materialization gate is \
+	db.runtime()
+		.actor_system()
+		.spin_until(|| (db.progress().reader().flow_caught_up() >= target).then_some(()), BARRIER_TIMEOUT)
+		.unwrap_or_else(|| {
+			panic!(
+				"the caught-up position never reached committed version {} - the materialization gate is \
 			 stalled, not just imprecise",
-			target.0
-		)
-	});
+				target.0
+			)
+		});
 }
 
 fn setup() -> TestDb {
@@ -90,12 +90,17 @@ fn zero_outstanding_means_the_whole_chain_is_materialized() {
 	for round in 0..OUTSTANDING_ROUNDS {
 		db.command(&format!("INSERT app::t [{{ id: {round} }}]"));
 
-		spin_until(&db.runtime().actor_system(), BARRIER_TIMEOUT, || {
-			let flow = db.progress().flow().expect("flow watermarks");
-			let rows = flow.all();
-			(!rows.is_empty() && rows.iter().all(|r| r.outstanding == 0)).then_some(())
-		})
-		.unwrap_or_else(|| panic!("round {round}: outstanding never reached zero"));
+		db.runtime()
+			.actor_system()
+			.spin_until(
+				|| {
+					let flow = db.progress().flow().expect("flow watermarks");
+					let rows = flow.all();
+					(!rows.is_empty() && rows.iter().all(|r| r.outstanding == 0)).then_some(())
+				},
+				BARRIER_TIMEOUT,
+			)
+			.unwrap_or_else(|| panic!("round {round}: outstanding never reached zero"));
 
 		let want = round + 1;
 		let got = db.row_count("FROM app::v2");

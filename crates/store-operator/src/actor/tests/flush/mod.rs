@@ -37,7 +37,7 @@ use reifydb_runtime::{
 	sync::waiter::WaiterHandle,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing::run::{poll_until, settle};
+use reifydb_testing::prelude::*;
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::hash::Hash128,
@@ -528,7 +528,7 @@ fn a_buffer_that_crosses_the_byte_limit_is_flushed_without_waiting_for_the_inter
 	for index in 0..entries - 1 {
 		put(&store, OP_A, key(index), row("under-the-limit"));
 	}
-	settle(&system, Duration::from_milliseconds_const(100));
+	system.idle_for(Duration::from_milliseconds_const(100));
 	assert!(
 		durable(&storage, OP_A, 0).is_none(),
 		"a buffer resting exactly on the byte limit must not be flushed early; the limit is the window, \
@@ -537,9 +537,10 @@ fn a_buffer_that_crosses_the_byte_limit_is_flushed_without_waiting_for_the_inter
 
 	put(&store, OP_A, key(entries - 1), row("under-the-limit"));
 
-	poll_until(&system, Duration::from_seconds_const(5), || {
-		(durable(&storage, OP_A, 0).is_some() && store.buffer.dirty().0 <= resting).then_some(())
-	});
+	system.poll_until(
+		|| (durable(&storage, OP_A, 0).is_some() && store.buffer.dirty().0 <= resting).then_some(()),
+		Duration::from_seconds_const(5),
+	);
 	assert_eq!(
 		durable(&storage, OP_A, 0).as_deref(),
 		Some("under-the-limit"),
@@ -627,7 +628,7 @@ fn a_buffer_that_fills_with_tombstones_flushes_even_though_they_cost_almost_no_b
 		 the entry trigger"
 	);
 
-	poll_until(&system, Duration::from_seconds_const(5), || (store.buffer.dirty().1 <= limit).then_some(()));
+	system.poll_until(|| (store.buffer.dirty().1 <= limit).then_some(()), Duration::from_seconds_const(5));
 	assert!(
 		store.buffer.dirty().1 <= limit,
 		"a tombstone carries a key but no row, so it is nearly free in bytes and can never trip the byte \
@@ -653,7 +654,7 @@ fn a_tombstone_count_resting_on_the_entry_limit_does_not_flush() {
 		erase(&store, OP_A, &key(index));
 	}
 
-	settle(&system, Duration::from_milliseconds_const(100));
+	system.idle_for(Duration::from_milliseconds_const(100));
 	assert_eq!(
 		store.buffer.dirty().1,
 		limit,

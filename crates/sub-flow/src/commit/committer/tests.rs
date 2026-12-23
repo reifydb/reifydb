@@ -49,10 +49,7 @@ use reifydb_store_operator::{
 	persistent::{PersistentTier, testing::PersistentHooks},
 	types::OperatorWrite,
 };
-use reifydb_testing::{
-	engine::TestEngine,
-	run::{await_message, await_until},
-};
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::{
 	queue::scheduling::counters::queue_partition_counters, transaction::Transaction, wal::CommitWal,
 };
@@ -102,7 +99,7 @@ impl SliceReplies {
 	}
 
 	fn wait(&self, system: &ActorSystem) {
-		await_until(system, "every slice must reply", || {
+		system.await_until("every slice must reply", || {
 			(self.remaining.load(Ordering::SeqCst) == 0).then_some(())
 		});
 	}
@@ -199,7 +196,7 @@ fn send_tick(te: &TestEngine, handle: &CommitterHandle, pending: Pending) -> Res
 	let (done, finished) = mpsc::channel();
 	let reply: TickCommitReply = Box::new(move |result| done.send(result).expect("the test waits for the tick"));
 	assert!(handle.actor_ref().send(tick_of(pending, reply)).is_ok(), "send tick");
-	await_message(&te.actor_system(), &finished, "the tick must reply")
+	te.actor_system().await_message(&finished, "the tick must reply")
 }
 
 fn synthetic_key(index: u64) -> EncodedKey {
@@ -356,7 +353,7 @@ fn a_committed_tick_admits_its_queue_items_too() {
 			reply: Box::new(move |result| done.send(result).expect("the test waits for the tick")),
 		})
 		.is_ok());
-	await_message(&te.actor_system(), &finished, "the tick must reply").expect("the tick commits");
+	te.actor_system().await_message(&finished, "the tick must reply").expect("the tick commits");
 
 	assert_eq!(depth(&engine, queue), vec![(Partition::from_encoded(&[7]), 3)]);
 }
@@ -404,7 +401,8 @@ fn a_tick_carrying_its_owned_queue_commits_a_row_of_that_queue() {
 		})
 		.is_ok());
 
-	await_message(&te.actor_system(), &finished, "the tick must reply")
+	te.actor_system()
+		.await_message(&finished, "the tick must reply")
 		.expect("the tick with its own queue row must commit");
 }
 
@@ -1331,7 +1329,7 @@ fn a_tick_commit_logs_its_operator_writes() {
 			reply: Box::new(move |result| done.send(result).expect("the test waits for the tick")),
 		})
 		.is_ok());
-	await_message(&te.actor_system(), &finished, "the tick must reply").expect("the tick commits");
+	te.actor_system().await_message(&finished, "the tick must reply").expect("the tick commits");
 
 	let records = logged_sections(&engine);
 	assert_eq!(records.len(), 1, "the tick's operator writes must be in its record: {records:?}");

@@ -256,7 +256,7 @@ use reifydb_flow_async::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Instant, spawner::Spawner, transaction::TransactionContext};
-use reifydb_testing::{engine::TestEngine, run::await_message};
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -309,7 +309,7 @@ fn commit(te: &TestEngine, committer: &CommitterHandle, slice: FlowSlice) -> Com
 		})
 		.is_ok();
 	assert!(sent, "the committer must accept the slice");
-	await_message(&te.actor_system(), &receiver, "slice reply timed out").expect("commit slice")
+	te.actor_system().await_message(&receiver, "slice reply timed out").expect("commit slice")
 }
 
 fn commit_queue(engine: &StandardEngine) -> CommitQueue {

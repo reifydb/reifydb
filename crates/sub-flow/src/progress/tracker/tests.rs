@@ -21,7 +21,7 @@ use reifydb_runtime::{
 	},
 	context::clock::{Clock, MockClock},
 };
-use reifydb_testing::run::await_message;
+use reifydb_testing::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{COMPLETION_HISTORY, FlowPositionTracker, FlowProgress, FlowWaker};
@@ -231,7 +231,7 @@ impl Actor for WakeRecorder {
 }
 
 fn next_message(system: &ActorSystem, received: &mpsc::Receiver<&'static str>) -> &'static str {
-	await_message(system, received, "the recorder must receive the next message")
+	system.await_message(received, "the recorder must receive the next message")
 }
 
 fn send_marker(reader: &ActorRef<FlowActorMessage>, marker: FlowActorMessage) {

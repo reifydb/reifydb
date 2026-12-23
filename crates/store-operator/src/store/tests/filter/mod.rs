@@ -12,7 +12,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::SqliteConfig;
-use reifydb_testing::run::{await_until_advancing, settle_advancing};
+use reifydb_testing::prelude::*;
 use reifydb_value::{util::hash::Hash128, value::duration::Duration};
 
 use crate::{
@@ -208,7 +208,7 @@ fn all_found(store: &BufferedDiskOperatorStore, seeds: impl IntoIterator<Item = 
 
 fn wait_builds(system: &ActorSystem, store: &BufferedDiskOperatorStore, builds: u64) {
 	let what = format!("the operator key filter never finished build {builds}");
-	await_until_advancing(system, PAGE, &what, || (store.flush.filters().metrics().builds >= builds).then_some(()));
+	system.await_until_advancing(&what, || (store.flush.filters().metrics().builds >= builds).then_some(()), PAGE);
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn a_large_operator_answers_absent_keys_without_sqlite_from_its_first_build() {
 		before,
 		"the first filter of a large operator must answer never-written keys itself"
 	);
-	settle_advancing(&system, PAGE, Duration::from_milliseconds_const(200));
+	system.idle_for_advancing(Duration::from_milliseconds_const(200), PAGE);
 	assert_eq!(
 		store.flush.filters().metrics().builds,
 		1,

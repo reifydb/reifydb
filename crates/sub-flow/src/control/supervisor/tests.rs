@@ -41,7 +41,7 @@ use reifydb_runtime::{
 	shutdown::Shutdown,
 };
 use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_testing::{engine::TestEngine, run::await_message};
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 use reifydb_wal::lsn::Lsn;
@@ -235,7 +235,7 @@ fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
 		"the supervisor must not delete out of band; only the stop slice may, because it is ordered \
 		 behind every slice the flow already has in flight"
 	);
-	await_message(&actor_system, &stops, "the stop message must arrive");
+	actor_system.await_message(&stops, "the stop message must arrive");
 	assert!(deleted.load(Ordering::Acquire), "the stop must carry the delete, or nothing ever removes the row");
 }
 
