@@ -19,6 +19,7 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	internal_err,
+	key::operator::state::group::GroupId,
 };
 use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_routine_abi::registry::Routines;
@@ -26,6 +27,7 @@ use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
+	util::hash::xxh3_128,
 	value::{
 		constraint::Constraint, datetime::DateTime, dictionary::DictionaryId, duration::Duration,
 		partition::Partition, row_number::RowNumber, system_columns::SystemColumn,
@@ -168,8 +170,8 @@ pub(crate) struct Output {
 	inserted: [Vec<Published>; 2],
 	right_numbers: Vec<RowNumber>,
 	right_rows: Vec<EncodedBytes>,
-	cleared: Vec<RowNumber>,
-	armed: Vec<(RowNumber, DateTime)>,
+	cleared: Vec<(GroupId, RowNumber)>,
+	armed: Vec<(GroupId, RowNumber, DateTime)>,
 	held: Vec<(usize, Partition)>,
 }
 
@@ -295,6 +297,10 @@ impl LookupOperator {
 			return Ok(None);
 		}
 		Ok(Some((paired.map(|paired| paired.take(&kept)), timed.take(&kept))))
+	}
+
+	fn left_group(&self, key: Option<&Partition>) -> GroupId {
+		key.map_or(GroupId::ROOT, |key| self.left_store.group_of(&xxh3_128(key.as_bytes())))
 	}
 
 	fn re_emits(&self) -> bool {

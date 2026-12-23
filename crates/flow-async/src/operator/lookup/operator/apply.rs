@@ -33,12 +33,13 @@ impl LookupOperator {
 		output: &mut Output,
 	) -> Result<Published, ValueError> {
 		ledger.store(row_number, StoredRead::new(resolved.right.as_ref(), resolved.key.clone()))?;
+		let group = self.left_group(resolved.key.as_ref());
 		if let Some(key) = resolved.key {
 			output.held.push((left_idx, key));
 		}
 		let published = output.published(left_idx, row_number, resolved.right);
 		if let Some(at) = times.get(left_idx).copied().flatten() {
-			output.armed.push((row_number, at));
+			output.armed.push((group, row_number, at));
 		}
 		Ok(published)
 	}
@@ -55,7 +56,7 @@ impl LookupOperator {
 		let Some(read) = ledger.take(row_number)? else {
 			return Ok(None);
 		};
-		output.cleared.push(row_number);
+		output.cleared.push((self.left_group(read.key.as_ref()), row_number));
 		if let Some(key) = &read.key {
 			self.left_store.remove_row_in(
 				host,

@@ -1,24 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{key::operator::state::group::GroupId, state::timer::TimerKind};
+use reifydb_core::{
+	key::{
+		operator::{
+			keyspace::join::JoinLeft,
+			state::{GroupStateKey, group::GroupId},
+		},
+		typed::direction::Asc,
+	},
+	state::{timer::TimerKind, typed::typed_key},
+};
 use reifydb_value::{
 	error::ValueError,
-	util::hash::xxh3_128,
 	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 
-use super::store::{ReadLedger, StoredRead};
+use super::store::read_key;
 use crate::operator::{
 	host::HostContext,
-	join::{state::JoinSide, store::Store},
 	state::seal::{ledger::FiredAt, rule::SealRule},
 };
 
 const LEFT_SIDE: u8 = 0;
 
-const FORGET_BATCH: usize = 256;
+pub(crate) const FORGET_BATCH: usize = 256;
 
 #[derive(Debug, Default)]
 pub(crate) struct LookupForget {
@@ -39,8 +48,8 @@ impl LookupForget {
 	pub(crate) fn move_rows(
 		&mut self,
 		host: &mut dyn HostContext,
-		cleared: &[RowNumber],
-		armed: &[(RowNumber, DateTime)],
+		cleared: &[(GroupId, RowNumber)],
+		armed: &[(GroupId, RowNumber, DateTime)],
 	) -> Result<(), ValueError> {
 		let Some(forget) = self.forget else {
 			return Ok(());
@@ -49,10 +58,11 @@ impl LookupForget {
 			return Ok(());
 		}
 		let rule = SealRule::of(forget);
-		let cleared: Vec<(GroupId, RowNumber)> = cleared.iter().map(|row| (GroupId::ROOT, *row)).collect();
-		host.join_forget_clear(LEFT_SIDE, &cleared)?;
+		host.join_forget_clear(LEFT_SIDE, cleared)?;
+		let last: BTreeMap<RowNumber, (GroupId, DateTime)> =
+			armed.iter().map(|&(group, row, at)| (row, (group, at))).collect();
 		let sealed: Vec<(GroupId, RowNumber, DateTime)> =
-			armed.iter().map(|(row, at)| (GroupId::ROOT, *row, rule.seal_instant(*at).at())).collect();
+			last.into_iter().map(|(row, (group, at))| (group, row, rule.seal_instant(at).at())).collect();
 		host.join_forget_arm(LEFT_SIDE, &sealed)?;
 		self.resync_timer(host)
 	}
@@ -61,31 +71,16 @@ impl LookupForget {
 		if self.forget.is_none() {
 			return Ok(());
 		}
-		loop {
-			let due = host.join_due_pop(fired.at(), FORGET_BATCH)?;
-			if due.is_empty() {
-				break;
-			}
-			let mut ledger = ReadLedger::read(host, due.iter().map(|entry| entry.row_number))?;
-			let left = Store::new(JoinSide::Left, Vec::new());
-			for entry in &due {
-				if let Some(StoredRead {
-					key: Some(key),
-					..
-				}) = ledger.take(entry.row_number)?
-				{
-					left.remove_row_in(
-						host,
-						left.group_of(&xxh3_128(key.as_bytes())),
-						&[entry.row_number],
-					)?;
-				}
-			}
-			ledger.commit(host)?;
+		let due = host.join_due_pop(fired.at(), FORGET_BATCH)?;
+		if !due.is_empty() {
+			let left = due
+				.iter()
+				.filter(|entry| !entry.group.is_root())
+				.map(|entry| typed_key::<JoinLeft>(entry.group, &Asc(entry.row_number)));
+			let reads = due.iter().map(|entry| read_key(entry.row_number));
+			let doomed: Vec<GroupStateKey> = left.chain(reads).collect();
+			host.state_remove(&doomed)?;
 			host.join_forget_free(&due)?;
-			if due.len() < FORGET_BATCH {
-				break;
-			}
 		}
 		self.resync_timer(host)
 	}

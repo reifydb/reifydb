@@ -49,6 +49,7 @@ use reifydb_testing::{
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	factory::time::{at_millis, secs},
+	util::hash::xxh3_128,
 	value::{
 		Value,
 		constraint::{Constraint, TypeConstraint},
@@ -65,7 +66,10 @@ use crate::{
 	operator::{
 		HostOperator,
 		host::TxnHostContext,
-		lookup::store::{StoredRead, decode_read, read_key},
+		lookup::{
+			forget::FORGET_BATCH,
+			store::{StoredRead, decode_read, read_key},
+		},
 		sink::DurableSink,
 	},
 	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
@@ -1800,33 +1804,127 @@ fn the_lookup_sample_reports_its_seal_drops_by_reason() {
 	);
 }
 
+fn left_rows_under(op: &LookupOperator, txn: &mut DeferredTransaction, key: &str) -> Vec<u64> {
+	let partition = partition_of_exact_values(&[Value::Utf8(key.to_string())]).unwrap();
+	let group = op.left_store.group_of(&xxh3_128(partition.as_bytes()));
+	let mut host = TxnHostContext::new(txn, OperatorId(OP));
+	op.left_store
+		.rows_for_group(&mut host, group, None, usize::MAX)
+		.unwrap()
+		.into_iter()
+		.map(|(row, _)| row.0)
+		.collect()
+}
+
+fn armed_forget(txn: &mut DeferredTransaction) -> Option<DateTime> {
+	TimerWheel::armed(OperatorId(OP), txn, TimerKind::ForgetPass, &LookupForget::timer_key()).unwrap()
+}
+
 #[test]
-fn a_fire_with_more_due_rows_than_one_round_frees_them_all_and_re_arms_at_the_next_due() {
-	// A drain that stopped after one round would leave due rows holding read versions until a fire that may never
-	// come.
+fn a_due_left_row_is_freed_without_its_stored_read() {
+	// A forget pass that finds the group through the stored read must leave the left row behind here.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let version = put_right(&engine, "a", 10);
+	let mut op = re_emitting(&table, JoinType::Inner, Some(Duration::from_seconds(10).unwrap()));
+	let mut txn = txn_at(&engine, version);
+	run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[7], at_millis(5_000))));
+	commit(&engine, &mut txn);
+	let mut txn = txn_at(&engine, version);
+	assert_eq!(left_rows_under(&op, &mut txn, "a"), vec![7], "the row must be held or this proves nothing");
+	TxnHostContext::new(&mut txn, OperatorId(OP)).state_remove(from_ref(&read_key(RowNumber(7)))).unwrap();
+
+	forget_through(&mut op, &mut txn, at_millis(15_001));
+
+	assert_eq!(left_rows_under(&op, &mut txn, "a"), Vec::<u64>::new(), "the due entry names the group");
+	assert_eq!(armed_forget(&mut txn), None, "nothing is left to forget");
+}
+
+#[test]
+fn a_left_row_moved_to_another_key_is_freed_from_that_key_at_its_new_instant() {
+	// An entry left under the old key fires at the old instant and frees the read of a live row.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	put_right(&engine, "a", 10);
+	let version = put_right(&engine, "b", 20);
+	let mut op = re_emitting(&table, JoinType::Inner, Some(Duration::from_seconds(10).unwrap()));
+	let mut txn = txn_at(&engine, version);
+	let first = rows(&[Some("a")], &[7], at_millis(5_000));
+	run(&mut op, &mut txn, version, Diff::insert(first.clone()));
+	run(&mut op, &mut txn, version, Diff::update(first, rows(&[Some("b")], &[7], at_millis(9_000))));
+	assert_eq!(armed_forget(&mut txn), Some(at_millis(19_001)), "only the new instant is armed");
+
+	forget_through(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(left_rows_under(&op, &mut txn, "b"), vec![7], "the old instant must not free the moved row");
+	assert!(stores_a_right_row(&mut txn, 7), "nor its read");
+
+	forget_through(&mut op, &mut txn, at_millis(19_001));
+	assert_eq!(left_rows_under(&op, &mut txn, "b"), Vec::<u64>::new(), "the new instant frees it");
+	assert_eq!(stored_read(&mut txn, 7), None, "together with its read");
+}
+
+#[test]
+fn one_row_carried_twice_under_two_keys_is_freed_only_at_its_last_instant() {
+	// Each copy names its own group, so arming both leaves an orphan that frees the live row early.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	put_right(&engine, "a", 10);
+	let version = put_right(&engine, "b", 20);
+	let mut op = re_emitting(&table, JoinType::Inner, Some(Duration::from_seconds(10).unwrap()));
+	let mut txn = txn_at(&engine, version);
+	let copy = |key, at| rows(&[Some(key)], &[7], at_millis(at));
+	run(&mut op, &mut txn, version, Diff::insert(copy("a", 5_000)));
+	let pre = [copy("a", 5_000), copy("b", 6_000)].concat();
+	let post = [copy("b", 6_000), copy("a", 9_000)].concat();
+	run(&mut op, &mut txn, version, Diff::update(pre, post));
+
+	forget_through(&mut op, &mut txn, at_millis(16_001));
+	assert!(stores_a_right_row(&mut txn, 7), "the first copy's instant must not free the row");
+	assert_eq!(armed_forget(&mut txn), Some(at_millis(19_001)), "the last copy's instant stays armed");
+
+	forget_through(&mut op, &mut txn, at_millis(19_001));
+	assert_eq!(stored_read(&mut txn, 7), None, "the last copy's instant frees it");
+	assert_eq!(armed_forget(&mut txn), None, "nothing is left to forget");
+}
+
+#[test]
+fn a_due_row_without_a_key_frees_its_stored_read() {
+	// A row with a none key belongs to no group, so a pass that skips it leaks its read forever.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let version = put_right(&engine, "a", 10);
+	let mut op = re_emitting(&table, JoinType::Left, Some(Duration::from_seconds(10).unwrap()));
+	let mut txn = txn_at(&engine, version);
+	run(&mut op, &mut txn, version, Diff::insert(rows(&[None], &[7], at_millis(5_000))));
+	let held = stored_read(&mut txn, 7).expect("the unmatched row must hold a read or this proves nothing");
+	assert_eq!(held.key, None, "and that read must carry no key");
+
+	forget_through(&mut op, &mut txn, at_millis(15_001));
+
+	assert_eq!(stored_read(&mut txn, 7), None, "the read is freed");
+	assert_eq!(armed_forget(&mut txn), None, "nothing is left to forget");
+}
+
+#[test]
+fn one_fire_frees_one_batch_and_re_arms_until_every_due_row_is_gone() {
+	// Without the stop a burst empties in one commit; without the re-arm its tail is never freed.
 	let engine = TestEngine::new();
 	let table = right_table(&engine, false);
 	let version = put_right(&engine, "a", 10);
 	let mut op = lookup(&table, JoinType::Inner, Some(Duration::from_seconds(10).unwrap()));
 	let mut txn = txn_at(&engine, version);
-	let due: Vec<u64> = (1..=257).collect();
+	let due: Vec<u64> = (1..=FORGET_BATCH as u64 + 1).collect();
 	let keys: Vec<Option<&str>> = vec![Some("a"); due.len()];
 	run(&mut op, &mut txn, version, Diff::insert(rows(&keys, &due, at_millis(5_000))));
 	run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[10_000], at_millis(30_000))));
+	let held = |txn: &mut DeferredTransaction| due.iter().filter(|row| stored_read(txn, **row).is_some()).count();
 
-	let timer = Timer {
-		due: at_millis(20_000),
-		kind: TimerKind::ForgetPass,
-		key: LookupForget::timer_key(),
-	};
-	txn.disarm_timer(OperatorId(OP), &timer).unwrap();
-	op.on_timer(&mut TxnHostContext::new(&mut txn, OperatorId(OP)), timer).unwrap();
+	forget_through(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(held(&mut txn), 1, "one fire frees exactly one batch");
+	assert_eq!(armed_forget(&mut txn), Some(at_millis(15_001)), "and re-arms at the instant it left unfinished");
 
-	assert!(due.iter().all(|row| stored_read(&mut txn, *row).is_none()), "every due row is freed across rounds");
+	forget_through(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(held(&mut txn), 0, "the next fire frees the tail");
 	assert!(stores_a_right_row(&mut txn, 10_000), "the row inside its forget survives");
-	assert_eq!(
-		TimerWheel::armed(OperatorId(OP), &mut txn, TimerKind::ForgetPass, &LookupForget::timer_key()).unwrap(),
-		Some(at_millis(40_001)),
-		"the forget pass re-arms at the earliest due left"
-	);
+	assert_eq!(armed_forget(&mut txn), Some(at_millis(40_001)), "and the timer moves on to the next due row");
 }

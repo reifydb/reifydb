@@ -1544,8 +1544,8 @@ fn a_side_with_only_a_drop_refuses_late_rows_and_never_arms_a_stored_row() {
 }
 
 #[test]
-fn a_fire_with_more_due_rows_than_one_round_frees_them_all_and_re_arms_at_the_next_due() {
-	// A drain that stopped after one round would leave due rows standing until a fire that may never come.
+fn one_fire_frees_one_batch_and_re_arms_until_every_due_row_is_gone() {
+	// Without the stop a burst empties in one commit; without the re-arm its tail is never freed.
 	let engine = TestEngine::new();
 	let mut op = join(3, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
@@ -1554,17 +1554,35 @@ fn a_fire_with_more_due_rows_than_one_round_frees_them_all_and_re_arms_at_the_ne
 	let late = rows(&[7], &[10_000], at_millis(30_000));
 	insert(&mut op, &mut txn, JoinSide::Left, &late);
 	let group = group_of(&hash_of(&op, JoinSide::Left, &late, 0));
+	let armed = |op: &JoinOperator, txn: &mut DeferredTransaction| {
+		TimerWheel::armed(op.operator, txn, TimerKind::ForgetPass, &JoinOperator::timer_key()).unwrap()
+	};
 
-	fire(&mut op, &mut txn, at_millis(20_000));
+	fire(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(side_rows(&op, &mut txn, group, JoinSide::Left), 2, "one fire frees exactly one batch");
+	assert_eq!(armed(&op, &mut txn), Some(at_millis(15_001)), "and re-arms at the instant it left unfinished");
 
-	assert!(
-		due.iter().all(|row| join_forget_of(&op, &mut txn, group, JoinSide::Left, *row).is_none()),
-		"every row past its forget is freed, across more than one round"
-	);
+	fire(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(side_rows(&op, &mut txn, group, JoinSide::Left), 1, "the next fire frees the tail");
 	assert_eq!(join_forget_of(&op, &mut txn, group, JoinSide::Left, 10_000), Some(at_millis(40_001)));
-	assert_eq!(
-		TimerWheel::armed(op.operator, &mut txn, TimerKind::ForgetPass, &JoinOperator::timer_key()).unwrap(),
-		Some(at_millis(40_001)),
-		"the forget pass re-arms at the earliest due left"
-	);
+	assert_eq!(armed(&op, &mut txn), Some(at_millis(40_001)), "and the timer moves on to the next due row");
+}
+
+#[test]
+fn a_group_emptied_across_two_fires_is_forgotten_only_by_the_last() {
+	// Forgetting the group on the first fire drops the rows the second fire still has to free.
+	let engine = TestEngine::new();
+	let mut op = join(3, Some(seconds(10)), None);
+	let mut txn = txn_at(&engine, 100);
+	let due: Vec<u64> = (1..=FORGET_PASS_BATCH as u64 + 1).collect();
+	let all = rows(&vec![7; due.len()], &due, at_millis(5_000));
+	insert(&mut op, &mut txn, JoinSide::Left, &all);
+	let group = group_of(&hash_of(&op, JoinSide::Left, &all, 0));
+
+	fire(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(side_rows(&op, &mut txn, group, JoinSide::Left), 1, "the tail keeps its row");
+
+	fire(&mut op, &mut txn, at_millis(15_001));
+	assert_eq!(group_rows(&op, &mut txn, group), 0, "the last fire leaves nothing of the group");
+	assert_eq!(armed_timers(&op, &mut txn), 0, "and no timer");
 }

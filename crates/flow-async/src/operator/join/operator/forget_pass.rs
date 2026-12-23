@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	slice::from_ref,
-};
+use std::{collections::HashMap, slice::from_ref};
 
 use reifydb_core::{
 	key::operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
@@ -247,43 +244,32 @@ impl JoinOperator {
 			enum_columns(self.left_layout.as_ref()),
 			enum_columns(self.right_layout.as_ref()),
 		);
+		let due = host.join_due_pop(fired.at(), FORGET_PASS_BATCH)?;
 		let mut emptied: Vec<GroupId> = Vec::new();
-		let mut seen: HashSet<GroupId> = HashSet::new();
-		loop {
-			let due = host.join_due_pop(fired.at(), FORGET_PASS_BATCH)?;
-			if due.is_empty() {
-				break;
+		let mut by_group: HashMap<GroupId, Vec<(JoinSide, JoinDueEntry)>> = HashMap::new();
+		for entry in &due {
+			let side = Self::side_of(entry.side)?;
+			by_group.entry(entry.group)
+				.or_insert_with(|| {
+					emptied.push(entry.group);
+					Vec::new()
+				})
+				.push((side, *entry));
+		}
+		for group in &emptied {
+			let rows = &by_group[group];
+			for (_, entry) in rows.iter().filter(|(side, _)| *side == JoinSide::Left) {
+				self.free_due_left_row(host, &state, entry)?;
 			}
-			let mut order: Vec<GroupId> = Vec::new();
-			let mut by_group: HashMap<GroupId, Vec<(JoinSide, JoinDueEntry)>> = HashMap::new();
-			for entry in &due {
-				let side = Self::side_of(entry.side)?;
-				by_group.entry(entry.group)
-					.or_insert_with(|| {
-						order.push(entry.group);
-						Vec::new()
-					})
-					.push((side, *entry));
-			}
-			for group in &order {
-				let rows = &by_group[group];
-				for (_, entry) in rows.iter().filter(|(side, _)| *side == JoinSide::Left) {
-					self.free_due_left_row(host, &state, entry)?;
-				}
-				if rows.iter().any(|(side, _)| *side == JoinSide::Right) {
-					let left_numbers = state.left.row_numbers_in(host, *group)?;
-					for (_, entry) in rows.iter().filter(|(side, _)| *side == JoinSide::Right) {
-						self.free_due_right_row(host, &state, entry, &left_numbers)?;
-					}
-				}
-				if seen.insert(*group) {
-					emptied.push(*group);
+			if rows.iter().any(|(side, _)| *side == JoinSide::Right) {
+				let left_numbers = state.left.row_numbers_in(host, *group)?;
+				for (_, entry) in rows.iter().filter(|(side, _)| *side == JoinSide::Right) {
+					self.free_due_right_row(host, &state, entry, &left_numbers)?;
 				}
 			}
+		}
+		if !due.is_empty() {
 			host.join_forget_free(&due)?;
-			if due.len() < FORGET_PASS_BATCH {
-				break;
-			}
 		}
 
 		for group in emptied {
