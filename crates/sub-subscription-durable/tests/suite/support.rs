@@ -83,7 +83,7 @@ impl FakeDelivery {
 
 	pub fn await_batches(&self, db: &TestDb, count: usize, timeout: Duration) -> Vec<Batch> {
 		// A delivery arrives from the loop task, so the test thread has to wait for it rather than read once.
-		db.poll_until(
+		db.poll_until_advancing(
 			|| {
 				let batches = self.batches();
 				(batches.len() >= count).then_some(batches)
@@ -319,7 +319,7 @@ impl Harness {
 
 	pub fn await_counters(&self, subscription: &str, want: impl Fn(&Counters) -> bool) -> Counters {
 		// Counters move in the post-commit step, so a read right after a reply may still see the old values.
-		self.db.poll_until(
+		self.db.poll_until_advancing(
 			|| {
 				let counters = self.counters(subscription);
 				want(&counters).then_some(counters)
