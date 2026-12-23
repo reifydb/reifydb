@@ -4,12 +4,19 @@
 use std::path::Path;
 
 use reifydb::{SqliteConfig, WalMode};
-use reifydb_core::interface::catalog::flow::FlowId;
+use reifydb_core::{
+	common::CommitVersion,
+	interface::{catalog::flow::FlowId, operator::FlowCheckpoint},
+};
+use reifydb_runtime::context::clock::MockClock;
 use reifydb_store_operator::api::Checkpoints;
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::value::duration::Duration;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(15);
+
+const CLOCK_START_MS: u64 = 1_000_000;
+const CLOCK_STEP_MS: u64 = 50;
 
 fn open(path: &Path) -> TestDb {
 	TestDb::builder()
@@ -17,6 +24,28 @@ fn open(path: &Path) -> TestDb {
 		.with_wal(|wal| wal.mode(WalMode::default()))
 		.with_flow(|f| f)
 		.sqlite(SqliteConfig::new(path))
+}
+
+fn open_at(path: &Path, clock: &MockClock) -> TestDb {
+	TestDb::builder()
+		.mock_clock(clock.clone())
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.with_flow(|f| f)
+		.sqlite(SqliteConfig::new(path))
+}
+
+fn with_flows_offline(path: &Path, change: impl FnOnce(&TestDb)) -> CommitVersion {
+	let mut db = TestDb::builder()
+		.running_clock()
+		.with_wal(|wal| wal.mode(WalMode::default()))
+		.flow_offline()
+		.sqlite(SqliteConfig::new(path));
+	change(&db);
+	let last = db.engine().current_version().unwrap();
+	db.poll_until(|| (db.engine().commit_released() >= last).then_some(()), TIMEOUT)
+		.expect("the last write was never released before the stop");
+	db.stop();
+	last
 }
 
 fn flow(db: &TestDb, name: &str) -> FlowId {
@@ -46,11 +75,26 @@ fn units(db: &TestDb) -> Vec<(FlowId, FlowId)> {
 	units
 }
 
-fn await_unit(db: &TestDb, names: &[&str]) {
+fn one_unit(db: &TestDb, names: &[&str]) -> Vec<(FlowId, FlowId)> {
 	let head = flow(db, names[0]);
-	let mut want: Vec<(FlowId, FlowId)> = names.iter().map(|name| (flow(db, name), head)).collect();
-	want.sort_unstable();
+	let mut unit: Vec<(FlowId, FlowId)> = names.iter().map(|name| (flow(db, name), head)).collect();
+	unit.sort_unstable();
+	unit
+}
+
+fn await_unit(db: &TestDb, names: &[&str]) {
+	let want = one_unit(db, names);
 	assert_eq!(db.await_value(want.clone(), TIMEOUT, || units(db)), want, "{names:?} must run as one unit");
+}
+
+fn await_join_then_stop_the_clock(db: &TestDb, clock: &MockClock, names: &[&str]) {
+	// The periodic checkpoint also writes the head, so a running clock would hide a join nobody recorded.
+	let want = one_unit(db, names);
+	let got = db.await_value(want.clone(), TIMEOUT, || {
+		clock.advance_millis(CLOCK_STEP_MS);
+		units(db)
+	});
+	assert_eq!(got, want, "{names:?} must join into one unit");
 }
 
 fn counted(db: &TestDb) -> Vec<(i64, i32)> {
@@ -61,9 +105,20 @@ fn counted(db: &TestDb) -> Vec<(i64, i32)> {
 		.collect()
 }
 
-fn recorded_head(db: &TestDb, name: &str) -> Option<FlowId> {
+fn checkpoint(db: &TestDb, name: &str) -> FlowCheckpoint {
 	let at = db.engine().operator_state().checkpoint_get(flow(db, name)).unwrap();
-	at.unwrap_or_else(|| panic!("{name} must hold a checkpoint")).head
+	at.unwrap_or_else(|| panic!("{name} must hold a checkpoint"))
+}
+
+fn recorded_head(db: &TestDb, name: &str) -> Option<FlowId> {
+	checkpoint(db, name).head
+}
+
+fn assert_b_and_c_name_a(db: &TestDb) {
+	let a = Some(flow(db, "a"));
+	let want = [None, a, a];
+	let got = db.await_value(want, TIMEOUT, || ["a", "b", "c"].map(|name| recorded_head(db, name)));
+	assert_eq!(got, want, "b and c must name a, and a must name nobody");
 }
 
 fn expiring_chain(db: &TestDb) {
@@ -146,12 +201,71 @@ fn a_unit_applies_an_expiry_once_across_a_restart() {
 #[test]
 fn a_join_is_recorded_before_anything_else_is_written() {
 	// Waiting for the next write leaves a gap in which a crash forgets the join.
-	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
+	let clock = MockClock::from_millis(CLOCK_START_MS);
+	let db = TestDb::builder().mock_clock(clock.clone()).with_flow(|f| f).memory();
 	expiring_chain(&db);
-	await_unit(&db, &["a", "b", "c"]);
+	db.await_all_flows_advancing(TIMEOUT);
 
-	let a = Some(flow(&db, "a"));
-	let want = [None, a, a];
-	let got = db.await_value(want, TIMEOUT, || ["a", "b", "c"].map(|name| recorded_head(&db, name)));
-	assert_eq!(got, want, "b and c must name a, and a must name nobody");
+	await_join_then_stop_the_clock(&db, &clock, &["a", "b", "c"]);
+
+	assert_b_and_c_name_a(&db);
+}
+
+#[test]
+fn a_backfill_records_the_unit_it_ran_as() {
+	// Without the head a crash right after the backfill starts the unit apart.
+	temp_dir(|dir| {
+		let path = dir.join("fused_restart_backfill.reifydb");
+		with_flows_offline(&path, expiring_chain);
+		let mut db = open_at(&path, &MockClock::from_millis(CLOCK_START_MS));
+		db.await_all_flows(TIMEOUT);
+
+		await_unit(&db, &["a", "b", "c"]);
+		assert_b_and_c_name_a(&db);
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
+}
+
+#[test]
+fn flows_that_start_apart_join_only_after_reading_everything_before_the_start() {
+	// Joined at the old checkpoint, a member never reads a tick commit its parent made before the stop.
+	temp_dir(|dir| {
+		let path = dir.join("fused_restart_apart.reifydb");
+		with_flows_offline(&path, expiring_chain);
+		{
+			let mut db = open(&path);
+			await_unit(&db, &["a", "b", "c"]);
+			db.await_all_flows_advancing(TIMEOUT);
+			db.stop();
+		}
+		let before_the_start = with_flows_offline(&path, |db| {
+			for name in ["b", "c"] {
+				let apart = FlowCheckpoint {
+					head: None,
+					..checkpoint(db, name)
+				};
+				db.engine().operator_state().checkpoint_set(flow(db, name), apart).unwrap();
+			}
+			db.admin("CREATE TABLE fr::other { id: int32 }");
+			db.command("INSERT fr::other [{ id: 1 }]");
+		});
+		let clock = MockClock::from_millis(CLOCK_START_MS);
+		let mut db = open_at(&path, &clock);
+
+		await_join_then_stop_the_clock(&db, &clock, &["a", "b", "c"]);
+
+		assert_b_and_c_name_a(&db);
+		for name in ["b", "c"] {
+			let joined_at = checkpoint(&db, name).version;
+			assert!(
+				joined_at >= before_the_start,
+				"{name} joined at {joined_at:?} without reading up to {before_the_start:?}"
+			);
+		}
+		db.stop();
+		Ok(())
+	})
+	.unwrap();
 }
