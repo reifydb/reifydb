@@ -363,14 +363,15 @@ impl Harness {
 	}
 
 	fn await_view_rows(&self, want: usize, timeout: Duration) -> usize {
-		self.poll_until(timeout, || Some(self.view_rows()).filter(|got| *got >= want))
+		self.poll_until(|| Some(self.view_rows()).filter(|got| *got >= want), timeout)
 			.unwrap_or_else(|| self.view_rows())
 	}
 
 	fn await_readable_through(&self, want: CommitVersion) {
-		let reached = self.poll_until(seconds(10), || {
-			(self.queue.released_through().min(self.engine.done_until()) >= want).then_some(())
-		});
+		let reached = self.poll_until(
+			|| (self.queue.released_through().min(self.engine.done_until()) >= want).then_some(()),
+			seconds(10),
+		);
 		assert!(reached.is_some(), "readable through never reached {}", want.0);
 	}
 
@@ -385,19 +386,19 @@ impl Harness {
 		timeout: Duration,
 	) -> Option<CommitVersion> {
 		let position = || self.tracker.all().get(&flow_id).copied();
-		self.poll_until(timeout, || position().filter(|got| *got == want)).or_else(position)
+		self.poll_until(|| position().filter(|got| *got == want), timeout).or_else(position)
 	}
 
-	fn poll_until<T>(&self, timeout: Duration, probe: impl FnMut() -> Option<T>) -> Option<T> {
+	fn poll_until<T>(&self, probe: impl FnMut() -> Option<T>, timeout: Duration) -> Option<T> {
 		self.te.actor_system().poll_until(probe, timeout)
 	}
 
 	fn await_position_at_least(&self, target: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
-		self.poll_until(timeout, || self.tracker.all().get(&self.flow_id).copied().filter(|got| *got >= target))
+		self.poll_until(|| self.tracker.all().get(&self.flow_id).copied().filter(|got| *got >= target), timeout)
 	}
 
 	fn await_version_beyond(&self, after: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
-		self.poll_until(timeout, || self.engine.current_version().ok().filter(|got| *got > after))
+		self.poll_until(|| self.engine.current_version().ok().filter(|got| *got > after), timeout)
 	}
 
 	fn persisted_checkpoint(&self) -> Option<CommitVersion> {
@@ -405,7 +406,7 @@ impl Harness {
 	}
 
 	fn await_checkpoint_beyond(&self, after: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
-		self.poll_until(timeout, || self.persisted_checkpoint().filter(|got| *got > after))
+		self.poll_until(|| self.persisted_checkpoint().filter(|got| *got > after), timeout)
 	}
 
 	fn advance_source_watermarks(&self, substrate: &FlowSubstrate, at: DateTime) {
@@ -509,16 +510,24 @@ impl Harness {
 	}
 
 	fn await_query_rows(&self, rql: &str, want: usize, timeout: Duration) -> Option<usize> {
-		self.poll_until(timeout, || {
-			Some(self.te.query(rql).first().map(|f| f.row_count()).unwrap_or(0)).filter(|got| *got >= want)
-		})
+		self.poll_until(
+			|| {
+				Some(self.te.query(rql).first().map(|f| f.row_count()).unwrap_or(0))
+					.filter(|got| *got >= want)
+			},
+			timeout,
+		)
 	}
 
 	fn await_query_rows_stepping(&self, rql: &str, want: usize, timeout: Duration) -> Option<usize> {
-		self.poll_until(timeout, || {
-			self.te.mock_clock().advance_nanos(FLOW_WAKE_COALESCE_NANOS.unsigned_abs());
-			Some(self.te.query(rql).first().map(|f| f.row_count()).unwrap_or(0)).filter(|got| *got >= want)
-		})
+		self.poll_until(
+			|| {
+				self.te.mock_clock().advance_nanos(FLOW_WAKE_COALESCE_NANOS.unsigned_abs());
+				Some(self.te.query(rql).first().map(|f| f.row_count()).unwrap_or(0))
+					.filter(|got| *got >= want)
+			},
+			timeout,
+		)
 	}
 
 	fn pull_behinds(&self) -> Reading {
@@ -669,7 +678,7 @@ fn a_gated_reader_resumes_from_its_published_position_after_the_backlog_is_evict
 		"the reader must handle the view row stamped with the first insert"
 	);
 	let position = h
-		.poll_until(seconds(10), || h.flow_position(reader_id).filter(|position| *position >= first))
+		.poll_until(|| h.flow_position(reader_id).filter(|position| *position >= first), seconds(10))
 		.expect("the reader must publish the position its first commit reached");
 
 	let behinds = h.pull_behinds();
@@ -856,7 +865,7 @@ fn a_gated_reader_far_behind_the_backlog_converges_through_the_loader() {
 	h.wake(&consumer);
 
 	assert!(
-		h.poll_until(seconds(30), || h.flow_position(reader_id).filter(|position| *position >= produced))
+		h.poll_until(|| h.flow_position(reader_id).filter(|position| *position >= produced), seconds(30))
 			.is_some(),
 		"a reader far behind the backlog must converge through the loader; a merged drain that drops \
 		 its partial reads on every loader round trip reloads the same windows forever and never \
@@ -1155,7 +1164,7 @@ fn a_tick_fired_ttl_eviction_never_lands_in_the_commits_change_stream() {
 	let (_actor, pre_tick) = drive_ring_ttl_tick(&h);
 
 	assert_eq!(
-		h.poll_until(seconds(10), || (h.view_rows() == 0).then_some(())),
+		h.poll_until(|| (h.view_rows() == 0).then_some(()), seconds(10)),
 		Some(()),
 		"precondition: the ttl eviction must still remove the expired row from storage, \
 		 otherwise there is no eviction whose silence could be asserted"
@@ -1172,25 +1181,28 @@ fn a_tick_evictions_storage_delete_carries_the_slice_paths_pre_image() {
 	let (_actor, pre_tick) = drive_ring_ttl_tick(&h);
 
 	let (evicted_key, evicted_pre) = h
-		.poll_until(seconds(10), || {
-			h.logged_entries()
-				.into_iter()
-				.filter(|entry| entry.version.commit > pre_tick)
-				.flat_map(|entry| entry.deltas.clone())
-				.find_map(|delta| match delta {
-					Delta::Remove {
-						key,
-						announce:
-							RemoveAnnounce::Announced {
-								pre,
-							}
-							| RemoveAnnounce::Unobserved {
-								pre,
-							},
-					} if key.kind() == KeyTag::Row => Some((key, Some(pre))),
-					_ => None,
-				})
-		})
+		.poll_until(
+			|| {
+				h.logged_entries()
+					.into_iter()
+					.filter(|entry| entry.version.commit > pre_tick)
+					.flat_map(|entry| entry.deltas.clone())
+					.find_map(|delta| match delta {
+						Delta::Remove {
+							key,
+							announce:
+								RemoveAnnounce::Announced {
+									pre,
+								}
+								| RemoveAnnounce::Unobserved {
+									pre,
+								},
+						} if key.kind() == KeyTag::Row => Some((key, Some(pre))),
+						_ => None,
+					})
+			},
+			seconds(10),
+		)
 		.expect("the tick commit must delete the expired ring row");
 
 	let inserted_post = h
@@ -1247,7 +1259,7 @@ fn a_tick_evicts_an_expired_row_of_a_ttl_view_sink() {
 	assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
 
 	assert_eq!(
-		h.poll_until(seconds(10), || (h.view_rows() == 0).then_some(())),
+		h.poll_until(|| (h.view_rows() == 0).then_some(()), seconds(10)),
 		Some(()),
 		"a tick must fire the due ttl timer of a view sink, otherwise the expired row stays until \
 		 the next input row arrives"
@@ -1292,7 +1304,7 @@ fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
 	assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
 
 	assert_eq!(
-		h.poll_until(seconds(10), || (published() == Some(120_000)).then_some(())),
+		h.poll_until(|| (published() == Some(120_000)).then_some(()), seconds(10)),
 		Some(()),
 		"the tick evicted the owed row, so the view must be published complete through the watermark; \
 		 last published {:?}",
@@ -1355,30 +1367,33 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	h.await_readable_through(tick_version);
 
 	let deletes = h
-		.poll_until(seconds(10), || {
-			let found: Vec<(TaggedKey, Option<EncodedBytes>, bool)> = h
-				.logged_entries()
-				.into_iter()
-				.filter(|entry| entry.version.commit > stable)
-				.flat_map(|entry| entry.deltas.clone())
-				.filter_map(|delta| match delta {
-					Delta::Remove {
-						key,
-						announce: RemoveAnnounce::Announced {
-							pre,
-						},
-					} if key.kind() == KeyTag::Row => Some((key, Some(pre), true)),
-					Delta::Remove {
-						key,
-						announce: RemoveAnnounce::Unobserved {
-							pre,
-						},
-					} if key.kind() == KeyTag::Row => Some((key, Some(pre), false)),
-					_ => None,
-				})
-				.collect();
-			(found.len() == 3).then_some(found)
-		})
+		.poll_until(
+			|| {
+				let found: Vec<(TaggedKey, Option<EncodedBytes>, bool)> = h
+					.logged_entries()
+					.into_iter()
+					.filter(|entry| entry.version.commit > stable)
+					.flat_map(|entry| entry.deltas.clone())
+					.filter_map(|delta| match delta {
+						Delta::Remove {
+							key,
+							announce: RemoveAnnounce::Announced {
+								pre,
+							},
+						} if key.kind() == KeyTag::Row => Some((key, Some(pre), true)),
+						Delta::Remove {
+							key,
+							announce: RemoveAnnounce::Unobserved {
+								pre,
+							},
+						} if key.kind() == KeyTag::Row => Some((key, Some(pre), false)),
+						_ => None,
+					})
+					.collect();
+				(found.len() == 3).then_some(found)
+			},
+			seconds(10),
+		)
 		.expect("the eviction and the two ttl expiries must reach the change stream");
 
 	let victims: Vec<_> = deletes

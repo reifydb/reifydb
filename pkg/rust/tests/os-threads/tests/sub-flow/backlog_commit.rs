@@ -36,10 +36,6 @@ fn memory_db_without_commit_log() -> TestDb {
 	db
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(SETTLE);
-}
-
 fn create_price(db: &TestDb, from: &str, gate: &str) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
@@ -100,7 +96,7 @@ fn backlog(db: &TestDb, gate_name: &str, rounds: usize) -> Vec<CommitVersion> {
 		(0..rounds).map(|round| write_src(db, "a", round as i64, round == 0)).collect();
 	await_drain_pull_limits(db);
 	set_gate(gate_name, true);
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 	written
 }
 
@@ -143,7 +139,7 @@ fn a_view_read_only_by_from_folds_its_backlog_into_one_commit() {
 	create_price(&db, "app::src", "backlog_commit_e1");
 	db.admin("CREATE DEFERRED VIEW app::r1 { k: utf8, v: int64 } AS { FROM app::price }");
 	db.admin("CREATE DEFERRED VIEW app::r2 { k: utf8, v: int64 } AS { FROM app::price }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_e1", ROUNDS);
 	assert_backlog_formed(&written);
@@ -161,7 +157,7 @@ fn a_looked_up_view_read_with_emit_after_folds_its_backlog() {
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_e2", ROUNDS);
 	assert_backlog_formed(&written);
@@ -178,7 +174,7 @@ fn a_view_on_the_right_of_a_latest_emit_on_join_folds() {
 		 FROM app::level \
 		 INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { emit: true, latest: true } \
 		 MAP { id, usd: p_v } }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_e3", ROUNDS);
 	assert_backlog_formed(&written);
@@ -190,7 +186,7 @@ fn an_append_of_two_tables_folds_its_backlog() {
 	// An append pairs nothing by version, so counting its two sources caps it at one commit per version.
 	let db = memory_db();
 	create_price(&db, "app::src append { FROM app::src2 }", "backlog_commit_e4");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_e4", ROUNDS);
 	assert_backlog_formed(&written);
@@ -204,12 +200,12 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e5");
 	create_level(&db);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, "backlog_commit_e5");
 	let first = write_src(&db, "a", 10, true);
@@ -218,7 +214,7 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	insert_level(&db, 2, "a");
 	await_drain_pull_limits(&db);
 	set_gate("backlog_commit_e5", true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert!(first < second, "precondition: each price is its own source commit");
 	assert!(price_commits_after(&db, first) < 2, "a producer with a new exact reader must still fold its backlog");
@@ -292,7 +288,7 @@ fn an_aggregate_behind_a_backlog_is_read_at_each_source() {
 		 FROM app::src APPLY gated_pass_through { gate: 'backlog_commit_b1_3' } \
 		 AGGREGATE { v: math::sum(v) } BY { k } }");
 	create_cost(&db, "app::price");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, "backlog_commit_b1_3");
 	let first = write_src(&db, "a", 10, true);
@@ -301,7 +297,7 @@ fn an_aggregate_behind_a_backlog_is_read_at_each_source() {
 	insert_level(&db, 2, "a");
 	await_drain_pull_limits(&db);
 	set_gate("backlog_commit_b1_3", true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert!(first < second, "precondition: each row is its own source commit");
 	assert!(price_commits_after(&db, first) < 2, "the producer must fold its backlog behind the lookup");
@@ -323,13 +319,13 @@ fn pair_script(db: &TestDb, gate_name: &str, held: bool) {
 		 MAP {{ k, v: v + y_v }} }}"
 	));
 	create_cost(db, "app::pair");
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 	if held {
 		hold(db, gate_name);
 	} else {
 		set_gate(gate_name, true);
 		write_src(db, "z", 0, true);
-		settle(db);
+		db.await_all_flows_advancing(SETTLE);
 	}
 	let steps: [(&str, &str, i64, bool); 4] = [
 		("app::src2", "a", 100, true),
@@ -341,11 +337,11 @@ fn pair_script(db: &TestDb, gate_name: &str, held: bool) {
 		write_table(db, table, k, v, insert);
 		insert_level(db, id as i32 + 1, k);
 		if !held {
-			settle(db);
+			db.await_all_flows_advancing(SETTLE);
 		}
 	}
 	set_gate(gate_name, true);
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 }
 
 #[test]
@@ -388,7 +384,7 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 		"CREATE DEFERRED VIEW app::cost {{ id: int64, usd: Option(int64) }} AS {{ FROM app::left {read} MAP {{ id: v, usd: p_v }} }}"
 	));
 	write_src(db, "a", 0, true);
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 	set_gate(gate_name, false);
 	write_table(db, "app::lsrc", "z", 0, true);
 	assert!(
@@ -404,7 +400,7 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 		.collect();
 	await_drain_pull_limits(db);
 	set_gate(gate_name, true);
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 	written
 }
 
@@ -494,7 +490,7 @@ fn a_view_two_flows_above_the_right_of_an_emit_off_lookup_reads_each_left_row_at
 		"CREATE DEFERRED VIEW app::price2 { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::price }",
 	);
 	create_cost(&db, "app::price2");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, "backlog_commit_r1");
 	let first = write_src(&db, "a", 10, true);
@@ -502,7 +498,7 @@ fn a_view_two_flows_above_the_right_of_an_emit_off_lookup_reads_each_left_row_at
 	let second = write_src(&db, "a", 20, false);
 	insert_level(&db, 2, "a");
 	set_gate("backlog_commit_r1", true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert!(first < second, "precondition: each price is its own source commit");
 	assert_eq!(
@@ -556,7 +552,7 @@ fn a_lookup_fused_under_its_left_view_reads_each_left_row_at_its_own_source() {
 	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { FROM app::left \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false } MAP { id: v, usd: p_v } }");
 	write_src(&db, "a", 0, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert!(fused_member_of(&db, "cost", "left"), "precondition: the lookup must run fused under its left view");
 
 	set_gate(gate_name, false);
@@ -573,7 +569,7 @@ fn a_lookup_fused_under_its_left_view_reads_each_left_row_at_its_own_source() {
 		})
 		.collect();
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_backlog_formed(&written);
 	let expected: Vec<(Value, Option<Value>)> =
@@ -595,7 +591,7 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
 	insert_level(&db, 1, "a");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_f1", ROUNDS);
 	assert_backlog_formed(&written);
@@ -628,7 +624,7 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 	));
 	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { \
 		 FROM app::a LEFT LOOKUP { FROM app::b } AS p USING (k, p.k) WITH { emit: true } MAP { id: v, usd: p_v } }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, gate_name);
 	for round in 1..=ROUNDS as i64 {
@@ -637,7 +633,7 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 		write_table(&db, "app::t1", &k, round, true);
 	}
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let expected: Vec<(Value, Option<Value>)> =
 		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
@@ -678,7 +674,7 @@ fn a_latest_emit_off_join_matches_every_left_row_when_its_right_view_folds_a_bac
 	));
 	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { \
 		 FROM app::a LEFT JOIN { FROM app::b } AS p USING (k, p.k) WITH { emit: false, latest: true } MAP { id: v, usd: p_v } }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, gate_name);
 	let from = db.engine().current_version().expect("the current version before the backlog");
@@ -693,7 +689,7 @@ fn a_latest_emit_off_join_matches_every_left_row_when_its_right_view_folds_a_bac
 		"view a never saw every round, so the drain pull limits never passed the backlog"
 	);
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let expected: Vec<(Value, Option<Value>)> =
 		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
@@ -709,7 +705,7 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view() {
 	let gate_name = "backlog_commit_x1";
 	create_price(&db, "app::src", gate_name);
 	create_cost(&db, "app::price");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, gate_name);
 	let from = write_src(&db, "a", 10, true);
@@ -722,7 +718,7 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view() {
 	insert_level(&db, 4, "a");
 	await_drain_pull_limits(&db);
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -745,7 +741,7 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view_without_a_c
 	let gate_name = "backlog_commit_x2";
 	create_price(&db, "app::src", gate_name);
 	create_cost(&db, "app::price");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, gate_name);
 	let from = write_src(&db, "a", 10, true);
@@ -758,7 +754,7 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view_without_a_c
 	insert_level(&db, 4, "a");
 	await_drain_pull_limits(&db);
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -786,14 +782,14 @@ fn a_lookup_reads_a_folded_commit_whose_only_output_came_before_the_left_row() {
 		 FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} FILTER {{ k == 'a' }} }}"
 	));
 	create_cost(&db, "app::price");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	hold(&db, gate_name);
 	write_src(&db, "a", 10, true);
 	insert_level(&db, 1, "a");
 	write_src(&db, "b", 1, true);
 	set_gate(gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),

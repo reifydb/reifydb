@@ -22,10 +22,6 @@ fn memory_db() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()).memory()
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(SETTLE);
-}
-
 fn create_level(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::level { id: int32, k: utf8, at: datetime } WITH { time: event(at) }");
@@ -133,7 +129,7 @@ fn an_inner_lookup_on_a_table_returns_the_row_of_the_matching_partition() {
 
 	insert_level(&db, 1, "a", T0);
 	insert_level(&db, 2, "b", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![(1, Some(10)), (2, Some(20))]);
 }
@@ -149,7 +145,7 @@ fn an_inner_lookup_on_a_table_with_no_match_emits_no_row() {
 
 	insert_level(&db, 1, "zz", T0);
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![(2, Some(10))], "the unmatched row 1 must not appear");
 }
@@ -165,7 +161,7 @@ fn a_left_lookup_on_a_table_with_no_match_keeps_the_row_with_none() {
 
 	insert_level(&db, 1, "zz", T0);
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![(1, None), (2, Some(10))]);
 }
@@ -179,15 +175,15 @@ fn a_table_lookup_keeps_the_price_of_its_step_and_a_later_right_change_emits_not
 	create_cost(&db, "INNER");
 	put_price(&db, "price", "a", 10);
 	insert_level(&db, 1, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![(1, Some(10))]);
 
 	set_price(&db, "price", "a", 20);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![(1, Some(10))], "a right-side change alone must produce no output");
 
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![(1, Some(10)), (2, Some(20))], "a new left row reads the newest price");
 }
 
@@ -218,7 +214,7 @@ fn a_dictionary_partitioned_table_matches_on_both_keys_and_a_miss_does_not_grow_
 			r#"INSERT app::level [{{ id: {id}, pool: '{pool}', pair: '{pair}', at: "{T0}" }}]"#
 		));
 	}
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -252,7 +248,7 @@ fn a_lookup_keyed_on_an_extend_computed_over_dictionary_columns_registers_and_ma
 	db.command(&format!(r#"INSERT app::level [{{ id: 1, a: 'x', b: none, at: "{T0}" }}]"#));
 	db.command(&format!(r#"INSERT app::level [{{ id: 2, a: 'x', b: 'y', at: "{T0}" }}]"#));
 	db.command(&format!(r#"INSERT app::level [{{ id: 3, a: 'x', b: 'nope', at: "{T0}" }}]"#));
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -269,7 +265,7 @@ fn a_lagging_producer_holds_the_lookup_then_the_price_its_commit_made_comes_out(
 	create_level(&db);
 	create_price_view(&db, "APPLY gated_pass_through { gate: 'lt3' }");
 	create_cost(&db, "INNER");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	put_price(&db, "src", "a", 10);
 	assert!(
@@ -285,13 +281,13 @@ fn a_lagging_producer_holds_the_lookup_then_the_price_its_commit_made_comes_out(
 
 	set_price(&db, "src", "a", 20);
 	set_gate("lt3", true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(db.row_count("FROM app::price"), 1, "precondition: one row per key in the looked-up view");
 	assert_eq!(cost_rows(&db), vec![(1, Some(10))], "the left row must pair with the commit made for its source");
 
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![(1, Some(10)), (2, Some(20))]);
 }
 
@@ -304,7 +300,7 @@ fn a_looked_up_view_with_a_backlog_pairs_each_left_row_with_its_own_price() {
 	create_level(&db);
 	create_price_view(&db, "APPLY gated_pass_through { gate: 'backlog' }");
 	create_cost(&db, "INNER");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	put_price(&db, "src", "z", 1);
 	assert!(
@@ -316,7 +312,7 @@ fn a_looked_up_view_with_a_backlog_pairs_each_left_row_with_its_own_price() {
 	set_price(&db, "src", "a", 20);
 	insert_level(&db, 2, "a", T0);
 	set_gate("backlog", true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(db.row_count("FROM app::price"), 2, "precondition: one row per key in the looked-up view");
 	assert_eq!(
@@ -335,16 +331,16 @@ fn a_right_change_alone_on_a_looked_up_view_emits_nothing() {
 	create_cost(&db, "INNER");
 	create_total(&db);
 	put_price(&db, "src", "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_level(&db, 1, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![(1, Some(10))]);
 	assert_eq!(total(&db), Some(10));
 
 	for v in 11..=15 {
 		set_price(&db, "src", "a", v);
 	}
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![(1, Some(10))], "a right-side change alone must produce no output");
 	assert_eq!(total(&db), Some(10), "no retraction or re-emission may reach the aggregate");
@@ -358,17 +354,17 @@ fn a_removed_left_row_retracts_exactly_the_view_row_it_published() {
 	create_price_view(&db, "MAP { k, v }");
 	create_total(&db);
 	put_price(&db, "src", "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_level(&db, 1, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	set_price(&db, "src", "a", 30);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(total(&db), Some(40));
 
 	db.command("DELETE app::level FILTER { id == 1 }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(await_total(&db, 30), Some(30), "retracting 30 instead of the published 10 would leave 10");
 }
@@ -383,7 +379,7 @@ fn the_lookup_lease_moves_past_the_read_versions_of_forgotten_left_rows() {
 	create_cost(&db, "INNER");
 	put_price(&db, "price", "a", 10);
 	insert_level(&db, 1, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	let first = db.engine().current_version().expect("current version");
 	let leases = db.engine().multi().leases().clone();
 	assert!(
@@ -394,7 +390,7 @@ fn the_lookup_lease_moves_past_the_read_versions_of_forgotten_left_rows() {
 
 	insert_level(&db, 2, "a", "2026-01-01T00:01:00Z");
 	insert_level(&db, 3, "a", "2026-01-01T00:02:00Z");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	let moved = db.poll_until(|| leases.active_min().filter(|lease| *lease > first), SETTLE);
 	assert!(
@@ -428,25 +424,25 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 	create_price_view(&db, "MAP { k, v }");
 	create_total(&db);
 	put_price(&db, "src", "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_level(&db, 1, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	let published = db.engine().current_version().expect("current version");
 	assert_eq!(total(&db), Some(10));
 
 	for v in 11..=15 {
 		set_price(&db, "src", "a", v);
-		settle(&db);
+		db.await_all_flows_advancing(SETTLE);
 	}
 	insert_level(&db, 2, "a", T0);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(total(&db), Some(25), "row 2 reads the newest price, 15");
 
 	let cutoff = force_gc_and_flush(&db);
 	assert!(cutoff > published, "precondition: gc ran past the read of row 1, got {cutoff:?} vs {published:?}");
 
 	db.command("DELETE app::level FILTER { id == 1 }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		await_total(&db, 15),

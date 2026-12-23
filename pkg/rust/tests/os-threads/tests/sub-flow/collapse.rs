@@ -44,10 +44,6 @@ fn memory_db() -> TestDb {
 	db
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(SETTLE);
-}
-
 fn create_base(db: &TestDb, gate_name: &str) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
@@ -77,7 +73,7 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 			"the producer never started the step that holds the backlog"
 		);
 	} else {
-		settle(db);
+		db.await_all_flows_advancing(SETTLE);
 	}
 	let mut written = Vec::new();
 	for (at, statement) in BACKLOG.iter().enumerate() {
@@ -91,7 +87,7 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 		}
 	}
 	set_gate(gate_name, true);
-	settle(db);
+	db.await_all_flows_advancing(SETTLE);
 	written
 }
 
@@ -176,7 +172,7 @@ fn run_case(case: &Case, held: bool) -> (TestDb, Vec<CommitVersion>) {
 	for view in case.views {
 		db.admin(view);
 	}
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	let written = run_script(&db, &gate_name, held, case.extra);
 	(db, written)
 }

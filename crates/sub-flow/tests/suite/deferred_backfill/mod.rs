@@ -223,10 +223,6 @@ fn sorted(want: &[&str]) -> Vec<String> {
 	want
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(TIMEOUT);
-}
-
 fn stop_without_flow(db: &mut TestDb) {
 	// A stop right after a write must not race that write's own release into the commit queue.
 	let head = db.engine().current_version().expect("the current version after the last write");
@@ -241,7 +237,7 @@ fn await_rows(db: &TestDb, rql: &str, cols: Cols, want: &[String], step: &str) {
 }
 
 fn agree(db: &TestDb, early: &str, late: &str, cols: Cols, step: &str) {
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let want = rows(db, &format!("FROM {early}"), cols);
 	let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {late}"), cols));
 	assert_eq!(got, want, "{late} diverged from {early} {step}");
@@ -249,13 +245,13 @@ fn agree(db: &TestDb, early: &str, late: &str, cols: Cols, step: &str) {
 
 fn twins(db: &TestDb, create: impl Fn(&str) -> String, cols: Cols, past: &[String], want: &[&str], future: &[String]) {
 	db.admin(&create("bf::early"));
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	run(db, past);
 	late_follows(db, create, cols, want, future);
 }
 
 fn late_follows(db: &TestDb, create: impl Fn(&str) -> String, cols: Cols, want: &[&str], future: &[String]) {
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(db, "FROM bf::early", Cols::User, &sorted(want), "after the history, fed live");
 	db.admin(&create("bf::late"));
 	agree(db, "bf::early", "bf::late", cols, "right after the late create");
@@ -635,7 +631,7 @@ fn a_late_take_view_equals_an_early_one() {
 	let (past, future) = only("bf::src");
 	let create = |name: &str| format!("CREATE DEFERRED VIEW {name} {{ {COLUMNS} }} AS {{ FROM bf::src | take 3 }}");
 	db.admin(&create("bf::early"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	run_apart(&db, &past);
 	late_follows(
 		&db,
@@ -877,7 +873,7 @@ fn ring_over_a_deferred_view(batch: u16) {
 	db.admin("CREATE NAMESPACE p");
 	db.admin(&format!("CREATE TABLE p::base {{ {SIX_COLUMNS} }}"));
 	db.admin(&format!("CREATE DEFERRED VIEW p::mid {{ {SIX_COLUMNS} }} AS {{ FROM p::base }}"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	twins(
 		&db,
 		ring_of_three(SIX_COLUMNS, "p::mid"),
@@ -1106,13 +1102,13 @@ fn a_late_snapshot_join_view_created_in_the_same_commit_as_its_data_equals_an_ea
 		)
 	};
 	db.admin(&create("bf::early"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let before = db.engine().current_version().expect("the current version");
 	db.admin(&format!(
 		"INSERT bf::src2 [{{ id: 7, g: 0, sym: 'r', v: 700 }}, {{ id: 5, g: 0, sym: 'r', v: 500 }}, {{ id: 3, g: 0, sym: 'r', v: 300 }}, {{ id: 2, g: 0, sym: 'r', v: 201 }}, {{ id: 1, g: 0, sym: 'r', v: 100 }}]; INSERT bf::src [{{ id: 1, g: 1, sym: 'a', v: 60 }}, {{ id: 2, g: 2, sym: 'b', v: 80 }}, {{ id: 4, g: 2, sym: 'd', v: 30 }}, {{ id: 5, g: 3, sym: 'e', v: 70 }}, {{ id: 7, g: 3, sym: 'g', v: 25 }}]; {}",
 		create("bf::late")
 	));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(
 		&db,
 		"FROM bf::early",
@@ -1184,7 +1180,7 @@ fn a_late_view_over_a_late_view_equals_an_early_chain() {
 	));
 	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int32, v: int32 } AS { FROM bf::early1 | map { id, v } }");
 	run(&db, &history("bf::src"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(
 		&db,
 		"FROM bf::early2",
@@ -1212,7 +1208,7 @@ fn a_late_view_over_an_early_view_equals_an_early_chain() {
 	));
 	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int32, v: int32 } AS { FROM bf::early1 | map { id, v } }");
 	run(&db, &history("bf::src"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(
 		&db,
 		"FROM bf::early2",
@@ -1229,7 +1225,7 @@ fn a_late_view_over_an_early_view_equals_an_early_chain() {
 }
 
 fn follows_the_source(db: &TestDb, view: &str, source: &str, cols: Cols, step: &str) {
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let want = rows(db, source, cols);
 	let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
 	assert_eq!(got, want, "{view} diverged from {source} {step}");
@@ -1253,7 +1249,7 @@ fn a_late_event_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	db.command(
 		r#"INSERT bf::ev [{ id: 3, g: 2, v: 8.0, ts: "2026-01-01T04:30:00Z" }, { id: 4, g: 1, v: 4.0, ts: "2026-01-01T05:00:00Z" }]"#,
 	);
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let want = sorted(&["g=1,total=4", "g=2,total=8"]);
 	await_rows(&db, "FROM bf::early", Cols::User, &want, "after the old and the recent rows, fed live");
 	db.admin(&rolling("bf::late", "bf::ev"));
@@ -1277,11 +1273,11 @@ fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	db.admin("CREATE TABLE bf::pt { id: int32, g: int32, v: float64 } with { time: processing }");
 	db.admin(&rolling("bf::early", "bf::pt"));
 	db.command("INSERT bf::pt [{ id: 1, g: 1, v: 1.0 }, { id: 2, g: 1, v: 2.0 }]");
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(&db, "FROM bf::early", Cols::User, &sorted(&["g=1,total=3"]), "after the old rows, fed live");
 	clock.advance_hours(3);
 	db.command("INSERT bf::pt [{ id: 3, g: 1, v: 4.0 }, { id: 4, g: 2, v: 8.0 }]");
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let want = sorted(&["g=1,total=4", "g=2,total=8"]);
 	await_rows(&db, "FROM bf::early", Cols::User, &want, "after the recent rows, fed live");
 	db.admin(&rolling("bf::late", "bf::pt"));
@@ -1324,7 +1320,7 @@ fn stale_aggregates() -> Vec<String> {
 fn keeps_following(db: &TestDb, view: &str, source: &str, cols: Cols) {
 	for rql in later("bf::src") {
 		db.command(&rql);
-		settle(db);
+		db.await_all_flows_advancing(TIMEOUT);
 		let want = rows(db, source, cols);
 		let got = db.await_value(want.clone(), TIMEOUT, || rows(db, &format!("FROM {view}"), cols));
 		assert_eq!(got, want, "{view} diverged from {source} after the restart and: {rql}");
@@ -1369,7 +1365,7 @@ fn crash_image(path: &Path, create: &str, stale: &[String], image: Image, offlin
 		tables(&db);
 		run(&db, &history("bf::src"));
 		db.admin(create);
-		settle(&db);
+		db.await_all_flows_advancing(TIMEOUT);
 		await_rows(&db, "FROM bf::v", Cols::User, stale, "after the first backfill");
 		let flow = only_flow(&db);
 		assert!(checkpoint(&db, flow).is_some(), "precondition: the first backfill must leave a checkpoint");
@@ -1424,7 +1420,7 @@ fn ring_crash_after_the_view_commit(
 		await_rows(&db, "FROM bf::v", Cols::User, &sorted(fresh), "after a restart with no checkpoint");
 		for (rql, want) in steps {
 			db.command(rql);
-			settle(&db);
+			db.await_all_flows_advancing(TIMEOUT);
 			await_rows(
 				&db,
 				"FROM bf::v",
@@ -1721,7 +1717,7 @@ fn a_crash_after_the_operator_store_write_resumes_from_the_checkpoint_without_a_
 			tables(&db);
 			run(&db, &history("bf::src"));
 			db.admin(&format!("CREATE DEFERRED VIEW bf::v {{ {AGGREGATE_COLUMNS} }} AS {{ {AGGREGATE} }}"));
-			settle(&db);
+			db.await_all_flows_advancing(TIMEOUT);
 			await_rows(&db, "FROM bf::v", Cols::User, &stale_aggregates(), "after the first backfill");
 			db.stop();
 		}
@@ -1926,16 +1922,16 @@ fn managed_keys(db: &TestDb, operators: &[OperatorId]) -> u64 {
 
 fn managed_twins(db: &TestDb, past: &[&str], fed_live: u64) -> ManagedTwins {
 	db.admin(&tally("bf::early"));
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	for rql in past {
 		db.command(rql);
 	}
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let early = operators(db, flow_named(db, "early"));
 	let held = db.await_value(fed_live, TIMEOUT, || managed_keys(db, &early));
 	assert_eq!(held, fed_live, "precondition: the early view must hold every group plus ROOT, fed live");
 	db.admin(&tally("bf::late"));
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 	ManagedTwins::of(db)
 }
 
@@ -1948,7 +1944,7 @@ fn keys_agree(db: &TestDb, twins: &ManagedTwins, want: u64, step: &str) {
 
 fn advance(db: &TestDb, instant: &str) {
 	db.admin(&format!("call storage::advance(bf::timed, cast('{instant}', datetime))"));
-	settle(db);
+	db.await_all_flows_advancing(TIMEOUT);
 }
 
 fn backfilled_groups_are_freed_like_live_ones(batch: u16) {

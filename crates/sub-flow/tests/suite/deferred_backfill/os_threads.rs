@@ -82,7 +82,7 @@ fn a_backfill_larger_than_the_batch_size_is_exact_and_readers_never_see_part_of_
 	let db = memory_with(4);
 	db.admin(&format!("CREATE DEFERRED VIEW bf::early {{ {COLUMNS} }} AS {{ FROM bf::src }}"));
 	run(&db, &bulk("bf::src"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let live = 30;
 	assert_eq!(rows(&db, "FROM bf::src", Cols::User).len(), live, "precondition: 40 inserted, 10 deleted");
 	follows_the_source(&db, "bf::early", "FROM bf::src", Cols::WithRownum, "after the bulk load, fed live");
@@ -195,7 +195,7 @@ fn a_backfill_holds_the_lowest_checkpoint_at_v_until_its_checkpoint_commits() {
 	);
 
 	db.command("INSERT bf::src [{ id: 99, g: 1, sym: 'z', v: 99 }]");
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let moved = db.await_value(true, TIMEOUT, || {
 		checkpoint(&db, flow)
 			.is_some_and(|checkpoint| checkpoint > v && lowest_checkpoint(&db) == Some(checkpoint))
@@ -233,9 +233,9 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 		"CREATE DEFERRED VIEW bf::p {{ {COLUMNS} }} AS {{ FROM bf::src | map {{ id, g, sym, v: gate::pass(v) }} }}"
 	));
 	db.admin(&format!("CREATE DEFERRED VIEW bf::early {reader}"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	run(&db, &history("bf::src"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	let before = sorted(&["id=1,v=60", "id=2,v=80", "id=4,v=30", "id=5,v=70", "id=7,v=25"]);
 	await_rows(&db, "FROM bf::early", Cols::User, &before, "after the history, fed live");
 
@@ -320,14 +320,14 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 	db.admin(&curve("early_curve"));
 	db.admin(&hop("early_curve2", "early_curve"));
 	db.admin(&cost("early_cost", "early_curve2"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	db.command("INSERT bf::level [{ pool: 'a', px: 10 }]");
 	db.command("INSERT bf::snap [{ pool: 'a' }]");
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(&db, "FROM bf::early_cost", Cols::User, &paired, "after the rung and the header, fed live");
 
 	db.admin(&curve("curve"));
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 	await_rows(&db, "FROM bf::curve", Cols::User, &paired, "right after the first hop backfilled");
 	*hook.target.lock() = Some(view_object(&db, "curve"));
 	db.admin(&hop("curve2", "curve"));
@@ -342,7 +342,7 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 	db.command("INSERT bf::src [{ id: 1, g: 1, sym: 'a', v: 5 }]");
 	let unrelated = db.engine().current_version().expect("the current version after the unrelated commit");
 	release.send(()).expect("release the second hop's backfill into its refusal");
-	settle(&db);
+	db.await_all_flows_advancing(TIMEOUT);
 
 	await_rows(&db, "FROM bf::curve2", Cols::User, &paired, "after the second hop's backfill retried");
 	assert_eq!(

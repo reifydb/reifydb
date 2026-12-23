@@ -197,10 +197,6 @@ fn memory_db() -> TestDb {
 		.memory()
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(SETTLE);
-}
-
 fn window_body(window: Window, drop_span: &str) -> String {
 	let aggregates = "{ start: window::start(), n: math::count(), total: math::sum(v) }";
 	match window {
@@ -286,14 +282,14 @@ fn reference_run(window: Window, timing: &Timing) -> Vec<Vec<String>> {
 	let gate_name = format!("{window:?}-{}-reference", timing.name);
 	set_gate(&gate_name, true);
 	create(&db, &gate_name, window, timing);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert(&db, "z", 1, PRIMER_TS);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert(&db, "a", 100, S1_TS);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	delete(&db, "a");
 	insert(&db, "a", 120, timing.s2_ts);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	window_rows(&db, window)
 }
 
@@ -302,7 +298,7 @@ fn backlog_run(window: Window, timing: &Timing) -> Vec<Vec<String>> {
 	let gate_name = format!("{window:?}-{}-backlog", timing.name);
 	set_gate(&gate_name, false);
 	create(&db, &gate_name, window, timing);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert(&db, "z", 1, PRIMER_TS);
 	assert!(
 		db.poll_until(|| gate(&gate_name).entered.then_some(()), SETTLE).is_some(),
@@ -313,7 +309,7 @@ fn backlog_run(window: Window, timing: &Timing) -> Vec<Vec<String>> {
 	delete(&db, "a");
 	insert(&db, "a", 120, timing.s2_ts);
 	set_gate(&gate_name, true);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	window_rows(&db, window)
 }
 

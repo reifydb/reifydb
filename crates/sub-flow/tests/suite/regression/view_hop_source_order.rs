@@ -40,10 +40,6 @@ fn sqlite_db_without_flow(config: &SqliteConfig) -> TestDb {
 		.sqlite(config.clone())
 }
 
-fn settle(db: &TestDb) {
-	db.await_all_flows_advancing(SETTLE);
-}
-
 fn create_tables(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::level { pool: utf8, px: int64 }");
@@ -207,10 +203,10 @@ fn a_header_after_the_curve_has_its_rows_pairs_with_them() {
 	create_cost(&db, "curve");
 
 	insert_rung(&db, "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 	insert_header(&db, "a");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![paired("a", 20)]);
 }
@@ -224,7 +220,7 @@ fn rungs_and_header_in_one_commit_pair_through_the_view_hop() {
 	create_cost(&db, "curve");
 
 	db.command("INSERT app::level [{ pool: 'a', px: 10 }]; INSERT app::snap [{ pool: 'a' }]");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 
 	assert_eq!(
@@ -244,7 +240,7 @@ fn rungs_before_header_pair_through_the_view_hop_on_backfill() {
 
 	create_curve(&db);
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 
 	assert_eq!(
@@ -261,14 +257,14 @@ fn rungs_before_header_pair_across_fifty_live_rounds() {
 	create_tables(&db);
 	create_curve(&db);
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	for round in 0..LIVE_ROUNDS {
 		let pool = format!("p{round:02}");
 		insert_rung(&db, &pool, round as i64);
 		insert_header(&db, &pool);
 	}
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, LIVE_ROUNDS);
 
 	let want: Vec<_> = (0..LIVE_ROUNDS).map(|round| paired(&format!("p{round:02}"), round as i64 * 2)).collect();
@@ -294,7 +290,7 @@ fn rungs_before_header_pair_through_two_view_hops() {
 	create_curve(&db);
 	create_second_hop(&db);
 	create_cost(&db, "curve2");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 	assert_eq!(db.row_count("FROM app::curve2"), 1, "the second hop is incomplete, so cost proves nothing");
 
@@ -313,11 +309,11 @@ fn a_header_pairs_with_the_rung_value_as_of_its_own_commit() {
 	create_tables(&db);
 	create_curve(&db);
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_rung(&db, "a", 10);
 	insert_header(&db, "a");
 	db.command("UPDATE app::level { px: 20 } FILTER { pool == 'a' }");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 
 	assert_eq!(
@@ -337,7 +333,7 @@ fn a_backfilled_header_pairs_at_the_snapshot_and_a_live_header_stays_unpaired_wi
 
 	create_curve(&db);
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 	assert_eq!(
 		cost_rows(&db),
@@ -346,9 +342,9 @@ fn a_backfilled_header_pairs_at_the_snapshot_and_a_live_header_stays_unpaired_wi
 	);
 
 	insert_header(&db, "b");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	insert_rung(&db, "b", 30);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 2);
 	assert_eq!(
 		cost_rows(&db),
@@ -358,7 +354,7 @@ fn a_backfilled_header_pairs_at_the_snapshot_and_a_live_header_stays_unpaired_wi
 
 	insert_header(&db, "c");
 	insert_rung(&db, "c", 50);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 3);
 	assert_eq!(
 		cost_rows(&db),
@@ -376,7 +372,7 @@ fn a_quiet_upstream_view_does_not_stall_its_consumer() {
 	create_left_cost(&db);
 
 	insert_header(&db, "a");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -394,7 +390,7 @@ fn a_header_after_a_restart_pairs_with_rungs_made_before_it() {
 		create_tables(&db);
 		insert_rung(&db, "a", 10);
 		create_curve(&db);
-		settle(&db);
+		db.await_all_flows_advancing(SETTLE);
 		assert_curve_rows(&db, 1);
 		db.stop();
 	}
@@ -402,7 +398,7 @@ fn a_header_after_a_restart_pairs_with_rungs_made_before_it() {
 	let db = sqlite_db(&config);
 	insert_header(&db, "a");
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(cost_rows(&db), vec![paired("a", 20)]);
 }
@@ -418,14 +414,14 @@ fn rungs_before_header_pair_through_the_view_hop_after_a_restart() {
 		insert_rung(&db, "a", 10);
 		insert_header(&db, "a");
 		create_curve(&db);
-		settle(&db);
+		db.await_all_flows_advancing(SETTLE);
 		assert_curve_rows(&db, 1);
 		db.stop();
 	}
 
 	let db = sqlite_db(&config);
 	create_cost(&db, "curve");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	assert_eq!(
 		cost_rows(&db),
@@ -440,10 +436,10 @@ fn a_view_commit_is_stamped_with_the_table_commit_it_came_from() {
 	let db = memory_db();
 	create_tables(&db);
 	create_curve(&db);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	insert_rung(&db, "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 
 	let level = stamps(&db, level_table(&db));
@@ -471,10 +467,10 @@ fn a_view_over_a_view_keeps_the_original_table_version() {
 	create_tables(&db);
 	create_curve(&db);
 	create_second_hop(&db);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	insert_rung(&db, "a", 10);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 1);
 	assert_eq!(db.row_count("FROM app::curve2"), 1, "the second hop is incomplete, so its stamp proves nothing");
 
@@ -503,7 +499,7 @@ fn a_view_with_downstream_readers_keeps_each_source_version() {
 		create_tables(&db);
 		create_curve_and_cost(&db);
 		create_depth(&db);
-		settle(&db);
+		db.await_all_flows_advancing(SETTLE);
 		assert_curve_rows(&db, 0);
 		db.stop();
 	}
@@ -519,7 +515,7 @@ fn a_view_with_downstream_readers_keeps_each_source_version() {
 	}
 
 	let db = sqlite_db(&config);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 2);
 	let level = await_level_commits(&db, 2);
 
@@ -548,7 +544,7 @@ fn a_view_with_no_readers_folds_its_backlog_into_one_commit() {
 	let head = db.engine().current_version().expect("the current version before the create");
 
 	create_curve(&db);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, 2);
 
 	let sources: Vec<SourceVersion> =
@@ -578,7 +574,7 @@ fn two_tables_in_one_commit_pair_through_a_snapshot_join() {
 		 MAP { pool, usd: l_px } }");
 
 	db.command("INSERT app::level [{ pool: 'a', px: 10 }]; INSERT app::snap [{ pool: 'a' }]");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![paired("a", 10)]);
 }
 
@@ -594,7 +590,7 @@ fn a_view_on_the_left_and_a_table_on_the_right_in_one_commit_pair_through_an_emi
 		 MAP { pool, usd: l_px } }");
 
 	db.command("INSERT app::level [{ pool: 'a', px: 10 }]; INSERT app::snap [{ pool: 'a' }]");
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_eq!(cost_rows(&db), vec![paired("a", 10)]);
 }
 
@@ -607,12 +603,12 @@ fn two_views_made_from_one_commit_pair_across_fifty_live_rounds() {
 	create_curve(&db);
 	create_depth(&db);
 	create_diamond_cost(&db);
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 
 	for round in 0..LIVE_ROUNDS {
 		insert_rung(&db, &format!("p{round:02}"), round as i64);
 	}
-	settle(&db);
+	db.await_all_flows_advancing(SETTLE);
 	assert_curve_rows(&db, LIVE_ROUNDS);
 	assert_eq!(
 		db.row_count("FROM app::depth"),
