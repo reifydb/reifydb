@@ -8,15 +8,15 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/ibm-plex-sans':
-        specifier: 5.2.8
-        version: 5.2.8
-      '@fontsource-variable/jetbrains-mono':
-        specifier: 5.2.8
-        version: 5.2.8
-      '@fontsource/archivo-black':
-        specifier: 5.2.8
-        version: 5.2.8
+      '@fontsource-variable/source-code-pro':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource-variable/source-sans-3':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource-variable/stix-two-text':
+        specifier: 5.3.1
+        version: 5.3.1
       '@reifydb/auth':
         specifier: link:../../../typescript/auth
         version: link:../../../typescript/auth
@@ -508,14 +508,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/ibm-plex-sans@5.2.8':
-    resolution: {integrity: sha512-n5PF2iFa0CZT0QYTPzxvZ39opC9LnU0zdoRccoADbs+Dtsd+lbXOZF7RNuIPHcQX1dKjF63sxnRImQIB5eD0Ag==}
+  '@fontsource-variable/source-code-pro@5.3.2':
+    resolution: {integrity: sha512-d5aBcYiBCGDznB0+IHHCr21nhSBNM21BlhP4oD4Bu1h9TotB2Cwma4YYC3kKp8tAZXh/siMZ/sseOBvTOGMBAQ==}
 
-  '@fontsource-variable/jetbrains-mono@5.2.8':
-    resolution: {integrity: sha512-WBA9elru6Jdp5df2mES55wuOO0WIrn3kpXnI4+W2ek5u3ZgLS9XS4gmIlcQhiZOWEKl95meYdvK7xI+ETLCq/Q==}
+  '@fontsource-variable/source-sans-3@5.3.2':
+    resolution: {integrity: sha512-G1t3yt64PlbNXspYNxXe3chh/cv6K1gTOmV36MCaDkmfTyNOaUB7Aqhs/ceUlOxIDvn1rOpwV2eViE/ke+F+Gw==}
 
-  '@fontsource/archivo-black@5.2.8':
-    resolution: {integrity: sha512-3zNj/o9LzWyDl/UEpY5IOHpAQyUtFr3hQaFS7NSKwCLLkXOfH/CMCt1L2b2Z+OF25OURtOYenCadgAebALz7/A==}
+  '@fontsource-variable/stix-two-text@5.3.1':
+    resolution: {integrity: sha512-geIX7qu6A4r9Jsg+lJLRck7GG4Zr2ydkJwnPA6AdKlMnE1dvSZO8NXWpJ9k8znEMKt/GSHv6H4VSUstYgdXPBQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1797,11 +1797,11 @@ snapshots:
   '@esbuild/win32-x64@0.28.1':
     optional: true
 
-  '@fontsource-variable/ibm-plex-sans@5.2.8': {}
+  '@fontsource-variable/source-code-pro@5.3.2': {}
 
-  '@fontsource-variable/jetbrains-mono@5.2.8': {}
+  '@fontsource-variable/source-sans-3@5.3.2': {}
 
-  '@fontsource/archivo-black@5.2.8': {}
+  '@fontsource-variable/stix-two-text@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

@@ -1,35 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState } from "react";
 
 export interface FaqItemProps {
   question: string;
   answer: string;
-  portrait?: ReactNode;
 }
 
-const CHARACTERS_PER_TICK = 2;
-const TICK_MS = 25;
-
-export function FaqItem({ question, answer, portrait }: FaqItemProps) {
+export function FaqItem({ question, answer }: FaqItemProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [shown, setShown] = useState(0);
-  const done = shown >= answer.length;
-
-  useEffect(() => {
-    if (!isOpen || done) return;
-    const timer = window.setTimeout(() => setShown((n) => Math.min(answer.length, n + CHARACTERS_PER_TICK)), TICK_MS);
-    return () => window.clearTimeout(timer);
-  }, [isOpen, done, shown, answer.length]);
 
   return (
     <div className="faq-item">
       <button
-        onClick={() => {
-          setIsOpen(!isOpen);
-          setShown(0);
-        }}
+        onClick={() => setIsOpen(!isOpen)}
         className="faq-item__question"
         aria-expanded={isOpen}
       >
@@ -48,16 +33,8 @@ export function FaqItem({ question, answer, portrait }: FaqItemProps) {
         <span>{question}</span>
       </button>
       {isOpen && (
-        <div className="faq-item__answer" onClick={() => setShown(answer.length)}>
-          {portrait && <div className="faq-item__portrait">{portrait}</div>}
-          <p className="text-text-secondary text-sm leading-relaxed">
-            <span className="sr-only">{answer}</span>
-            <span aria-hidden="true">
-              {answer.slice(0, shown)}
-              <span className="invisible">{answer.slice(shown)}</span>
-              {done && <span className="faq-item__next">▼</span>}
-            </span>
-          </p>
+        <div className="faq-item__answer">
+          <p className="text-text-secondary text-sm leading-relaxed">{answer}</p>
         </div>
       )}
     </div>

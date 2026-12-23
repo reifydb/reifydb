@@ -27,22 +27,14 @@ describe("editorial classes in base.css", () => {
   it("defines every shared class", () => {
     // Projects style with these names; a rename here silently unstyles every project.
     for (const selector of [
-      ".sky",
       ".eyebrow",
       ".label",
       ".dialog",
       ".faq-item",
       ".faq-item__question",
       ".faq-item__answer",
-      ".faq-item__portrait",
-      ".faq-item__next",
-      ".marker",
       ".link-accent",
       ".link-accent:hover",
-      ".facts-band",
-      ".facts-band__fact",
-      ".facts-band__label",
-      ".facts-band__value",
     ]) {
       rule(selector);
     }
@@ -51,7 +43,6 @@ describe("editorial classes in base.css", () => {
   it("rules use the rule tokens", () => {
     // Weak lines are dashed, strong lines are solid ink; that split is the whole wireframe look.
     expect(rule(".faq-item")).toContain("border-top: 1px dashed var(--color-rule)");
-    expect(rule(".faq-item__portrait")).toContain("border: 1px solid var(--color-rule-strong)");
     expect(rule(".dialog")).toContain("border: 1px solid var(--color-rule-strong)");
   });
 
@@ -66,40 +57,45 @@ describe("editorial classes in base.css", () => {
 
   it("ink accents use the accent ink token", () => {
     expect(rule(".eyebrow")).toContain("color: var(--color-accent-ink)");
-    expect(rule(".faq-item__next")).toContain("color: var(--color-accent-ink)");
   });
 
   it("loud accents keep their roles", () => {
-    // Yellow marks, pink links, core indigo is the one dark band.
-    expect(rule(".marker")).toContain("var(--color-accent-yellow)");
-    expect(rule(".link-accent")).toContain("text-decoration-color: var(--color-accent-pink)");
-    expect(rule(".link-accent:hover")).toContain("color: var(--color-accent-pink)");
-    expect(rule(".facts-band")).toContain("background: var(--color-core)");
+    // Red is the one accent on links; any other colour here would add a second loud voice.
+    expect(rule(".link-accent")).toContain("text-decoration-color: var(--color-accent-red)");
+    expect(rule(".link-accent:hover")).toContain("color: var(--color-accent-red)");
   });
 
   it("type roles use the font tokens", () => {
     expect(rule(".eyebrow")).toContain("font-family: var(--font-mono)");
     expect(rule(".label")).toContain("font-family: var(--font-mono)");
-    expect(rule(".facts-band__label")).toContain("font-family: var(--font-mono)");
-    expect(rule(".facts-band__value")).toContain("font-family: var(--font-display)");
-  });
-
-  it("the faq next marker has its blink keyframes", () => {
-    // Without the keyframes the animation name points at nothing.
-    expect(rule(".faq-item__next")).toContain("animation: blink");
-    expect(base).toMatch(/^@keyframes blink \{/m);
   });
 
   it("never repeats the token colours as raw hex", () => {
     // A raw hex copy drifts the moment the token changes.
-    expect(base.toLowerCase()).not.toContain("#e3e5f4");
-    expect(base.toLowerCase()).not.toContain("#4b52d6");
+    expect(base.toLowerCase()).not.toContain("#13294b");
+    expect(base.toLowerCase()).not.toContain("#b3261e");
   });
 
   it("theme defines the tokens with their values", () => {
-    expect(theme).toContain("--color-rule-strong: #1b184047;");
-    expect(theme).toContain("--color-rule-weak: #1b184029;");
+    expect(theme).toContain("--color-rule-strong: #13294b;");
+    expect(theme).toContain("--color-rule-weak: #13294b33;");
     expect(theme).toContain("--color-rule: var(--color-rule-weak);");
-    expect(theme).toContain("--color-accent-ink: #4b52d6;");
+    expect(theme).toContain("--color-accent-ink: #13294b;");
+  });
+
+  it("headings are sentence case", () => {
+    // Capital headings were the shouting part of the old look; the engraving needs calm titles.
+    expect(layered("h1, h2, h3")).not.toContain("text-transform");
+    expect(base).not.toMatch(/h[1-6][^{]*\{[^}]*uppercase/);
+  });
+
+  it("each state has its own colour", () => {
+    // Two states sharing a colour would make an update look like a delete in every demo.
+    const values = ["insert", "update", "delete", "path"].map((state) => {
+      const match = theme.match(new RegExp(`--color-state-${state}: ([^;]+);`));
+      expect(match, `state ${state} has no token`).not.toBeNull();
+      return match![1];
+    });
+    expect(new Set(values).size).toBe(values.length);
   });
 });

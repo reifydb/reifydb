@@ -5,9 +5,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app.tsx'
 import { markExpiredUserSignedOut } from './lib/session-flags'
-import '@fontsource/archivo-black/index.css'
-import '@fontsource-variable/ibm-plex-sans/index.css'
-import '@fontsource-variable/jetbrains-mono/index.css'
+import '@fontsource-variable/stix-two-text/index.css'
+import '@fontsource-variable/source-sans-3/index.css'
+import '@fontsource-variable/source-code-pro/index.css'
 import './index.css'
 
 markExpiredUserSignedOut()

@@ -20,14 +20,6 @@ export const Default: Story = {
   },
 };
 
-export const WithPortrait: Story = {
-  args: {
-    question: "Can my agent build on it?",
-    answer: "Yes. RQL reads top to bottom, so agents write it well.",
-    portrait: <span className="size-6 bg-core" />,
-  },
-};
-
 export const List: Story = {
   args: {
     question: "",

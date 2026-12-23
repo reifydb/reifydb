@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
-        className={`inline-flex items-center justify-center font-display font-semibold uppercase tracking-[0.06em] transition-colors duration-150
+        className={`inline-flex items-center justify-center font-body font-semibold transition-colors duration-150
           rounded-none border
           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
           disabled:pointer-events-none disabled:opacity-50

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright (c) 2026 ReifyDB */
-/* Light neo-brutalist Prism theme - indigo ramp on light code surfaces. */
+/* Light Prism theme - navy ink on light code surfaces. */
 
 code[class*="language-"],
 pre[class*="language-"] {
@@ -38,7 +38,7 @@ pre[class*="language-"] {
 .token.attr-value,
 .token.builtin,
 .token.regex {
-  color: #525bec;
+  color: var(--color-accent-red);
 }
 
 .token.number,

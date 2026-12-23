@@ -2,66 +2,64 @@
 /* Copyright (c) 2026 ReifyDB */
 
 @theme {
-  --color-bg-primary: #fbfbfe;
+  --color-bg-primary: #ffffff;
   --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f4f3fb;
-  --color-bg-tint: #faf8ff;
-  --color-bg-elevated: #e9e7f4;
+  --color-bg-tertiary: #f3f5f9;
+  --color-bg-tint: #f7f9fc;
+  --color-bg-elevated: #e6ebf3;
 
-  --color-text-primary: #1b1840;
-  --color-text-secondary: #3a3766;
-  --color-text-muted: #5d5a80;
+  --color-text-primary: #13294b;
+  --color-text-secondary: #33476b;
+  --color-text-muted: #566685;
 
-  /* Primary Colors - Indigo-violet accent */
-  --color-primary: #7e85f2;
-  --color-primary-light: #6366f1;
-  --color-primary-dark: #2e39df;
+  /* Primary Colors - Navy ink */
+  --color-primary: #3d5480;
+  --color-primary-light: #62769c;
+  --color-primary-dark: #0b1a31;
 
-  --color-accent-pink: #eb4fc0;
-  --color-accent-yellow: #fafd6f;
-  --color-accent-sky: #a9e5f2;
-  --color-accent-ink: #4b52d6;
-  --color-core: #262a8f;
+  --color-accent-red: #b3261e;
+  --color-accent-ink: #13294b;
+  --color-core: #13294b;
 
-  --color-state-insert: var(--color-accent-yellow);
-  --color-state-update: var(--color-accent-sky);
-  --color-state-delete: var(--color-accent-pink);
-  --color-state-path: var(--color-primary-dark);
+  --color-state-insert: #f3dda4;
+  --color-state-update: #c9d6ec;
+  --color-state-delete: #efc3bc;
+  --color-state-path: var(--color-accent-red);
 
   /* Forest Green - Secondary CTA */
   --color-forest: #166534;
   --color-forest-border: #14572f;
 
-  --color-border-default: #8a8899;
-  --color-border-light: #1b18401f;
-  --color-border-subtle: #1b184033;
-  --color-border-ghost: rgba(126, 133, 242, 0.3);
-  --color-rule-strong: #1b184047;
-  --color-rule-weak: #1b184029;
+  --color-border-default: #8593ac;
+  --color-border-light: #13294b1f;
+  --color-border-subtle: #13294b33;
+  --color-border-ghost: #13294b4d;
+  --color-rule-strong: #13294b;
+  --color-rule-weak: #13294b33;
   --color-rule: var(--color-rule-weak);
-  --color-grid: #eceefb;
+  --color-grid: #e6ebf3;
 
   /* Form inputs - fields blend into the page */
-  --color-input-bg: #faf8f2;
-  --color-input-bg-focus: #f4f3fb;
+  --color-input-bg: #ffffff;
+  --color-input-bg-focus: #f3f5f9;
 
   /* Code block colors - light */
-  --color-code-bg: #f4f3fb;
+  --color-code-bg: #f7f9fc;
   --color-code-bg-elevated: #ffffff;
-  --color-code-border: #1b184033;
-  --color-code-text: #1b1840;
-  --color-code-text-muted: #5d5a80;
+  --color-code-border: #13294b33;
+  --color-code-text: #13294b;
+  --color-code-text-muted: #566685;
 
   /* Status colors - functional (real errors/warnings) */
   --color-status-success: #22C55E;
   --color-status-warning: #F59E0B;
   --color-status-error: #DC2626;
-  --color-status-info: #7e85f2;
+  --color-status-info: #3d5480;
 
-  --shadow-soft: 0 1px 3px rgba(27, 24, 64, 0.08);
-  --shadow-medium: 0 8px 20px -10px rgba(46, 57, 223, 0.25);
-  --shadow-large: 0 30px 60px -34px rgba(46, 57, 223, 0.35);
-  --shadow-inset: 0 4px 25px rgba(27, 24, 64, 0.08) inset;
+  --shadow-soft: 0 1px 3px rgba(19, 41, 75, 0.08);
+  --shadow-medium: 0 8px 20px -10px rgba(19, 41, 75, 0.25);
+  --shadow-large: 0 30px 60px -34px rgba(19, 41, 75, 0.35);
+  --shadow-inset: 0 4px 25px rgba(19, 41, 75, 0.08) inset;
 
   --shadow-hard: var(--shadow-medium);
   --shadow-hard-sm: var(--shadow-soft);
@@ -69,23 +67,23 @@
   --shadow-hard-primary: var(--shadow-large);
 
   /* Rounded Corners */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
   --radius-pill: 9999px;
 
-  --font-display: 'Archivo', 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-body: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Monaco, monospace;
+  --font-display: 'STIX Two Text Variable', 'STIX Two Text', 'Times New Roman', serif;
+  --font-body: 'Source Sans 3 Variable', 'Source Sans 3', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, 'SF Mono', Monaco, monospace;
 
   /* Semantic grayscale - normal orientation (50 lightest -> 900 darkest) */
-  --color-gray-50: #faf9fd;
-  --color-gray-100: #f4f3fb;
-  --color-gray-200: #e9e7f4;
-  --color-gray-400: #a19fbd;
-  --color-gray-500: #5d5a80;
-  --color-gray-600: #46436b;
-  --color-gray-800: #2a2750;
-  --color-gray-900: #1b1840;
+  --color-gray-50: #f7f9fc;
+  --color-gray-100: #f3f5f9;
+  --color-gray-200: #e6ebf3;
+  --color-gray-400: #8fa3c8;
+  --color-gray-500: #566685;
+  --color-gray-600: #405377;
+  --color-gray-800: #1f3558;
+  --color-gray-900: #13294b;
 }
