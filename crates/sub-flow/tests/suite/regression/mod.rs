@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-mod backlog_commit;
-
-mod collapse;
-
 mod flow_aggregate_digest_key;
 
 mod flow_aggregate_output_schema;
@@ -22,8 +18,6 @@ mod latest_left_join_right_replace;
 
 mod latest_snapshot_join_republish;
 
-mod lookup;
-
 mod natural_join_input_schema;
 
 mod natural_join_without_shared_column;
@@ -38,8 +32,6 @@ mod view_dictionary_partition;
 mod view_hop_source_order;
 
 mod view_read_after_upstream_write;
-
-mod window_behind_a_backlog;
 
 mod window_membership_cleanup;
 

@@ -22,7 +22,6 @@ mod flow_materialization;
 mod flow_offline;
 mod flow_routing;
 mod fused_chain;
-mod gate;
 mod layers;
 mod lifecycle_coverage;
 mod lower_aggregate;

@@ -85,6 +85,7 @@ members = [
     "pkg/rust/tests/limit",
     "pkg/rust/tests/regression",
     "pkg/rust/tests/integration",
+    "pkg/rust/tests/os-threads",
     # WebAssembly
     "pkg/webassembly",
     "pkg/wasi",
@@ -167,6 +168,7 @@ default-members = [
     "pkg/rust/tests/limit",
     "pkg/rust/tests/regression",
     "pkg/rust/tests/integration",
+    "pkg/rust/tests/os-threads",
     # Self-hostable projects
     "pkg/projects/uptime/backend",
     "pkg/projects/canvas/backend",

@@ -1,0 +1,31 @@
+[package]
+name = "tests-os-threads"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+autotests = false
+
+[dev-dependencies]
+reifydb = { workspace = true, features = ["sub_flow", "testing"] }
+reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-engine = { workspace = true, features = ["testing"] }
+reifydb-flow-async = { workspace = true }
+reifydb-macro = { workspace = true }
+reifydb-runtime = { workspace = true }
+reifydb-sdk = { workspace = true }
+reifydb-sub-flow = { workspace = true }
+reifydb-sub-lifecycle = { workspace = true }
+reifydb-testing = { workspace = true, features = ["operator", "sdk", "engine", "flow", "db"] }
+reifydb-value = { workspace = true }
+serde = { workspace = true }
+
+[[test]]
+name = "tests"
+path = "tests/main.rs"
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }
