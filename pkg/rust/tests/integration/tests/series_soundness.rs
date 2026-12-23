@@ -6,6 +6,8 @@ use std::{collections::VecDeque, path::Path, thread};
 use reifydb::value::{params::Params, value::identity::IdentityId};
 use reifydb_testing::{assert::rows, db::TestDb, prelude::*, tempdir::temp_dir};
 
+const PARTITIONS: [&str; 3] = ["a", "b", "c"];
+
 struct Lcg(u64);
 
 impl Lcg {
@@ -47,8 +49,6 @@ struct SeriesRow {
 	id: u64,
 	v: i64,
 }
-
-const PARTITIONS: [&str; 3] = ["a", "b", "c"];
 
 fn series_model_rows(model: &[SeriesRow], keep: impl Fn(&SeriesRow) -> bool) -> Vec<Vec<String>> {
 	sorted(model

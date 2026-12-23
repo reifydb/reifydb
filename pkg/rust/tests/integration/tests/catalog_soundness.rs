@@ -18,6 +18,84 @@ use reifydb_value::params;
 
 const EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 
+const SETTLE: Duration = Duration::from_seconds_const(10);
+
+const CATALOG_LISTINGS: [&str; 21] = [
+	"namespaces",
+	"tables",
+	"views",
+	"series",
+	"ringbuffers",
+	"dictionaries",
+	"enums",
+	"events",
+	"columns",
+	"primary_keys",
+	"policies",
+	"roles",
+	"identities",
+	"flows",
+	"sequences",
+	"handlers",
+	"procedures",
+	"queues",
+	"bindings",
+	"migrations",
+	"types",
+];
+
+const WIDE_DDL: [&str; 49] = [
+	"create namespace app",
+	"create namespace app::deep::er",
+	"create enum app::Color { Red, Green, Blue }",
+	"create enum app::Shape { Circle { radius: float64 }, Dot }",
+	"create event app::order_event { OrderPlaced { id: int32 }, Gone }",
+	"create dictionary app::d for utf8 as uint16",
+	"create table app::t { id: int32 with { auto_increment }, name: utf8(10), c: app::Color, s: app::Shape, dv: utf8 with { dictionary: app::d }, o: Option(decimal(10,2)) } with { time: processing, row: { ttl: 1h } }",
+	"create primary key on app::t { id }",
+	"create table app::vol { id: uint64 } with { durability: volatile }",
+	"create table app::part { id: int32, region: utf8 } with { partition: { by: { region } } }",
+	"create ringbuffer app::rb { id: int32, region: utf8 } with { capacity: 10, partition: { by: { region } }, row: { ttl: 1h }, time: processing }",
+	"create series app::se { ts: datetime, v: float64 } with { key: ts, time: event(ts), row: { ttl: 2h } }",
+	"create deferred view app::dv { id: int32, name: utf8 } as { from app::t map { id, name } }",
+	"create transactional view app::tv { id: int32 } as { from app::t map { id } }",
+	"create queue app::q { id: int32 } with { fifo: {} }",
+	"create role admin",
+	"create role auditor",
+	"create user alice",
+	"create service svc",
+	"grant admin to alice",
+	"create table policy allow_all on app::t { from: { filter { true } } }",
+	"create table policy p2 on app::t { from: { filter { true } } }",
+	"alter table policy p2 disable",
+	"create procedure app::greet as { \"hi\" }",
+	"create http binding app::greet_http for app::greet with { method: \"POST\", path: \"/shared\", format: \"json\" }",
+	"create handler app::on_placed on app::order_event::OrderPlaced { }",
+	"create durable subscription app::feed { id: int32 } as { from app::t map { id } }",
+	"alter sequence app::t::id set value 41",
+	"alter table app::t add column extra: Option(int64)",
+	"alter table app::t rename column o to amount",
+	"create table app::gone { id: int32 }",
+	"create primary key on app::gone { id }",
+	"drop table app::gone",
+	"create ringbuffer app::gone_rb { id: int32 } with { capacity: 2 }",
+	"drop ringbuffer app::gone_rb",
+	"create series app::gone_se { ts: datetime } with { key: ts }",
+	"drop series app::gone_se",
+	"create enum app::GoneE { A }",
+	"drop enum app::GoneE",
+	"create dictionary app::goned for utf8 as uint8",
+	"drop dictionary app::goned",
+	"create role gone_role",
+	"drop role gone_role",
+	"create table policy gone_pol on app::t { from: { filter { true } } }",
+	"drop table policy gone_pol",
+	"create procedure app::gonep as { \"x\" }",
+	"drop procedure app::gonep",
+	"create transactional view app::gonev { id: int32 } as { from app::t map { id } }",
+	"drop view app::gonev",
+];
+
 fn lifecycle_db(path: &Path, at_secs: i64) -> TestDb {
 	TestDb::builder()
 		.mock_time(DateTime::from_nanos(EPOCH_NANOS + at_secs * 1_000_000_000))
@@ -60,8 +138,6 @@ fn error_of_admin(db: &TestDb, rql: &str) -> String {
 		Err(error) => format!("{} {}", error.0.code, error.0.message),
 	}
 }
-
-const SETTLE: Duration = Duration::from_seconds_const(10);
 
 #[test]
 fn concurrent_inserts_of_one_primary_key_store_exactly_one_row() {
@@ -272,85 +348,9 @@ fn a_ring_buffer_keeps_exactly_its_newest_capacity_rows_per_partition_across_a_r
 	.unwrap();
 }
 
-const CATALOG_LISTINGS: [&str; 21] = [
-	"namespaces",
-	"tables",
-	"views",
-	"series",
-	"ringbuffers",
-	"dictionaries",
-	"enums",
-	"events",
-	"columns",
-	"primary_keys",
-	"policies",
-	"roles",
-	"identities",
-	"flows",
-	"sequences",
-	"handlers",
-	"procedures",
-	"queues",
-	"bindings",
-	"migrations",
-	"types",
-];
-
 fn catalog_listing(db: &TestDb) -> Vec<(&'static str, String)> {
 	CATALOG_LISTINGS.iter().map(|name| (*name, rendered(db, &format!("from system::{name}")))).collect()
 }
-
-const WIDE_DDL: [&str; 49] = [
-	"create namespace app",
-	"create namespace app::deep::er",
-	"create enum app::Color { Red, Green, Blue }",
-	"create enum app::Shape { Circle { radius: float64 }, Dot }",
-	"create event app::order_event { OrderPlaced { id: int32 }, Gone }",
-	"create dictionary app::d for utf8 as uint16",
-	"create table app::t { id: int32 with { auto_increment }, name: utf8(10), c: app::Color, s: app::Shape, dv: utf8 with { dictionary: app::d }, o: Option(decimal(10,2)) } with { time: processing, row: { ttl: 1h } }",
-	"create primary key on app::t { id }",
-	"create table app::vol { id: uint64 } with { durability: volatile }",
-	"create table app::part { id: int32, region: utf8 } with { partition: { by: { region } } }",
-	"create ringbuffer app::rb { id: int32, region: utf8 } with { capacity: 10, partition: { by: { region } }, row: { ttl: 1h }, time: processing }",
-	"create series app::se { ts: datetime, v: float64 } with { key: ts, time: event(ts), row: { ttl: 2h } }",
-	"create deferred view app::dv { id: int32, name: utf8 } as { from app::t map { id, name } }",
-	"create transactional view app::tv { id: int32 } as { from app::t map { id } }",
-	"create queue app::q { id: int32 } with { fifo: {} }",
-	"create role admin",
-	"create role auditor",
-	"create user alice",
-	"create service svc",
-	"grant admin to alice",
-	"create table policy allow_all on app::t { from: { filter { true } } }",
-	"create table policy p2 on app::t { from: { filter { true } } }",
-	"alter table policy p2 disable",
-	"create procedure app::greet as { \"hi\" }",
-	"create http binding app::greet_http for app::greet with { method: \"POST\", path: \"/shared\", format: \"json\" }",
-	"create handler app::on_placed on app::order_event::OrderPlaced { }",
-	"create durable subscription app::feed { id: int32 } as { from app::t map { id } }",
-	"alter sequence app::t::id set value 41",
-	"alter table app::t add column extra: Option(int64)",
-	"alter table app::t rename column o to amount",
-	"create table app::gone { id: int32 }",
-	"create primary key on app::gone { id }",
-	"drop table app::gone",
-	"create ringbuffer app::gone_rb { id: int32 } with { capacity: 2 }",
-	"drop ringbuffer app::gone_rb",
-	"create series app::gone_se { ts: datetime } with { key: ts }",
-	"drop series app::gone_se",
-	"create enum app::GoneE { A }",
-	"drop enum app::GoneE",
-	"create dictionary app::goned for utf8 as uint8",
-	"drop dictionary app::goned",
-	"create role gone_role",
-	"drop role gone_role",
-	"create table policy gone_pol on app::t { from: { filter { true } } }",
-	"drop table policy gone_pol",
-	"create procedure app::gonep as { \"x\" }",
-	"drop procedure app::gonep",
-	"create transactional view app::gonev { id: int32 } as { from app::t map { id } }",
-	"drop view app::gonev",
-];
 
 #[test]
 fn every_catalog_listing_reads_the_same_from_the_live_cache_and_after_a_restart() {

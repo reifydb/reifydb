@@ -8,6 +8,21 @@ use reifydb_testing::{assert::rows, db::TestDb, prelude::*, tempdir::temp_dir};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(30);
 
+const LEFT_TABLE: &str = "CREATE TABLE m::l { id: int32, k: Option(int32), v: int32 }";
+
+const RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: Option(int32), v: int32 }";
+
+const KEYED_RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: int32, v: int32 } WITH { partition: { by: { k } } }";
+
+const SESSION_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32, f: int32, l: int32 } AS {
+	FROM m::e | window session { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v), f: math::first(v), l: math::last(v) } with { gap: 10s, drop: 1h } by { k } }";
+
+const ROLLING_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32 } AS {
+	FROM m::e | window rolling { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v) } with { duration: 20s, pane: 1s, drop: 1h } by { k } }";
+
+const SLIDING_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, at: datetime, n: int64, s: int64, lo: int32, hi: int32 } AS {
+	FROM m::e | window sliding { at: window::start(), n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v) } with { duration: 20s, slide: 5s, drop: 1h } by { k } }";
+
 struct Rng(u64);
 
 impl Rng {
@@ -339,10 +354,6 @@ fn assert_view_matches_recomputation(shape: &Shape, seeds: Range<u64>, steps: us
 	}
 }
 
-const LEFT_TABLE: &str = "CREATE TABLE m::l { id: int32, k: Option(int32), v: int32 }";
-
-const RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: Option(int32), v: int32 }";
-
 #[test]
 fn a_left_join_view_equals_the_left_join_recomputed_after_every_batch() {
 	// Without exact retraction a left row keeps a stale match or a second none-padded row after its partner moves.
@@ -596,8 +607,6 @@ fn a_distinct_over_an_inner_join_view_equals_the_query_recomputed_after_every_ba
 	};
 	assert_view_matches_recomputation(&shape, 0..30, 50);
 }
-
-const KEYED_RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: int32, v: int32 } WITH { partition: { by: { k } } }";
 
 #[test]
 fn a_left_lookup_view_equals_the_left_join_recomputed_after_every_batch() {
@@ -1033,18 +1042,12 @@ fn sessions_of(live: &[Event], gap: u64) -> Vec<String> {
 	out
 }
 
-const SESSION_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32, f: int32, l: int32 } AS {
-	FROM m::e | window session { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v), f: math::first(v), l: math::last(v) } with { gap: 10s, drop: 1h } by { k } }";
-
 #[derive(Clone, Copy, Debug)]
 enum Window {
 	Session,
 	Sliding,
 	Rolling,
 }
-
-const ROLLING_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32 } AS {
-	FROM m::e | window rolling { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v) } with { duration: 20s, pane: 1s, drop: 1h } by { k } }";
 
 fn newest_second(batch: &str) -> u64 {
 	batch.split("ts: \"").skip(1).map(second_of).max().unwrap_or(0)
@@ -1072,9 +1075,6 @@ fn rolling_of(live: &[Event], newest: u64, size: u64) -> Vec<String> {
 	out.sort();
 	out
 }
-
-const SLIDING_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, at: datetime, n: int64, s: int64, lo: int32, hi: int32 } AS {
-	FROM m::e | window sliding { at: window::start(), n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v) } with { duration: 20s, slide: 5s, drop: 1h } by { k } }";
 
 fn sliding_of(live: &[Event], size: i64, slide: i64) -> Vec<String> {
 	let mut windows: Vec<(u64, i64)> = Vec::new();

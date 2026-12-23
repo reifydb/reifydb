@@ -11,6 +11,8 @@ use reifydb_testing::{assert::FrameAssert, db::TestDb, prelude::*, tempdir::temp
 
 const SETTLE: Duration = Duration::from_seconds_const(10);
 
+const EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
+
 #[test]
 fn volatile_rows_are_not_durable_after_reopen() {
 	temp_dir(|dir| {
@@ -118,8 +120,6 @@ fn a_deferred_view_over_a_volatile_table_receives_every_row_from_the_commit_queu
 	})
 	.unwrap();
 }
-
-const EPOCH_NANOS: i64 = 1_700_000_000_000_000_000;
 
 fn lifecycle_db(path: &Path, at_secs: i64) -> TestDb {
 	TestDb::builder()

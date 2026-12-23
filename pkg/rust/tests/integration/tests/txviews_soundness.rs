@@ -20,6 +20,31 @@ use reifydb_value::params;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(30);
 
+const SOURCE: &str = "CREATE TABLE m::l { id: int32, k: Option(int32), v: int32 }";
+
+const HIGH: &str =
+	"CREATE TRANSACTIONAL VIEW m::f { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | filter { v > 40 } }";
+
+const FLOATS: &[&str] = &["-1e10", "-2.5", "-0.001", "0.0", "0.001", "1.5", "3.0", "1e20", "-1e-20"];
+
+const TEXTS: &[&str] = &["''", "'a'", "'ab'", "'b'", "'B'", "'aa'", "'a b'", "'z'", "'10'", "'9'"];
+
+const WHOLES: &[&str] = &[
+	"none",
+	"-9223372036854775808",
+	"-65536",
+	"-256",
+	"-1",
+	"0",
+	"1",
+	"255",
+	"256",
+	"65536",
+	"9223372036854775807",
+];
+
+const QUERY: &str = "FROM m::l | filter { v > 40 } | map { id, v }";
+
 struct Rng(u64);
 
 impl Rng {
@@ -696,11 +721,6 @@ fn subscribers_that_join_while_a_writer_commits_each_hold_the_query_result() {
 	}
 }
 
-const SOURCE: &str = "CREATE TABLE m::l { id: int32, k: Option(int32), v: int32 }";
-
-const HIGH: &str =
-	"CREATE TRANSACTIONAL VIEW m::f { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | filter { v > 40 } }";
-
 fn view_db() -> TestDb {
 	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
 	db.admin("CREATE NAMESPACE m");
@@ -763,21 +783,6 @@ fn keys_in_order(db: &TestDb, rql: &str, columns: &[&str]) -> Vec<String> {
 #[test]
 fn a_sorted_transactional_view_lists_its_rows_in_the_order_of_its_query() {
 	// Without an order preserving key encoding a negative, a none or a longer text lands at the wrong place.
-	const FLOATS: &[&str] = &["-1e10", "-2.5", "-0.001", "0.0", "0.001", "1.5", "3.0", "1e20", "-1e-20"];
-	const TEXTS: &[&str] = &["''", "'a'", "'ab'", "'b'", "'B'", "'aa'", "'a b'", "'z'", "'10'", "'9'"];
-	const WHOLES: &[&str] = &[
-		"none",
-		"-9223372036854775808",
-		"-65536",
-		"-256",
-		"-1",
-		"0",
-		"1",
-		"255",
-		"256",
-		"65536",
-		"9223372036854775807",
-	];
 	let sorts: &[(&str, &str, &[&str])] = &[
 		("of", "sort { f }", &["f"]),
 		("ofa", "sort { f: asc }", &["f"]),
@@ -900,7 +905,6 @@ fn a_durable_consumer_holds_the_query_result_across_a_restart_with_no_gap_and_no
 		views: &[],
 		checks: &[],
 	};
-	const QUERY: &str = "FROM m::l | filter { v > 40 } | map { id, v }";
 	for seed in 0..8u64 {
 		let batches = batches_of(seed, &shape, 40);
 		temp_dir(|dir| {

@@ -20,6 +20,11 @@ use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(20);
 
+const ARMED_CHILD: &str = "STOP_PATH_ARMED_CHILD";
+
+const ARMED_CHILD_TEST: &str =
+	"system::shutdown_paths::a_clean_stop_under_a_durable_consumer_and_a_writer_does_not_abort_an_armed_process";
+
 fn rounds() -> usize {
 	env::var("STOP_PATH_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(20)
 }
@@ -236,10 +241,6 @@ fn a_stop_right_after_reopening_a_database_with_views_returns_without_an_error()
 	})
 	.unwrap();
 }
-
-const ARMED_CHILD: &str = "STOP_PATH_ARMED_CHILD";
-const ARMED_CHILD_TEST: &str =
-	"system::shutdown_paths::a_clean_stop_under_a_durable_consumer_and_a_writer_does_not_abort_an_armed_process";
 
 fn stop_under_a_durable_consumer(round: usize, delivered: &Arc<AtomicUsize>) {
 	let mut db = TestDb::builder().running_clock().fatal_armed().with_flow(|f| f).memory();
