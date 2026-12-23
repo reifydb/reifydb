@@ -11,8 +11,8 @@ use reifydb_core::{
 use reifydb_testing::keyspace::suffix_bytes;
 
 use super::{
-	KEYSPACE, OP, all, body, encoded_order, flush, group, insert, remove, store_fixture, sweep_group, sweep_insert,
-	sweep_key,
+	KEYSPACE, OP, all, body, encoded_order, flush, group, insert, per_group_pages, remove, row, seed_groups,
+	store_fixture, sweep_group, sweep_insert, sweep_key,
 };
 use crate::{
 	api::{StateRead, StateWrite},
@@ -252,5 +252,47 @@ fn an_inverted_or_closed_range_reads_empty_and_an_inclusive_end_keeps_its_key_in
 		assert_eq!(closed, (vec![], vec![]), "a range closed on one key at step {entries} must read empty");
 		let inclusive = read(bounded(Bound::Included(3), Bound::Included(6)), entries);
 		assert_eq!(inclusive, (vec![3, 4, 5, 6], vec![6, 5, 4, 3]), "an inclusive end at step {entries}");
+	}
+}
+
+#[test]
+fn a_group_page_over_more_groups_than_one_stored_statement_holds_answers_the_buffer_over_sqlite_at_any_limit() {
+	// Without the buffer merged over every joined statement, a removed row returns or a late group is lost.
+	let (store, _guard) = store_fixture();
+	let groups: Vec<_> = (1..=100u128).map(sweep_group).collect();
+	seed_groups(&store, &groups);
+	flush(&store);
+	let mut buffered = Vec::new();
+	for (at, group) in groups.iter().enumerate() {
+		let state = |keyspace, suffix| GroupStateKey::bound_unchecked(sweep_key(*group, keyspace, suffix));
+		if at % 3 == 0 {
+			buffered.push(OperatorWrite::Remove {
+				operator: OP,
+				key: state(KeyspaceId::JOIN_LEFT, 1),
+			});
+		}
+		if at % 5 == 0 {
+			buffered.push(OperatorWrite::Replace {
+				operator: OP,
+				key: state(KeyspaceId::JOIN_RIGHT, 2),
+				post: row("buffered"),
+			});
+		}
+		if at % 7 == 0 {
+			buffered.push(sweep_insert(*group, KeyspaceId::JOIN_LEFT, 3, "fresh"));
+		}
+	}
+	write(&store, buffered);
+	let expected = per_group_pages(&store, &groups);
+	let count = |value: &str| expected.iter().filter(|(_, body)| body == value).count();
+	assert_eq!((expected.len(), count("buffered"), count("fresh")), (381, 20, 15), "400 less 34 plus 15");
+
+	for rows in [1u64, 2, 63, 64, 65, 255, 256, 257, 380, 381, 382] {
+		let page = store.group_pages(OP, &groups, limit(rows), KeyspaceMask::all()).unwrap();
+		let got: Vec<(GroupStateKey, String)> =
+			page.items.into_iter().map(|(key, value)| (key, body(&value))).collect();
+		let cut = (rows as usize).min(expected.len());
+		assert_eq!(got, expected[..cut], "a group page of {rows} must be the first {cut} merged rows");
+		assert_eq!(page.has_more, rows < 381, "a group page of {rows} must say whether rows remain");
 	}
 }

@@ -7,6 +7,7 @@ mod boolean;
 mod date;
 mod datetime;
 mod decimal;
+mod dictionary_id;
 mod duration;
 mod f32;
 mod f64;

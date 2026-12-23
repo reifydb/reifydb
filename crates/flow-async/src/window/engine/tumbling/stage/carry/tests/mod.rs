@@ -1418,5 +1418,6 @@ fn the_plain_home_refuses_a_carry_stage() {
 }
 
 mod fold;
+mod random;
 mod rows;
 mod seal;

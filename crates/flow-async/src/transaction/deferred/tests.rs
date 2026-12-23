@@ -21,7 +21,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::tests::FlowTxn;
+use crate::transaction::{FlowTransaction, tests::FlowTxn};
 
 #[test]
 fn a_forward_range_sees_pending_rows_in_key_order() {
@@ -90,6 +90,31 @@ fn set_absent_after_an_earlier_write_of_the_same_key_leaves_it_unclassified() {
 
 	assert_eq!(txn.pending.pre_at(&removed), None);
 	assert_eq!(txn.pending.pre_at(&updated), None);
+}
+
+#[test]
+fn set_absent_after_a_write_in_an_earlier_layer_leaves_the_key_unclassified() {
+	// Without looking below the top layer, a row removed in one layer and re-inserted in the next commits as never
+	// stored.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let storage = StorageId::from(ViewId(1));
+	let removed = RowKey::encoded(storage, RowNumber(1));
+	let created = RowKey::encoded(storage, RowNumber(2));
+	let row = |row: u8| EncodedBytes(CowVec::new(vec![row]));
+	FlowBatch::remove(&mut txn, vec![removed.clone()]).unwrap();
+	FlowBatch::set_absent(&mut txn, vec![created.clone()], vec![row(2)]).unwrap();
+	txn.pending.push_layer();
+
+	FlowBatch::set_absent(&mut txn, vec![removed.clone(), created.clone()], vec![row(1), row(3)]).unwrap();
+
+	let layers = txn.take_pending().into_layers();
+	assert_eq!(layers.len(), 2);
+	assert_eq!(layers[1].pre_at(&removed), None, "the layer that re-inserts must not vouch for the row");
+	assert_eq!(layers[1].pre_at(&created), None);
+	let merged = Pending::merged(layers);
+	assert_eq!(merged.pre_at(&removed), None, "the re-inserted row must still read its old value");
+	assert_eq!(merged.pre_at(&created), Some(false), "the row the first layer created is still new to the store");
 }
 
 #[test]

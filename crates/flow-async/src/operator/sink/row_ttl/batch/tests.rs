@@ -185,3 +185,69 @@ fn a_cut_before_every_due_hands_out_nothing() {
 	assert!(due.is_empty());
 	assert_eq!(dues_of(&kept.expect("no row is due")), vec![(1, 100), (2, 600)]);
 }
+
+fn round_trip(rows: Vec<(RowNumber, DateTime, EncodedKey)>, bucket: DateTime) {
+	let batch = Batch::new(rows);
+	assert_eq!(Batch::decode(&batch.encode(bucket), bucket).unwrap(), batch);
+}
+
+#[test]
+fn keys_that_repeat_shrink_to_a_prefix_or_share_nothing_read_back_byte_for_byte() {
+	// Without an exact shared length a key that equals or shortens its neighbour reads back as the neighbour.
+	round_trip(
+		vec![
+			entry(1, b"same-key"),
+			entry(2, b"same-key"),
+			entry(3, b"same"),
+			entry(4, b""),
+			entry(5, b""),
+			entry(6, &[0x00]),
+			entry(7, &[0xff, 0x00]),
+			entry(8, &[0x00, 0xff]),
+			entry(9, &[0x80; 200]),
+			entry(10, &[0x80; 199]),
+		],
+		bucket(),
+	);
+}
+
+#[test]
+fn rows_on_the_first_and_last_nanosecond_of_a_second_keep_their_own_due() {
+	// Without the full offset range a row due on the last nanosecond reads back in the wrong second.
+	let last = DateTime::from_nanos(BUCKET + 999_999_999);
+	round_trip(vec![(RowNumber(1), bucket(), view_key(1)), (RowNumber(2), last, view_key(2))], bucket());
+
+	let (due, kept) = Batch::new(vec![(RowNumber(1), bucket(), view_key(1)), (RowNumber(2), last, view_key(2))])
+		.cut(DateTime::from_nanos(BUCKET + 999_999_998));
+	assert_eq!(
+		due.iter().map(|(row, _)| row.0).collect::<Vec<_>>(),
+		vec![1],
+		"one nanosecond early cuts only row 1"
+	);
+	let kept: Vec<(u64, DateTime)> =
+		kept.unwrap().into_rows().into_iter().map(|(row, due, _)| (row.0, due)).collect();
+	assert_eq!(kept, vec![(2, last)], "row 2 keeps its due on the last nanosecond");
+}
+
+#[test]
+fn a_batch_before_the_epoch_reads_back_the_due_of_every_row() {
+	// Without a floored bucket a due before 1970 gets a negative offset and reads back a second off.
+	let bucket = DateTime::from_nanos(-5_000_000_000);
+	round_trip(
+		vec![
+			(RowNumber(1), bucket, view_key(1)),
+			(RowNumber(2), DateTime::from_nanos(-4_000_000_001), view_key(2)),
+		],
+		bucket,
+	);
+}
+
+#[test]
+fn an_empty_batch_payload_reads_back_as_no_rows() {
+	// Without a clean decode of a zero count an empty payload fails the whole cut instead of handing out nothing.
+	let empty = Batch::new(Vec::new());
+
+	let decoded = Batch::decode(&empty.encode(bucket()), bucket()).unwrap();
+
+	assert!(decoded.into_rows().is_empty());
+}

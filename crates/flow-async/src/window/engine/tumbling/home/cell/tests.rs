@@ -9,14 +9,14 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 	state::timer::StateStore,
 };
-use reifydb_value::util::hash::Hash128;
+use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
 	factory::coord::event_coord_at_millis,
 	operator::state::{seal::coord::Coord, tests::MockStore},
 	window::{
 		accumulator::{
-			AccumulatorOp, WindowAccumulator,
+			AccumulatorOp, CountedAccumulator, WindowAccumulator,
 			tests::{SumAccumulator, events},
 		},
 		coord::ByDateTime,
@@ -24,7 +24,7 @@ use crate::{
 			KeyspaceFamily, WindowStateKey,
 			config::WindowEngineConfig,
 			tumbling::{
-				TumblingBuckets, TumblingEngine,
+				TumblingBuckets, TumblingEngine, WindowSlot,
 				home::{
 					SlotHome,
 					cell::{Cell, cell_key, stored::StoredCell},
@@ -275,4 +275,34 @@ fn a_cell_refuses_a_window_whose_pair_was_never_preloaded() {
 	let address = WindowStateKey::new(KeyspaceFamily::Host, window_id(0), EncodedKey::new(Vec::new()));
 	cells.seat(SHORT);
 	assert!(cells.open(&mut short.store, from_ref(&address)).is_err());
+}
+
+#[test]
+fn an_older_window_put_in_a_slot_batch_is_what_a_later_load_of_that_slot_reads() {
+	// Without the older row cache write, a load after a put reads the row as it was before the batch.
+	let mut node = MockStore::default();
+	let mut long = member(LONG);
+	let mut cells = home(&mut node);
+	cells.seat(LONG);
+	let keys = [0, 60_000]
+		.map(|start| WindowStateKey::new(KeyspaceFamily::Host, window_id(start), EncodedKey::new(Vec::new())));
+	cells.open(&mut long.store, &keys).expect("the slot batch opens");
+	assert!(
+		cells.load(0).expect("the older slot loads").is_none(),
+		"precondition: the older window has no row yet"
+	);
+
+	let window = WindowSlot {
+		row: Some(RowNumber(7)),
+		first_time: long.store.batch_time(),
+		acc: CountedAccumulator::new(SumAccumulator::default()),
+		extra: (),
+	};
+	cells.put(0, window).expect("the older window is put");
+
+	let read = cells.load(0).expect("the older slot loads").and_then(|window| window.row);
+	assert_eq!(read, Some(RowNumber(7)), "a load after a put must read the window that was put");
+	cells.close(&mut long.store).expect("the slot batch closes");
+	cells.flush(&mut node).expect("the cell flushes");
+	assert!(plain_row(&mut long, 0), "an older window must be written as a plain row of its member");
 }
