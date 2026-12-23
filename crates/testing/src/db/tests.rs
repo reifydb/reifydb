@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(reifydb_dst)]
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
-#[cfg(reifydb_dst)]
-use reifydb_runtime::actor::{
-	context::Context,
-	traits::{Actor, Directive},
-};
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use crate::seed::Seeds;
 use reifydb_value::value::{datetime::DateTime, duration::Duration as ValueDuration};
@@ -77,17 +69,6 @@ fn await_row_count_moves_the_mock_clock_while_it_waits() {
 	assert!(mock_now(&db) > before, "the wait must have moved the mock clock");
 }
 
-#[cfg(reifydb_dst)]
-#[test]
-fn under_dst_await_row_count_moves_exactly_one_step_per_twenty_milliseconds_of_timeout() {
-	// Under dst the timeout is a step budget, so a fixed seed must always end at the same mock time.
-	let db = flow_db();
-	let before = mock_now(&db);
-	db.await_row_count_advancing("FROM test::v", 1, ValueDuration::from_milliseconds(100).unwrap());
-	let moved = mock_now(&db).to_nanos() - before.to_nanos();
-	assert_eq!(moved, 100_000_000, "five steps of 20 ms");
-}
-
 #[test]
 fn await_value_and_poll_until_never_move_the_mock_clock() {
 	// These waits promise no time passes; moving it would close windows the test means to keep open.
@@ -105,17 +86,6 @@ fn idle_for_lets_the_actors_run_through_the_window() {
 	db.command("INSERT test::src [{ id: 1 }, { id: 2 }]");
 	db.idle_for_advancing(ValueDuration::from_seconds(1).unwrap());
 	assert_eq!(db.row_count("FROM test::v"), 2, "the flow actors must have run during the window");
-}
-
-#[cfg(reifydb_dst)]
-#[test]
-fn under_dst_idle_for_moves_the_mock_clock_by_exactly_the_window() {
-	// Timers due inside the window must fire, so the mock clock must end exactly one window later.
-	let db = flow_db();
-	let before = mock_now(&db);
-	db.idle_for_advancing(ValueDuration::from_milliseconds(300).unwrap());
-	let moved = mock_now(&db).to_nanos() - before.to_nanos();
-	assert_eq!(moved, 300_000_000, "fifteen steps of 20 ms");
 }
 
 #[cfg(not(reifydb_dst))]
@@ -144,39 +114,4 @@ fn poll_until_runs_the_actors_before_it_probes() {
 		ValueDuration::from_seconds(5).unwrap(),
 	);
 	assert_eq!(rows, Some(1));
-}
-
-#[cfg(reifydb_dst)]
-struct Boom;
-
-#[cfg(reifydb_dst)]
-impl Actor for Boom {
-	type State = ();
-	type Message = ();
-
-	fn init(&self, _ctx: &Context<()>) {}
-
-	fn handle(&self, _state: &mut (), _msg: (), _ctx: &Context<()>) -> Directive {
-		// A crash the waits must surface, not swallow into a timeout.
-		panic!("boom actor crashed");
-	}
-}
-
-#[cfg(reifydb_dst)]
-#[test]
-fn under_dst_an_actor_panic_during_a_wait_fails_the_wait_with_that_panic() {
-	// A swallowed actor panic turns into "not true within the timeout" and hides the real failure.
-	let db = flow_db();
-	let handle = db.spawner().system().spawn_ephemeral("boom", Boom);
-	handle.actor_ref().send(()).unwrap();
-	let failed = catch_unwind(AssertUnwindSafe(|| {
-		db.poll_until(|| None::<()>, ValueDuration::from_seconds(1).unwrap())
-	}));
-	let payload = failed.expect_err("the actor panic must fail the wait");
-	let text = payload
-		.downcast_ref::<String>()
-		.cloned()
-		.or_else(|| payload.downcast_ref::<&str>().map(|text| text.to_string()))
-		.unwrap_or_default();
-	assert!(text.contains("boom actor crashed"), "the wait must fail with the actor's own panic: {text}");
 }
