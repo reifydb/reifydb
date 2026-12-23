@@ -3,7 +3,6 @@
 
 mod backfill;
 mod consume_worker_loss;
-mod dispatch_commit;
 mod gate;
 mod hydrate;
 mod options;
