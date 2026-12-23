@@ -29,13 +29,13 @@ use reifydb_value::value::duration::Duration;
 use crate::column::actor::{SeriesMessage, series::SeriesMaterializationActor};
 use crate::subsystem::{StorageConfig, StorageSubsystem};
 
-#[cfg(feature = "column")]
+#[cfg(all(feature = "column", not(reifydb_dst)))]
 const RUN_TIMEOUT: Duration = Duration::from_seconds_const(30);
 #[cfg(feature = "column")]
 const START_TIMEOUT: Duration = Duration::from_seconds_const(30);
 
 #[cfg(feature = "column")]
-fn run(series: &ActorRef<SeriesMessage>) {
+fn run(spawner: &ActorSpawner, series: &ActorRef<SeriesMessage>) {
 	let waiter = Arc::new(WaiterHandle::new());
 	let sent = series
 		.send_blocking(SeriesMessage::Run {
@@ -43,11 +43,25 @@ fn run(series: &ActorRef<SeriesMessage>) {
 		})
 		.is_ok();
 	if sent {
-		assert!(
-			waiter.wait_timeout(RUN_TIMEOUT),
-			"the series materialization actor did not answer within {RUN_TIMEOUT:?}"
-		);
+		await_answer(spawner, &waiter);
 	}
+}
+
+#[cfg(all(feature = "column", not(reifydb_dst)))]
+fn await_answer(_spawner: &ActorSpawner, waiter: &WaiterHandle) {
+	assert!(
+		waiter.wait_timeout(RUN_TIMEOUT),
+		"the series materialization actor did not answer within {RUN_TIMEOUT:?}"
+	);
+}
+
+#[cfg(all(feature = "column", reifydb_dst))]
+fn await_answer(spawner: &ActorSpawner, waiter: &WaiterHandle) {
+	spawner.system().run_until_idle_or_panic();
+	assert!(
+		waiter.wait_timeout(Duration::from_seconds_const(0)),
+		"the series materialization actor did not answer once every actor was idle"
+	);
 }
 
 pub struct StorageSubsystemFactory {
@@ -133,7 +147,7 @@ impl SubsystemFactory for StorageSubsystemFactory {
 			"the series materialization actor did not start within {START_TIMEOUT:?}"
 		);
 		let series_ref = series.actor_ref().clone();
-		ioc.register_service::<StoreTrigger>(StoreTrigger::new(move || run(&series_ref)));
+		ioc.register_service::<StoreTrigger>(StoreTrigger::new(move || run(&spawner, &series_ref)));
 
 		Ok(Box::new(StorageSubsystem::new(block_store, Some(series))))
 	}
