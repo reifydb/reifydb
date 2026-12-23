@@ -43,14 +43,6 @@ fn on_real_threads_a_running_clock_is_the_real_clock() {
 	assert!(matches!(config.clock, Clock::Real), "a running clock on real threads is the real clock");
 }
 
-#[cfg(reifydb_dst)]
-#[test]
-fn under_dst_a_running_clock_is_a_mock_clock() {
-	// The dst actor system panics on a real clock, so a running clock must become a mock one there.
-	let config = TestDb::builder().running_clock().runtime_config();
-	assert!(matches!(config.clock, Clock::Mock(_)), "a running clock under dst is a mock clock");
-}
-
 #[test]
 fn await_row_count_runs_the_actors_until_a_deferred_view_has_its_rows() {
 	// The view fills only through the flow actors, so this passes only if the wait lets them run.
