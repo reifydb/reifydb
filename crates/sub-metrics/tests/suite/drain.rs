@@ -6,7 +6,6 @@
 
 use std::{
 	sync::Arc,
-	thread,
 	time::{Duration as StdDuration, Instant},
 };
 
@@ -23,8 +22,10 @@ use reifydb_runtime::{actor::system::ActorSpawner, context::clock::Clock};
 use reifydb_sub_metrics::{
 	accumulator::StatementMetricsAccumulator, actor::MetricsFlushActor, listener::RequestMetricsEventListener,
 };
-use reifydb_testing::engine::TestEngine;
+use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
+
+const TICK: Duration = Duration::from_milliseconds_const(10);
 
 #[test]
 fn executed_requests_drain_into_both_ringbuffers() {
@@ -87,7 +88,7 @@ fn executed_requests_drain_into_both_ringbuffers() {
 			|| TestEngine::row_count(&test_engine.query("from system::metric::statement_stats")) < 1)
 	{
 		mock_clock.advance_millis(10);
-		thread::sleep(StdDuration::from_millis(10));
+		test_engine.actor_system().idle_for_advancing(TICK, TICK);
 	}
 
 	let history = test_engine.query("from system::metric::request_history");
