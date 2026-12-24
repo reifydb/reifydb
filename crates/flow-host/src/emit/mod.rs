@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{
+	cell::OnceCell,
+	mem::{Discriminant, discriminant},
+};
+
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
@@ -10,7 +15,10 @@ use reifydb_model::{interface::change::Diff, internal_err};
 use reifydb_sdk::{error::SdkError, flow::port::PortColumn};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, dictionary::DictionaryId, value_type::ValueType},
+	value::{
+		Value, blob::Blob, date::Date, datetime::DateTime, dictionary::DictionaryId, duration::Duration,
+		time::Time, value_type::ValueType,
+	},
 };
 
 const SYSTEM_CELLS: usize = 2;
@@ -19,8 +27,10 @@ const SYSTEM_CELLS: usize = 2;
 struct EmitColumn {
 	name: String,
 	value_type: ValueType,
+	variant: Option<Discriminant<Value>>,
 	optional: bool,
 	dictionary: Option<DictionaryId>,
+	id_type: OnceCell<ValueType>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -34,11 +44,14 @@ impl EmitCheck {
 	pub fn declared(operator: &str, output: &[PortColumn]) -> Self {
 		let columns = output
 			.iter()
-			.map(|column| EmitColumn {
-				name: column.name.clone(),
-				value_type: column.type_constraint.get_type(),
-				optional: column.type_constraint.is_optional(),
-				dictionary: None,
+			.map(|column| {
+				let value_type = column.type_constraint.get_type();
+				EmitColumn::new(
+					column.name.clone(),
+					value_type,
+					column.type_constraint.is_optional(),
+					None,
+				)
 			})
 			.collect::<Vec<_>>();
 		Self {
@@ -58,11 +71,11 @@ impl EmitCheck {
 				.user_columns()
 				.find(|bound| bound.name == column.name)
 				.and_then(|bound| bound.field_type.dictionary_id);
+			column.id_type = OnceCell::new();
 		}
 	}
 
 	pub(crate) fn check(&self, host: &mut dyn HostContext, diffs: &TargetedDiffs) -> Result<(), ValueError> {
-		let mut id_types: Option<Vec<Option<ValueType>>> = None;
 		for diff in diffs.iter() {
 			if diff.origin().is_some() {
 				return internal_err!("{} emits a diff that names an origin", self.operator);
@@ -81,24 +94,26 @@ impl EmitCheck {
 				);
 			}
 			for rows in [diff.pre(), diff.post()].into_iter().flatten() {
-				let id_types = id_types.get_or_insert_with(|| self.id_types(host));
+				self.resolve_id_types(host);
 				for row in rows.iter() {
-					self.check_row(row, id_types)?;
+					self.check_row(row)?;
 				}
 			}
 		}
 		Ok(())
 	}
 
-	fn id_types(&self, host: &mut dyn HostContext) -> Vec<Option<ValueType>> {
-		self.columns
-			.iter()
-			.flatten()
-			.map(|column| column.dictionary.and_then(|dictionary| host.dictionary_id_type(dictionary)))
-			.collect()
+	fn resolve_id_types(&self, host: &mut dyn HostContext) {
+		for column in self.columns.iter().flatten() {
+			if let (Some(dictionary), None) = (column.dictionary, column.id_type.get())
+				&& let Some(id_type) = host.dictionary_id_type(dictionary)
+			{
+				column.id_type.get_or_init(|| id_type);
+			}
+		}
 	}
 
-	fn check_row(&self, row: &Row, id_types: &[Option<ValueType>]) -> Result<(), ValueError> {
+	fn check_row(&self, row: &Row) -> Result<(), ValueError> {
 		if !row.bases().is_empty() {
 			return internal_err!(
 				"{} emits a row over {} base rows, an emitted row carries only its own cells",
@@ -127,13 +142,15 @@ impl EmitCheck {
 			))
 			.into());
 		}
-		for ((cell, column), id_type) in cells.iter().zip(columns).zip(id_types) {
-			self.check_cell(cell, column, *id_type)?;
+		for (cell, column) in cells.iter().zip(columns) {
+			if column.variant != Some(discriminant(cell)) {
+				self.check_cell(cell, column)?;
+			}
 		}
 		Ok(())
 	}
 
-	fn check_cell(&self, cell: &Value, column: &EmitColumn, id_type: Option<ValueType>) -> Result<(), ValueError> {
+	fn check_cell(&self, cell: &Value, column: &EmitColumn) -> Result<(), ValueError> {
 		let matches = match (cell, column.value_type) {
 			(
 				Value::Decimal(decimal),
@@ -148,8 +165,9 @@ impl EmitCheck {
 				},
 				ValueType::Any,
 			) => true,
-			(Value::DictionaryId(id, _), declared) => {
-				cell.get_type() == declared && id_type.is_none_or(|id_type| id.id_type() == id_type)
+			(Value::DictionaryId(id, decoded), ValueType::DictionaryId(declared)) => {
+				*decoded == declared
+					&& column.id_type.get().is_none_or(|id_type| id.id_type() == *id_type)
 			}
 			(cell, declared) => cell.get_type() == declared,
 		};
@@ -171,13 +189,39 @@ impl EmitCheck {
 	}
 }
 
-fn bound_column(bound: &LayoutColumn) -> EmitColumn {
-	EmitColumn {
-		name: bound.name.clone(),
-		value_type: bound.field_type.value_type,
-		optional: bound.field_type.optional,
-		dictionary: bound.field_type.dictionary_id,
+impl EmitColumn {
+	fn new(name: String, value_type: ValueType, optional: bool, dictionary: Option<DictionaryId>) -> Self {
+		Self {
+			name,
+			value_type,
+			variant: sole_variant(value_type),
+			optional,
+			dictionary,
+			id_type: OnceCell::new(),
+		}
 	}
+}
+
+fn bound_column(bound: &LayoutColumn) -> EmitColumn {
+	let field_type = &bound.field_type;
+	EmitColumn::new(bound.name.clone(), field_type.value_type, field_type.optional, field_type.dictionary_id)
+}
+
+fn sole_variant(value_type: ValueType) -> Option<Discriminant<Value>> {
+	let cell = match value_type {
+		ValueType::Decimal {
+			..
+		} => return None,
+		ValueType::Bool => Value::Bool(false),
+		ValueType::Utf8 => Value::Utf8(String::new()),
+		ValueType::Blob => Value::Blob(Blob::new(Vec::new())),
+		ValueType::Date => Value::Date(Date::default()),
+		ValueType::DateTime => Value::DateTime(DateTime::default()),
+		ValueType::Time => Value::Time(Time::default()),
+		ValueType::Duration => Value::Duration(Duration::default()),
+		number => Value::zero_of(&number)?,
+	};
+	Some(discriminant(&cell))
 }
 
 #[cfg(test)]

@@ -14,16 +14,21 @@ use reifydb_model::{
 };
 use reifydb_sdk::flow::{
 	operator::context::Target,
-	port::{EmitDiff, HostPort, HostPortClient, PortColumn},
+	port::{EmitDiff, HostPort, HostPortClient, PortColumn, shim::loopback::HostLoopback},
 };
 use reifydb_testing::sdk::operator::change::trigger;
 use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
+		blob::Blob,
 		constraint::{TypeConstraint, precision::Precision, scale::Scale},
+		date::Date,
+		datetime::DateTime,
 		decimal::Decimal,
 		dictionary::DictionaryEntryId,
+		duration::Duration,
+		time::Time,
 		value_type::ValueType,
 	},
 };
@@ -31,7 +36,7 @@ use reifydb_value::{
 use super::EmitCheck;
 use crate::{
 	dispatcher::HostDispatcher,
-	tests::{Fixture, HostLoopback, MINTS, OPERATOR, WIRES, Wire, at, emitted, layout, mint_cell, mint_id_type},
+	tests::{Fixture, MINTS, OPERATOR, WIRES, Wire, at, emitted, layout, mint_cell, mint_id_type},
 };
 
 fn column(name: &str, type_constraint: TypeConstraint) -> PortColumn {
@@ -62,7 +67,7 @@ fn emit_on(wire: Wire, output: &EmitCheck, diffs: Vec<EmitDiff>) -> Result<Targe
 		match wire {
 			Wire::Direct => dispatcher.emit(diff)?,
 			Wire::Bytes => HostPortClient {
-				transport: HostLoopback(&mut dispatcher),
+				transport: HostLoopback::new(&mut dispatcher),
 			}
 			.emit(diff)?,
 		}
@@ -236,6 +241,56 @@ fn a_dictionary_id_must_have_the_width_of_the_bound_dictionary() {
 		answer.expect("an id of the dictionary's own width is sound");
 	}
 	refused(&output, emitted([mint_cell(DictionaryEntryId::U64(1))], 1), "emits mint of");
+}
+
+#[test]
+fn a_cell_is_accepted_only_in_a_column_of_its_own_type() {
+	// The column decides by the shape of the cell alone, so two types that shared one shape would let wrong cells
+	// in.
+	let cells = [
+		Value::Bool(true),
+		Value::utf8("a"),
+		Value::Blob(Blob::new(vec![1])),
+		Value::Int8(1),
+		Value::Int16(1),
+		Value::Int32(1),
+		Value::Int64(1),
+		Value::Int128(1),
+		Value::Uint8(1),
+		Value::Uint16(1),
+		Value::Uint32(1),
+		Value::Uint64(1),
+		Value::Uint128(1),
+		Value::float32(1.0f32),
+		Value::float64(1.0f64),
+		Value::Date(Date::default()),
+		Value::DateTime(DateTime::default()),
+		Value::Time(Time::default()),
+		Value::Duration(Duration::default()),
+		Value::Decimal(Decimal::from(1i64)),
+		mint_cell(DictionaryEntryId::U32(1)),
+	];
+	for declared in &cells {
+		let output =
+			EmitCheck::declared("scripted", &[column("cell", TypeConstraint::of(declared.get_type()))]);
+		for cell in &cells {
+			for answer in insert(&output, emitted([cell.clone()], 1)) {
+				assert_eq!(answer.is_ok(), cell == declared, "{cell:?} in a column of {declared:?}");
+			}
+		}
+	}
+}
+
+#[test]
+fn a_rebound_column_forgets_the_id_width_of_its_old_dictionary() {
+	// A width kept from the old dictionary would refuse every id of the new one.
+	let mut output = EmitCheck::declared("scripted", &[column("mint", TypeConstraint::of(mint_id_type()))]);
+	output.bind(&layout(&[("mint", mint_id_type(), false, Some(MINTS))]));
+	refused(&output, emitted([mint_cell(DictionaryEntryId::U64(1))], 1), "emits mint of");
+	output.bind(&layout(&[("mint", mint_id_type(), false, None)]));
+	for answer in insert(&output, emitted([mint_cell(DictionaryEntryId::U64(1))], 1)) {
+		answer.expect("a column without a dictionary holds ids of any width");
+	}
 }
 
 #[test]

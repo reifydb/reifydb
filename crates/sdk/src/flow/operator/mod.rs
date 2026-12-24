@@ -8,6 +8,8 @@ pub mod context;
 pub mod extern_c;
 #[cfg(all(feature = "mount", reifydb_target = "host"))]
 pub mod mount;
+#[cfg(any(test, feature = "testing"))]
+pub mod sample;
 pub mod state;
 pub mod timer;
 pub mod view;

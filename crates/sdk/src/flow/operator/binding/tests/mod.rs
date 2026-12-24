@@ -23,7 +23,6 @@ mod calls;
 mod emit;
 mod guest;
 mod host;
-mod operators;
 mod paging;
 
 const NODE: OperatorId = OperatorId(7);

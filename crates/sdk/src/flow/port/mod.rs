@@ -49,6 +49,7 @@ pub mod hash;
 pub mod message;
 #[cfg(any(test, feature = "testing"))]
 pub mod sample;
+pub mod shim;
 
 pub const OPERATOR_PORT_ABI_TAG: u64 = mix(mix(HOST_PORT_HASH, GUEST_PORT_HASH), LEAF_CODEC_VERSION);
 

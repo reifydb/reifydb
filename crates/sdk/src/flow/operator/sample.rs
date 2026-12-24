@@ -45,7 +45,7 @@ use crate::{
 	row,
 };
 
-pub(crate) const NAMES: DictionaryId = DictionaryId(9);
+pub const NAMES: DictionaryId = DictionaryId(9);
 const COUNTED: &[OperatorColumn] = &[column("name", ValueType::Utf8), column("count", ValueType::Uint64)];
 const BARS: &[OperatorColumn] = &[
 	column("name", ValueType::Utf8),
@@ -107,7 +107,7 @@ fn group(name: &str) -> GroupId {
 	GroupId::of(&EncodedKey::new(name))
 }
 
-pub(crate) struct Counter {
+pub struct Counter {
 	seen: u64,
 }
 
@@ -169,12 +169,12 @@ impl ManagedOperator for Counter {
 
 	fn sample(&self) -> Option<OperatorSample> {
 		let mut sample = OperatorSample::default();
-		sample.drops.inserts_past_seal = Some(self.seen);
+		sample.drops.refused_session_rows = Some(self.seen);
 		Some(sample)
 	}
 }
 
-pub(crate) struct Latest;
+pub struct Latest;
 
 metadata!(Latest, "latest", COUNTED);
 
@@ -208,7 +208,7 @@ impl UnmanagedOperator for Latest {
 	}
 }
 
-pub(crate) struct Rename;
+pub struct Rename;
 
 metadata!(Rename, "rename", COUNTED);
 
@@ -237,7 +237,7 @@ impl NostateOperator for Rename {
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
-pub(crate) struct Bar {
+pub struct Bar {
 	name: String,
 	start: u64,
 	total: f64,
@@ -303,7 +303,7 @@ macro_rules! windowed {
 	};
 }
 
-pub(crate) struct Bars;
+pub struct Bars;
 
 metadata!(Bars, "bars", BARS);
 windowed!(Bars, EntryMapAccumulator<u64, f64>, Bar);
@@ -321,7 +321,7 @@ impl Emit for Bars {
 	}
 }
 
-pub(crate) struct RollingBars;
+pub struct RollingBars;
 
 metadata!(RollingBars, "rolling_bars", BARS);
 windowed!(RollingBars, KeyedInvertibleAccumulator<u64, Moments>, Bar);
@@ -344,7 +344,7 @@ impl Emit for RollingBars {
 	}
 }
 
-pub(crate) struct CarriedBars;
+pub struct CarriedBars;
 
 metadata!(CarriedBars, "carried_bars", BARS);
 windowed!(CarriedBars, EntryMapAccumulator<u64, f64>, Bar);
@@ -372,7 +372,7 @@ impl CarryEmit for CarriedBars {
 	}
 }
 
-pub(crate) struct TopRows;
+pub struct TopRows;
 
 metadata!(TopRows, "top_rows", BARS);
 windowed!(TopRows, KeyedInvertibleAccumulator<u64, Moments>, BTreeMap<u32, Bar>);
@@ -401,11 +401,11 @@ impl Emit for TopRows {
 	}
 }
 
-pub(crate) fn at(millis: i64) -> DateTime {
+pub fn at(millis: i64) -> DateTime {
 	DateTime::from_millis(millis)
 }
 
-pub(crate) struct Sides;
+pub struct Sides;
 
 metadata!(Sides, "sides", COUNTED);
 

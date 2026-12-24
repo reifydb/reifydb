@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::num::NonZeroUsize;
+
+use crate::flow::{
+	operator::{MountedOperator, OperatorMetadata},
+	port::{
+		GuestPort, HostPortClient, dispatch_guest_port,
+		message::{HostTransport, PortError},
+	},
+};
+
+pub mod in_process;
+#[cfg(any(test, feature = "testing"))]
+pub mod loopback;
+
+pub trait Shim {
+	type Guest<M: MountedOperator + OperatorMetadata + 'static>: GuestPort + Send + 'static;
+
+	fn page(&self) -> NonZeroUsize;
+
+	fn guest<M: MountedOperator + OperatorMetadata + 'static>(&self) -> Self::Guest<M>;
+}
+
+pub fn answer(guest: &mut impl GuestPort, host: impl HostTransport, message: &[u8]) -> Result<Vec<u8>, PortError> {
+	let mut host = HostPortClient {
+		transport: host,
+	};
+	dispatch_guest_port(guest, &mut host, message)
+}

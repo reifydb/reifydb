@@ -25,13 +25,7 @@ use reifydb_value::{
 	},
 };
 
-use super::{
-	NODE,
-	host::MemoryHost,
-	info,
-	operators::{Bars, CarriedBars, Counter, Latest, NAMES, Rename, RollingBars, Sides, TopRows, at},
-	page, text,
-};
+use super::{NODE, host::MemoryHost, info, page, text};
 use crate::{
 	error::SdkError,
 	flow::{
@@ -39,6 +33,7 @@ use crate::{
 			ManagedMount, MountedOperator, NostateMount, OperatorMetadata, UnmanagedMount,
 			binding::OperatorGuest,
 			context::Target,
+			sample::{Bars, CarriedBars, Counter, Latest, NAMES, Rename, RollingBars, Sides, TopRows, at},
 			timer::Timer,
 			windowed::{
 				row::{Carry, RowDriver},
@@ -46,8 +41,8 @@ use crate::{
 			},
 		},
 		port::{
-			CallInfo, DiffDictionaries, GuestPort, GuestPortClient, OperatorDescriptor,
-			tests::GuestLoopback,
+			CallInfo, DiffDictionaries, GuestPort, OperatorDescriptor,
+			shim::{Shim, in_process::InProcess, loopback::Loopback},
 		},
 	},
 };
@@ -151,28 +146,25 @@ fn drive(
 	}
 }
 
-fn loopback<M>(page: NonZeroUsize) -> GuestPortClient<GuestLoopback<OperatorGuest<M>>>
-where
-	M: MountedOperator + OperatorMetadata,
-{
-	GuestPortClient {
-		transport: GuestLoopback(OperatorGuest::new(page)),
+fn loopback(page: NonZeroUsize) -> Loopback {
+	Loopback {
+		page,
 	}
 }
 
 fn same_everywhere<M>(with: &ApplyWith, steps: &[Step], forgets_groups: bool) -> (Outcome, MemoryHost)
 where
-	M: MountedOperator + OperatorMetadata,
+	M: MountedOperator + OperatorMetadata + 'static,
 {
 	let mut host = MemoryHost::new(NODE);
-	let outcome = drive(OperatorGuest::<M>::new(NonZeroUsize::MAX), &mut host, with, steps, forgets_groups);
+	let outcome = drive(InProcess.guest::<M>(), &mut host, with, steps, forgets_groups);
 	assert_eq!(outcome.results, vec![Ok(()); outcome.results.len()]);
 	for size in [1, 2, usize::MAX] {
 		let mut direct_host = MemoryHost::new(NODE);
 		let guest = OperatorGuest::<M>::new(page(size));
 		let direct = drive(guest, &mut direct_host, with, steps, forgets_groups);
 		let mut bytes_host = MemoryHost::new(NODE);
-		let bytes = drive(loopback::<M>(page(size)), &mut bytes_host, with, steps, forgets_groups);
+		let bytes = drive(loopback(page(size)).guest::<M>(), &mut bytes_host, with, steps, forgets_groups);
 		assert_eq!(direct, outcome, "direct, page {size}");
 		assert_eq!(bytes, outcome, "through bytes, page {size}");
 		assert_eq!(bytes_host.calls, direct_host.calls, "the host calls through bytes, page {size}");
@@ -244,7 +236,7 @@ fn a_managed_guest_behaves_the_same_direct_and_through_bytes() {
 			(Target::All, "remove", counted("eth", 1)),
 		]
 	);
-	assert_eq!(outcome.sample.unwrap().drops.inserts_past_seal, Some(703), "state must live across calls");
+	assert_eq!(outcome.sample.unwrap().drops.refused_session_rows, Some(703), "state must live across calls");
 	assert_eq!(outcome.descriptor.class, OperatorClass::Managed);
 }
 
@@ -352,6 +344,24 @@ fn a_top_k_guest_behaves_the_same_direct_and_through_bytes() {
 	assert!(cells(&host).iter().any(|(_, kind, _)| *kind == "remove"), "an aged out rank must be removed");
 }
 
+fn range_calls(guest: impl GuestPort) -> usize {
+	let mut host = MemoryHost::new(NODE);
+	drive(guest, &mut host, &windowed(rolling()), STREAM, false);
+	host.called("state_range")
+}
+
+#[test]
+fn a_shim_reads_ranges_in_pages_of_its_own_size() {
+	// a paged in-process shim pays extra seeks that no output shows, a one-page loopback leaves the pages untested
+	type Rolling = RowDriver<RollingBars>;
+	let whole = range_calls(OperatorGuest::<Rolling>::new(NonZeroUsize::MAX));
+	let single = range_calls(OperatorGuest::<Rolling>::new(page(1)));
+	assert!(single > whole, "the stream must read a range of more than one row");
+	assert_eq!(range_calls(InProcess.guest::<Rolling>()), whole);
+	assert_eq!(range_calls(loopback(page(1)).guest::<Rolling>()), single);
+	assert_eq!((InProcess.page(), loopback(page(1)).page()), (NonZeroUsize::MAX, page(1)));
+}
+
 type Counting = OperatorGuest<ManagedMount<Counter>>;
 
 #[test]
@@ -389,7 +399,11 @@ fn a_call_before_create_and_a_second_create_are_errors() {
 		text(guest.create(OperatorId(8), &params(), &forget(1))),
 		"counter already runs as operator 7, it cannot be created again as operator 8"
 	);
-	assert_eq!(guest.sample().unwrap().unwrap().drops.inserts_past_seal, Some(700), "the first instance must stay");
+	assert_eq!(
+		guest.sample().unwrap().unwrap().drops.refused_session_rows,
+		Some(700),
+		"the first instance must stay"
+	);
 }
 
 fn refused_create(mut guest: impl GuestPort) -> [ValueError; 2] {
@@ -403,7 +417,7 @@ fn refused_create(mut guest: impl GuestPort) -> [ValueError; 2] {
 #[test]
 fn a_failed_create_returns_its_error_and_leaves_nothing_behind() {
 	let direct = refused_create(OperatorGuest::<NostateMount<Rename>>::new(page(1)));
-	let bytes = refused_create(loopback::<NostateMount<Rename>>(page(1)));
+	let bytes = refused_create(loopback(page(1)).guest::<NostateMount<Rename>>());
 	assert!(direct[0].0.message.contains("Configuration error: rename refuses Uint8(3)"), "{}", direct[0]);
 	for (direct, bytes) in direct.iter().zip(&bytes) {
 		assert_eq!((&direct.0.code, &direct.0.message), (&bytes.0.code, &bytes.0.message));
@@ -444,7 +458,7 @@ fn an_error_of_the_operator_ends_the_call_the_same_way_on_both_paths() {
 		key: b"nobody",
 	};
 	let mut direct = Counting::new(page(1));
-	let mut bytes = loopback::<ManagedMount<Counter>>(page(1));
+	let mut bytes = loopback(page(1)).guest::<ManagedMount<Counter>>();
 	direct.create(NODE, &params(), &forget(1)).unwrap();
 	bytes.create(NODE, &params(), &forget(1)).unwrap();
 	let direct: ValueError = direct.on_timer(&mut MemoryHost::new(NODE), info(), timer()).unwrap_err().into();
@@ -475,7 +489,7 @@ fn a_dictionary_column_reads_each_side_through_the_values_sent_for_it() {
 	}];
 	let bound = operator_layout(fields()).unwrap();
 	assert_sides(OperatorGuest::<NostateMount<Sides>>::new(page(1)), &bound, &change, &sides);
-	assert_sides(loopback::<NostateMount<Sides>>(page(1)), &bound, &change, &sides);
+	assert_sides(loopback(page(1)).guest::<NostateMount<Sides>>(), &bound, &change, &sides);
 }
 
 fn assert_sides(mut guest: impl GuestPort, layout: &RowLayout, change: &Change, sides: &[DiffDictionaries]) {

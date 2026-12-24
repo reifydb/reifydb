@@ -29,7 +29,9 @@ use reifydb_sdk::{
 		operator::{context::Target, timer::Timer as GuestTimer},
 		port::{
 			CallInfo, DiffDictionaries, EmitDiff, GuestPort, GuestPortClient, HostPort, OperatorDescriptor,
-			PortColumn, message::GuestTransport,
+			PortColumn,
+			message::GuestTransport,
+			shim::loopback::{GuestLoopback, over_bytes},
 		},
 	},
 };
@@ -41,9 +43,7 @@ use reifydb_value::{
 };
 
 use super::PortOperator;
-use crate::tests::{
-	Fixture, GuestLoopback, MINTS, OPERATOR, WIRES, Wire, at, emitted, key, layout, mint_id_type, over_bytes, pod,
-};
+use crate::tests::{Fixture, MINTS, OPERATOR, WIRES, Wire, at, emitted, key, layout, mint_id_type, pod};
 
 const CHILD: &str = "REIFYDB_FLOW_HOST_CHILD";
 

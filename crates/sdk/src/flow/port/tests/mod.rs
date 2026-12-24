@@ -5,15 +5,7 @@ use std::fmt::Debug;
 
 use reifydb_codec::{error::DecodeError, writer::Writer};
 
-use crate::{
-	error::SdkError,
-	flow::port::{
-		GuestPort, HostPort, HostPortClient,
-		codec::PortEncode,
-		dispatch_guest_port, dispatch_host_port,
-		message::{GuestTransport, HostTransport},
-	},
-};
+use crate::{error::SdkError, flow::port::codec::PortEncode};
 
 mod allocation;
 mod change;
@@ -77,31 +69,6 @@ macro_rules! for_each_leaf {
 }
 
 pub(crate) use for_each_leaf;
-
-pub(crate) struct HostLoopback<'port, P>(pub(crate) &'port mut P);
-
-impl<P> HostTransport for HostLoopback<'_, P>
-where
-	P: HostPort,
-{
-	fn call(&mut self, message: &[u8]) -> Result<Vec<u8>, SdkError> {
-		Ok(dispatch_host_port(self.0, message)?)
-	}
-}
-
-pub(crate) struct GuestLoopback<P>(pub(crate) P);
-
-impl<P> GuestTransport for GuestLoopback<P>
-where
-	P: GuestPort,
-{
-	fn call(&mut self, back: &mut impl HostPort, message: &[u8]) -> Result<Vec<u8>, SdkError> {
-		let mut host = HostPortClient {
-			transport: HostLoopback(back),
-		};
-		Ok(dispatch_guest_port(&mut self.0, &mut host, message)?)
-	}
-}
 
 pub(crate) fn encoded<T>(value: &T) -> Vec<u8>
 where

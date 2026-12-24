@@ -22,10 +22,7 @@ use reifydb_model::{
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::port::{
-		GuestPort, GuestPortClient, HostPort, HostPortClient, dispatch_guest_port, dispatch_host_port,
-		message::{GuestTransport, HostTransport},
-	},
+	flow::port::{HostPort, HostPortClient, shim::loopback::HostLoopback},
 };
 use reifydb_store_operator::{api::StateWrite, types::classify_slice};
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
@@ -43,6 +40,8 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{dispatcher::HostDispatcher, emit::EmitCheck};
 
+mod paths;
+
 pub(crate) const OPERATOR: OperatorId = OperatorId(7);
 pub(crate) const MEMBER: OperatorId = OperatorId(8);
 pub(crate) const MINTS: DictionaryId = DictionaryId(41);
@@ -54,31 +53,6 @@ static LSN: AtomicU64 = AtomicU64::new(1);
 pub(crate) enum Wire {
 	Direct,
 	Bytes,
-}
-
-pub(crate) struct HostLoopback<'port, P>(pub(crate) &'port mut P);
-
-impl<P: HostPort> HostTransport for HostLoopback<'_, P> {
-	fn call(&mut self, message: &[u8]) -> Result<Vec<u8>, SdkError> {
-		Ok(dispatch_host_port(self.0, message)?)
-	}
-}
-
-pub(crate) struct GuestLoopback<G>(pub(crate) G);
-
-impl<G: GuestPort> GuestTransport for GuestLoopback<G> {
-	fn call(&mut self, back: &mut impl HostPort, message: &[u8]) -> Result<Vec<u8>, SdkError> {
-		let mut host = HostPortClient {
-			transport: HostLoopback(back),
-		};
-		Ok(dispatch_guest_port(&mut self.0, &mut host, message)?)
-	}
-}
-
-pub(crate) fn over_bytes<G: GuestPort>(guest: G) -> GuestPortClient<GuestLoopback<G>> {
-	GuestPortClient {
-		transport: GuestLoopback(guest),
-	}
 }
 
 pub(crate) struct Fixture {
@@ -113,7 +87,7 @@ impl Fixture {
 		let answer = match wire {
 			Wire::Direct => guest(&mut dispatcher),
 			Wire::Bytes => guest(&mut HostPortClient {
-				transport: HostLoopback(&mut dispatcher),
+				transport: HostLoopback::new(&mut dispatcher),
 			}),
 		};
 		(answer, dispatcher.finish())
@@ -150,11 +124,16 @@ impl Fixture {
 	}
 
 	pub(crate) fn dictionary(&mut self, values: &[Value]) -> Vec<DictionaryEntryId> {
+		self.dictionary_as(MINTS, values)
+	}
+
+	fn dictionary_as(&mut self, id: DictionaryId, values: &[Value]) -> Vec<DictionaryEntryId> {
+		let dictionary = utf8_dictionary(id);
 		let cache = self.txn.catalog().cache();
 		cache.set_namespace(NamespaceId::SYSTEM, CommitVersion(1), Some(Namespace::system()));
-		cache.set_dictionary(MINTS, CommitVersion(1), Some(mints()));
+		cache.set_dictionary(id, CommitVersion(1), Some(dictionary.clone()));
 		self.txn.dictionary_allocators()
-			.intern_batch(&mints(), values)
+			.intern_batch(&dictionary, values)
 			.unwrap()
 			.into_iter()
 			.map(|interned| interned.id)
@@ -162,9 +141,9 @@ impl Fixture {
 	}
 }
 
-fn mints() -> Dictionary {
+fn utf8_dictionary(id: DictionaryId) -> Dictionary {
 	Dictionary {
-		id: MINTS,
+		id,
 		namespace: NamespaceId::SYSTEM,
 		name: "mints".to_string(),
 		value_type: ValueType::Utf8,
@@ -215,6 +194,7 @@ pub(crate) fn layout(columns: &[(&str, ValueType, bool, Option<DictionaryId>)]) 
 				bytes_max: None,
 				dictionary_id: *dictionary_id,
 				sumtype: None,
+				none_only: false,
 			},
 		)
 	}))

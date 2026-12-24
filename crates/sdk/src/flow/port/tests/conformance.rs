@@ -23,7 +23,8 @@ use crate::{
 			guest_port_conformance, host_port_conformance,
 			message::{HostTransport, PortError},
 			sample::sample,
-			tests::{GuestLoopback, HostLoopback, encoded, engine_text},
+			shim::loopback::{GuestLoopback, HOST_CALLS_MAX, HostLoopback, over_bytes},
+			tests::{encoded, engine_text},
 		},
 	},
 };
@@ -33,16 +34,14 @@ fn the_host_port_conforms_direct_and_through_bytes() {
 	host_port_conformance(HostPortEcho::default());
 	let mut echo = HostPortEcho::default();
 	host_port_conformance(HostPortClient {
-		transport: HostLoopback(&mut echo),
+		transport: HostLoopback::new(&mut echo),
 	});
 }
 
 #[test]
 fn the_guest_port_conforms_direct_and_through_bytes() {
 	guest_port_conformance(GuestPortEcho::default());
-	guest_port_conformance(GuestPortClient {
-		transport: GuestLoopback(GuestPortEcho::default()),
-	});
+	guest_port_conformance(over_bytes(GuestPortEcho::default()));
 }
 
 struct Calling {
@@ -95,11 +94,9 @@ impl GuestPort for Calling {
 }
 
 fn calling() -> GuestPortClient<GuestLoopback<Calling>> {
-	GuestPortClient {
-		transport: GuestLoopback(Calling {
-			stored: None,
-		}),
-	}
+	over_bytes(Calling {
+		stored: None,
+	})
 }
 
 #[test]
@@ -147,6 +144,27 @@ impl HostTransport for &mut Ranged {
 			_ => Err(SdkError::Other("the host only knows ranges".to_string())),
 		}
 	}
+}
+
+#[test]
+fn a_loopback_guest_that_never_stops_calling_ends_in_an_error() {
+	// without the limit a range that never moves on hangs the test run instead of failing it
+	let mut ranged = Ranged {
+		asked: Vec::new(),
+	};
+	let mut port = HostPortClient {
+		transport: &mut ranged,
+	};
+	let mut host = HostPortClient {
+		transport: HostLoopback::new(&mut port),
+	};
+	let mut read =
+		|| host.state_range(GroupId::ROOT, KeyspaceId::EMIT, Bound::Unbounded, Bound::Unbounded, sample(1));
+	for _ in 0..HOST_CALLS_MAX {
+		read().unwrap();
+	}
+	assert!(engine_text(read()).contains("more than 100000 host calls"));
+	assert_eq!(ranged.asked.len(), HOST_CALLS_MAX);
 }
 
 #[test]
