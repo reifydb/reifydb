@@ -9,6 +9,7 @@ use reifydb_codec::{
 };
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
+	internal_err,
 	key::{
 		any::TaggedKey,
 		operator::{
@@ -81,7 +82,14 @@ fn mint(txn: &mut impl FlowTransaction, operator: OperatorId, count: u64) -> Res
 		Some(row) => decode::<u64>(row)?,
 		None => 1,
 	};
-	counter.set(0, (seed + count).encode_state()?);
+	let Some(next) = seed.checked_add(count) else {
+		return internal_err!(
+			"operator {} cannot mint {count} row numbers from {seed}, the counter ends at {}",
+			operator.0,
+			u64::MAX
+		);
+	};
+	counter.set(0, next.encode_state()?);
 	txn.state_write_batch(operator, counter)?;
 	Ok(seed)
 }

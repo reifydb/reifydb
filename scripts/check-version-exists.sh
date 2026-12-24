@@ -56,6 +56,7 @@ RUST_CRATES=(
     "reifydb-core"
     "reifydb-derive"
     "reifydb-engine"
+    "reifydb-flow-host"
     "reifydb-flow-window"
     "reifydb-routine"
     "reifydb-macro"

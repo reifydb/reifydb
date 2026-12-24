@@ -8,6 +8,8 @@ use reifydb_value::{
 
 use crate::{error::diagnostic::flow::flow_diagnostic, interface::catalog::flow::OperatorId};
 
+pub const FLOW_OPERATOR_DECLARATION_MISMATCH: &str = "FLOW_100";
+
 pub fn flow_operator_with_slots_span(key: &str, count: u64) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_063",
@@ -213,7 +215,7 @@ pub fn flow_operator_timer_kind_not_batched(kind: &str) -> Diagnostic {
 
 pub fn flow_operator_declaration_mismatch(message: String) -> Diagnostic {
 	flow_diagnostic(
-		"FLOW_100",
+		FLOW_OPERATOR_DECLARATION_MISMATCH,
 		message,
 		"The operator's declared input or output columns do not match the columns it receives or emits. Make the \
 		 operator declaration match the view, or change the view to match the operator.",

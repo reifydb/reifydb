@@ -3,7 +3,10 @@
 
 use std::{error, fmt};
 
-use reifydb_model::{error::diagnostic::flow::operator::flow_operator_declaration_mismatch, internal};
+use reifydb_model::{
+	error::diagnostic::flow::operator::{FLOW_OPERATOR_DECLARATION_MISMATCH, flow_operator_declaration_mismatch},
+	internal,
+};
 use reifydb_value::{
 	error::{ColumnReadReason, ValueError},
 	value::value_type::ValueType,
@@ -77,6 +80,16 @@ impl fmt::Display for SdkError {
 }
 
 impl error::Error for SdkError {}
+
+impl SdkError {
+	pub fn is_declaration_mismatch(&self) -> bool {
+		match self {
+			SdkError::DeclarationMismatch(_) => true,
+			SdkError::Engine(err) => err.0.code == FLOW_OPERATOR_DECLARATION_MISMATCH,
+			_ => false,
+		}
+	}
+}
 
 impl From<SdkError> for ValueError {
 	fn from(err: SdkError) -> Self {
