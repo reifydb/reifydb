@@ -149,13 +149,6 @@ impl StateWrite for MemoryOnlyOperatorStore {
 		}
 		let (state, queued) = split_operator_queue_writes(writes);
 		let mut current = self.checkpoints.lock();
-		for (flow, checkpoint) in checkpoints {
-			if current.get(flow).is_some_and(|existing| checkpoint.version < existing.version) {
-				return Err(StoreOperatorError::CheckpointOutOfRange {
-					flow: *flow,
-				});
-			}
-		}
 		self.buffer.record(&state, Removal::Erase);
 		for (flow, checkpoint) in checkpoints {
 			current.insert(*flow, *checkpoint);

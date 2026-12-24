@@ -200,7 +200,6 @@ impl StateWrite for BufferedDiskOperatorStore {
 		let (state, queued) = split_operator_queue_writes(writes);
 		{
 			let _applying = self.flush.apply_guard();
-			self.check_checkpoints(checkpoints)?;
 			self.flush.record_lsn(lsn);
 			self.buffer.record(&state, Removal::Tombstone);
 			self.flush.record_applied(checkpoints, checkpoint_deletes, forgets);
