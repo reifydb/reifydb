@@ -16,7 +16,7 @@ use reifydb_wasm::{
 	stack_size::StackSize,
 };
 
-const WASM_OPERATOR_FUEL: u64 = 10_000_000;
+const WASM_OPERATOR_FUEL: u64 = 200_000_000_000;
 const MEMORY_BYTES_MAX: usize = 4 * MESSAGE_BYTES_MAX;
 const STACK_BYTES_MAX: usize = 512 * 1024;
 

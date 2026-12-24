@@ -277,7 +277,7 @@ fn failing_operator() -> PortOperator<GuestPortClient<WasmGuest>> {
 			(return {}))
 			(return {}))
 			(return {}))
-			(loop $on (br $on)))
+			(loop $on (memory.fill (i32.const 0) (i32.const 0) (i32.const 65536)) (br $on)))
 			(call $panic (i32.const 0) (i32.const 15)))
 			(unreachable)"#,
 		piece(REPLY, descriptor.len()),
