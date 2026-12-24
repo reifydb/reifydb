@@ -8,7 +8,7 @@ export interface SkeletonProps {
 export function Skeleton({ className = "" }: SkeletonProps) {
   return (
     <div
-      className={`rounded-[var(--radius-sm)] bg-bg-tertiary animate-pulse ${className}`}
+      className={`rounded-sm bg-bg-tertiary ${className}`}
     />
   );
 }

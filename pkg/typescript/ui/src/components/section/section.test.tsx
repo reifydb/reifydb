@@ -15,13 +15,13 @@ describe("Section", () => {
   it("plain is the default tone", () => {
     const { container } = render(<Section>body</Section>);
     expect(container.firstElementChild).toHaveClass("bg-bg-primary");
-    expect(container.firstElementChild).not.toHaveClass("bg-bg-tint");
+    expect(container.firstElementChild).not.toHaveClass("bg-bg-tertiary");
   });
 
   it("tint uses the tint background", () => {
     // Alternating white and tint sections must stay distinguishable.
     const { container } = render(<Section tone="tint">body</Section>);
-    expect(container.firstElementChild).toHaveClass("bg-bg-tint");
+    expect(container.firstElementChild).toHaveClass("bg-bg-tertiary");
     expect(container.firstElementChild).not.toHaveClass("bg-bg-primary");
   });
 

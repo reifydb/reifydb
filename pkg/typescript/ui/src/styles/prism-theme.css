@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright (c) 2026 ReifyDB */
-/* Light Prism theme - navy ink on light code surfaces. */
 
 code[class*="language-"],
 pre[class*="language-"] {
-  color: var(--color-code-text);
+  color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: 0.875em;
   line-height: 1.6;
@@ -15,7 +14,7 @@ pre[class*="language-"] {
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: var(--color-code-text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 
@@ -29,7 +28,7 @@ pre[class*="language-"] {
 .token.atrule,
 .token.important,
 .token.selector {
-  color: var(--color-primary-dark);
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
@@ -38,13 +37,13 @@ pre[class*="language-"] {
 .token.attr-value,
 .token.builtin,
 .token.regex {
-  color: var(--color-accent-red);
+  color: var(--color-text-secondary);
 }
 
 .token.number,
 .token.constant,
 .token.symbol {
-  color: var(--color-primary-dark);
+  color: var(--color-text-primary);
 }
 
 .token.function,
@@ -63,7 +62,7 @@ pre[class*="language-"] {
 }
 
 .token.inserted {
-  color: #16a34a;
+  color: var(--color-status-success);
 }
 
 .token.deleted {

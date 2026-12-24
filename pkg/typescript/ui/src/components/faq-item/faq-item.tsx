@@ -20,7 +20,7 @@ export function FaqItem({ question, answer }: FaqItemProps) {
       >
         <svg
           viewBox="0 0 24 24"
-          className={`h-3.5 w-3.5 shrink-0 text-accent-ink transition-transform ${isOpen ? "rotate-90" : ""}`}
+          className={`h-3.5 w-3.5 shrink-0 text-text-primary ${isOpen ? "rotate-90" : ""}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="2.5"

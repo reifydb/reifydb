@@ -4,12 +4,12 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: ["src/index.ts", "src/vite.ts"],
   format: ["esm", "cjs"],
   dts: true,
   sourcemap: true,
   clean: true,
-  external: ["react", "react-dom", "prismjs"],
+  external: ["react", "react-dom", "prismjs", "vite"],
   outExtension({ format }) {
     return {
       js: format === "esm" ? ".mjs" : ".cjs",

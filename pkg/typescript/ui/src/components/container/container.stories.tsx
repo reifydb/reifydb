@@ -15,13 +15,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Wide: Story = {
   args: {
-    children: <div className="border border-rule p-4">Wide container, 1280px max</div>,
+    children: <div className="border border-border-default p-4">Wide container, 1280px max</div>,
   },
 };
 
 export const Narrow: Story = {
   args: {
     width: "narrow",
-    children: <div className="border border-rule p-4">Narrow container, 768px max for prose</div>,
+    children: <div className="border border-border-default p-4">Narrow container, 768px max for prose</div>,
   },
 };

@@ -57,3 +57,20 @@ describe("Table", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 });
+
+describe("TableRow", () => {
+  it("never fades its background", () => {
+    // A live insert moves every row; with a transition the rows animate on each push instead of showing the change at once.
+    render(
+      <table>
+        <tbody>
+          <TableRow>
+            <TableCell>Data</TableCell>
+          </TableRow>
+        </tbody>
+      </table>,
+    );
+    const classes = screen.getByRole("row").className.split(/\s+/);
+    expect(classes.filter((name) => /^(transition|animate)/.test(name))).toEqual([]);
+  });
+});

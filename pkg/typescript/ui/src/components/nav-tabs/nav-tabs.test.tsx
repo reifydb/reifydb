@@ -21,7 +21,7 @@ describe("NavTabs", () => {
 
   it("applies active styling to active item (underline)", () => {
     render(<NavTabs items={items} variant="underline" />);
-    expect(screen.getByText("Overview").className).toContain("border-primary");
+    expect(screen.getByText("Overview").className).toContain("border-action");
     expect(screen.getByText("Settings").className).toContain("border-transparent");
   });
 

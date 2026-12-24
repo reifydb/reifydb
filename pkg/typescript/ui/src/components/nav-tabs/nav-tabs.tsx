@@ -18,14 +18,14 @@ export interface NavTabsProps {
 
 const variantStyles = {
   underline: {
-    container: "flex border-b border-border-light bg-transparent",
-    item: "px-5 py-2.5 text-sm font-medium transition-colors border-b-2",
-    active: "border-primary font-semibold text-text-primary",
+    container: "flex border-b border-border-default bg-transparent",
+    item: "px-5 py-2.5 text-sm font-medium border-b-2",
+    active: "border-action font-semibold text-text-primary",
     inactive: "border-transparent text-text-muted hover:text-text-primary",
   },
   pill: {
     container: "flex items-center gap-1",
-    item: "px-3 py-2 text-sm font-medium transition-colors rounded-[var(--radius-sm)]",
+    item: "px-3 py-2 text-sm font-medium rounded-sm",
     active: "bg-bg-tertiary text-text-primary",
     inactive: "text-text-muted hover:bg-bg-secondary hover:text-text-primary",
   },

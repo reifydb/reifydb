@@ -2,88 +2,36 @@
 /* Copyright (c) 2026 ReifyDB */
 
 @theme {
-  --color-bg-primary: #ffffff;
-  --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f3f5f9;
-  --color-bg-tint: #f7f9fc;
-  --color-bg-elevated: #e6ebf3;
+  --color-bg-primary: light-dark(#e8e8e4, #1b1d1e);
+  --color-bg-secondary: light-dark(#f2f2ef, #232627);
+  --color-bg-tertiary: light-dark(#e1e1dc, #292d2e);
+  --color-bg-elevated: light-dark(#dadad5, #2f3334);
+  --color-border-default: light-dark(#c6c6c0, #3c4142);
+  --color-text-primary: light-dark(#292b2c, #d6d7d3);
+  --color-text-secondary: light-dark(#444748, #b7b9b6);
+  --color-text-muted: light-dark(#5b5e5f, #9a9d9b);
+  --color-action: light-dark(#292b2c, #cfcfca);
+  --color-on-action: light-dark(#f2f2ef, #1b1d1e);
+  --color-live: light-dark(#744a00, #e0a53c);
+  --color-mark: light-dark(#edb347, #e0a53c);
+  --color-on-mark: light-dark(#2a2008, #2a2008);
+  --color-state-change: light-dark(#f0d9a4, #5a4216);
+  --color-state-delete: light-dark(#ebcdc6, #552f2b);
+  --color-status-success: light-dark(#1f6540, #7db597);
+  --color-status-warning: light-dark(#8f4210, #e59a6b);
+  --color-status-error: light-dark(#9c2c27, #ec8f9b);
 
-  --color-text-primary: #13294b;
-  --color-text-secondary: #33476b;
-  --color-text-muted: #566685;
+  --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-medium: 0 8px 20px -10px rgba(0, 0, 0, 0.25);
+  --shadow-large: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
 
-  /* Primary Colors - Navy ink */
-  --color-primary: #3d5480;
-  --color-primary-light: #62769c;
-  --color-primary-dark: #0b1a31;
-
-  --color-accent-red: #b3261e;
-  --color-accent-ink: #13294b;
-  --color-core: #13294b;
-
-  --color-state-insert: #f3dda4;
-  --color-state-update: #c9d6ec;
-  --color-state-delete: #efc3bc;
-  --color-state-path: var(--color-accent-red);
-
-  /* Forest Green - Secondary CTA */
-  --color-forest: #166534;
-  --color-forest-border: #14572f;
-
-  --color-border-default: #8593ac;
-  --color-border-light: #13294b1f;
-  --color-border-subtle: #13294b33;
-  --color-border-ghost: #13294b4d;
-  --color-rule-strong: #13294b;
-  --color-rule-weak: #13294b33;
-  --color-rule: var(--color-rule-weak);
-  --color-grid: #e6ebf3;
-
-  /* Form inputs - fields blend into the page */
-  --color-input-bg: #ffffff;
-  --color-input-bg-focus: #f3f5f9;
-
-  /* Code block colors - light */
-  --color-code-bg: #f7f9fc;
-  --color-code-bg-elevated: #ffffff;
-  --color-code-border: #13294b33;
-  --color-code-text: #13294b;
-  --color-code-text-muted: #566685;
-
-  /* Status colors - functional (real errors/warnings) */
-  --color-status-success: #22C55E;
-  --color-status-warning: #F59E0B;
-  --color-status-error: #DC2626;
-  --color-status-info: #3d5480;
-
-  --shadow-soft: 0 1px 3px rgba(19, 41, 75, 0.08);
-  --shadow-medium: 0 8px 20px -10px rgba(19, 41, 75, 0.25);
-  --shadow-large: 0 30px 60px -34px rgba(19, 41, 75, 0.35);
-  --shadow-inset: 0 4px 25px rgba(19, 41, 75, 0.08) inset;
-
-  --shadow-hard: var(--shadow-medium);
-  --shadow-hard-sm: var(--shadow-soft);
-  --shadow-hard-muted: var(--shadow-medium);
-  --shadow-hard-primary: var(--shadow-large);
-
-  /* Rounded Corners */
   --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
   --radius-pill: 9999px;
 
-  --font-display: 'STIX Two Text Variable', 'STIX Two Text', 'Times New Roman', serif;
-  --font-body: 'Source Sans 3 Variable', 'Source Sans 3', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, 'SF Mono', Monaco, monospace;
-
-  /* Semantic grayscale - normal orientation (50 lightest -> 900 darkest) */
-  --color-gray-50: #f7f9fc;
-  --color-gray-100: #f3f5f9;
-  --color-gray-200: #e6ebf3;
-  --color-gray-400: #8fa3c8;
-  --color-gray-500: #566685;
-  --color-gray-600: #405377;
-  --color-gray-800: #1f3558;
-  --color-gray-900: #13294b;
+  --font-display: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Monaco, monospace;
 }

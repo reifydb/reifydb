@@ -9,6 +9,8 @@ import "prismjs/components/prism-python.js";
 import "prismjs/components/prism-javascript.js";
 import "prismjs/components/prism-typescript.js";
 import "prismjs/components/prism-rust.js";
+import "prismjs/components/prism-go.js";
+import "prismjs/components/prism-kotlin.js";
 import { CopyButton } from "../copy-button/copy-button.js";
 
 export interface CodeBlockProps {
@@ -25,13 +27,13 @@ export function CodeBlock({ code, language = "bash", showCopy = true, className 
   }, [code, language]);
 
   return (
-    <div className={`group relative bg-code-bg ${className}`}>
+    <div className={`group relative overflow-hidden rounded-sm bg-bg-secondary ${className}`}>
       {showCopy && (
-        <div className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100">
           <CopyButton text={code} />
         </div>
       )}
-      <pre className={`language-${language} !bg-code-bg !m-0`}>
+      <pre className={`language-${language} !bg-bg-secondary !m-0`}>
         {highlightedHtml != null ? (
           <code className={`language-${language}`} dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
         ) : (

@@ -33,36 +33,40 @@ describe("editorial classes in base.css", () => {
       ".faq-item",
       ".faq-item__question",
       ".faq-item__answer",
-      ".link-accent",
-      ".link-accent:hover",
+      ".mark",
     ]) {
       rule(selector);
     }
+    for (const selector of [".link", ".link:hover"]) {
+      layered(selector);
+    }
   });
 
-  it("rules use the rule tokens", () => {
-    // Weak lines are dashed, strong lines are solid ink; that split is the whole wireframe look.
-    expect(rule(".faq-item")).toContain("border-top: 1px dashed var(--color-rule)");
-    expect(rule(".dialog")).toContain("border: 1px solid var(--color-rule-strong)");
+  it("lines use the one line colour", () => {
+    // A second line colour would bring back the choice between names for the same job.
+    expect(rule(".faq-item")).toContain("var(--color-border-default)");
+    expect(rule(".dialog")).toContain("var(--color-border-default)");
   });
 
   it("frames are borderless boxes with the legend as a label above the content", () => {
     // Frames live in the components layer so a utility like p-0 can still override them.
     expect(layered(".frame")).not.toContain("border");
     expect(layered(".frame__legend")).toContain("display: block");
-    expect(layered(".frame__legend")).toContain("color: var(--color-accent-ink)");
-    expect(layered(".frame--core")).toContain("background: var(--color-core)");
+    expect(layered(".frame__legend")).toContain("color: var(--color-text-primary)");
+    expect(layered(".frame--core")).toContain("background: var(--color-action)");
     expect(base).toMatch(/^@layer components \{/m);
   });
 
-  it("ink accents use the accent ink token", () => {
-    expect(rule(".eyebrow")).toContain("color: var(--color-accent-ink)");
+  it("a link is marked by its underline, never by amber", () => {
+    // Amber means just changed; hundreds of amber links would drown the one mark that matters.
+    expect(layered(".link")).toContain("underline");
+    expect(layered(".link") + layered(".link:hover")).not.toMatch(/--color-(live|mark)/);
   });
 
-  it("loud accents keep their roles", () => {
-    // Red is the one accent on links; any other colour here would add a second loud voice.
-    expect(rule(".link-accent")).toContain("text-decoration-color: var(--color-accent-red)");
-    expect(rule(".link-accent:hover")).toContain("color: var(--color-accent-red)");
+  it("the mark uses its own fill and text colour", () => {
+    // The page text colour on amber is unreadable at night, so the mark must bring its own.
+    expect(rule(".mark")).toContain("background: var(--color-mark)");
+    expect(rule(".mark")).toContain("color: var(--color-on-mark)");
   });
 
   it("type roles use the font tokens", () => {
@@ -72,15 +76,7 @@ describe("editorial classes in base.css", () => {
 
   it("never repeats the token colours as raw hex", () => {
     // A raw hex copy drifts the moment the token changes.
-    expect(base.toLowerCase()).not.toContain("#13294b");
-    expect(base.toLowerCase()).not.toContain("#b3261e");
-  });
-
-  it("theme defines the tokens with their values", () => {
-    expect(theme).toContain("--color-rule-strong: #13294b;");
-    expect(theme).toContain("--color-rule-weak: #13294b33;");
-    expect(theme).toContain("--color-rule: var(--color-rule-weak);");
-    expect(theme).toContain("--color-accent-ink: #13294b;");
+    expect(base).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
   });
 
   it("headings are sentence case", () => {
@@ -89,9 +85,9 @@ describe("editorial classes in base.css", () => {
     expect(base).not.toMatch(/h[1-6][^{]*\{[^}]*uppercase/);
   });
 
-  it("each state has its own colour", () => {
-    // Two states sharing a colour would make an update look like a delete in every demo.
-    const values = ["insert", "update", "delete", "path"].map((state) => {
+  it("changed and deleted have their own colour", () => {
+    // Two states sharing a colour would make a change look like a delete in every demo.
+    const values = ["change", "delete"].map((state) => {
       const match = theme.match(new RegExp(`--color-state-${state}: ([^;]+);`));
       expect(match, `state ${state} has no token`).not.toBeNull();
       return match![1];

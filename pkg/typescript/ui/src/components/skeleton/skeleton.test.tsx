@@ -6,9 +6,10 @@ import { describe, it, expect } from "vitest";
 import { Skeleton } from "./skeleton.js";
 
 describe("Skeleton", () => {
-  it("renders a div with pulse animation", () => {
+  it("renders a static placeholder that never animates", () => {
+    // A pulsing placeholder under live data restyles every frame and reads as still loading.
     const { container } = render(<Skeleton />);
-    expect(container.firstElementChild?.className).toContain("animate-pulse");
+    expect(container.firstElementChild?.className).not.toContain("animate-pulse");
   });
 
   it("applies custom className", () => {

@@ -18,7 +18,7 @@ export function Table({ children, className = "" }: TableProps) {
 
 export function TableHead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-rule-strong">
+    <thead className="border-b border-border-default">
       <tr>{children}</tr>
     </thead>
   );
@@ -42,7 +42,7 @@ export function TableHeader({ children, className = "", onClick }: TableHeaderPr
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-dashed divide-rule">{children}</tbody>;
+  return <tbody className="divide-y divide-dashed divide-border-default">{children}</tbody>;
 }
 
 export interface TableRowProps {
@@ -53,7 +53,7 @@ export interface TableRowProps {
 
 export function TableRow({ children, className = "", onClick }: TableRowProps) {
   return (
-    <tr className={`hover:bg-bg-tertiary transition-colors ${onClick ? "cursor-pointer" : ""} ${className}`} onClick={onClick}>
+    <tr className={`hover:bg-bg-tertiary ${onClick ? "cursor-pointer" : ""} ${className}`} onClick={onClick}>
       {children}
     </tr>
   );

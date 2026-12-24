@@ -21,9 +21,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <input
           ref={ref}
           id={inputId}
-          className={`h-9 rounded-md border border-border-light bg-bg-primary px-3 text-sm text-text-primary
+          className={`h-11 pointer-fine:h-9 rounded-md border border-border-default bg-bg-primary px-3 text-sm text-text-primary
             placeholder:text-text-muted
-            focus:bg-bg-tertiary focus:outline-none focus:ring-2 focus:ring-primary
+            focus:bg-bg-tertiary focus:outline-none focus:ring-2 focus:ring-action
             disabled:cursor-not-allowed disabled:opacity-50
             ${error ? "border-status-error" : ""} ${className}`}
           {...props}

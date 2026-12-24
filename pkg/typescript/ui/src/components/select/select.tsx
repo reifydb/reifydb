@@ -26,8 +26,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           id={selectId}
-          className={`h-9 rounded-md border border-border-light bg-bg-secondary px-3 text-sm text-text-primary
-            focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary
+          className={`h-11 pointer-fine:h-9 rounded-md border border-border-default bg-bg-secondary px-3 text-sm text-text-primary
+            focus:border-action focus:outline-none focus:ring-2 focus:ring-action
             disabled:cursor-not-allowed disabled:opacity-50
             ${className}`}
           {...props}

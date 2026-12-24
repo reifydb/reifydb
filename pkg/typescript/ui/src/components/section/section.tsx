@@ -14,7 +14,7 @@ export function Section({ tone = "plain", id, className = "", children }: Sectio
   return (
     <section
       id={id}
-      className={`py-8 sm:py-12 ${tone === "tint" ? "bg-bg-tint" : "bg-bg-primary"} ${className}`}
+      className={`py-8 sm:py-12 ${tone === "tint" ? "bg-bg-tertiary" : "bg-bg-primary"} ${className}`}
     >
       {children}
     </section>

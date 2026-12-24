@@ -37,7 +37,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-text-primary/40" onClick={() => onOpenChange(false)} />
+      <div className="fixed inset-0 bg-black/60" onClick={() => onOpenChange(false)} />
       <div className="relative z-50">{children}</div>
     </div>
   );
@@ -52,7 +52,7 @@ export const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
   ({ className = "", children }, ref) => (
     <div
       ref={ref}
-      className={`relative w-full max-w-lg mx-4 bg-bg-secondary border border-border-light rounded-lg shadow-[var(--shadow-medium)] ${className}`}
+      className={`relative w-full max-w-lg mx-4 bg-bg-secondary border border-border-default rounded-lg shadow-[var(--shadow-medium)] ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {children}
@@ -63,7 +63,7 @@ DialogContent.displayName = "DialogContent";
 
 export function DialogHeader({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`flex flex-col gap-1.5 p-6 border-b border-border-light ${className}`}>
+    <div className={`flex flex-col gap-1.5 p-6 border-b border-border-default ${className}`}>
       {children}
     </div>
   );
@@ -91,7 +91,7 @@ export const DialogClose = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HT
   ({ className = "", ...props }, ref) => (
     <button
       ref={ref}
-      className={`absolute right-4 top-4 h-6 w-6 flex items-center justify-center text-text-muted hover:text-text-primary transition-colors ${className}`}
+      className={`absolute right-4 top-4 h-6 w-6 flex items-center justify-center text-text-muted hover:text-text-primary ${className}`}
       aria-label="Close"
       {...props}
     >
@@ -105,7 +105,7 @@ DialogClose.displayName = "DialogClose";
 
 export function DialogFooter({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`flex justify-end gap-3 p-6 border-t border-border-light ${className}`}>
+    <div className={`flex justify-end gap-3 p-6 border-t border-border-default ${className}`}>
       {children}
     </div>
   );

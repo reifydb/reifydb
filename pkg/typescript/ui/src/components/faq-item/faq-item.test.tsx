@@ -37,6 +37,6 @@ describe("FaqItem", () => {
     const arrow = container.querySelector("svg")!;
     expect(arrow).not.toHaveClass("rotate-90");
     fireEvent.click(screen.getByRole("button"));
-    expect(arrow).toHaveClass("rotate-90", "text-accent-ink");
+    expect(arrow).toHaveClass("rotate-90", "text-text-primary");
   });
 });
