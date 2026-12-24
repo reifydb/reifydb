@@ -7,13 +7,12 @@ interface CatalogNodeProps {
   label: string;
   labelClass?: string;
   type?: string;
-  typeClass?: string;
   onClick?: () => void;
   defaultExpanded?: boolean;
   children?: ReactNode;
 }
 
-export function CatalogNode({ label, labelClass, type, typeClass, onClick, defaultExpanded, children }: CatalogNodeProps) {
+export function CatalogNode({ label, labelClass, type, onClick, defaultExpanded, children }: CatalogNodeProps) {
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   const hasChildren = !!children;
   const toggle = () => setExpanded(!expanded);
@@ -34,7 +33,7 @@ export function CatalogNode({ label, labelClass, type, typeClass, onClick, defau
         ) : (
           <span className="rdb-catalog__node-toggle" />
         )}
-        {type && <span className={typeClass ? "rdb-catalog__node-type " + typeClass : "rdb-catalog__node-type"}>{type}</span>}
+        {type && <span className="rdb-catalog__node-type">{type}</span>}
         <span className={`rdb-catalog__node-label${labelClass ? ` ${labelClass}` : ''}`}>
           {label}
         </span>

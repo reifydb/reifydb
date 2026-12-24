@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import { rqlLanguageDefinition, rqlLanguageConfiguration } from './rql-language';
-import { premiumDarkTheme, premiumLightTheme, brutalistDarkTheme, brutalistLightTheme } from './themes';
+import { EDITOR_FONT, RQL_THEME, rqlTheme } from './themes';
 
 let registered = false;
 
@@ -12,10 +12,12 @@ export function registerRqlLanguage(monaco: typeof import('monaco-editor')): voi
   monaco.languages.register({ id: 'rql' });
   monaco.languages.setMonarchTokensProvider('rql', rqlLanguageDefinition);
   monaco.languages.setLanguageConfiguration('rql', rqlLanguageConfiguration);
-  monaco.editor.defineTheme('premium-dark', premiumDarkTheme);
-  monaco.editor.defineTheme('premium-light', premiumLightTheme);
-  monaco.editor.defineTheme('brutalist-dark', brutalistDarkTheme);
-  monaco.editor.defineTheme('brutalist-light', brutalistLightTheme);
+  monaco.editor.defineTheme(RQL_THEME, rqlTheme);
 
   registered = true;
+}
+
+export async function measureEditorFont(monaco: typeof import('monaco-editor')): Promise<void> {
+  await Promise.all([document.fonts.load(`13px ${EDITOR_FONT}`), document.fonts.load(`bold 13px ${EDITOR_FONT}`)]);
+  monaco.editor.remeasureFonts();
 }

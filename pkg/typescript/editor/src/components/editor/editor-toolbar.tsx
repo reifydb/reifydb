@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { RunButton } from '../run-button';
 import type { ConnectionStatus } from '../connection/connection-panel';
 import type { TransactionType } from '../../types';
 
@@ -38,7 +39,7 @@ export function EditorToolbar({
         {connectionLocked ? (
           <span className="rdb-editor-toolbar__connection rdb-editor-toolbar__connection--locked">
             <span className={`rdb-editor-toolbar__connection-dot rdb-editor-toolbar__connection-dot--${connectionStatus}`}>●</span>
-            <span>[{connectionLabel}]</span>
+            <span>{connectionLabel}</span>
           </span>
         ) : (
           <button
@@ -46,7 +47,7 @@ export function EditorToolbar({
             onClick={onToggleConnectionPanel}
           >
             <span className={`rdb-editor-toolbar__connection-dot rdb-editor-toolbar__connection-dot--${connectionStatus}`}>●</span>
-            <span>[{connectionLabel}]</span>
+            <span>{connectionLabel}</span>
           </button>
         )}
         {showTxSelector && (
@@ -62,23 +63,16 @@ export function EditorToolbar({
             ))}
           </div>
         )}
-        <span className="rdb-editor-toolbar__hint">ctrl+enter to run</span>
       </div>
       <div className="rdb-editor-toolbar__actions">
         <button
-          className="rdb-editor-toolbar__btn rdb-editor-toolbar__btn--secondary"
+          className="rdb-text-btn"
           onClick={onClear}
           disabled={isExecuting}
         >
-          Clear
+          clear
         </button>
-        <button
-          className="rdb-editor-toolbar__btn"
-          onClick={onRun}
-          disabled={isExecuting}
-        >
-          {isExecuting ? 'Running...' : 'Run'}
-        </button>
+        <RunButton onRun={onRun} disabled={isExecuting} busyLabel={isExecuting ? 'Running...' : undefined} />
       </div>
     </div>
   );

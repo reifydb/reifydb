@@ -5,7 +5,6 @@ import type { ExecutionResult } from '../../types';
 import { ResultsTable } from './results-table';
 import { ResultsError } from './results-error';
 import { ResultsEmpty } from './results-empty';
-import { ResultsStatusBar } from './results-status-bar';
 
 interface ResultsPanelProps {
   result: ExecutionResult | null;
@@ -29,14 +28,5 @@ export function ResultsPanel({ result }: ResultsPanelProps) {
     return <ResultsEmpty />;
   }
 
-  return (
-    <>
-      <ResultsTable data={data} />
-      <ResultsStatusBar
-        rowCount={data.length}
-        executionTime={result.executionTime}
-        data={data}
-      />
-    </>
-  );
+  return <ResultsTable data={data} />;
 }

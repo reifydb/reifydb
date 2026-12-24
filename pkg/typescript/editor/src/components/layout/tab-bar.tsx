@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import type { ReactNode } from 'react';
+
 interface TabBarProps {
   activeTab: string;
   tabs: { id: string; label: string }[];
   onTabChange: (id: string) => void;
+  children?: ReactNode;
 }
 
-export function TabBar({ activeTab, tabs, onTabChange }: TabBarProps) {
+export function TabBar({ activeTab, tabs, onTabChange, children }: TabBarProps) {
   return (
     <div className="rdb-tabs">
       {tabs.map((tab) => (
@@ -19,6 +22,7 @@ export function TabBar({ activeTab, tabs, onTabChange }: TabBarProps) {
           {tab.label}
         </button>
       ))}
+      {children}
     </div>
   );
 }

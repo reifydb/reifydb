@@ -32,8 +32,10 @@
   },
   "devDependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "^26.1.0",
     "monaco-editor": "^0.55.1",
     "react": "catalog:",
     "react-dom": "^19.2.0",

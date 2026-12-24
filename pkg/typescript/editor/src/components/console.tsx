@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Client } from '@reifydb/client';
-import type { editor } from 'monaco-editor';
-import type { Executor, RdbTheme, TransactionType } from '../types';
+import type { Executor, TransactionType } from '../types';
 import { WsExecutor, type WsClient } from '../executor/ws-executor';
 import { ConsoleProvider, useConsoleStore } from '../state/use-console-store';
 import { loadHistory, saveHistory } from '../state/history';
@@ -12,6 +11,8 @@ import { SplitPane } from './layout/split-pane';
 import { TabBar } from './layout/tab-bar';
 import { QueryEditor } from './editor/query-editor';
 import { EditorToolbar } from './editor/editor-toolbar';
+import { CopyButtons } from './results/copy-buttons';
+import { ResultSummary } from './results/result-summary';
 import { ResultsPanel } from './results/results-panel';
 import { CatalogBrowser } from './catalog/catalog-browser';
 import { HistoryPanel } from './history/history-panel';
@@ -22,18 +23,6 @@ export type ConnectionConfig =
   | { mode: 'wasm' }
   | { mode: 'websocket'; url: string; connect?: (url: string) => Promise<WsClient> };
 
-export type { RdbTheme };
-
-const THEME_CLASSES: Record<RdbTheme, string> = {
-  dark: '',
-  light: ' rdb-theme-light',
-  reifydb: ' rdb-theme-light rdb-theme-reifydb',
-};
-
-export function themeClass(theme: RdbTheme = 'light'): string {
-  return THEME_CLASSES[theme];
-}
-
 export type CatalogPlacement = 'tab' | 'sidebar';
 
 export interface ConsoleProps {
@@ -43,8 +32,6 @@ export interface ConsoleProps {
   autoRun?: boolean;
   historyKey?: string;
   connection?: ConnectionConfig;
-  theme?: RdbTheme;
-  monacoTheme?: string | editor.IStandaloneThemeData;
   transactionTypes?: readonly TransactionType[];
   catalogPlacement?: CatalogPlacement;
   catalogExpanded?: readonly string[];
@@ -54,16 +41,16 @@ export interface ConsoleProps {
 const DEFAULT_TRANSACTION_TYPES: readonly TransactionType[] = ['query', 'command', 'admin'];
 
 const TABS = [
-  { id: 'results', label: 'Results' },
-  { id: 'history', label: 'History' },
-  { id: 'catalog', label: 'Catalog' },
+  { id: 'results', label: 'results' },
+  { id: 'history', label: 'history' },
+  { id: 'catalog', label: 'catalog' },
 ];
 
 const TABS_WITH_SIDEBAR = TABS.filter((tab) => tab.id !== 'catalog');
 
 const WS_URL_STORAGE_KEY = 'rdb-console-ws-url';
 
-function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme = 'light', monacoTheme, transactionTypes = DEFAULT_TRANSACTION_TYPES, catalogPlacement = 'tab', catalogExpanded, catalogNamespaces }: { executor: Executor; code?: string; autoRun?: boolean; historyKey?: string; connection?: ConnectionConfig; theme?: RdbTheme; monacoTheme?: string | editor.IStandaloneThemeData; transactionTypes?: readonly TransactionType[]; catalogPlacement?: CatalogPlacement; catalogExpanded?: readonly string[]; catalogNamespaces?: readonly string[] }) {
+function ConsoleInner({ executor, code, autoRun, historyKey, connection, transactionTypes = DEFAULT_TRANSACTION_TYPES, catalogPlacement = 'tab', catalogExpanded, catalogNamespaces }: { executor: Executor; code?: string; autoRun?: boolean; historyKey?: string; connection?: ConnectionConfig; transactionTypes?: readonly TransactionType[]; catalogPlacement?: CatalogPlacement; catalogExpanded?: readonly string[]; catalogNamespaces?: readonly string[] }) {
   const { state, dispatch } = useConsoleStore();
   const connectionLocked = connection != null;
   const lockedWsUrl = connection?.mode === 'websocket' ? (connection.url ?? null) : null;
@@ -251,17 +238,6 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme =
     setConnectionMode(mode);
   }, [connectionMode, executor]);
 
-  const resolvedMonacoThemeName = useMemo(() => {
-    if (!monacoTheme) return undefined;
-    if (typeof monacoTheme === 'string') return monacoTheme;
-    return 'rdb-custom';
-  }, [monacoTheme]);
-
-  const resolvedMonacoThemeData = useMemo(() => {
-    if (!monacoTheme || typeof monacoTheme === 'string') return undefined;
-    return monacoTheme;
-  }, [monacoTheme]);
-
   const connectionLabel = connectionMode === 'wasm' ? 'wasm' : wsUrl;
 
   const handleRun = useCallback(async (override?: string) => {
@@ -357,13 +333,13 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme =
           code={state.code}
           onChange={(code) => dispatch({ type: 'SET_CODE', code })}
           onRun={runCurrent}
-          theme={theme}
-          monacoThemeName={resolvedMonacoThemeName}
-          monacoThemeData={resolvedMonacoThemeData}
         />
       </div>
     </div>
   );
+
+  const shownResult = state.activeTab === 'results' && state.result?.success ? state.result : null;
+  const shownRows = shownResult?.data ?? [];
 
   const bottomPane = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -371,7 +347,14 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme =
         activeTab={state.activeTab}
         tabs={catalogPlacement === 'sidebar' ? TABS_WITH_SIDEBAR : TABS}
         onTabChange={(tab) => dispatch({ type: 'SET_TAB', tab: tab as 'results' | 'history' | 'catalog' })}
-      />
+      >
+        {shownResult && (
+          <div className="rdb-tabs__trailing">
+            <ResultSummary rowCount={shownRows.length} executionTime={shownResult.executionTime} />
+            {shownRows.length > 0 && <CopyButtons data={shownRows} />}
+          </div>
+        )}
+      </TabBar>
       <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
         {state.activeTab === 'results' ? (
           <ResultsPanel result={state.result} />
@@ -385,10 +368,10 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme =
   );
 
   return (
-    <div className={`rdb-console${themeClass(theme)}`}>
+    <div className="data-panel rdb-console">
       {catalogPlacement === 'sidebar' && (
         <aside className="rdb-console__sidebar">
-          <div className="rdb-console__sidebar-title">Catalog</div>
+          <div className="rdb-console__sidebar-title">catalog</div>
           <div className="rdb-console__sidebar-body">
             <CatalogBrowser executor={activeExecutor} namespaces={catalogNamespaces} expandedPaths={catalogExpanded} onSelect={handleCatalogSelect} />
           </div>
@@ -401,10 +384,10 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, theme =
   );
 }
 
-export function Console({ executor, initialCode, code, autoRun, historyKey, connection, theme, monacoTheme, transactionTypes, catalogPlacement, catalogExpanded, catalogNamespaces }: ConsoleProps) {
+export function Console({ executor, initialCode, code, autoRun, historyKey, connection, transactionTypes, catalogPlacement, catalogExpanded, catalogNamespaces }: ConsoleProps) {
   return (
     <ConsoleProvider initialCode={code ?? initialCode}>
-      <ConsoleInner executor={executor} code={code} autoRun={autoRun} historyKey={historyKey} connection={connection} theme={theme} monacoTheme={monacoTheme} transactionTypes={transactionTypes} catalogPlacement={catalogPlacement} catalogExpanded={catalogExpanded} catalogNamespaces={catalogNamespaces} />
+      <ConsoleInner executor={executor} code={code} autoRun={autoRun} historyKey={historyKey} connection={connection} transactionTypes={transactionTypes} catalogPlacement={catalogPlacement} catalogExpanded={catalogExpanded} catalogNamespaces={catalogNamespaces} />
     </ConsoleProvider>
   );
 }

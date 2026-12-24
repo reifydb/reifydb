@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
-import { registerRqlLanguage } from '../monaco/register';
+import { measureEditorFont, registerRqlLanguage } from '../monaco/register';
 import { SnippetResults } from './snippet-results';
 import { SnippetError } from './snippet-error';
+import { RunButton } from './run-button';
+import { ResultSummary } from './results/result-summary';
 import { SplitPane } from './layout/split-pane';
 import type { Executor, ExecutionResult } from '../types';
-import { themeClass, type RdbTheme } from './console';
+import { EDITOR_FONT, RQL_THEME } from '../monaco/themes';
 import { ExpectsError } from '@reifydb/ui';
 
 export interface SnippetProps {
@@ -19,8 +21,6 @@ export interface SnippetProps {
   expectsError?: string;
   description?: string;
   className?: string;
-  theme?: RdbTheme;
-  monacoTheme?: string | editor.IStandaloneThemeData;
   readonly?: boolean;
   busyDelay?: number;
 }
@@ -28,6 +28,7 @@ export interface SnippetProps {
 interface QueryResult {
   data: Record<string, unknown>[];
   error?: string;
+  executionTime: number;
 }
 
 export function Snippet({
@@ -37,8 +38,6 @@ export function Snippet({
   expectsError,
   description,
   className,
-  theme = 'light',
-  monacoTheme,
   readonly = false,
   busyDelay = 0,
 }: SnippetProps) {
@@ -53,20 +52,7 @@ export function Snippet({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const handleRunRef = useRef<() => void>(() => {});
 
-  const resolvedMonacoThemeName = useMemo(() => {
-    if (!monacoTheme) return undefined;
-    if (typeof monacoTheme === 'string') return monacoTheme;
-    return 'rdb-custom';
-  }, [monacoTheme]);
-
-  const resolvedMonacoThemeData = useMemo(() => {
-    if (!monacoTheme || typeof monacoTheme === 'string') return undefined;
-    return monacoTheme;
-  }, [monacoTheme]);
-
-  const resolvedTheme = resolvedMonacoThemeName ?? (theme === 'dark' ? 'premium-dark' : 'premium-light');
-
-  const [editorHeight, setEditorHeight] = useState(() => Math.max(initialCode.split('\n').length * 20 + 16, 80));
+  const [editorHeight, setEditorHeight] = useState(() => initialCode.split('\n').length * 20 + 24);
 
   const toggleFullscreen = useCallback(() => {
     if (!containerRef.current) return;
@@ -92,12 +78,12 @@ export function Snippet({
     try {
       const res: ExecutionResult = await executor.execute(code);
       if (res.success) {
-        setResult({ data: res.data ?? [] });
+        setResult({ data: res.data ?? [], executionTime: res.executionTime });
       } else {
-        setResult({ data: [], error: res.error });
+        setResult({ data: [], error: res.error, executionTime: res.executionTime });
       }
     } catch (err) {
-      setResult({ data: [], error: err instanceof Error ? err.message : String(err) });
+      setResult({ data: [], error: err instanceof Error ? err.message : String(err), executionTime: 0 });
     } finally {
       setIsExecuting(false);
       setIsInitializing(false);
@@ -128,7 +114,7 @@ export function Snippet({
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
-    registerRqlLanguage(monaco);
+    void measureEditorFont(monaco);
 
     setEditorHeight(editor.getContentHeight());
     editor.onDidContentSizeChange(() => setEditorHeight(editor.getContentHeight()));
@@ -147,35 +133,15 @@ export function Snippet({
 
   const handleBeforeMount = (monaco: typeof import('monaco-editor')) => {
     registerRqlLanguage(monaco);
-    if (resolvedMonacoThemeName && resolvedMonacoThemeData) {
-      monaco.editor.defineTheme(resolvedMonacoThemeName, resolvedMonacoThemeData);
-    }
   };
 
   const columns = result?.data && result.data.length > 0 ? Object.keys(result.data[0]) : [];
 
   const showBusy = isExecuting && (busyDelay <= 0 || busyShown);
-  const runHint = !showBusy ? 'ctrl+enter to run' : isInitializing ? 'downloading engine...' : 'running...';
-  const runLabel = !showBusy ? 'Run' : isInitializing ? 'Downloading...' : 'Running...';
-  const runButton = (
-    <button
-      onClick={handleRun}
-      disabled={isExecuting}
-      className={`rdb-snippet__run-btn${showBusy ? ' rdb-snippet__run-btn--loading' : ''}`}
-    >
-      {showBusy ? (
-        <span className="rdb-snippet__spinner" />
-      ) : (
-        <svg className="rdb-snippet__run-icon" viewBox="0 0 24 24" fill="currentColor">
-          <polygon points="6 3 20 12 6 21" />
-        </svg>
-      )}
-      {runLabel}
-    </button>
-  );
+  const busyLabel = !showBusy ? undefined : isInitializing ? 'Downloading...' : 'Running...';
 
   const content = (
-    <div ref={containerRef} className={`rdb-snippet${isFullscreen ? ' rdb-snippet--fullscreen' : ''}${themeClass(theme)}${className ? ` ${className}` : ''}`}>
+    <div ref={containerRef} className={`data-panel rdb-snippet${isFullscreen ? ' rdb-snippet--fullscreen' : ''}${className ? ` ${className}` : ''}`}>
       <div className="rdb-snippet__header">
         <div className="rdb-snippet__title">
           {title}
@@ -196,7 +162,7 @@ export function Snippet({
                     <line x1="14" y1="10" x2="21" y2="3" />
                     <line x1="3" y1="21" x2="10" y2="14" />
                   </svg>
-                  Exit
+                  exit
                 </>
               ) : (
                 <>
@@ -206,7 +172,7 @@ export function Snippet({
                     <line x1="21" y1="3" x2="14" y2="10" />
                     <line x1="3" y1="21" x2="10" y2="14" />
                   </svg>
-                  Expand
+                  expand
                 </>
               )}
             </button>
@@ -221,7 +187,7 @@ export function Snippet({
                 <svg className="rdb-snippet__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                Copied
+                copied
               </>
             ) : (
               <>
@@ -229,7 +195,7 @@ export function Snippet({
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                 </svg>
-                Copy
+                copy
               </>
             )}
           </button>
@@ -243,9 +209,10 @@ export function Snippet({
                 <polyline points="1 4 1 10 7 10" />
                 <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
               </svg>
-              Reset
+              reset
             </button>
           )}
+          {!readonly && <RunButton onRun={handleRun} disabled={isExecuting} busyLabel={busyLabel} />}
         </div>
       </div>
 
@@ -262,7 +229,7 @@ export function Snippet({
           <Editor
             height="100%"
             language="rql"
-            theme={resolvedTheme}
+            theme={RQL_THEME}
             value={code}
             beforeMount={handleBeforeMount}
             onMount={handleEditorDidMount}
@@ -280,9 +247,10 @@ export function Snippet({
               hideCursorInOverviewRuler: true,
               overviewRulerBorder: false,
               renderLineHighlight: 'none',
-              fontFamily: "'JetBrains Mono Variable', monospace",
+              fontFamily: EDITOR_FONT,
               fontSize: 13,
-              padding: { top: 8, bottom: 8 },
+              lineHeight: 20,
+              padding: { top: 12, bottom: 12 },
               wordWrap: 'on',
               automaticLayout: true,
             }}
@@ -296,7 +264,7 @@ export function Snippet({
               <Editor
                 height="100%"
                 language="rql"
-                theme={resolvedTheme}
+                theme={RQL_THEME}
                 value={code}
                 onChange={(value) => setCode(value || '')}
                 beforeMount={handleBeforeMount}
@@ -314,9 +282,10 @@ export function Snippet({
                   hideCursorInOverviewRuler: true,
                   overviewRulerBorder: false,
                   renderLineHighlight: 'none',
-                  fontFamily: "'JetBrains Mono Variable', monospace",
+                  fontFamily: EDITOR_FONT,
                   fontSize: 13,
-                  padding: { top: 8, bottom: 8 },
+                  lineHeight: 20,
+                  padding: { top: 12, bottom: 12 },
                   wordWrap: 'on',
                   automaticLayout: true,
                 }}
@@ -325,23 +294,18 @@ export function Snippet({
           }
           bottom={
             <div className="rdb-snippet__fullscreen-bottom">
-              <div className="rdb-snippet__toolbar">
-                <span className="rdb-snippet__hint">{runHint}</span>
-                {runButton}
-              </div>
-
               {result && (
                 <div className={`rdb-snippet__results rdb-snippet__results--fullscreen${showBusy ? ' rdb-snippet__results--stale' : ''}`} aria-busy={showBusy}>
                   {result.error && (
                     <SnippetError message={result.error} />
                   )}
 
-                  {result.data && result.data.length > 0 && !result.error && (
-                    <SnippetResults data={result.data} columns={columns} />
+                  {!result.error && (
+                    <ResultSummary rowCount={result.data.length} executionTime={result.executionTime} />
                   )}
 
-                  {result.data && result.data.length === 0 && !result.error && (
-                    <div className="rdb-snippet__empty">$ 0 rows returned.</div>
+                  {!result.error && result.data.length > 0 && (
+                    <SnippetResults data={result.data} columns={columns} />
                   )}
                 </div>
               )}
@@ -354,7 +318,7 @@ export function Snippet({
             <Editor
               height="100%"
               language="rql"
-              theme={resolvedTheme}
+              theme={RQL_THEME}
               value={code}
               onChange={(value) => setCode(value || '')}
               beforeMount={handleBeforeMount}
@@ -372,18 +336,14 @@ export function Snippet({
                 hideCursorInOverviewRuler: true,
                 overviewRulerBorder: false,
                 renderLineHighlight: 'none',
-                fontFamily: "'JetBrains Mono Variable', monospace",
+                fontFamily: EDITOR_FONT,
                 fontSize: 13,
-                padding: { top: 8, bottom: 8 },
+                lineHeight: 20,
+                padding: { top: 12, bottom: 12 },
                 wordWrap: 'on',
                 automaticLayout: true,
               }}
             />
-          </div>
-
-          <div className="rdb-snippet__toolbar">
-            <span className="rdb-snippet__hint">{runHint}</span>
-            {runButton}
           </div>
 
           {result && (
@@ -393,12 +353,12 @@ export function Snippet({
                   <SnippetError message={result.error} />
                 )}
 
-                {result.data && result.data.length > 0 && !result.error && (
-                  <SnippetResults data={result.data} columns={columns} />
+                {!result.error && (
+                  <ResultSummary rowCount={result.data.length} executionTime={result.executionTime} />
                 )}
 
-                {result.data && result.data.length === 0 && !result.error && (
-                  <div className="rdb-snippet__empty">$ 0 rows returned.</div>
+                {!result.error && result.data.length > 0 && (
+                  <SnippetResults data={result.data} columns={columns} />
                 )}
               </div>
             </div>

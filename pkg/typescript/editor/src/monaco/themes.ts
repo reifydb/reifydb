@@ -3,151 +3,48 @@
 
 import type { editor } from 'monaco-editor';
 
-export const reifydbLightTheme: editor.IStandaloneThemeData = {
-  base: 'vs',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: '2E39DF', fontStyle: 'bold' },
-    { token: 'string', foreground: '525BEC' },
-    { token: 'string.quote', foreground: '525BEC' },
-    { token: 'number', foreground: '2E39DF', fontStyle: 'bold' },
-    { token: 'comment', foreground: '71717A', fontStyle: 'italic' },
-    { token: 'operator', foreground: '3F3F46' },
-    { token: 'identifier', foreground: '18181B' },
-    { token: 'key', foreground: '3F3F46' },
-    { token: 'namespace', foreground: '18181B', fontStyle: 'bold' },
-    { token: 'entity', foreground: '18181B', fontStyle: 'bold' },
-    { token: 'function', foreground: '18181B', fontStyle: 'bold' },
-  ],
-  colors: {
-    'editor.background': '#FFFFFF',
-    'editor.foreground': '#18181B',
-    'editor.lineHighlightBackground': '#F7F7F8',
-    'editor.selectionBackground': '#7E85F240',
-    'editorCursor.foreground': '#7E85F2',
-    'editorLineNumber.foreground': '#A1A1AA',
-    'editorLineNumber.activeForeground': '#3F3F46',
-  },
-};
+export const RQL_THEME = 'rql';
 
-export const brutalistLightTheme: editor.IStandaloneThemeData = {
-  base: 'vs',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: '6366F1', fontStyle: 'bold' },
-    { token: 'string', foreground: '16A34A' },
-    { token: 'string.quote', foreground: '16A34A' },
-    { token: 'number', foreground: 'B91C1C', fontStyle: 'bold' },
-    { token: 'comment', foreground: '6B7280', fontStyle: 'italic' },
-    { token: 'operator', foreground: '383838' },
-    { token: 'identifier', foreground: '1A1A1A' },
-    { token: 'key', foreground: '6366F1', fontStyle: 'bold' },
-    { token: 'namespace', foreground: '0D9488' },
-    { token: 'entity', foreground: '0F766E' },
-    { token: 'function', foreground: 'B45309' },
-  ],
-  colors: {
-    'editor.background': '#FFFFFF',
-    'editor.foreground': '#1A1A1A',
-    'editor.lineHighlightBackground': '#F8F8F7',
-    'editor.selectionBackground': '#818CF840',
-    'editorCursor.foreground': '#818CF8',
-    'editorLineNumber.foreground': '#9CA3AF',
-    'editorLineNumber.activeForeground': '#383838',
-  },
-};
+export const EDITOR_FONT = "'IBM Plex Mono', monospace";
 
-export const brutalistDarkTheme: editor.IStandaloneThemeData = {
+const BACKGROUND = '#232627';
+const LINE = '#292d2e';
+const SELECTION = '#3c4142';
+const TEXT = '#d6d7d3';
+const SECONDARY = '#b7b9b6';
+const MUTED = '#9a9d9b';
+
+const ink = (color: string) => color.slice(1);
+
+export const rqlTheme: editor.IStandaloneThemeData = {
   base: 'vs-dark',
-  inherit: true,
+  inherit: false,
   rules: [
-    { token: 'keyword', foreground: '818CF8', fontStyle: 'bold' },
-    { token: 'string', foreground: 'A5B4FC' },
-    { token: 'string.quote', foreground: 'A5B4FC' },
-    { token: 'number', foreground: 'A5B4FC', fontStyle: 'bold' },
-    { token: 'comment', foreground: '585858', fontStyle: 'italic' },
-    { token: 'operator', foreground: 'a0a0a0' },
-    { token: 'identifier', foreground: 'ffffff' },
-    { token: 'key', foreground: '818CF8', fontStyle: 'bold' },
-    { token: 'namespace', foreground: '5EEAD4' },
-    { token: 'entity', foreground: '99F6E4' },
-    { token: 'function', foreground: 'FBBF24' },
+    { token: 'keyword', foreground: ink(TEXT), fontStyle: 'bold' },
+    { token: 'string', foreground: ink(SECONDARY) },
+    { token: 'number', foreground: ink(SECONDARY) },
+    { token: 'constant', foreground: ink(SECONDARY) },
+    { token: 'operator', foreground: ink(SECONDARY) },
+    { token: 'delimiter', foreground: ink(SECONDARY) },
+    { token: 'type', foreground: ink(MUTED) },
+    { token: 'comment', foreground: ink(MUTED), fontStyle: 'italic' },
   ],
   colors: {
-    'editor.background': '#000000',
-    'editor.foreground': '#ffffff',
-    'editor.lineHighlightBackground': '#141414',
-    'editor.selectionBackground': '#818CF830',
-    'editorCursor.foreground': '#818CF8',
-    'editorLineNumber.foreground': '#585858',
-    'editorLineNumber.activeForeground': '#a0a0a0',
-    'focusBorder': '#00000000',
-    'editorWidget.border': '#343434',
-    'editorOverviewRuler.border': '#00000000',
-    'editorGroup.border': '#343434',
-    'editorGutter.background': '#000000',
-    'input.border': '#343434',
-    'inputOption.activeBorder': '#343434',
-  },
-};
-
-export const premiumLightTheme: editor.IStandaloneThemeData = {
-  base: 'vs',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: '6366F1', fontStyle: 'bold' },
-    { token: 'string', foreground: '059669' },
-    { token: 'string.quote', foreground: '059669' },
-    { token: 'number', foreground: 'DB2777', fontStyle: 'bold' },
-    { token: 'comment', foreground: '9CA3AF', fontStyle: 'italic' },
-    { token: 'operator', foreground: '525252' },
-    { token: 'identifier', foreground: '1A1A1A' },
-    { token: 'key', foreground: '6366F1', fontStyle: 'bold' },
-    { token: 'namespace', foreground: '0E7490' },
-    { token: 'entity', foreground: '155E75' },
-    { token: 'function', foreground: 'D97706' },
-  ],
-  colors: {
-    'editor.background': '#FFFFFF',
-    'editor.foreground': '#1A1A1A',
-    'editor.lineHighlightBackground': '#F5F5F5',
-    'editor.selectionBackground': '#818CF840',
-    'editorCursor.foreground': '#6366F1',
-    'editorLineNumber.foreground': '#9CA3AF',
-    'editorLineNumber.activeForeground': '#525252',
-  },
-};
-
-export const premiumDarkTheme: editor.IStandaloneThemeData = {
-  base: 'vs-dark',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: '818cf8', fontStyle: 'bold' },
-    { token: 'string', foreground: 'a5b4fc' },
-    { token: 'string.quote', foreground: 'a5b4fc' },
-    { token: 'number', foreground: 'a5b4fc', fontStyle: 'bold' },
-    { token: 'comment', foreground: '585858', fontStyle: 'italic' },
-    { token: 'operator', foreground: 'a0a0a0' },
-    { token: 'identifier', foreground: 'ffffff' },
-    { token: 'key', foreground: '818cf8', fontStyle: 'bold' },
-    { token: 'namespace', foreground: '2DD4BF' },
-    { token: 'entity', foreground: '5EEAD4' },
-    { token: 'function', foreground: 'FCD34D' },
-  ],
-  colors: {
-    'editor.background': '#000000',
-    'editor.foreground': '#ffffff',
-    'editor.lineHighlightBackground': '#141414',
-    'editor.selectionBackground': '#818cf840',
-    'editorCursor.foreground': '#818cf8',
-    'editorLineNumber.foreground': '#585858',
-    'editorLineNumber.activeForeground': '#a0a0a0',
-    'focusBorder': '#00000000',
-    'editorWidget.border': '#343434',
-    'editorOverviewRuler.border': '#00000000',
-    'editorGroup.border': '#343434',
-    'editorGutter.background': '#000000',
-    'input.border': '#343434',
-    'inputOption.activeBorder': '#343434',
+    'editor.background': BACKGROUND,
+    'editor.foreground': TEXT,
+    'editor.lineHighlightBackground': LINE,
+    'editor.selectionBackground': SELECTION,
+    'editorCursor.foreground': TEXT,
+    'editorLineNumber.foreground': MUTED,
+    'editorLineNumber.activeForeground': SECONDARY,
+    'editorBracketMatch.background': SELECTION,
+    'editorBracketMatch.border': SELECTION,
+    'editorBracketHighlight.foreground1': SECONDARY,
+    'editorBracketHighlight.foreground2': SECONDARY,
+    'editorBracketHighlight.foreground3': SECONDARY,
+    'editorBracketHighlight.foreground4': SECONDARY,
+    'editorBracketHighlight.foreground5': SECONDARY,
+    'editorBracketHighlight.foreground6': SECONDARY,
+    'editorBracketHighlight.unexpectedBracket.foreground': TEXT,
   },
 };

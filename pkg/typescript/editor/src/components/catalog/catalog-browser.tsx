@@ -102,28 +102,6 @@ async function resolveProcedureKinds(executor: Executor): Promise<readonly strin
     : BASE_PROCEDURE_KINDS;
 }
 
-function typeColorClass(typeName: string): string | undefined {
-  const base = typeName.replace(/\?$/, '');
-  if (base.startsWith('DictionaryId(')) return 'rdb-catalog__node-type--identity';
-  switch (base) {
-    case 'Float32': case 'Float64':
-    case 'Int8': case 'Int16': case 'Int32': case 'Int64': case 'Int128':
-    case 'Uint8': case 'Uint16': case 'Uint32': case 'Uint64': case 'Uint128':
-    case 'Decimal':
-      return 'rdb-catalog__node-type--numeric';
-    case 'Utf8': case 'Blob':
-      return 'rdb-catalog__node-type--string';
-    case 'Bool':
-      return 'rdb-catalog__node-type--boolean';
-    case 'Date': case 'DateTime': case 'Time': case 'Duration':
-      return 'rdb-catalog__node-type--temporal';
-    case 'IdentityId': case 'Uuid4': case 'Uuid7':
-      return 'rdb-catalog__node-type--identity';
-    default:
-      return undefined;
-  }
-}
-
 const QUERYABLE_CATEGORIES = new Set<SourceInfo['category']>(['table', 'view', 'vtable', 'ringbuffer']);
 
 function hasContent(ns: NamespaceTree): boolean {
@@ -296,11 +274,11 @@ export function CatalogBrowser({ executor, namespaces, expandedPaths, onSelect }
   const toolbar = (
     <div className="rdb-catalog__toolbar">
       <button
-        className="rdb-catalog__reload-btn"
+        className="rdb-text-btn"
         onClick={loadCatalog}
         disabled={loading}
       >
-        {loading ? '[loading...]' : '[reload]'}
+        {loading ? 'loading...' : 'reload'}
       </button>
     </div>
   );
@@ -361,7 +339,6 @@ export function CatalogBrowser({ executor, namespaces, expandedPaths, onSelect }
                     label={col.name}
                     labelClass="rdb-catalog__node-label--column"
                     type={col.type}
-                    typeClass={typeColorClass(col.type)}
                   />
                 ))
                 : undefined}
