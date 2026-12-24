@@ -267,12 +267,14 @@ impl DeferredFlowCommit {
 			CowVec::new(layers),
 		));
 		let row_changes = take(&mut self.row_changes);
-		self.post_commit.execute(PostCommitContext::new(
+		if let Err(err) = self.post_commit.execute(PostCommitContext::new(
 			self.id,
 			version,
 			TransactionalCatalogChanges::default(),
 			row_changes,
-		))?;
+		)) {
+			panic!("post-commit hook failed for committed version {}: {err}", version.0);
+		}
 		drop(self_lease);
 		Ok(Committed {
 			version,
