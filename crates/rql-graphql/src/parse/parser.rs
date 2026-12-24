@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::str::Chars;
+
 use reifydb_rql_syntax::token::token::{Span, Token, Tokens};
 use reifydb_value::fragment::Fragment;
 use thiserror::Error;
@@ -13,6 +15,8 @@ pub enum ParserError {
 	UnexpectedToken(TokenKind, TokenKind, u32, u32),
 	#[error("Unexpected EOF, expected {0:?} at line {1}, column {2}")]
 	UnexpectedEOF(TokenKind, u32, u32),
+	#[error("Invalid escape in string at line {0}, column {1}")]
+	InvalidEscape(u32, u32),
 }
 
 pub struct Parser {
@@ -130,7 +134,7 @@ impl Parser {
 			}
 			TokenKind::IntLiteral => Ok(AstValue::Int(self.consume_fragment())),
 			TokenKind::FloatLiteral => Ok(AstValue::Float(self.consume_fragment())),
-			TokenKind::StringLiteral => Ok(AstValue::String(self.consume_fragment())),
+			TokenKind::StringLiteral => Ok(AstValue::String(decode_string(&self.consume_fragment())?)),
 			TokenKind::BooleanLiteral => Ok(AstValue::Bool(self.consume_fragment())),
 			TokenKind::Name => {
 				let t = self.consume_fragment();
@@ -222,4 +226,47 @@ impl Parser {
 	fn is_eof(&self) -> bool {
 		self.pos >= self.tokens.as_slice().len()
 	}
+}
+
+fn decode_string(token: &Fragment) -> Result<Fragment, ParserError> {
+	let invalid = || ParserError::InvalidEscape(token.line().0, token.column().0);
+	let unit = |chars: &mut Chars<'_>| -> Option<u32> {
+		(0..4).try_fold(0, |unit, _| Some(unit * 16 + chars.next()?.to_digit(16)?))
+	};
+
+	let raw = token.text();
+	let mut chars = raw[1..raw.len() - 1].chars();
+	let mut text = String::with_capacity(raw.len());
+	while let Some(ch) = chars.next() {
+		if ch != '\\' {
+			text.push(ch);
+			continue;
+		}
+		let decoded = match chars.next().ok_or_else(invalid)? {
+			ch @ ('"' | '\\' | '/') => ch,
+			'b' => '\u{8}',
+			'f' => '\u{c}',
+			'n' => '\n',
+			'r' => '\r',
+			't' => '\t',
+			'u' => {
+				let high = unit(&mut chars).ok_or_else(invalid)?;
+				let code = if (0xD800..0xDC00).contains(&high) {
+					if chars.next() != Some('\\') || chars.next() != Some('u') {
+						return Err(invalid());
+					}
+					let low = unit(&mut chars)
+						.filter(|low| (0xDC00..0xE000).contains(low))
+						.ok_or_else(invalid)?;
+					0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)
+				} else {
+					high
+				};
+				char::from_u32(code).ok_or_else(invalid)?
+			}
+			_ => return Err(invalid()),
+		};
+		text.push(decoded);
+	}
+	Ok(token.with_text(text))
 }
