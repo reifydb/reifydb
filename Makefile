@@ -140,7 +140,7 @@ help:
 	@printf "  %-25s %s\n" "tidy" "List every style guide violation tidy finds"
 	@printf "  %-25s %s\n" "tidy-changed" "Same, only for files changed since the last push"
 	@printf "  %-25s %s\n" "check-value-no-features" "Check reifydb-value tests compile with no features"
-	@printf "  %-25s %s\n" "check-guest-sdk" "Check reifydb-sdk builds for a wasm guest and pulls no host crate"
+	@printf "  %-25s %s\n" "check-guest-sdk" "Check reifydb-sdk and the reifydb guest feature build for a wasm guest and pull no host crate"
 	@printf "  %-25s %s\n" "check" "Cargo check all features, all targets, plus siblings"
 	@printf "  %-25s %s\n" "check-workspace" "Check for uncommitted changes"
 	@printf "  %-25s %s\n" "precheck" "Format, lint, and uncommitted checks (no build/test)"

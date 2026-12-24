@@ -43,6 +43,8 @@ check-guest-sdk:
 	@MAKEFLAGS= ./scripts/check-guest-tree.sh $(CARGO_OFFLINE)
 	@echo "Checking reifydb-sdk compiles for a wasm guest..."
 	@MAKEFLAGS= cargo check --profile $(PROFILE) --target wasm32-unknown-unknown -p reifydb-sdk $(CARGO_OFFLINE)
+	@echo "Checking the guest feature of reifydb compiles for a wasm guest..."
+	@MAKEFLAGS= cargo check --profile $(PROFILE) --target wasm32-unknown-unknown -p reifydb --no-default-features --features guest $(CARGO_OFFLINE)
 
 check-wasm-release:
 	@echo "Checking reifydb-webassembly compiles for wasm with release lints..."
