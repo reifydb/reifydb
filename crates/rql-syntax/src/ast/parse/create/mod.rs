@@ -281,7 +281,7 @@ impl Parser {
 			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_deferred_view(token);
 			}
-			unimplemented!()
+			return Err(self.missing_create_object("VIEW after CREATE DEFERRED"));
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Transactional))?).is_some() {
@@ -301,7 +301,7 @@ impl Parser {
 			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_transactional_view(token);
 			}
-			unimplemented!()
+			return Err(self.missing_create_object("VIEW after CREATE TRANSACTIONAL"));
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Table))?).is_some() {
@@ -458,7 +458,22 @@ impl Parser {
 			return self.parse_create_index(token);
 		}
 
-		unimplemented!();
+		Err(self.missing_create_object("an object to create"))
+	}
+
+	fn missing_create_object(&self, expected: &str) -> ValueError {
+		let token = match self.current() {
+			Ok(token) => token,
+			Err(error) => return error,
+		};
+		let fragment = self.tokens.fragment(&token);
+		ValueError::from(TypeError::Ast {
+			kind: AstErrorKind::UnexpectedToken {
+				expected: expected.to_string(),
+			},
+			message: format!("Unexpected token: expected {expected}, got {}", fragment.text()),
+			fragment,
+		})
 	}
 }
 

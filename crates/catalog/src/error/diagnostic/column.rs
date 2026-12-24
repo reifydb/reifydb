@@ -212,3 +212,18 @@ pub(crate) fn dictionary_id_type_optional(dictionary: String, fragment: Fragment
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn dictionary_id_type_unsupported(dictionary: String, ty: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_150".to_string(),
+		rql: None,
+		message: format!("dictionary `{}` id type must be an unsigned integer, got `{}`", dictionary, ty),
+		fragment,
+		label: Some("unsupported dictionary id type".to_string()),
+		help: Some("use Uint8, Uint16, Uint32, Uint64 or Uint128 as the id type".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

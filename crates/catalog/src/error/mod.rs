@@ -186,6 +186,13 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("dictionary `{dictionary}` id type must be an unsigned integer, got `{ty}`")]
+	DictionaryIdTypeUnsupported {
+		dictionary: String,
+		ty: ValueType,
+		fragment: Fragment,
+	},
+
 	#[error("column `{column}` of type `{ty}` cannot use a dictionary")]
 	DictionaryColumnUnsupported {
 		column: String,

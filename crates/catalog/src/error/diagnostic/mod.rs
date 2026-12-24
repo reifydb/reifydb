@@ -18,8 +18,8 @@ use crate::error::{
 		column::{
 			auto_increment_invalid_type, column_already_exists, column_not_found,
 			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
-			dictionary_type_mismatch, dictionary_type_unsupported, dictionary_value_type_optional,
-			primary_key_column_not_found, primary_key_empty,
+			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
+			dictionary_value_type_optional, primary_key_column_not_found, primary_key_empty,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -133,6 +133,11 @@ impl IntoDiagnostic for CatalogError {
 				dictionary,
 				fragment,
 			} => dictionary_id_type_optional(dictionary, fragment),
+			CatalogError::DictionaryIdTypeUnsupported {
+				dictionary,
+				ty,
+				fragment,
+			} => dictionary_id_type_unsupported(dictionary, ty, fragment),
 			CatalogError::DictionaryColumnUnsupported {
 				column,
 				ty,

@@ -347,33 +347,15 @@ impl Compiler {
 				unresolved = unresolved.with_alias(alias.clone());
 				resolve_join_plan(&self.catalog, tx, &unresolved)?
 			}
-			Ast::Identifier(identifier) => {
-				let mut unresolved = UnresolvedObjectIdentifier::new(vec![], identifier.token);
-				unresolved = unresolved.with_alias(alias.clone());
-				resolve_join_plan(&self.catalog, tx, &unresolved)?
-			}
-			Ast::Infix(AstInfix {
-				left,
-				operator,
-				right,
-				..
-			}) => {
-				assert!(matches!(operator, InfixOperator::AccessTable(_)));
-				let Ast::Identifier(namespace) = &*left else {
-					unreachable!()
-				};
-				let Ast::Identifier(table) = &*right else {
-					unreachable!()
-				};
-
-				let mut unresolved = UnresolvedObjectIdentifier::new(
-					vec![namespace.token.clone()],
-					table.token.clone(),
-				);
-				unresolved = unresolved.with_alias(alias.clone());
-				resolve_join_plan(&self.catalog, tx, &unresolved)?
-			}
-			other => self.compile_query_step(other, tx)?,
+			other => match source_path(&other).as_deref().and_then(<[Fragment]>::split_last) {
+				Some((name, namespace)) => {
+					let unresolved =
+						UnresolvedObjectIdentifier::new(namespace.to_vec(), name.clone())
+							.with_alias(alias.clone());
+					resolve_join_plan(&self.catalog, tx, &unresolved)?
+				}
+				None => self.compile_query_step(other, tx)?,
+			},
 		};
 
 		let remaining: Vec<LogicalPlan> =
@@ -393,6 +375,23 @@ impl Compiler {
 			}));
 		}
 		Ok(result)
+	}
+}
+
+fn source_path(ast: &Ast) -> Option<Vec<Fragment>> {
+	match ast {
+		Ast::Identifier(identifier) => Some(vec![identifier.token.clone()]),
+		Ast::Infix(AstInfix {
+			left,
+			operator: InfixOperator::AccessNamespace(_) | InfixOperator::AccessTable(_),
+			right,
+			..
+		}) => {
+			let mut path = source_path(left)?;
+			path.extend(source_path(right)?);
+			Some(path)
+		}
+		_ => None,
 	}
 }
 

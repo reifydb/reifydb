@@ -57,13 +57,22 @@ impl Compiler {
 			}
 			.into());
 		}
+		let id_type = id_type.get_type();
+		if !id_type.is_unsigned_integer() {
+			return Err(CatalogError::DictionaryIdTypeUnsupported {
+				dictionary: create.dictionary.name.text().to_string(),
+				ty: id_type,
+				fragment: create.id_type.name_fragment().to_owned(),
+			}
+			.into());
+		}
 
 		Ok(PhysicalPlan::CreateDictionary(CreateDictionaryNode {
 			namespace,
 			dictionary: create.dictionary.name.to_owned(),
 			if_not_exists: create.if_not_exists,
 			value_type: value_type.get_type(),
-			id_type: id_type.get_type(),
+			id_type,
 		}))
 	}
 
