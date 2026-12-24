@@ -4,6 +4,8 @@
 use reifydb_core::{
 	actors::metrics::MetricsMessage,
 	event::metric::{Request, RequestExecutedEvent},
+};
+use reifydb_model::{
 	fingerprint::{RequestFingerprint, StatementFingerprint},
 	metrics::execution::StatementMetrics,
 };

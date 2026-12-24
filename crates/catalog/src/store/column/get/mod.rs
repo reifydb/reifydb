@@ -4,7 +4,7 @@
 use reifydb_codec::{
 	constraint::decode_constraint_info, reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_type_spec,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::column::ColumnId,

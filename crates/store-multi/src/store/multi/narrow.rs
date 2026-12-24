@@ -8,12 +8,10 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, MultiVersionBatch, MultiVersionRow};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{id::durability::Durability, storage::StorageId},
-		store::{EntryKind, MultiVersionBatch, MultiVersionRow},
-	},
+	interface::catalog::{id::durability::Durability, storage::StorageId},
 	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 };
 use reifydb_runtime::context::transaction::TransactionContext;

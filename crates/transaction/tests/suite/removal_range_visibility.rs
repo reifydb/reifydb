@@ -8,9 +8,9 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 	testing::ProfileConfig,

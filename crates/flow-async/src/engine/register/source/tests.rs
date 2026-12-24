@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_model::{
 	flow::operator::{FlowNode, OperatorDef},
 	interface::catalog::flow::FlowId,
 };

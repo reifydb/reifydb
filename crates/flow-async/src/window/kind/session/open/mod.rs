@@ -3,7 +3,7 @@
 
 use std::mem::take;
 
-use reifydb_core::internal_err;
+use reifydb_model::internal_err;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::operator::state::seal::coord::Coord;

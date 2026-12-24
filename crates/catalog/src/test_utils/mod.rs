@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	flow::operator::{FlowNode, OperatorDef},
 	interface::catalog::{
@@ -61,7 +61,7 @@ pub fn create_namespace(txn: &mut AdminTransaction, namespace: &str) -> Namespac
 			namespace_fragment: None,
 			name: namespace.to_string(),
 			local_name: local_name.to_string(),
-			parent_id: reifydb_core::interface::catalog::id::object::NamespaceId::ROOT,
+			parent_id: reifydb_model::interface::catalog::id::object::NamespaceId::ROOT,
 			grpc: None,
 			token: None,
 		},

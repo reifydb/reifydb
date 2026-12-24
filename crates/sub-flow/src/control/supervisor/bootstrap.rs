@@ -6,19 +6,17 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_flow_async::transaction::output_watermark::Published;
+use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
-	interface::{
-		catalog::{
-			flow::{FlowId, FlowStatus, OperatorId},
-			id::object::ViewId,
-		},
-		operator::FlowCheckpoint,
+	interface::catalog::{
+		flow::{FlowId, FlowStatus, OperatorId},
+		id::object::ViewId,
 	},
 	key::output_watermark::OutputWatermarkKey,
 };
-use reifydb_flow_async::transaction::output_watermark::Published;
 use reifydb_runtime::{actor::context::Context, context::transaction::TransactionContext};
 use reifydb_store_operator::api::Checkpoints;
 use reifydb_transaction::{

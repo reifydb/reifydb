@@ -7,8 +7,9 @@ use std::{
 	ops::{Bound, Range},
 };
 
-use reifydb_core::{
-	interface::{catalog::storage::StorageId, store::MultiVersionRow},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::storage::StorageId,
 	internal_err,
 	key::{
 		any::TaggedKey, bound::TaggedKeyBoundRange, row::partitioned::PartitionedRowKey,

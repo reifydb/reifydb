@@ -6,17 +6,18 @@ use std::collections::BTreeSet;
 use std::{mem::take, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	actors::{flow::FlowActorMessage, pending::Pending},
+use reifydb_core::actors::flow::FlowActorMessage;
+use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
+use reifydb_model::{
+	actors::pending::Pending,
 	common::{CommitVersion, SourceVersion},
 	delta::RemoveVisibility,
 };
 #[cfg(reifydb_assertions)]
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::object::ViewId, storage::StorageId},
 	key::any::TaggedKey,
 };
-use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
 use reifydb_runtime::actor::{context::Context, traits::Directive};
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::{instrument, warn};
@@ -106,7 +107,7 @@ impl FlowActor {
 						!= reifydb_flow_async::transaction::read::ReadFrom::Query,
 					"flow {:?} committed {:?} on a tick, a key it reads back through the query pinned at its cursor, which never sees this commit",
 					self.flow_id,
-					reifydb_core::key::tag::KeyTag::of(key)
+					reifydb_model::key::tag::KeyTag::of(key)
 				);
 			}
 		}
@@ -199,7 +200,7 @@ impl FlowActor {
 						!= reifydb_flow_async::transaction::read::ReadFrom::Query,
 					"flow {:?} committed {:?} on an expire hand-off, a key it reads back through the query pinned at its cursor, which never sees this commit",
 					self.flow_id,
-					reifydb_core::key::tag::KeyTag::of(key)
+					reifydb_model::key::tag::KeyTag::of(key)
 				);
 			}
 			self.assert_owns_handed_keys(&pending);

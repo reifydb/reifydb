@@ -15,11 +15,11 @@ use reifydb_catalog::{
 	},
 	store::view::create::ViewStorage,
 };
-use reifydb_core::{
+use reifydb_flow::compiler::compile_flow;
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{change::CatalogTrackViewChangeOperations, id::object::NamespaceId},
 };
-use reifydb_flow::compiler::compile_flow;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::CreateDurableSubscriptionNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

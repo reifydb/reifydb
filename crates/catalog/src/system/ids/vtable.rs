@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::vtable::VTableId;
+use reifydb_model::interface::catalog::vtable::VTableId;
 
 pub const SEQUENCES: VTableId = VTableId(1);
 pub const NAMESPACES: VTableId = VTableId(2);

@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
-	core::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
+	model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::EphemeralSubscriptionRegistry,

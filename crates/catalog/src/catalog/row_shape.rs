@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape};
-use reifydb_core::{interface::catalog::table::Table, internal_err, key::row::meta::RowShapeKey};
+use reifydb_model::{interface::catalog::table::Table, internal_err, key::row::meta::RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};

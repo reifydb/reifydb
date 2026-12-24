@@ -3,7 +3,7 @@
 
 pub(crate) mod print;
 
-use reifydb_core::{
+use reifydb_model::{
 	operator_with::{Emit, JoinWith},
 	row::{JoinPick, JoinSpans},
 	sort::{SortDirection, SortKey},

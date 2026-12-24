@@ -3,9 +3,8 @@
 
 use std::sync::Arc;
 
+use reifydb_model::metrics::{collect::MetricsCollector, report::MetricsReporter, sample::MetricsSample};
 use reifydb_runtime::sync::mutex::Mutex;
-
-use crate::metrics::{collect::MetricsCollector, report::MetricsReporter, sample::MetricsSample};
 
 #[derive(Clone)]
 pub struct MetricsRegistry {

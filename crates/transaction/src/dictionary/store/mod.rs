@@ -15,8 +15,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::{
-	interface::store::{SingleVersionGet, SingleVersionRange},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
+use reifydb_model::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,

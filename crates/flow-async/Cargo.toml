@@ -46,6 +46,7 @@ reifydb-store-operator = { workspace = true, optional = true }
 reifydb-transaction = { workspace = true, optional = true }
 reifydb-value = { workspace = true }
 reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true }
 
 dashmap = { workspace = true, optional = true }
 indexmap = { workspace = true, optional = true }
@@ -57,7 +58,7 @@ serde_bytes = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }
 reifydb-sdk = { workspace = true }

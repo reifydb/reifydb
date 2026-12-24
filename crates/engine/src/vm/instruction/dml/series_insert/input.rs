@@ -13,7 +13,7 @@ use reifydb_codec::row::{
 	shape::registered::RegisteredRowShape,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::query::column_not_found,
 	interface::catalog::{
 		object::ObjectId,

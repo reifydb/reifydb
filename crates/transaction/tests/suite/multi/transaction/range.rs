@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		id::{index::IndexId, object::TableId},
@@ -236,7 +236,7 @@ fn test_range_edge() {
 	}
 
 	let check_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {
@@ -247,7 +247,7 @@ fn test_range_edge() {
 		};
 
 	let check_rev_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {

@@ -8,7 +8,8 @@ pub mod size;
 pub mod source;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{default, interface::store::EntryKind, util::bloom::hash_item};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{default, util::bloom::hash_item};
 
 use crate::filter::key::FilterDomain;
 

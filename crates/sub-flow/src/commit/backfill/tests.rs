@@ -4,18 +4,19 @@
 use std::sync::{Arc, mpsc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::{
+	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
+	transaction::{FlowTransaction, substrate::FlowSubstrate},
+};
+use reifydb_model::{
 	actors::pending::PendingWrite,
-	commit::{position::ReaderPosition, tracker::WriteTracker},
+	commit::position::ReaderPosition,
 	common::{JoinType, TimeDomain},
 	flow::operator::LookupObject,
 	interface::catalog::{flow::FlowEdge, id::object::TableId},
 	key::{any::TaggedKey, ringbuffer::RingBufferMetadataKey},
 	operator_with::LookupWith,
-};
-use reifydb_flow_async::{
-	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
-	transaction::{FlowTransaction, substrate::FlowSubstrate},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, prelude::*};

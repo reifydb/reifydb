@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{common::CommitVersion, key::bound::TaggedKeyBoundRange};
+use reifydb_model::{common::CommitVersion, key::bound::TaggedKeyBoundRange};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::RangeScope;
 

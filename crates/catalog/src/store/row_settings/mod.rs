@@ -9,7 +9,7 @@ pub mod get;
 pub mod list;
 pub(crate) mod shape;
 
-use reifydb_core::row::{RowSettings, Ttl};
+use reifydb_model::row::{RowSettings, Ttl};
 use reifydb_value::value::duration::Duration;
 
 use self::shape::row_settings;

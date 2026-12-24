@@ -13,7 +13,8 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{delta::Delta, interface::store::SingleVersionRow, metrics::collect::MetricsCollector};
+use reifydb_core::interface::store::SingleVersionRow;
+use reifydb_model::{delta::Delta, metrics::collect::MetricsCollector};
 use reifydb_runtime::{
 	actor::{
 		mailbox::ActorRef,

@@ -6,7 +6,7 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 
 #[derive(Clone, Default)]
 pub struct PullLimit {

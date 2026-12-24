@@ -10,7 +10,7 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
+use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::query::QueryPlan;
 use reifydb_transaction::transaction::Transaction;

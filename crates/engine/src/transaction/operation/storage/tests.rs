@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	delta::{Delta, RemoveAnnounce},
 	interface::catalog::id::object::TableId,
 	key::row::{RowKey, RowKeyRange},

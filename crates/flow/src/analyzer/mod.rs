@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	flow::{
 		dag::FlowDag,

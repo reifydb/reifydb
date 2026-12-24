@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
+use reifydb_model::{interface::change::Diff, key::operator::state::group::GroupId};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 use tracing::instrument;
 

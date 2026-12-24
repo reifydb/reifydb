@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{dictionary::Dictionary, object::ObjectId},

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::flow::state::{
 		flow_guest_key_too_wide, flow_pending_state_key_undecodable, flow_state_decode_failed,
 		flow_state_encode_failed, flow_state_key_unframed,

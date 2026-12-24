@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{
 	Value,

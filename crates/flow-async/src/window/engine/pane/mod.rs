@@ -4,8 +4,8 @@
 use std::{collections::BTreeMap, fmt::Debug, hash::Hash, marker::PhantomData};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore};
 use reifydb_macro::operator_state;
+use reifydb_model::{key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::{

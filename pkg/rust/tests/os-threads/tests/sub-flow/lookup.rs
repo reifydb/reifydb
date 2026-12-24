@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb::{SqliteConfig, Value, multi_storage::MultiStore};
-use reifydb_core::{common::CommitVersion, lifecycle::task::LifecycleTask};
+use reifydb_model::{common::CommitVersion, lifecycle::task::LifecycleTask};
 use reifydb_sub_lifecycle::{
 	gc::historical::actor::HistoricalGcTask,
 	plane::{LifecyclePlane, resolver::EngineFloors},

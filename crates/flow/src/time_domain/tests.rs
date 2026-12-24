@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::{flow::FlowToCreate, name::NameAllowed},
 	test_utils::{create_namespace, create_view},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	flow::{
 		dag::FlowBuilder,

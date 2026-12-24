@@ -11,7 +11,7 @@ use std::{
 
 use libloading::Symbol;
 use reifydb_codec::{constraint::decode_type_constraint_info, reader::Reader};
-use reifydb_core::{
+use reifydb_model::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
 };

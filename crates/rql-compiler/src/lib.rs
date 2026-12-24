@@ -6,7 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_syntax::{
 	ast::ast::{
 		column::{AstType, AstTypeParameter},
@@ -297,7 +297,7 @@ fn convert_digest_type(name: &Fragment, params: &[AstTypeParameter]) -> Result<V
 	Ok(ValueType::digest(inner, accuracy))
 }
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_value::error::ValueError;
 
 pub struct RqlCompilerVersion;

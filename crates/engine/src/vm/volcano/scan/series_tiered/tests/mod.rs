@@ -17,15 +17,15 @@ use std::{
 
 use reifydb_auth::registry::AuthenticationRegistry;
 use reifydb_catalog::{catalog::Catalog, store::column_block::create::ColumnBlockToCreate};
-use reifydb_core::{
+use reifydb_core::util::ioc::IocContainer;
+use reifydb_extension::block_encoding::registry::BlockEncodings;
+use reifydb_model::{
 	execution::ExecutionResult,
 	interface::{
 		catalog::{column_block::ColumnBlockSource, config::ConfigKey, series::Series},
 		resolved::buffer::ResolvedSeries,
 	},
-	util::ioc::IocContainer,
 };
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::stack::SymbolTable;

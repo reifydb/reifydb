@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::Column, dictionary::Dictionary},
 	internal_err, internal_error,
 };

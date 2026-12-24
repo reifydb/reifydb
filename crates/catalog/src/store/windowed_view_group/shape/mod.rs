@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use postcard::{from_bytes, to_allocvec};
-use reifydb_core::interface::catalog::id::object::ViewId;
 use reifydb_macro::catalog_shape;
+use reifydb_model::interface::catalog::id::object::ViewId;
 use reifydb_value::value::blob::Blob;
 
 catalog_shape! {

@@ -4,7 +4,7 @@
 use std::{slice::Iter, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
+use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_compiler::expression::ExpressionCompiler;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_syntax::ast::{ast::Ast, parse};

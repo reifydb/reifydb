@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 	util::budget::MemoryBudget,
 };

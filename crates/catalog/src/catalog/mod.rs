@@ -40,7 +40,7 @@ pub mod windowed_view_group;
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::vtable::VTable;
+use reifydb_model::interface::catalog::vtable::VTable;
 
 use crate::cache::CatalogCache;
 
@@ -69,7 +69,7 @@ impl Catalog {
 	}
 }
 
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::config::{ConfigKey, GetConfig},
 };

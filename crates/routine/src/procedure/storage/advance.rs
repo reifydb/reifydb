@@ -7,7 +7,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	completeness::{Advanced, CompletenessWriterRef},
 };
-use reifydb_core::interface::catalog::{id::object::NamespaceId, object::ObjectId};
+use reifydb_model::interface::catalog::{id::object::NamespaceId, object::ObjectId};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,

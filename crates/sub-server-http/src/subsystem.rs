@@ -12,7 +12,7 @@ use std::{
 };
 
 use axum::{serve, serve::Listener};
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 };

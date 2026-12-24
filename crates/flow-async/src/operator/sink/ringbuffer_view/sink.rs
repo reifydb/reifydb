@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
+use reifydb_flow::operator::sink::RowWrites;
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff, Diffs},
@@ -10,7 +11,6 @@ use reifydb_core::{
 	},
 	ring::Ring,
 };
-use reifydb_flow::operator::sink::RowWrites;
 use reifydb_value::error::ValueError;
 
 use crate::{

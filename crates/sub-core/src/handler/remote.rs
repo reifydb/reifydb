@@ -8,7 +8,7 @@ use reifydb_client::{
 	EphemeralSubscriptionConfig as ClientEphemeralSubscriptionConfig, HydrationConfig as ClientHydrationConfig,
 	Linger as ClientLinger, Throttle as ClientThrottle,
 };
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 #[cfg(not(reifydb_single_threaded))]

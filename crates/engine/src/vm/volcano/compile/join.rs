@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{common::TimeDomain, interface::resolved::object::ResolvedObject};
 use reifydb_flow::time_domain::{JoinTime, view_time_domain};
+use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},

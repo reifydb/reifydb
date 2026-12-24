@@ -8,7 +8,16 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, shape::registered::RegisteredRowShape},
 };
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Resolve};
+#[cfg(feature = "testing")]
+use reifydb_flow_sync::testing::{InstalledHooks, TestingTxn};
+use reifydb_flow_sync::{
+	graph::build,
+	node::Node,
+	run::{flow_sources, run, run_flow},
+	txn::{Changes, ClockNow, Lookup},
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	flow::dag::FlowDag,
 	interface::{
@@ -27,15 +36,6 @@ use reifydb_core::{
 	},
 	internal_err,
 	key::any::TaggedKey,
-};
-use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Resolve};
-#[cfg(feature = "testing")]
-use reifydb_flow_sync::testing::{InstalledHooks, TestingTxn};
-use reifydb_flow_sync::{
-	graph::build,
-	node::Node,
-	run::{flow_sources, run, run_flow},
-	txn::{Changes, ClockNow, Lookup},
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_transaction::transaction::Transaction;

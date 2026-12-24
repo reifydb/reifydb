@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_value::{
 	error::Diagnostic,
 	value::{diff_type::DiffType, duration::Duration},

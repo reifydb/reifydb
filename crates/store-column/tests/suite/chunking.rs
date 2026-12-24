@@ -3,7 +3,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use reifydb_core::value::stats::ValueRange;
+use reifydb_model::value::stats::ValueRange;
 use reifydb_runtime::io::fs::{Create, Len, Open, Pread, Pwrite, memory::MemoryFs};
 use reifydb_store_column::{
 	block::{BlockData, CHUNK_ROWS, ColumnChunks},

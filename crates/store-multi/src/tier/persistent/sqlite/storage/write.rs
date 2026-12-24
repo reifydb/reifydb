@@ -4,7 +4,8 @@
 use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{common::CommitVersion, error::diagnostic::internal::internal, interface::store::EntryKind};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{common::CommitVersion, error::diagnostic::internal::internal};
 use reifydb_store_commit::TierBatch;
 use reifydb_value::{error, error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Connection, Error as SqliteError, ToSql, Transaction, TransactionBehavior, params_from_iter};

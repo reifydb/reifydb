@@ -21,6 +21,7 @@ ethnum = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-policy = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
@@ -39,9 +40,9 @@ postcard = { workspace = true }
 sha2 = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

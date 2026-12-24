@@ -3,7 +3,7 @@
 
 mod role;
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	change::{
 		CatalogTrackGrantedRoleChangeOperations, CatalogTrackIdentityAttributeValueChangeOperations,
 		CatalogTrackIdentityChangeOperations,

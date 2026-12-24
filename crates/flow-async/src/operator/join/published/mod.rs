@@ -7,7 +7,8 @@ use reifydb_codec::row::{
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	key::{
 		operator::{
 			keyspace::join::{JoinPin, JoinPinSuffix, JoinPublished},
@@ -17,7 +18,6 @@ use reifydb_core::{
 	},
 	state::{join::ContentVersion, typed::typed_key},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, reifydb_assertions, value::row_number::RowNumber};
 
 use crate::{error::FlowAsyncError, operator::host::HostContext};

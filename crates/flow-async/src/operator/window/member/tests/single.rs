@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_testing::engine::TestEngine;
 
 use super::{drive, single_window, state_rows, txn_at};

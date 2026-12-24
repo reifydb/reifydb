@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };

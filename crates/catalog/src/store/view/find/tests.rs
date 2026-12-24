@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	id::object::{NamespaceId, ViewId},
 	partition::PartitionColumn,
 };
@@ -79,7 +79,7 @@ fn test_not_found_different_namespace() {
 	assert!(result.is_none());
 }
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::buffer::QueueId, series::SeriesKey, storage::StorageId, view::View},
 	key::catalog::object::{ViewQueueKey, ViewRingBufferKey},
 };

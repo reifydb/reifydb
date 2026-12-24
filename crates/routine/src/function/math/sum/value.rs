@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::group::GroupId;
+use reifydb_model::value::group::GroupId;
 use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,

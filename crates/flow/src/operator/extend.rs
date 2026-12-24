@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},

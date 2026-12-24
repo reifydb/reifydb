@@ -4,7 +4,7 @@
 use std::{collections::HashMap, ops::Range, path::Path, sync::Arc};
 
 use postcard::{from_bytes, to_stdvec};
-use reifydb_core::value::stats::ValueRange;
+use reifydb_model::value::stats::ValueRange;
 use reifydb_runtime::io::fs::{FsError, Len, Pread, Pwrite};
 use reifydb_value::{
 	error::ValueError,

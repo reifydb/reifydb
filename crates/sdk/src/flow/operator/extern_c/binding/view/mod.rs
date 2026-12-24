@@ -6,7 +6,7 @@ mod cell;
 use std::{any::type_name, collections::HashMap, marker::PhantomData, ops::Range, rc::Rc};
 
 use reifydb_codec::tag::ValueKind;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{

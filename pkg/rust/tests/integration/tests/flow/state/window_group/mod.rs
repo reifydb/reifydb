@@ -5,7 +5,7 @@ use std::path::Path;
 
 use reifydb::{
 	IdentityId, Value,
-	core::{
+	model::{
 		flow::{
 			dag::FlowDag,
 			operator::{FlowNode, OperatorDef},

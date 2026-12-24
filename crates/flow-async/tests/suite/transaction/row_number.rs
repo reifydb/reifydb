@@ -5,17 +5,17 @@ use std::{slice::from_ref, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::transaction::{
+	DeferredParams, FlowTransaction, deferred::DeferredTransaction, row_number::*, substrate::FlowSubstrate,
+};
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
 		typed::direction::{Asc, Desc},
 	},
-};
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction, deferred::DeferredTransaction, row_number::*, substrate::FlowSubstrate,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

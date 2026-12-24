@@ -7,8 +7,8 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::interface::catalog::flow::OperatorId;
 use reifydb_filter::adaptive::RebuildHandle;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_runtime::{
 	actor::{
 		context::Context,

@@ -4,7 +4,7 @@
 use std::{mem, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::query,
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},

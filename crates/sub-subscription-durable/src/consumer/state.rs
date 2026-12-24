@@ -10,7 +10,7 @@ use std::{
 	},
 };
 
-use reifydb_core::interface::catalog::id::{buffer::QueueId, object::DurableSubscriptionId};
+use reifydb_model::interface::catalog::id::{buffer::QueueId, object::DurableSubscriptionId};
 use reifydb_runtime::{
 	actor::mailbox::{ActorRef, SendError},
 	sync::mutex::Mutex,

@@ -3,10 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{catalog::flow::FlowId, operator::FlowCheckpoint},
-};
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_model::{common::CommitVersion, interface::catalog::flow::FlowId};
 use reifydb_wal::lsn::Lsn;
 
 use crate::flush::FlushCoordinator;

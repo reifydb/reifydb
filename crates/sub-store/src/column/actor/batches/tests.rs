@@ -5,17 +5,17 @@ use std::ops::Range;
 
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::{
+use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
+use reifydb_extension::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
+};
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		series::{Series, SeriesEncoding, SeriesKey},
 	},
-};
-use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
-use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
 };
 use reifydb_store_column::{
 	block::BlockData,

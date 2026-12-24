@@ -5,8 +5,8 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::internal_error;
 use reifydb_flow::time_domain::JoinTime;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

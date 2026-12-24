@@ -20,13 +20,13 @@ use reifydb_benches::{
 use reifydb_codec::{key as keycode, row::bytes::EncodedBytes};
 use reifydb_core::{
 	commit::queue::CommitQueue,
+	event::{EventBus, transaction::PostCommitEvent},
+	interface::store::{EntryKind, classify_key},
+};
+use reifydb_model::{
 	common::CommitVersion,
 	default::{commit::QUEUE_MEMORY_LIMIT, flow::LOOKUP_TRACKER_ENTRIES, wal::SEGMENT_BYTES},
-	event::{EventBus, transaction::PostCommitEvent},
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryKind, classify_key},
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::row::RowKey,
 	testing::ProfileConfig,
 };

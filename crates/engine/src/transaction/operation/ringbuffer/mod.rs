@@ -5,7 +5,8 @@ pub(crate) mod rows;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
-use reifydb_core::{
+use reifydb_flow::writer::ring::{RingCounters, RingMetadata, ring_row_tagged};
+use reifydb_model::{
 	interface::catalog::{
 		object::ObjectId,
 		ringbuffer::{RingBuffer, RingBufferMetadata},
@@ -14,7 +15,6 @@ use reifydb_core::{
 	partition::{partition_col_indices, stored_partitions_of_rows},
 	ring::{Evicted, Placement, Ring},
 };
-use reifydb_flow::writer::ring::{RingCounters, RingMetadata, ring_row_tagged};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,

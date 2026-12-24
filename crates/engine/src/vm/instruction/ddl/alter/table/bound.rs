@@ -3,7 +3,7 @@
 
 use std::slice;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		partition::{PartitionColumn, PartitionMode},
 		table::Table,

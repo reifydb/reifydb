@@ -3,7 +3,9 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_core::{
+use reifydb_core::marker::{LatencyReader, MarkerSweep, ViewLatency};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{id::object::ViewId, storage::StorageId},
 	internal_error,
@@ -12,10 +14,8 @@ use reifydb_core::{
 		floor::{ConsumerPositions, row_expiry_floor},
 		metrics::LifecycleMetrics,
 	},
-	marker::{LatencyReader, MarkerSweep, ViewLatency},
 	metrics::sample::{MetricKind, Reading},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

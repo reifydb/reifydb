@@ -6,7 +6,7 @@
 #[cfg(not(reifydb_single_threaded))]
 use std::sync::Arc;
 
-use reifydb_core::{common::CommitVersion, delta::Delta};
+use reifydb_model::{common::CommitVersion, delta::Delta};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_runtime::sync::thread::{Builder, JoinHandle};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};

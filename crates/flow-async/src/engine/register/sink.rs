@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_flow::operator::{first_input, sink::table::TableSink};
+use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::OperatorId, id::object::ViewId, object::ObjectId, series::SeriesKey, storage::StorageId,
@@ -9,7 +10,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_flow::operator::{first_input, sink::table::TableSink};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

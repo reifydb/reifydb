@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod list {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -15,7 +15,7 @@ pub mod list {
 }
 
 pub mod http {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -29,7 +29,7 @@ pub mod http {
 }
 
 pub mod grpc {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -42,7 +42,7 @@ pub mod grpc {
 }
 
 pub mod ws {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);

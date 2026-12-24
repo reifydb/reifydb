@@ -8,26 +8,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
-	actors::pending::{Pending, PendingWrite},
-	common::CommitVersion,
-	interface::{
-		catalog::{dictionary::Dictionary, flow::OperatorId},
-		change::Change,
-		store::{MultiVersionRow, RowLimit, WalkStep},
-	},
-	key::{
-		any::TaggedKey,
-		bound::TaggedKeyBoundRange,
-		operator::{
-			keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
-			state::{
-				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
-				group_key::GroupStateRange, mask::KeyspaceMask, range::node_prefix,
-			},
-		},
-	},
-};
+use reifydb_core::interface::store::{MultiVersionRow, RowLimit, WalkStep};
 use reifydb_flow::{
 	error::FlowGraphError,
 	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
@@ -43,6 +24,25 @@ use reifydb_flow_async::{
 		read::{ReadFrom, range_read_from, read_from},
 		scope::scoped_key,
 		substrate::FlowSubstrate,
+	},
+};
+use reifydb_model::{
+	actors::pending::{Pending, PendingWrite},
+	common::CommitVersion,
+	interface::{
+		catalog::{dictionary::Dictionary, flow::OperatorId},
+		change::Change,
+	},
+	key::{
+		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
+		operator::{
+			keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
+			state::{
+				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
+				group_key::GroupStateRange, mask::KeyspaceMask, range::node_prefix,
+			},
+		},
 	},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};

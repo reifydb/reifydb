@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{enum_field_missing, enum_field_of_other_variant},
 	interface::{
 		catalog::sumtype::{SumType, Variant},

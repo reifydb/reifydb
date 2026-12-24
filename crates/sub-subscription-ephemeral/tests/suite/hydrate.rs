@@ -11,14 +11,14 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::interface::{
+use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, HydrationBound};
+use reifydb_model::interface::{
 	catalog::{
 		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	change::StagedBatch,
 };
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, HydrationBound};
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
 	db::TestDb,

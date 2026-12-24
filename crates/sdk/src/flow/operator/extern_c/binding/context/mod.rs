@@ -16,7 +16,8 @@ use reifydb_codec::{
 		shape::RowShape,
 	},
 };
-use reifydb_core::{
+use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
+use reifydb_model::{
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
@@ -25,7 +26,6 @@ use reifydb_core::{
 		timer::{ScannedCell, TimerKind, TimerMove},
 	},
 };
-use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

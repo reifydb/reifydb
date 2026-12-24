@@ -7,15 +7,15 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 #[cfg(reifydb_target = "host")]
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
+use reifydb_core::event::operator::OperatorColumn;
+use reifydb_flow_async::operator::BoxedHostOperator;
+use reifydb_model::{
 	common::{OperatorClass, WindowRequirements},
-	event::operator::OperatorColumn,
 	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
 #[cfg(reifydb_target = "host")]
-use reifydb_core::{interface::flow::to_bitmask, metrics::heap::HeapSize};
-use reifydb_flow_async::operator::BoxedHostOperator;
+use reifydb_model::{interface::flow::to_bitmask, metrics::heap::HeapSize};
 #[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::mount::mount;
 #[cfg(reifydb_target = "host")]

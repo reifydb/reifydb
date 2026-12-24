@@ -3,7 +3,7 @@
 
 use std::{collections::HashSet, slice::from_ref};
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_expression::{
 	Expression,
 	binary::{ContainsExpression, InExpression},

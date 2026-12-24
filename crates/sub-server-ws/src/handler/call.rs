@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{frame::Frame, json::to::convert_frames};
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	binding::{Binding, BindingFormat},
 	namespace::Namespace,
 	procedure::Procedure,

@@ -11,7 +11,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, shape::id::RowShapeId, view::Row},
 };
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
+use reifydb_model::{
 	common::TimeSource,
 	flow::dag::FlowBuilder,
 	interface::{
@@ -26,7 +27,6 @@ use reifydb_core::{
 		change::Diff,
 	},
 };
-use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{

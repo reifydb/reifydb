@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, RemoveVisibility, SetPre},
 	interface::catalog::{

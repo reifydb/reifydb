@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
 	shutdown::{Shutdown, ShutdownErrors},

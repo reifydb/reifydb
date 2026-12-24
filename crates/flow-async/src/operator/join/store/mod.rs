@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	pod::EncodedPodRow,
 	shape::{RowFamily, RowShape, RowShapeField, number::OperatorShapeNumber},
 };
-use reifydb_core::{
+use reifydb_model::{
 	internal,
 	key::{
 		operator::{

@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::LayoutColumn,
 	view::{Row, RowSlot},
 };
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{

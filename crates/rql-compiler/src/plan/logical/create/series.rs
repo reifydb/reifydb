@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::series::SeriesColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	ringbuffer::EvictionVisibility,
 	series::{SeriesKey, TimestampPrecision},
 };

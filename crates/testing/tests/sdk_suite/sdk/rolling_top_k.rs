@@ -4,19 +4,19 @@
 use std::{cmp::Ordering, collections::BTreeMap};
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	accumulator::invertible::{keyed::KeyedInvertibleAccumulator, moments::Moments},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+};
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows, WithSpan},
 	state::timer::TimerKind,
-};
-use reifydb_flow_async::window::{
-	accumulator::invertible::{keyed::KeyedInvertibleAccumulator, moments::Moments},
-	coord::ByDateTime,
-	settings::WindowSettings,
-	span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,

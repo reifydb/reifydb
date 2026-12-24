@@ -12,7 +12,7 @@ use std::{
 };
 
 use fs::read;
-use reifydb_core::util::colored::Colorize;
+use reifydb_model::util::colored::Colorize;
 
 fn update_temp_path(golden_path: &Path) -> PathBuf {
 	#[allow(clippy::disallowed_methods)]

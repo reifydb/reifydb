@@ -7,7 +7,12 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::host::{HostContext, TxnHostContext},
+	timer::wheel::TimerWheel,
+	transaction::FlowTransaction,
+};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
@@ -16,11 +21,6 @@ use reifydb_core::{
 		state::{GroupStateKey, KeyspaceId, group::GroupId},
 	},
 	state::timer::{StateStore, TimerKind, TimerStore},
-};
-use reifydb_flow_async::{
-	operator::host::{HostContext, TxnHostContext},
-	timer::wheel::TimerWheel,
-	transaction::FlowTransaction,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;

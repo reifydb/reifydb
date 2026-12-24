@@ -16,7 +16,7 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		catalog::{queue_deduplication_key_not_utf8, queue_not_before_not_datetime},
 		query::column_not_found,

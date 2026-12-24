@@ -5,8 +5,9 @@ use std::{collections::VecDeque, sync::Arc};
 
 use postcard::from_bytes;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	interface::{catalog::dictionary::Dictionary, resolved::buffer::ResolvedDictionary, store::SingleVersionRange},
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_model::{
+	interface::{catalog::dictionary::Dictionary, resolved::buffer::ResolvedDictionary},
 	internal_error,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::dictionary::DictionaryEntryIndexKey},
 };

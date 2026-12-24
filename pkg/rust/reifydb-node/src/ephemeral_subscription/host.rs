@@ -3,8 +3,8 @@
 
 use reifydb::{
 	Database, IdentityId, Params, ValueError,
-	core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	engine::engine::StandardEngine,
+	model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	runtime::context::rng::Rng,
 	sub_core::host::{EphemeralSubscribeContext, EphemeralSubscribeHost},
 	value::value::duration::Duration,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::state::timer::{TimerKind, split_member_timer_key};
+use reifydb_model::state::timer::{TimerKind, split_member_timer_key};
 use reifydb_testing::engine::TestEngine;
 
 use super::{

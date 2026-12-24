@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::series::{Series, SeriesKey},
 		evaluate::TargetColumn,

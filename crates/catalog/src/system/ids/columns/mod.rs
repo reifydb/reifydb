@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod sequences {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -13,7 +13,7 @@ pub mod sequences {
 }
 
 pub mod namespaces {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAME: ColumnId = ColumnId(2);
@@ -26,7 +26,7 @@ pub mod namespaces {
 pub mod tables;
 
 pub mod views {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -39,7 +39,7 @@ pub mod views {
 }
 
 pub mod flows {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -51,7 +51,7 @@ pub mod flows {
 }
 
 pub mod operators {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const FLOW_ID: ColumnId = ColumnId(2);
@@ -61,7 +61,7 @@ pub mod operators {
 }
 
 pub mod flow_edges {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const FLOW_ID: ColumnId = ColumnId(2);
@@ -73,7 +73,7 @@ pub mod flow_edges {
 
 #[allow(clippy::module_inception)]
 pub mod columns {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const OBJECT_ID: ColumnId = ColumnId(2);
@@ -90,7 +90,7 @@ pub mod columns {
 pub mod enum_variants;
 
 pub mod enums {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -102,7 +102,7 @@ pub mod enums {
 pub mod event_variants;
 
 pub mod events {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -122,7 +122,7 @@ pub mod generators;
 pub mod series;
 
 pub mod handlers {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -134,7 +134,7 @@ pub mod handlers {
 }
 
 pub mod migrations {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const NAME: ColumnId = ColumnId(1);
 	pub const ACTION: ColumnId = ColumnId(2);
@@ -145,7 +145,7 @@ pub mod migrations {
 }
 
 pub mod dictionaries {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -157,7 +157,7 @@ pub mod dictionaries {
 }
 
 pub mod primary_keys {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const OBJECT_ID: ColumnId = ColumnId(2);
@@ -168,7 +168,7 @@ pub mod primary_keys {
 pub mod queues;
 
 pub mod windowed_view_groups {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -179,7 +179,7 @@ pub mod windowed_view_groups {
 }
 
 pub mod windowed_view_group_members {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const GROUP_ID: ColumnId = ColumnId(1);
 	pub const VIEW_ID: ColumnId = ColumnId(2);
@@ -196,7 +196,7 @@ pub mod row_sequences;
 pub mod ringbuffers;
 
 pub mod primary_key_columns {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const PRIMARY_KEY_ID: ColumnId = ColumnId(1);
 	pub const COLUMN_ID: ColumnId = ColumnId(2);
@@ -206,7 +206,7 @@ pub mod primary_key_columns {
 }
 
 pub mod column_properties {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const COLUMN_ID: ColumnId = ColumnId(2);
@@ -217,7 +217,7 @@ pub mod column_properties {
 }
 
 pub mod versions {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const NAME: ColumnId = ColumnId(1);
 	pub const VERSION: ColumnId = ColumnId(2);
@@ -228,7 +228,7 @@ pub mod versions {
 }
 
 pub mod configs {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const KEY: ColumnId = ColumnId(1);
 	pub const VALUE: ColumnId = ColumnId(2);
@@ -242,7 +242,7 @@ pub mod configs {
 pub mod operator_libraries;
 
 pub mod operator_library_inputs {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const OPERATOR_NAME: ColumnId = ColumnId(1);
 	pub const ORDINAL: ColumnId = ColumnId(2);
@@ -254,7 +254,7 @@ pub mod operator_library_inputs {
 }
 
 pub mod operator_library_outputs {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const OPERATOR_NAME: ColumnId = ColumnId(1);
 	pub const ORDINAL: ColumnId = ColumnId(2);
@@ -266,7 +266,7 @@ pub mod operator_library_outputs {
 }
 
 pub mod virtual_tables {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -277,7 +277,7 @@ pub mod virtual_tables {
 }
 
 pub mod flow_units {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const FLOW_ID: ColumnId = ColumnId(1);
 	pub const UNIT: ColumnId = ColumnId(2);
@@ -286,7 +286,7 @@ pub mod flow_units {
 }
 
 pub mod flow_positions {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const FLOW_ID: ColumnId = ColumnId(1);
 	pub const OBJECT_ID: ColumnId = ColumnId(2);
@@ -297,7 +297,7 @@ pub mod flow_positions {
 }
 
 pub mod ephemeral_subscription_positions {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const EPHEMERAL_SUBSCRIPTION_ID: ColumnId = ColumnId(1);
 	pub const OBJECT_ID: ColumnId = ColumnId(2);
@@ -309,7 +309,7 @@ pub mod ephemeral_subscription_positions {
 pub mod subscriptions;
 
 pub mod shapes {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const FIELD_COUNT: ColumnId = ColumnId(2);
 	pub const ID: ColumnId = ColumnId(3);
@@ -318,7 +318,7 @@ pub mod shapes {
 }
 
 pub mod shape_fields {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const SHAPE_ID: ColumnId = ColumnId(10);
 	pub const FIELD_INDEX: ColumnId = ColumnId(2);
@@ -331,7 +331,7 @@ pub mod shape_fields {
 }
 
 pub mod users {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAME: ColumnId = ColumnId(2);
@@ -342,7 +342,7 @@ pub mod users {
 }
 
 pub mod roles {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAME: ColumnId = ColumnId(2);
@@ -351,7 +351,7 @@ pub mod roles {
 }
 
 pub mod granted_roles {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const IDENTITY_ID: ColumnId = ColumnId(1);
 	pub const ROLE_ID: ColumnId = ColumnId(2);
@@ -360,7 +360,7 @@ pub mod granted_roles {
 }
 
 pub mod identity_attributes {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAME: ColumnId = ColumnId(2);
@@ -370,7 +370,7 @@ pub mod identity_attributes {
 }
 
 pub mod identity_attribute_values {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const IDENTITY_ID: ColumnId = ColumnId(1);
 	pub const ATTRIBUTE_ID: ColumnId = ColumnId(2);
@@ -383,7 +383,7 @@ pub mod identity_attribute_values {
 pub mod policies;
 
 pub mod authentication_credentials {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const IDENTITY_ID: ColumnId = ColumnId(2);
@@ -393,7 +393,7 @@ pub mod authentication_credentials {
 }
 
 pub mod authentication_methods {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAME: ColumnId = ColumnId(2);
@@ -405,7 +405,7 @@ pub mod authentication_methods {
 }
 
 pub mod policy_operations {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const POLICY_ID: ColumnId = ColumnId(1);
 	pub const OPERATION: ColumnId = ColumnId(2);
@@ -415,7 +415,7 @@ pub mod policy_operations {
 }
 
 pub mod virtual_table_columns {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const VTABLE_ID: ColumnId = ColumnId(2);

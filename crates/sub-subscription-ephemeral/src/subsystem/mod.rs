@@ -19,16 +19,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
-		position::ReaderPosition,
 		queue::{CommitQueue, EphemeralSubscriptionQueuePosition},
-	},
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			ephemeral_subscription::EphemeralSubscriptionInspectorRef,
-		},
-		ephemeral_subscription::EphemeralSubscriptionPositionSampler,
-		version::{ComponentType, HasVersion, SystemVersion},
 	},
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
@@ -38,6 +29,17 @@ use reifydb_flow_async::{
 	engine::FlowEngineInner,
 	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 	transaction::substrate::FlowSubstrate,
+};
+use reifydb_model::{
+	commit::position::ReaderPosition,
+	interface::{
+		catalog::{
+			config::{ConfigKey, GetConfig},
+			ephemeral_subscription::EphemeralSubscriptionInspectorRef,
+		},
+		ephemeral_subscription::EphemeralSubscriptionPositionSampler,
+		version::{ComponentType, HasVersion, SystemVersion},
+	},
 };
 use reifydb_runtime::{
 	actor::{

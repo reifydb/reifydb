@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_model::{common::ChangeVersion, delta::Delta};
 use reifydb_value::{util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::lsn::Lsn;
 
-use crate::{common::ChangeVersion, delta::Delta, wal::CommitLayer};
+use crate::wal::CommitLayer;
 
 define_event! {
 	pub struct PostCommitEvent {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
+use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_runtime::io::fs::{Len, Pread};
 use reifydb_value::error::ValueError;
 

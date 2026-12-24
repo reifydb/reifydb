@@ -4,7 +4,7 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{interface::catalog::storage::StorageId, key::row::meta::RowSequenceKey};
+use reifydb_model::{interface::catalog::storage::StorageId, key::row::meta::RowSequenceKey};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::single::SingleTransaction;
 use reifydb_value::error::ValueError;

@@ -4,7 +4,7 @@
 #[cfg(any(test, feature = "testing"))]
 use std::sync::LazyLock;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::evaluate::TargetColumn,
 	value::arith::context::{ArithContext, Overflow},
 };

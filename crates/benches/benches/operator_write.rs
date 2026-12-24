@@ -5,7 +5,7 @@ use std::hint::black_box;
 
 use reifydb_benches::{BenchReport, env_list_usize, env_u64, latency_histogram};
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{KEYSPACES, suffix_width_of},

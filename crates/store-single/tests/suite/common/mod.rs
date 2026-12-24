@@ -15,17 +15,14 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::{
+	SingleVersionCommit, SingleVersionGet, SingleVersionRange, SingleVersionRangeRev, SingleVersionRow,
+};
+use reifydb_model::{
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{
-			id::{index::IndexId, object::TableId},
-			object::ObjectId,
-		},
-		store::{
-			SingleVersionCommit, SingleVersionGet, SingleVersionRange, SingleVersionRangeRev,
-			SingleVersionRow,
-		},
+	interface::catalog::{
+		id::{index::IndexId, object::TableId},
+		object::ObjectId,
 	},
 	key::catalog::index::IndexEntryKey,
 	util::encoding::{

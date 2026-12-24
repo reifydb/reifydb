@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
-use reifydb_core::{
+use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+use reifydb_model::{
 	error::{
 		CoreError,
 		diagnostic::{operation, query},
 	},
 	internal_error,
 };
-use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_routine_abi::{Accumulator, context::FunctionContext, error::RoutineError};
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::Expression;

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::types::TransactionValue;
 

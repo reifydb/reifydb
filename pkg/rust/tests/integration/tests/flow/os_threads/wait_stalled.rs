@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb::{
-	core::{
+	model::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		operator_with::ApplyWith,
 	},

@@ -8,7 +8,8 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::writer::series::SeriesWriter;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{object::ObjectId, series::Series},
@@ -17,7 +18,6 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	partition::{PartitionError, layout::PartitionLayout, stored_partitions_of_rows},
 };
-use reifydb_flow::writer::series::SeriesWriter;
 use reifydb_transaction::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},

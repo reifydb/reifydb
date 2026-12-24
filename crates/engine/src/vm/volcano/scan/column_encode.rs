@@ -4,11 +4,11 @@
 use std::{iter::once, ops::Range, sync::Arc};
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::interface::catalog::series::{Series, SeriesEncoding};
 use reifydb_extension::block_encoding::{
 	BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError, registry::BlockEncodings,
 	select_stored,
 };
+use reifydb_model::interface::catalog::series::{Series, SeriesEncoding};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn, chunk_ranges},
 	compress::Compressor,

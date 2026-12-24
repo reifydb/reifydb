@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::decode};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 	state::timer::StateStore,

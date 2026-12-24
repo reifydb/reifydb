@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{
-		catalog::queue::{Queue, QueuePartitionCounters},
-		store::SingleVersionRangeRev,
-	},
+use reifydb_core::interface::store::SingleVersionRangeRev;
+use reifydb_model::{
+	interface::catalog::queue::{Queue, QueuePartitionCounters},
 	key::queue::QueueDueKey,
 };
 use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};

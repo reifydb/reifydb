@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId, range::KEYSPACE_INNER_PREFIX_LEN},
 	metrics::heap::HeapSize,
@@ -622,7 +622,7 @@ fn a_batched_overwrite_longer_than_one_hold_places_every_row_of_a_shard() {
 use std::borrow::Cow;
 
 use reifydb_codec::key::encode_u8;
-use reifydb_core::key::typed::OpaqueKey;
+use reifydb_model::key::typed::OpaqueKey;
 
 use crate::cache::point::PointDomain;
 

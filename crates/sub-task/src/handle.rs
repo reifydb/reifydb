@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::task::TaskId;
+use reifydb_model::interface::catalog::task::TaskId;
 use tokio::sync::mpsc;
 
 use crate::{coordinator::TaskCoordinatorMessage, task::ScheduledTask};

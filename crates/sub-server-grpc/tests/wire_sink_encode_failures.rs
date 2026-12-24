@@ -7,7 +7,7 @@ use reifydb_codec::{
 	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,

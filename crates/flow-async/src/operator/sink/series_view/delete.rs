@@ -5,14 +5,14 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::interface::{
-	catalog::{column::view_layout, view::View},
-	change::Diff,
-};
 use reifydb_flow::{
 	operator::sink::{partition::partition_rows, sink_rows, table::dictionary::dictionary_lookup_view_columns},
 	txn::Emit,
 	writer::series::FlowSeriesWriter,
+};
+use reifydb_model::interface::{
+	catalog::{column::view_layout, view::View},
+	change::Diff,
 };
 use reifydb_value::error::ValueError;
 use tracing::instrument;

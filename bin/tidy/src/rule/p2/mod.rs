@@ -4,7 +4,7 @@
 use crate::rule::{SourceFile, position::Line};
 
 const BANNED: [&str; 2] = ["null", "nil"];
-const FREE_CRATES: [&str; 35] = [
+const FREE_CRATES: [&str; 36] = [
 	"crates/allocator/",
 	"crates/allocator-jemalloc/",
 	"crates/benches/",
@@ -15,6 +15,7 @@ const FREE_CRATES: [&str; 35] = [
 	"crates/filter/",
 	"crates/macro/",
 	"crates/macro-impl/",
+	"crates/model/",
 	"crates/profiler/",
 	"crates/remote-proxy/",
 	"crates/routine-abi/",
@@ -49,7 +50,7 @@ const FREE_PATHS: [&str; 6] = [
 	"crates/sub-flow/tests/operator/extern_c/",
 	"pkg/rust/reifydb-client/tests/suite/ws/ephemeral_subscription/mod.rs",
 ];
-const JUDGED_PATHS: [&str; 1] = ["crates/core/src/interface/catalog/"];
+const JUDGED_PATHS: [&str; 1] = ["crates/model/src/interface/catalog/"];
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_free_of_p2() {

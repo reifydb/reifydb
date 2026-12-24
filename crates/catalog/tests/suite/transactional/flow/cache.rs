@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	cache::{CatalogCache, load::CatalogCacheLoader},
 	catalog::Catalog,
 };
-use reifydb_core::{
+use reifydb_model::{
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},

@@ -10,12 +10,8 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
-	common::CommitVersion,
-	error::diagnostic::internal::internal,
-	interface::store::{EntryKind, MultiVersionBatch, MultiVersionRow},
-	key::any::TaggedKey,
-};
+use reifydb_core::interface::store::{EntryKind, MultiVersionBatch, MultiVersionRow};
+use reifydb_model::{common::CommitVersion, error::diagnostic::internal::internal, key::any::TaggedKey};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, store::CommitStore};
 use reifydb_value::{

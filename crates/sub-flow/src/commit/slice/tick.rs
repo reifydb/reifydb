@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	actors::pending::Pending,
-	common::{ChangeVersion, CommitVersion},
-	interface::{catalog::flow::FlowId, change::Change},
-};
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	common::{ChangeVersion, CommitVersion},
+	interface::{catalog::flow::FlowId, change::Change},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::error::ValueError;

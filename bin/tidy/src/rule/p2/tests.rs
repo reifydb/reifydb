@@ -70,7 +70,7 @@ fn the_directory_of_this_rule_is_free_of_p2() {
 fn a_file_in_a_free_crate_is_free_of_p2() {
 	// Arrow, the C ABI and pointers live there and have their own null, so flagging them could never be fixed.
 	let text = "fn append_null() {\n\t// Sets the null bit.\n}";
-	assert!(lines_at("crates/core/src/value/column/builder.rs", text).is_empty());
+	assert!(lines_at("crates/model/src/value/column/builder.rs", text).is_empty());
 	assert!(lines_at("crates/store-multi/src/tier/mod.rs", text).is_empty());
 	assert_eq!(lines_at("crates/store-other/src/tier/mod.rs", text), [1, 2]);
 }
@@ -87,8 +87,8 @@ fn a_free_path_inside_a_judged_crate_is_free_of_p2_and_its_sibling_is_not() {
 fn a_judged_path_inside_a_free_crate_is_judged_by_p2() {
 	// Catalog config is an RQL concept, so a free crate must not hide it.
 	let text = "fn default_is_typed_null() {}";
-	assert_eq!(lines_at("crates/core/src/interface/catalog/config.rs", text), [1]);
-	assert!(lines_at("crates/core/src/interface/store/config.rs", text).is_empty());
+	assert_eq!(lines_at("crates/model/src/interface/catalog/config.rs", text), [1]);
+	assert!(lines_at("crates/model/src/interface/store/config.rs", text).is_empty());
 }
 
 #[test]

@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	metrics::{
 		collect::MetricsCollector,

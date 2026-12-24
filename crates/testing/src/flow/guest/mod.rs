@@ -5,17 +5,7 @@ use std::{collections::HashMap, marker::PhantomData, mem, ops::Index, sync::Arc}
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	actors::pending::{Pending, PendingWrite},
-	commit::tracker::WriteTracker,
-	common::CommitVersion,
-	delta::RemoveVisibility,
-	interface::{
-		catalog::{dictionary::Dictionary, flow::OperatorId},
-		change::Change,
-	},
-	operator_with::ApplyWith,
-};
+use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
 	operator::{
 		HostOperator,
@@ -23,6 +13,16 @@ use reifydb_flow_async::{
 		host::TxnHostContext,
 	},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate},
+};
+use reifydb_model::{
+	actors::pending::{Pending, PendingWrite},
+	common::CommitVersion,
+	delta::RemoveVisibility,
+	interface::{
+		catalog::{dictionary::Dictionary, flow::OperatorId},
+		change::Change,
+	},
+	operator_with::ApplyWith,
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},

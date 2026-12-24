@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::column::ColumnId;
+use reifydb_model::interface::catalog::id::column::ColumnId;
 
 pub const ID: ColumnId = ColumnId(1);
 pub const NAMESPACE_ID: ColumnId = ColumnId(2);

@@ -14,7 +14,7 @@ use std::{
 };
 
 use futures_util::{Stream, stream::unfold};
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 };

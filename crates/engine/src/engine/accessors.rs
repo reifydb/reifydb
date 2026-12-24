@@ -6,11 +6,14 @@ use std::sync::{Arc, atomic::Ordering};
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 use reifydb_core::{
 	actors::flow::FlowWriterRegistry,
-	commit::{position::ReaderPosition, queue::CommitQueue, tracker::WriteTracker},
+	commit::{queue::CommitQueue, tracker::WriteTracker},
+	util::ioc::IocContainer,
+};
+use reifydb_model::{
+	commit::position::ReaderPosition,
 	common::CommitVersion,
 	error::diagnostic::engine::read_only_rejection,
 	flow::{dag::FlowDag, operator::OperatorDef},
-	util::ioc::IocContainer,
 };
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorSpawner};
 use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};

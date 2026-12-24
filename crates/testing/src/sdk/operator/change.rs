@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,

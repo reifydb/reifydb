@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		dictionary::Dictionary, namespace::Namespace, queue::Queue, ringbuffer::RingBuffer, series::Series,
 		storage::StorageId, sumtype::SumType, table::Table,

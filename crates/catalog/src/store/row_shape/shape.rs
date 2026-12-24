@@ -3,7 +3,7 @@
 
 pub(crate) mod shape_header {
 	use reifydb_codec::row::{pod::EncodedPodRow, shape::RowFamily};
-	use reifydb_core::return_internal_error;
+	use reifydb_model::return_internal_error;
 	use reifydb_value::error::ValueError;
 
 	pub(crate) fn encode(family: RowFamily, field_count: u16) -> EncodedPodRow {

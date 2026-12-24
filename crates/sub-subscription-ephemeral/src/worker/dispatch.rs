@@ -3,14 +3,14 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_core::{
+use reifydb_flow_async::engine::FlowEngineInner;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		change::{Change, ChangeOrigin},
 	},
 };
-use reifydb_flow_async::engine::FlowEngineInner;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{error::TransactionError, multi::transaction::read::MultiReadTransaction};
 use reifydb_value::error::ValueError;

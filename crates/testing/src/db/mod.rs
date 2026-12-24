@@ -11,10 +11,10 @@ use std::{
 use reifydb::{Database, Frame, SqliteConfig};
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
-	common::CommitVersion,
 	interface::commit::{CommitEntry, CommitLog},
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_transaction::wal::WalCommitLog;

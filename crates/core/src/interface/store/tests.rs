@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
-
-use super::{EntryKind, EntryLayout, StorageKey, classify_key, classify_range, storage_key};
-use crate::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{
 			buffer::{RingBufferId, SeriesId},
@@ -30,6 +27,9 @@ use crate::{
 	},
 	partition::partition_of_exact_values,
 };
+use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
+
+use super::{EntryKind, EntryLayout, StorageKey, classify_key, classify_range, storage_key};
 
 fn part(v: &str) -> Partition {
 	partition_of_exact_values(&[Value::Utf8(v.to_string())]).unwrap()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::cast::{cast_scalar, convert::Convert};
+use reifydb_model::value::cast::{cast_scalar, convert::Convert};
 use reifydb_rql_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql_plan::nodes::FunctionParameter;
 use reifydb_value::{

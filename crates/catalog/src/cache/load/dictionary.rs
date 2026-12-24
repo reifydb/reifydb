@@ -2,11 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_value_type};
-use reifydb_core::{
-	interface::{
-		catalog::{dictionary::Dictionary, id::object::NamespaceId},
-		store::MultiVersionRow,
-	},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

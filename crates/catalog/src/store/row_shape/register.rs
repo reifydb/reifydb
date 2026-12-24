@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, registered::RegisteredRowShape};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column, series::SeriesKey},
 	internal_err,
 };

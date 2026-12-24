@@ -6,7 +6,7 @@ pub(crate) mod point;
 pub(crate) mod range;
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{column::Column, dictionary::Dictionary, storage::StorageId, view::ViewStorageKind},
 		resolved::object::ResolvedObject,

@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::operation,
 	metrics::heap::HeapSize,
 	value::group::{GroupId, GroupSlots},

@@ -4,7 +4,8 @@
 use std::{ops::Bound, slice};
 
 use reifydb_codec::row::bytes::write_storage_time;
-use reifydb_core::{
+use reifydb_flow::operator::sink::RowWrite;
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
 	interface::catalog::{id::object::ViewId, storage::StorageId},
@@ -21,7 +22,6 @@ use reifydb_core::{
 	},
 	state::typed::SuffixBytes,
 };
-use reifydb_flow::operator::sink::RowWrite;
 use reifydb_store_operator::api::Flush;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{util::cowvec::CowVec, value::identity::IdentityId};

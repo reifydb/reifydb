@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedRowBuilder, RowBuilder},
 	series::EncodedSeriesRowBuilder,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{policy::PolicyTargetType, series::SeriesPartitionMetadata},
 	internal_error,
 };

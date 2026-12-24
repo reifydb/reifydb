@@ -4,7 +4,7 @@
 use std::collections;
 
 use collections::HashSet;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		change::CatalogTrackPrimaryKeyChangeOperations,
 		id::{column::ColumnId, index::PrimaryKeyId},

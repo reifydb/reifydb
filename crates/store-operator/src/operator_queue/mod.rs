@@ -8,7 +8,7 @@ pub mod metrics;
 
 use dashmap::{DashMap, DashSet};
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUE_COUNT, OPERATOR_QUEUES, operator_queue_slot},

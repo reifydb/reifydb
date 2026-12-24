@@ -7,7 +7,7 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::{
 	error::Diagnostic,

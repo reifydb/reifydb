@@ -10,7 +10,7 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{operation, query},
 	internal_error,
 	sort::{SortDirection, SortKey},

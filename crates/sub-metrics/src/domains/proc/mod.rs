@@ -11,7 +11,7 @@ use std::{
 
 #[cfg(target_os = "linux")]
 use libc::{_SC_CLK_TCK, sysconf};
-use reifydb_core::metrics::sample::{MetricKind, Reading};
+use reifydb_model::metrics::sample::{MetricKind, Reading};
 #[cfg(target_os = "linux")]
 use reifydb_value::value::Value;
 use reifydb_value::{byte_size::ByteSize, count::Count, value::duration::Duration};

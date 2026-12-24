@@ -7,7 +7,8 @@ use std::{
 };
 
 use reifydb_codec::row::operator::state::decode;
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	common::OnEmpty,
 	interface::catalog::flow::OperatorId,
 	key::operator::{
@@ -17,7 +18,6 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	state::{timer::StateStore, typed::SuffixBytes},
 };
-use reifydb_macro::operator_state;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::ValueError,

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::fingerprint::{RequestFingerprint, StatementFingerprint};
+use reifydb_model::fingerprint::{RequestFingerprint, StatementFingerprint};
 use reifydb_rql_syntax::ast::parse;
 
 use super::{request::fingerprint_request, statement::fingerprint_statement};

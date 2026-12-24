@@ -3,13 +3,13 @@
 
 use std::{cell::Cell, ptr};
 
-use reifydb_core::{
+use reifydb_flow_async::operator::{HostOperator, host::TxnHostContext};
+use reifydb_model::{
 	common::OperatorClass,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::range::unmanaged_key,
 	operator_with::ApplyWith,
 };
-use reifydb_flow_async::operator::{HostOperator, host::TxnHostContext};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{

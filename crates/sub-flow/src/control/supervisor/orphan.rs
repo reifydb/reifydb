@@ -3,7 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
 		id::{buffer::QueueId, object::ViewId},
@@ -16,7 +17,6 @@ use reifydb_core::{
 	},
 	return_internal_error,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_store_operator::{
 	api::{Checkpoints, StateRead, StateWrite},
 	error::StoreOperatorError,
@@ -78,7 +78,7 @@ pub(crate) fn remove_view_keys(
 
 	reifydb_assertions! {
 		let mut leftover = txn.range(
-			reifydb_core::key::series::SeriesPartitionMetadataKey::full_scan(StorageId::View(view)),
+			reifydb_model::key::series::SeriesPartitionMetadataKey::full_scan(StorageId::View(view)),
 			RangeScope::All,
 			1,
 		)?;

@@ -4,15 +4,6 @@
 use std::slice::from_ref;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
-	common::{OnEmpty, WindowKind},
-	error::CoreError,
-	interface::catalog::flow::OperatorId,
-	key::operator::state::group::GroupId,
-	metrics::heap::{DropCounts, HeapSize},
-	operator_with::ApplyWith,
-	state::timer::TimerKind,
-};
 use reifydb_flow_async::{
 	operator::state::seal::{coord::Coord, domain::SealDomain},
 	window::{
@@ -30,6 +21,15 @@ use reifydb_flow_async::{
 		kind::sliding::fits_slide,
 		settings::WindowSettings,
 	},
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind},
+	error::CoreError,
+	interface::catalog::flow::OperatorId,
+	key::operator::state::group::GroupId,
+	metrics::heap::{DropCounts, HeapSize},
+	operator_with::ApplyWith,
+	state::timer::TimerKind,
 };
 use reifydb_value::{config::ExtensionParams, error::ValueError, util::hash::xxh3_128};
 

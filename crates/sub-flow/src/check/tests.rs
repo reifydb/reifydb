@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext, provider::EmptyOperatorProvider};
+use reifydb_model::{
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
 		catalog::flow::{FlowEdge, FlowId},
@@ -10,7 +11,6 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 };
-use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext, provider::EmptyOperatorProvider};
 use reifydb_runtime::context::spawner::Spawner;
 use reifydb_testing::engine::TestEngine;
 

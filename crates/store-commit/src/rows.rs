@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
+use reifydb_model::{common::CommitVersion, metrics::heap::HeapSize};
 use reifydb_value::reifydb_assertions;
 
 use crate::entry::{Value, entry_bytes_with};

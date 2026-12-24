@@ -12,13 +12,13 @@ pub mod state;
 use std::sync::Arc;
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_core::interface::{
+	operator::FlowCheckpoint,
+	store::{RowLimit, WalkStep},
+};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-		store::{RowLimit, WalkStep},
-	},
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::{
 		bound::TaggedKeyBoundRange,
 		operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},

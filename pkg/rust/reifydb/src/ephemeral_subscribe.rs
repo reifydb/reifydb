@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::store::{EphemeralSubscriptionStore, batches::Batches};
 

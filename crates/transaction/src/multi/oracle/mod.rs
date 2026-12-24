@@ -13,8 +13,8 @@ use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
 #[cfg(reifydb_assertions)]
-use reifydb_core::delta::SetPre;
-use reifydb_core::{
+use reifydb_model::delta::SetPre;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::Delta,
 	interface::catalog::config::{ConfigKey, GetConfig},

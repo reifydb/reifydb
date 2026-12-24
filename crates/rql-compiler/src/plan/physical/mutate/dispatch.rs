@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_core::{interface::catalog::sumtype::SumTypeKind, internal_error};
+use reifydb_model::{interface::catalog::sumtype::SumTypeKind, internal_error};
 use reifydb_rql_plan::nodes::DispatchNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};

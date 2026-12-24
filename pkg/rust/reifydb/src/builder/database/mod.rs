@@ -7,13 +7,14 @@ use reifydb_auth::service::AuthConfigurator;
 use reifydb_catalog::cache::CatalogCache;
 use reifydb_core::{
 	event::EventBus,
-	interface::{auth::AuthenticationProvider, catalog::config::ConfigKey},
+	interface::auth::AuthenticationProvider,
 	lifecycle::{coverage::LifecycleCoverage, registry::LifecycleRegistry},
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{Runtime, version_epoch::VersionEpoch};
 #[cfg(feature = "column")]

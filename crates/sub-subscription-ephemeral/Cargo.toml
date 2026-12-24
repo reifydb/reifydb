@@ -24,6 +24,7 @@ reifydb-engine = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, features = ["runtime"] }
 reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-operator = { workspace = true }
@@ -38,9 +39,9 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 rand = { workspace = true }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow", "db"] }

@@ -6,7 +6,11 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::{
+	operator::{sort::SortOperator, source::SourceOperator},
+	txn::Intern,
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
 		catalog::{
@@ -22,10 +26,6 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-};
-use reifydb_flow::{
-	operator::{sort::SortOperator, source::SourceOperator},
-	txn::Intern,
 };
 use reifydb_routine_abi::value_call::border_layout;
 use reifydb_testing::flow::rows::{row_values, sparse_rows_of};

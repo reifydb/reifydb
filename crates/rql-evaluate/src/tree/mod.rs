@@ -11,7 +11,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use ethnum::I256;
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::query::column_not_found, interface::evaluate::TargetColumn,
 	value::arith::context::ArithContext,
 };

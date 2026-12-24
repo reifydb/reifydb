@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{group::GroupId, range::unmanaged_key},
 	operator_with::ApplyWith,

@@ -8,7 +8,7 @@ use reifydb_catalog::{
 	},
 	store::{row_settings::create::create_row_settings, view::create::ViewStorage},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	error::diagnostic::catalog::view_already_exists,
 	interface::catalog::{change::CatalogTrackViewChangeOperations, storage::StorageId},

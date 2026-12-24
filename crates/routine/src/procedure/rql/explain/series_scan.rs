@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::stats::BoundOp;
+use reifydb_model::value::stats::BoundOp;
 use reifydb_rql_plan::nodes::{ColumnBoundNode, ColumnBoundValue, SeriesScanNode};
 
 pub(crate) fn series_scan_detail(node: &SeriesScanNode) -> String {

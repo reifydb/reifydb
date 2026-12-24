@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::{context::FlowContext, operator::extend::ExtendOperator};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
 };
-use reifydb_flow::{context::FlowContext, operator::extend::ExtendOperator};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};

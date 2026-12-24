@@ -16,14 +16,14 @@ use std::{
 	sync::{Arc, OnceLock, atomic::AtomicBool},
 };
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	error::diagnostic::durable_subscription::{consumer_taken_over, identity_changed, over_limit},
 	interface::catalog::{
 		durable_subscription::DurableSubscriptionConsumerStats, id::object::DurableSubscriptionId,
 	},
 	internal_error,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DurableConsumerId, DurableSubscriptionDelivery};
 use reifydb_value::{

@@ -4,12 +4,12 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::{
+use reifydb_core::interface::commit::CommitEntry;
+use reifydb_engine::lift::lift_entry_changes;
+use reifydb_model::interface::{
 	catalog::object::ObjectId,
 	change::{ChangeOrigin, Diff},
-	commit::CommitEntry,
 };
-use reifydb_engine::lift::lift_entry_changes;
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

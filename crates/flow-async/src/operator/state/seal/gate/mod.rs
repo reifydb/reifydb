@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::state::timer::{TimerKind, TimerMove, TimerStore};
+use reifydb_model::state::timer::{TimerKind, TimerMove, TimerStore};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::operator::state::seal::rule::{EvictionRule, SealRule};

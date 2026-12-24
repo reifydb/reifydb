@@ -4,7 +4,8 @@
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
-use reifydb_core::{
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_model::{
 	common::JoinType,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::group::GroupId,
@@ -12,7 +13,6 @@ use reifydb_core::{
 	operator_with::Emit,
 	row::JoinPick,
 };
-use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

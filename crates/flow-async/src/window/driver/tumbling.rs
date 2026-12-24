@@ -4,7 +4,7 @@
 use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
+use reifydb_model::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::window::{

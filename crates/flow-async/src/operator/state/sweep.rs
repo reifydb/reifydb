@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
 	state::timer::StateStore,

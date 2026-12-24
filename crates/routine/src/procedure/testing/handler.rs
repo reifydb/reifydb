@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::{internal_error, testing::CapturedInvocation};
+use reifydb_model::{internal_error, testing::CapturedInvocation};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };

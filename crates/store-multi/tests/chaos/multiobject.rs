@@ -9,13 +9,11 @@ use std::{collections::BTreeMap, slice::from_ref, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionCommit, MultiVersionGet};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{MultiVersionCommit, MultiVersionGet},
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

@@ -9,7 +9,8 @@ pub mod series_view;
 pub mod view;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::operator::source::decode_change_keeping;
+use reifydb_model::{
 	interface::{
 		catalog::{column::Column, flow::OperatorId},
 		change::Change,
@@ -17,7 +18,6 @@ use reifydb_core::{
 	},
 	internal_error,
 };
-use reifydb_flow::operator::source::decode_change_keeping;
 use reifydb_value::error::ValueError;
 
 use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{id::index::IndexId, view::ViewStorageKind};
+use reifydb_model::interface::catalog::{id::index::IndexId, view::ViewStorageKind};
 use reifydb_rql_plan::nodes::{
 	DictionaryScanNode as RqlDictionaryScanNode, IndexScanNode as RqlIndexScanNode,
 	QueueScanNode as RqlQueueScanNode, RemoteScanNode as RqlRemoteScanNode,

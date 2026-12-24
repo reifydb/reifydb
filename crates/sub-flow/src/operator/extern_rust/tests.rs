@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use reifydb_core::common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain};
 use reifydb_extension::operator::extern_c::loader::check_operator_abi_tag;
+use reifydb_model::common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain};
 use reifydb_sdk::flow::operator::extern_c::wire::types::OPERATOR_ABI_TAG;
 
 use super::{

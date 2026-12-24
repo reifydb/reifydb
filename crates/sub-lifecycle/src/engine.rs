@@ -5,7 +5,6 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::{
 	actors::flow::FlowWriterRegistry,
-	common::CommitVersion,
 	event::EventBus,
 	interface::{
 		WithEventBus,
@@ -13,6 +12,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_engine::{engine::StandardEngine, queue::wake::QueueWakeRegistry};
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},
 	version_epoch::VersionEpoch,

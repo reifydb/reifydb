@@ -24,19 +24,9 @@ use reifydb_core::{
 	actors::flow::{FlowActorHandle, FlowActorMessage},
 	commit::{
 		loader::CommitLoaderMessage,
-		position::ReaderPosition,
 		queue::{CommitQueue, CommitQueuePosition},
 	},
-	common::CommitVersion,
-	flow::dag::FlowDag,
 	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			flow::FlowId,
-			id::{buffer::QueueId, object::ViewId},
-			object::ObjectId,
-			view::View,
-		},
 		commit::{CommitFloor, CommitLog, Loaded},
 		operator::FlowCheckpoint,
 	},
@@ -44,6 +34,18 @@ use reifydb_core::{
 use reifydb_engine::{engine::StandardEngine, vm::flow_lineage::ViewLineage};
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
+use reifydb_model::{
+	commit::position::ReaderPosition,
+	common::CommitVersion,
+	flow::dag::FlowDag,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		flow::FlowId,
+		id::{buffer::QueueId, object::ViewId},
+		object::ObjectId,
+		view::View,
+	},
+};
 use reifydb_runtime::{
 	actor::{
 		context::Context,

@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId},
 };

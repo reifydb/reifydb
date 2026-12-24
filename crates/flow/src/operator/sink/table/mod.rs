@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_codec::row::{layout::RowLayout, shape::registered::RegisteredRowShape};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{
 			flow::OperatorId,

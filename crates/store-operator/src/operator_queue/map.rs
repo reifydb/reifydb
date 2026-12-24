@@ -5,7 +5,7 @@ use std::ops::Bound;
 
 use imbl::{HashMap, OrdMap};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::{
 		keyspace::{
 			operator_queue::OperatorQueueSpec,

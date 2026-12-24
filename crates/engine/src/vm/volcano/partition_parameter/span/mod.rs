@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::partition::partition_of_exact_values;
+use reifydb_model::partition::partition_of_exact_values;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::PartitionKey;
 use reifydb_transaction::transaction::Transaction;

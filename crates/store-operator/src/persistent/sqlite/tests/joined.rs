@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask, range::ranges_of},
 	metrics::scan::StoredRowsRead,
 };

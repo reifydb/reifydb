@@ -9,6 +9,12 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_model::{
+	common::{ChangeVersion, CommitVersion, SourceVersion},
+	delta::{Delta, RemoveAnnounce, SetPre},
+	interface::{catalog::object::ObjectId, change::Change},
+	key::{any::TaggedKey, tag::KeyTag},
+};
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -18,10 +24,6 @@ use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	commit::queue::{CommitQueue, QueueShared},
-	common::{ChangeVersion, CommitVersion, SourceVersion},
-	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::{catalog::object::ObjectId, change::Change},
-	key::{any::TaggedKey, tag::KeyTag},
 	wal::CommitLayer,
 };
 

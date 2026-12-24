@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
+use reifydb_model::{
 	interface::change::Diff, internal_err, key::operator::state::group::GroupId, state::join::ContentVersion,
 };
 use reifydb_value::{error::ValueError, reifydb_assertions, util::hash::Hash128, value::row_number::RowNumber};

@@ -10,11 +10,11 @@ use std::{
 };
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
-use reifydb_core::{
-	event::{
-		EventBus,
-		metric::{Request, RequestExecutedEvent},
-	},
+use reifydb_core::event::{
+	EventBus,
+	metric::{Request, RequestExecutedEvent},
+};
+use reifydb_model::{
 	fingerprint::{RequestFingerprint, StatementFingerprint},
 	metrics::execution::StatementMetrics,
 };

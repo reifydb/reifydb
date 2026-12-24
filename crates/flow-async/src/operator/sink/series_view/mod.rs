@@ -4,7 +4,15 @@
 use std::collections::HashSet;
 
 use reifydb_codec::row::{layout::RowLayout, shape::registered::RegisteredRowShape};
-use reifydb_core::{
+use reifydb_flow::{
+	error::FlowSinkError,
+	operator::sink::{
+		RowWrites, SinkPlan, SinkRows,
+		partition::{forget_partition, partition_rows, resolve_partitions_flow},
+	},
+	writer::series::SeriesRowAddress,
+};
+use reifydb_model::{
 	interface::{
 		catalog::{
 			flow::OperatorId, partition::PartitionColumn, series::SeriesKey, storage::StorageId, view::View,
@@ -14,14 +22,6 @@ use reifydb_core::{
 		resolved::view::ResolvedView,
 	},
 	partition::layout::PartitionLayout,
-};
-use reifydb_flow::{
-	error::FlowSinkError,
-	operator::sink::{
-		RowWrites, SinkPlan, SinkRows,
-		partition::{forget_partition, partition_rows, resolve_partitions_flow},
-	},
-	writer::series::SeriesRowAddress,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{

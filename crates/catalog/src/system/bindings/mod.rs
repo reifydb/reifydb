@@ -6,7 +6,7 @@ pub mod http;
 pub mod list;
 pub mod ws;
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	column::{Column, ColumnIndex},
 	id::column::ColumnId,
 };

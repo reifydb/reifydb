@@ -5,7 +5,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE, write_storage_time},
 };
-use reifydb_core::{
+use reifydb_flow::operator::sink::{RowWrite, RowWrites};
+use reifydb_model::{
 	actors::pending::Pending,
 	interface::catalog::{
 		flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility, storage::StorageId,
@@ -13,7 +14,6 @@ use reifydb_core::{
 	key::row::RowKey,
 	state::timer::TimerKind,
 };
-use reifydb_flow::operator::sink::{RowWrite, RowWrites};
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{

@@ -4,15 +4,15 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, gate::GateOperator, host::TxnHostContext};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
 };
-use reifydb_flow::context::FlowContext;
-use reifydb_flow_async::operator::{HostOperator, OperatorOutput, gate::GateOperator, host::TxnHostContext};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{

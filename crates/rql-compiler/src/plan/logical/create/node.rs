@@ -5,7 +5,7 @@ use reifydb_catalog::catalog::{
 	queue::QueueColumnToCreate, ringbuffer::RingBufferColumnToCreate, series::SeriesColumnToCreate,
 	table::TableColumnToCreate, view::ViewColumnToCreate,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		id::durability::Durability,

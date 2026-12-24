@@ -3,7 +3,7 @@
 
 use std::iter::once;
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{
 		dictionary_not_found, namespace_not_found, queue_not_found, queue_reserved_column_collision,
 		ringbuffer_not_found, series_not_found,

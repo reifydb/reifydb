@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 
 use ethnum::I256;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
 	value::{

@@ -9,7 +9,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
@@ -22,7 +23,6 @@ use reifydb_core::{
 		timer::{ScannedCell, TimerKind, TimerMove},
 	},
 };
-use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

@@ -16,15 +16,13 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, EntryLayout};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::object::TableId,
-			storage::StorageId,
-		},
-		store::{EntryKind, EntryLayout},
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::object::TableId,
+		storage::StorageId,
 	},
 	lifecycle::{progress::Progress, task::LifecycleTask},
 };

@@ -5,7 +5,7 @@ pub(crate) mod connector;
 pub(crate) mod routine;
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{
 		dictionary_not_found, namespace_not_found, queue_not_found, ringbuffer_not_found, series_not_found,
 		sumtype_not_found, table_not_found, view_not_found,

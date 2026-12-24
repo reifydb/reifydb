@@ -7,7 +7,7 @@ mod differential;
 mod membership;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	evaluate::TargetColumn,
 };

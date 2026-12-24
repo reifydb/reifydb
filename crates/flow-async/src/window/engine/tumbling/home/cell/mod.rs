@@ -11,13 +11,13 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::operator::state::{OperatorState, decode},
 };
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	state::timer::{StateStore, sweep_order},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::{

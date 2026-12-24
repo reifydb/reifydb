@@ -4,7 +4,7 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey};
+use reifydb_model::key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;

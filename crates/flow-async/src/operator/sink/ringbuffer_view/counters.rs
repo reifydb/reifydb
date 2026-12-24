@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{interface::catalog::ringbuffer::RingBufferMetadata, key::operator::state::GroupStateKey};
 use reifydb_flow::writer::ring::RingCounters;
+use reifydb_model::{interface::catalog::ringbuffer::RingBufferMetadata, key::operator::state::GroupStateKey};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{

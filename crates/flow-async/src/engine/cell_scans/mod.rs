@@ -7,8 +7,9 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	actors::{flow::CellsScanned, pending::Pending},
+use reifydb_core::actors::flow::CellsScanned;
+use reifydb_model::{
+	actors::pending::Pending,
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	key::operator::{

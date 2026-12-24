@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::DropCounts};
+use reifydb_model::{interface::catalog::flow::OperatorId, metrics::heap::DropCounts};
 use reifydb_value::value::duration::Duration;
 
 use super::WindowRunner;
@@ -38,7 +38,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::PageRequests,
 	state::{

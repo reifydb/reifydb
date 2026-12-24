@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::policy::SessionOp;
+use reifydb_model::interface::catalog::policy::SessionOp;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;

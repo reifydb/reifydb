@@ -3,7 +3,7 @@
 
 use postcard::from_bytes;
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
+use reifydb_model::{
 	flow::operator::{FlowNode, OperatorDef},
 	interface::catalog::flow::OperatorId,
 	internal,

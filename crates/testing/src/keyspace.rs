@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::key::operator::{
+use reifydb_model::key::operator::{
 	keyspace::suffix_width_of,
 	state::{KeyspaceId, OperatorStateKey, group::GroupId},
 };

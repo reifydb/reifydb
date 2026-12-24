@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::{
+use reifydb_model::key::{
 	operator::keyspace::due::{RollingAgeOutKey, TumblingSealSuffix},
 	typed::direction::{Asc, Desc},
 };
 #[cfg(feature = "runtime")]
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::{
 		keyspace::due::{CustomManagedDueKey, CustomManagedLatest, CustomManagedLatestKey},
 		state::{GroupStateKey, group::GroupId},

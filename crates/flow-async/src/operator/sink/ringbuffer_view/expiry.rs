@@ -7,10 +7,6 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
-	interface::catalog::{ringbuffer::EvictionVisibility, view::View},
-	ring::Ring,
-};
 use reifydb_flow::{
 	operator::sink::{
 		RowWrites,
@@ -18,6 +14,10 @@ use reifydb_flow::{
 	},
 	txn::FlowBatch,
 	writer::ring::RingMetadata,
+};
+use reifydb_model::{
+	interface::catalog::{ringbuffer::EvictionVisibility, view::View},
+	ring::Ring,
 };
 use reifydb_value::{
 	error::ValueError,

@@ -6,7 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod block;
 pub mod bucket;

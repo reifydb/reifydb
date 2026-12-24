@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::internal;
+use reifydb_model::internal;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_value::{error, error::ValueError};
 

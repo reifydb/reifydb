@@ -14,7 +14,7 @@ use reifydb_codec::row::{
 	shape::registered::RegisteredRowShape,
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
 		query::column_not_found,

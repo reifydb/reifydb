@@ -14,8 +14,10 @@ use std::{
 
 use dashmap::{DashMap, Entry};
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey, util::bloom::hash_item};
 use reifydb_filter::adaptive::AdaptiveKeyFilter;
+use reifydb_model::{
+	interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey, util::bloom::hash_item,
+};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 

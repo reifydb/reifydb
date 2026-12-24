@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Debug, Formatter};
 
-use reifydb_core::interface::catalog::dictionary::Dictionary;
+use reifydb_model::interface::catalog::dictionary::Dictionary;
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_value::value::{Value, datetime::DateTime};
 

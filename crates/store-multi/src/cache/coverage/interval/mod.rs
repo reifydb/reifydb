@@ -3,7 +3,7 @@
 
 use std::{mem, slice::Iter};
 
-use reifydb_core::{
+use reifydb_model::{
 	key::typed::{DenseKey, Edge, Key},
 	metrics::heap::HeapSize,
 };

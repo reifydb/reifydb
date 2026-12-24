@@ -4,7 +4,7 @@ use reifydb_codec::{
 	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	wire::WireFormat as ClientWireFormat,
 };
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink};
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::error::Diagnostic;

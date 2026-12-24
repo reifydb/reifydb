@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::migration::MigrationAction;
+use reifydb_model::interface::catalog::migration::MigrationAction;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;

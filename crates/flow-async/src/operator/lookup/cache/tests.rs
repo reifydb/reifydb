@@ -3,9 +3,11 @@
 
 use reifydb_core::{
 	commit::queue::CommitQueue,
+	event::{EventListener, transaction::PostCommitEvent},
+};
+use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
 	delta::{Delta, SetPre},
-	event::{EventListener, transaction::PostCommitEvent},
 	interface::catalog::{
 		id::{buffer::RingBufferId, object::ViewId},
 		storage::StorageId,

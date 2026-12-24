@@ -4,7 +4,8 @@
 use std::slice::from_ref;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
+use reifydb_model::{
 	common::CommitVersion,
 	key::operator::{
 		keyspace::suffix_width_of,
@@ -12,7 +13,6 @@ use reifydb_core::{
 	},
 	state::timer::{StateStore, TimerKind},
 };
-use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::value::datetime::DateTime;

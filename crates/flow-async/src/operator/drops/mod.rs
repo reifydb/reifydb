@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	metrics::{
 		heap::DropCounts,

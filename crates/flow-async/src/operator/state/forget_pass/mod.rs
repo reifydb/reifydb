@@ -7,7 +7,7 @@ use std::{collections::HashMap, ops::Bound, slice::from_ref};
 
 use batch::drain_batches;
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{

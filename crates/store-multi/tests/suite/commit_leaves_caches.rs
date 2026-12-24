@@ -13,13 +13,11 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet},
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 	lifecycle::floor::FlushFloor,
 };

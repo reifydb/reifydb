@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use rand::{RngExt, rngs::StdRng};
 use reifydb_codec::row::{shape::RowFamily, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::dictionary::Dictionary,

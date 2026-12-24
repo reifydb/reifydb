@@ -4,11 +4,9 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite},
-	},
+use reifydb_core::interface::operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite};
+use reifydb_model::{
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::{GroupStateKey, group::GroupId},
 };
 use reifydb_value::byte_size::ByteSize;

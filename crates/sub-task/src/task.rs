@@ -3,7 +3,7 @@
 
 use std::{error::Error, fmt, sync::Arc};
 
-use reifydb_core::interface::catalog::task::TaskId;
+use reifydb_model::interface::catalog::task::TaskId;
 
 use crate::{context::TaskContext, schedule::Schedule};
 

@@ -4,13 +4,13 @@
 use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	state::timer::StateStore,
 };
-use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{mount::context::InProcessContext, windowed::guest_as_host::GuestAsHost};
 use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;

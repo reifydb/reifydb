@@ -4,7 +4,7 @@
 use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::value::group::GroupId;
+use reifydb_model::value::group::GroupId;
 use reifydb_routine::function::{
 	math::{avg::Avg, count::Count, max::Max, min::Min, sum::Sum},
 	series::GenerateSeries,

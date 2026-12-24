@@ -7,8 +7,8 @@ use reifydb_catalog::{
 	catalog::series::SeriesToCreate,
 	store::{row_settings::create::create_row_settings, series::shape::deserialize_encoding_config},
 };
-use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
+use reifydb_model::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;

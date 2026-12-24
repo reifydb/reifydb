@@ -9,13 +9,11 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionCommit;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{id::buffer::RingBufferId, storage::StorageId},
-		store::MultiVersionCommit,
-	},
+	interface::catalog::{id::buffer::RingBufferId, storage::StorageId},
 	key::{any::TaggedKey, row::partitioned::PartitionedRowKey},
 	lifecycle::floor::FlushFloor,
 };

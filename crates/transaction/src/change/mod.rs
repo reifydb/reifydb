@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::{RowShape, registered::RegisteredRowShape},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		authentication::{Authentication, AuthenticationId},

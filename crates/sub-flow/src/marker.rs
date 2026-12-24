@@ -12,6 +12,13 @@ use std::{
 };
 
 use reifydb_core::{
+	marker::{
+		LATENCY_DIGEST_ACCURACY_PPM, LatencyReader, Marker, MarkerEntry, MarkerSink, MarkerSweep, ViewLatency,
+	},
+	util::ioc::IocContainer,
+};
+use reifydb_engine::lift::{RowTarget, tagged_row_target};
+use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::CommitVersion,
 	delta::RemoveVisibility,
@@ -20,13 +27,8 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin},
 	},
 	key::any::TaggedKey,
-	marker::{
-		LATENCY_DIGEST_ACCURACY_PPM, LatencyReader, Marker, MarkerEntry, MarkerSink, MarkerSweep, ViewLatency,
-	},
 	return_internal_error,
-	util::ioc::IocContainer,
 };
-use reifydb_engine::lift::{RowTarget, tagged_row_target};
 use reifydb_runtime::{
 	context::clock::Instant,
 	sync::{mutex::Mutex, rwlock::RwLock},

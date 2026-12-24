@@ -4,7 +4,8 @@
 use std::{mem::size_of, slice::from_ref};
 
 use reifydb_codec::row::operator::state::{decode_body, derive::Serialize, encode};
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{
@@ -19,7 +20,6 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	state::{timer::StateStore, typed::typed_key},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},

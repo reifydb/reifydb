@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{default, interface::store::WalFloorCheckpoint};
+use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_model::default;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::object::NamespaceId, namespace::Namespace},
 	key::namespace::NamespaceKey,
 };

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
 	change::StagedBatch,
 };
@@ -70,7 +70,7 @@ fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
 fn ephemeral_subscribe(
 	db: &TestDb,
 	rql: &str,
-) -> reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId {
+) -> reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId {
 	extract_sub_id(
 		db.engine()
 			.ephemeral_subscribe_as(

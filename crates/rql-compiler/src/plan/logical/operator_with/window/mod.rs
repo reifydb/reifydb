@@ -3,7 +3,7 @@
 
 pub(crate) mod validate;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{WindowWith, Windows, WithSpan},
 };

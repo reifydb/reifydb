@@ -16,7 +16,7 @@ use reifydb_codec::{
 	key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{index::IndexId, object::TableId},
 		object::ObjectId,
@@ -71,12 +71,12 @@ macro_rules! as_key {
 
 #[macro_export]
 macro_rules! as_encoded {
-	($key:expr) => {{ reifydb_core::key::any::TaggedKey::encode(&$crate::as_key!($key)) }};
+	($key:expr) => {{ reifydb_model::key::any::TaggedKey::encode(&$crate::as_key!($key)) }};
 }
 
 #[macro_export]
 macro_rules! as_bound {
-	($key:expr) => {{ reifydb_core::key::bound::TaggedKeyBound::Key($crate::as_key!($key)) }};
+	($key:expr) => {{ reifydb_model::key::bound::TaggedKeyBound::Key($crate::as_key!($key)) }};
 }
 
 #[macro_export]

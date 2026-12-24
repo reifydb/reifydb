@@ -16,10 +16,9 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::{
-	common::CommitVersion,
-	error::diagnostic::internal::internal,
-	interface::{catalog::storage::StorageId, store::EntryKind},
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
+	common::CommitVersion, error::diagnostic::internal::internal, interface::catalog::storage::StorageId,
 	metrics::page_cache::PageCacheMetrics,
 };
 use reifydb_runtime::sync::{

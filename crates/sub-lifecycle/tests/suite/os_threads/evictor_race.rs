@@ -7,12 +7,12 @@ use std::{
 	time::{Duration, Instant},
 };
 
-use reifydb_core::{
+use reifydb_core::retry::is_conflict;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	interface::catalog::config::ConfigKey,
 	lifecycle::{class::LifecycleClass, metrics::LifecycleMetrics, task::LifecycleTask},
-	retry::is_conflict,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_sub_lifecycle::{
 	expire::{evictor::ExpireTask, watermark::EventTimeWatermarks},
 	plane::LifecyclePlane,

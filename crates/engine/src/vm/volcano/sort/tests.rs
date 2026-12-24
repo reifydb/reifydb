@@ -4,7 +4,7 @@
 use std::{str::FromStr, vec::IntoIter};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	sort::{SortDirection, SortKey},
 	value::rows::{typed_column, typed_rows},
 };

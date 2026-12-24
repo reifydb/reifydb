@@ -4,7 +4,15 @@
 use std::{collections::HashMap, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::{
+		host::TxnHostContext,
+		state_access::{get, set},
+	},
+	transaction::FlowTransaction,
+};
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
@@ -14,14 +22,6 @@ use reifydb_core::{
 	},
 	metrics::heap::HeapSize,
 };
-use reifydb_flow_async::{
-	operator::{
-		host::TxnHostContext,
-		state_access::{get, set},
-	},
-	transaction::FlowTransaction,
-};
-use reifydb_macro::operator_state;
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{mount::context::InProcessContext, windowed::guest_as_host::GuestAsHost};
 use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;

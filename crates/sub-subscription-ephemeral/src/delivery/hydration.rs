@@ -4,12 +4,12 @@
 use std::collections::BTreeSet;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_engine::ephemeral_subscription::{HydrateError, HydrationBound};
+use reifydb_model::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::object::ObjectId,
 	internal_err,
 };
-use reifydb_engine::ephemeral_subscription::{HydrateError, HydrationBound};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

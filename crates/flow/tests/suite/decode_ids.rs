@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_flow::{operator::source::decode_ids, txn::Resolve};
+use reifydb_model::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_value::{
 	error::ValueError,
 	value::{

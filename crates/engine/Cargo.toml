@@ -30,6 +30,7 @@ reifydb-rql-evaluate = { workspace = true }
 reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-sync = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-policy = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-plan = { workspace = true }
@@ -51,8 +52,8 @@ vortex-buffer = { workspace = true, optional = true }
 vortex-session = { workspace = true, optional = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine", "column", "flow"] }
 

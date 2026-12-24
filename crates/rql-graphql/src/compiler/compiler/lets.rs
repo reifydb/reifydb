@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::relationship::RelationshipCardinality;
+use reifydb_model::interface::catalog::relationship::RelationshipCardinality;
 use reifydb_rql_syntax::ast::{
 	ast::{
 		Ast, AstInline, AstInlineKeyedValue, AstStatement,

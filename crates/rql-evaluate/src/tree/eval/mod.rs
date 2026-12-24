@@ -5,7 +5,7 @@ pub(crate) mod arith;
 mod compare;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
+use reifydb_model::{
 	internal_error,
 	value::cast::{cast_scalar, convert::TargetConvert},
 };

@@ -15,15 +15,15 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::{
+	MultiVersionCommit, MultiVersionGet, MultiVersionRow, WalCheckpoint, classify_key,
+};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{
-			id::{index::IndexId, object::TableId},
-			object::ObjectId,
-		},
-		store::{MultiVersionCommit, MultiVersionGet, MultiVersionRow, WalCheckpoint, classify_key},
+	interface::catalog::{
+		id::{index::IndexId, object::TableId},
+		object::ObjectId,
 	},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	lifecycle::floor::FlushFloor,

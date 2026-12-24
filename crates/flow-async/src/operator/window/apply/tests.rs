@@ -64,7 +64,8 @@ fn output_watermark_goes_pre_epoch_for_young_watermarks() {
 use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
 	interface::{
 		catalog::flow::OperatorId,
@@ -73,7 +74,6 @@ use reifydb_core::{
 	key::operator::state::{KeyspaceId, group::GroupId},
 	metrics::heap::DropCounts,
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{
@@ -193,7 +193,7 @@ fn a_forget_pass_queue_that_empties_in_one_pass_arms_nothing_further() {
 use std::{collections::HashMap, mem::take};
 
 use reifydb_codec::row::operator::state::decode;
-use reifydb_core::{key::operator::keyspace::timer::TimerWheelKey, state::typed::SuffixBytes};
+use reifydb_model::{key::operator::keyspace::timer::TimerWheelKey, state::typed::SuffixBytes};
 
 use crate::{
 	operator::{

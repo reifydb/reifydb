@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	key::{operator::keyspace::row_ttl::RowTtlTimerKey, typed::direction::Asc},
 	state::typed::SuffixBytes,
 };

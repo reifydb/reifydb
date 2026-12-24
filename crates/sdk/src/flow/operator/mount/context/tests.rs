@@ -3,8 +3,8 @@
 
 use std::slice::from_ref;
 
-use reifydb_core::{common::CommitVersion, key::operator::state::GroupStateKey};
 use reifydb_flow_async::operator::host::TxnHostContext;
+use reifydb_model::{common::CommitVersion, key::operator::state::GroupStateKey};
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
 

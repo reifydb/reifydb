@@ -11,7 +11,8 @@ use reifydb_catalog::{
 		user::{UserVTable, UserVTableColumn, registry::UserVTableEntry},
 	},
 };
-use reifydb_core::{
+use reifydb_core::retry::RetryStrategy;
+use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
@@ -21,7 +22,6 @@ use reifydb_core::{
 	},
 	internal,
 	metrics::sample::MetricKind,
-	retry::RetryStrategy,
 };
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{error, error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};

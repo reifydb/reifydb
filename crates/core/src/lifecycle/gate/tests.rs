@@ -6,15 +6,15 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_value::value::duration::Duration;
-
-use super::{Gated, LifecycleStartupGate};
-use crate::lifecycle::{
+use reifydb_model::lifecycle::{
 	class::LifecycleClass,
 	progress::Progress,
 	task::{LifecycleLane, LifecycleTask},
 };
+use reifydb_runtime::context::clock::{Clock, MockClock};
+use reifydb_value::value::duration::Duration;
+
+use super::{Gated, LifecycleStartupGate};
 
 fn mock() -> (Clock, MockClock) {
 	let mock = MockClock::from_millis(0);

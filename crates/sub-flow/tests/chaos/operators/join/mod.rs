@@ -7,12 +7,12 @@ pub mod workload;
 use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb_core::{common::JoinType, operator_with::Emit, row::JoinPick};
 use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_flow_async::operator::{
 	HostOperator,
 	join::operator::{JoinOperator, JoinSideConfig},
 };
+use reifydb_model::{common::JoinType, operator_with::Emit, row::JoinPick};
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing::{
 	chaos::{

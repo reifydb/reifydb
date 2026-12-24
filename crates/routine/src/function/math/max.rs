@@ -3,7 +3,7 @@
 
 use std::mem::{self, discriminant};
 
-use reifydb_core::{
+use reifydb_model::{
 	metrics::heap::HeapSize,
 	value::group::{GroupId, GroupSlots},
 };

@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	event::EventBus,
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	interface::catalog::token::TokenId,
 	key::identity::{TokenByValueKey, TokenKey},
 };

@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::error::ValueError;
 

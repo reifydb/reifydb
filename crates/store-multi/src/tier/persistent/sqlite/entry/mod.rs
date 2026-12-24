@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::{
-	catalog::storage::StorageId,
-	store::{EntryKind, EntryLayout},
-};
+use reifydb_core::interface::store::{EntryKind, EntryLayout};
+use reifydb_model::interface::catalog::storage::StorageId;
 
 const CURRENT_SUFFIX: &str = "__current";
 

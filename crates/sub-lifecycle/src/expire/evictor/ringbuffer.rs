@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::shape::RowFamily;
-use reifydb_core::{
+use reifydb_engine::transaction::operation::ringbuffer::{release_ring_rows, ringbuffer_key, save_ring};
+use reifydb_model::{
 	interface::catalog::{id::buffer::RingBufferId, ringbuffer::EvictionVisibility, storage::StorageId},
 	key::{
 		any::TaggedKey,
@@ -14,7 +15,6 @@ use reifydb_core::{
 	lifecycle::class::InstantFloor,
 	ring::Ring,
 };
-use reifydb_engine::transaction::operation::ringbuffer::{release_ring_rows, ringbuffer_key, save_ring};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

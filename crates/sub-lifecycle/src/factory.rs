@@ -4,27 +4,29 @@
 use std::sync::Arc;
 
 use reifydb_core::{
+	lifecycle::{
+		coverage::LifecycleCoverage,
+		gate::{Gated, LifecycleStartupGate},
+		registry::LifecycleRegistry,
+	},
+	util::ioc::IocContainer,
+};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	default,
+	epoch::{BUCKET_WIDTH, EpochSpan},
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
 		lifecycle::LifecycleTrigger,
 	},
 	lifecycle::{
-		class::LifecycleClass,
-		coverage::LifecycleCoverage,
-		event_time::EventTimeReader,
-		gate::{Gated, LifecycleStartupGate},
-		metrics::LifecycleMetrics,
-		registry::LifecycleRegistry,
-		task::LifecycleTask,
+		class::LifecycleClass, event_time::EventTimeReader, metrics::LifecycleMetrics, task::LifecycleTask,
 	},
-	util::ioc::IocContainer,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::waiter::WaiterHandle,
-	version_epoch::{BUCKET_WIDTH, EpochSampling, EpochSpan},
+	version_epoch::EpochSampling,
 };
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};

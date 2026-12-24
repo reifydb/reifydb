@@ -11,7 +11,8 @@ mod token;
 use std::{collections::HashMap, ops::Deref, sync::Arc};
 
 use reifydb_catalog::{catalog::Catalog, create_session_token, create_token};
-use reifydb_core::{interface::catalog::token::Token, retry::RetryStrategy};
+use reifydb_core::retry::RetryStrategy;
+use reifydb_model::interface::catalog::token::Token;
 use reifydb_runtime::context::{clock::Clock, rng::Rng as SystemRng};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction};
 use reifydb_value::{

@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{JoinType, TimeDomain, WindowKind, WindowSize},
 	flow::{
 		dag::FlowDag,
@@ -23,7 +24,6 @@ use reifydb_core::{
 	},
 	operator_with::{AggregateWith, ApplyWith, Emit, LookupWith, MemberWith, Windows},
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_testing::engine::TestEngine;

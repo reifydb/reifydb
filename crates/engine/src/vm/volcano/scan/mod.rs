@@ -3,7 +3,9 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_flow::analyzer::FlowGraphAnalyzer;
+use reifydb_model::{
 	interface::{
 		catalog::{
 			id::object::{NamespaceId, ViewId},
@@ -11,7 +13,6 @@ use reifydb_core::{
 			view::ViewKind,
 		},
 		resolved::view::ResolvedView,
-		store::MultiVersionRow,
 	},
 	internal_err,
 	key::{
@@ -19,7 +20,6 @@ use reifydb_core::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 };
-use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_transaction::{error::TransactionError, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

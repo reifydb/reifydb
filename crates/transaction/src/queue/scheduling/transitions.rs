@@ -4,7 +4,7 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::buffer::QueueId,
 		queue::{

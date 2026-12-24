@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::{serializer::KeySerializer, value::extend_value_with_direction};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::Column, dictionary::Dictionary, view::ViewSortKey},
 	internal_err,
 	key::sort_run::SortRun,

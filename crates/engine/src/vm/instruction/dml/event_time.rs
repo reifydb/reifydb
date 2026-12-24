@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::TimeSource, interface::catalog::namespace::Namespace, internal_error};
+use reifydb_model::{common::TimeSource, interface::catalog::namespace::Namespace, internal_error};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::query::QueryPlan;
 use reifydb_value::error::ValueError;

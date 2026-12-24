@@ -8,16 +8,15 @@
 //! process, and pruning bounded by the longest declared ttl rather than by a buffer size.
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_core::lifecycle::gate::LifecycleStartupGate;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	epoch::EpochSeconds,
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::{any::TaggedKey, system::VersionEpochKey},
-	lifecycle::{gate::LifecycleStartupGate, progress::Progress, task::LifecycleTask},
+	lifecycle::{progress::Progress, task::LifecycleTask},
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_runtime::{
-	context::clock::Clock,
-	version_epoch::{EpochSeconds, VersionEpoch},
-};
+use reifydb_runtime::{context::clock::Clock, version_epoch::VersionEpoch};
 use reifydb_sub_lifecycle::gc::epoch::{
 	durable::{EpochLogTask, hydrate, hydrate_into},
 	log::EpochLog,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::catalog::policy::{
+use reifydb_model::interface::catalog::policy::{
 	CallableOp, DataOp, DurableSubscriptionOp, PolicyTargetType, SessionOp,
 };
 use reifydb_policy::{

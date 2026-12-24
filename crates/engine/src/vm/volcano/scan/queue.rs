@@ -4,8 +4,9 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
-	interface::{resolved::buffer::ResolvedQueue, store::MultiVersionRow},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::resolved::buffer::ResolvedQueue,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, row::RowKeyRange},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

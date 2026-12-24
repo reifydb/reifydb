@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::row::Ttl;
+use reifydb_model::row::Ttl;
 use reifydb_rql_syntax::{ast::ast::create_object::AstTtl, diagnostic::AstError};
 use reifydb_value::error::ValueError;
 

@@ -4,11 +4,11 @@
 use std::{marker::PhantomData, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
-use reifydb_core::{
+use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
+use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId},
 	state::operator_queue::OperatorQueueEntry,
 };
-use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
 
 use crate::{
 	error::SdkError,

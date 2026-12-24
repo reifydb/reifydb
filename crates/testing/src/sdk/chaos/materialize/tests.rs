@@ -6,7 +6,7 @@ use reifydb_codec::row::{
 	shape::RowShapeField,
 	view::{Row as FlowRow, RowBase},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{id::object::TableId, object::ObjectId},

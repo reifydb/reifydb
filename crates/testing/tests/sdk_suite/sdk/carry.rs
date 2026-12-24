@@ -4,18 +4,18 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
 		accumulator::invertible::entry_map::EntryMapAccumulator, coord::ByDateTime, settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,

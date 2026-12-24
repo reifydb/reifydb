@@ -10,8 +10,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_flow::time_domain::JoinTime;
+use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;

@@ -3,7 +3,7 @@
 
 use std::slice::from_ref;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowSize},
 	operator_with::{Windows, WithSpan},
 	state::timer::StateStore,

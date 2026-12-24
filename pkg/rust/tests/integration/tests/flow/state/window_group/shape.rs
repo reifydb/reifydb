@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	core::{
+	model::{
 		common::{WindowKind, WindowSize},
 		flow::operator::OperatorDef,
 		interface::catalog::flow::OperatorId,

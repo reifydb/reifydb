@@ -6,22 +6,19 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
+use reifydb_engine::lift::entry_changed_objects;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	flow::dag::FlowDag,
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			flow::FlowId,
-			id::object::ViewId,
-			object::ObjectId,
-			view::ViewKind,
-		},
-		commit::CommitEntry,
-		operator::FlowCheckpoint,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		flow::FlowId,
+		id::object::ViewId,
+		object::ObjectId,
+		view::ViewKind,
 	},
 };
-use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::actor::context::Context;
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};

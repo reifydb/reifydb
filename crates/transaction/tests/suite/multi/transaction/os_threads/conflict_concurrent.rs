@@ -18,7 +18,7 @@ use std::sync::{
 	atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-use reifydb_core::key::{any::TaggedKey, bound::TaggedKeyBoundRange};
+use reifydb_model::key::{any::TaggedKey, bound::TaggedKeyBoundRange};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::{RangeScope, transaction::write::MultiWriteTransaction};
 

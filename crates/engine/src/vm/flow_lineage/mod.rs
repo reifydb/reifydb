@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::catalog::{id::object::ViewId, object::ObjectId};
+use reifydb_model::interface::catalog::{id::object::ViewId, object::ObjectId};
 use reifydb_runtime::sync::rwlock::RwLock;
 
 #[derive(Clone)]

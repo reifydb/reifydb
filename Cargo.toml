@@ -27,6 +27,7 @@ members = [
     "crates/profiler",
     "crates/macro",
     "crates/macro-impl",
+    "crates/model",
     "crates/runtime",
     "crates/sdk",
     "crates/rql-compiler",
@@ -119,6 +120,7 @@ default-members = [
     "crates/profiler",
     "crates/macro",
     "crates/macro-impl",
+    "crates/model",
     "crates/runtime",
     "crates/sdk",
     "crates/rql-compiler",
@@ -288,6 +290,7 @@ reifydb-wal = { version = "0.10.6", path = "crates/wal" }
 reifydb-wasm = { version = "0.10.6", path = "crates/wasm" }
 reifydb-macro = { version = "0.10.6", path = "crates/macro" }
 reifydb-macro-impl = { version = "0.10.6", path = "crates/macro-impl" }
+reifydb-model = { version = "0.10.6", path = "crates/model" }
 
 # Subsystems
 reifydb-sub-api = { version = "0.10.6", path = "crates/sub-api" }

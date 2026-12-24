@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{commit::tracker::TrackerLease, common::CommitVersion};
+use reifydb_core::commit::tracker::TrackerLease;
+use reifydb_model::common::CommitVersion;
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};
 
 use crate::transaction::LookupAt;

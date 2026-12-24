@@ -4,9 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::store::{EntryKind, cursor::Cursor},
+	interface::store::cursor::Cursor,
 	key::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},

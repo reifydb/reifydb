@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 	wire::{encode_shape, encode_values_row},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::flow::external::extern_column_type_unsupported,
 	interface::{
 		catalog::object::ObjectId,

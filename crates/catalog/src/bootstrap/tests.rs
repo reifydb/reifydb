@@ -4,13 +4,10 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::bytes::RowBuilder;
-use reifydb_core::{
+use reifydb_core::{event::EventBus, interface::store::EntryKind};
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
-	interface::{
-		catalog::{config::ConfigKey, token::Token},
-		store::EntryKind,
-	},
+	interface::catalog::{config::ConfigKey, token::Token},
 	key::{config::ConfigStorageKey, identity::TokenByValueKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

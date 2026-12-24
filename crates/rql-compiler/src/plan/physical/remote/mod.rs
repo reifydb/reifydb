@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::internal_err;
+use reifydb_model::internal_err;
 use reifydb_rql_plan::nodes;
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, AstStatement},

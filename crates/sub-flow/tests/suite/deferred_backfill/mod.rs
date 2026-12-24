@@ -12,7 +12,13 @@ use std::{
 
 use reifydb::{ConfigKey, SqliteConfig, WalMode};
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_engine::{
+	engine::StandardEngine,
+	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
+	lift::entry_changed_objects,
+};
+use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	flow::dag::FlowDag,
 	interface::{
@@ -26,12 +32,6 @@ use reifydb_core::{
 	key::operator::state::{KeyspaceId, group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 };
-use reifydb_engine::{
-	engine::StandardEngine,
-	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
-	lift::entry_changed_objects,
-};
-use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},
 	sync::mutex::Mutex,

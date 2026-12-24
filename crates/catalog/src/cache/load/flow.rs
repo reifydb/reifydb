@@ -2,11 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::flow::{Flow, FlowEntry},
-		store::MultiVersionRow,
-	},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::flow::{Flow, FlowEntry},
 	key::flow::FlowKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

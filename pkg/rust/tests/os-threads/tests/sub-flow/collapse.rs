@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Value;
-use reifydb_core::{
+use reifydb_engine::lift::entry_changed_objects;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
-use reifydb_engine::lift::entry_changed_objects;
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},

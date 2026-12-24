@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::policy::{CallableOp, PolicyTargetType},
 	internal_error,
 	value::rows::{typed_column, typed_rows},

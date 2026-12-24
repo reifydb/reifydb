@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb::Params;
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
 	change::StagedBatch,
 };

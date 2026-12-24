@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::queue::Queue;
+use reifydb_model::interface::catalog::queue::Queue;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{

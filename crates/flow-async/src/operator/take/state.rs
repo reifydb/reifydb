@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{

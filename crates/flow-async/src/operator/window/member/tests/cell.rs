@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	operator::state::{OperatorState, decode},
 	pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::KeyspaceId,
 	state::timer::{TimerKind, split_member_timer_key},

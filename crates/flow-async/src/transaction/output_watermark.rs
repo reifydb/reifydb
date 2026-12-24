@@ -3,7 +3,7 @@
 
 use std::array;
 
-use reifydb_core::{common::CommitVersion, interface::catalog::object::ObjectId};
+use reifydb_model::{common::CommitVersion, interface::catalog::object::ObjectId};
 use reifydb_transaction::{
 	error::TransactionError,
 	watermark::{

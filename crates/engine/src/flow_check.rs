@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::flow::dag::FlowDag;
+use reifydb_model::flow::dag::FlowDag;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 

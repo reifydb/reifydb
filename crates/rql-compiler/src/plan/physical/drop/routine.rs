@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::catalog::{
+use reifydb_model::error::diagnostic::catalog::{
 	handler_not_found, namespace_not_found, procedure_not_found, test_not_found,
 };
 use reifydb_rql_plan::nodes;

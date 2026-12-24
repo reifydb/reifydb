@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 	ringbuffer::EncodedRingBufferRowBuilder,
 	shape::registered::RegisteredRowShape,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		namespace::Namespace, object::ObjectId, policy::PolicyTargetType, ringbuffer::RingBuffer,
 	},

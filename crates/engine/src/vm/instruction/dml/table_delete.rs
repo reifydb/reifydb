@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},

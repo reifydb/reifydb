@@ -4,7 +4,7 @@
 use std::ops::RangeBounds;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::id::buffer::SeriesId,
 	key::{
 		any::TaggedKey,
@@ -578,10 +578,8 @@ fn a_suffix_longer_than_a_key_is_refused_rather_than_truncated() {
 		.is_none());
 }
 
-use reifydb_core::interface::{
-	catalog::id::object::TableId,
-	store::{EntryKind, EntryLayout},
-};
+use reifydb_core::interface::store::{EntryKind, EntryLayout};
+use reifydb_model::interface::catalog::id::object::TableId;
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::tier::persistent::sqlite::entry::{SqliteSchema, sqlite_schema};

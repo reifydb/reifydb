@@ -6,11 +6,9 @@ use std::{
 	iter::once,
 };
 
-use reifydb_core::interface::{
-	catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind},
-	operator::FlowCheckpoint,
-};
+use reifydb_core::interface::operator::FlowCheckpoint;
 use reifydb_flow::analyzer::FlowDependencyGraph;
+use reifydb_model::interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub fn flow_completeness_objects(

@@ -8,7 +8,10 @@ use reifydb_codec::{
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
 	tag::ValueKind,
 };
-use reifydb_core::{
+use reifydb_flow_async::operator::{
+	EmittedDiffs, TargetedDiffs, host::HostContext, state::forget_pass_outcome::ForgetPassOutcome,
+};
+use reifydb_model::{
 	common::OperatorClass,
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, change::Diff},
@@ -17,9 +20,6 @@ use reifydb_core::{
 		operator_queue::OperatorQueueEntry,
 		timer::{TimerKind, TimerMove},
 	},
-};
-use reifydb_flow_async::operator::{
-	EmittedDiffs, TargetedDiffs, host::HostContext, state::forget_pass_outcome::ForgetPassOutcome,
 };
 use reifydb_value::{
 	error::ValueError,

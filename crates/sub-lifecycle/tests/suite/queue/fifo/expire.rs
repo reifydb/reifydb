@@ -12,23 +12,19 @@ use std::sync::Arc;
 
 use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
 use reifydb_core::{
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::buffer::QueueId,
-			queue::{QueueItemState, QueueItemStatus, decode_queue_item_state},
-		},
-		store::SingleVersionRange,
-	},
-	key::queue::{QueueAttemptKey, QueueDeduplicationKey, QueueItemStateKey},
-	lifecycle::{
-		gate::{Gated, LifecycleStartupGate},
-		metrics::LifecycleMetrics,
-		progress::Progress,
-		task::LifecycleTask,
-	},
+	interface::store::SingleVersionRange,
+	lifecycle::gate::{Gated, LifecycleStartupGate},
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::buffer::QueueId,
+		queue::{QueueItemState, QueueItemStatus, decode_queue_item_state},
+	},
+	key::queue::{QueueAttemptKey, QueueDeduplicationKey, QueueItemStateKey},
+	lifecycle::{metrics::LifecycleMetrics, progress::Progress, task::LifecycleTask},
+};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
@@ -312,7 +308,7 @@ fn test_an_orphan_state_record_from_a_crashed_sweep_is_collected() {
 
 	let mut txn = t.inner().begin_command(TestEngine::identity()).unwrap();
 	txn.remove(vec![(
-		reifydb_core::key::row::RowKey::new(queue, reifydb_value::value::row_number::RowNumber(1)).into(),
+		reifydb_model::key::row::RowKey::new(queue, reifydb_value::value::row_number::RowNumber(1)).into(),
 		None,
 	)])
 	.unwrap();

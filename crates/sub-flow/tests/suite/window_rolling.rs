@@ -5,7 +5,7 @@
 // is its own commit, so a wrong total means the state carried over disagrees with what was
 // committed - a double-merge, a stale high_water, or a missed eviction.
 
-use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
+use reifydb_model::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_testing::{assert::rows, db::TestDb, prelude::*};
 use reifydb_value::{
 	params::Params,

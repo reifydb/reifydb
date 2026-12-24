@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{namespace::Namespace, series::Series},
 	internal_error,
 };

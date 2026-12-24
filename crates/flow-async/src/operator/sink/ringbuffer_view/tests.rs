@@ -8,7 +8,8 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::WalkStep;
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
 	delta::RemoveVisibility,
@@ -28,7 +29,6 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 		resolved::ResolvedNamespace,
-		store::WalkStep,
 	},
 	key::{
 		any::TaggedKey,

@@ -14,7 +14,7 @@ use reifydb_catalog::{
 	},
 	store::view::create::ViewStorage,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		id::{durability::Durability, object::NamespaceId},

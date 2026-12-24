@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::metrics::sample::{MetricKind, Reading};
+use reifydb_model::metrics::sample::{MetricKind, Reading};
 use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,

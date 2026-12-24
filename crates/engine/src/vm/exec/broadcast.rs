@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{Variable, is_untyped_scalar},

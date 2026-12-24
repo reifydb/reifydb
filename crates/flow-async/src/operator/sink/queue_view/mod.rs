@@ -7,7 +7,18 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes, layout::RowLayout, queue::EncodedQueueRow, shape::registered::RegisteredRowShape,
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::{
+	error::FlowSinkError,
+	operator::sink::{
+		SinkPlan, encode_rows,
+		partition::{partition_rows, resolve_partitions_flow},
+		sink_rows,
+		table::dictionary::dictionary_encode_view_columns,
+	},
+	txn::Emit,
+	writer::queue::QueueWriter,
+};
+use reifydb_model::{
 	actors::pending::PendingQueueItem,
 	interface::{
 		catalog::{
@@ -27,17 +38,6 @@ use reifydb_core::{
 	},
 	partition::{layout::PartitionLayout, ordered_by_index, placement_of},
 	state::typed::typed_key,
-};
-use reifydb_flow::{
-	error::FlowSinkError,
-	operator::sink::{
-		SinkPlan, encode_rows,
-		partition::{partition_rows, resolve_partitions_flow},
-		sink_rows,
-		table::dictionary::dictionary_encode_view_columns,
-	},
-	txn::Emit,
-	writer::queue::QueueWriter,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{

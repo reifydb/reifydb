@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{delta::SetPre, interface::catalog::storage::StorageId, key::row::RowKey};
+use reifydb_model::{delta::SetPre, interface::catalog::storage::StorageId, key::row::RowKey};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::txn::StorageTransaction;

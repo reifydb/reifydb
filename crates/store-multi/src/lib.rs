@@ -6,7 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod cache;
 pub mod filter;
@@ -22,23 +22,20 @@ use std::{collections::HashMap, ops::Bound, sync::Arc};
 
 use config::{CommitStoreConfig, MultiStoreConfig};
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{
+use reifydb_core::interface::store::{
+	MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow, MultiVersionStore, WalCheckpoint,
+};
+use reifydb_filter::adaptive::FilterMetrics;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::Delta,
-	interface::{
-		catalog::storage::StorageId,
-		store::{
-			MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow,
-			MultiVersionStore, WalCheckpoint,
-		},
-	},
+	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
-use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::SqliteTempPathGuard;

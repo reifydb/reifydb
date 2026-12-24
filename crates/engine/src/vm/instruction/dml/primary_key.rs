@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRowBuilder,
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::{CoreError, diagnostic::index::primary_key_violation},
 	interface::catalog::{id::index::IndexId, key::PrimaryKey, table::Table},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},

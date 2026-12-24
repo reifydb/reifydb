@@ -7,11 +7,12 @@ use std::sync::{
 };
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{actors::pending::Pending, commit::tracker::WriteTracker, common::CommitVersion};
+use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::transaction::{
 	DeferredParams,
 	substrate::{FlowSubstrate, operator_section},
 };
+use reifydb_model::{actors::pending::Pending, common::CommitVersion};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_testing::engine::TestEngine;

@@ -11,13 +11,11 @@ use reifydb_codec::{
 		pod::EncodedPodRow,
 	},
 };
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionBatch, MultiVersionRow, RowLimit, WalkStep};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
-	interface::{
-		catalog::flow::OperatorId,
-		store::{MultiVersionBatch, MultiVersionRow, RowLimit, WalkStep},
-	},
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		operator::state::{

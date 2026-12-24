@@ -5,11 +5,9 @@ use std::collections::HashMap;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::queue::EncodedQueueRow;
-use reifydb_core::{
-	interface::{
-		catalog::{dictionary::Dictionary, queue::Queue},
-		store::MultiVersionRow,
-	},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{dictionary::Dictionary, queue::Queue},
 	internal_error,
 	key::{any::TaggedKey, row::RowKey},
 };

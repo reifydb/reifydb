@@ -10,7 +10,7 @@ use std::{
 	time::Duration as StdDuration,
 };
 
-use reifydb_core::lifecycle::{
+use reifydb_model::lifecycle::{
 	class::LifecycleClass,
 	progress::Progress,
 	task::{LifecycleLane, LifecycleTask},

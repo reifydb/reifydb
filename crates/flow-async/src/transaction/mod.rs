@@ -13,15 +13,18 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
+use reifydb_core::interface::{
+	commit::CommitEntry,
+	store::{MultiVersionRow, RowLimit, WalkStep},
+};
+use reifydb_flow::txn::{FlowBatch, FlowGet};
+use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveVisibility},
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId},
 		change::Change,
-		commit::CommitEntry,
-		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -32,7 +35,6 @@ use reifydb_core::{
 		row::partitioned::PartitionedRowKey,
 	},
 };
-use reifydb_flow::txn::{FlowBatch, FlowGet};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_store_operator::{operator_queue::map::OperatorQueue, store::OperatorStore};
 use reifydb_transaction::{

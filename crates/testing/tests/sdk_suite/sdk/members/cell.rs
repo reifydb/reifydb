@@ -8,15 +8,15 @@ use reifydb_codec::row::{
 	pod::EncodedPodRow,
 	shape::RowShapeField,
 };
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	coord::ByU8, driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
+	settings::WindowSettings, span::WindowSpan,
+};
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
-};
-use reifydb_flow_async::window::{
-	coord::ByU8, driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
-	settings::WindowSettings, span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,

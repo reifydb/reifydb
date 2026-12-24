@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::decode};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::due::TumblingSealSuffix,

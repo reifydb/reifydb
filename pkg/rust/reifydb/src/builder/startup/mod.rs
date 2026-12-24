@@ -6,7 +6,7 @@
 //! in persistent, and reading the buffer alone would silently fall back to the default.
 
 use reifydb_catalog::{bootstrap::read_configs, error::CatalogError};
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig};
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::{

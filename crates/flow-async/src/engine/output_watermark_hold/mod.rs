@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{

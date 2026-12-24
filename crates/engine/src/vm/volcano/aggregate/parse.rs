@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::error::diagnostic::operation;
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
+use reifydb_model::error::diagnostic::operation;
 use reifydb_routine_abi::{
 	Function, LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError,
 	literal_arguments::LiteralArguments, registry::Routines,

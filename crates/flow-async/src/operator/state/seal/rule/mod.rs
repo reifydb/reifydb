@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::{WindowKind, WindowSize};
+use reifydb_model::common::{WindowKind, WindowSize};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 use crate::{

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_flow_async::operator::{
+	HostOperator, OperatorOutput, TargetedDiffs, apply::ApplyOperator, host::TxnHostContext,
+};
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diffs},
 	},
 	internal_err,
-};
-use reifydb_flow_async::operator::{
-	HostOperator, OperatorOutput, TargetedDiffs, apply::ApplyOperator, host::TxnHostContext,
 };
 use reifydb_sdk::{
 	error::SdkError,

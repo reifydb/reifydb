@@ -4,12 +4,12 @@
 use std::{marker::PhantomData, ops::Index, ptr};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow_async::operator::{HostOperator, apply::ApplyOperator, host::TxnHostContext};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{catalog::flow::OperatorId, change::Change},
 	operator_with::ApplyWith,
 };
-use reifydb_flow_async::operator::{HostOperator, apply::ApplyOperator, host::TxnHostContext};
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{
 	MountedOperator, OperatorMetadata,

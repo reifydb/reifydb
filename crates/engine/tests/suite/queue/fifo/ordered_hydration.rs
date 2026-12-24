@@ -4,20 +4,18 @@
 use std::{collections::BTreeMap, slice::from_ref, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{
-		catalog::queue::{
-			Queue, QueueItemState, QueueItemStatus, QueuePartitionCounters, decode_queue_item_state,
-			decode_queue_partition_counters, encode_queue_partition_counters,
-		},
-		store::{SingleVersionGet, SingleVersionRange, SingleVersionRow},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange, SingleVersionRow};
+use reifydb_engine::queue::hydrate::hydrate_queues;
+use reifydb_model::{
+	interface::catalog::queue::{
+		Queue, QueueItemState, QueueItemStatus, QueuePartitionCounters, decode_queue_item_state,
+		decode_queue_partition_counters, encode_queue_partition_counters,
 	},
 	key::{
 		any::TaggedKey,
 		queue::{QueueDueKey, QueueItemStateKey, QueueKeyActiveKey, QueuePartitionKey},
 	},
 };
-use reifydb_engine::queue::hydrate::hydrate_queues;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{

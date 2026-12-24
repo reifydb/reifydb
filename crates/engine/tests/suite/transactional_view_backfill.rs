@@ -7,15 +7,15 @@ use std::{
 };
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
+use reifydb_core::interface::commit::CommitEntry;
+use reifydb_engine::lift::lift_entry_changes;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{config::ConfigKey, object::ObjectId},
 		change::{ChangeOrigin, Diff},
-		commit::CommitEntry,
 	},
 };
-use reifydb_engine::lift::lift_entry_changes;
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -736,8 +736,8 @@ fn a_create_after_a_drop_partition_and_before_an_insert_in_the_same_txn_keeps_ev
 mod scan_hooks {
 	use std::sync::Arc;
 
-	use reifydb_core::interface::catalog::object::ObjectId;
 	use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
+	use reifydb_model::interface::catalog::object::ObjectId;
 	use reifydb_runtime::sync::mutex::Mutex;
 	use reifydb_testing::engine::TestEngine;
 	use reifydb_transaction::transaction::Transaction;

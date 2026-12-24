@@ -5,7 +5,8 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::{RowShape, id::RowShapeId},
 };
-use reifydb_core::{
+use reifydb_flow::writer::table::TableWriter;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{object::ObjectId, table::Table},
@@ -13,7 +14,6 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 };
-use reifydb_flow::writer::table::TableWriter;
 use reifydb_transaction::interceptor::table_row::TableRowInterceptor;
 use reifydb_value::{
 	error::ValueError,

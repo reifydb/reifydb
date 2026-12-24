@@ -23,6 +23,7 @@ reifydb-build = { workspace = true }
 [dependencies]
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-store-commit = { workspace = true }
 reifydb-store-multi = { workspace = true }
 reifydb-store-operator = { workspace = true }
@@ -43,7 +44,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["flow"] }
 reifydb-testing-macro = { workspace = true }
 test_each_file = { workspace = true }

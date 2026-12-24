@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_core::retry::is_conflict;
+use reifydb_model::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
-	retry::is_conflict,
 };
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};

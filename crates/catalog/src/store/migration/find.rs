@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{interface::catalog::migration::Migration, key::system::MigrationKey};
+use reifydb_model::{interface::catalog::migration::Migration, key::system::MigrationKey};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 

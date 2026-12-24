@@ -4,15 +4,14 @@
 use std::collections::HashMap;
 
 use reifydb_auth::service::{AuthResponse, AuthService};
-use reifydb_core::{
-	actors::server::{
-		ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
-		ServerResponse,
-	},
+use reifydb_core::actors::server::{
+	ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage, ServerResponse,
+};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{ephemeral_subscription::EphemeralSubscribeOptions, procedure::Procedure},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{
 		context::Context,

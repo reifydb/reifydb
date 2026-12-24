@@ -3,9 +3,8 @@
 
 use std::{mem::take, sync::Arc};
 
+use reifydb_model::lifecycle::task::LifecycleTask;
 use reifydb_runtime::sync::mutex::Mutex;
-
-use crate::lifecycle::task::LifecycleTask;
 
 #[derive(Clone)]
 pub struct LifecycleRegistry {

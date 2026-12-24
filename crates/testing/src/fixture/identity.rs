@@ -5,7 +5,8 @@ use std::collections::HashMap;
 
 use reifydb_auth::method::{github::GithubProvider, password::PasswordProvider, solana::SolanaProvider};
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::{auth::AuthenticationProvider, catalog::identity::Identity};
+use reifydb_core::interface::auth::AuthenticationProvider;
+use reifydb_model::interface::catalog::identity::Identity;
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::value::{

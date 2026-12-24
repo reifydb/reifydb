@@ -3,10 +3,8 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use reifydb_core::{
-	common::{OperatorClass, WindowRequirements},
-	event::{EventListener, operator::OperatorLoadedEvent},
-};
+use reifydb_core::event::{EventListener, operator::OperatorLoadedEvent};
+use reifydb_model::common::{OperatorClass, WindowRequirements};
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::value::constraint::TypeConstraint;
 

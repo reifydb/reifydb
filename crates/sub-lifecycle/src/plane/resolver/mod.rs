@@ -3,15 +3,16 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::CommitVersion,
+	epoch::EpochSeconds,
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
 		floor::{ConsumerPositions, row_expiry_floor},
 	},
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_runtime::version_epoch::{EpochSeconds, VersionEpoch};
+use reifydb_runtime::version_epoch::VersionEpoch;
 use reifydb_value::{
 	reifydb_assertions,
 	value::{datetime::DateTime, duration::Duration},

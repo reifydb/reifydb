@@ -7,17 +7,15 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::buffer::QueueId,
-			queue::{
-				AttemptOutcome, Queue, QueueAttemptRecord, QueueItemState, QueueItemStatus,
-				QueuePartitionCounters, decode_queue_attempt, decode_queue_item_state,
-				decode_queue_partition_counters,
-			},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
+use reifydb_model::{
+	interface::catalog::{
+		id::buffer::QueueId,
+		queue::{
+			AttemptOutcome, Queue, QueueAttemptRecord, QueueItemState, QueueItemStatus,
+			QueuePartitionCounters, decode_queue_attempt, decode_queue_item_state,
+			decode_queue_partition_counters,
 		},
-		store::{SingleVersionGet, SingleVersionRange},
 	},
 	key::{
 		any::TaggedKey,

@@ -4,18 +4,18 @@
 use std::{borrow::Cow, collections::HashMap, mem::size_of, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::{
+	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
+	context::FlowContext,
+	operator::map::bind_without_layout,
+};
+use reifydb_model::{
 	error::diagnostic::flow::aggregate::{
 		flow_digest_accuracy_given_for_digest, flow_digest_accuracy_required, flow_digest_input_rejected,
 	},
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	metrics::heap::HeapSize,
-};
-use reifydb_flow::{
-	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
-	context::FlowContext,
-	operator::map::bind_without_layout,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};

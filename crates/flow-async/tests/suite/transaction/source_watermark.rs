@@ -4,15 +4,15 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::transaction::{
+	DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::*, substrate::FlowSubstrate,
+};
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
 	common::TimeDomain,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
-};
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::*, substrate::FlowSubstrate,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

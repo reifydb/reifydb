@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
+use reifydb_model::{
 	error::diagnostic::ephemeral_subscription,
 	interface::catalog::{
 		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
@@ -11,7 +12,6 @@ use reifydb_core::{
 		policy::SessionOp,
 	},
 };
-use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_plan::query::QueryPlan;
 use reifydb_rql_syntax::{ast::parse, print::printer::print};

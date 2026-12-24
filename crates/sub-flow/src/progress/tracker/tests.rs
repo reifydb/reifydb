@@ -10,8 +10,8 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::actors::flow::FlowActorMessage;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{flow::FlowId, object::ObjectId},
 };
@@ -390,8 +390,8 @@ fn a_flow_has_readers_only_while_another_flow_lists_it_upstream() {
 
 use std::collections::BTreeMap;
 
-use reifydb_core::interface::catalog::id::object::ViewId;
 use reifydb_flow_async::transaction::LookupVersions;
+use reifydb_model::interface::catalog::id::object::ViewId;
 
 fn sv(version: u64) -> SourceVersion {
 	SourceVersion(version)

@@ -15,7 +15,8 @@ use reifydb_codec::{
 		shape::RowShape,
 	},
 };
-use reifydb_core::{
+use reifydb_flow::txn::{Find, Resolve};
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{
 		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
@@ -27,7 +28,6 @@ use reifydb_core::{
 	},
 	state::{operator_queue::DueOperatorQueue, timer::TimerKind},
 };
-use reifydb_flow::txn::{Find, Resolve};
 use reifydb_value::{
 	error::ValueError,
 	value::{

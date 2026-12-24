@@ -13,7 +13,13 @@ use reifydb_codec::row::{
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+#[cfg(feature = "testing")]
+use reifydb_flow::backfill::testing::{InstalledScanHooks, TestingScan};
+use reifydb_flow::{
+	backfill::{Scan, ScanSources, backfill_partitioned},
+	operator::source::series_layout,
+};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
@@ -25,12 +31,6 @@ use reifydb_core::{
 		resolved::buffer::ResolvedSeries,
 	},
 	internal_err,
-};
-#[cfg(feature = "testing")]
-use reifydb_flow::backfill::testing::{InstalledScanHooks, TestingScan};
-use reifydb_flow::{
-	backfill::{Scan, ScanSources, backfill_partitioned},
-	operator::source::series_layout,
 };
 use reifydb_routine_abi::value_call::{border_layout, storage_value};
 use reifydb_rql_evaluate::stack::SymbolTable;

@@ -8,12 +8,15 @@ use std::sync::{Arc, OnceLock};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_codec::key::encoded::EncodedKey;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::interface::catalog::id::durability::Durability;
+use reifydb_core::interface::store::EntryKind;
+use reifydb_core::interface::store::WalCheckpoint;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::lifecycle::progress::Progress;
+use reifydb_model::interface::catalog::id::durability::Durability;
+use reifydb_model::lifecycle::floor::FlushFloor;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::{common::CommitVersion, default, interface::store::EntryKind};
-use reifydb_core::{interface::store::WalCheckpoint, lifecycle::floor::FlushFloor};
+use reifydb_model::lifecycle::progress::Progress;
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_model::{common::CommitVersion, default};
 use reifydb_runtime::{
 	context::clock::Clock,
 	sync::{mutex::Mutex, rwlock::RwLock},

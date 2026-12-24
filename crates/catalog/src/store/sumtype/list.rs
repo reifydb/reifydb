@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::object::NamespaceId, sumtype::SumType},
 	key::{catalog::object::SumTypeKey, namespace::NamespaceSumTypeKey},
 };

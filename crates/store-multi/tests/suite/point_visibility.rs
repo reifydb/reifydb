@@ -8,13 +8,11 @@
 use std::{collections::HashMap, slice::from_ref, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionCommit, MultiVersionGet, classify_key};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::id::buffer::QueueId,
-		store::{MultiVersionCommit, MultiVersionGet, classify_key},
-	},
+	interface::catalog::id::buffer::QueueId,
 	key::{any::TaggedKey, queue::QueueDeduplicationKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

@@ -16,13 +16,6 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::{
-		catalog::flow::OperatorId,
-		change::{Change, Diff},
-	},
-};
 use reifydb_flow::{
 	context::FlowContext,
 	operator::{extend::ExtendOperator, filter::FilterOperator, map::MapOperator},
@@ -34,6 +27,13 @@ use reifydb_flow_async::operator::{
 	gate::GateOperator,
 	take::TakeOperator,
 	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{Change, Diff},
+	},
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
@@ -344,7 +344,9 @@ mod join {
 	use std::sync::Arc;
 
 	use reifydb_codec::row::{layout::RowLayout, view::Row};
-	use reifydb_core::{
+	use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+	use reifydb_flow_async::operator::join::operator::{JoinOperator, JoinSideConfig};
+	use reifydb_model::{
 		common::{ChangeVersion, CommitVersion, JoinType},
 		interface::{
 			catalog::flow::OperatorId,
@@ -354,8 +356,6 @@ mod join {
 		row::JoinPick,
 		value::rows::typed_column,
 	};
-	use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
-	use reifydb_flow_async::operator::join::operator::{JoinOperator, JoinSideConfig};
 	use reifydb_rql_compiler::expression::parse_expression;
 	use reifydb_testing::{
 		engine::TestEngine,
@@ -624,7 +624,9 @@ mod source {
 		shape::{RowFamily, id::RowShapeId},
 		view::Row,
 	};
-	use reifydb_core::{
+	use reifydb_flow::operator::source::SourceOperator;
+	use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
+	use reifydb_model::{
 		common::{ChangeVersion, CommitVersion, TimeSource},
 		interface::{
 			catalog::{
@@ -642,8 +644,6 @@ mod source {
 		},
 		value::rows::{typed_column, typed_rows},
 	};
-	use reifydb_flow::operator::source::SourceOperator;
-	use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 	use reifydb_testing::{engine::TestEngine, flow::harness::Harness};
 	use reifydb_value::{
 		error::ValueError,
@@ -904,7 +904,7 @@ mod source {
 			SOURCE
 		}
 
-		fn capabilities(&self) -> &[reifydb_core::interface::flow::OperatorCapability] {
+		fn capabilities(&self) -> &[reifydb_model::interface::flow::OperatorCapability] {
 			match self {
 				Op::Series(o) => HostOperator::capabilities(o),
 				Op::Table(o) => HostOperator::capabilities(o),

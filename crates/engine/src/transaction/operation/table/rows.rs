@@ -6,7 +6,8 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, id::RowShapeId},
 	table::EncodedTableRowBuilder,
 };
-use reifydb_core::{
+use reifydb_flow::writer::table::TableWriter;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	delta::SetPre,
 	error::diagnostic::index::primary_key_changed_by_hook,
@@ -18,7 +19,6 @@ use reifydb_core::{
 	partition::{PartitionError, partition_col_indices, stored_partitions_of_rows},
 	row::row_shape_from_columns,
 };
-use reifydb_flow::writer::table::TableWriter;
 use reifydb_transaction::{
 	change::{EventTimeAdvance, RowChange, TableRowInsertion},
 	interceptor::{WithInterceptors, table_row::TableRowInterceptor},

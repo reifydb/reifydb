@@ -7,7 +7,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::key::operator::state::GroupStateKey;
+use reifydb_model::key::operator::state::GroupStateKey;
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{

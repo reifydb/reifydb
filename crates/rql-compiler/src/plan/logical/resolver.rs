@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::flow::flow_view_poisoned,
 	interface::{
 		catalog::{

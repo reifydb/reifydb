@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowShape;
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, value_type::ValueType},

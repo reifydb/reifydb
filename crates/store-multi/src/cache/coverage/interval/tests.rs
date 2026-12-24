@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::key::typed::{DenseKey, Edge, OpaqueKey};
+use reifydb_model::key::typed::{DenseKey, Edge, OpaqueKey};
 
 use super::{CoverageSet, Interval};
 

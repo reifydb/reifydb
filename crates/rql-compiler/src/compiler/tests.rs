@@ -4,7 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{common::CommitVersion, fingerprint::CompilationFingerprint};
+use reifydb_model::{common::CommitVersion, fingerprint::CompilationFingerprint};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;

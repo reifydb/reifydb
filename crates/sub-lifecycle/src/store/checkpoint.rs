@@ -3,13 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	interface::store::WalCheckpoint,
-	lifecycle::{
-		class::LifecycleClass,
-		progress::Progress,
-		task::{LifecycleLane, LifecycleTask},
-	},
+use reifydb_core::interface::store::WalCheckpoint;
+use reifydb_model::lifecycle::{
+	class::LifecycleClass,
+	progress::Progress,
+	task::{LifecycleLane, LifecycleTask},
 };
 use reifydb_value::value::duration::Duration;
 

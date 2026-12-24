@@ -7,7 +7,7 @@ use rand::{SeedableRng, rngs::StdRng};
 use reifydb::{Database, embedded};
 use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_opt, env_u64};
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{
 	context::clock::{Clock, Instant},
 	sync::mutex::Mutex,

@@ -10,16 +10,13 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::{actors::flow::FlowActorMessage, interface::operator::FlowCheckpoint};
+use reifydb_engine::lift::entry_changed_objects;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	flow::dag::FlowDag,
-	interface::{
-		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
-		operator::FlowCheckpoint,
-	},
+	interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 };
-use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::actor::context::Context;
 use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
 use reifydb_value::byte_size::ByteSize;

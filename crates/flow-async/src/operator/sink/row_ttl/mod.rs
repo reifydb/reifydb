@@ -7,14 +7,14 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE, read_storage_time},
 };
-use reifydb_core::{
+use reifydb_flow::{error::FlowSinkError, operator::sink::RowWrites, txn::FlowGet};
+use reifydb_model::{
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility},
 		change::Diffs,
 	},
 	state::timer::TimerKind,
 };
-use reifydb_flow::{error::FlowSinkError, operator::sink::RowWrites, txn::FlowGet};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber},

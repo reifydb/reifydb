@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_model::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 
 use super::*;

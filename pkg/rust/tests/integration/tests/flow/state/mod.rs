@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	core::{
+	model::{
 		interface::catalog::flow::OperatorId,
 		key::operator::{
 			keyspace::{KEYSPACES, operator_queue::OPERATOR_QUEUES},

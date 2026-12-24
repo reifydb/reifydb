@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow, shape::id::RowShapeId};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{
 			buffer::QueueId,
@@ -73,7 +73,7 @@ impl CatalogStore {
 	}
 }
 
-use reifydb_core::interface::catalog::{column::Column, key::PrimaryKey};
+use reifydb_model::interface::catalog::{column::Column, key::PrimaryKey};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},

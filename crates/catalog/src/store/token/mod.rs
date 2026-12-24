@@ -2,10 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::interface::{
-	catalog::token::{Token, TokenId},
-	store::MultiVersionRow,
-};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::interface::catalog::token::{Token, TokenId};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use sha2::{Digest, Sha256};
 

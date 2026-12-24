@@ -9,9 +9,10 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
+use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
-	commit::tracker::WriteTracker,
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
@@ -30,7 +31,6 @@ use reifydb_core::{
 	partition::partition_of_exact_values,
 	row::row_shape_from_columns,
 };
-use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},
@@ -330,14 +330,14 @@ fn a_view_sink_keeps_ids_only_for_the_column_of_the_same_name_and_dictionary() {
 
 use std::{collections::HashSet, slice::from_ref};
 
-use reifydb_core::{
-	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
-	key::partition::PartitionKey,
-	state::timer::TimerKind,
-};
 use reifydb_flow::{
 	operator::sink::partition::{forget_partition, resolve_partitions_flow},
 	txn::FlowGet,
+};
+use reifydb_model::{
+	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
+	key::partition::PartitionKey,
+	state::timer::TimerKind,
 };
 use reifydb_value::value::{duration::Duration, partition::Partition};
 

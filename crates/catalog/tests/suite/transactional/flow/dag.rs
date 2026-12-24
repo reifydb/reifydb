@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{Flow, FlowEntry, FlowId, FlowStatus},

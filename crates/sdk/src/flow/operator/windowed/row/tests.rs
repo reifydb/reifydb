@@ -3,17 +3,17 @@
 
 use std::marker::PhantomData;
 
-use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
-	interface::catalog::flow::OperatorId,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::window::{
 	accumulator::{MergeAccumulator, TailShare, UnmergeAccumulator, WindowAccumulator},
 	coord::{ByDateTime, ByU8, SlotSpan},
 	driver::rolling::rolling_cutoff,
 	engine::pane::PaneFold,
 	span::WindowSpan,
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
+	interface::catalog::flow::OperatorId,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::sdk::last_value::LastValue;

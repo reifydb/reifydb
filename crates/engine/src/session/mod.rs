@@ -12,11 +12,11 @@ use std::{
 	task::{Context, Poll},
 };
 
-use reifydb_core::{
+use reifydb_core::retry::RetryStrategy;
+use reifydb_model::{
 	error::diagnostic::internal::shutdown,
 	execution::ExecutionResult,
 	interface::catalog::{id::buffer::QueueId, token::Token},
-	retry::RetryStrategy,
 };
 use reifydb_runtime::{
 	context::{

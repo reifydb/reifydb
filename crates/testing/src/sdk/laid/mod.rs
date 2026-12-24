@@ -10,7 +10,7 @@ use reifydb_codec::{
 	},
 	tag::ValueKind,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::ChangeVersion,
 	interface::change::{Change, ChangeOrigin, Diff},
 };

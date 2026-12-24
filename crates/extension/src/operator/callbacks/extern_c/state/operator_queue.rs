@@ -4,7 +4,7 @@
 use std::{mem, ops::Bound, ptr, slice::from_raw_parts};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	common::OperatorClass,
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},

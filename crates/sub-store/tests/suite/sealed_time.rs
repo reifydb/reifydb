@@ -3,7 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
+use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::transaction::Transaction;

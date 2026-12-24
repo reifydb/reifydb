@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_catalog::bootstrap::metric::REQUEST_HISTORY_CAPACITY;
-use reifydb_core::{
-	event::metric::{Request, RequestExecutedEvent},
+use reifydb_core::event::metric::{Request, RequestExecutedEvent};
+use reifydb_model::{
 	fingerprint::{RequestFingerprint, StatementFingerprint},
 	metrics::execution::StatementMetrics,
 };

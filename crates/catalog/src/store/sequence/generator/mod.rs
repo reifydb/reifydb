@@ -6,7 +6,7 @@ mod next_u64;
 use std::{num::NonZeroU64, ops::RangeInclusive, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{error::CoreError, key::any::TaggedKey, return_internal_error};
+use reifydb_model::{error::CoreError, key::any::TaggedKey, return_internal_error};
 use reifydb_transaction::{
 	single::write::SingleWriteTransaction,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction},
@@ -138,7 +138,7 @@ macro_rules! impl_generator {
 				use std::{num::NonZeroU64, slice::from_ref};
 
 				use reifydb_codec::row::pod::EncodedPodRow;
-				use reifydb_core::{
+				use reifydb_model::{
 					error::CoreError, interface::catalog::id::buffer::QueueId,
 					key::queue::QueueDeduplicationKey,
 				};

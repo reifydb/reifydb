@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{internal_err, key::operator::state::group::GroupId, state::join::ContentVersion};
+use reifydb_model::{internal_err, key::operator::state::group::GroupId, state::join::ContentVersion};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec, value::row_number::RowNumber};
 
 use crate::operator::{

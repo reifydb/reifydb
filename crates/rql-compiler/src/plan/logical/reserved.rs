@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::query::system_column_reserved;
+use reifydb_model::error::diagnostic::query::system_column_reserved;
 use reifydb_rql_expression::Expression;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 

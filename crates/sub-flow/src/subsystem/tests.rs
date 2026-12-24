@@ -5,16 +5,18 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
+	util::ioc::IocContainer,
+};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
+use reifydb_model::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{
 		catalog::flow::OperatorId,
 		change::Change,
 		flow::{OperatorCapability, to_bitmask},
 	},
-	util::ioc::IocContainer,
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::duration::Duration};

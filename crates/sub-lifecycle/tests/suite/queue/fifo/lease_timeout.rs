@@ -12,18 +12,17 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::buffer::QueueId,
-			queue::{
-				AttemptOutcome, Queue, QueueAttemptRecord, QueueItemState, QueueItemStatus,
-				QueuePartitionCounters, decode_queue_attempt, decode_queue_item_state,
-				decode_queue_partition_counters, encode_queue_attempt,
-			},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::buffer::QueueId,
+		queue::{
+			AttemptOutcome, Queue, QueueAttemptRecord, QueueItemState, QueueItemStatus,
+			QueuePartitionCounters, decode_queue_attempt, decode_queue_item_state,
+			decode_queue_partition_counters, encode_queue_attempt,
 		},
-		store::{SingleVersionGet, SingleVersionRange},
 	},
 	key::{
 		any::TaggedKey,
@@ -31,7 +30,6 @@ use reifydb_core::{
 	},
 	lifecycle::{metrics::LifecycleMetrics, progress::Progress, task::LifecycleTask},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::lease_timeout::QueueLeaseTimeoutTask};
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};

@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::{connector::SinkId, object::NamespaceId},
-			sink::Sink,
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		id::{connector::SinkId, object::NamespaceId},
+		sink::Sink,
 	},
 	key::catalog::object::SinkKey,
 };

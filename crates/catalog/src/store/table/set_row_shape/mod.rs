@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
-use reifydb_core::{interface::catalog::id::object::TableId, key::catalog::object::TableKey, return_internal_error};
+use reifydb_model::{interface::catalog::id::object::TableId, key::catalog::object::TableKey, return_internal_error};
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 

@@ -10,12 +10,12 @@ use reifydb_codec::{
 		view::{OVERLAY_INLINE_CAP, Row, RowBase, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_flow::time_domain::JoinTime;
+use reifydb_model::{
 	error::diagnostic::operation,
 	internal_error,
 	value::{group::common_key_type, key::extend_key},
 };
-use reifydb_flow::time_domain::JoinTime;
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{

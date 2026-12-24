@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		evaluate::TargetColumn,
 		resolved::{column::ResolvedColumn, object::ResolvedObject},

@@ -4,7 +4,7 @@
 use std::{slice::from_ref, sync::LazyLock};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::queue::{QueueItemStatus, decode_queue_item_state, encode_queue_item_state},
 	key::queue::{QueueItemStateKey, QueuePartitionKey},
 };

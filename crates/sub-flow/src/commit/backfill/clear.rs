@@ -4,12 +4,13 @@
 use std::num::NonZeroU64;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::WalkStep;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_flow::txn::FlowBatch;
+use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
+use reifydb_model::{
 	flow::dag::FlowDag,
-	interface::{
-		catalog::config::{ConfigKey, GetConfig},
-		store::WalkStep,
-	},
+	interface::catalog::config::{ConfigKey, GetConfig},
 	internal_err,
 	key::{
 		ringbuffer::RingBufferMetadataKey,
@@ -21,9 +22,6 @@ use reifydb_core::{
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_flow::txn::FlowBatch;
-use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
 use reifydb_transaction::{
 	multi::{RangeScope, lease::VersionLeaseGuard},
 	transaction::Transaction,

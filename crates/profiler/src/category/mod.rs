@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::profiler::ProfilerCategoryId;
+use reifydb_model::profiler::ProfilerCategoryId;
 use serde::{Deserialize, Serialize};
 use tracing::{Level, level_filters::LevelFilter};
 

@@ -7,7 +7,7 @@ pub mod insert;
 pub(crate) mod node;
 pub mod update;
 
-use reifydb_core::{interface::resolved::object::ResolvedObject, internal_err};
+use reifydb_model::{interface::resolved::object::ResolvedObject, internal_err};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::ImageHalf;
 use reifydb_rql_syntax::ast::{ast::Ast, identifier::UnresolvedObjectIdentifier};

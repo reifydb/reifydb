@@ -7,13 +7,6 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
 	row::{layout::RowLayout, shape::RowShapeField},
 };
-use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowSize},
-	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
-	key::operator::state::group::GroupId,
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
@@ -22,6 +15,13 @@ use reifydb_flow_async::{
 		settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind, WindowSize},
+	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
+	key::operator::state::group::GroupId,
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,

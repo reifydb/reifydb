@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::lifecycle::{
+use reifydb_model::lifecycle::{
 	class::LifecycleClass,
 	progress::Progress,
 	task::{LifecycleLane, LifecycleTask},

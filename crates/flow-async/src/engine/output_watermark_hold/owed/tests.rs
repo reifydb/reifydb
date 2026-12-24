@@ -4,7 +4,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{CommitVersion, TimeDomain, WindowKind, WindowSize},
 	flow::{
 		dag::FlowDag,
@@ -17,7 +18,6 @@ use reifydb_core::{
 	operator_with::MemberWith,
 	state::timer::{TimerKind, member_timer_key},
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing::engine::TestEngine;

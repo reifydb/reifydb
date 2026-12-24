@@ -4,7 +4,12 @@
 use std::collections::BTreeSet;
 
 use reifydb_codec::row::shape::RowFamily;
-use reifydb_core::{
+use reifydb_core::retry::is_conflict;
+use reifydb_engine::{
+	partition::forget_empty_partitions,
+	vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
+};
+use reifydb_model::{
 	interface::catalog::{ringbuffer::EvictionVisibility, storage::StorageId},
 	key::{
 		any::TaggedKey,
@@ -13,11 +18,6 @@ use reifydb_core::{
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 	lifecycle::class::{InstantFloor, LifecycleClass},
-	retry::is_conflict,
-};
-use reifydb_engine::{
-	partition::forget_empty_partitions,
-	vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{

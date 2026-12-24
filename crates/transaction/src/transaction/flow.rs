@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_core::interface::{catalog::object::ObjectId, change::Diff};
+use reifydb_model::interface::{catalog::object::ObjectId, change::Diff};
 
 use crate::transaction::Transaction;
 

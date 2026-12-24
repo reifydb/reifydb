@@ -10,20 +10,18 @@
 use std::{collections::HashMap, ops::Range, slice::from_ref, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryKind, EntryLayout, MultiVersionGet, classify_key},
-	},
-	key::{any::TaggedKey, row::RowKey},
-	util::bloom::hash_item,
-};
+use reifydb_core::interface::store::{EntryKind, EntryLayout, MultiVersionGet, classify_key};
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
 	size::FilterSize,
 	size_keys::SizeKeys,
+};
+use reifydb_model::{
+	common::CommitVersion,
+	interface::catalog::{id::object::TableId, storage::StorageId},
+	key::{any::TaggedKey, row::RowKey},
+	util::bloom::hash_item,
 };
 use reifydb_runtime::{
 	actor::system::ActorSystem,

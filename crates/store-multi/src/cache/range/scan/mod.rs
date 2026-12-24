@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_core::key::typed::{Edge, range::KeyRange};
+use reifydb_model::key::typed::{Edge, range::KeyRange};
 
 use crate::cache::{
 	coverage::{

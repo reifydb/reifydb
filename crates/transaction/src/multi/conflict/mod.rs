@@ -7,7 +7,7 @@ use core::{cmp::Ordering, ops::Bound};
 use std::{collections::HashSet, sync::OnceLock};
 
 use ranges_before_escalation::RangesBeforeEscalation;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,

@@ -5,7 +5,11 @@ use std::{path::Path, sync::Arc};
 
 use reifydb::{SqliteConfig, WalMode};
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
-use reifydb_core::{
+use reifydb_engine::{
+	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
+	lift::entry_changed_objects,
+};
+use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::{
@@ -18,10 +22,6 @@ use reifydb_core::{
 	},
 	key::operator::state::group::GroupId,
 	operator_with::ApplyWith,
-};
-use reifydb_engine::{
-	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
-	lift::entry_changed_objects,
 };
 use reifydb_sdk::{
 	error::SdkError,

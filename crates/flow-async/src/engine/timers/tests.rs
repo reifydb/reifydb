@@ -4,12 +4,12 @@
 use std::sync::{Arc, Mutex};
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_core::commit::tracker::WriteTracker;
 #[cfg(reifydb_assertions)]
-use reifydb_core::common::SourceVersion;
+use reifydb_model::common::SourceVersion;
 #[cfg(reifydb_assertions)]
-use reifydb_core::interface::change::Diff;
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_model::interface::change::Diff;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,

@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::Column, partition::PartitionColumn},
 	partition::PartitionError,
 };

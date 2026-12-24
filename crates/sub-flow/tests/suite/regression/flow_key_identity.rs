@@ -4,7 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_flow_async::operator::{
+	HostOperator, OperatorOutput,
+	distinct::operator::DistinctOperator,
+	host::TxnHostContext,
+	join::operator::{JoinOperator, JoinSideConfig},
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, JoinType},
 	interface::{
 		catalog::flow::OperatorId,
@@ -12,13 +19,6 @@ use reifydb_core::{
 	},
 	operator_with::Emit,
 	value::rows::typed_column,
-};
-use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
-use reifydb_flow_async::operator::{
-	HostOperator, OperatorOutput,
-	distinct::operator::DistinctOperator,
-	host::TxnHostContext,
-	join::operator::{JoinOperator, JoinSideConfig},
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing::{

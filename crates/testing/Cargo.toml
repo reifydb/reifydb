@@ -31,7 +31,7 @@ sdk = [
     "reifydb-sdk/mount",
     "dep:reifydb-store-operator",
     "dep:reifydb-transaction",
-    "reifydb-core/testing",
+    "reifydb-model/testing",
 ]
 engine = [
     "dep:reifydb-auth",
@@ -78,6 +78,7 @@ reifydb-extension = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
 reifydb-macro = { workspace = true, optional = true }
+reifydb-model = { workspace = true }
 reifydb-routine = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
 reifydb-sdk = { workspace = true, optional = true }
@@ -92,9 +93,9 @@ smallvec = { workspace = true, optional = true }
 vortex-array = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { path = ".", features = ["scenario", "operator", "sdk", "engine", "column", "flow", "db"] }
 reifydb = { workspace = true, features = ["testing", "wasm"] }
-reifydb-core = { workspace = true, features = ["testing"] }
 test_each_file = { workspace = true }
 
 [[test]]

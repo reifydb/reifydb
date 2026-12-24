@@ -7,8 +7,8 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{error::diagnostic::operation::aggregate_group_by_unkeyable, internal_err, internal_error};
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_model::{error::diagnostic::operation::aggregate_group_by_unkeyable, internal_err, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_value::{
 	error::ValueError,

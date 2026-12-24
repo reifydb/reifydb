@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-};
 use reifydb_flow_async::window::{
 	accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings, span::WindowSpan,
+};
+use reifydb_model::{
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
 };
 use reifydb_sdk::{
 	error::SdkError,

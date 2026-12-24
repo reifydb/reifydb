@@ -15,10 +15,11 @@ use reifydb::{
 	auth::service::AuthConfigurator, build_database, sub::api::subsystem::SubsystemFactory,
 	sub_flow::builder::FlowConfigurator,
 };
-use reifydb_core::interface::{auth::AuthenticationProvider, catalog::config::ConfigKey};
+use reifydb_core::interface::auth::AuthenticationProvider;
 use reifydb_engine::flow_check::FlowRegistrationCheckRef;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},

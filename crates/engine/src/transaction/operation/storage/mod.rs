@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_flow::txn::{Batch, Get, Range};
+use reifydb_model::{
 	delta::SetPre,
-	interface::store::MultiVersionRow,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 };
-use reifydb_flow::txn::{Batch, Get, Range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 

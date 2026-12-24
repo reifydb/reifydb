@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::key::typed::{Edge, OpaqueKey};
+use reifydb_model::key::typed::{Edge, OpaqueKey};
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 
 use crate::cache::coverage::{interval::CoverageSet, retraction::Retractions};

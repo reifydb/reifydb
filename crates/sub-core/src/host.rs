@@ -6,8 +6,8 @@ use std::{
 	future::Future,
 };
 
-use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome};
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome};
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use reifydb_value::{
 	params::Params,

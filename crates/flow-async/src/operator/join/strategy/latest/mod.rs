@@ -4,7 +4,7 @@
 use std::{cmp::Ordering, slice::from_ref};
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff, internal_err,
 	key::operator::state::group::GroupId, row::JoinPick, sort::SortDirection,
 };

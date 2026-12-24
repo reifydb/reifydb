@@ -3,7 +3,8 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::{
+use reifydb_flow::txn::Intern;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	flow::dag::FlowDag,
 	interface::{
@@ -11,7 +12,6 @@ use reifydb_core::{
 		change::Change,
 	},
 };
-use reifydb_flow::txn::Intern;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;
 

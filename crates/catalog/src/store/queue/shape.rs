@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::{EncodedCatalogRow, EncodedCatalogRowBuilder};
-use reifydb_core::interface::catalog::{
+use reifydb_macro::catalog_shape;
+use reifydb_model::interface::catalog::{
 	partition::{self, PartitionColumn},
 	queue::{QueueDeduplicate, QueueDispatch},
 };
-use reifydb_macro::catalog_shape;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 catalog_shape! {

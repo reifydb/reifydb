@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{interface::store::MultiVersionRow, key::any::TaggedKey};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::key::any::TaggedKey;
 use reifydb_value::error::ValueError;
 
 pub trait Read {

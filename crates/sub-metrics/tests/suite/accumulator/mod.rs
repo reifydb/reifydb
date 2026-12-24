@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::fingerprint::StatementFingerprint;
+use reifydb_model::fingerprint::StatementFingerprint;
 use reifydb_sub_metrics::accumulator::StatementMetricsAccumulator;
 use reifydb_value::{util::hash::Hash128, value::duration::Duration};
 

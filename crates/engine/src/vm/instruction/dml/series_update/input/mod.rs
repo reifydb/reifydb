@@ -10,7 +10,8 @@ use reifydb_codec::row::{
 	shape::{RowShape, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	delta::SetPre,
 	error::diagnostic::query::column_not_found,
@@ -26,7 +27,6 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	partition::PartitionError,
 };
-use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::{

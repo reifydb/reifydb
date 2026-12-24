@@ -7,7 +7,15 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
 	row::operator::state::StateCodec,
 };
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::state::seal::{coord::Coord, domain::SealDomain},
+	window::{
+		driver::rolling::{RollingHooks, RollingRunner, route_rolling},
+		engine::pane::{PaneApplied, PaneEngine, PanePublisher, PaneSpans},
+		settings::WindowSettings,
+	},
+};
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -16,14 +24,6 @@ use reifydb_core::{
 	metrics::heap::{HeapSize, OperatorSample},
 	operator_with::ApplyWith,
 	state::timer::StateStore,
-};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::{
-		driver::rolling::{RollingHooks, RollingRunner, route_rolling},
-		engine::pane::{PaneApplied, PaneEngine, PanePublisher, PaneSpans},
-		settings::WindowSettings,
-	},
 };
 use reifydb_value::{
 	config::ExtensionParams,

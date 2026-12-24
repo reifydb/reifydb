@@ -10,13 +10,11 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	lifecycle::{
-		class::LifecycleClass, coverage::LifecycleCoverage, metrics::LifecycleMetrics,
-		registry::LifecycleRegistry,
-	},
+	lifecycle::{coverage::LifecycleCoverage, registry::LifecycleRegistry},
 	util::ioc::IocContainer,
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::lifecycle::{class::LifecycleClass, metrics::LifecycleMetrics};
 use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_lifecycle::{
@@ -128,7 +126,7 @@ fn drains_the_registry_so_the_subsystem_is_the_sole_owner_of_every_task() {
 fn tasks_registered_by_other_crates_are_adopted_by_the_plane() {
 	// The registry lets other subsystems put work on this lane instead of spawning their own timer; ignoring
 	// pre-registered tasks sends every such crate back to running maintenance out-of-band.
-	use reifydb_core::lifecycle::{
+	use reifydb_model::lifecycle::{
 		class::LifecycleClass,
 		progress::Progress,
 		task::{LifecycleLane, LifecycleTask},

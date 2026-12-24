@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	id::{object::NamespaceId, routine::TestId},
 	test::Test,
 };

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		change::{CatalogTrackGrantedRoleChangeOperations, CatalogTrackRoleChangeOperations},
 		identity::{GrantedRole, Role, RoleId},

@@ -4,8 +4,8 @@
 use std::{collections::BTreeMap, fmt::Debug, mem};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
+use reifydb_model::metrics::heap::HeapSize;
 
 use crate::{
 	operator::state::seal::coord::Coord,

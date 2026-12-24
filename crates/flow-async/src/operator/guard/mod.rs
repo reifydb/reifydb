@@ -3,7 +3,7 @@
 
 use std::process::abort;
 
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::flow::OperatorId,
 	change::{Change, Diff},
 	flow::OperatorCapability,

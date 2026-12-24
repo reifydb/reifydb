@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

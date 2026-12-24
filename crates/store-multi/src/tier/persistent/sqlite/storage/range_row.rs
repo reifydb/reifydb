@@ -3,9 +3,10 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
 	error::diagnostic::internal::internal,
-	interface::store::{EntryKind, cursor::Cursor},
+	interface::store::cursor::Cursor,
 	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };

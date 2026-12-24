@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::value::group::GroupId;
+use reifydb_model::value::group::GroupId;
 use reifydb_routine::function::{
 	math::{
 		acos::Acos,

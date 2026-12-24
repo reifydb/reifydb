@@ -3,7 +3,7 @@
 
 pub(crate) mod print;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

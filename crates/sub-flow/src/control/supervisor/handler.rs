@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::common::CommitVersion;
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::{
 	context::Context,
 	system::ActorConfig,

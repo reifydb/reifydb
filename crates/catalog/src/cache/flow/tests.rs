@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::{
+use reifydb_model::{
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},

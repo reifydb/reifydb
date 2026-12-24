@@ -8,7 +8,7 @@
 //! IoC handle and a sampler that never spawns all leave the surface empty.
 
 use reifydb::{ConfigKey, Value};
-use reifydb_core::lifecycle::class::LifecycleClass;
+use reifydb_model::lifecycle::class::LifecycleClass;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 

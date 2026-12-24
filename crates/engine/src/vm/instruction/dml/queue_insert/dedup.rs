@@ -11,7 +11,7 @@ use reifydb_codec::{
 		shape::registered::RegisteredRowShape,
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::queue::{Queue, decode_queue_deduplication, encode_queue_deduplication},
 	internal_error,
 	key::{any::TaggedKey, queue::QueueDeduplicationKey, row::RowKey},

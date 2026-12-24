@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::{queue::QueueColumnToCreate, view::ViewColumnToCreate},
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
+use reifydb_model::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
 use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::ast::ast::{
 	column::AstColumnToCreate,

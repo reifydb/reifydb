@@ -7,7 +7,7 @@
 //! queryable by their RQL paths and empty rather than error. The column layout is pinned against the
 //! DomainSpec so the split from the read buffer cannot silently drift back into one surface.
 
-use reifydb_core::metrics::sample::MetricKind;
+use reifydb_model::metrics::sample::MetricKind;
 use reifydb_sub_metrics::framework::spec::{MetricsDomain, Surface};
 use reifydb_testing::{db::TestDb, prelude::*};
 

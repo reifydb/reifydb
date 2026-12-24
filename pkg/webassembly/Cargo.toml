@@ -38,6 +38,7 @@ reifydb-value = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-auth = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-transaction = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sub-api = { workspace = true }
@@ -53,7 +54,7 @@ console_error_panic_hook = { workspace = true, optional = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 wasm-bindgen-test = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

@@ -3,13 +3,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
-	id::ephemeral_subscription::EphemeralSubscriptionId,
-};
 use reifydb_engine::{
 	engine::StandardEngine,
 	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError},
+};
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_value::{
 	error::ValueError,

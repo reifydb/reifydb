@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeDomain, TimeSource},
 	flow::{
 		dag::{FlowBuilder, FlowDag},

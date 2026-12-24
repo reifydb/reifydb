@@ -23,18 +23,18 @@ use reifydb_catalog::{
 use reifydb_codec::frame::Frame;
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
-	common::{CommitVersion, TimeSource},
-	default::wal::SEGMENT_BYTES,
 	event::EventBus,
-	interface::{
-		catalog::{
-			config::ConfigKey,
-			id::{durability::Durability, object::NamespaceId},
-		},
-		commit::{CommitEntry, CommitLog},
-	},
+	interface::commit::{CommitEntry, CommitLog},
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	common::{CommitVersion, TimeSource},
+	default::wal::SEGMENT_BYTES,
+	interface::catalog::{
+		config::ConfigKey,
+		id::{durability::Durability, object::NamespaceId},
+	},
+};
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	Runtime,

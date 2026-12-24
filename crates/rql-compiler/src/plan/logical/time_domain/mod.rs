@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 use reifydb_rql_syntax::ast::ast::create_object::AstTimeDeclaration;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 

@@ -4,10 +4,6 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
-use reifydb_core::{
-	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::catalog::flow::OperatorId,
-};
 use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
@@ -21,6 +17,10 @@ use reifydb_flow::{
 		sort::SortOperator,
 		source::{SourceOperator, expand_enum_groups},
 	},
+};
+use reifydb_model::{
+	flow::{dag::FlowDag, operator::OperatorDef},
+	interface::catalog::flow::OperatorId,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;

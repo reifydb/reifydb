@@ -4,7 +4,12 @@
 use std::{cell::Cell, ptr, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::{HostOperator, host::TxnHostContext},
+	timer::wheel::TimerWheel,
+	transaction::FlowTransaction,
+};
+use reifydb_model::{
 	common::{CommitVersion, OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::{
@@ -13,11 +18,6 @@ use reifydb_core::{
 	},
 	operator_with::ApplyWith,
 	state::timer::{StateStore, TimerKind, TimerStore},
-};
-use reifydb_flow_async::{
-	operator::{HostOperator, host::TxnHostContext},
-	timer::wheel::TimerWheel,
-	transaction::FlowTransaction,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::{

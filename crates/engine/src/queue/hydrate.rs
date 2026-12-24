@@ -5,11 +5,9 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{queue::EncodedQueueRow, shape::RowShape};
-use reifydb_core::{
-	interface::{
-		catalog::{id::buffer::QueueId, queue::Queue},
-		store::{SingleVersionGet, SingleVersionRow},
-	},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRow};
+use reifydb_model::{
+	interface::catalog::{id::buffer::QueueId, queue::Queue},
 	internal_error,
 	key::{any::TaggedKey, queue::QueueItemStateKey, row::RowKeyRange},
 	partition::QueuePlacement,

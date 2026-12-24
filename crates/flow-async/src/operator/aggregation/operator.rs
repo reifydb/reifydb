@@ -4,7 +4,12 @@
 use std::{collections::HashMap, mem::take, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::{
+	aggregate::{AggregateContext, SlotKind},
+	context::FlowContext,
+	operator::source::decode_change,
+};
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -14,11 +19,6 @@ use reifydb_core::{
 	key::operator::state::group::GroupId,
 	metrics::heap::OperatorSample,
 	state::timer::StateStore,
-};
-use reifydb_flow::{
-	aggregate::{AggregateContext, SlotKind},
-	context::FlowContext,
-	operator::source::decode_change,
 };
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_rql_expression::Expression;

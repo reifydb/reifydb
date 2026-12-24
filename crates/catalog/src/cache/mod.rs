@@ -42,7 +42,8 @@ use std::{ops, sync::Arc};
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
-use reifydb_core::{
+use reifydb_core::util::multi::MultiVersionContainer;
+use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::catalog::{
@@ -91,7 +92,6 @@ use reifydb_core::{
 		windowed_view_group::WindowedViewGroup,
 	},
 	row::RowSettings,
-	util::multi::MultiVersionContainer,
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{

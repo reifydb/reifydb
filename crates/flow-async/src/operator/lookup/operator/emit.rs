@@ -4,7 +4,7 @@
 use std::mem;
 
 use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
-use reifydb_core::{interface::change::Diff, internal_err};
+use reifydb_model::{interface::change::Diff, internal_err};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::xxh3_128,

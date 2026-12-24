@@ -11,7 +11,7 @@ use reifydb_codec::{
 	key::{decode_u64_asc, encode_u64_asc, encoded::EncodedKey},
 	row::operator::state::{StateCodec, encode},
 };
-use reifydb_core::{
+use reifydb_model::{
 	key::{
 		operator::{
 			keyspace::window::Emit,

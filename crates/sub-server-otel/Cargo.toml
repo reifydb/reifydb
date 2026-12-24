@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true}
 reifydb-value = { workspace = true }
 reifydb-sub-api = { workspace = true }

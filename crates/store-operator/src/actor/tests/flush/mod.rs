@@ -11,12 +11,10 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-	},
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::{
 		operator::{
 			keyspace::join::JoinLeft,

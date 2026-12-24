@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::operation::join_key_unkeyable,
 	interface::change::ChangeOrigin,
 	internal_err,

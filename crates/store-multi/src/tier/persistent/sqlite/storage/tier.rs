@@ -3,7 +3,8 @@
 
 use std::{collections::HashMap, iter::repeat_n, ops::Bound};
 
-use reifydb_core::{common::CommitVersion, error::diagnostic::internal::internal, interface::store::EntryKind};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{common::CommitVersion, error::diagnostic::internal::internal};
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
 	shutdown::{Shutdown, ShutdownErrors},

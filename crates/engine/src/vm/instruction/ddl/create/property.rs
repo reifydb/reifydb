@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{catalog::table_not_found, query::column_not_found},
 	interface::catalog::{
 		change::{CatalogTrackSeriesChangeOperations, CatalogTrackTableChangeOperations},

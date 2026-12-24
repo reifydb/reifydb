@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod list {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -13,7 +13,7 @@ pub mod list {
 }
 
 pub mod rql {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -39,7 +39,7 @@ pub mod rql {
 }
 
 pub mod test {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -52,7 +52,7 @@ pub mod test {
 }
 
 pub mod in_process {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -63,7 +63,7 @@ pub mod in_process {
 }
 
 pub mod extern_c {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);
@@ -76,7 +76,7 @@ pub mod extern_c {
 }
 
 pub mod extern_wasm {
-	use reifydb_core::interface::catalog::id::column::ColumnId;
+	use reifydb_model::interface::catalog::id::column::ColumnId;
 
 	pub const ID: ColumnId = ColumnId(1);
 	pub const NAMESPACE_ID: ColumnId = ColumnId(2);

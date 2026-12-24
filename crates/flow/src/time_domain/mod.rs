@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	common::{TimeDomain, WindowKind},
 	error::diagnostic::flow::{flow_join_drop_requires_event_time, flow_rolling_lag_requires_event_time},
 	flow::{

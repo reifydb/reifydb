@@ -5,7 +5,12 @@ use reifydb_catalog::{
 	catalog::{Catalog, flow::FlowToCreate, name::NameAllowed},
 	vtable::system::operator_libary::OperatorLibrary,
 };
-use reifydb_core::{
+use reifydb_core::util::ioc::IocContainer;
+use reifydb_flow::{
+	compiler::compile_flow,
+	time_domain::{check_join_drop_requirements, check_window_time_requirements},
+};
+use reifydb_model::{
 	error::diagnostic::flow::{
 		flow_subsystem_not_running, flow_transactional_not_supported, flow_transactional_reads_deferred_view,
 	},
@@ -14,11 +19,6 @@ use reifydb_core::{
 		flow::OperatorId,
 		view::{View, ViewKind},
 	},
-	util::ioc::IocContainer,
-};
-use reifydb_flow::{
-	compiler::compile_flow,
-	time_domain::{check_join_drop_requirements, check_window_time_requirements},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::stack::SymbolTable;

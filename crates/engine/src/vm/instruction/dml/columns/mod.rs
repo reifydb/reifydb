@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::Column, object::ObjectId, partition::PartitionColumn, series::SeriesKey},
 	internal_error,
 	partition::{BatchPartitions, layout::PartitionLayout},

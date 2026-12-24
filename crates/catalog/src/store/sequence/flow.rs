@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::flow::{FlowEdgeId, FlowId, OperatorId};
+use reifydb_model::interface::catalog::flow::{FlowEdgeId, FlowId, OperatorId};
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 

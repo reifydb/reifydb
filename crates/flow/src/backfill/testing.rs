@@ -4,7 +4,7 @@
 use std::{num::NonZeroU64, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{common::CommitVersion, interface::catalog::object::ObjectId};
+use reifydb_model::{common::CommitVersion, interface::catalog::object::ObjectId};
 use reifydb_value::{error::ValueError, value::partition::ScanPartitions};
 
 use crate::backfill::Scan;

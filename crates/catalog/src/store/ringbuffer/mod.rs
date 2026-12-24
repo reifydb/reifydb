@@ -13,7 +13,7 @@ pub mod set_pk;
 pub(crate) mod shape;
 pub mod update;
 
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 use reifydb_value::error::ValueError;
 
 use crate::store::{ringbuffer::shape::ringbuffer, time_source::read_time_source};

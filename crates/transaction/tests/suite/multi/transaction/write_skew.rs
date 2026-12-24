@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{index::IndexId, object::TableId},
 		object::ObjectId,

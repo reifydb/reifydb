@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::operation::changes_on_column_not_found, flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId, operator_with::ChangesWith,
 };

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::error::{FlowGraphError, FlowOperatorError};
+use reifydb_model::{
 	error::diagnostic::operation::natural_join_no_shared_column,
 	interface::{
 		catalog::flow::OperatorId,
@@ -13,7 +14,6 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	state::timer::TimerKind,
 };
-use reifydb_flow::error::{FlowGraphError, FlowOperatorError};
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{

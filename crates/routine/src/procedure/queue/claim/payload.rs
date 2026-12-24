@@ -4,7 +4,7 @@
 use ethnum::I256;
 use postcard::{from_bytes, to_allocvec};
 use reifydb_codec::row::shape::RowShape;
-use reifydb_core::error::CoreError;
+use reifydb_model::error::CoreError;
 use reifydb_value::{
 	error::ValueError,
 	value::{

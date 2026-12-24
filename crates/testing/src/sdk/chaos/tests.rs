@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_core::{interface::flow::OperatorCapability, operator_with::ApplyWith};
+use reifydb_model::{interface::flow::OperatorCapability, operator_with::ApplyWith};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{

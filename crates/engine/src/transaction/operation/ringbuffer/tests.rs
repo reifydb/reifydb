@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	ringbuffer::EncodedRingBufferRow,
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::catalog::id::{buffer::RingBufferId, object::NamespaceId},

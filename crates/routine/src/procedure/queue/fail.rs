@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::interface::catalog::queue::AttemptOutcome;
+use reifydb_model::interface::catalog::queue::AttemptOutcome;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };

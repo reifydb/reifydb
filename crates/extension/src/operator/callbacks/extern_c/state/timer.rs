@@ -4,7 +4,7 @@
 use std::slice::from_raw_parts;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::state::timer::{TimerKind, TimerMove};
+use reifydb_model::state::timer::{TimerKind, TimerMove};
 use reifydb_sdk::{
 	common::extern_c::wire::status::{EXTERN_C_ERROR_INTERNAL, EXTERN_C_ERROR_NULL_PTR, EXTERN_C_OK},
 	flow::operator::extern_c::wire::{context::ExternCContextRaw, state::ExternCTimerMove},

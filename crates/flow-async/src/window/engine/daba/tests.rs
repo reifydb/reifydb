@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
+use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::error::ValueError;
 
 use super::{DabaPanes, DabaQueue, Merge};

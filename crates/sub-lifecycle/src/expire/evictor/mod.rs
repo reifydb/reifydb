@@ -4,15 +4,14 @@
 use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowFamily};
-use reifydb_core::{
+use reifydb_core::{interface::store::classify_range, retry::is_conflict};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::TimeSource,
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			ringbuffer::EvictionVisibility,
-			storage::StorageId,
-		},
-		store::classify_range,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		ringbuffer::EvictionVisibility,
+		storage::StorageId,
 	},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 	lifecycle::{
@@ -20,10 +19,8 @@ use reifydb_core::{
 		progress::Progress,
 		task::{LifecycleLane, LifecycleTask},
 	},
-	retry::is_conflict,
 	row::Ttl,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_store_commit::RangeCursor;
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};

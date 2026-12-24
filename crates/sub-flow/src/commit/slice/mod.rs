@@ -11,18 +11,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
-	actors::pending::Pending,
-	common::{ChangeVersion, CommitVersion},
-	interface::{
-		catalog::{column::view_layout, flow::FlowId, id::object::ViewId, object::ObjectId, view::View},
-		change::{Change, ChangeOrigin, Diff},
-		commit::CommitEntry,
-		consolidate::consolidate_diffs,
-		operator::FlowCheckpoint,
-	},
-	internal_err, internal_error,
-};
+use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
 use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_changed_objects, lift_entry_changes},
@@ -34,6 +23,16 @@ use reifydb_flow_async::{
 		DeferredParams, FlowTransaction, LookupContext, deferred::DeferredTransaction,
 		output_watermark::PublishedWatermark,
 	},
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	common::{ChangeVersion, CommitVersion},
+	interface::{
+		catalog::{column::view_layout, flow::FlowId, id::object::ViewId, object::ObjectId, view::View},
+		change::{Change, ChangeOrigin, Diff},
+		consolidate::consolidate_diffs,
+	},
+	internal_err, internal_error,
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;

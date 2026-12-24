@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::policy::DurableSubscriptionOp;
+use reifydb_model::interface::catalog::policy::DurableSubscriptionOp;
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{error::ValueError, params::Params};
 use tracing::instrument;

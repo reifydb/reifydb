@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
 use reifydb_flow::error::FlowGraphError;
+use reifydb_model::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
 use reifydb_value::{config::ExtensionParams, error::ValueError};
 
 use crate::operator::BoxedHostOperator;

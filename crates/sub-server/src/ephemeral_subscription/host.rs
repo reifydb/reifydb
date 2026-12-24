@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	actors::server::Operation,
-	interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
-};
+use reifydb_core::actors::server::Operation;
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome};
 use reifydb_sub_core::host::{EphemeralSubscribeContext, EphemeralSubscribeHost};
 use reifydb_value::{params::Params, value::identity::IdentityId};
 

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::key::identity::{PolicyKey, PolicyOpKey};
+use reifydb_model::key::identity::{PolicyKey, PolicyOpKey};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 

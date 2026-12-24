@@ -2,18 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
-			flow::OperatorId,
-			id::ephemeral_subscription::EphemeralSubscriptionId,
-		},
-		store::WalkStep,
+use reifydb_core::interface::store::WalkStep;
+use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_model::{
+	interface::catalog::{
+		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+		flow::OperatorId,
+		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	key::operator::state::{GroupStateKey, OperatorStateKey},
 };
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_store_operator::api::StateRead;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};

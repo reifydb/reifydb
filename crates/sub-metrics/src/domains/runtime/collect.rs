@@ -4,8 +4,9 @@
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 use libc::mallinfo2;
 use reifydb_allocator::{JemallocStats, jemalloc_stats};
-use reifydb_core::metrics::{registry::MetricsRegistry, sample::MetricsSample};
+use reifydb_core::metrics::registry::MetricsRegistry;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::metrics::sample::MetricsSample;
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::memory::global_memory_used;
 use reifydb_store_operator::{api::Metrics, store::OperatorStore};

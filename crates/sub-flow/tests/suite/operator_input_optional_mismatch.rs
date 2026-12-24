@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use reifydb::SqliteConfig;
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };

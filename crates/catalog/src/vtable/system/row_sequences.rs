@@ -4,11 +4,9 @@
 use std::{collections::BTreeMap, ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{
-		catalog::{storage::StorageId, vtable::VTable},
-		store::SingleVersionRange,
-	},
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_model::{
+	interface::catalog::{storage::StorageId, vtable::VTable},
 	key::row::meta::RowSequenceKey,
 	return_internal_error,
 };

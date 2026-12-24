@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::operator::state::group::GroupId;
+use reifydb_model::key::operator::state::group::GroupId;
 use reifydb_sdk::{
 	common::extern_c::wire::{
 		key_ref::ExternCKeyRef,

@@ -3,11 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use reifydb_core::{
-	common::{CommitVersion, WindowSizeDomain},
-	interface::catalog::flow::OperatorId,
-	operator_with::ApplyWith,
-};
 use reifydb_flow_async::{
 	operator::{
 		host::TxnHostContext,
@@ -23,6 +18,11 @@ use reifydb_flow_async::{
 		settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	common::{CommitVersion, WindowSizeDomain},
+	interface::catalog::flow::OperatorId,
+	operator_with::ApplyWith,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{

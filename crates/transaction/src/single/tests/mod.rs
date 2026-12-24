@@ -3,7 +3,7 @@
 
 use std::{iter, ops::Bound, slice::from_ref, sync::Arc};
 
-use reifydb_core::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_model::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_value::util::cowvec::CowVec;
 

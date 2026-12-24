@@ -9,10 +9,10 @@ use std::sync::Arc;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionCommit;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::store::MultiVersionCommit,
 	key::row::RowKey,
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

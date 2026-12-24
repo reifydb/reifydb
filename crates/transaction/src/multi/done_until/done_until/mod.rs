@@ -3,7 +3,7 @@
 
 use std::{fmt, fmt::Debug, result::Result};
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::{
 	actor::{
 		mailbox::{ActorRef, SendError},

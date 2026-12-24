@@ -4,16 +4,16 @@
 use std::collections::HashSet;
 
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::{
+use reifydb_core::retry::RetryStrategy;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	error::diagnostic::durable_subscription::token_not_in_batch,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		queue::AttemptOutcome,
 	},
 	internal_error,
-	retry::RetryStrategy,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_routine::procedure::queue::{ack::settle_items, extend::extend_leases, token::ClaimToken};
 use reifydb_routine_abi::{
 	error::{QueueError, RoutineError},

@@ -4,7 +4,7 @@
 use std::mem::take;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{interface::catalog::flow::OperatorId, internal_err};
+use reifydb_model::{interface::catalog::flow::OperatorId, internal_err};
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::window::{

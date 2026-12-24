@@ -10,13 +10,6 @@ use reifydb_codec::{
 		view::Row,
 	},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{column::view_layout, view::View},
-		change::Diff,
-	},
-	internal_err,
-};
 use reifydb_flow::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows,
@@ -29,6 +22,13 @@ use reifydb_flow::{
 	},
 	txn::{Emit, FlowGet},
 	writer::ring::FlowRingWriter,
+};
+use reifydb_model::{
+	interface::{
+		catalog::{column::view_layout, view::View},
+		change::Diff,
+	},
+	internal_err,
 };
 use reifydb_value::{
 	error::ValueError,

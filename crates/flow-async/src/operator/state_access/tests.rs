@@ -4,7 +4,8 @@
 use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 		range::unmanaged_key,
@@ -16,7 +17,6 @@ use reifydb_core::{
 		timer::{GroupSweep, TimerKind, TimerStore},
 	},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::*;

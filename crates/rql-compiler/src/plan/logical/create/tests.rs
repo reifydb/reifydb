@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::partition::PartitionColumn;
+use reifydb_model::interface::catalog::partition::PartitionColumn;
 use reifydb_rql_syntax::ast::ast::create_object::{AstPartitionColumn, AstPartitionForm};
 use reifydb_value::value::{
 	constraint::TypeConstraint,

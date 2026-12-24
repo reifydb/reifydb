@@ -8,10 +8,14 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_core::{commit::tracker::WriteTracker, interface::store::WalkStep};
+use reifydb_flow_async::transaction::{
+	DeferredParams, FlowTransaction, deferred::DeferredTransaction, forget_pass::ForgetPassExtension,
+	state::StateExtension, substrate::FlowSubstrate,
+};
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
-	interface::{catalog::flow::OperatorId, store::WalkStep},
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		operator::{
@@ -19,10 +23,6 @@ use reifydb_core::{
 			state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		},
 	},
-};
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction, deferred::DeferredTransaction, forget_pass::ForgetPassExtension,
-	state::StateExtension, substrate::FlowSubstrate,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

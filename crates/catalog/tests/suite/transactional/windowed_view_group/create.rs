@@ -4,7 +4,7 @@
 use reifydb_catalog::{
 	bootstrap::load_catalog_cache, cache::CatalogCache, catalog::windowed_view_group::WindowedViewGroupToCreate,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		flow::FlowId,

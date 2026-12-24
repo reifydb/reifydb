@@ -3,12 +3,9 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_core::{
-	actors::metrics::MetricsMessage,
-	event::metric::RequestExecutedEvent,
-	interface::catalog::config::{ConfigKey, GetConfig},
-};
+use reifydb_core::{actors::metrics::MetricsMessage, event::metric::RequestExecutedEvent};
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_runtime::{
 	actor::{
 		context::Context,

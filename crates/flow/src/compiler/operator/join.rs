@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	error::diagnostic::operation::{join_pick_column_not_found, natural_join_no_shared_column},
 	flow::operator::OperatorDef,

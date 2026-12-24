@@ -3,15 +3,13 @@
 
 use std::{sync::Arc, thread};
 
-use reifydb_core::{
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_engine::session::Session;
+use reifydb_model::{
 	execution::ExecutionResult,
-	interface::{
-		catalog::{id::buffer::QueueId, queue::Queue},
-		store::SingleVersionRange,
-	},
+	interface::catalog::{id::buffer::QueueId, queue::Queue},
 	key::queue::{QueueItemStateKey, QueueKeyActiveKey},
 };
-use reifydb_engine::session::Session;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, transaction::TransactionContext};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;

@@ -10,7 +10,7 @@ use reifydb_codec::{
 	},
 	tag::ValueKind,
 };
-use reifydb_core::interface::change::{Change, Diff};
+use reifydb_model::interface::change::{Change, Diff};
 #[cfg(all(feature = "mount", reifydb_target = "host"))]
 use reifydb_value::error::ColumnReadReason;
 use reifydb_value::value::{

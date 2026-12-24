@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{constraint::encode_constraint_info, typeinfo::encode_type_spec, writer::Writer};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{object::ObjectId, property::ColumnPropertyKind},
 	key::{
 		catalog::{dictionary::DictionaryKey, object::SumTypeKey},
@@ -39,7 +39,7 @@ fn constraint_blob(type_constraint: &TypeConstraint) -> Blob {
 	Blob::from(bytes)
 }
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	column::{Column, ColumnIndex},
 	id::column::ColumnId,
 };

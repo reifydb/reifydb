@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},

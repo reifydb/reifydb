@@ -12,7 +12,7 @@ pub mod timer;
 pub mod view;
 pub mod windowed;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},

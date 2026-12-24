@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::series::{Series, SeriesPartitionMetadata};
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};
+use reifydb_model::interface::catalog::series::{Series, SeriesPartitionMetadata};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

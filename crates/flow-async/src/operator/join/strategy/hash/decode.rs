@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	shape::{RowShapeField, number::OperatorShapeNumber},
 	view::Row,
 };
-use reifydb_core::internal;
+use reifydb_model::internal;
 use reifydb_value::{
 	error::ValueError,
 	value::{

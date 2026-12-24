@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
+use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_value::value::{Value, duration::Duration as TypeDuration, value_type::ValueType};
 
 use super::{CatalogCache, CatalogError, CommitVersion};

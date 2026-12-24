@@ -4,13 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::buffer::QueueId,
-			queue::{QueueItemState, decode_queue_item_state},
-		},
-		store::SingleVersionRange,
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_model::{
+	interface::catalog::{
+		id::buffer::QueueId,
+		queue::{QueueItemState, decode_queue_item_state},
 	},
 	key::queue::QueueItemStateKey,
 };

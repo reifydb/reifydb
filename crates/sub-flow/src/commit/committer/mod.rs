@@ -9,17 +9,15 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
-	actors::pending::Pending,
-	common::{CommitVersion, SourceVersion},
-	interface::{
-		catalog::{flow::FlowId, id::buffer::QueueId},
-		operator::{FlowCheckpoint, OperatorSlice},
-	},
-	key::operator::state::is_source_watermark,
-};
+use reifydb_core::interface::operator::{FlowCheckpoint, OperatorSlice};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
+use reifydb_model::{
+	actors::pending::Pending,
+	common::{CommitVersion, SourceVersion},
+	interface::catalog::{flow::FlowId, id::buffer::QueueId},
+	key::operator::state::is_source_watermark,
+};
 use reifydb_runtime::{actor::system::ActorHandle, context::clock::Instant};
 use reifydb_store_operator::{
 	api::{Checkpoints, StateWrite},

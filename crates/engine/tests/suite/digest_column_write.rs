@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
 use reifydb_codec::frame::Frame;
-use reifydb_core::{execution::ExecutionResult, interface::catalog::object::ObjectId};
+use reifydb_model::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

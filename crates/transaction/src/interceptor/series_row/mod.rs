@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{bytes::EncodedBytes, series::EncodedSeriesRowBuilder};
-use reifydb_core::interface::catalog::series::Series;
+use reifydb_model::interface::catalog::series::Series;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::interceptor::chain::InterceptorChain;

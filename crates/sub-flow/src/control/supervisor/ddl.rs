@@ -6,14 +6,11 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry};
+use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
-	interface::{
-		catalog::{flow::FlowId, object::ObjectId},
-		commit::CommitEntry,
-	},
+	interface::catalog::{flow::FlowId, object::ObjectId},
 };
 use reifydb_runtime::actor::context::Context;
 use reifydb_store_operator::api::Checkpoints;

@@ -3,9 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration as StdDuration};
 
-use reifydb_core::{
-	actors::server::ServerMessage, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
-};
+use reifydb_core::actors::server::ServerMessage;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::actor::system::ActorHandle;
 use reifydb_sub_server::{
 	auth::AuthError,

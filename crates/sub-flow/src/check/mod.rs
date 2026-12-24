@@ -3,14 +3,14 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_core::{
-	error::diagnostic::flow::operator::flow_seal_shorter_below,
-	flow::{dag::FlowDag, operator::FlowNode},
-	interface::catalog::flow::OperatorId,
-};
 use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheck};
 use reifydb_flow_async::{
 	engine::FlowEngineInner, operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate,
+};
+use reifydb_model::{
+	error::diagnostic::flow::operator::flow_seal_shorter_below,
+	flow::{dag::FlowDag, operator::FlowNode},
+	interface::catalog::flow::OperatorId,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

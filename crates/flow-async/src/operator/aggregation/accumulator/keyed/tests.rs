@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId, group_key::GroupStateRange},
 	state::timer::StateStore,
 };

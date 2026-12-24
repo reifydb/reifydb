@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::operator_with::{Emit, LookupWith};
+use reifydb_model::operator_with::{Emit, LookupWith};
 use reifydb_rql_syntax::ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
-use reifydb_core::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
+use reifydb_model::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
 	change::TransactionalRelationshipChanges,

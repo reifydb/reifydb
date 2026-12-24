@@ -5,17 +5,7 @@ use std::{ops::Bound, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
-use reifydb_core::{
-	actors::pending::Pending,
-	commit::tracker::WriteTracker,
-	interface::catalog::flow::OperatorId,
-	key::operator::{
-		keyspace::join::{JoinForgetDueKey, JoinRowForgetState as JoinRowForget},
-		state::{KeyspaceId, OperatorStateKey, group::GroupId},
-	},
-	metrics::scan::StoredRowsRead,
-	state::typed::SuffixBytes,
-};
+use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
 	operator::{
 		host::TxnHostContext,
@@ -29,6 +19,16 @@ use reifydb_flow_async::{
 		state::StateExtension,
 		substrate::{FlowSubstrate, operator_section},
 	},
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	interface::catalog::flow::OperatorId,
+	key::operator::{
+		keyspace::join::{JoinForgetDueKey, JoinRowForgetState as JoinRowForget},
+		state::{KeyspaceId, OperatorStateKey, group::GroupId},
+	},
+	metrics::scan::StoredRowsRead,
+	state::typed::SuffixBytes,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

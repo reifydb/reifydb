@@ -3,13 +3,13 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use reifydb_core::{
+use reifydb_flow_async::window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan};
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows},
 };
-use reifydb_flow_async::window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan};
 use reifydb_sdk::{
 	error::SdkError,
 	flow::operator::{

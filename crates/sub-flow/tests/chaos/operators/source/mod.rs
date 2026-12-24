@@ -21,7 +21,9 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	shape::{RowFamily, id::RowShapeId},
 };
-use reifydb_core::{
+use reifydb_flow::operator::source::SourceOperator;
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
+use reifydb_model::{
 	common::{CommitVersion, TimeSource},
 	interface::{
 		catalog::{
@@ -41,8 +43,6 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 };
-use reifydb_flow::operator::source::SourceOperator;
-use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
 use reifydb_testing::{
 	chaos::{
 		corpus::Corpus,

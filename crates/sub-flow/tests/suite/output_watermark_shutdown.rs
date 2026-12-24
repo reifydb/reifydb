@@ -10,9 +10,8 @@ use std::{path::Path, sync::Arc};
 
 use reifydb::{
 	SqliteConfig,
-	core::{
-		common::CommitVersion, interface::store::SingleVersionRange, key::output_watermark::OutputWatermarkKey,
-	},
+	core::interface::store::SingleVersionRange,
+	model::{common::CommitVersion, key::output_watermark::OutputWatermarkKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};

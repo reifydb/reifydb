@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::aggregate::SlotKind;
+use reifydb_model::{
 	interface::change::{Change, Diff},
 	state::timer::TimerKind,
 };
-use reifydb_flow::aggregate::SlotKind;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

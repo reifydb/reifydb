@@ -10,7 +10,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
+use reifydb_flow::txn::{Intern, Resolve};
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
@@ -29,7 +30,6 @@ use reifydb_core::{
 	},
 	state::timer::TimerKind,
 };
-use reifydb_flow::txn::{Intern, Resolve};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	error::ValueError,

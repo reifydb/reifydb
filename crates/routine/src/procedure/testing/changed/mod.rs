@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{
 			column::{Column, source_layout, view_layout},

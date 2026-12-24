@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},

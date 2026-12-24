@@ -13,11 +13,6 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::ApplyWith,
-};
 use reifydb_flow_async::{
 	operator::state::{
 		immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
@@ -36,6 +31,11 @@ use reifydb_flow_async::{
 		settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::ApplyWith,
 };
 use reifydb_sdk::{
 	error::SdkError,

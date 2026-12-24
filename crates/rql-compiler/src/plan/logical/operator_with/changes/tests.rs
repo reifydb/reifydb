@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
+use reifydb_model::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_value::error::ValueError;
 

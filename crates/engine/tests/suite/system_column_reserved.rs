@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::execution::ExecutionResult;
+use reifydb_model::execution::ExecutionResult;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params, value::identity::IdentityId};
 

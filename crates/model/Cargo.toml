@@ -1,0 +1,38 @@
+[package]
+name = "reifydb-model"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared data model and interfaces for ReifyDB, usable by hosts and guests"
+
+[lib]
+doctest = false
+
+[features]
+default = []
+testing = []
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-rql-expression = { workspace = true }
+reifydb-codec = { workspace = true }
+reifydb-macro = { workspace = true }
+reifydb-value = { workspace = true }
+ethnum = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+uuid = { workspace = true }
+indexmap = { workspace = true }
+smallvec = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }
+
+[dev-dependencies]
+reifydb-runtime = { workspace = true }
+reifydb-testing = { workspace = true, features = ["flow"] }
+postcard = { workspace = true }

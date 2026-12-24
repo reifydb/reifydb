@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::{error::CoreError, key::system::SystemSequenceKey};
+use reifydb_model::{error::CoreError, key::system::SystemSequenceKey};
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{

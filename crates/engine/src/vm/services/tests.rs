@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::flow::dag::FlowDag;
+use reifydb_model::flow::dag::FlowDag;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_runtime::{
 	context::{clock::Clock, spawner::Spawner},

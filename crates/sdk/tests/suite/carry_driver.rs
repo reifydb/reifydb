@@ -4,12 +4,6 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField, view::Row};
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
@@ -18,6 +12,12 @@ use reifydb_flow_async::{
 		settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,

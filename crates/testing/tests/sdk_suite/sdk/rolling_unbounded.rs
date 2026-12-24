@@ -3,15 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	accumulator::invertible::entry_map::EntryMapAccumulator, coord::ByDateTime, settings::WindowSettings,
+	span::WindowSpan,
+};
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows, WithSpan},
-};
-use reifydb_flow_async::window::{
-	accumulator::invertible::entry_map::EntryMapAccumulator, coord::ByDateTime, settings::WindowSettings,
-	span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,

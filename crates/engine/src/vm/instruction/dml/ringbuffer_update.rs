@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, ringbuffer_not_found},
 		engine,

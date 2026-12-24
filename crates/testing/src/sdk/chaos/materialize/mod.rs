@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_value::value::{
 	Value, date::Date, datetime::DateTime, duration::Duration, row_number::RowNumber, time::Time,
 	value_type::ValueType,

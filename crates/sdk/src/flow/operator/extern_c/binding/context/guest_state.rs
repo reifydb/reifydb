@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	state::{batch::StateBatch, timer::ScannedCell},
 };

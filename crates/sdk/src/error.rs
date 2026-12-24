@@ -3,7 +3,7 @@
 
 use std::{error, fmt};
 
-use reifydb_core::{error::diagnostic::flow::operator::flow_operator_declaration_mismatch, internal};
+use reifydb_model::{error::diagnostic::flow::operator::flow_operator_declaration_mismatch, internal};
 use reifydb_value::{
 	error::{ColumnReadReason, ValueError},
 	value::value_type::ValueType,

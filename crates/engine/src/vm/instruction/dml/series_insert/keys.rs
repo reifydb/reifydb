@@ -4,7 +4,8 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
+use reifydb_model::{
 	error::CoreError,
 	interface::{
 		catalog::{
@@ -18,7 +19,6 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	partition::{BatchPartitions, layout::PartitionLayout},
 };
-use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;

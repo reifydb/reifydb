@@ -4,9 +4,8 @@
 use std::{collections::BTreeSet, ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
-	actors::flow::ForgetScanned,
-	commit::tracker::WriteTracker,
+use reifydb_core::{actors::flow::ForgetScanned, commit::tracker::WriteTracker};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,

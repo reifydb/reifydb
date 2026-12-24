@@ -5,7 +5,7 @@ use std::{slice, sync::Arc};
 
 use postcard::to_stdvec;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryEntryKey,
 };

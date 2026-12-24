@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::error::FlowGraphError;
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
@@ -14,7 +15,6 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	state::timer::TimerKind,
 };
-use reifydb_flow::error::FlowGraphError;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,

@@ -5,6 +5,15 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
+use reifydb_model::{
+	common::CommitVersion,
+	delta::{Delta, RemoveAnnounce, SetPre},
+	interface::catalog::flow::{FlowId, OperatorId},
+	key::{
+		any::TaggedKey,
+		operator::state::{GroupStateKey, group::GroupId},
+	},
+};
 use reifydb_value::util::cowvec::CowVec;
 use reifydb_wal::{error::WalError, lsn::Lsn};
 
@@ -12,18 +21,7 @@ use super::{
 	ANNOUNCE_ANNOUNCED, ANNOUNCE_SILENT, ANNOUNCE_UNOBSERVED, HEAD_NONE, HEAD_SOME, OP_REMOVE, OP_SET, PRE_ABSENT,
 	PRE_PRESENT, WRITE_REMOVE, WRITE_SET,
 };
-use crate::{
-	common::CommitVersion,
-	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::{FlowCheckpoint, OperatorSection, OperatorSlice, OperatorStateWrite},
-	},
-	key::{
-		any::TaggedKey,
-		operator::state::{GroupStateKey, group::GroupId},
-	},
-};
+use crate::interface::operator::{FlowCheckpoint, OperatorSection, OperatorSlice, OperatorStateWrite};
 
 pub(crate) struct Reader<'a> {
 	pub(crate) bytes: &'a [u8],

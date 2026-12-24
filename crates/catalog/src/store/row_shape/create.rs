@@ -4,7 +4,7 @@
 use reifydb_codec::{
 	constraint::encode_type_constraint_info, row::shape::registered::RegisteredRowShape, writer::Writer,
 };
-use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeKey};
+use reifydb_model::key::row::meta::{RowShapeFieldKey, RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;

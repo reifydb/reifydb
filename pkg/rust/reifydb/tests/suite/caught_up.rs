@@ -3,7 +3,7 @@
 
 use reifydb::{Database, EphemeralSubscription, WithSubsystem, embedded};
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
+use reifydb_model::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_value::params::Params;
 
 const ROUNDS: i32 = 2000;

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_core::{interface::catalog::dictionary::Dictionary, internal_err};
+use reifydb_model::{interface::catalog::dictionary::Dictionary, internal_err};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryEntryId};
 

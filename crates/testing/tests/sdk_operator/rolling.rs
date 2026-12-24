@@ -5,7 +5,7 @@
 //! buffer capacity so eviction is reached on most seeds, and many event times land in the same
 //! bucket so within-bucket accumulation and partial removal are reached too.
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

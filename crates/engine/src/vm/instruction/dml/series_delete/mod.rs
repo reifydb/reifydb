@@ -12,7 +12,8 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress};
+use reifydb_model::{
 	common::CommitVersion,
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
@@ -29,7 +30,6 @@ use reifydb_core::{
 	internal_error,
 	key::any::TaggedKey,
 };
-use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;

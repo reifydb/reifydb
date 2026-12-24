@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::policy::{PolicyId, PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
+use reifydb_model::interface::catalog::policy::{PolicyId, PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 

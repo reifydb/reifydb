@@ -7,7 +7,7 @@ use std::{
 	sync::atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::util::bloom::hash_item;
+use reifydb_model::util::bloom::hash_item;
 
 #[derive(Debug)]
 pub struct BloomFilter {

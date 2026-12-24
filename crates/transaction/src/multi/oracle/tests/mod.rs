@@ -13,16 +13,16 @@ use std::{
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
+	interface::{operator::OperatorSection, store::MultiVersionGet},
+	wal::{CommitRecord, WalRecord},
+};
+use reifydb_model::{
 	default,
 	delta::SetPre,
-	interface::{
-		catalog::{
-			id::{index::IndexId, object::TableId},
-			object::ObjectId,
-			storage::StorageId,
-		},
-		operator::OperatorSection,
-		store::MultiVersionGet,
+	interface::catalog::{
+		id::{index::IndexId, object::TableId},
+		object::ObjectId,
+		storage::StorageId,
 	},
 	key::{
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
@@ -32,7 +32,6 @@ use reifydb_core::{
 	testing::ProfileConfig,
 	util::bloom::hash_item,
 	value::index::encoded::EncodedIndexKey,
-	wal::{CommitRecord, WalRecord},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::MockClock};
 use reifydb_store_multi::MultiStore;

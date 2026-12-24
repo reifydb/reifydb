@@ -2,13 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
-use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowSize},
-	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-	state::timer::TimerKind,
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
@@ -16,6 +9,13 @@ use reifydb_flow_async::{
 		coord::ByDateTime,
 		settings::WindowSettings,
 	},
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind, WindowSize},
+	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
+	state::timer::TimerKind,
 };
 use reifydb_sdk::{
 	flow::operator::{

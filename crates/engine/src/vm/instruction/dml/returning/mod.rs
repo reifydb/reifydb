@@ -14,7 +14,7 @@ use reifydb_codec::row::{
 	table::EncodedTableRow,
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		column::Column,
 		config::{ConfigKey, GetConfig},

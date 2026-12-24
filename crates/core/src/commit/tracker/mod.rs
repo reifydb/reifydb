@@ -9,10 +9,9 @@ use std::{
 	},
 };
 
+use reifydb_model::{common::CommitVersion, delta::Delta, interface::catalog::storage::StorageId, key::any::TaggedKey};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::value::partition::Partition;
-
-use crate::{common::CommitVersion, delta::Delta, interface::catalog::storage::StorageId, key::any::TaggedKey};
 
 struct Tracked {
 	refs: usize,

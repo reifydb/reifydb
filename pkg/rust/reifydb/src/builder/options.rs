@@ -4,9 +4,10 @@
 use std::path::PathBuf;
 
 use reifydb_auth::service::AuthConfigurator;
-use reifydb_core::interface::{auth::AuthenticationProvider, catalog::config::ConfigKey};
+use reifydb_core::interface::auth::AuthenticationProvider;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 #[cfg(feature = "testing")]
 use reifydb_runtime::io::fs::Fs;

@@ -4,12 +4,12 @@
 use std::{mem::take, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::event::{
+	EventBus,
+	catalog::{CatalogChangedEvent, CatalogChangedEventPayload},
+};
+use reifydb_model::{
 	common::CommitVersion,
-	event::{
-		EventBus,
-		catalog::{CatalogChangedEvent, CatalogChangedEventPayload},
-	},
 	execution::ExecutionResult,
 	interface::{
 		catalog::object::ObjectId,

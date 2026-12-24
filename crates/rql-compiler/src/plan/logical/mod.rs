@@ -5,7 +5,7 @@ use std::cell::Cell;
 
 use query::window::WindowNode;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	common::{IndexType, JoinType},
 	interface::{
 		catalog::{namespace::Namespace, property::ColumnPropertyKind},

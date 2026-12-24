@@ -6,7 +6,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE};
-use reifydb_core::{common::CommitVersion, interface::store::WalCheckpoint, lifecycle::floor::FlushFloor};
+use reifydb_core::interface::store::WalCheckpoint;
+use reifydb_model::{common::CommitVersion, lifecycle::floor::FlushFloor};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::clock::Clock,

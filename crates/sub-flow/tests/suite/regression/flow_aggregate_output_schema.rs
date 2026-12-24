@@ -4,16 +4,16 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::catalog::flow::OperatorId,
-	value::rows::typed_column,
-};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
 	HostOperator,
 	aggregation::operator::AggregateOperator,
 	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::catalog::flow::OperatorId,
+	value::rows::typed_column,
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;

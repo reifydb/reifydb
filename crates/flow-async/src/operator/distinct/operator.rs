@@ -18,7 +18,8 @@ use reifydb_codec::{
 		view::Row,
 	},
 };
-use reifydb_core::{
+use reifydb_flow::{context::FlowContext, operator::source::decode_change};
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -28,7 +29,6 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
 };
-use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::Expression;

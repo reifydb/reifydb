@@ -7,7 +7,7 @@ mod member;
 mod operator;
 
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
-use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
+use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_expression::{
 	Expression,
 	compound::PrefixOperator,

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::store::MultiVersionRow,
-	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
-};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey};
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

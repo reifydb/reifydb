@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::{catalog::column::Column, resolved::column::ResolvedColumn},
 	internal_error,

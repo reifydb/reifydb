@@ -4,7 +4,7 @@
 use std::{future::Future, sync::Arc};
 
 use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };

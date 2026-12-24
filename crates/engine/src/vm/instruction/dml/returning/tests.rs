@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
-use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
+use reifydb_model::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,

@@ -3,17 +3,17 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_core::lifecycle::registry::LifecycleRegistry;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	interface::catalog::{id::object::TableId, object::ObjectId},
 	lifecycle::{
 		class::{Floor, LifecycleClass},
 		metrics::LifecycleMetrics,
 		progress::Progress,
-		registry::LifecycleRegistry,
 		task::LifecycleTask,
 	},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 use reifydb_sub_lifecycle::{
 	expire::{

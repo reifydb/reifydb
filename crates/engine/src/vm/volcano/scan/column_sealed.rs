@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	shape::registered::RegisteredRowShape,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::internal::internal,
 	interface::catalog::{column_block::ColumnBlock, series::Series, storage::StorageId},
 	key::{

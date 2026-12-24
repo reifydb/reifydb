@@ -4,8 +4,9 @@
 use std::{cmp::Ordering, iter, ops::Bound, sync::Arc, vec};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	interface::{catalog::storage::StorageId, store::MultiVersionRow},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},

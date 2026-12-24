@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::change::Diff;
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+use reifydb_model::interface::change::Diff;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::row::{RowExpr, overlay_row},

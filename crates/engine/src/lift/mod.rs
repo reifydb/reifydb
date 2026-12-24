@@ -14,14 +14,11 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::{
+use reifydb_core::interface::commit::{CommitEntry, CommitLift, CommitObjectLift};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::{
-		catalog::object::ObjectId,
-		change::Change,
-		commit::{CommitEntry, CommitLift, CommitObjectLift},
-	},
+	interface::{catalog::object::ObjectId, change::Change},
 	key::any::TaggedKey,
 };
 use reifydb_transaction::transaction::Transaction;

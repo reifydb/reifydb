@@ -4,11 +4,11 @@
 use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
 	interface::{
 		catalog::{storage::StorageId, view::ViewStorageKind},
 		resolved::view::ResolvedView,
-		store::MultiVersionRow,
 	},
 	key::{
 		any::TaggedKey,

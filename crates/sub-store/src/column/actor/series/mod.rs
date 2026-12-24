@@ -4,7 +4,10 @@
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_core::retry::is_conflict;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_extension::block_encoding::registry::BlockEncodings;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
@@ -15,10 +18,7 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
 	partition::layout::PartitionLayout,
-	retry::is_conflict,
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_runtime::{
 	actor::{
 		context::Context,

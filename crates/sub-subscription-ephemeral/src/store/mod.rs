@@ -14,7 +14,7 @@ use std::{
 
 use batches::Batches;
 use dashmap::{DashMap, DashSet};
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::{
 		ephemeral_subscription::EphemeralSubscriptionStats, id::ephemeral_subscription::EphemeralSubscriptionId,
 	},

@@ -12,13 +12,13 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionRow, WalkStep};
+use reifydb_model::{
 	actors::pending::Pending,
 	common::CommitVersion,
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId},
 		change::Diff,
-		store::{MultiVersionRow, WalkStep},
 	},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
 };

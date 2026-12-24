@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_runtime::sync::rwlock::RwLockReadGuard;
 
 use crate::{

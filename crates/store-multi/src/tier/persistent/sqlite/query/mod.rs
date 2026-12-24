@@ -4,7 +4,7 @@
 pub(crate) mod keyed;
 pub(crate) mod range;
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_sqlite::batch::values_placeholders;
 
 #[inline]

@@ -9,6 +9,13 @@ use std::{
 	},
 };
 
+use reifydb_model::{
+	common::CommitVersion,
+	metrics::{
+		collect::MetricsCollector,
+		sample::{MetricsSample, Reading},
+	},
+};
 use reifydb_runtime::actor::{
 	context::Context,
 	system::{ActorConfig, ActorHandle},
@@ -17,14 +24,7 @@ use reifydb_runtime::actor::{
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::lsn::Lsn;
 
-use crate::{
-	common::CommitVersion,
-	interface::commit::{CommitLog, Loaded},
-	metrics::{
-		collect::MetricsCollector,
-		sample::{MetricsSample, Reading},
-	},
-};
+use crate::interface::commit::{CommitLog, Loaded};
 
 const MEMO_DEPTH: usize = 4;
 

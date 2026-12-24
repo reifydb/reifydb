@@ -9,7 +9,7 @@ pub mod get;
 pub mod list;
 pub(crate) mod shape;
 
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 use reifydb_value::error::ValueError;
 
 use crate::store::{queue::shape::queue, time_source::read_time_source};

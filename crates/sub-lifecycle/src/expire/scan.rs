@@ -4,8 +4,8 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowFamily};
-use reifydb_core::{
-	interface::store::{EntryKind, MultiVersionRow},
+use reifydb_core::interface::store::{EntryKind, MultiVersionRow};
+use reifydb_model::{
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 	lifecycle::class::InstantFloor,
 };

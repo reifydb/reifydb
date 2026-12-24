@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::catalog::procedure_has_live_bindings;
+use reifydb_model::error::diagnostic::catalog::procedure_has_live_bindings;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropProcedureNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

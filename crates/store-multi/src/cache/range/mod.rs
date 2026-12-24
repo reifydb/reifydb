@@ -15,7 +15,7 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_model::{
 	key::typed::{BoundedKey, Edge, Key, OpaqueKey},
 	util::budget::MemoryBudget,
 };

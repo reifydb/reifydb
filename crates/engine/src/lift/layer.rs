@@ -9,13 +9,13 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_core::interface::commit::CommitEntry;
+use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
 	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin, Diff, Diffs},
-		commit::CommitEntry,
 	},
 	internal_error,
 };

@@ -25,18 +25,20 @@ use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{
 	CoreVersion,
 	commit::queue::{CommitQueue, FlowQueuePosition},
-	common::CommitVersion,
 	event::{EventBus, transaction::PostCommitEvent},
-	interface::{
-		catalog::config::ConfigKey,
-		version::{ComponentType, HasVersion, SystemVersion},
-	},
-	lifecycle::metrics::LifecycleMetrics,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
 use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
+use reifydb_model::{
+	common::CommitVersion,
+	interface::{
+		catalog::config::ConfigKey,
+		version::{ComponentType, HasVersion, SystemVersion},
+	},
+	lifecycle::metrics::LifecycleMetrics,
+};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::RqlCompilerVersion;

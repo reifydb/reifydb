@@ -10,14 +10,14 @@ use reifydb_codec::{
 		shape::id::RowShapeId,
 	},
 };
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, FlowGet};
+use reifydb_model::{
 	interface::{
 		catalog::{column::view_layout, id::object::ViewId},
 		change::Diff,
 	},
 	internal_err,
 };
-use reifydb_flow::txn::{Emit, FlowGet};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::{

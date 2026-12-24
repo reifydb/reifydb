@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		id::{durability::Durability, object::NamespaceId},
@@ -289,7 +289,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 	assert_eq!(result.columns[2].index.0, 2);
 }
 
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 
 use crate::CatalogStore;
 

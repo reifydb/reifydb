@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	actors::server::{ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason},
-	interface::catalog::{
-		ephemeral_subscription::EphemeralSubscribeOptions, id::ephemeral_subscription::EphemeralSubscriptionId,
-	},
+use reifydb_core::actors::server::{
+	ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
+};
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::EphemeralSubscribeOptions, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::actor::reply::reply_channel;
 use reifydb_sub_core::{

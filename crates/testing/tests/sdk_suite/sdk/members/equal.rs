@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_sdk::flow::operator::windowed::row::RowDriver;
 use reifydb_testing::sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarness};
 use reifydb_value::value::{datetime::DateTime, diff_type::DiffType};

@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, fmt::Debug, hash::Hash, mem::take, ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::operator::{keyspace::due::RollingAgeOut, state::group::GroupId},
 	metrics::heap::HeapSize,

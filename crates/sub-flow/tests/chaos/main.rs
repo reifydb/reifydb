@@ -9,11 +9,11 @@ mod operators;
 use std::collections::BTreeSet;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row as FlowRow};
-use reifydb_core::{
+use reifydb_flow_async::operator::HostOperator;
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::change::{Change, Diff},
 };
-use reifydb_flow_async::operator::HostOperator;
 use reifydb_testing::{
 	chaos::{
 		fuzz::run_reported,

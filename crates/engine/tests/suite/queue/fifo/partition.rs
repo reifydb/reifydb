@@ -7,17 +7,15 @@ use std::{
 };
 
 use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::buffer::QueueId,
-			queue::{Queue, QueueItemState, QueueItemStatus, decode_queue_item_state},
-		},
-		store::SingleVersionRange,
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_engine::queue::hydrate::hydrate_queues;
+use reifydb_model::{
+	interface::catalog::{
+		id::buffer::QueueId,
+		queue::{Queue, QueueItemState, QueueItemStatus, decode_queue_item_state},
 	},
 	key::queue::{QueueDueKey, QueueItemStateKey, QueueKeyActiveKey},
 };
-use reifydb_engine::queue::hydrate::hydrate_queues;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};

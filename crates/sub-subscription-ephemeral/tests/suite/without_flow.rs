@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
-use reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig;
+use reifydb_model::interface::catalog::ephemeral_subscription::HydrationConfig;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 

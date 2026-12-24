@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_model::{
 	delta::SetPre,
 	interface::catalog::storage::StorageId,
 	key::{

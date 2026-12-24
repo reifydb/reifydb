@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
@@ -10,7 +11,6 @@ use reifydb_core::{
 	},
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
 use reifydb_value::{

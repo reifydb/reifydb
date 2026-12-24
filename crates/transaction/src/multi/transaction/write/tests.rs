@@ -5,15 +5,17 @@ use std::{ops::RangeBounds, sync::Arc};
 
 use reifydb_codec::key::{encoded::EncodedKeyRange, serializer::KeySerializer};
 use reifydb_core::{
+	event::{EventListener, transaction::PostCommitEvent},
+	wal::CommitLayer,
+};
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::SetPre,
-	event::{EventListener, transaction::PostCommitEvent},
 	interface::catalog::id::{
 		buffer::QueueId,
 		object::{TableId, ViewId},
 	},
 	key::{partition::PartitionKey, queue::QueueDeduplicationKey},
-	wal::CommitLayer,
 };
 use reifydb_runtime::{
 	context::{RuntimeContext, transaction::TransactionContext},

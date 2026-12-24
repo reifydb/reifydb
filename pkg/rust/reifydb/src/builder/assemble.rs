@@ -4,7 +4,7 @@
 use std::{mem, path::PathBuf, sync::Arc};
 
 use reifydb_catalog::cache::CatalogCache;
-use reifydb_core::{common::CommitVersion, interface::catalog::config::ConfigKey};
+use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_runtime::tls::install as install_tls;
 use reifydb_runtime::{

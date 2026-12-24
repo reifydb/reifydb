@@ -4,11 +4,9 @@
 use std::sync::{Arc, LazyLock};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
-	interface::{
-		catalog::queue::{Queue, decode_queue_item_state},
-		store::SingleVersionGet,
-	},
+use reifydb_core::interface::store::SingleVersionGet;
+use reifydb_model::{
+	interface::catalog::queue::{Queue, decode_queue_item_state},
 	key::queue::QueueItemStateKey,
 };
 use reifydb_routine_abi::{

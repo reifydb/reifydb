@@ -6,7 +6,8 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::{catalog::flow::OperatorId, store::WalFloorCheckpoint};
+use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};

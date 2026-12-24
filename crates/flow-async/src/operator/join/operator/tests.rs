@@ -44,13 +44,17 @@ use std::{ops::Bound, slice::from_ref, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, shape::RowShape, view::Row};
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionRow, WalkStep};
+use reifydb_flow::{
+	time_domain::JoinTime,
+	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
+};
+use reifydb_model::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::dictionary::Dictionary,
 		change::{Change, Diff},
-		store::{MultiVersionRow, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -63,10 +67,6 @@ use reifydb_core::{
 	},
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
-};
-use reifydb_flow::{
-	time_domain::JoinTime,
-	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql_compiler::expression::parse_expression;

@@ -7,7 +7,7 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::LayoutColumn, view::Row},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::engine::admin_session_required,
 	interface::catalog::{policy::SessionOp, test::Test},
 	internal_error,

@@ -2,14 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			flow::FlowId,
-			id::object::{NamespaceId, WindowedViewGroupId},
-			windowed_view_group::WindowedViewGroup,
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		flow::FlowId,
+		id::object::{NamespaceId, WindowedViewGroupId},
+		windowed_view_group::WindowedViewGroup,
 	},
 	key::catalog::object::WindowedViewGroupKey,
 };

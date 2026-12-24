@@ -23,7 +23,14 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowBase},
 };
-use reifydb_core::{
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_flow_async::operator::{
+	HostOperator,
+	distinct::operator::DistinctOperator,
+	join::operator::{JoinOperator, JoinSideConfig},
+	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, JoinType, WindowKind, WindowSize},
 	interface::{
 		catalog::flow::OperatorId,
@@ -33,13 +40,6 @@ use reifydb_core::{
 	key::operator::state::KeyspaceId,
 	operator_with::Emit,
 	value::rows::typed_column,
-};
-use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
-use reifydb_flow_async::operator::{
-	HostOperator,
-	distinct::operator::DistinctOperator,
-	join::operator::{JoinOperator, JoinSideConfig},
-	window::operator::{WindowConfig, WindowOperator},
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;

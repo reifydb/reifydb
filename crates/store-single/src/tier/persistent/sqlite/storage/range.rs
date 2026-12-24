@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec};
 use rusqlite::{Connection, ToSql};
 

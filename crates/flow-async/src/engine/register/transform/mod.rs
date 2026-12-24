@@ -4,11 +4,6 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	flow::dag::FlowDag,
-	interface::catalog::flow::{FlowId, OperatorId},
-	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
-};
 use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
@@ -16,6 +11,11 @@ use reifydb_flow::{
 		append::AppendOperator, extend::ExtendOperator, filter::FilterOperator, first_input, map::MapOperator,
 		sort::SortOperator, source::expand_enum_groups,
 	},
+};
+use reifydb_model::{
+	flow::dag::FlowDag,
+	interface::catalog::flow::{FlowId, OperatorId},
+	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
 };
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;

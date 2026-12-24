@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_model::flow::operator::{LookupObject, OperatorDef};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::{DropNamespaceNode, DropWindowedViewGroupNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

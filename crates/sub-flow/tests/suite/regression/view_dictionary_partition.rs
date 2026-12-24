@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb::{
-	core::{
+	model::{
 		interface::catalog::storage::StorageId,
 		key::{any::TaggedKey, series::partitioned::PartitionedSeriesRowKeyRange},
 	},

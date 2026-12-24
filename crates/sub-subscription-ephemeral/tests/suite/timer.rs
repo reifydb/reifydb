@@ -8,8 +8,17 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::{
+	engine::FlowEngineInner,
+	operator::{
+		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
+		provider::EmptyOperatorProvider,
+	},
+	timer::{Timer, wheel::TimerWheel},
+	transaction::{FlowTransaction, source_watermark::SourceWatermarks, substrate::FlowSubstrate},
+};
+use reifydb_model::{
 	common::{CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,
@@ -24,15 +33,6 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	state::timer::TimerKind,
-};
-use reifydb_flow_async::{
-	engine::FlowEngineInner,
-	operator::{
-		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
-		provider::EmptyOperatorProvider,
-	},
-	timer::{Timer, wheel::TimerWheel},
-	transaction::{FlowTransaction, source_watermark::SourceWatermarks, substrate::FlowSubstrate},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;

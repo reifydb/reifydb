@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRowBuilder};
-use reifydb_core::interface::catalog::ringbuffer::RingBuffer;
+use reifydb_model::interface::catalog::ringbuffer::RingBuffer;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::interceptor::chain::InterceptorChain;

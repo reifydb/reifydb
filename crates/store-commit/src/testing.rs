@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
 
 use crate::{

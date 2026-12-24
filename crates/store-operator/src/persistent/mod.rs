@@ -13,12 +13,10 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-	},
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::{GroupStateKey, KeyspaceId},
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };

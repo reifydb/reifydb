@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::WindowKind;
+use reifydb_model::common::WindowKind;
 use reifydb_value::value::duration::Duration;
 
 use super::{SIZES, member_window, members_of, tumbling};

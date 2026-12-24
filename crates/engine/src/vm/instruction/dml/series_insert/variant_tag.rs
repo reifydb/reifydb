@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::{error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::sumtype::SumType};
+use reifydb_model::{error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::sumtype::SumType};
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::Value};
 
 pub(crate) struct VariantTags<'a> {

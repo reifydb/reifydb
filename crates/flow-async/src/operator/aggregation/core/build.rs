@@ -4,9 +4,6 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	error::diagnostic::flow::aggregate::flow_extremum_input_rejected, interface::catalog::flow::OperatorId,
-};
 use reifydb_flow::{
 	aggregate::{
 		AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates, synthetic_aggregate_column_name,
@@ -14,6 +11,9 @@ use reifydb_flow::{
 	compiler::operator::aggregate_validation::aggregate_call_diagnostic,
 	context::FlowContext,
 	operator::{layout_context, map::layout_column},
+};
+use reifydb_model::{
+	error::diagnostic::flow::aggregate::flow_extremum_input_rejected, interface::catalog::flow::OperatorId,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::tree::row::RowExpr;

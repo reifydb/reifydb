@@ -11,7 +11,7 @@ use std::{
 };
 
 use reifydb_codec::row::shape::RowShape;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{dictionary::Dictionary, flow::OperatorId},
 	operator_with::ApplyWith,

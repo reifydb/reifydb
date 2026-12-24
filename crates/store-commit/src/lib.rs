@@ -18,12 +18,10 @@ pub mod testing;
 use std::collections::HashMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::store::{
-		EntryKind,
-		cursor::{Cursor, ScannedStop},
-	},
+	interface::store::cursor::{Cursor, ScannedStop},
 	key::typed::OpaqueKey,
 };
 use reifydb_value::util::cowvec::CowVec;

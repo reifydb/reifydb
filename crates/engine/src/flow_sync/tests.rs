@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::{
+use reifydb_flow::txn::Emit;
+use reifydb_flow_sync::txn::{Changes, Lookup};
+use reifydb_model::interface::{
 	catalog::{id::object::ViewId, object::ObjectId},
 	change::Diff,
 };
-use reifydb_flow::txn::Emit;
-use reifydb_flow_sync::txn::{Changes, Lookup};
 use reifydb_testing::{
 	engine::create_test_admin_transaction,
 	flow::rows::{layout_of, rows_of},

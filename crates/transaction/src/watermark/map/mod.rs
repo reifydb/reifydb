@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use dashmap::{DashMap, DashSet, mapref::entry::Entry};
-use reifydb_core::interface::catalog::object::ObjectId;
+use reifydb_model::interface::catalog::object::ObjectId;
 
 use super::{HydrateRule, WatermarkValue};
 

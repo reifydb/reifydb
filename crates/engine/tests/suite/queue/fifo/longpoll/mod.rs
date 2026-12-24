@@ -3,8 +3,8 @@
 
 use std::thread;
 
-use reifydb_core::{execution::ExecutionResult, interface::catalog::id::buffer::QueueId};
 use reifydb_engine::{queue::lookup::find_queue_id, session::Session};
+use reifydb_model::{execution::ExecutionResult, interface::catalog::id::buffer::QueueId};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{duration::Duration, queue::claim_count::ClaimCount};

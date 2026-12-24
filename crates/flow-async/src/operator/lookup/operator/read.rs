@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout};
-use reifydb_core::{
+use reifydb_model::{
 	common::{CommitVersion, JoinType, SourceVersion},
 	flow::operator::LookupObject,
 };

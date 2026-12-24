@@ -11,7 +11,9 @@ use reifydb_codec::{
 	},
 	row::operator::state::{decode, encode},
 };
-use reifydb_core::{
+use reifydb_flow::aggregate::SlotKind;
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{
@@ -27,8 +29,6 @@ use reifydb_core::{
 		typed::{SuffixBytes, typed_key},
 	},
 };
-use reifydb_flow::aggregate::SlotKind;
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::ValueType},

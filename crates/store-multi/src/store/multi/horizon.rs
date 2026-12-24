@@ -4,10 +4,8 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{catalog::id::durability::Durability, store::EntryKind},
-};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{common::CommitVersion, interface::catalog::id::durability::Durability};
 use reifydb_store_commit::RangeStop;
 use reifydb_value::util::cowvec::CowVec;
 

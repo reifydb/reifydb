@@ -3,10 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	event::EventBus,
-	interface::catalog::policy::{CallableOp, PolicyOpToCreate, PolicyTargetType, PolicyToCreate},
-};
+use reifydb_core::event::EventBus;
+use reifydb_model::interface::catalog::policy::{CallableOp, PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors,

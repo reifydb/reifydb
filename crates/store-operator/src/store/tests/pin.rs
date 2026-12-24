@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::sync::mutex::Mutex;
 
 use super::{FLOW_A, FLOW_B, flush, store_fixture};
@@ -197,7 +197,7 @@ fn a_pin_released_mid_merge_right_after_its_checkpoint_is_buffered_still_holds_t
 
 fn checkpoint_at(version: u64) -> reifydb_core::interface::operator::FlowCheckpoint {
 	reifydb_core::interface::operator::FlowCheckpoint {
-		version: reifydb_core::common::CommitVersion(version),
+		version: reifydb_model::common::CommitVersion(version),
 		lsn: reifydb_wal::lsn::Lsn::new(version + 1_000),
 		head: None,
 	}

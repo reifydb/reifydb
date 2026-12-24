@@ -2,16 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::{
-	common::{OnEmpty, OperatorClass, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
-	interface::{
-		catalog::flow::OperatorId,
-		flow::{OperatorCapability, from_bitmask},
-	},
-	key::operator::state::KeyspaceId,
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{
@@ -23,6 +13,16 @@ use reifydb_flow_async::{
 		settings::WindowSettings,
 		span::WindowSpan,
 	},
+};
+use reifydb_model::{
+	common::{OnEmpty, OperatorClass, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	interface::{
+		catalog::flow::OperatorId,
+		flow::{OperatorCapability, from_bitmask},
+	},
+	key::operator::state::KeyspaceId,
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,

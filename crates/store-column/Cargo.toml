@@ -19,7 +19,7 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-codec = { workspace = true }
-reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 
@@ -48,7 +48,7 @@ vortex-sparse = { workspace = true }
 vortex-zigzag = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-runtime = { workspace = true, features = ["testing"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

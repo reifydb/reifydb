@@ -3,7 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_core::{
+use reifydb_flow::operator::source::{ResolvedIds, dictionary_column};
+use reifydb_model::{
 	interface::catalog::{
 		column::Column,
 		partition::{PartitionColumn, PartitionMode},
@@ -12,7 +13,6 @@ use reifydb_core::{
 	partition::layout::{DecodeIds, PartitionLayout},
 	value::cast::cast_value,
 };
-use reifydb_flow::operator::source::{ResolvedIds, dictionary_column};
 use reifydb_value::{
 	error::ValueError,
 	value::{

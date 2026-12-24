@@ -3,9 +3,8 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
+use reifydb_model::lifecycle::class::LifecycleClass;
 use reifydb_runtime::sync::mutex::Mutex;
-
-use crate::lifecycle::class::LifecycleClass;
 
 #[derive(Clone)]
 pub struct LifecycleCoverage {

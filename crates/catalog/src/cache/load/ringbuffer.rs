@@ -2,16 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::{index::PrimaryKeyId, object::NamespaceId},
-			key::PrimaryKey,
-			object::ObjectId,
-			partition::decode_partition_by,
-			ringbuffer::RingBuffer,
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		id::{index::PrimaryKeyId, object::NamespaceId},
+		key::PrimaryKey,
+		object::ObjectId,
+		partition::decode_partition_by,
+		ringbuffer::RingBuffer,
 	},
 	internal_err,
 	key::{any::TaggedKey, ringbuffer::RingBufferKey},

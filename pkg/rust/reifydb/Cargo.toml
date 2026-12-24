@@ -55,6 +55,7 @@ reifydb-sub-lifecycle = { workspace = true }
 reifydb-sub-store = { workspace = true }
 reifydb-flow = { workspace = true, optional = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, optional = true, features = ["runtime"] }
+reifydb-model = { workspace = true }
 reifydb-sub-flow = { workspace = true, optional = true }
 reifydb-sub-subscription-durable = { workspace = true, optional = true }
 reifydb-sub-subscription-ephemeral = { workspace = true, optional = true }
@@ -76,7 +77,6 @@ tracing-opentelemetry = { workspace = true, optional = true }
 libc = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { path = ".", features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["db"] }
 test_each_file = { workspace = true }
@@ -84,6 +84,7 @@ futures-util = { workspace = true }
 serde_json = { workspace = true }
 tokio-tungstenite = { workspace = true }
 reifydb-console-protocol = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 tokio-util = { workspace = true }
 yamux = { workspace = true }
 
@@ -113,7 +114,7 @@ sub_server_otel = ["dep:reifydb-sub-server-otel", "dep:opentelemetry", "dep:trac
 sub_server_ws = ["dep:reifydb-sub-server-ws", "sub_server"]
 sub_console = ["dep:reifydb-sub-console", "sub_server_ws"]
 server = ["sub_server_grpc", "sub_server_http", "sub_server_otel", "sub_server_ws", "sub_tracing"]
-testing = ["reifydb-core/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction/testing", "sub_flow"]
+testing = ["reifydb-model/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction/testing", "sub_flow"]
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

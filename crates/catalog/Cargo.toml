@@ -29,6 +29,7 @@ reifydb-value = { workspace = true }
 crossbeam-skiplist = {workspace = true}
 once_cell = {workspace = true}
 reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true }
 tracing = { workspace = true }
 postcard = { workspace = true }
 serde_json.workspace = true
@@ -37,8 +38,8 @@ subtle = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 test_each_file = { workspace = true }
 

@@ -3,11 +3,8 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::catalog::id::object::ViewId,
-	marker::{MARKER_T0_CAP, Marker, MarkerEntry, MarkerSink},
-};
+use reifydb_core::marker::{MARKER_T0_CAP, Marker, MarkerEntry, MarkerSink};
+use reifydb_model::{common::CommitVersion, interface::catalog::id::object::ViewId};
 use reifydb_runtime::context::clock::{Clock, Instant};
 
 use crate::error::TransactionError;

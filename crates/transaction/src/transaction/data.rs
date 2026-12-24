@@ -4,13 +4,13 @@
 use std::ops::Bound;
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::SetPre,
 	interface::{
 		catalog::{object::ObjectId, storage::StorageId},
 		change::Change,
-		store::MultiVersionRow,
 	},
 	key::{
 		any::TaggedKey,

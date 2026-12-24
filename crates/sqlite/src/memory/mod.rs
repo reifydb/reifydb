@@ -6,7 +6,7 @@ use std::{
 	sync::atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::metrics::page_cache::PageCacheMetrics;
+use reifydb_model::metrics::page_cache::PageCacheMetrics;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{byte_size::ByteSize, count::Count};
 use rusqlite::{

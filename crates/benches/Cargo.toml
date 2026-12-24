@@ -25,6 +25,7 @@ reifydb-allocator = { workspace = true, features = ["alloc-jemalloc"] }
 reifydb-codec = { workspace = true }
 reifydb-store-column = { workspace = true }
 reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-rql-evaluate = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-multi = { workspace = true }

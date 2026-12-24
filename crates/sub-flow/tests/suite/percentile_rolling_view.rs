@@ -6,14 +6,14 @@ use std::{collections::BTreeMap, ops::Range, sync::Arc};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::Frame;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowSize},
-	interface::{catalog::flow::OperatorId, change::Change},
-};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
 	HostOperator,
 	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
+	common::{OnEmpty, WindowKind, WindowSize},
+	interface::{catalog::flow::OperatorId, change::Change},
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;

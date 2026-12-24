@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, collections::VecDeque, slice, sync::LazyLock, thread};
 
-use reifydb_core::value::group::GroupId;
+use reifydb_model::value::group::GroupId;
 use reifydb_routine::function::{
 	math::{
 		avg::Avg,

@@ -19,7 +19,7 @@ use opentelemetry_sdk::{
 		Tracer as SdkTracer,
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 };

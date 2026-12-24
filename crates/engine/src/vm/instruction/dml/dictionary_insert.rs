@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{dictionary_not_found, namespace_not_found},
 	interface::{
 		catalog::{

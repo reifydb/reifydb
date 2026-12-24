@@ -6,7 +6,7 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	lifecycle::{
 		class::LifecycleClass,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use dashmap::DashMap;
-use reifydb_core::fingerprint::StatementFingerprint;
+use reifydb_model::fingerprint::StatementFingerprint;
 use reifydb_value::value::duration::Duration;
 
 use crate::statement::StatementMetricsAggregate;

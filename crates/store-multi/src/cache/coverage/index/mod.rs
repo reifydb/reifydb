@@ -3,7 +3,7 @@
 
 use std::{collections::hash_map, hash::Hash, mem};
 
-use reifydb_core::{
+use reifydb_model::{
 	key::typed::{DenseKey, Edge, Key},
 	metrics::heap::HeapSize,
 };

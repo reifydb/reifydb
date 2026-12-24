@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::storage::StorageId};
+use reifydb_model::{error::diagnostic::internal::internal, interface::catalog::storage::StorageId};
 use reifydb_store_commit::{RangeCursor, RangeStop, RawEntry};
 use reifydb_value::{error, error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Connection, Error as SqliteError, ToSql, params_from_iter};

@@ -4,8 +4,8 @@
 use std::{borrow::Cow, collections::HashMap};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{interface::change::Diff, internal_err};
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_model::{interface::change::Diff, internal_err};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

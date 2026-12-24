@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	delta::RemoveVisibility,
 	interface::catalog::{id::object::ViewId, storage::StorageId},
 	key::row::RowKey,

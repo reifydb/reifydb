@@ -3,7 +3,7 @@
 
 use reifydb_catalog::catalog::durable_subscription::DurableSubscriptionToCreate;
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::{durable_subscription::DurableSubscription, id::object::ViewId};
+use reifydb_model::interface::catalog::{durable_subscription::DurableSubscription, id::object::ViewId};
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

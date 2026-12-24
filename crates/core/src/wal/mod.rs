@@ -3,15 +3,15 @@
 
 mod reader;
 
+use reifydb_model::{
+	common::{CommitVersion, SourceVersion},
+	delta::{Delta, RemoveAnnounce, SetPre},
+	interface::catalog::flow::FlowId,
+};
 use reifydb_wal::{body::Body, error::WalError};
 
 use crate::{
-	common::{CommitVersion, SourceVersion},
-	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::{
-		catalog::flow::FlowId,
-		operator::{OperatorSection, OperatorStateWrite},
-	},
+	interface::operator::{OperatorSection, OperatorStateWrite},
 	wal::reader::Reader,
 };
 

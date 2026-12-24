@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use reifydb_core::{interface::catalog::id::durability::Durability, internal_err};
+use reifydb_model::{interface::catalog::id::durability::Durability, internal_err};
 use reifydb_value::error::ValueError;
 
 pub(crate) fn read_durability(byte: u8, object: impl Display) -> Result<Durability, ValueError> {

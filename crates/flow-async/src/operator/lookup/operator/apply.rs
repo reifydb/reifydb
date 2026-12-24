@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_core::{common::SourceVersion, interface::change::Diff, internal_err};
+use reifydb_model::{common::SourceVersion, interface::change::Diff, internal_err};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,

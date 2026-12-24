@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::interface::catalog::id::object::{TableId, ViewId};
+use reifydb_model::interface::catalog::id::object::{TableId, ViewId};
 
 use super::*;
 

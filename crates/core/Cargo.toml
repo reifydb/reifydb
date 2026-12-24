@@ -10,29 +10,18 @@ description = "Core database interfaces and data structures for ReifyDB"
 [lib]
 doctest = false
 
-[features]
-default = []
-testing = []
-
 [build-dependencies]
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-rql-expression = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-codec = { workspace = true }
-reifydb-macro = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-wal = { workspace = true }
-ethnum = { workspace = true }
-thiserror = { workspace = true }
 crossbeam-skiplist = { workspace = true }
 serde = { workspace = true }
-uuid = { workspace = true }
-indexmap = { workspace = true }
 paste = { workspace = true }
-postcard = { workspace = true }
-smallvec = { workspace = true }
 tracing = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

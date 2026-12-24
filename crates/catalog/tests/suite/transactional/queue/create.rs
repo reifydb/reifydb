@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{id::object::NamespaceId, partition::PartitionColumn};
+use reifydb_model::interface::catalog::{id::object::NamespaceId, partition::PartitionColumn};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};

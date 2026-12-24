@@ -3,9 +3,9 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::catalog::{
 		id::{object::NamespaceId, routine::ProcedureId},
 		procedure::{ExternWasmModuleId, Procedure, ProcedureParam},

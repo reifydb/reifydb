@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_model::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleLane};
 use reifydb_value::value::duration::Duration;
 
 use super::*;
-use crate::lifecycle::{class::LifecycleClass, progress::Progress, task::LifecycleLane};
 
 struct CountingTask {
 	remaining: usize,

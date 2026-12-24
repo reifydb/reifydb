@@ -8,7 +8,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},

@@ -7,8 +7,8 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::common::JoinType;
 use reifydb_flow::time_domain::JoinTime;
+use reifydb_model::common::JoinType;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

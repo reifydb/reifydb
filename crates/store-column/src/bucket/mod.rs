@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::series::{Series, SeriesKey, SeriesPartitionMetadata, TimestampPrecision};
+use reifydb_model::interface::catalog::series::{Series, SeriesKey, SeriesPartitionMetadata, TimestampPrecision};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

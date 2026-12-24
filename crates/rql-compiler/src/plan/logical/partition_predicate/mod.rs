@@ -3,7 +3,7 @@
 
 pub mod range;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		column::Column,
 		partition::{PartitionColumn, PartitionMode},

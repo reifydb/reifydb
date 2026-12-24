@@ -5,7 +5,7 @@ pub mod orphaned;
 
 use orphaned::Orphaned;
 #[cfg(reifydb_assertions)]
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::sync::{
 	Arc,
 	atomic::{AtomicU64, Ordering},

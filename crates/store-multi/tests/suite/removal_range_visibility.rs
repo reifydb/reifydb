@@ -8,13 +8,11 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionCommit, MultiVersionGet};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::flow::OperatorId,
-		store::{MultiVersionCommit, MultiVersionGet},
-	},
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},

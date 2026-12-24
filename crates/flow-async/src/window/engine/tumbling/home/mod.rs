@@ -5,7 +5,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::decode, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},

@@ -3,7 +3,8 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use reifydb_core::{event::EventBus, interface::catalog::config::GetConfig};
+use reifydb_core::event::EventBus;
+use reifydb_model::interface::catalog::config::GetConfig;
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},

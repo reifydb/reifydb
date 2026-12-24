@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod attempts;
-
 #[cfg(not(reifydb_target = "wasm"))]
 use std::thread;
 
-use attempts::Attempts;
+use reifydb_model::{execution::ExecutionResult, retry::attempts::Attempts};
 use reifydb_runtime::context::rng::{Rng, rng_bound::RngBound};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::{debug, warn};
-
-use crate::execution::ExecutionResult;
 
 pub enum Backoff {
 	ExponentialJitter {

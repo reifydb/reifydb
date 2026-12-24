@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
 use reifydb_sub_server::{
 	format::WireFormat,
 	wire::{WireParams, WireValue},

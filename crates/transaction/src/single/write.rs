@@ -5,12 +5,10 @@ use std::{collections::HashMap, mem::take, ops::RangeBounds};
 
 use indexmap::IndexMap;
 use reifydb_core::{
-	delta::SetPre,
 	interface::store::{SingleVersionGet, SingleVersionRow},
-	key::any::TaggedKey,
-	return_internal_error,
 	wal::SingleRecord,
 };
+use reifydb_model::{delta::SetPre, key::any::TaggedKey, return_internal_error};
 use reifydb_runtime::sync::rwlock::{ArcRwLock, OwnedRwLockWriteGuard};
 use reifydb_value::{
 	error::ValueError,

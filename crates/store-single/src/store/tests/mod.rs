@@ -4,12 +4,10 @@
 use std::{collections::BTreeMap, panic, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_core::{
+use reifydb_core::interface::store::{SingleVersionCommit, WalFloorCheckpoint};
+use reifydb_model::{
 	delta::{RemoveAnnounce, SetPre},
-	interface::{
-		catalog::id::buffer::QueueId,
-		store::{SingleVersionCommit, WalFloorCheckpoint},
-	},
+	interface::catalog::id::buffer::QueueId,
 	key::{any::TaggedKey, queue::QueueDeduplicationKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::row::view::{RowBase, RowSlot};
-use reifydb_core::{
+use reifydb_flow::txn::Intern;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, SourceVersion, TimeDomain},
 	flow::dag::FlowDag,
 	interface::{
@@ -16,7 +17,6 @@ use reifydb_core::{
 	},
 	internal_error,
 };
-use reifydb_flow::txn::Intern;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

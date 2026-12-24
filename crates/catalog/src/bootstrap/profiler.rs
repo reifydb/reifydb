@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	common::TimeSource,
-	event::EventBus,
 	interface::catalog::{
 		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		series::{Series, SeriesKey, TimestampPrecision},

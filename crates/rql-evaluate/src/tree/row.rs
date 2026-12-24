@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, RowSlot},
 };
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{

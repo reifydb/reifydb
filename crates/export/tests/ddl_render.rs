@@ -2,7 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::{
+use reifydb_export::{
+	model::{NameResolver, ResolvedDictionary, ResolvedSumType, ResolvedVariant},
+	render::ddl::{
+		render_dictionary, render_enum, render_namespace, render_queue, render_ringbuffer, render_series,
+		render_table,
+	},
+};
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
@@ -21,13 +28,6 @@ use reifydb_core::{
 		table::Table,
 	},
 	row::{RowSettings, Ttl},
-};
-use reifydb_export::{
-	model::{NameResolver, ResolvedDictionary, ResolvedSumType, ResolvedVariant},
-	render::ddl::{
-		render_dictionary, render_enum, render_namespace, render_queue, render_ringbuffer, render_series,
-		render_table,
-	},
 };
 use reifydb_value::value::{
 	Value,
@@ -477,7 +477,7 @@ fn enum_plain_and_with_fields() {
 
 #[test]
 fn namespace_definition() {
-	let ns = reifydb_core::interface::catalog::namespace::Namespace::Local {
+	let ns = reifydb_model::interface::catalog::namespace::Namespace::Local {
 		id: NamespaceId(NS),
 		name: "sales".to_string(),
 		local_name: "sales".to_string(),

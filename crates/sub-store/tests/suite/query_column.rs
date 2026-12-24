@@ -4,7 +4,7 @@
 #![cfg(feature = "column")]
 
 use reifydb::Frame;
-use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
+use reifydb_model::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
 use reifydb_transaction::transaction::Transaction;

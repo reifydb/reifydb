@@ -3,16 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	event::EventBus,
-	interface::catalog::{
-		config::{ConfigKey, GetConfig},
-		id::object::NamespaceId,
-	},
-	metrics::registry::MetricsRegistry,
-	util::ioc::IocContainer,
-};
+use reifydb_core::{event::EventBus, metrics::registry::MetricsRegistry, util::ioc::IocContainer};
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::catalog::{
+	config::{ConfigKey, GetConfig},
+	id::object::NamespaceId,
+};
 use reifydb_profiler::{
 	event::{ProfilerScopeBatchEvent, ProfilerScopeClosedEvent},
 	intern::DimInterner,

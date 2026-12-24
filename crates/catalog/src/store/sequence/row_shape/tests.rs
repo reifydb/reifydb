@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::error::CoreError;
+use reifydb_model::error::CoreError;
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_value::{error::IntoDiagnostic, value::value_type::ValueType};
 

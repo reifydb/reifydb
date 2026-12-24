@@ -4,7 +4,8 @@
 use std::{fmt::Write, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
 	interface::{
 		catalog::flow::OperatorId,
@@ -23,7 +24,6 @@ use reifydb_core::{
 		typed::SuffixBytes,
 	},
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{

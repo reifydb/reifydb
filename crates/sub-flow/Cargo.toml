@@ -25,6 +25,7 @@ reifydb-engine = { workspace = true }
 reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, features = ["runtime"] }
+reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-store-operator = { workspace = true }
 reifydb-store-single = { workspace = true }
@@ -51,7 +52,6 @@ reifydb-workspace-hack = { workspace = true }
 reifydb-routine = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-testing = { workspace = true, features = ["operator", "sdk", "engine", "flow", "db"] }
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb-store-multi = { workspace = true, features = ["testing"] }
 reifydb-store-operator = { workspace = true, features = ["testing"] }
@@ -60,6 +60,7 @@ reifydb-value = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-testing-macro = { workspace = true }
 rand = { workspace = true }

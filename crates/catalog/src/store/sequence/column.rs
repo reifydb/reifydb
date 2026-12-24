@@ -3,7 +3,7 @@
 
 use std::num::NonZeroU64;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
 };

@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::internal::internal,
 	interface::store::cursor::Cursor,
 	key::series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},

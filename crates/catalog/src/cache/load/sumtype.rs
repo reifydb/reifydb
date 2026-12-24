@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::object::NamespaceId,
-			sumtype::{SumType, SumTypeKind, Variant},
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		id::object::NamespaceId,
+		sumtype::{SumType, SumTypeKind, Variant},
 	},
 	key::catalog::object::SumTypeKey,
 };

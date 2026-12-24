@@ -4,10 +4,10 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	common::{ChangeVersion, CommitVersion},
 	interface::commit::{CommitEntry, CommitLog, Loaded},
 	wal::WalRecord,
 };
+use reifydb_model::common::{ChangeVersion, CommitVersion};
 use reifydb_store_log::error::StoreLogError;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::{error::WalError, lsn::Lsn};

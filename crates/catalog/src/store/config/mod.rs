@@ -2,10 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{catalog::config::ConfigKey, store::MultiVersionRow},
-	key::any::TaggedKey,
-};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{interface::catalog::config::ConfigKey, key::any::TaggedKey};
 use reifydb_value::value::Value;
 use tracing::warn;
 

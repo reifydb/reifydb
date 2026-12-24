@@ -4,13 +4,11 @@
 use std::{ops::Bound, slice, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{
-		catalog::queue::{
-			Queue, QueueItemStatus, decode_queue_item_state, decode_queue_partition_counters,
-			encode_queue_item_state, encode_queue_partition_counters,
-		},
-		store::SingleVersionRangeRev,
+use reifydb_core::interface::store::SingleVersionRangeRev;
+use reifydb_model::{
+	interface::catalog::queue::{
+		Queue, QueueItemStatus, decode_queue_item_state, decode_queue_partition_counters,
+		encode_queue_item_state, encode_queue_partition_counters,
 	},
 	key::{
 		any::TaggedKey,

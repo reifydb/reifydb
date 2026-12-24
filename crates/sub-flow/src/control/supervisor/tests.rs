@@ -15,29 +15,28 @@ use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	commit::{
 		loader::{CommitLoader, CommitLoaderMetrics},
-		position::ReaderPosition,
 		queue::{CommitQueue, FlowQueuePosition},
 	},
+	interface::{commit::FlowWal, operator::FlowCheckpoint},
+};
+use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
+use reifydb_model::{
+	commit::position::ReaderPosition,
 	common::{CommitVersion, SourceVersion},
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
 	},
-	interface::{
-		catalog::{
-			flow::{FlowId, OperatorId},
-			id::{
-				buffer::QueueId,
-				object::{TableId, ViewId},
-			},
-			object::ObjectId,
-			view::View,
+	interface::catalog::{
+		flow::{FlowId, OperatorId},
+		id::{
+			buffer::QueueId,
+			object::{TableId, ViewId},
 		},
-		commit::FlowWal,
-		operator::FlowCheckpoint,
+		object::ObjectId,
+		view::View,
 	},
 };
-use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_runtime::{
 	actor::{
 		context::{CancellationToken, Context},

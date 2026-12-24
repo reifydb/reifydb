@@ -8,9 +8,9 @@ use reifydb_core::{
 		loader::CommitLoaderMessage,
 		queue::{CommitPull, lsn_through},
 	},
-	common::CommitVersion,
 	interface::commit::{CommitEntry, Loaded},
 };
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::context::Context;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::lsn::Lsn;

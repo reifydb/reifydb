@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::interface::{catalog::authentication::Authentication, store::MultiVersionRow};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::interface::catalog::authentication::Authentication;
 use reifydb_value::error::ValueError;
 use serde_json::from_str;
 

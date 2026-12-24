@@ -4,8 +4,9 @@
 use std::{ops::Bound, sync::atomic::Ordering};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	interface::store::{EntryKind, cursor::Cursor},
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
+	interface::store::cursor::Cursor,
 	key::{
 		row::StorageRowKey,
 		typed::{BoundedKey, DenseKey, Edge, range::KeyRange},

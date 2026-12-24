@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::query::extend_duplicate_column, interface::resolved::object::ResolvedObject, internal_error,
 };
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};

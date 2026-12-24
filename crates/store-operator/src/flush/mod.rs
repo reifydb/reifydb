@@ -16,12 +16,9 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-		store::WalFloorCheckpoint,
-	},
+use reifydb_core::interface::{operator::FlowCheckpoint, store::WalFloorCheckpoint};
+use reifydb_model::{
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::group::GroupId,
 };
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};

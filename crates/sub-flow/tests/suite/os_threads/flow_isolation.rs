@@ -7,7 +7,7 @@
 
 use std::thread;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::range::unmanaged_key,
 	operator_with::ApplyWith,

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	interface::flow::OperatorCapability,
 	key::operator::state::{group::GroupId, range::managed_key_in},
 };

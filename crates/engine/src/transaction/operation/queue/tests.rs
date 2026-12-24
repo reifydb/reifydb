@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	delta::{Delta, SetPre},
 	interface::catalog::{

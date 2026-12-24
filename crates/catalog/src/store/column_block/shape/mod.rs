@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use postcard::{from_bytes, to_allocvec};
-use reifydb_core::{interface::catalog::column_block::ColumnStats, internal_error};
 use reifydb_macro::catalog_shape;
+use reifydb_model::{interface::catalog::column_block::ColumnStats, internal_error};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, blob::Blob, datetime::DateTime},

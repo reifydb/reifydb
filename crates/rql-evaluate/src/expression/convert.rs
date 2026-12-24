@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::cast::convert::{Convert, TargetConvert};
+use reifydb_model::value::cast::convert::{Convert, TargetConvert};
 use reifydb_value::{
 	error::ValueError,
 	fragment::LazyFragment,

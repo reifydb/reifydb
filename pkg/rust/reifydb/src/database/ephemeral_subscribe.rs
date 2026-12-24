@@ -9,6 +9,15 @@ use reifydb_codec::frame::Frame;
 #[cfg(feature = "sub_flow")]
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 #[cfg(feature = "sub_flow")]
+use reifydb_model::{
+	error::diagnostic::{ephemeral_subscription::hydration_row_cap_exceeded, subsystem::feature_disabled},
+	interface::catalog::{
+		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+		id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
+	internal,
+};
+#[cfg(feature = "sub_flow")]
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_subscription_ephemeral::{
@@ -18,15 +27,6 @@ use reifydb_sub_subscription_ephemeral::{
 use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
 #[cfg(feature = "sub_flow")]
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
-#[cfg(feature = "sub_flow")]
-use {
-	reifydb_core::error::diagnostic::ephemeral_subscription::hydration_row_cap_exceeded,
-	reifydb_core::error::diagnostic::subsystem::feature_disabled,
-	reifydb_core::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions,
-	reifydb_core::interface::catalog::ephemeral_subscription::EphemeralSubscribeOutcome,
-	reifydb_core::interface::catalog::ephemeral_subscription::HydrationConfig,
-	reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, reifydb_core::internal,
-};
 
 use crate::database::Database;
 #[cfg(feature = "sub_flow")]

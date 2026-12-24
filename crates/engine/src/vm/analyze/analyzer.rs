@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
+use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	analyze::{QueryAnalyzer, explain_analyze_columns},

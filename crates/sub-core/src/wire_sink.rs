@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 
 use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::error::Diagnostic;
 

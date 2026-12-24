@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::{durable_subscription::DurableSubscriptionToCreate, name::QualifiedName},
 	error::kind::NameKind,
 };
-use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
+use reifydb_model::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};

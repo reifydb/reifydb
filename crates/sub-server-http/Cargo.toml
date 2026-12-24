@@ -18,6 +18,7 @@ reifydb-codec = { workspace = true }
 reifydb-auth = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-sub-api = { workspace = true }
@@ -37,7 +38,7 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
+reifydb-model = { workspace = true, features = ["testing"] }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

@@ -4,10 +4,10 @@
 use std::{collections::VecDeque, ops::Range, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_extension::block_encoding::Lookback;
+use reifydb_model::{
 	error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock, value::stats::ColumnBound,
 };
-use reifydb_extension::block_encoding::Lookback;
 use reifydb_runtime::io::fs::File;
 use reifydb_store_column::{
 	block::BlockData,

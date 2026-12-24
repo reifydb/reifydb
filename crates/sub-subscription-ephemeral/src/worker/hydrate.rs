@@ -5,7 +5,12 @@ use std::{collections::HashMap, mem, num::NonZeroU64, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_engine::{
+	backfill,
+	ephemeral_subscription::{HydrateError, HydrateOutcome},
+};
+use reifydb_flow_async::engine::FlowEngineInner;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
@@ -17,11 +22,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_engine::{
-	backfill,
-	ephemeral_subscription::{HydrateError, HydrateOutcome},
-};
-use reifydb_flow_async::engine::FlowEngineInner;
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
 use reifydb_transaction::{
 	multi::{lease::VersionLeaseGuard, transaction::read::MultiReadTransaction},

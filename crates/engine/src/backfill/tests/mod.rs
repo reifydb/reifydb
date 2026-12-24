@@ -10,21 +10,21 @@ use std::{
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
 use reifydb_codec::{frame::Frame, row::layout::RowLayout};
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+#[cfg(feature = "testing")]
+use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
+use reifydb_flow::{
+	backfill::Scan,
+	operator::sink::{encode_rows, sink_rows},
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
-	event::EventBus,
 	interface::{
 		catalog::{id::object::TableId, object::ObjectId, view::View},
 		change::{Change, ChangeOrigin, Diff},
 	},
 	key::row::RowKey,
 	value::rows::typed_rows,
-};
-#[cfg(feature = "testing")]
-use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
-use reifydb_flow::{
-	backfill::Scan,
-	operator::sink::{encode_rows, sink_rows},
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::value::encode_value;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::identity::{IdentityAttributeId, IdentityAttributeValue},
 	key::identity::IdentityAttributeValueKey,
 	return_internal_error,

@@ -3,13 +3,11 @@
 
 use std::borrow::Cow;
 
-use reifydb_core::{
-	interface::store::EntryKind,
-	key::{
-		any::TaggedKey,
-		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
-		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
-	},
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::key::{
+	any::TaggedKey,
+	row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
+	series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 };
 
 use crate::{

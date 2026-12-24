@@ -4,7 +4,7 @@
 pub mod series_key;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_model::{
 	delta::SetPre,
 	interface::catalog::{series::SeriesPartitionMetadata, storage::StorageId},
 	internal_err,

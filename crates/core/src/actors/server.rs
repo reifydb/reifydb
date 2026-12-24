@@ -4,16 +4,15 @@
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
+use reifydb_model::{
+	interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+	metrics::execution::ExecutionMetrics,
+};
 use reifydb_runtime::actor::{reply::Reply, system::ActorHandle};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
-};
-
-use crate::{
-	interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
-	metrics::execution::ExecutionMetrics,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

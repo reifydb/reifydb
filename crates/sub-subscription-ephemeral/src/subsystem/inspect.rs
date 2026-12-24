@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
 		id::ephemeral_subscription::EphemeralSubscriptionId,

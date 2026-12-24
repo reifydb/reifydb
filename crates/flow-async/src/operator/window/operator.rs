@@ -4,14 +4,14 @@
 use std::{mem::take, slice, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	internal_err,
 	metrics::heap::{DropCounts, OperatorSample},
 	state::timer::TimerKind,
 };
-use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

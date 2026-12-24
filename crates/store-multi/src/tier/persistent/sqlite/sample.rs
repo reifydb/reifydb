@@ -6,7 +6,7 @@ use std::{
 	hash::{BuildHasherDefault, Hash, Hasher},
 };
 
-use reifydb_core::error::diagnostic::internal::internal;
+use reifydb_model::error::diagnostic::internal::internal;
 use reifydb_value::{byte_size::ByteSize, count::Count, error, error::ValueError, util::hash::xxh3_64};
 use rusqlite::{Connection, Transaction};
 

@@ -3,11 +3,9 @@
 
 use std::sync::atomic::Ordering;
 
-use reifydb_core::{
-	interface::{
-		catalog::flow::{FlowId, OperatorId},
-		operator::FlowCheckpoint,
-	},
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_model::{
+	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::group::GroupId,
 };
 use reifydb_runtime::sync::rwlock::{RwLockReadGuard, RwLockWriteGuard};

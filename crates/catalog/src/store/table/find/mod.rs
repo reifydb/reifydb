@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{catalog::EncodedCatalogRow, shape::id::RowShapeId};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::object::{NamespaceId, TableId},
 		partition::decode_partition_by,

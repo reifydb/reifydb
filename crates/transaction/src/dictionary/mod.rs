@@ -14,7 +14,7 @@ use dashmap::{DashMap, DashSet};
 use index_id::IndexId;
 use postcard::to_stdvec;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::dictionary::Dictionary,
 	internal_error,
 	key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey},

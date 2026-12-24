@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_core::util::multi::MultiVersionContainer;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		handler::Handler,
 		id::{object::NamespaceId, routine::HandlerId},
 	},
-	util::multi::MultiVersionContainer,
 };
 
 use crate::cache::{CatalogCache, MultiVersionHandler};

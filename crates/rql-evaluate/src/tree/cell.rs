@@ -3,7 +3,7 @@
 
 use std::mem::discriminant;
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::{TypeError, ValueError},
 	fragment::Fragment,

@@ -9,19 +9,8 @@ use reifydb_codec::{
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
 use reifydb_core::{
-	actors::pending::Pending,
 	commit::tracker::WriteTracker,
-	common::CommitVersion,
-	interface::{
-		catalog::{dictionary::Dictionary, flow::OperatorId},
-		change::Change,
-		store::{MultiVersionRow, RowLimit, WalkStep},
-	},
-	key::{
-		any::TaggedKey,
-		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, group_key::GroupStateRange},
-	},
+	interface::store::{MultiVersionRow, RowLimit, WalkStep},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
@@ -30,6 +19,19 @@ use reifydb_flow_async::{
 	transaction::{
 		FlowTransaction, dictionary::DictionaryExtension, operator_queue::TxnOperatorQueues, pending_get,
 		substrate::FlowSubstrate,
+	},
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	common::CommitVersion,
+	interface::{
+		catalog::{dictionary::Dictionary, flow::OperatorId},
+		change::Change,
+	},
+	key::{
+		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
+		operator::state::{GroupStateKey, group_key::GroupStateRange},
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, transaction::TransactionContext};

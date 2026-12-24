@@ -9,7 +9,7 @@ use reifydb_codec::{
 		shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::internal::internal,
 	key::{
 		any::TaggedKey,

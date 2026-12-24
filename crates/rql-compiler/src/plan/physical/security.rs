@@ -4,7 +4,7 @@
 use std::collections;
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::error::diagnostic::catalog::namespace_not_found;
+use reifydb_model::error::diagnostic::catalog::namespace_not_found;
 use reifydb_rql_plan::nodes;
 use reifydb_rql_syntax::ast::ast::identity::{AstAlterPolicyAction, AstPolicyScope};
 use reifydb_transaction::transaction::Transaction;

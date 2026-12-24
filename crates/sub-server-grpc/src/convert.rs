@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::value::decode_value;
-use reifydb_core::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},

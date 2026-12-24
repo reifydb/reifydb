@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		id::{buffer::RingBufferId, object::NamespaceId},

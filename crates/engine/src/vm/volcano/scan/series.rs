@@ -4,13 +4,13 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
+use reifydb_core::interface::store::MultiVersionRow;
 #[cfg(feature = "column")]
-use reifydb_core::value::stats::ColumnBound;
-use reifydb_core::{
+use reifydb_model::value::stats::ColumnBound;
+use reifydb_model::{
 	interface::{
 		catalog::{series::Series, storage::StorageId},
 		resolved::buffer::ResolvedSeries,
-		store::MultiVersionRow,
 	},
 	key::{
 		any::TaggedKey,

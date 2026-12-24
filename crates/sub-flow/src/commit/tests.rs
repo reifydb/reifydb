@@ -3,8 +3,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use reifydb_core::actors::pending::Pending;
 use reifydb_flow_async::transaction::substrate::operator_section;
+use reifydb_model::actors::pending::Pending;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_store_operator::{
 	api::StateWrite,

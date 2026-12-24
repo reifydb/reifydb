@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Range};
+use reifydb_model::{
 	interface::catalog::{id::buffer::QueueId, storage::StorageId},
 	key::row::{RowKey, RowKeyRange},
 };
-use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Range};
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},

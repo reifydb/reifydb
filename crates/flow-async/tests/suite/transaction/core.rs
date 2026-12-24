@@ -5,14 +5,14 @@ use std::{ops::Bound, slice};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_core::interface::store::WalkStep;
+use reifydb_flow::txn::{FlowBatch, FlowGet};
+use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{
-			id::{index::IndexId, object::TableId},
-			object::ObjectId,
-		},
-		store::WalkStep,
+	interface::catalog::{
+		id::{index::IndexId, object::TableId},
+		object::ObjectId,
 	},
 	key::{
 		any::TaggedKey,
@@ -21,8 +21,6 @@ use reifydb_core::{
 	},
 	value::index::encoded::EncodedIndexKey,
 };
-use reifydb_flow::txn::{FlowBatch, FlowGet};
-use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{

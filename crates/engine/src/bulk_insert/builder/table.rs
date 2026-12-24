@@ -8,7 +8,7 @@ use reifydb_catalog::{
 use reifydb_codec::row::{
 	bytes::EncodedRowBuilder, shape::registered::RegisteredRowShape, table::EncodedTableRowBuilder,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table},
 	internal_error,
 };

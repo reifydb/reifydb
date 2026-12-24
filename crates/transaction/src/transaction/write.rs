@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	delta::SetPre,
 	interface::{catalog::object::ObjectId, change::Change},
 	key::any::TaggedKey,

@@ -4,12 +4,12 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	error::diagnostic::flow::flow_subsystem_required,
 	interface::catalog::{id::object::NamespaceId, view::ViewKind},
 	key::system::{SystemVersion, SystemVersionKey},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};

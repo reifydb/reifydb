@@ -8,7 +8,12 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_engine::{
+	engine::StandardEngine,
+	ephemeral_subscription::{EphemeralSubscriptionContext, HydrateError, HydrateOutcome},
+};
+use reifydb_flow_async::{engine::FlowEngineInner, transaction::operator_queue::TxnOperatorQueues};
+use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::{
@@ -16,11 +21,6 @@ use reifydb_core::{
 		change::Change,
 	},
 };
-use reifydb_engine::{
-	engine::StandardEngine,
-	ephemeral_subscription::{EphemeralSubscriptionContext, HydrateError, HydrateOutcome},
-};
-use reifydb_flow_async::{engine::FlowEngineInner, transaction::operator_queue::TxnOperatorQueues};
 use reifydb_runtime::{
 	actor::{
 		context::Context,

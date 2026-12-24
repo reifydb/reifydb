@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::operator::state::encode;
-use reifydb_core::{
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	operator_with::{Windows, WithSpan},
 };

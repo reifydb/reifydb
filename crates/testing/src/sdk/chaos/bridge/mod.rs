@@ -4,7 +4,7 @@
 use std::{mem, sync::Arc};
 
 use rand::rngs::StdRng;
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_value::value::row_number::RowNumber;
 
 use super::{

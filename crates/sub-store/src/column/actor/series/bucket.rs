@@ -7,7 +7,14 @@ use std::{
 };
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_engine::vm::volcano::{
+	query::{Next, QueryContext, QueryNode, query_budget},
+	scan::{
+		column_encode::{compress_columns, encode_series_block},
+		series::SeriesScanNode,
+	},
+};
+use reifydb_model::{
 	interface::{
 		catalog::{series::Series, storage::StorageId},
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
@@ -15,13 +22,6 @@ use reifydb_core::{
 	internal_error,
 	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	lifecycle::floor::QueryFloor,
-};
-use reifydb_engine::vm::volcano::{
-	query::{Next, QueryContext, QueryNode, query_budget},
-	scan::{
-		column_encode::{compress_columns, encode_series_block},
-		series::SeriesScanNode,
-	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_store_column::{

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::core::{
+use reifydb::model::{
 	common::CommitVersion,
 	interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod},
 };

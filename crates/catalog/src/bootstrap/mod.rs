@@ -6,9 +6,9 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
 	interface::catalog::{config::ConfigKey, id::object::NamespaceId, namespace::Namespace},
 	key::config::ConfigStorageKey,
 };

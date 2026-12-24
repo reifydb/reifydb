@@ -4,9 +4,9 @@
 use std::{collections::BTreeMap, ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionBatch;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::store::MultiVersionBatch,
 	key::{any::TaggedKey, row::StorageRowKey},
 };
 use reifydb_runtime::context::transaction::TransactionContext;

@@ -9,7 +9,13 @@ mod transform;
 use std::{mem, sync::Arc};
 
 use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
-use reifydb_core::{
+use reifydb_flow::{
+	context::FlowContext,
+	error::FlowGraphError,
+	operator::source::decoded_layout,
+	time_domain::{check_join_drop_requirements, check_window_time_requirements, join_time, view_time_domain},
+};
+use reifydb_model::{
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
@@ -19,12 +25,6 @@ use reifydb_core::{
 		object::ObjectId,
 	},
 	internal_err,
-};
-use reifydb_flow::{
-	context::FlowContext,
-	error::FlowGraphError,
-	operator::source::decoded_layout,
-	time_domain::{check_join_drop_requirements, check_window_time_requirements, join_time, view_time_domain},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions};

@@ -4,16 +4,14 @@
 use std::str::from_utf8;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::{
-				buffer::SeriesId,
-				object::{TableId, ViewId},
-			},
-			storage::StorageId,
+use reifydb_core::interface::store::{EntryKind, EntryLayout, storage_key};
+use reifydb_model::{
+	interface::catalog::{
+		id::{
+			buffer::SeriesId,
+			object::{TableId, ViewId},
 		},
-		store::{EntryKind, EntryLayout, storage_key},
+		storage::StorageId,
 	},
 	key::{
 		row::{RowKey, meta::RowSequenceKey, partitioned::PartitionedRowKey},

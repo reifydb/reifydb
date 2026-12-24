@@ -14,7 +14,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb::{
 	Database, IdentityId, Params, ValueError,
-	core::{
+	model::{
 		interface::catalog::{
 			ephemeral_subscription::EphemeralSubscribeOptions,
 			id::ephemeral_subscription::EphemeralSubscriptionId,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::id::object::NamespaceId, marker::latency_digest_type};
+use reifydb_core::marker::latency_digest_type;
+use reifydb_model::interface::catalog::id::object::NamespaceId;
 use reifydb_value::value::value_type::ValueType;
 
 use crate::framework::spec::{

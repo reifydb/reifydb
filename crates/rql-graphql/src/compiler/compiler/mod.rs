@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	column::Column,
 	id::{
 		column::ColumnId,

@@ -4,7 +4,7 @@
 use std::slice::from_ref;
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{error::CoreError, key::any::TaggedKey};
+use reifydb_model::{error::CoreError, key::any::TaggedKey};
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::store::sequence::generator::{SequenceTransaction, u64};

@@ -4,10 +4,8 @@
 use std::path::Path;
 
 use reifydb::{SqliteConfig, WalMode};
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{catalog::flow::FlowId, operator::FlowCheckpoint},
-};
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_model::{common::CommitVersion, interface::catalog::flow::FlowId};
 use reifydb_runtime::context::clock::MockClock;
 use reifydb_store_operator::api::Checkpoints;
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};

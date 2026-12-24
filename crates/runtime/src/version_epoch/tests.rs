@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::{BUCKET_WIDTH, EpochSampling, EpochSeconds, EpochSpan, TTL_MIN, VersionEpoch, samples::Samples};
+use reifydb_model::epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan};
+
+use super::{EpochSampling, TTL_MIN, VersionEpoch, samples::Samples};
 
 fn sec(seconds: u64) -> EpochSeconds {
 	EpochSeconds::new(seconds)

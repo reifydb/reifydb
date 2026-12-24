@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{shape::RowShapeField, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, OperatorClass, WindowKind, WindowSize},
 	interface::{
 		catalog::flow::OperatorId,

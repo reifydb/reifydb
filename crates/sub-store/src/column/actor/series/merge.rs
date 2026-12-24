@@ -4,7 +4,8 @@
 use std::{cmp::Ordering, collections::BTreeMap, ops::Range, sync::Arc};
 
 use reifydb_catalog::store::column_block::create::ColumnBlockToCreate;
-use reifydb_core::{
+use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
+use reifydb_model::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
 		series::Series,
@@ -12,7 +13,6 @@ use reifydb_core::{
 	internal_error,
 	key::any::TaggedKey,
 };
-use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
 use reifydb_store_column::{
 	block::BlockData,
 	bucket::{Bucket, is_closed},

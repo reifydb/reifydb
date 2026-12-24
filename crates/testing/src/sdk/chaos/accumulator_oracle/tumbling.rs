@@ -3,17 +3,17 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	accumulator::{Contributions as _, CountedAccumulator, WindowAccumulator, one},
+	settings::WindowSettings,
+	span::WindowSpan,
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-};
-use reifydb_flow_async::window::{
-	accumulator::{Contributions as _, CountedAccumulator, WindowAccumulator, one},
-	settings::WindowSettings,
-	span::WindowSpan,
 };
 use reifydb_sdk::flow::operator::{
 	column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},

@@ -3,7 +3,7 @@
 
 use std::fmt::Debug;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	flow::dag::FlowDag,
 	interface::catalog::{

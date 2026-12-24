@@ -12,11 +12,9 @@ use std::{
 
 use dashmap::DashMap;
 use mpsc::Sender;
-use reifydb_core::{
-	interface::version::{ComponentType, HasVersion, SystemVersion},
-	util::ioc::IocContainer,
-};
+use reifydb_core::util::ioc::IocContainer;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_runtime::{
 	context::clock::Clock,
 	fatal::describe_payload,

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::view::ViewStorageKind;
+use reifydb_model::interface::catalog::view::ViewStorageKind;
 use reifydb_rql_compiler::plan::logical::row_predicate::RowPredicate;
 use reifydb_rql_plan::{
 	nodes::{

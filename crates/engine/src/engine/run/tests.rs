@@ -5,7 +5,8 @@ use std::{sync::Arc, thread, time::Duration as StdDuration};
 
 use reifydb_catalog::interceptor::CatalogCacheInterceptor;
 use reifydb_codec::frame::Frame;
-use reifydb_core::{common::CommitVersion, event::EventBus, execution::ExecutionResult};
+use reifydb_core::event::EventBus;
+use reifydb_model::{common::CommitVersion, execution::ExecutionResult};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction::{

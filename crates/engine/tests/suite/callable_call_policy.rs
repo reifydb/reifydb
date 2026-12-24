@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
-use reifydb_core::{event::EventBus, execution::ExecutionResult};
+use reifydb_core::event::EventBus;
+use reifydb_model::execution::ExecutionResult;
 use reifydb_testing::{engine::TestEngine, fixture::identity::identity};
 use reifydb_value::{error::Diagnostic, params::Params, value::identity::IdentityId};
 

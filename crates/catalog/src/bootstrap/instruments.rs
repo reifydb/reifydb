@@ -3,10 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
-	event::EventBus,
-	interface::catalog::id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
-};
+use reifydb_core::event::EventBus;
+use reifydb_model::interface::catalog::id::{buffer::SeriesId, column::ColumnId, object::NamespaceId};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors, multi::transaction::MultiTransaction, single::SingleTransaction,

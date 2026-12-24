@@ -452,12 +452,11 @@ fn test_exclude_version_epoch() {
 	assert!(is_commit_excluded(KeyTag::VersionEpoch));
 }
 
-use reifydb_value::util::cowvec::CowVec;
-
-use crate::{
+use reifydb_model::{
 	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::row::RowKey,
 };
+use reifydb_value::util::cowvec::CowVec;
 
 fn key(row: u64) -> TaggedKey {
 	TaggedKey::from(RowKey {

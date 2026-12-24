@@ -6,7 +6,7 @@ use std::{
 	path::{Path, PathBuf},
 };
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::error::ValueError;
 
 const RQL_EXTENSION: &str = ".rql";

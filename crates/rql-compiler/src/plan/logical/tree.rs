@@ -3,7 +3,7 @@
 
 use std::iter::once;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	error::diagnostic::operation::lookup_block_not_bare_from,
 	operator_with::{JoinWith, LookupWith},

@@ -4,9 +4,9 @@
 use std::collections::HashMap;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::{
-	auth::{AuthStep, AuthenticationProvider},
-	catalog::{authentication::Authentication, authentication_method::AuthenticationMethod, identity::Identity},
+use reifydb_core::interface::auth::{AuthStep, AuthenticationProvider};
+use reifydb_model::interface::catalog::{
+	authentication::Authentication, authentication_method::AuthenticationMethod, identity::Identity,
 };
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{

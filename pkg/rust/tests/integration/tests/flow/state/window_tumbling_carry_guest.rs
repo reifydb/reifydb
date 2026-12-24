@@ -3,7 +3,7 @@
 
 use reifydb::{
 	ConfigKey, Value,
-	core::{
+	model::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		metrics::heap::HeapSize,
 	},

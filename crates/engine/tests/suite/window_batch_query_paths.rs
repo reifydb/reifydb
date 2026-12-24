@@ -3,7 +3,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use reifydb_core::execution::ExecutionResult;
+use reifydb_model::execution::ExecutionResult;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params};
 

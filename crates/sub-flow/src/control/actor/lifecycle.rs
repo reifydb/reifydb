@@ -7,15 +7,15 @@ use std::{
 	sync::{Arc, atomic::AtomicBool},
 };
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::actors::flow::FlowActorMessage;
+use reifydb_flow_async::{engine::FlowEngineInner, transaction::LookupContext};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		flow::FlowId,
 	},
 };
-use reifydb_flow_async::{engine::FlowEngineInner, transaction::LookupContext};
 use reifydb_runtime::{
 	actor::{context::Context, mailbox::ActorRef},
 	context::RuntimeContext,

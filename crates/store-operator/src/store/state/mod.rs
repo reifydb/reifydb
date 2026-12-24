@@ -5,8 +5,8 @@ mod read;
 pub(crate) mod write;
 
 #[cfg(reifydb_assertions)]
-use reifydb_core::key::operator::keyspace::group_scoped_id;
-use reifydb_core::key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId};
+use reifydb_model::key::operator::keyspace::group_scoped_id;
+use reifydb_model::key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId};
 
 #[cfg(reifydb_assertions)]
 use crate::types::OperatorWrite;

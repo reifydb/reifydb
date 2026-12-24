@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::{handler::HandlerToCreate, procedure::ProcedureToCreate};
-use reifydb_core::interface::catalog::procedure::{RqlTrigger, RunAs};
+use reifydb_model::interface::catalog::procedure::{RqlTrigger, RunAs};
 use reifydb_policy::error::PolicyError;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateProcedureNode;

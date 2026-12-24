@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod cursor;
 mod entry;
 
 use std::num::NonZeroU64;
@@ -10,15 +9,7 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use reifydb_wal::lsn::Lsn;
-
-use self::entry::{
-	partitioned_row_storage_key, partitioned_series_storage_key, partitioned_source_entry, row_storage_key,
-	series_storage_key, source_entry, state_entry,
-};
-use crate::{
+use reifydb_model::{
 	common::CommitVersion,
 	delta::Delta,
 	interface::catalog::{id::durability::Durability, storage::StorageId},
@@ -42,6 +33,14 @@ use crate::{
 		tag::KeyTag,
 		typed::BoundedKey,
 	},
+};
+use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_value::{error::ValueError, util::cowvec::CowVec};
+use reifydb_wal::lsn::Lsn;
+
+use self::entry::{
+	partitioned_row_storage_key, partitioned_series_storage_key, partitioned_source_entry, row_storage_key,
+	series_storage_key, source_entry, state_entry,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

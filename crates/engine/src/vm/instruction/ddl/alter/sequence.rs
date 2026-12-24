@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::sequence::can_not_alter_not_auto_increment,
 	interface::{evaluate::TargetColumn, resolved::object::ResolvedObject},
 };

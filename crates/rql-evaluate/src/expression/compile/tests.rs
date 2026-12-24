@@ -4,7 +4,7 @@
 use std::str::FromStr;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::value::rows::typed_column;
+use reifydb_model::value::rows::typed_column;
 use reifydb_rql_expression::{
 	Expression,
 	compound::{ElseIfExpression, IfExpression, MapExpression},

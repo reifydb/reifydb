@@ -4,7 +4,8 @@
 use std::{cmp, cmp::Reverse};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{common::CommitVersion, delta::Delta, interface::store::MultiVersionRow, key::any::TaggedKey};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{common::CommitVersion, delta::Delta, key::any::TaggedKey};
 use reifydb_value::util::cowvec::CowVec;
 
 pub enum TransactionValue {

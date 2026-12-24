@@ -3,8 +3,8 @@
 
 use std::mem;
 
-use reifydb_core::{metrics::heap::HeapSize, util::flat_map::FlatMap};
 use reifydb_macro::operator_state;
+use reifydb_model::{metrics::heap::HeapSize, util::flat_map::FlatMap};
 
 use crate::{
 	operator::state::seal::coord::Coord,

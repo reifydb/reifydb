@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock};
+use reifydb_model::{error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock};
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, store::ColumnStore};
 use reifydb_value::error::ValueError;
 

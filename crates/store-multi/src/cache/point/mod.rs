@@ -14,7 +14,7 @@ use std::{
 };
 
 use hashbrown::HashTable;
-use reifydb_core::{key::typed::Key, metrics::heap::HeapSize, util::budget::MemoryBudget};
+use reifydb_model::{key::typed::Key, metrics::heap::HeapSize, util::budget::MemoryBudget};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::byte_size::ByteSize;
 use rustc_hash::FxHasher;

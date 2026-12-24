@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::flow::{
 		flow_append_lane_mismatch, flow_extern_unsupported_on_wasm, flow_missing_input_edge,
 		flow_operator_input_arity, flow_parent_operator_not_found, flow_unknown_diff_origin,

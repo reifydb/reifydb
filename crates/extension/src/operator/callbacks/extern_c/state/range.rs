@@ -3,7 +3,7 @@
 
 use std::{mem, ptr};
 
-use reifydb_core::key::operator::state::{
+use reifydb_model::key::operator::state::{
 	KeyspaceId,
 	group::GroupId,
 	group_key::GroupStateRange,

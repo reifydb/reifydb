@@ -12,17 +12,17 @@ use std::{
 use reifydb_core::{
 	commit::{
 		loader::CommitLoaderMessage,
-		position::ReaderPosition,
 		queue::{CommitPull, CommitQueue, CommitQueuePosition, lsn_through},
 	},
-	common::CommitVersion,
-	interface::{
-		catalog::config::{ConfigKey, GetConfig},
-		commit::{CommitEntry, Loaded},
-	},
-	internal_error,
+	interface::commit::{CommitEntry, Loaded},
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	commit::position::ReaderPosition,
+	common::CommitVersion,
+	interface::catalog::config::{ConfigKey, GetConfig},
+	internal_error,
+};
 use reifydb_runtime::{
 	actor::{
 		context::Context,

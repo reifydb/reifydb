@@ -11,7 +11,14 @@ use std::{
 };
 
 use clear::{clear_views, query_batch_size};
-use reifydb_core::{
+use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
+use reifydb_flow_async::{
+	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
+	operator::InputOrder,
+	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},
+};
+use reifydb_model::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	flow::{
@@ -26,14 +33,7 @@ use reifydb_core::{
 			object::ObjectId,
 		},
 		change::Change,
-		operator::FlowCheckpoint,
 	},
-};
-use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
-use reifydb_flow_async::{
-	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
-	operator::InputOrder,
-	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{

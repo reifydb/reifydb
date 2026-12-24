@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
+use reifydb_model::{
 	common::{CommitVersion, TimeSource},
 	interface::catalog::{
 		id::{
@@ -95,7 +95,7 @@ fn test_table_linked_to_namespace() {
 	assert_eq!(table_namespace::get_name(EncodedCatalogRow::view(bytes)), "another_table");
 }
 
-use reifydb_core::common::TimeDomain;
+use reifydb_model::common::TimeDomain;
 use reifydb_transaction::transaction::Transaction;
 
 #[test]

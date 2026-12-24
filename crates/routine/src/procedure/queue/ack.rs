@@ -4,13 +4,11 @@
 use std::{slice, sync::LazyLock};
 
 use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
-use reifydb_core::{
-	interface::{
-		catalog::queue::{
-			AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState, QueueItemStatus,
-			decode_queue_attempt, decode_queue_item_state, encode_queue_attempt, on_failure,
-		},
-		store::SingleVersionGet,
+use reifydb_core::interface::store::SingleVersionGet;
+use reifydb_model::{
+	interface::catalog::queue::{
+		AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState, QueueItemStatus,
+		decode_queue_attempt, decode_queue_item_state, encode_queue_attempt, on_failure,
 	},
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
 };

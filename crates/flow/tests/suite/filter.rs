@@ -4,17 +4,17 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::{
+	context::FlowContext,
+	operator::filter::FilterOperator,
+	txn::{Find, Resolve},
+};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId, id::object::NamespaceId},
 		change::{Change, Diff},
 	},
-};
-use reifydb_flow::{
-	context::FlowContext,
-	operator::filter::FilterOperator,
-	txn::{Find, Resolve},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;

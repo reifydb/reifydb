@@ -3,13 +3,10 @@
 
 use std::{collections::BTreeMap, mem::take};
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
-	interface::catalog::{
-		flow::{FlowId, FlowStatus, OperatorId},
-		id::object::ViewId,
-	},
-	retry::RetryStrategy,
+use reifydb_core::{actors::flow::FlowActorMessage, retry::RetryStrategy};
+use reifydb_model::interface::catalog::{
+	flow::{FlowId, FlowStatus, OperatorId},
+	id::object::ViewId,
 };
 use reifydb_runtime::actor::{context::Context, mailbox::SendError};
 use reifydb_store_operator::api::{Checkpoints, StateWrite};

@@ -3,7 +3,7 @@
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	id::{
 		column::ColumnId,
 		object::{NamespaceId, TableId},

@@ -4,7 +4,7 @@
 use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{key::operator::state::KeyspaceId, state::operator_queue::OperatorQueueAccess};
+use reifydb_model::{key::operator::state::KeyspaceId, state::operator_queue::OperatorQueueAccess};
 use reifydb_value::util::hash::Hash128;
 
 use super::{batch::enqueue_forgotten, *};

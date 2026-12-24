@@ -10,7 +10,7 @@ use reifydb_codec::{
 	key::serializer::KeySerializer,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	internal_error,
 	metrics::heap::HeapSize,

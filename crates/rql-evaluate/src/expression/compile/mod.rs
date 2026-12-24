@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
-use reifydb_core::value::cast::error::CastError;
+use reifydb_model::value::cast::error::CastError;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_value::{
 	error::{BinaryOp, RuntimeErrorKind, TypeError, ValueError},

@@ -6,7 +6,7 @@ pub mod http;
 pub mod list;
 pub mod ws;
 
-use reifydb_core::interface::catalog::binding::Binding;
+use reifydb_model::interface::catalog::binding::Binding;
 use reifydb_value::value::Value;
 
 pub(crate) fn common_vtable_values(b: &Binding) -> Vec<Value> {

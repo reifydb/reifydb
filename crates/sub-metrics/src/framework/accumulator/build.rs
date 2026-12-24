@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{internal_error, metrics::sample::MetricKind};
+use reifydb_model::{internal_error, metrics::sample::MetricKind};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

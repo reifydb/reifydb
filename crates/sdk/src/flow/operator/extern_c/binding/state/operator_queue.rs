@@ -7,7 +7,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::{key::operator::state::KeyspaceId, state::operator_queue::OperatorQueueEntry};
+use reifydb_model::{key::operator::state::KeyspaceId, state::operator_queue::OperatorQueueEntry};
 
 use super::{collect_iterator_results, key_refs, slice, wire_bound};
 use crate::{

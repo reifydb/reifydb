@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	common::{WindowKind, WindowSize, WindowSizeDomain},
 	error::CoreError,
 	operator_with::{ApplyWith, WindowKnobs},

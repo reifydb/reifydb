@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{error::diagnostic::engine::admin_session_required, internal_error};
+use reifydb_model::{error::diagnostic::engine::admin_session_required, internal_error};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

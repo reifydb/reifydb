@@ -4,8 +4,8 @@
 use core::ffi::c_void;
 use std::marker::PhantomData;
 
-use reifydb_core::{common::OperatorClass, interface::catalog::flow::OperatorId};
 use reifydb_flow_async::operator::host::HostContext;
+use reifydb_model::{common::OperatorClass, interface::catalog::flow::OperatorId};
 use reifydb_sdk::{
 	common::extern_c::wire::{buffer::ExternCBuffer, status::EXTERN_C_ERROR_INTERNAL},
 	flow::operator::extern_c::wire::{callbacks::OperatorCallbacks, context::ExternCContextRaw},

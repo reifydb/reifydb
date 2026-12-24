@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	error::CoreError,
 	interface::{
@@ -16,7 +17,6 @@ use reifydb_core::{
 	operator_with::{MemberWith, WithSpan},
 	state::timer::{TimerKind, split_member_timer_key},
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;

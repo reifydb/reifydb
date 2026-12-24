@@ -4,8 +4,9 @@
 use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, store::WalkStep},
+use reifydb_core::interface::store::WalkStep;
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		operator::state::{OperatorStateKey, group_key::GroupStateRange},

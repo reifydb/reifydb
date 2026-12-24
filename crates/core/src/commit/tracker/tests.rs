@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
-
-use super::*;
-use crate::{
+use reifydb_model::{
 	delta::SetPre,
 	interface::catalog::id::buffer::RingBufferId,
 	key::row::{RowKey, partitioned::PartitionedRowKey},
 };
+use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
+
+use super::*;
 
 const VAULT: StorageId = StorageId::RingBuffer(RingBufferId::persistent(7));
 

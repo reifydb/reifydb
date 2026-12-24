@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, slice};
 
-use reifydb_core::{key::typed::Edge, util::budget::MemoryBudget};
+use reifydb_model::{key::typed::Edge, util::budget::MemoryBudget};
 use reifydb_value::byte_size::ByteSize;
 
 use crate::cache::{

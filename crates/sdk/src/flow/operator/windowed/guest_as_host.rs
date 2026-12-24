@@ -4,7 +4,8 @@
 use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_flow_async::operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
+use reifydb_model::{
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -14,7 +15,6 @@ use reifydb_core::{
 		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerMove, TimerStore, sweep_order},
 	},
 };
-use reifydb_flow_async::operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::xxh3_128,

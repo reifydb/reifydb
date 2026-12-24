@@ -7,14 +7,14 @@ use std::sync::Arc;
 #[cfg(reifydb_target = "host")]
 use reifydb_codec::value::encode_params;
 #[cfg(reifydb_target = "host")]
-use reifydb_core::operator_with::codec::encode_apply_with;
-use reifydb_core::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
-#[cfg(reifydb_target = "host")]
 use reifydb_extension::operator::extern_c::loader::extern_c_operator_loader;
 use reifydb_flow::error::FlowGraphError;
 #[cfg(reifydb_target = "host")]
 use reifydb_flow_async::error::FlowAsyncError;
 use reifydb_flow_async::operator::{BoxedHostOperator, provider::OperatorProvider};
+#[cfg(reifydb_target = "host")]
+use reifydb_model::operator_with::codec::encode_apply_with;
+use reifydb_model::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
 #[cfg(reifydb_target = "host")]
 use reifydb_value::params::Params;
 use reifydb_value::{config::ExtensionParams, error::ValueError};

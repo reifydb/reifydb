@@ -4,7 +4,7 @@
 use std::iter::repeat_n;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
+use reifydb_model::{interface::change::Diff, key::operator::state::group::GroupId};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
 

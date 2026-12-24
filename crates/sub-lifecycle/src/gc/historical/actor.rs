@@ -3,12 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::config::{ConfigKey, GetConfig},
-		store::EntryKind,
-	},
+	interface::catalog::config::{ConfigKey, GetConfig},
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
 		metrics::GcMetrics,

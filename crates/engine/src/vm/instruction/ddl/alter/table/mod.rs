@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRow,
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::Column, id::object::ViewId, object::ObjectId, table::Table},
 	internal_error,
 	key::{

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::flow::flow_queue_view_source_not_supported,
 	flow::operator::OperatorDef,
 	interface::catalog::{flow::OperatorId, view::ViewStorageKind},

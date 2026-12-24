@@ -4,13 +4,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionCommit;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{flow::OperatorId, id::buffer::QueueId},
-		store::MultiVersionCommit,
-	},
+	interface::catalog::{flow::OperatorId, id::buffer::QueueId},
 	key::{
 		any::TaggedKey,
 		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},

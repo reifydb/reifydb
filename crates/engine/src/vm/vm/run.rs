@@ -4,7 +4,7 @@
 use std::{mem, sync::Arc};
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

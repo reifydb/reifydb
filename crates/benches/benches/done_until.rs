@@ -11,7 +11,7 @@ use std::{
 
 use hdrhistogram::Histogram;
 use reifydb_benches::{BenchReport, env_list_usize, env_opt, env_select, env_u64, latency_histogram, merge};
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_transaction::multi::done_until::done_until::DoneUntil;
 use reifydb_value::value::duration::Duration as ValueDuration;

@@ -3,7 +3,8 @@
 
 use std::{collections::HashMap, future::Future, pin::Pin, sync::Arc};
 
-use reifydb_core::{actors::server::Operation, metrics::execution::ExecutionMetrics};
+use reifydb_core::actors::server::Operation;
+use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 use crate::execute::ExecuteError;

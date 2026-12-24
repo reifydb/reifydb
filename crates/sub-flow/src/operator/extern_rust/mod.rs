@@ -8,13 +8,13 @@ use std::{
 };
 
 use libloading::Symbol;
-use reifydb_core::{
+use reifydb_extension::loader::extern_load::ExternLoad;
+use reifydb_flow_async::operator::BoxedHostOperator;
+use reifydb_model::{
 	common::{OperatorClass, WindowRequirements},
 	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
-use reifydb_extension::loader::extern_load::ExternLoad;
-use reifydb_flow_async::operator::BoxedHostOperator;
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::{
 	config::ExtensionParams,

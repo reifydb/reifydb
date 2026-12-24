@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::{WindowNeeds, WindowRequirements, WindowSizeDomain};
+use reifydb_model::common::{WindowNeeds, WindowRequirements, WindowSizeDomain};
 
 use super::window_to_extern_c;
 

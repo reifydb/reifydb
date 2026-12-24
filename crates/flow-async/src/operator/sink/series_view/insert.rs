@@ -5,16 +5,16 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, layout::RowLayout, shape::registered::RegisteredRowShape, view::Row},
 };
-use reifydb_core::interface::{
-	catalog::{column::view_layout, storage::StorageId, view::View},
-	change::Diff,
-};
 use reifydb_flow::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows, sink_rows, table::dictionary::dictionary_encode_view_columns,
 	},
 	txn::Emit,
 	writer::series::FlowSeriesWriter,
+};
+use reifydb_model::interface::{
+	catalog::{column::view_layout, storage::StorageId, view::View},
+	change::Diff,
 };
 use reifydb_value::error::ValueError;
 use tracing::instrument;

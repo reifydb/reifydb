@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::{any::TaggedKey, procedure::ProcedureKey};
+use reifydb_model::key::{any::TaggedKey, procedure::ProcedureKey};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 

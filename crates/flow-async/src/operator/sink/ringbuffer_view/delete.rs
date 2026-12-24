@@ -7,18 +7,18 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
+use reifydb_flow::{
+	operator::sink::{partition::partition_rows, sink_rows, table::dictionary::dictionary_lookup_view_columns},
+	txn::Emit,
+	writer::ring::{FlowRingWriter, RingMetadata},
+};
+use reifydb_model::{
 	interface::{
 		catalog::{column::view_layout, view::View},
 		change::Diff,
 	},
 	key::operator::state::GroupStateKey,
 	ring::Ring,
-};
-use reifydb_flow::{
-	operator::sink::{partition::partition_rows, sink_rows, table::dictionary::dictionary_lookup_view_columns},
-	txn::Emit,
-	writer::ring::{FlowRingWriter, RingMetadata},
 };
 use reifydb_value::{
 	error::ValueError,

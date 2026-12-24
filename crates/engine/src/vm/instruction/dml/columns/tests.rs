@@ -14,7 +14,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::{
 		catalog::{

@@ -4,16 +4,14 @@
 use std::{mem::take, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::{event::EventBus, marker::MarkerSink, util::ioc::IocContainer};
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
 	execution::ExecutionResult,
 	interface::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin},
 	},
-	marker::MarkerSink,
-	util::ioc::IocContainer,
 };
 use reifydb_runtime::context::{
 	clock::{Clock, Instant},

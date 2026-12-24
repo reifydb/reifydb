@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_flow_async::transaction::output_watermark::*;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
-use reifydb_flow_async::transaction::output_watermark::*;
 use reifydb_transaction::watermark::WatermarkValue;
 use reifydb_value::factory::time::at_millis;
 

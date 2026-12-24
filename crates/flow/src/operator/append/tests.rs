@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{CommitVersion, TimeDomain},
 	flow::{
 		dag::{FlowBuilder, FlowDag},

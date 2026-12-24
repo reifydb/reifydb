@@ -3,7 +3,7 @@
 
 use std::sync::atomic::Ordering;
 
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 
 use crate::{flush::FlushCoordinator, types::DropMarker};
 

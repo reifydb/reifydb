@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::sumtype::SumTypeToCreate;
-use reifydb_core::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
+use reifydb_model::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateEventNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;

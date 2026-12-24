@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowFamily;
-use reifydb_core::{
+use reifydb_flow::operator::source::SourceOperator;
+use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::OperatorId,
@@ -13,7 +14,6 @@ use reifydb_core::{
 		object::ObjectId,
 	},
 };
-use reifydb_flow::operator::source::SourceOperator;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

@@ -6,7 +6,8 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::txn::FlowGet;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
@@ -28,7 +29,6 @@ use reifydb_core::{
 	row::row_shape_from_columns,
 	state::timer::TimerKind,
 };
-use reifydb_flow::txn::FlowGet;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,

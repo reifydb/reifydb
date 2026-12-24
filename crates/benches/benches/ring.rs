@@ -6,7 +6,7 @@ use std::thread;
 use reifydb::{Database, embedded};
 use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_list_u64, env_select, env_u64, latency_histogram};
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration, identity::IdentityId};
 

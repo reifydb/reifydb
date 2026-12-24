@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::{interface::catalog::dictionary::Dictionary, internal_error, value::rows::resolved_values};
+use reifydb_model::{interface::catalog::dictionary::Dictionary, internal_error, value::rows::resolved_values};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -3,7 +3,7 @@
 
 use std::{fmt::Display, ops::Bound};
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	interface::{catalog::partition::PartitionColumn, resolved::object::ResolvedObject},
 };

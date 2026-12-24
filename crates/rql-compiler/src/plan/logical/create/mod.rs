@@ -32,7 +32,7 @@ use reifydb_catalog::{
 	catalog::view::ViewColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		partition::PartitionColumn,
 		property::{ColumnPropertyKind, ColumnSaturationStrategy},

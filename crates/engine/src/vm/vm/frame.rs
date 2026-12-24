@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_compiler::compiler::Compiled;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::instruction::Instruction;

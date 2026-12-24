@@ -3,9 +3,8 @@
 
 use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use reifydb_core::{
-	actors::flow::CellsScanned,
-	commit::tracker::WriteTracker,
+use reifydb_core::{actors::flow::CellsScanned, commit::tracker::WriteTracker};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeDomain},
 	flow::{
 		dag::FlowDag,

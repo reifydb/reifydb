@@ -8,7 +8,7 @@ pub(crate) mod sumtype;
 use std::{collections::HashMap, mem, sync::Arc, vec::IntoIter};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
 	value::rows::typed_rows,
 };

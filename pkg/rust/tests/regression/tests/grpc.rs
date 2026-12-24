@@ -3,7 +3,7 @@
 
 use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
-use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, core::util::retry::retry, server};
+use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, model::util::retry::retry, server};
 use reifydb_client::{GrpcClient, WireFormat};
 use reifydb_testing::{prelude::*, testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;

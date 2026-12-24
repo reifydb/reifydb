@@ -11,11 +11,12 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	interface::version::{ComponentType, HasVersion, SystemVersion},
-	lifecycle::{class::LifecycleClass, coverage::LifecycleCoverage},
-};
+use reifydb_core::lifecycle::coverage::LifecycleCoverage;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::version::{ComponentType, HasVersion, SystemVersion},
+	lifecycle::class::LifecycleClass,
+};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorHandle},
 	shutdown::{Shutdown, ShutdownErrors},

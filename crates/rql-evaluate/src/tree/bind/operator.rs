@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::property::ColumnSaturationStrategy;
+use reifydb_model::interface::catalog::property::ColumnSaturationStrategy;
 use reifydb_rql_expression::{
 	Expression,
 	binary::{BetweenExpression, XorExpression},

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
+use reifydb_model::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_policy::reject_body_scan;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::CreatePolicyNode;

@@ -9,10 +9,10 @@ mod host {
 	use std::sync::Arc;
 
 	use reifydb_codec::frame::Frame;
-	use reifydb_core::{
-		actors::server::{
-			ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, build_server_message,
-		},
+	use reifydb_core::actors::server::{
+		ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, build_server_message,
+	};
+	use reifydb_model::{
 		interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		metrics::execution::ExecutionMetrics,
 	};

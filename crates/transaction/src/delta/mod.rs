@@ -4,11 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::wal::CommitLayer;
+use reifydb_model::{
 	common::SourceVersion,
 	delta::{Delta, RemoveAnnounce, SetPre},
 	key::any::TaggedKey,
-	wal::CommitLayer,
 };
 
 use crate::multi::types::DeltaEntry;

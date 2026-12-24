@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		catalog::{primary_key_invalid_type, table_not_found},
 		query::column_not_found,

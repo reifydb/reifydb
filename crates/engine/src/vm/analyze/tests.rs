@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::id::object::TableId,
 	key::{any::TaggedKey, row::RowKey},
 };

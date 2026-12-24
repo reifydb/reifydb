@@ -4,7 +4,8 @@
 use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
-use reifydb_core::interface::{catalog::object::ObjectId, store::SingleVersionRange};
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_model::interface::catalog::object::ObjectId;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_single::SingleStore;
 use reifydb_value::{error::ValueError, util::hex::encode as hex_encode};

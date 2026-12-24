@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
+use reifydb_model::interface::{catalog::flow::OperatorId, change::Change};
 use reifydb_value::error::ValueError;
 
 pub struct SortOperator {

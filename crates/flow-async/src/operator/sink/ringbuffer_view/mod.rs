@@ -9,7 +9,12 @@ use reifydb_codec::{
 	key::{encode_u64_asc, encoded::EncodedKey},
 	row::{layout::RowLayout, pod::EncodedPodRow, shape::registered::RegisteredRowShape},
 };
-use reifydb_core::{
+use reifydb_flow::{
+	operator::sink::{SinkPlan, partition::forget_partition},
+	txn::{FlowBatch, FlowGet},
+	writer::ring::{RingMetadata, ring_row_encoded},
+};
+use reifydb_model::{
 	interface::{
 		catalog::{
 			flow::OperatorId,
@@ -35,11 +40,6 @@ use reifydb_core::{
 	partition::layout::PartitionLayout,
 	ring::{Evicted, MetadataWrite, Ring},
 	state::typed::typed_key,
-};
-use reifydb_flow::{
-	operator::sink::{SinkPlan, partition::forget_partition},
-	txn::{FlowBatch, FlowGet},
-	writer::ring::{RingMetadata, ring_row_encoded},
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{

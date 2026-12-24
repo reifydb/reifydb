@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::{operator::state::seal::rule::SEAL_GATE_STEP, timer::wheel::TimerWheel, transaction::FlowTransaction};

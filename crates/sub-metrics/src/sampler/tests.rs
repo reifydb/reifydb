@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::catalog::id::object::ViewId,
-	marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency},
-};
+use reifydb_core::marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency};
+use reifydb_model::interface::catalog::id::object::ViewId;
 use reifydb_value::value::{digest::Digest, value_type::ValueType};
 
 use super::*;

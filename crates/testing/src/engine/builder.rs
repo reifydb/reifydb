@@ -7,11 +7,7 @@ use reifydb_auth::registry::AuthenticationRegistry;
 use reifydb_catalog::{bootstrap::bootstrap_root_namespaces, cache::CatalogCache, catalog::Catalog};
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
-	common::CommitVersion,
-	default::{self, wal::SEGMENT_BYTES},
 	event::{EventBus, transaction::PostCommitEvent},
-	flow::dag::FlowDag,
-	interface::catalog::config::ConfigKey,
 	util::ioc::IocContainer,
 };
 use reifydb_engine::{
@@ -20,6 +16,12 @@ use reifydb_engine::{
 	vm::services::EngineConfig,
 };
 use reifydb_extension::block_encoding::registry::BlockEncodings;
+use reifydb_model::{
+	common::CommitVersion,
+	default::{self, wal::SEGMENT_BYTES},
+	flow::dag::FlowDag,
+	interface::catalog::config::ConfigKey,
+};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
 use reifydb_runtime::{

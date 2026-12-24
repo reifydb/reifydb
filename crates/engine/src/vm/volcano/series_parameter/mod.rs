@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::series::SeriesKey;
+use reifydb_model::interface::catalog::series::SeriesKey;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::{PartitionKey, SeriesBound};
 use reifydb_transaction::transaction::Transaction;

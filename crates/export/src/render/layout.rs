@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_core::interface::catalog::column::Column;
+use reifydb_model::interface::catalog::column::Column;
 use reifydb_value::value::constraint::Constraint;
 
 use crate::model::NameResolver;

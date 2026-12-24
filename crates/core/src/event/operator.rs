@@ -3,12 +3,10 @@
 
 use std::path::PathBuf;
 
+use reifydb_model::common::{OperatorClass, WindowRequirements};
 use reifydb_value::value::constraint::TypeConstraint;
 
-use crate::{
-	common::{OperatorClass, WindowRequirements},
-	define_event,
-};
+use crate::define_event;
 
 #[derive(Debug, Clone)]
 pub struct OperatorColumn {

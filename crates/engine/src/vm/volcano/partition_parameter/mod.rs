@@ -6,8 +6,8 @@ pub(crate) mod span;
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{interface::catalog::object::ObjectId, internal_error, partition::partition_of_exact_values};
 use reifydb_flow::compiler::child_plans;
+use reifydb_model::{interface::catalog::object::ObjectId, internal_error, partition::partition_of_exact_values};
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_rql_plan::{

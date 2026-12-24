@@ -7,7 +7,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::identity::{Identity, IdentityAttribute},
 	value::cast::cast_value,
 };

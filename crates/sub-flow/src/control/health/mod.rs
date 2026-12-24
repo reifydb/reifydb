@@ -9,12 +9,12 @@ use std::{
 	},
 };
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, FlowStatus},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

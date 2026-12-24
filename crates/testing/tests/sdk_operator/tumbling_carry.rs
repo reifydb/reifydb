@@ -5,7 +5,7 @@
 //! window's carried close, so the carry must rotate exactly once per boundary crossing and
 //! survive Updates and Removes inside the current window.
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

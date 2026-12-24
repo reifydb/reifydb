@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::id::object::NamespaceId, partition::partition_of_exact_values};
+use reifydb_model::{interface::catalog::id::object::NamespaceId, partition::partition_of_exact_values};
 use reifydb_value::value::{Value, datetime::DateTime};
 
 use super::*;

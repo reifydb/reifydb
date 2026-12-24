@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 use rusqlite::{Connection, Error as SqliteError, Transaction as SqliteTransaction, TransactionBehavior, params};
 

@@ -11,9 +11,9 @@ use reifydb_catalog::{
 		table::{TableColumnToCreate, TableToCreate},
 	},
 };
-use reifydb_core::{
+use reifydb_core::event::EventBus;
+use reifydb_model::{
 	common::TimeSource,
-	event::EventBus,
 	interface::catalog::id::{
 		column::ColumnId,
 		durability::Durability,

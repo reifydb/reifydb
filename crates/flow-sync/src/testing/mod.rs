@@ -12,8 +12,10 @@ use reifydb_codec::{
 	row::{bytes::EncodedBytes, shape::registered::RegisteredRowShape},
 };
 #[cfg(any(test, feature = "testing"))]
-use reifydb_core::row::row_shape_from_columns;
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Resolve};
+#[cfg(any(test, feature = "testing"))]
+use reifydb_model::row::row_shape_from_columns;
+use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
@@ -28,8 +30,6 @@ use reifydb_core::{
 		change::Diff,
 	},
 };
-#[cfg(any(test, feature = "testing"))]
-use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_runtime::context::clock::MockClock;
 use reifydb_value::{
 	error::ValueError,

@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	interface::catalog::object::ObjectId, key::event_time_watermark::EventTimeWatermarkKey,
 	lifecycle::event_time::EventTimeReader,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
 	change::{Change, OperationType, RowChange, TransactionalCatalogChanges},

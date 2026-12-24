@@ -4,7 +4,8 @@
 use std::{collections::HashMap, iter};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::txn::Intern;
+use reifydb_model::{
 	common::ChangeVersion,
 	flow::{dag::FlowDag, operator::FlowNode},
 	interface::{
@@ -12,7 +13,6 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin},
 	},
 };
-use reifydb_flow::txn::Intern;
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 

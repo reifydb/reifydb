@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{
 	error::ValueError,

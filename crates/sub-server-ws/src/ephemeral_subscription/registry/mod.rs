@@ -6,7 +6,7 @@ use reifydb_codec::{
 	json::to::convert_frames,
 	wire::WireFormat as ClientWireFormat,
 };
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::{
 	envelope::encode_rbcf_change_envelope,
 	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},

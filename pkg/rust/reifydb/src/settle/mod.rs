@@ -19,8 +19,8 @@ use std::fmt;
 #[cfg(reifydb_dst)]
 use passes::Passes;
 #[cfg(reifydb_dst)]
-use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
-use reifydb_core::{
+use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
+use reifydb_model::{
 	commit::position::FlowCaughtUpPosition, common::CommitVersion,
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
 	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, internal,

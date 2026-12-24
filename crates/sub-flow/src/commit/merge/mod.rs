@@ -8,14 +8,12 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
-	common::{CommitVersion, SourceVersion},
-	interface::{
-		catalog::{flow::FlowId, object::ObjectId},
-		commit::CommitEntry,
-	},
-};
+use reifydb_core::interface::commit::CommitEntry;
 use reifydb_engine::lift::entry_changed_objects;
+use reifydb_model::{
+	common::{CommitVersion, SourceVersion},
+	interface::catalog::{flow::FlowId, object::ObjectId},
+};
 use reifydb_value::reifydb_assertions;
 use rustc_hash::FxHashSet;
 

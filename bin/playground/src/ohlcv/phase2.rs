@@ -16,8 +16,8 @@ use reifydb::{
 		block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values,
 		persist::serialize_block, store::ColumnStore,
 	},
-	core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	embedded,
+	model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
 	value::{

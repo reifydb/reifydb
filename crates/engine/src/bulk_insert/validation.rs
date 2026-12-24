@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::column::Column;
+use reifydb_model::interface::catalog::column::Column;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
 use super::coerce::RowCoercer;

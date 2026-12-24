@@ -6,7 +6,7 @@ use std::{
 	fmt::{self, Display, Formatter},
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::internal::internal,
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::KeyspaceId,

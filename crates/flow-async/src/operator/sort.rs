@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_flow::operator::sort::SortOperator;
+use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_value::error::ValueError;
 
 use crate::operator::{HostOperator, OperatorOutput, host::HostContext};

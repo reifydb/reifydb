@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
 	common::{TimeDomain, WindowKind, WindowSize},
 	flow::{
 		dag::FlowBuilder,
@@ -24,7 +25,6 @@ use reifydb_core::{
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 	state::timer::TimerKind,
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{
 	RuntimeContext,

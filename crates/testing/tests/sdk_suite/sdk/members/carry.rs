@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::ApplyWith,
-};
 use reifydb_flow_async::{
 	operator::state::seal::coord::Coord,
 	window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan},
+};
+use reifydb_model::{
+	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::ApplyWith,
 };
 use reifydb_sdk::{
 	error::SdkError,

@@ -4,12 +4,6 @@
 use std::{env, process::Command};
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	operator_with::{ApplyWith, Windows, WithSpan},
-};
 use reifydb_flow_async::window::{
 	accumulator::{
 		TailShare, WindowAccumulator,
@@ -18,6 +12,12 @@ use reifydb_flow_async::window::{
 	coord::ByDateTime,
 	settings::WindowSettings,
 	span::WindowSpan,
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	operator_with::{ApplyWith, Windows, WithSpan},
 };
 use reifydb_sdk::{
 	error::SdkError,

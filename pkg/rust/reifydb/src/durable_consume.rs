@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_sub_subscription_durable::consumer::{
 	DurableSubscriptionConsumers,
 	request::{Acknowledgement, ConsumeOptions, ConsumeRequest},

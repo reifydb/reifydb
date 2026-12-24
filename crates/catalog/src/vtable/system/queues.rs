@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{partition::declare_partition_by, vtable::VTable};
+use reifydb_model::interface::catalog::{partition::declare_partition_by, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

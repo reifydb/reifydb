@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
+use reifydb_model::{common::CommitVersion, metrics::heap::HeapSize};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::util::cowvec::CowVec;
 

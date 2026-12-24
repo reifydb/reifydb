@@ -12,7 +12,7 @@ use std::{
 	slice,
 };
 
-use reifydb_core::{metrics::heap::OperatorSample, state::timer::TimerKind};
+use reifydb_model::{metrics::heap::OperatorSample, state::timer::TimerKind};
 use reifydb_value::value::{datetime::DateTime, diff_type::DiffType};
 use tracing::{error, instrument, warn};
 

@@ -3,17 +3,17 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	coord::{ByDateTime, ByU8},
+	settings::WindowSettings,
+	span::WindowSpan,
+};
+use reifydb_model::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::HeapSize,
 	operator_with::ApplyWith,
-};
-use reifydb_flow_async::window::{
-	coord::{ByDateTime, ByU8},
-	settings::WindowSettings,
-	span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,

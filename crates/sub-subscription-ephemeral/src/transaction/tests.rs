@@ -7,8 +7,9 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, store::RowLimit},
+use reifydb_core::interface::store::RowLimit;
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
 	},

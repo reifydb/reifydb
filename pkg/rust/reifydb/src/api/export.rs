@@ -4,7 +4,16 @@
 use std::{collections::HashSet, fs, path::Path};
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::{
+use reifydb_export::{
+	error::ExportError,
+	model::{
+		ExportModel, NameResolver, ObjectRows, QueueExport, ResolvedDictionary, ResolvedSumType,
+		ResolvedVariant, RingBufferExport, SeriesExport, TableExport,
+	},
+	options::{ExportOptions, ExportSelection, ObjectKind},
+	render::render_script,
+};
+use reifydb_model::{
 	interface::catalog::{
 		column::Column,
 		dictionary::Dictionary,
@@ -20,15 +29,6 @@ use reifydb_core::{
 	},
 	internal,
 	row::RowSettings,
-};
-use reifydb_export::{
-	error::ExportError,
-	model::{
-		ExportModel, NameResolver, ObjectRows, QueueExport, ResolvedDictionary, ResolvedSumType,
-		ResolvedVariant, RingBufferExport, SeriesExport, TableExport,
-	},
-	options::{ExportOptions, ExportSelection, ObjectKind},
-	render::render_script,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

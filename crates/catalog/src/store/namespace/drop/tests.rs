@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::dag::FlowDag, interface::catalog::id::object::NamespaceId};
+use reifydb_model::{flow::dag::FlowDag, interface::catalog::id::object::NamespaceId};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::value_type::ValueType};

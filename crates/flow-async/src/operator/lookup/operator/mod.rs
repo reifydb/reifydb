@@ -9,8 +9,9 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::{
-	commit::tracker::TrackerLease,
+use reifydb_core::commit::tracker::TrackerLease;
+use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_model::{
 	common::JoinType,
 	flow::operator::LookupObject,
 	interface::{
@@ -21,7 +22,6 @@ use reifydb_core::{
 	internal_err,
 	key::operator::state::group::GroupId,
 };
-use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::RuntimeContext;

@@ -4,10 +4,8 @@
 use std::{collections::BTreeMap, num::NonZeroU64, ops::Bound};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	interface::store::{RowLimit, WalkStep},
-	key::operator::state::{GroupStateKey, KeyspaceId, group_key::GroupStateRange, mask::KeyspaceMask},
-};
+use reifydb_core::interface::store::{RowLimit, WalkStep};
+use reifydb_model::key::operator::state::{GroupStateKey, KeyspaceId, group_key::GroupStateRange, mask::KeyspaceMask};
 use reifydb_testing::keyspace::suffix_bytes;
 
 use super::{

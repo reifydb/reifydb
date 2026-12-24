@@ -11,7 +11,7 @@ use std::{
 	thread,
 };
 
-use reifydb_core::error::diagnostic::internal::shutdown;
+use reifydb_model::error::diagnostic::internal::shutdown;
 use reifydb_runtime::{context::spawner::TaskError, pool::Pools, sync::mutex::Mutex};
 use reifydb_value::error::ValueError;
 use vortex_buffer::ByteBuffer;

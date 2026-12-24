@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 #[cfg(not(reifydb_dst))]
 use std::thread;
 
-use reifydb_core::{
+use reifydb_model::{
 	commit::position::FlowCaughtUpPosition,
 	common::CommitVersion,
 	interface::{

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::{
-		catalog::{flow::OperatorId, identity::Identity},
-		store::WalkStep,
-	},
+use reifydb_core::interface::store::WalkStep;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::catalog::{flow::OperatorId, identity::Identity},
 	key::operator::state::{KeyspaceId, range::node_range},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_store_operator::api::StateRead;
 use reifydb_transaction::transaction::Transaction;

@@ -4,7 +4,7 @@
 use std::fmt::Display;
 
 use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape};
-use reifydb_core::{
+use reifydb_model::{
 	common::{TimeDomain, TimeSource},
 	internal_err,
 };

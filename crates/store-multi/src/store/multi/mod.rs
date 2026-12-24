@@ -18,15 +18,15 @@ use std::{
 
 use keys::Keys;
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{
+use reifydb_core::interface::store::{
+	EntryKind, MultiVersionBatch, MultiVersionRow, MultiVersionStore, classify_key_of, classify_range,
+};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::Delta,
 	interface::{
 		catalog::{id::durability::Durability, storage::StorageId},
-		store::{
-			EntryKind, MultiVersionBatch, MultiVersionRow, MultiVersionStore, classify_key_of,
-			classify_range, cursor::Cursor,
-		},
+		store::cursor::Cursor,
 	},
 	key::{
 		any::TaggedKey,

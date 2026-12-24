@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_value::error::ValueError;
 
 use crate::chaos::operator::forget_pass::StateFootprint;

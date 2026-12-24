@@ -4,7 +4,8 @@
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::txn::{Emit, FlowStorageTransaction, Intern};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::{
@@ -14,7 +15,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_flow::txn::{Emit, FlowStorageTransaction, Intern};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};

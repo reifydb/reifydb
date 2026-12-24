@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::interface::{catalog::identity::GrantedRole, store::MultiVersionRow};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::interface::catalog::identity::GrantedRole;
 use reifydb_value::error::ValueError;
 
 use crate::store::granted_role::shape::granted_role;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	core::{
+	model::{
 		interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 		metrics::heap::HeapSize,
 	},

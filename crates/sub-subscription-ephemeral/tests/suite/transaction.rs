@@ -5,8 +5,10 @@ use std::{collections::HashMap, slice, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow::txn::FlowGet;
+use reifydb_flow_async::transaction::{FlowTransaction, state::StateExtension, substrate::FlowSubstrate};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		id::{buffer::QueueId, object::TableId},
@@ -14,8 +16,6 @@ use reifydb_core::{
 	},
 	key::{queue::QueueDeduplicationKey, row::RowKey},
 };
-use reifydb_flow::txn::FlowGet;
-use reifydb_flow_async::transaction::{FlowTransaction, state::StateExtension, substrate::FlowSubstrate};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;
 use reifydb_testing::{

@@ -4,11 +4,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
+use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
 };
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,

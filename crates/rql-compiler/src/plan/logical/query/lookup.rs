@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::operation::{lookup_block_not_bare_from, lookup_using_not_partition};
+use reifydb_model::error::diagnostic::operation::{lookup_block_not_bare_from, lookup_using_not_partition};
 use reifydb_rql_syntax::ast::ast::query::{AstLookup, JoinConnector};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError};

@@ -12,7 +12,15 @@ use reifydb_codec::{
 	key::encoded::EncodedKeyRange,
 	row::{pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
+use reifydb_flow::txn::Resolve;
+use reifydb_flow_async::{
+	operator::{
+		host::HostContext,
+		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
+	},
+	transaction::{LookupAt, join_forget::JoinDueEntry},
+};
+use reifydb_model::{
 	common::{CommitVersion, OperatorClass, SourceVersion},
 	interface::catalog::{
 		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
@@ -42,14 +50,6 @@ use reifydb_core::{
 		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 		typed::SuffixBytes,
 	},
-};
-use reifydb_flow::txn::Resolve;
-use reifydb_flow_async::{
-	operator::{
-		host::HostContext,
-		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
-	},
-	transaction::{LookupAt, join_forget::JoinDueEntry},
 };
 use reifydb_value::{
 	error::ValueError,

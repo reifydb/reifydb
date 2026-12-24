@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_core::{
+use reifydb_model::{
 	flow::operator::{LookupObject, OperatorDef},
 	interface::catalog::id::object::NamespaceId,
 };

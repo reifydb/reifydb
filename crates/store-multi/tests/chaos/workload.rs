@@ -10,10 +10,10 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::store::{MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious},
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

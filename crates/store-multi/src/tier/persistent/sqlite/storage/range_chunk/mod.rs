@@ -4,7 +4,7 @@
 mod partitioned;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::internal::internal,
 	interface::catalog::storage::StorageId,
 	metrics::scan::{record_dead_entries, record_stored_rows_read},

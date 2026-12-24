@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	authentication_method::AuthenticationMethod, change::CatalogTrackAuthenticationMethodChangeOperations,
 };
 use reifydb_value::error::ValueError;

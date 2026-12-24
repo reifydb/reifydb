@@ -9,16 +9,16 @@
 use std::sync::Arc;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::catalog::flow::OperatorId,
-	key::operator::state::OperatorStateKey,
-	state::timer::TimerKind,
-};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::{
 	operator::window::operator::{WindowConfig, WindowOperator},
 	timer::Timer,
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::catalog::flow::OperatorId,
+	key::operator::state::OperatorStateKey,
+	state::timer::TimerKind,
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;

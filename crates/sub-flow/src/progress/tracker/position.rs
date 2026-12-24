@@ -6,12 +6,10 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_core::interface::commit::CommitEntry;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
-	interface::{
-		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
-		commit::CommitEntry,
-	},
+	interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 };
 use reifydb_runtime::sync::rwlock::RwLock;
 

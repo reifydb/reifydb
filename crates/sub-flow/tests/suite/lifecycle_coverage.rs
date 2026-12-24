@@ -6,7 +6,8 @@
 //! so the report accounts only for the store-side classes.
 
 use reifydb::{WithSubsystem, embedded};
-use reifydb_core::lifecycle::{class::LifecycleClass, coverage::LifecycleCoverage};
+use reifydb_core::lifecycle::coverage::LifecycleCoverage;
+use reifydb_model::lifecycle::class::LifecycleClass;
 
 /// Executors that exist only when the store has the tier they operate on. On a memory store the
 /// factory skips them, so their classes have no owner and the boot report names them - accurate,

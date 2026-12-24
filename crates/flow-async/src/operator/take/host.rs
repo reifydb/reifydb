@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::operator::source::decode_change;
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -12,7 +13,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_flow::operator::source::decode_change;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
 

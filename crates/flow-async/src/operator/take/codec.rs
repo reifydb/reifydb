@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
 	view::{Row, RowSlot},
 };
-use reifydb_core::internal_err;
+use reifydb_model::internal_err;
 use reifydb_value::{
 	error::ValueError,
 	value::{

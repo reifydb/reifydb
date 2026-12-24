@@ -4,10 +4,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
-	actors::{flow::ScannedRows, pending::Pending},
-	interface::catalog::flow::OperatorId,
-};
+use reifydb_core::actors::flow::ScannedRows;
+use reifydb_model::{actors::pending::Pending, interface::catalog::flow::OperatorId};
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 

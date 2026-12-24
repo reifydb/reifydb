@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{actors::pending::Pending, commit::tracker::WriteTracker, common::CommitVersion};
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_model::{actors::pending::Pending, common::CommitVersion};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,

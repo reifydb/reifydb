@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
 	error::ValueError,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::{OperatorClass, WindowNeeds, WindowSizeDomain};
+use reifydb_model::common::{OperatorClass, WindowNeeds, WindowSizeDomain};
 use reifydb_sdk::flow::operator::extern_c::wire::descriptor::ExternCWindowRequirements;
 
 use super::{decode_class, decode_window};

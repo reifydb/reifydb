@@ -3,7 +3,7 @@
 
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
+use reifydb_model::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

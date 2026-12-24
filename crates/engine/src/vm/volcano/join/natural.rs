@@ -10,8 +10,8 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{common::JoinType, error::diagnostic::operation, internal_error};
 use reifydb_flow::time_domain::JoinTime;
+use reifydb_model::{common::JoinType, error::diagnostic::operation, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;

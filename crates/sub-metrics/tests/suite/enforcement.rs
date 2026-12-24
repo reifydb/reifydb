@@ -9,7 +9,8 @@ use reifydb_catalog::{
 	vtable::user::{UserVTable, UserVTableColumn},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
+use reifydb_core::event::EventBus;
+use reifydb_model::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 

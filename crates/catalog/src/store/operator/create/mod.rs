@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use postcard::to_stdvec;
-use reifydb_core::{
+use reifydb_model::{
 	flow::operator::FlowNode,
 	interface::catalog::flow::FlowId,
 	internal,

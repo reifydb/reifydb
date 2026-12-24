@@ -26,7 +26,14 @@ use reifydb_codec::{
 		view::{Row, RowBase},
 	},
 };
-use reifydb_core::{
+use reifydb_flow::operator::sink::table::TableSink;
+use reifydb_flow_async::{
+	operator::sink::{
+		DurableSink, ringbuffer_view::SinkRingBufferViewOperator, series_view::SinkSeriesViewOperator,
+	},
+	transaction::deferred::DeferredTransaction,
+};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
 	interface::{
@@ -49,13 +56,6 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 	row::row_shape_from_columns,
-};
-use reifydb_flow::operator::sink::table::TableSink;
-use reifydb_flow_async::{
-	operator::sink::{
-		DurableSink, ringbuffer_view::SinkRingBufferViewOperator, series_view::SinkSeriesViewOperator,
-	},
-	transaction::deferred::DeferredTransaction,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing::{

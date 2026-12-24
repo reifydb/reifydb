@@ -8,7 +8,7 @@ pub(crate) mod requirements;
 use std::iter::once;
 
 use reifydb_catalog::{catalog::view::ViewColumnToCreate, store::view::create::ViewStorage};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{column::ColumnIndex, view::ViewSortKey},
 	sort::SortKey,
 };

@@ -6,7 +6,7 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::{commit::position::ReaderPosition, common::CommitVersion};
+use reifydb_model::{commit::position::ReaderPosition, common::CommitVersion};
 
 use crate::progress::tracker::FlowPositionTracker;
 

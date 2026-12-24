@@ -9,17 +9,19 @@ use std::{
 
 use reifydb_codec::log::{LogOffset, record::HEADER_BYTES};
 use reifydb_core::{
-	common::CommitVersion,
-	default::{query::ORACLE_LSN_STEP, wal::SEGMENT_BYTES},
-	delta::Delta,
 	interface::{
-		catalog::{flow::OperatorId, id::durability::Durability},
 		commit::FlowWal,
 		store::{WalFloorCheckpoint, classify_key_of},
 	},
+	wal::WalRecord,
+};
+use reifydb_model::{
+	common::CommitVersion,
+	default::{query::ORACLE_LSN_STEP, wal::SEGMENT_BYTES},
+	delta::Delta,
+	interface::catalog::{flow::OperatorId, id::durability::Durability},
 	key::operator::state::GroupStateKey,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
-	wal::WalRecord,
 };
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},

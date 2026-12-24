@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	default,
 	lifecycle::metrics::LifecycleMetrics,
 	metrics::sample::{MetricKind, MetricsSample, Reading},

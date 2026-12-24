@@ -19,11 +19,10 @@ use std::{
 };
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	actors::{
-		flow::{CellsScanned, ForgetScanned, ScannedRows},
-		pending::Pending,
-	},
+use reifydb_core::actors::flow::{CellsScanned, ForgetScanned, ScannedRows};
+use reifydb_flow::analyzer::{FlowDependencyGraph, FlowGraphAnalyzer};
+use reifydb_model::{
+	actors::pending::Pending,
 	common::TimeDomain,
 	flow::dag::FlowDag,
 	interface::catalog::{
@@ -33,7 +32,6 @@ use reifydb_core::{
 	},
 	internal_err,
 };
-use reifydb_flow::analyzer::{FlowDependencyGraph, FlowGraphAnalyzer};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock};
 use reifydb_value::error::ValueError;

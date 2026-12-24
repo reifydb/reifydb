@@ -4,7 +4,7 @@
 pub mod dimensions;
 pub mod extras;
 
-use reifydb_core::profiler::ProfilerCategoryId;
+use reifydb_model::profiler::ProfilerCategoryId;
 use reifydb_value::value::duration::Duration;
 use serde::{Deserialize, Serialize};
 

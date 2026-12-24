@@ -36,7 +36,7 @@ impl RangeBatch {
 	}
 }
 
-pub type RangeCursor = reifydb_core::interface::store::cursor::RangeCursor;
+pub type RangeCursor = reifydb_model::interface::store::cursor::RangeCursor;
 
 pub trait TierStorage: Send + Sync + Clone + 'static {
 	fn get(&self, ctx: &TransactionContext, keys: &[&[u8]]) -> Result<Vec<Option<CowVec<u8>>>, ValueError>;

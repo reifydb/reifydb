@@ -6,15 +6,12 @@ use std::sync::{
 	atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{change::Change, commit::CommitEntry},
-	internal_error,
-};
+use reifydb_core::interface::commit::CommitEntry;
 use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_lifted_objects, lift_entry_changes},
 };
+use reifydb_model::{common::CommitVersion, interface::change::Change, internal_error};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::mutex::Mutex,

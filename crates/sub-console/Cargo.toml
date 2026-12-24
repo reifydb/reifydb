@@ -13,6 +13,7 @@ default = []
 [dependencies]
 reifydb-console-protocol = { workspace = true }
 reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sub-api = { workspace = true }
 reifydb-sub-server-ws = { workspace = true }

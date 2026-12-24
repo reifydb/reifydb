@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
+use reifydb_model::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql_compiler::expression::variant::{resolve_enum_equality, text_literal};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{

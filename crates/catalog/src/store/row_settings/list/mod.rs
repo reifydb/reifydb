@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::storage::StorageId,
 	key::{any::TaggedKey, row::meta::RowSettingsKey},
 	row::RowSettings,

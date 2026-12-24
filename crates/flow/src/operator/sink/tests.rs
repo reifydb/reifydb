@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	shape::{RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	table::EncodedTableRow,
 };
-use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
+use reifydb_model::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value,

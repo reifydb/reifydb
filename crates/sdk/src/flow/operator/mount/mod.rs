@@ -13,7 +13,11 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 };
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::{BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext},
+	timer::Timer,
+};
+use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -21,10 +25,6 @@ use reifydb_core::{
 	},
 	internal_err,
 	metrics::heap::OperatorSample,
-};
-use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext},
-	timer::Timer,
 };
 use reifydb_runtime::fatal::{
 	describe_payload, fatal, is_armed,

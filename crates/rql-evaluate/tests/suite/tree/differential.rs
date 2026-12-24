@@ -3,7 +3,7 @@
 
 use ethnum::I256;
 use reifydb_codec::row::view::Row;
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	evaluate::TargetColumn,
 };

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use rusqlite::{params_from_iter, types::Value};
 use tracing::instrument;
 

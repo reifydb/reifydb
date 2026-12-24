@@ -15,12 +15,12 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_flow::context::FlowContext;
-use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;

@@ -10,11 +10,11 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField, number::OperatorShapeNumber},
 	view::{Row, RowSlot},
 };
-use reifydb_core::{internal_err, key::operator::state::group::GroupId};
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::source::{decoded_type, dictionary_column},
 };
+use reifydb_model::{internal_err, key::operator::state::group::GroupId};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

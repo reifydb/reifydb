@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::column_block::ColumnStats, value::stats::ValueRange};
+use reifydb_model::{interface::catalog::column_block::ColumnStats, value::stats::ValueRange};
 use reifydb_value::{error::ValueError, value::value_type::field::FieldType};
 use vortex_array::ArrayRef;
 use vortex_session::VortexSession;

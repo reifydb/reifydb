@@ -10,7 +10,7 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::operation::distinct_key_unkeyable, interface::change::Diff,
 	key::operator::state::group::GroupId, value::key::extend_key,
 };

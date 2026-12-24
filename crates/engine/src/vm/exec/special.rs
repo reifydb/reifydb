@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::Variable;

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{error::diagnostic::internal::internal, interface::store::EntryKind};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::error::diagnostic::internal::internal;
 use reifydb_value::{error, error::ValueError, value::datetime::DateTime};
 use rusqlite::{ToSql, params_from_iter};
 

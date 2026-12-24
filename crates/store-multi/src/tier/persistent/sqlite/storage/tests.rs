@@ -7,13 +7,14 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::{SHAPE_HEADER_SIZE, write_storage_time},
 };
-use reifydb_core::{
+use reifydb_core::interface::store::EntryLayout;
+use reifydb_model::{
 	interface::{
 		catalog::{
 			id::{buffer::SeriesId, object::TableId},
 			storage::StorageId,
 		},
-		store::{EntryLayout, cursor::Cursor},
+		store::cursor::Cursor,
 	},
 	key::{
 		any::TaggedKey,

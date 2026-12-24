@@ -4,8 +4,8 @@
 use std::{collections::HashMap, fmt::Debug};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
+use reifydb_model::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 
 use crate::window::engine::tumbling::stage::{
 	Stage,

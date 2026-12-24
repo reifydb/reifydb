@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{queue::EncodedQueueRow, shape::RowShape};
-use reifydb_core::{interface::catalog::queue::Queue, partition, partition::QueuePlacement};
+use reifydb_model::{interface::catalog::queue::Queue, partition, partition::QueuePlacement};
 use reifydb_value::error::ValueError;
 
 pub fn ordered_by_index(queue: &Queue) -> Result<Option<usize>, ValueError> {

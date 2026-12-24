@@ -6,8 +6,9 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_core::{
-	interface::{catalog::flow::OperatorId, store::WalFloorCheckpoint},
+use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},

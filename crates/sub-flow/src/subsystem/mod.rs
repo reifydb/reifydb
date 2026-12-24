@@ -25,20 +25,10 @@ use extern_rust::load_extern_rust_operators;
 use reifydb_core::{
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
-		position::{FlowCaughtUpPosition, ReaderPosition},
 		queue::{CommitQueue, FlowQueuePosition},
 	},
 	event::operator::OperatorLoadedEvent,
-	interface::{
-		WithEventBus,
-		catalog::config::{ConfigKey, GetConfig},
-		flow::{
-			FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler, FlowUnreadSampler,
-			FlowWakeTrigger,
-		},
-		version::{ComponentType, HasVersion, SystemVersion},
-	},
-	lifecycle::floor::ConsumerPositions,
+	interface::WithEventBus,
 	marker::LatencyConsumer,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
@@ -47,6 +37,18 @@ use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheckRe
 use reifydb_flow_async::{
 	operator::metrics::{OperatorMetricsCollector, OperatorMetricsRegistry},
 	transaction::substrate::FlowSubstrate,
+};
+use reifydb_model::{
+	commit::position::{FlowCaughtUpPosition, ReaderPosition},
+	interface::{
+		catalog::config::{ConfigKey, GetConfig},
+		flow::{
+			FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler, FlowUnreadSampler,
+			FlowWakeTrigger,
+		},
+		version::{ComponentType, HasVersion, SystemVersion},
+	},
+	lifecycle::floor::ConsumerPositions,
 };
 use reifydb_runtime::{
 	actor::system::ActorSpawner,

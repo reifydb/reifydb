@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::queue_deduplication::EncodedQueueDeduplicationRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{id::buffer::QueueId, queue::decode_queue_deduplication},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, queue::QueueDeduplicationKey},
 	return_internal_error,

@@ -19,6 +19,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-commit = { workspace = true }
 reifydb-store-multi = { workspace = true }
@@ -33,9 +34,9 @@ sqlite = ["reifydb-store-multi/sqlite"]
 column = ["reifydb-engine/column"]
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

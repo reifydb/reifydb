@@ -10,7 +10,7 @@ use reifydb_codec::{
 		pod::EncodedPodRow,
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{

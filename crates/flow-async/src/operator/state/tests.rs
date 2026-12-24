@@ -4,7 +4,7 @@
 use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 		state::{
@@ -465,11 +465,9 @@ impl StateStore for MockStore {
 }
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_core::{
-	interface::{
-		catalog::flow::OperatorId,
-		store::{MultiVersionRow, WalkStep},
-	},
+use reifydb_core::interface::store::{MultiVersionRow, WalkStep};
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		operator::state::range::{inner_range, unmanaged_key},

@@ -7,12 +7,12 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{
+use reifydb_flow_async::transaction::substrate::operator_section;
+use reifydb_model::{
 	actors::pending::Pending,
 	common::SourceVersion,
 	interface::catalog::{flow::FlowId, id::buffer::QueueId},
 };
-use reifydb_flow_async::transaction::substrate::operator_section;
 use reifydb_runtime::actor::{
 	context::Context,
 	system::ActorConfig,

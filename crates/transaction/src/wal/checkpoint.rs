@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::CommitVersion, interface::store::WalCheckpoint};
+use reifydb_core::interface::store::WalCheckpoint;
+use reifydb_model::common::CommitVersion;
 use reifydb_value::error::ValueError;
 
 use crate::{multi::transaction::version::VersionProvider, wal::StoreCheckpoint};

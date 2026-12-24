@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			id::{connector::SourceId, object::NamespaceId},
-			source::Source,
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		id::{connector::SourceId, object::NamespaceId},
+		source::Source,
 	},
 	key::{any::TaggedKey, catalog::object::SourceKey},
 };

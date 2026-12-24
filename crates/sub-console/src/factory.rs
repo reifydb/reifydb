@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::CoreError, util::ioc::IocContainer};
+use reifydb_core::util::ioc::IocContainer;
+use reifydb_model::error::CoreError;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_server_ws::acceptor::WsStreamAcceptor;
 use reifydb_value::error::ValueError;

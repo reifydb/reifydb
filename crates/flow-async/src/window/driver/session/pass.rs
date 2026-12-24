@@ -9,7 +9,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 	state::timer::StateStore,

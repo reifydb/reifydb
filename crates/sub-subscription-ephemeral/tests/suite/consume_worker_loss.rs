@@ -8,9 +8,9 @@ use std::{
 
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
-	common::CommitVersion,
-	interface::{catalog::flow::FlowId, commit::CommitEntry},
+	interface::commit::CommitEntry,
 };
+use reifydb_model::{common::CommitVersion, interface::catalog::flow::FlowId};
 use reifydb_runtime::{
 	actor::{
 		context::Context,

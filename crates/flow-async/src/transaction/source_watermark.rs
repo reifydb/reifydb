@@ -3,7 +3,7 @@
 
 use std::slice::from_ref;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeDomain,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},

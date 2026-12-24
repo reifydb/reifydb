@@ -4,17 +4,18 @@
 use std::{collections::BTreeMap, mem::take, sync::Arc};
 
 use reifydb_core::{
-	actors::pending::Pending,
 	commit::queue::lsn_through,
+	interface::{commit::CommitEntry, operator::FlowCheckpoint},
+};
+use reifydb_flow_async::engine::{COMPLETENESS_OBJECT, FlowEngineInner};
+use reifydb_model::{
+	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	interface::{
 		catalog::flow::FlowId,
 		change::{Change, ChangeOrigin},
-		commit::CommitEntry,
-		operator::FlowCheckpoint,
 	},
 };
-use reifydb_flow_async::engine::{COMPLETENESS_OBJECT, FlowEngineInner};
 use reifydb_value::error::ValueError;
 use tracing::{instrument, trace_span};
 

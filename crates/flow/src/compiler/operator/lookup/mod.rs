@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	error::diagnostic::operation::{lookup_right_unsupported, lookup_using_not_partition},
 	flow::operator::{LookupObject, OperatorDef},

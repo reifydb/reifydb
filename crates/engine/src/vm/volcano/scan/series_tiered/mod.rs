@@ -12,8 +12,8 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 #[cfg(feature = "column")]
-use reifydb_core::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
-use reifydb_core::{internal_err, key::any::TaggedKey};
+use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
+use reifydb_model::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
 use reifydb_transaction::transaction::Transaction;

@@ -3,13 +3,11 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::{
-	interface::catalog::{
-		durable_subscription::{DurableSubscriptionConsumerStats, DurableSubscriptionInspectorRef},
-		id::object::DurableSubscriptionId,
-		vtable::VTable,
-	},
-	util::ioc::IocContainer,
+use reifydb_core::util::ioc::IocContainer;
+use reifydb_model::interface::catalog::{
+	durable_subscription::{DurableSubscriptionConsumerStats, DurableSubscriptionInspectorRef},
+	id::object::DurableSubscriptionId,
+	vtable::VTable,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

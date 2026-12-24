@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::error::diagnostic::query::changes_requires_deferred_view;
+use reifydb_model::error::diagnostic::query::changes_requires_deferred_view;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

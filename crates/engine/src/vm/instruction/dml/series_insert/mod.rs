@@ -9,7 +9,7 @@ pub(crate) mod variant_tag;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
 		catalog::{namespace::Namespace, object::ObjectId, series::Series, sumtype::SumType},

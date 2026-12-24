@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::{catalog::view::ViewToCreate, store::view::create::ViewStorage};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported},
 	interface::catalog::change::CatalogTrackViewChangeOperations,
 };

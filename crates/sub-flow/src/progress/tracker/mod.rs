@@ -13,16 +13,13 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry};
+use reifydb_flow_async::transaction::ViewLayers;
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
-	interface::{
-		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
-		commit::CommitEntry,
-	},
+	interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 	lifecycle::floor::ConsumerPositions,
 };
-use reifydb_flow_async::transaction::ViewLayers;
 use reifydb_runtime::{actor::mailbox::ActorRef, context::clock::Clock, sync::rwlock::RwLock};
 use reifydb_value::value::duration::Duration;
 use rustc_hash::{FxHashMap, FxHashSet};

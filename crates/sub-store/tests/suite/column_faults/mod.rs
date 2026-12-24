@@ -12,7 +12,7 @@ use std::{
 };
 
 use reifydb::SqliteConfig;
-use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
+use reifydb_model::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_runtime::io::fs::{
 	Len, Open, ReadDir, Unlink,
 	memory::{MemoryFs, SECTOR_BYTES},

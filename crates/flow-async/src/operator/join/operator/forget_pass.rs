@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, slice::from_ref};
 
-use reifydb_core::{
+use reifydb_model::{
 	key::operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
 	state::timer::TimerKind,
 };

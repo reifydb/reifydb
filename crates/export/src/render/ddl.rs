@@ -3,7 +3,7 @@
 
 use std::iter::once;
 
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		column::Column,

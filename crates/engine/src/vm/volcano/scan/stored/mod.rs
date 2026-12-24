@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::catalog::{column::Column, dictionary::Dictionary},
 	internal_error,

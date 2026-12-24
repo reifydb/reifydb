@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{interface::catalog::procedure::Procedure, internal_error};
+use reifydb_model::{interface::catalog::procedure::Procedure, internal_error};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::{BodyTyper, Callable, Variable, infer_return_type};

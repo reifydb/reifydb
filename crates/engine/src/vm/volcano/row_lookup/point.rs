@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{interface::resolved::object::ResolvedObject, key::row::RowKey};
+use reifydb_model::{interface::resolved::object::ResolvedObject, key::row::RowKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -2,15 +2,15 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::state::seal::{coord::Coord, domain::SealDomain},
+	window::engine::tumbling::stage::NoCarry,
+};
+use reifydb_model::{
 	common::{WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
 	metrics::heap::{DropCounts, HeapSize},
 	operator_with::ApplyWith,
-};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::engine::tumbling::stage::NoCarry,
 };
 use reifydb_value::config::ExtensionParams;
 

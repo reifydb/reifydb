@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::operation::lookup_outside_deferred_view;
+use reifydb_model::error::diagnostic::operation::lookup_outside_deferred_view;
 use reifydb_rql_plan::nodes::{
 	AppendQueryNode as RqlAppendNode, ApplyNode as RqlApplyNode, ChangesNode as RqlChangesNode,
 	LookupNode as RqlLookupNode, WindowNode as RqlWindowNode,

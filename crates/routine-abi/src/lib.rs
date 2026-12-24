@@ -18,7 +18,7 @@ use std::{any::Any, sync::Arc};
 
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
-use reifydb_core::value::group::GroupId;
+use reifydb_model::value::group::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

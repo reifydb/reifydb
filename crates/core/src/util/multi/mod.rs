@@ -4,9 +4,8 @@
 use std::{fmt::Debug, sync::Arc};
 
 use crossbeam_skiplist::SkipMap;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::sync::rwlock::RwLock;
-
-use crate::common::CommitVersion;
 
 #[derive(Debug)]
 pub struct MultiVersionContainer<T: Debug + Clone + Send + Sync + 'static> {

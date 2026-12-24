@@ -12,12 +12,12 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, change::Diff},
 	internal_err,
 	metrics::heap::HeapSize,
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	value::{

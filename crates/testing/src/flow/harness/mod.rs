@@ -11,20 +11,7 @@ use std::{
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
-#[cfg(reifydb_target = "host")]
-use reifydb_core::interface::catalog::flow::OperatorId;
-#[cfg(reifydb_target = "host")]
-use reifydb_core::interface::flow::OperatorCapability;
-#[cfg(reifydb_target = "host")]
-use reifydb_core::operator_with::ApplyWith;
-use reifydb_core::{
-	actors::pending::{Pending, PendingWrite},
-	commit::tracker::WriteTracker,
-	common::{ChangeVersion, CommitVersion},
-	delta::RemoveVisibility,
-	interface::change::Change,
-	state::timer::TimerKind,
-};
+use reifydb_core::commit::tracker::WriteTracker;
 #[cfg(reifydb_target = "host")]
 use reifydb_flow_async::operator::apply::ApplyOperator;
 use reifydb_flow_async::{
@@ -35,6 +22,19 @@ use reifydb_flow_async::{
 		deferred::DeferredTransaction,
 		substrate::{FlowSubstrate, operator_section},
 	},
+};
+#[cfg(reifydb_target = "host")]
+use reifydb_model::interface::catalog::flow::OperatorId;
+#[cfg(reifydb_target = "host")]
+use reifydb_model::interface::flow::OperatorCapability;
+#[cfg(reifydb_target = "host")]
+use reifydb_model::operator_with::ApplyWith;
+use reifydb_model::{
+	actors::pending::{Pending, PendingWrite},
+	common::{ChangeVersion, CommitVersion},
+	delta::RemoveVisibility,
+	interface::change::Change,
+	state::timer::TimerKind,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

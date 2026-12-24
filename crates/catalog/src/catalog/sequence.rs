@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	id::{
 		buffer::{QueueId, RingBufferId, SeriesId},
 		column::ColumnId,

@@ -7,12 +7,12 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::wal::{CommitLayer, CommitRecord};
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveVisibility, SetPre},
 	key::any::TaggedKey,
 	return_internal_error,
-	wal::{CommitLayer, CommitRecord},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{error::ValueError, reifydb_assertions};

@@ -6,7 +6,7 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::token::{Token, TokenId},
 	version::{ComponentType, HasVersion, SystemVersion},
 };

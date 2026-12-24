@@ -3,7 +3,7 @@
 
 use std::thread;
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_transaction::multi::done_until::done_until::DoneUntil;
 use reifydb_value::value::duration::Duration;
 

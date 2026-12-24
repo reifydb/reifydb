@@ -11,7 +11,7 @@ use reifydb_codec::{
 	key::encode_u64_asc,
 	row::operator::state::{OperatorState, decode},
 };
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId,

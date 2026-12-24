@@ -7,7 +7,8 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_flow::operator::sink::view::row_key;
+use reifydb_model::{
 	common::{TimeDomain, TimeSource},
 	flow::{
 		dag::{FlowBuilder, FlowDag},
@@ -30,7 +31,6 @@ use reifydb_core::{
 	},
 	row::row_shape_from_columns,
 };
-use reifydb_flow::operator::sink::view::row_key;
 use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;

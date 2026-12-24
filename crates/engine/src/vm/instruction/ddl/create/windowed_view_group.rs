@@ -15,7 +15,11 @@ use reifydb_catalog::{
 	},
 	store::row_settings::create::create_row_settings,
 };
-use reifydb_core::{
+use reifydb_flow::compiler::{
+	compile_group_flow,
+	group::{GroupMember, compile_merged_group_flow},
+};
+use reifydb_model::{
 	error::diagnostic::{catalog::view_already_exists, flow::flow_source_required},
 	interface::catalog::{
 		change::CatalogTrackViewChangeOperations, namespace::Namespace, storage::StorageId, view::View,
@@ -23,10 +27,6 @@ use reifydb_core::{
 	internal,
 	operator_with::Windows,
 	row::RowSettings,
-};
-use reifydb_flow::compiler::{
-	compile_group_flow,
-	group::{GroupMember, compile_merged_group_flow},
 };
 use reifydb_rql_compiler::error::RqlError;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};

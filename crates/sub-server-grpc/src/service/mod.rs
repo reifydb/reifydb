@@ -4,12 +4,12 @@
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
-use reifydb_core::{
-	actors::server::Operation,
+use reifydb_core::actors::server::Operation;
+use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_model::{
 	interface::catalog::{binding::Binding, namespace::Namespace, procedure::Procedure},
 	metrics::execution::ExecutionMetrics,
 };
-use reifydb_engine::ephemeral_subscription::HydrateError;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_core::{
 	cleanup::cleanup_ephemeral_subscription_sync,

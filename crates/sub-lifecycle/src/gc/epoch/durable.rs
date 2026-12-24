@@ -2,18 +2,18 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	event::lifecycle::VersionEpochSampledEvent,
+use reifydb_core::{event::lifecycle::VersionEpochSampledEvent, lifecycle::gate::LifecycleStartupGate};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	epoch::EpochSeconds,
 	interface::catalog::config::{ConfigKey, GetConfig},
 	lifecycle::{
 		class::LifecycleClass,
-		gate::LifecycleStartupGate,
 		progress::Progress,
 		task::{LifecycleLane, LifecycleTask},
 	},
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_runtime::version_epoch::{EpochSeconds, VersionEpoch};
+use reifydb_runtime::version_epoch::VersionEpoch;
 use reifydb_value::{
 	count::Count,
 	error::ValueError,

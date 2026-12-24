@@ -4,17 +4,12 @@
 use std::{collections::HashMap, sync::atomic::Ordering, vec};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
-	common::CommitVersion,
-	delta::Delta,
-	interface::{
-		catalog::id::durability::Durability,
-		store::{
-			EntryKind, MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow,
-			StorageKey, storage_key,
-		},
-	},
-	key::any::TaggedKey,
+use reifydb_core::interface::store::{
+	EntryKind, MultiVersionCommit, MultiVersionGet, MultiVersionGetPrevious, MultiVersionRow, StorageKey,
+	storage_key,
+};
+use reifydb_model::{
+	common::CommitVersion, delta::Delta, interface::catalog::id::durability::Durability, key::any::TaggedKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_commit::{TierBatch, VersionedGetResult};

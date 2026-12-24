@@ -3,7 +3,7 @@
 
 use reifydb_catalog::catalog::windowed_view_group::WindowedViewGroupToCreate;
 use reifydb_codec::frame::Frame;
-use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId};
+use reifydb_model::interface::catalog::{flow::FlowId, id::object::ViewId};
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

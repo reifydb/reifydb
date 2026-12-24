@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{

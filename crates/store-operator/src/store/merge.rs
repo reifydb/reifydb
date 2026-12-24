@@ -7,11 +7,9 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::{
-	interface::{
-		catalog::flow::OperatorId,
-		store::{RowLimit, WalkStep},
-	},
+use reifydb_core::interface::store::{RowLimit, WalkStep};
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	key::{
 		bound::TaggedKeyBoundRange,
 		operator::state::{

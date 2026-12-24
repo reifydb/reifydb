@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey};
+use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey};
 use tracing::instrument;
 
 use crate::{

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{
-	core::{
+	model::{
 		common::CommitVersion,
 		interface::catalog::{id::durability::Durability, storage::StorageId},
 	},

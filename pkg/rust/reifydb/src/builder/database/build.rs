@@ -21,11 +21,6 @@ use reifydb_core::{
 	CoreVersion,
 	commit::queue::CommitQueue,
 	event::{EventBus, transaction::PostCommitEvent},
-	interface::{
-		catalog::config::ConfigKey,
-		version::{ComponentType, HasVersion, SystemVersion},
-	},
-	lifecycle::metrics::LifecycleMetrics,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
@@ -39,6 +34,13 @@ use reifydb_extension::function::extern_wasm::loader::register_extern_wasm_scala
 use reifydb_extension::procedure::extern_c::loader::register_procedures_from_dir;
 #[cfg(feature = "wasm")]
 use reifydb_extension::procedure::extern_wasm::loader::register_extern_wasm_procedures_from_dir;
+use reifydb_model::{
+	interface::{
+		catalog::config::ConfigKey,
+		version::{ComponentType, HasVersion, SystemVersion},
+	},
+	lifecycle::metrics::LifecycleMetrics,
+};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::RqlCompilerVersion;

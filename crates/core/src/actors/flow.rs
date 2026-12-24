@@ -10,26 +10,24 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
+use reifydb_model::{
+	common::CommitVersion,
+	delta::RemoveVisibility,
+	interface::catalog::{
+		flow::{FlowId, OperatorId},
+		id::object::ViewId,
+		object::ObjectId,
+	},
+	key::operator::state::{GroupStateKey, group::GroupId},
+	state::timer::ScannedCell,
+};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorHandle},
 	sync::rwlock::RwLock,
 };
 use reifydb_value::error::ValueError;
 
-use crate::{
-	common::CommitVersion,
-	delta::RemoveVisibility,
-	interface::{
-		catalog::{
-			flow::{FlowId, OperatorId},
-			id::object::ViewId,
-			object::ObjectId,
-		},
-		commit::Loaded,
-	},
-	key::operator::state::{GroupStateKey, group::GroupId},
-	state::timer::ScannedCell,
-};
+use crate::interface::commit::Loaded;
 
 pub type FlowActorHandle = ActorHandle<FlowActorMessage>;
 

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::metrics::{collect::MetricsCollector, sample::MetricsSample};
+use reifydb_model::metrics::{collect::MetricsCollector, sample::MetricsSample};
 
 use crate::{api::Checkpoints, operator_queue::metrics::OperatorQueueCollector, store::OperatorStore};
 

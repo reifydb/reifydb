@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{common::CommitVersion, key::bound::TaggedKeyBoundRange};
+use reifydb_model::{common::CommitVersion, key::bound::TaggedKeyBoundRange};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::RangeScope;
 
@@ -209,7 +209,7 @@ fn test_iter_edge_case() {
 	}
 
 	let check_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {
@@ -220,7 +220,7 @@ fn test_iter_edge_case() {
 		};
 
 	let check_rev_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {
@@ -330,7 +330,7 @@ fn test_iter_edge_case2() {
 	}
 
 	let check_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {
@@ -341,7 +341,7 @@ fn test_iter_edge_case2() {
 		};
 
 	let check_rev_iter =
-		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_core::key::any::TaggedKey>>,
+		|items: Vec<reifydb_core::interface::store::MultiVersionRow<reifydb_model::key::any::TaggedKey>>,
 		 expected: &[u64]| {
 			let mut i = 0;
 			for r in items {

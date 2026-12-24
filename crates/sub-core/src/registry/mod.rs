@@ -5,7 +5,7 @@ use std::{collections::HashSet, mem, sync::Arc};
 
 use dashmap::DashMap;
 use reifydb_codec::{frame::Frame, wire::RawChangePayload};
-use reifydb_core::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
+use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::{
 	error::Diagnostic,

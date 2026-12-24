@@ -11,7 +11,19 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_flow_async::{
+	operator::{
+		HostOperator,
+		apply::{ApplyOperator, output_layout_of},
+	},
+	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
+	transaction::{
+		FlowTransaction,
+		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
+	},
+	window::engine::tumbling::TumblingIndexEntry,
+};
+use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -25,18 +37,6 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	operator_with::ApplyWith,
 	state::{operator_queue::OperatorQueueEntry, timer::TimerKind, typed::SuffixBytes},
-};
-use reifydb_flow_async::{
-	operator::{
-		HostOperator,
-		apply::{ApplyOperator, output_layout_of},
-	},
-	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
-	transaction::{
-		FlowTransaction,
-		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
-	},
-	window::engine::tumbling::TumblingIndexEntry,
 };
 use reifydb_sdk::{
 	error::SdkError,

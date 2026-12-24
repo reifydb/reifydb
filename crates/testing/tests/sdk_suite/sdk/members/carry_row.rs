@@ -10,18 +10,18 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShapeField, view::Row},
 };
-use reifydb_core::{
+use reifydb_flow_async::window::{
+	coord::{ByU8, SlotSpan},
+	settings::WindowSettings,
+	span::WindowSpan,
+};
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 	state::timer::TimerKind,
-};
-use reifydb_flow_async::window::{
-	coord::{ByU8, SlotSpan},
-	settings::WindowSettings,
-	span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,

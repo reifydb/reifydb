@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,

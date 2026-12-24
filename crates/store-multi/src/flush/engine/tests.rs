@@ -12,11 +12,9 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryLayout, storage_key},
-	},
+use reifydb_core::interface::store::{EntryLayout, storage_key};
+use reifydb_model::{
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::row::RowKey,
 };
 use reifydb_runtime::{

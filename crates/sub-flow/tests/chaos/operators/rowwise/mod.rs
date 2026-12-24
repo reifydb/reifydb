@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use rand::RngExt;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_flow::{
 	context::FlowContext,
 	operator::{extend::ExtendOperator, filter::FilterOperator, map::MapOperator},
 };
 use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
+use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_testing::{

@@ -4,20 +4,20 @@
 use std::collections::HashMap;
 
 use reifydb_core::{
-	common::{CommitVersion, SourceVersion},
-	delta::{Delta, SetPre},
 	interface::{
 		operator::OperatorSection,
 		store::{MultiVersionCommit, MultiVersionGetPrevious},
 	},
-	key::any::TaggedKey,
-	util::bloom::hash_item,
 	wal::CommitRecord,
 };
-use reifydb_runtime::{
-	context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext},
-	version_epoch::EpochSeconds,
+use reifydb_model::{
+	common::{CommitVersion, SourceVersion},
+	delta::{Delta, SetPre},
+	epoch::EpochSeconds,
+	key::any::TaggedKey,
+	util::bloom::hash_item,
 };
+use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use smallvec::SmallVec;

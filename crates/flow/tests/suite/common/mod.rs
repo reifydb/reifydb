@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::dictionary::Dictionary;
 use reifydb_flow::txn::{Find, Resolve};
+use reifydb_model::interface::catalog::dictionary::Dictionary;
 use reifydb_value::{
 	error::ValueError,
 	value::{

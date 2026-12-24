@@ -6,12 +6,14 @@ use std::{collections::BTreeSet, slice::from_ref};
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	common::{ChangeVersion, CommitVersion, SourceVersion},
-	delta::{Delta, SetPre},
 	event::transaction::PostCommitEvent,
 	interface::{operator::OperatorSection, store::MultiVersionGet},
-	key::any::TaggedKey,
 	wal::CommitRecord,
+};
+use reifydb_model::{
+	common::{ChangeVersion, CommitVersion, SourceVersion},
+	delta::{Delta, SetPre},
+	key::any::TaggedKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_multi::MultiStore;

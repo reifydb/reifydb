@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb_core::interface::catalog::id::buffer::QueueId;
+use reifydb_model::interface::catalog::id::buffer::QueueId;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::{
 	dictionary::store::{remove_dictionary_entries, stored_dictionaries},

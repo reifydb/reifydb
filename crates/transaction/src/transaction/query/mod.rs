@@ -4,10 +4,11 @@
 use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
 	common::CommitVersion,
 	execution::ExecutionResult,
-	interface::{catalog::storage::StorageId, store::MultiVersionRow},
+	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,

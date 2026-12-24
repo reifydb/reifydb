@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
-use reifydb_core::value::rows::typed_column;
+use reifydb_model::value::rows::typed_column;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	fragment::Fragment,

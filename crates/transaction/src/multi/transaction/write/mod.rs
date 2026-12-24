@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	delta::Delta,
 	interface::catalog::{object::ObjectId, storage::StorageId},

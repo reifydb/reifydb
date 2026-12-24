@@ -4,7 +4,7 @@
 use reifydb_catalog::catalog::{
 	ringbuffer::RingBufferColumnToCreate, sumtype::SumTypeToCreate, table::TableColumnToCreate,
 };
-use reifydb_core::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
+use reifydb_model::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateSumTypeNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

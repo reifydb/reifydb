@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
-use reifydb_core::{
+use reifydb_flow::time_domain::source_time_domain;
+use reifydb_model::{
 	common::{
 		OperatorClass, TimeDomain, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain,
 	},
@@ -24,7 +25,6 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	operator_with::{ApplyWith, Windows},
 };
-use reifydb_flow::time_domain::source_time_domain;
 use reifydb_rql_evaluate::{expression::udf_extract::extract_udf_calls, stack::SymbolTable};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::query::QueryPlan;

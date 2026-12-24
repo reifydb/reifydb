@@ -3,9 +3,9 @@
 
 use std::{mem, ops::Range};
 
-use reifydb_core::metrics::heap::HeapSize;
 use reifydb_flow::aggregate::SlotKind;
 use reifydb_macro::operator_state;
+use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::{
 	reifydb_assertions,
 	value::{Value, digest::Digest, duration::Duration},

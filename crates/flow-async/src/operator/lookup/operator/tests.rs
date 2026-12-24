@@ -16,9 +16,10 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow::operator::{sink::table::TableSink, source::catalog_layout};
+use reifydb_model::{
 	actors::pending::PendingWrite,
-	commit::tracker::WriteTracker,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	default::flow::LOOKUP_CACHE_ENTRIES_TESTING,
 	interface::{
@@ -39,7 +40,6 @@ use reifydb_core::{
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
 };
-use reifydb_flow::operator::{sink::table::TableSink, source::catalog_layout};
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{

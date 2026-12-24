@@ -3,7 +3,7 @@
 
 use reifydb::{
 	IdentityId,
-	core::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId},
+	model::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId},
 	transaction::transaction::Transaction,
 };
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};

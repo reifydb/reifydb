@@ -6,12 +6,12 @@ use std::{
 	sync::{Arc, mpsc},
 };
 
-use reifydb_core::{
-	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::catalog::{flow::FlowId, id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId},
-};
 use reifydb_engine::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
+};
+use reifydb_model::{
+	flow::{dag::FlowDag, operator::OperatorDef},
+	interface::catalog::{flow::FlowId, id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId},
 };
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},

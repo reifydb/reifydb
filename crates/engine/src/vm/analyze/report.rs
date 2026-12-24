@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::error::ValueError;
 
 use super::NodeStats;

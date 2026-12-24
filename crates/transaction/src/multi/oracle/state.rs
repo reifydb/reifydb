@@ -3,7 +3,7 @@
 
 use std::{collections::HashSet, hash::BuildHasherDefault};
 
-use reifydb_core::{common::CommitVersion, key::any::TaggedKey, util::bloom::hash_item};
+use reifydb_model::{common::CommitVersion, key::any::TaggedKey, util::bloom::hash_item};
 use reifydb_wal::lsn::Lsn;
 
 use crate::multi::{

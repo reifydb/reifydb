@@ -9,7 +9,9 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_core::interface::store::SingleVersionGet;
+use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -25,13 +27,11 @@ use reifydb_core::{
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
-		store::SingleVersionGet,
 	},
 	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
 	row::row_shape_from_columns,
 	state::timer::TimerKind,
 };
-use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},

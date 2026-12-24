@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{core::common::CommitVersion, value::value::value_type::ValueType};
+use reifydb::{model::common::CommitVersion, value::value::value_type::ValueType};
 use reifydb_testing::{db::TestDb, prelude::*};
 
 #[test]

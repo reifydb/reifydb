@@ -5,7 +5,7 @@
 //! window space makes ranks appear, change and vanish across batches, which is what reaches
 //! the per-secondary-key emission and the high-water-driven Remove path.
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

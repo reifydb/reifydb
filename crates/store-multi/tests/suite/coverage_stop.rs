@@ -11,13 +11,11 @@
 use std::{collections::HashMap, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, EntryLayout, MultiVersionCommit};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryKind, EntryLayout, MultiVersionCommit},
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 	lifecycle::floor::FlushFloor,
 };

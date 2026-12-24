@@ -6,7 +6,7 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::column::list::ColumnInfo,
 };
-use reifydb_core::{
+use reifydb_model::{
 	flow::{
 		dag::FlowDag,
 		operator::{LookupObject, OperatorDef},

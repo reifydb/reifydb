@@ -11,16 +11,28 @@ use std::{
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
-	actors::{
-		flow::{FlowActorHandle, FlowActorMessage, ForgetScanned},
-		pending::Pending,
-	},
+	actors::flow::{FlowActorHandle, FlowActorMessage, ForgetScanned},
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
-		position::ReaderPosition,
 		queue::{CommitPull, CommitQueuePosition, FlowQueuePosition},
 		tracker::WriteTracker,
 	},
+	interface::{
+		commit::{CommitEntry, CommitLog, FlowWal, Loaded},
+		operator::FlowCheckpoint,
+		store::{RowLimit, WalkStep},
+	},
+};
+use reifydb_engine::lift::{entry_changed_objects, lift_entry_changes, tagged_row_target};
+use reifydb_flow_async::{
+	operator::provider::EmptyOperatorProvider,
+	transaction::{
+		DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::SourceWatermarks,
+	},
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	commit::position::ReaderPosition,
 	common::SourceVersion,
 	default::flow::LOOKUP_TRACKER_ENTRIES_TESTING,
 	delta::{Delta, RemoveAnnounce, RemoveVisibility, SetPre},
@@ -31,9 +43,6 @@ use reifydb_core::{
 			ringbuffer::{RingBufferMetadata, decode_ringbuffer_metadata},
 		},
 		change::{Change, ChangeOrigin, Diff},
-		commit::{CommitEntry, CommitLog, FlowWal, Loaded},
-		operator::FlowCheckpoint,
-		store::{RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -45,13 +54,6 @@ use reifydb_core::{
 		tag::KeyTag,
 	},
 	metrics::{collect::MetricsCollector, sample::Reading},
-};
-use reifydb_engine::lift::{entry_changed_objects, lift_entry_changes, tagged_row_target};
-use reifydb_flow_async::{
-	operator::provider::EmptyOperatorProvider,
-	transaction::{
-		DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::SourceWatermarks,
-	},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_store_operator::{
@@ -1888,7 +1890,16 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_flow_async::{
+	operator::{
+		BoxedHostOperator, HostOperator, OperatorOutput,
+		host::{HostContext, TxnHostContext},
+		state::forget_pass::enqueue,
+	},
+	timer::{Timer, wheel::TimerWheel},
+};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{OperatorClass, TimeDomain, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	flow::operator::{FlowNode, OperatorDef},
@@ -1901,15 +1912,6 @@ use reifydb_core::{
 	key::row::RowKey,
 	operator_with::ApplyWith,
 	state::timer::{StateStore, TimerKind},
-};
-use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::{
-	operator::{
-		BoxedHostOperator, HostOperator, OperatorOutput,
-		host::{HostContext, TxnHostContext},
-		state::forget_pass::enqueue,
-	},
-	timer::{Timer, wheel::TimerWheel},
 };
 use reifydb_runtime::{
 	actor::{

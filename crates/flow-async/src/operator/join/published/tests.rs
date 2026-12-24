@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{interface::catalog::flow::OperatorId, state::timer::StateStore};
+use reifydb_model::{interface::catalog::flow::OperatorId, state::timer::StateStore};
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::util::{cowvec::CowVec, hash::Hash128};
 

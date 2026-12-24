@@ -12,7 +12,8 @@ use std::{
 };
 
 use forget_passes_per_dispatch::ForgetPassesPerDispatch;
-use reifydb_core::{
+use reifydb_flow::txn::Intern;
+use reifydb_model::{
 	common::ChangeVersion,
 	flow::dag::FlowDag,
 	interface::{catalog::flow::OperatorId, change::Change},
@@ -20,7 +21,6 @@ use reifydb_core::{
 	key::operator::state::KeyspaceId,
 	state::timer::TimerKind,
 };
-use reifydb_flow::txn::Intern;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 use seal_slices_per_dispatch::SealSlicesPerDispatch;
 use timer_rounds::TimerRounds;

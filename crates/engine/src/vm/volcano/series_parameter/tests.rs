@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::series::TimestampPrecision;
+use reifydb_model::interface::catalog::series::TimestampPrecision;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_runtime::context::transaction::TransactionContext;

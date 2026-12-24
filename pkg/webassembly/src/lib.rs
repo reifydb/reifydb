@@ -9,8 +9,8 @@ use std::{collections::HashMap, fmt::Write, thread};
 use js_sys::Reflect;
 use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_codec::frame::Frame;
-use reifydb_core::commit::position::FlowCaughtUpPosition;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::commit::position::FlowCaughtUpPosition;
 use reifydb_runtime::{
 	Runtime,
 	context::clock::{Clock, MockClock},

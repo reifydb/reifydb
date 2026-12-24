@@ -4,10 +4,8 @@
 use std::collections::BTreeMap;
 
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::interface::{
-	auth::{AuthenticationProvider, MethodSettingError},
-	catalog::authentication_method::AuthenticationMethodToCreate,
-};
+use reifydb_core::interface::auth::{AuthenticationProvider, MethodSettingError};
+use reifydb_model::interface::catalog::authentication_method::AuthenticationMethodToCreate;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::CreateAuthenticationMethodNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;

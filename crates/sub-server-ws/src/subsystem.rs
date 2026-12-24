@@ -10,7 +10,7 @@ use std::{
 	},
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 };

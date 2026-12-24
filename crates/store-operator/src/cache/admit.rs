@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_runtime::sync::atomic::{AtomicU8, AtomicU64};
 use reifydb_value::{byte_size::ByteSize, util::hash::xxh3_128};
 

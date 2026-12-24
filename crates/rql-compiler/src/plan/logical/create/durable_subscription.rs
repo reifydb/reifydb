@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::kind::CatalogObjectKind;
-use reifydb_core::interface::catalog::{queue::QueueDispatch, view::QueueView};
+use reifydb_model::interface::catalog::{queue::QueueDispatch, view::QueueView};
 use reifydb_rql_syntax::ast::ast::create_view::AstCreateDurableSubscription;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

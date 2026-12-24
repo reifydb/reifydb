@@ -17,15 +17,12 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_core::{event::EventBus, interface::store::MultiVersionRow};
+use reifydb_model::{
 	common::CommitVersion,
-	event::EventBus,
-	interface::{
-		catalog::{
-			id::{index::IndexId, object::TableId},
-			object::ObjectId,
-		},
-		store::MultiVersionRow,
+	interface::catalog::{
+		id::{index::IndexId, object::TableId},
+		object::ObjectId,
 	},
 	key::{
 		any::{

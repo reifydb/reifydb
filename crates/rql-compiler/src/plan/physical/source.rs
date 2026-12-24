@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::resolved::{object::ResolvedObject, view::ResolvedView},
 	internal_err,
 };

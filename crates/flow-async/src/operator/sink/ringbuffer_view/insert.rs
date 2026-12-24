@@ -5,20 +5,20 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, layout::RowLayout, pod::EncodedPodRow, view::Row},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{column::view_layout, view::View},
-		change::Diff,
-	},
-	key::operator::state::GroupStateKey,
-	ring::Ring,
-};
 use reifydb_flow::{
 	operator::sink::{
 		RowWrite, RowWrites, encode_rows, sink_rows, table::dictionary::dictionary_encode_view_columns,
 	},
 	txn::Emit,
 	writer::ring::{FlowRingWriter, RingMetadata},
+};
+use reifydb_model::{
+	interface::{
+		catalog::{column::view_layout, view::View},
+		change::Diff,
+	},
+	key::operator::state::GroupStateKey,
+	ring::Ring,
 };
 use reifydb_value::{
 	error::ValueError,

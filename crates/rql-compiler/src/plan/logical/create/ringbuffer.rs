@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::ringbuffer::RingBufferColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
+use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateRingBuffer};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};

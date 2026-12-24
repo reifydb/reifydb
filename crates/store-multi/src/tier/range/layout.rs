@@ -2,11 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	interface::{
-		catalog::storage::StorageId,
-		store::{EntryKind, EntryLayout},
-	},
+use reifydb_core::interface::store::{EntryKind, EntryLayout};
+use reifydb_model::{
+	interface::catalog::storage::StorageId,
 	key::{
 		row::{
 			RowKey, StorageRowKey,

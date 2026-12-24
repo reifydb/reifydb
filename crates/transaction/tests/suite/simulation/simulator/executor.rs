@@ -10,7 +10,7 @@ use reifydb_codec::{
 	key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		id::{index::IndexId, object::TableId},

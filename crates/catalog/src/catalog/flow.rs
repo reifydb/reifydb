@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		change::CatalogTrackFlowChangeOperations,

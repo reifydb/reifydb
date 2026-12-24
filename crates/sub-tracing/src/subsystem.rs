@@ -7,7 +7,7 @@ use std::{
 	sync::atomic::{AtomicBool, Ordering},
 };
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_value::error::ValueError;

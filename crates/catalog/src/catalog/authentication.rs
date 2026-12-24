@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations},
 	key::identity::IdentityKey,
 };

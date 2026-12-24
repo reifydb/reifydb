@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
 	row::Ttl,
 };

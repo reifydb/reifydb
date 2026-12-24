@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_core::metrics::{
+use reifydb_core::metrics::registry::MetricsRegistry;
+use reifydb_model::metrics::{
 	instruments::{counter::Counter, gauge::Gauge, histogram::Histogram},
-	registry::MetricsRegistry,
 	report::MetricsReporter,
 	sample::ReadingKind,
 };

@@ -9,10 +9,8 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	actors::metrics::MetricsMessage,
-	interface::version::{ComponentType, HasVersion, SystemVersion},
-};
+use reifydb_core::actors::metrics::MetricsMessage;
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_runtime::{
 	actor::system::{ActorHandle, ActorSpawner},
 	shutdown::{Shutdown, ShutdownErrors},

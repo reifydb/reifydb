@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::{catalog::table::TableToCreate, store::row_settings::create::create_row_settings};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{change::CatalogTrackTableChangeOperations, storage::StorageId},
 	row::RowSettings,
 };

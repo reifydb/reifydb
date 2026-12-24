@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::JoinType, interface::change::Diff};
+use reifydb_model::{common::JoinType, interface::change::Diff};
 use reifydb_value::util::hash::Hash128;
 
 use crate::operator::{

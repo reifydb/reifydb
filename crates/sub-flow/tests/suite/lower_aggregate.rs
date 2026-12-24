@@ -4,12 +4,12 @@
 use std::{borrow::Cow, str::FromStr, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
+use reifydb_flow_async::operator::aggregation::core::Aggregation;
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
-use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing::{assert::column_values, db::TestDb, engine::TestEngine, prelude::*};
 use reifydb_value::{

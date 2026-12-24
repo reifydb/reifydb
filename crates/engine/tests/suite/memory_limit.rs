@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::CommitVersion, interface::catalog::config::ConfigKey};
+use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::Value;
 

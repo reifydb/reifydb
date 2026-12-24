@@ -4,13 +4,11 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb::{
-	core::{
-		interface::{
-			catalog::{
-				id::buffer::QueueId,
-				queue::{Queue, decode_queue_partition_counters},
-			},
-			store::{SingleVersionGet, SingleVersionRange},
+	core::interface::store::{SingleVersionGet, SingleVersionRange},
+	model::{
+		interface::catalog::{
+			id::buffer::QueueId,
+			queue::{Queue, decode_queue_partition_counters},
 		},
 		key::{
 			any::TaggedKey,

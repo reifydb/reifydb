@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
+use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::value::diff_type::DiffType;
 

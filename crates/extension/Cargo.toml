@@ -19,8 +19,8 @@ wasm = ["dep:reifydb-wasm", "reifydb-wasm/runtime"]
 
 [dependencies]
 reifydb-codec = { workspace = true }
-reifydb-core = { workspace = true }
 reifydb-flow-async = { workspace = true, features = ["runtime"] }
+reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true }
@@ -37,8 +37,8 @@ tracing = { workspace = true }
 vortex-array = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 wat = { workspace = true }

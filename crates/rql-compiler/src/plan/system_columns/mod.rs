@@ -8,7 +8,7 @@ use crate::plan::system_columns::{
 pub(crate) mod reference;
 pub(crate) mod source;
 
-use reifydb_core::{error::diagnostic::query::column_not_found, interface::resolved::object::ResolvedObject};
+use reifydb_model::{error::diagnostic::query::column_not_found, interface::resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_rql_plan::nodes::{ReturningScanNode, ScalarNode};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};

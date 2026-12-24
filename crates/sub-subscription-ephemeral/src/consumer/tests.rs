@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use reifydb_core::internal;
+use reifydb_model::internal;
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 
 use super::*;

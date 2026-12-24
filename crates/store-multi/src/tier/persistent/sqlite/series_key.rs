@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey};
+use reifydb_model::key::series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey};
 use reifydb_value::value::partition::Partition;
 
 use super::schema::{row_from_sql, row_to_sql};

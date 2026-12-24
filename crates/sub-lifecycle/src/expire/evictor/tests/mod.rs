@@ -8,21 +8,19 @@ use reifydb_catalog::{
 	store::column_block::create::ColumnBlockToCreate,
 };
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::{actors::flow::FlowActorMessage, interface::store::MultiVersionRow};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, RemoveVisibility},
-	interface::{
-		catalog::{
-			column_block::ColumnBlockSource,
-			flow::FlowId,
-			id::{buffer::RingBufferId, object::ViewId},
-			object::ObjectId,
-			ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
-			series::SeriesPartitionMetadata,
-			view::View,
-		},
-		store::MultiVersionRow,
+	epoch::EpochSpan,
+	interface::catalog::{
+		column_block::ColumnBlockSource,
+		flow::FlowId,
+		id::{buffer::RingBufferId, object::ViewId},
+		object::ObjectId,
+		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
+		series::SeriesPartitionMetadata,
+		view::View,
 	},
 	key::{
 		partition::PartitionKey,
@@ -33,14 +31,11 @@ use reifydb_core::{
 	lifecycle::metrics::LifecycleMetrics,
 	partition::partition_of_exact_values,
 };
-use reifydb_runtime::{
-	actor::{
-		context::Context,
-		mailbox::ActorRef,
-		system::ActorConfig,
-		traits::{Actor, Directive},
-	},
-	version_epoch::EpochSpan,
+use reifydb_runtime::actor::{
+	context::Context,
+	mailbox::ActorRef,
+	system::ActorConfig,
+	traits::{Actor, Directive},
 };
 use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope};

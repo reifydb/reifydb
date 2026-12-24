@@ -3,7 +3,8 @@
 
 use std::any::Any;
 
-use reifydb_core::{interface::version::HasVersion, util::ioc::IocContainer};
+use reifydb_core::util::ioc::IocContainer;
+use reifydb_model::interface::version::HasVersion;
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_transaction::interceptor::builder::InterceptorBuilder;
 use reifydb_value::error::ValueError;

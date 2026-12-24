@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_model::{
 	delta::{Delta, RemoveAnnounce, SetPre},
 	key::any::TaggedKey,
 };

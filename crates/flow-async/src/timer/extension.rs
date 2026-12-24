@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	state::timer::{TimerKind, TimerMove},
 };

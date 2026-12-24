@@ -2,12 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	actors::flow::{CellsScanned, ForgetScanned, ScannedRows},
-	interface::catalog::flow::OperatorId,
-	key::operator::state::group::GroupId,
-};
+use reifydb_core::actors::flow::{CellsScanned, ForgetScanned, ScannedRows};
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::group::GroupId};
 use reifydb_runtime::actor::{
 	context::Context,
 	system::{ActorConfig, ActorHandle},

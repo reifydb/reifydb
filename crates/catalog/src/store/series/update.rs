@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::buffer::SeriesId,
 		series::{SeriesPartitionMetadata, decode_series_partition_metadata, encode_series_partition_metadata},

@@ -10,7 +10,7 @@ pub mod list;
 pub mod shape;
 pub mod update;
 
-use reifydb_core::{common::TimeSource, interface::catalog::series::SeriesEncoding};
+use reifydb_model::{common::TimeSource, interface::catalog::series::SeriesEncoding};
 use reifydb_value::error::ValueError;
 
 use crate::{

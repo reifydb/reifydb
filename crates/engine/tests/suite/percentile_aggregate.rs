@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{common::CommitVersion, interface::catalog::config::ConfigKey, metrics::heap::HeapSize};
+use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey, metrics::heap::HeapSize};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
 

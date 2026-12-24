@@ -9,8 +9,8 @@ use std::{
 };
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::{internal_err, key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
+use reifydb_model::{internal_err, key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_value::error::ValueError;
 
 use crate::window::{

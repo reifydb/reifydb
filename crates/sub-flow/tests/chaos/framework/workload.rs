@@ -4,7 +4,7 @@
 //! The window family's corpus: what a row is, and how it becomes a change.
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_core::interface::change::Change;
+use reifydb_model::interface::change::Change;
 use reifydb_testing::chaos::operator::workload::{Lanes, Workload};
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 

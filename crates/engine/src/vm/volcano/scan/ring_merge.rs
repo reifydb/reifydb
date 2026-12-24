@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRow};
-use reifydb_core::{interface::catalog::ringbuffer::PartitionedMetadata, internal_error};
+use reifydb_model::{interface::catalog::ringbuffer::PartitionedMetadata, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -3,7 +3,7 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
+use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_transaction::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };

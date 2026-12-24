@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, registered::RegisteredRowShape},
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{column::ColumnId, index::IndexId, object::TableId},
 		key::PrimaryKey,

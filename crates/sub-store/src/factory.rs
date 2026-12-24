@@ -6,13 +6,13 @@ use std::path::PathBuf;
 #[cfg(feature = "column")]
 use std::sync::Arc;
 
-#[cfg(feature = "column")]
-use reifydb_core::interface::store_trigger::StoreTrigger;
 use reifydb_core::util::ioc::IocContainer;
 #[cfg(feature = "column")]
 use reifydb_engine::engine::StandardEngine;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodings;
+#[cfg(feature = "column")]
+use reifydb_model::interface::store_trigger::StoreTrigger;
 #[cfg(feature = "column")]
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},

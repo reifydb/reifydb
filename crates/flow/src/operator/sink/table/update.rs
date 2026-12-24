@@ -5,7 +5,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::{column::view_layout, object::ObjectId},
 	change::Diff,
 };

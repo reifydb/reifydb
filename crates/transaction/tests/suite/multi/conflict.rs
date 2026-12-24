@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		id::{buffer::SeriesId, index::IndexId, object::TableId},
 		object::ObjectId,

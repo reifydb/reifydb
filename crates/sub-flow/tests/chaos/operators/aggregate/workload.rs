@@ -7,7 +7,7 @@
 //! tie.
 
 use rand::{RngExt, rngs::StdRng};
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
+use reifydb_model::interface::{catalog::flow::OperatorId, change::Change};
 use reifydb_testing::chaos::operator::workload::{Lanes, Workload};
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 

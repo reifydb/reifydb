@@ -9,8 +9,8 @@ use reifydb_codec::row::{
 	view::Row,
 	wire::encode_shape,
 };
-use reifydb_core::internal_err;
 use reifydb_extension::callbacks::extern_c::builder::EmittedRows;
+use reifydb_model::internal_err;
 use reifydb_sdk::{
 	common::extern_c::wire::buffer::ExternCBuffer, error::SdkError,
 	flow::operator::extern_c::binding::marshal::field_constraint,

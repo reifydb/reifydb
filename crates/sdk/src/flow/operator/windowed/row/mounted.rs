@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::{EncodedKey, IntoEncodedKey};
-use reifydb_core::{
-	common::WindowRequirements, interface::catalog::flow::OperatorId, metrics::heap::OperatorSample,
-	operator_with::ApplyWith, state::timer::TimerKind,
-};
 use reifydb_flow_async::window::{
 	driver::rows::WindowDiff,
 	engine::tumbling::home::{SlotHome, cell::outlives},
+};
+use reifydb_model::{
+	common::WindowRequirements, interface::catalog::flow::OperatorId, metrics::heap::OperatorSample,
+	operator_with::ApplyWith, state::timer::TimerKind,
 };
 use reifydb_value::{config::ExtensionParams, util::hash::Hash128};
 

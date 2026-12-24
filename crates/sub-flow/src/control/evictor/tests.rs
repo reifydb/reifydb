@@ -9,14 +9,14 @@ use std::{
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
+	event::{EventListener, transaction::PostCommitEvent},
+	interface::operator::FlowCheckpoint,
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	default::flow::LOOKUP_TRACKER_ENTRIES_TESTING,
 	delta::{Delta, SetPre},
-	event::{EventListener, transaction::PostCommitEvent},
-	interface::{
-		catalog::{flow::FlowId, id::object::TableId, storage::StorageId},
-		operator::FlowCheckpoint,
-	},
+	interface::catalog::{flow::FlowId, id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};

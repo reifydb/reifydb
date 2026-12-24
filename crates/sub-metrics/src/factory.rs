@@ -6,14 +6,16 @@ use std::sync::Arc;
 use reifydb_core::{
 	actors::metrics::MetricsMessage,
 	event::{EventBus, lifecycle::VersionEpochSampledEvent, metric::RequestExecutedEvent},
-	interface::catalog::config::{ConfigKey, GetConfig},
-	internal,
-	lifecycle::metrics::LifecycleMetrics,
 	marker::LatencyConsumer,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::catalog::config::{ConfigKey, GetConfig},
+	internal,
+	lifecycle::metrics::LifecycleMetrics,
+};
 use reifydb_runtime::{
 	actor::{
 		mailbox::ActorRef,

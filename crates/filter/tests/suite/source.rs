@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::util::bloom::hash_item;
 use reifydb_filter::{
 	bloom::BloomFilter,
 	source::{FilterSlice, KeyFilterSource},
 };
+use reifydb_model::util::bloom::hash_item;
 use reifydb_value::error::ValueError;
 
 #[derive(Debug)]

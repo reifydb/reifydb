@@ -10,21 +10,19 @@ use std::{
 	},
 };
 
+use reifydb_core::interface::store::{EntryKind, WalCheckpoint, storage_key_of};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_core::metrics::sample::MetricsSample;
-use reifydb_core::{
+use reifydb_filter::{actor::FilterActor, config::FilterConfig};
+use reifydb_filter::{actor::FilterMessage, adaptive::FilterMetrics};
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_model::metrics::sample::MetricsSample;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{id::durability::Durability, storage::StorageId},
-		store::{EntryKind, WalCheckpoint, storage_key_of},
-	},
+	interface::catalog::{id::durability::Durability, storage::StorageId},
 	key::any::TaggedKey,
 	lifecycle::floor::FlushFloor,
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_filter::{actor::FilterActor, config::FilterConfig};
-use reifydb_filter::{actor::FilterMessage, adaptive::FilterMetrics};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSystem},
 	context::clock::Clock,

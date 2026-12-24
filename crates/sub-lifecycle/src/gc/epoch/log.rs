@@ -3,14 +3,14 @@
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::CommitVersion,
+	epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan},
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::{any::TaggedKey, system::VersionEpochKey},
 	return_internal_error,
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_runtime::version_epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 

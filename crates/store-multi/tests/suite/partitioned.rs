@@ -9,13 +9,11 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet},
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::partitioned::PartitionedRowKey},
 	lifecycle::floor::FlushFloor,
 	partition::partition_of_exact_values,

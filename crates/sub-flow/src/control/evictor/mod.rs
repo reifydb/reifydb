@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{commit::queue::CommitQueuePosition, common::CommitVersion};
+use reifydb_core::commit::queue::CommitQueuePosition;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::{
 	context::Context,
 	system::{ActorConfig, ActorHandle},

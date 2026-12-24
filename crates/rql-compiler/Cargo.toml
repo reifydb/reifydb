@@ -18,11 +18,11 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-codec = { workspace = true }
-reifydb-core = {workspace = true}
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-catalog = { workspace = true }
+reifydb-model = {workspace = true}
 reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-transaction = { workspace = true }
@@ -32,11 +32,11 @@ tracing = { workspace = true }
 postcard = { workspace = true }
 
 [dev-dependencies]
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true }
 reifydb-engine = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine"] }
 reifydb-catalog = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 test_each_file = { workspace = true }
 tokio = { workspace = true }
 

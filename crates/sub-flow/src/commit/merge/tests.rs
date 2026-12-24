@@ -4,7 +4,8 @@
 use std::ptr;
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::wal::CommitLayer;
+use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
 	delta::{Delta, SetPre},
 	interface::catalog::{
@@ -12,7 +13,6 @@ use reifydb_core::{
 		storage::StorageId,
 	},
 	key::row::RowKey,
-	wal::CommitLayer,
 };
 use reifydb_value::{
 	util::cowvec::CowVec,

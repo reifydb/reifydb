@@ -5,14 +5,15 @@ use std::ops::Bound;
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
+	event::EventBus,
+	interface::{WithEventBus, store::MultiVersionRow},
+};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::SetPre,
-	event::EventBus,
 	interface::{
-		WithEventBus,
 		catalog::{object::ObjectId, storage::StorageId},
 		change::Change,
-		store::MultiVersionRow,
 	},
 	key::{
 		any::TaggedKey,

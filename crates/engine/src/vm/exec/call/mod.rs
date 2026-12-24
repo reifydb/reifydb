@@ -13,7 +13,7 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::value::cast::cast_scalar;
+use reifydb_model::value::cast::cast_scalar;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, Variable, strip_dollar_prefix},

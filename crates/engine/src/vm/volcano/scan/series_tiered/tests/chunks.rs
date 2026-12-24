@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_store_column::{block::CHUNK_ROWS, device::BlockFileKey, native::column_values, store::ColumnStore};
 use reifydb_testing::{block_encoding::DELTA, engine::TestAdminTransaction};
 use reifydb_value::{

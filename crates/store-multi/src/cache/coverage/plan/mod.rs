@@ -4,7 +4,7 @@
 pub mod gap_guard;
 
 use gap_guard::GapGuard;
-use reifydb_core::key::typed::{Edge, Key};
+use reifydb_model::key::typed::{Edge, Key};
 
 use crate::cache::coverage::interval::{CoverageSet, Interval};
 

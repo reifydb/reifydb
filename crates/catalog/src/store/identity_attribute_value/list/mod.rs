@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::identity::IdentityAttributeValue, key::identity::IdentityAttributeValueKey};
+use reifydb_model::{interface::catalog::identity::IdentityAttributeValue, key::identity::IdentityAttributeValueKey};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 

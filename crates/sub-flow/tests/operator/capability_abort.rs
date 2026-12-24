@@ -6,7 +6,8 @@
 
 use std::{env, process::Command};
 
-use reifydb_core::{
+use reifydb_flow_async::operator::guard::enforce_apply_capabilities;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
@@ -14,7 +15,6 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 };
-use reifydb_flow_async::operator::guard::enforce_apply_capabilities;
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::datetime::DateTime;
 

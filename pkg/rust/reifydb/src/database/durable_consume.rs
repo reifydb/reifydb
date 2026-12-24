@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::error::diagnostic::subsystem::feature_disabled;
+use reifydb_model::error::diagnostic::subsystem::feature_disabled;
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
 use reifydb_value::{
 	error::ValueError,

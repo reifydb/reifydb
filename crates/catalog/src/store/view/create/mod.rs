@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		id::{

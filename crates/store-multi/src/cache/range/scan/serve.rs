@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::store::cursor::Cursor;
+use reifydb_model::interface::store::cursor::Cursor;
 
 use crate::cache::{
 	coverage::{cursor::ServedChunk, interval::Interval},

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::{catalog::view::ViewStorageKind, resolved::object::ResolvedObject};
+use reifydb_model::interface::{catalog::view::ViewStorageKind, resolved::object::ResolvedObject};
 use reifydb_rql_expression::{Expression, variables::extract_variable_names};
 use reifydb_rql_plan::nodes::{
 	GeneratorNode, RingBufferScanNode, RowListLookupNode, RowPointLookupNode, RowRangeScanNode, SeriesBound,

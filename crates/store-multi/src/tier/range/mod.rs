@@ -13,10 +13,11 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::{
 	common::CommitVersion,
 	default,
-	interface::{catalog::storage::StorageId, store::EntryKind},
+	interface::catalog::storage::StorageId,
 	key::{
 		row::StorageRowKey,
 		typed::{DenseKey, Edge},

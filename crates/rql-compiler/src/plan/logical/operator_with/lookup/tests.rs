@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::operator_with::{Emit, LookupWith};
+use reifydb_model::operator_with::{Emit, LookupWith};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{column::Column, id::object::NamespaceId},
 };

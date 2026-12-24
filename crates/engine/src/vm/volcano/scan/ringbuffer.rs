@@ -4,7 +4,8 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
+use reifydb_model::{
 	interface::{
 		catalog::{column::Column, ringbuffer::PartitionedMetadata, storage::StorageId, view::View},
 		resolved::{buffer::ResolvedRingBuffer, view::ResolvedView},
@@ -16,7 +17,6 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 };
-use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

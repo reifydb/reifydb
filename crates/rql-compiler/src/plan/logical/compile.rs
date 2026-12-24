@@ -4,7 +4,7 @@
 use std::cell::Cell;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::namespace::Namespace;
+use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_syntax::{
 	ast::ast::{

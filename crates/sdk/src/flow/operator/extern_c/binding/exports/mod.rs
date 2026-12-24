@@ -4,7 +4,7 @@
 use std::{collections::HashMap, ffi::c_void, ptr, slice, sync::Arc};
 
 use reifydb_codec::{constraint::encode_type_constraint_info, value::decode_params, writer::Writer};
-use reifydb_core::{
+use reifydb_model::{
 	common::WindowRequirements,
 	interface::{catalog::flow::OperatorId, flow::to_bitmask},
 	operator_with::{ApplyWith, codec::decode_apply_with},

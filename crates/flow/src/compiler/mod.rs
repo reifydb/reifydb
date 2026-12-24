@@ -4,7 +4,7 @@
 use std::iter::once;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		ephemeral_subscription::ephemeral_subscription_operation_unsupported,
 		flow::{

@@ -3,12 +3,12 @@
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
-	actors::pending::{Pending, PendingWrite},
 	commit::tracker::WriteTracker,
-	interface::{
-		catalog::flow::FlowId,
-		operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite},
-	},
+	interface::operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite},
+};
+use reifydb_model::{
+	actors::pending::{Pending, PendingWrite},
+	interface::catalog::flow::FlowId,
 	key::operator::state::GroupStateKey,
 };
 use reifydb_store_operator::{api::StateRead, store::OperatorStore};

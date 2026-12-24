@@ -4,18 +4,19 @@
 use std::sync::{Arc, mpsc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::RowBuilder};
-use reifydb_core::{
-	actors::flow::FlowActorMessage,
+use reifydb_core::{actors::flow::FlowActorMessage, interface::store::SingleVersionRange};
+use reifydb_engine::{
+	engine::StandardEngine,
+	transaction::operation::queue::{QueueInsertRow, QueueOperations},
+};
+use reifydb_model::{
 	delta::{Delta, RemoveVisibility},
-	interface::{
-		catalog::{
-			config::GetConfig,
-			flow::FlowId,
-			id::{buffer::QueueId, object::ViewId},
-			queue::Queue,
-			view::QueueView,
-		},
-		store::SingleVersionRange,
+	interface::catalog::{
+		config::GetConfig,
+		flow::FlowId,
+		id::{buffer::QueueId, object::ViewId},
+		queue::Queue,
+		view::QueueView,
 	},
 	key::{
 		any::TaggedKey,
@@ -23,10 +24,6 @@ use reifydb_core::{
 		row::RowKey,
 	},
 	lifecycle::{class::LifecycleClass, metrics::LifecycleMetrics, progress::Progress, task::LifecycleTask},
-};
-use reifydb_engine::{
-	engine::StandardEngine,
-	transaction::operation::queue::{QueueInsertRow, QueueOperations},
 };
 use reifydb_runtime::{
 	actor::{

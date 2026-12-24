@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use reifydb_core::common::JoinType;
+use reifydb_model::common::JoinType;
 use reifydb_rql_compiler::plan::logical::{
 	AggregateNode, AlterSequenceNode, AppendNode, AssertNode, CreateColumnPropertyNode, CreateIndexNode,
 	CreatePrimaryKeyNode, DistinctNode, ExtendNode, FilterNode, GateNode, GeneratorNode, InlineDataNode,

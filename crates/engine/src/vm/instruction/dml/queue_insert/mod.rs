@@ -7,7 +7,7 @@ pub(crate) mod encode;
 use std::sync::Arc;
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, shape::registered::RegisteredRowShape, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
 	interface::{
 		catalog::{

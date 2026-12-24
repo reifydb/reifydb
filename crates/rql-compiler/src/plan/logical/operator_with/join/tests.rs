@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	operator_with::{Emit, JoinWith},
 	sort::SortDirection,
 };

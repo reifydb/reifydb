@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, group::GroupId, range::group_inner_range},
 };

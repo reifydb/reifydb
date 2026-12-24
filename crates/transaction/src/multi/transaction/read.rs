@@ -3,12 +3,10 @@
 
 use std::{ops::Bound, sync::Arc};
 
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionBatch, MultiVersionRow};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::storage::StorageId,
-		store::{MultiVersionBatch, MultiVersionRow},
-	},
+	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::vtable::user::UserVTableColumn;
-use reifydb_core::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
+use reifydb_model::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
 mod domain_spec;

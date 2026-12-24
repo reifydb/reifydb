@@ -13,22 +13,19 @@ use reifydb_codec::{
 		shape::{RowFamily, RowShape, RowShapeField},
 	},
 };
-use reifydb_core::{
-	interface::{
-		catalog::{
-			config::GetConfig,
-			id::buffer::QueueId,
-			queue::{
-				Queue, QueuePartitionCounters, decode_queue_partition_counters,
-				encode_queue_partition_counters,
-			},
+use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
+	interface::catalog::{
+		config::GetConfig,
+		id::buffer::QueueId,
+		queue::{
+			Queue, QueuePartitionCounters, decode_queue_partition_counters, encode_queue_partition_counters,
 		},
-		store::{SingleVersionGet, SingleVersionRange},
 	},
 	key::queue::{QueueItemStateKey, QueuePartitionKey},
 	lifecycle::{metrics::LifecycleMetrics, progress::Progress, task::LifecycleTask},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{
 	plane::LifecyclePlane,

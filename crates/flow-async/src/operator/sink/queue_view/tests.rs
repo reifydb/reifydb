@@ -6,7 +6,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{

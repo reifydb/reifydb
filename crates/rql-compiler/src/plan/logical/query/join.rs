@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{common::JoinType, operator_with::JoinWith};
+use reifydb_model::{common::JoinType, operator_with::JoinWith};
 use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression, OrExpression},

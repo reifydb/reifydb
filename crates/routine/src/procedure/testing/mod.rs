@@ -11,7 +11,7 @@ use changed::TestingChanged;
 use event::TestingEventsDispatched;
 use handler::TestingHandlersInvoked;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{internal_err, internal_error};
+use reifydb_model::{internal_err, internal_error};
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 

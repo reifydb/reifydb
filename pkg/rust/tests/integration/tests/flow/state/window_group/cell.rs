@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::core::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
+use reifydb::model::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 
 use crate::flow::state::{

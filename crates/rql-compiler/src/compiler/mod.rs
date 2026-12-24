@@ -23,7 +23,7 @@ use std::{
 };
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
+use reifydb_model::{
 	common::CommitVersion,
 	error::diagnostic::ephemeral_subscription,
 	fingerprint::{CompilationFingerprint, StatementFingerprint},

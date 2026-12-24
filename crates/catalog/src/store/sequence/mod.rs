@@ -14,7 +14,7 @@ pub mod source;
 pub mod system;
 pub mod windowed_view_group;
 
-use reifydb_core::interface::catalog::id::{index::SequenceId, object::NamespaceId};
+use reifydb_model::interface::catalog::id::{index::SequenceId, object::NamespaceId};
 
 pub struct Sequence {
 	pub id: SequenceId,

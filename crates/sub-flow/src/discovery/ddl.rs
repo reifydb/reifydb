@@ -4,15 +4,13 @@
 use std::sync::Arc;
 
 use reifydb_catalog::CatalogStore;
-use reifydb_core::{
+use reifydb_core::interface::commit::CommitEntry;
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{
-			flow::FlowId,
-			id::{buffer::QueueId, object::ViewId},
-		},
-		commit::CommitEntry,
+	interface::catalog::{
+		flow::FlowId,
+		id::{buffer::QueueId, object::ViewId},
 	},
 	key::any::TaggedKey,
 };

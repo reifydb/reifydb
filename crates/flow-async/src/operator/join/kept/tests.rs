@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_model::{
 	row::JoinPick,
 	sort::{SortDirection, SortKey},
 };

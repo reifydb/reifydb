@@ -5,7 +5,7 @@
 use std::{error::Error, path::Path, sync::Arc};
 
 use common::{cleanup_server, create_server_instance, start_server_and_get_http_port};
-use reifydb::{Database, core::util::retry::retry};
+use reifydb::{Database, model::util::retry::retry};
 use reifydb_client::{HttpClient, WireFormat};
 use reifydb_testing::{testscript, testscript::command::Command};
 use test_each_file::test_each_path;

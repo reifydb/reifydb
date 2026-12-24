@@ -4,12 +4,12 @@
 use std::{collections::HashMap, marker::PhantomData};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow_async::transaction::FlowTransaction;
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{dictionary::Dictionary, flow::OperatorId},
 	operator_with::ApplyWith,
 };
-use reifydb_flow_async::transaction::FlowTransaction;
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::{
 	error::SdkError,

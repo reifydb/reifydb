@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::{ChangeVersion, CommitVersion};
+use reifydb_model::common::{ChangeVersion, CommitVersion};
 use reifydb_value::value::row_number::RowNumber;
 
 use super::{helpers::*, *};

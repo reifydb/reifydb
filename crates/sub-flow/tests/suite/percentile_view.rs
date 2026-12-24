@@ -6,10 +6,6 @@ use std::{path::Path, sync::Arc};
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{Frame, SqliteConfig};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	common::{WindowKind, WindowSize},
-	interface::catalog::flow::OperatorId,
-};
 use reifydb_flow::{
 	aggregate::{AggregateContext, DIGEST_FUNCTION, PERCENTILE_FUNCTION, SlotKind},
 	context::FlowContext,
@@ -17,6 +13,10 @@ use reifydb_flow::{
 use reifydb_flow_async::operator::{
 	aggregation::core::{Aggregation, EmitRow, SlotInput},
 	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
+	common::{WindowKind, WindowSize},
+	interface::catalog::flow::OperatorId,
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;

@@ -4,14 +4,14 @@
 use std::fmt::Debug;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	common::{WindowKind, WindowSizeDomain},
 	error::CoreError,
 	metrics::heap::HeapSize,
 	operator_with::ApplyWith,
 	state::timer::TimerMove,
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::{

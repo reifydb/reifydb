@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	catalog::view::ViewColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	namespace::Namespace,
 	partition::PartitionColumn,
 	queue::{QueueDispatch, QueueDone, QueueRetry},

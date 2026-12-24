@@ -3,12 +3,10 @@
 
 use std::ops::Bound;
 
-use reifydb_core::{
+use reifydb_core::interface::store::EntryLayout;
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{id::object::TableId, storage::StorageId},
-		store::EntryLayout,
-	},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{
 		row::{RowKey, StorageRowKey},
 		series::SeriesRowKey,

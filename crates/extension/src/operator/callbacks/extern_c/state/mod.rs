@@ -7,7 +7,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
-use reifydb_core::{
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::OperatorClass,
 	delta::RemoveVisibility,

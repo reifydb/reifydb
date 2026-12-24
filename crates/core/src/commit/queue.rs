@@ -13,6 +13,11 @@ use std::{
 	},
 };
 
+use reifydb_model::{
+	common::CommitVersion,
+	interface::catalog::id::durability::Durability,
+	metrics::{collect::MetricsCollector, sample::MetricsSample},
+};
 use reifydb_runtime::{
 	context::clock::{Clock, Instant},
 	sync::rwlock::RwLock,
@@ -23,10 +28,8 @@ use tracing::trace_span;
 
 use crate::{
 	commit::tracker::WriteTracker,
-	common::CommitVersion,
 	event::{EventListener, transaction::PostCommitEvent},
-	interface::{catalog::id::durability::Durability, commit::CommitEntry, store::classify_key_of},
-	metrics::{collect::MetricsCollector, sample::MetricsSample},
+	interface::{commit::CommitEntry, store::classify_key_of},
 };
 
 const FREE_INLINE_ENTRIES: usize = 1024;

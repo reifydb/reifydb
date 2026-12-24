@@ -10,16 +10,6 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	common::OperatorClass,
-	interface::{
-		catalog::flow::OperatorId,
-		change::{Change, Diff, Diffs},
-		flow::{OperatorCapability, from_bitmask},
-	},
-	internal_err,
-	metrics::heap::{DropCounts, OperatorSample, StateMemory},
-};
 use reifydb_extension::{
 	callbacks::extern_c::builder::{BuilderRegistry, EmittedDiff, EmittedRows, with_registry},
 	operator::{
@@ -35,6 +25,16 @@ use reifydb_flow_async::{
 		EmittedDiffs, HostOperator, OperatorOutput, TargetedDiffs, apply::declared_layout, host::HostContext,
 	},
 	timer::Timer,
+};
+use reifydb_model::{
+	common::OperatorClass,
+	interface::{
+		catalog::flow::OperatorId,
+		change::{Change, Diff, Diffs},
+		flow::{OperatorCapability, from_bitmask},
+	},
+	internal_err,
+	metrics::heap::{DropCounts, OperatorSample, StateMemory},
 };
 use reifydb_sdk::{
 	common::extern_c::wire::{

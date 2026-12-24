@@ -16,7 +16,7 @@ mod walk;
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
+use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::Transaction;

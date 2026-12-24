@@ -4,7 +4,8 @@
 use std::{collections::BTreeMap, slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow::context::FlowContext;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
@@ -17,7 +18,6 @@ use reifydb_core::{
 	metrics::heap::DropCounts,
 	state::timer::StateStore,
 };
-use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_testing::{
 	engine::TestEngine,

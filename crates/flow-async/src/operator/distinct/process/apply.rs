@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
+use reifydb_model::{interface::change::Diff, key::operator::state::group::GroupId};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::operator::{

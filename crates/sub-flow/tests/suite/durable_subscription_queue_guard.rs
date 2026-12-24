@@ -5,7 +5,7 @@ use reifydb_codec::{
 	frame::Frame,
 	row::view::{RowOverlayIndex, RowSlot},
 };
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	id::object::NamespaceId,
 	queue::{AttemptOutcome, Queue},
 };

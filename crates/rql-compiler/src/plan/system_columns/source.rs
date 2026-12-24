@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::view::ViewStorageKind,
 	resolved::{
 		buffer::{ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},

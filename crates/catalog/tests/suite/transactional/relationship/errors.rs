@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
-use reifydb_core::interface::catalog::relationship::RelationshipCardinality;
+use reifydb_model::interface::catalog::relationship::RelationshipCardinality;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 

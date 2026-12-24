@@ -8,7 +8,8 @@ use reifydb_codec::row::{
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 };
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	internal_err,
 	key::{
 		operator::{
@@ -19,7 +20,6 @@ use reifydb_core::{
 	},
 	state::{batch::StateBatch, typed::typed_key},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	util::cowvec::CowVec,

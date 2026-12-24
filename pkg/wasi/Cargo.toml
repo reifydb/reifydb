@@ -16,7 +16,7 @@ test = false
 reifydb-build = { workspace = true }
 
 [features]
-testing = ["reifydb-core/testing"]
+testing = ["reifydb-model/testing"]
 
 [dependencies]
 reifydb-engine = { workspace = true }
@@ -33,6 +33,7 @@ reifydb-core = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-catalog = { workspace = true }
 reifydb-auth = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-transaction = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sub-flow = { workspace = true }

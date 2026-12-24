@@ -9,7 +9,7 @@ use std::path::Path;
 
 use reifydb::SqliteConfig;
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{group::GroupId, range::unmanaged_key_in},
 	operator_with::ApplyWith,

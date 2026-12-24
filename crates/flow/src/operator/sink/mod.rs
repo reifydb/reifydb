@@ -16,7 +16,7 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
 	internal_error,
 	value::{

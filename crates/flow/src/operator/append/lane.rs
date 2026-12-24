@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_core::{
+use reifydb_model::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::flow::OperatorId,
 };

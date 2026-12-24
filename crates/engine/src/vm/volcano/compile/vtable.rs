@@ -72,7 +72,7 @@ use reifydb_catalog::vtable::{
 	tables::VTables,
 };
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::virtual_table_not_found,
 	interface::{catalog::id::object::NamespaceId, resolved::table::ResolvedTableVirtual},
 };

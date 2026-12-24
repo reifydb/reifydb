@@ -12,12 +12,9 @@
 use std::{collections::VecDeque, ops::Deref, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
-	common::CommitVersion,
-	event::EventBus,
-	interface::{catalog::config::GetConfig, store::WalCheckpoint},
-	key::any::TaggedKey,
-	testing::ProfileConfig,
+use reifydb_core::{event::EventBus, interface::store::WalCheckpoint};
+use reifydb_model::{
+	common::CommitVersion, interface::catalog::config::GetConfig, key::any::TaggedKey, testing::ProfileConfig,
 };
 use reifydb_runtime::{
 	actor::system::{ActorSpawner, ActorSystem},

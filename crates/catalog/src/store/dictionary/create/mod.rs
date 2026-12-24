@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{typeinfo::encode_value_type, writer::Writer};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::{catalog::dictionary::DictionaryKey, namespace::NamespaceDictionaryKey},
 };

@@ -7,7 +7,8 @@ pub mod range;
 
 use std::ops::Bound;
 
-use reifydb_core::{common::CommitVersion, interface::store::EntryKind};
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::common::CommitVersion;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_commit::{
 	MultiVersionScope, RangeBatch, RangeCursor, TierBatch, VersionedGetResult, store::CommitStore,

@@ -9,7 +9,7 @@ use axum::{
 	response::{IntoResponse, Response},
 };
 use reifydb_codec::{frame::Frame, json::to::convert_frames};
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol, HttpMethod},
 	namespace::Namespace,
 	procedure::Procedure,

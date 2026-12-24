@@ -4,10 +4,9 @@
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use futures_util::{SinkExt, StreamExt, stream::SplitSink};
-use reifydb_core::{
-	actors::server::ServerMessage, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
-};
+use reifydb_core::actors::server::ServerMessage;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription;
 use reifydb_sub_server::{

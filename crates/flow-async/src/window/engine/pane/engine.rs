@@ -11,7 +11,7 @@ use std::{
 };
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec, decode};
-use reifydb_core::{
+use reifydb_model::{
 	internal_err,
 	key::operator::{
 		keyspace::due::RollingAgeOut,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use dashmap::DashMap;
-use reifydb_core::interface::catalog::task::TaskId;
+use reifydb_model::interface::catalog::task::TaskId;
 use reifydb_runtime::context::clock::Instant;
 
 use crate::task::ScheduledTask;

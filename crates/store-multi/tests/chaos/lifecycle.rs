@@ -7,10 +7,10 @@
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, EntryLayout, MultiVersionCommit};
+use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::store::{EntryKind, EntryLayout, MultiVersionCommit},
 	key::row::RowKey,
 };
 use reifydb_store_multi::store::StandardMultiStore;

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
+use reifydb_model::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;

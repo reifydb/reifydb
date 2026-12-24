@@ -8,7 +8,7 @@ use reifydb::{
 		frame::{encode::encode_frames, options::EncodeOptions},
 		wire::WireFormat as ClientWireFormat,
 	},
-	core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
+	model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 	runtime::sync::mutex::Mutex,
 	sub_core::{
 		envelope::encode_rbcf_change_envelope,

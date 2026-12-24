@@ -9,7 +9,7 @@ use miniz_oxide::{
 };
 use reifydb::{
 	Database, IdentityId, Value,
-	core::interface::catalog::config::ConfigKey,
+	model::interface::catalog::config::ConfigKey,
 	routine::abi::{RoutineInfo, registry::RoutinesConfigurator},
 	value::{
 		params::Params,

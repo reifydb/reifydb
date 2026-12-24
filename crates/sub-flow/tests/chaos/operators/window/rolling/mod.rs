@@ -3,7 +3,7 @@
 
 pub mod oracle;
 
-use reifydb_core::common::{OnEmpty, WindowKind, WindowSize};
+use reifydb_model::common::{OnEmpty, WindowKind, WindowSize};
 use reifydb_testing::chaos::{
 	corpus::Corpus,
 	fuzz::{pick, run_reported, split},

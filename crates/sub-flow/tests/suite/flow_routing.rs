@@ -7,7 +7,7 @@
 
 use std::thread;
 
-use reifydb_core::interface::catalog::config::ConfigKey;
+use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};

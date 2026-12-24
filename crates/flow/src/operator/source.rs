@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{
 			column::{Column, columns_layout, source_layout, source_system_columns},

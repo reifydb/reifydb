@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_core::{common::WindowKind, operator_with::Windows};
+use reifydb_model::{common::WindowKind, operator_with::Windows};
 use reifydb_rql_plan::query::QueryPlan;
 
 use super::{is_windowed_node, plan_expressions_and_inputs};

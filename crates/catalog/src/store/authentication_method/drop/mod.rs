@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::authentication_method::AuthenticationMethodId, key::identity::AuthenticationMethodKey,
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;

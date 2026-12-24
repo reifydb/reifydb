@@ -11,10 +11,9 @@ use reifydb_codec::row::{
 	ringbuffer::EncodedRingBufferRow,
 	shape::{RowFamily, RowShape, id::RowShapeId, registered::RegisteredRowShape},
 };
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{catalog::id::buffer::RingBufferId, store::MultiVersionRow},
-	key::bound::TaggedKeyBoundRange,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	common::CommitVersion, interface::catalog::id::buffer::RingBufferId, key::bound::TaggedKeyBoundRange,
 	ring::Evicted,
 };
 use reifydb_value::value::value_type::ValueType;

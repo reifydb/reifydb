@@ -14,7 +14,7 @@ use reifydb::{
 	},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::interface::catalog::{
+use reifydb_model::interface::catalog::{
 	config::ConfigKey,
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 	id::ephemeral_subscription::EphemeralSubscriptionId,

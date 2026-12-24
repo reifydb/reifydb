@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb::Frame;
-use reifydb_core::interface::catalog::column_block::ColumnBlock;
+use reifydb_model::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::store::ColumnStore;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, prelude::*};

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::change::{Change, Diff},
 	internal_err,
 };

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{catalog::EncodedCatalogRowBuilder, pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
 		id::{column::ColumnBlockId, object::NamespaceId},

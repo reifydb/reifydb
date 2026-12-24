@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 #[cfg(reifydb_assertions)]
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
+use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
 
 use crate::{operator_queue::OperatorQueueStore, store::state::operator_queue_target, types::OperatorWrite};
 #[cfg(reifydb_assertions)]

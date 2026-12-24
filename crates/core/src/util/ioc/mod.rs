@@ -7,10 +7,9 @@ use std::{
 	sync::Arc,
 };
 
+use reifydb_model::internal_error;
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::error::ValueError;
-
-use crate::internal_error;
 
 struct BoxedValue {
 	value: Box<dyn Any + Send + Sync>,

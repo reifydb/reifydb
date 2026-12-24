@@ -4,14 +4,12 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow, shape::RowFamily};
-use reifydb_core::{
-	commit::tracker::WriteTracker,
+use reifydb_core::{commit::tracker::WriteTracker, interface::store::WalkStep};
+use reifydb_flow::operator::source::SourceOperator;
+use reifydb_model::{
 	common::{TimeDomain, WindowKind, WindowSize},
 	flow::operator::{FlowNode, OperatorDef},
-	interface::{
-		catalog::id::{buffer::SeriesId, object::ViewId},
-		store::WalkStep,
-	},
+	interface::catalog::id::{buffer::SeriesId, object::ViewId},
 	key::{
 		operator::{
 			keyspace::join::{JoinForgetDueKey, JoinRowForgetState as JoinRowForget},
@@ -22,7 +20,6 @@ use reifydb_core::{
 	operator_with::{ApplyWith, MemberWith, Windows},
 	state::{timer::StateStore, typed::SuffixBytes},
 };
-use reifydb_flow::operator::source::SourceOperator;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_store_operator::{api::StateRead, store::OperatorStore, types::OperatorWrite};
 use reifydb_testing::engine::TestEngine;

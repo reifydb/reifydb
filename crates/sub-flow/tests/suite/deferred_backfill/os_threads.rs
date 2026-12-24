@@ -10,7 +10,7 @@ use std::{
 use reifydb::routine::abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_core::common::SourceVersion;
+use reifydb_model::common::SourceVersion;
 
 use super::*;
 

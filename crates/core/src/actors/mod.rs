@@ -3,5 +3,4 @@
 
 pub mod flow;
 pub mod metrics;
-pub mod pending;
 pub mod server;

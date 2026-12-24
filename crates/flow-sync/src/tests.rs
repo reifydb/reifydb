@@ -10,7 +10,14 @@ use reifydb_codec::{
 		view::Row,
 	},
 };
-use reifydb_core::{
+use reifydb_flow::{
+	operator::sink::{
+		table::{TableSink, dictionary::value_sort_runs},
+		view::{partitioned_key, row_key, sorted_view_key},
+	},
+	txn::Intern,
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
@@ -31,13 +38,6 @@ use reifydb_core::{
 	partition::layout::PartitionLayout,
 	row::row_shape_from_columns,
 	sort::SortDirection,
-};
-use reifydb_flow::{
-	operator::sink::{
-		table::{TableSink, dictionary::value_sort_runs},
-		view::{partitioned_key, row_key, sorted_view_key},
-	},
-	txn::Intern,
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

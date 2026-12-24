@@ -4,7 +4,6 @@
 use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_flow_async::{
 	operator::state::seal::domain::SealDomain,
 	window::{
@@ -17,6 +16,7 @@ use reifydb_flow_async::{
 		span::{WindowAnchor, WindowSpan},
 	},
 };
+use reifydb_model::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_value::config::ExtensionParams;
 
 use crate::{

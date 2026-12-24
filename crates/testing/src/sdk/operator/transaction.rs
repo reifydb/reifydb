@@ -5,18 +5,18 @@ use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_async::transaction::{
+	DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate,
+};
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::suffix_width_of,
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
-};
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate,
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},

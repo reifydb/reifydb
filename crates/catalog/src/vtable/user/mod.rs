@@ -4,7 +4,7 @@
 pub mod registry;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::metrics::sample::MetricKind;
+use reifydb_model::metrics::sample::MetricKind;
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	value_type::{field::FieldType, type_spec::TypeSpec},

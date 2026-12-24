@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
 };
-use reifydb_core::interface::catalog::flow::OperatorId;
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

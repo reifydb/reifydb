@@ -10,11 +10,10 @@ use std::{
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	commit::loader::{CommitLoaderMessage, CommitLoaderReply},
-	common::CommitVersion,
-	error::diagnostic::flow::flow_step_panicked,
 	interface::commit::{CommitEntry, Loaded},
 };
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
+use reifydb_model::{common::CommitVersion, error::diagnostic::flow::flow_step_panicked};
 use reifydb_runtime::{actor::context::Context, fatal::describe_payload};
 use reifydb_transaction::error::TransactionError;
 use reifydb_value::{error::ValueError, reifydb_assertions};
@@ -213,7 +212,7 @@ impl FlowActor {
 						!= reifydb_flow_async::transaction::read::ReadFrom::Query,
 					"flow {:?} committed {:?}, a key it reads back through the query pinned at its cursor, which never sees this commit",
 					self.flow_id,
-					reifydb_core::key::tag::KeyTag::of(key)
+					reifydb_model::key::tag::KeyTag::of(key)
 				);
 			}
 		}

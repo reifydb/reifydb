@@ -11,20 +11,20 @@ use std::{
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	common::{ChangeVersion, CommitVersion, SourceVersion},
-	delta::RemoveVisibility,
 	event::transaction::PostCommitEvent,
-	interface::{
-		catalog::id::{buffer::QueueId, object::ViewId},
-		operator::{OperatorSection, OperatorSlice},
-	},
-	key::any::TaggedKey,
+	interface::operator::{OperatorSection, OperatorSlice},
 	marker::{Marker, MarkerSink},
-	metrics::heap::HeapSize,
 	util::ioc::IocContainer,
 };
+use reifydb_model::{
+	common::{ChangeVersion, CommitVersion, SourceVersion},
+	delta::RemoveVisibility,
+	interface::catalog::id::{buffer::QueueId, object::ViewId},
+	key::any::TaggedKey,
+	metrics::heap::HeapSize,
+};
 #[cfg(reifydb_assertions)]
-use reifydb_core::{interface::catalog::storage::StorageId, key::tag::KeyTag};
+use reifydb_model::{interface::catalog::storage::StorageId, key::tag::KeyTag};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 #[cfg(reifydb_assertions)]
 use reifydb_value::util::hex::display as hex_display;

@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 
+use reifydb_model::{execution::ExecutionResult, metrics::execution::ExecutionMetrics, retry::attempts::Attempts};
 use reifydb_runtime::context::rng::Rng;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -10,8 +11,7 @@ use reifydb_value::{
 	value::duration::Duration,
 };
 
-use super::{Backoff, RetryStrategy, attempts::Attempts, compute_backoff, exponential_cap};
-use crate::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
+use super::{Backoff, RetryStrategy, compute_backoff, exponential_cap};
 
 fn ok() -> ExecutionResult {
 	ExecutionResult {

@@ -15,7 +15,7 @@
 pub mod oracle;
 
 use rand::RngExt;
-use reifydb_core::common::WindowKind;
+use reifydb_model::common::WindowKind;
 use reifydb_testing::chaos::{
 	corpus::Corpus,
 	fuzz::{run_reported, split},

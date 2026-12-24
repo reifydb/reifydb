@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_core::interface::catalog::{identity::IdentityAttributeId, vtable::VTable};
+use reifydb_model::interface::catalog::{identity::IdentityAttributeId, vtable::VTable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 

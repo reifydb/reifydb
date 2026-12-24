@@ -4,7 +4,7 @@
 pub mod storage;
 
 use crossbeam_skiplist::SkipMap;
-use reifydb_core::{error::CoreError, interface::catalog::storage::StorageId};
+use reifydb_model::{error::CoreError, interface::catalog::storage::StorageId};
 #[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
 use reifydb_runtime::sync::thread::Builder;
 use reifydb_runtime::sync::{

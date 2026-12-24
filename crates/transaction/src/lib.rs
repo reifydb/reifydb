@@ -12,7 +12,7 @@ use std::{
 	ops::Deref,
 };
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 	return_internal_error,
 };

@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	shape::RowShape,
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,

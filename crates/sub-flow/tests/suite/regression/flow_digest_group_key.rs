@@ -4,20 +4,20 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	common::{ChangeVersion, CommitVersion, OnEmpty, WindowKind, WindowSize},
-	interface::{
-		catalog::flow::OperatorId,
-		change::{Change, ChangeOrigin, Diff},
-	},
-	value::rows::{typed_column, typed_rows},
-};
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
 	HostOperator, OperatorOutput,
 	aggregation::operator::AggregateOperator,
 	host::TxnHostContext,
 	window::operator::{WindowConfig, WindowOperator},
+};
+use reifydb_model::{
+	common::{ChangeVersion, CommitVersion, OnEmpty, WindowKind, WindowSize},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{Change, ChangeOrigin, Diff},
+	},
+	value::rows::{typed_column, typed_rows},
 };
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::object::ObjectId,
 	key::{any::TaggedKey, event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
 };

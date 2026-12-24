@@ -4,7 +4,7 @@
 use std::{cell::RefCell, collections::HashMap};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::key::operator::state::GroupStateKey;
+use reifydb_model::key::operator::state::GroupStateKey;
 
 pub type StateIteratorHandle = u64;
 type StateIteratorBatch = (*const (Vec<u8>, Vec<u8>), usize);

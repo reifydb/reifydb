@@ -4,7 +4,7 @@
 use std::{error::Error, fmt::Write, path::Path, str::FromStr, sync::Arc};
 
 use reifydb::{Database, Params, RuntimeConfig, embedded as db_embedded};
-use reifydb_core::{common::CommitVersion, interface::catalog::config::ConfigKey};
+use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 use reifydb_testing::{testscript, testscript::command::Command};
 use reifydb_value::value::{Value, value_type::ValueType};
 use test_each_file::test_each_path;

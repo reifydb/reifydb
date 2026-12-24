@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
 
 use super::{MemoryRows, chunks_by_key};

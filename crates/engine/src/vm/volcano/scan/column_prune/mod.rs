@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
 	value::stats::{ColumnBound, bound_value},
 };

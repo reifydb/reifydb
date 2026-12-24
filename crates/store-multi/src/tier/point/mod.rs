@@ -9,10 +9,10 @@ use std::sync::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::{EntryKind, StorageKey, storage_key};
+use reifydb_model::{
 	common::CommitVersion,
 	default,
-	interface::store::{EntryKind, StorageKey, storage_key},
 	key::any::TaggedKey,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };

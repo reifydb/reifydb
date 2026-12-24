@@ -7,7 +7,9 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
-use reifydb_core::{
+use reifydb_core::retry::is_conflict;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		id::buffer::QueueId,
@@ -22,10 +24,8 @@ use reifydb_core::{
 		progress::Progress,
 		task::{LifecycleLane, LifecycleTask},
 	},
-	retry::is_conflict,
 	return_internal_error,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_transaction::{
 	change::QueueAckTransition,

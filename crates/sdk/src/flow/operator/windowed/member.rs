@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_flow_async::window::driver::store::WindowStore;
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	metrics::heap::DropCounts,
 	operator_with::{ApplyWith, Windows},
 	state::timer::split_member_timer_key,
 };
-use reifydb_flow_async::window::driver::store::WindowStore;
 
 use crate::{
 	error::SdkError,

@@ -8,12 +8,6 @@ mod plain;
 mod stage;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_core::{
-	common::OnEmpty,
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::HeapSize,
-	state::timer::TimerKind,
-};
 use reifydb_flow_async::{
 	operator::state::seal::{coord::Coord, domain::SealDomain, ledger::FiredAt},
 	window::{
@@ -30,6 +24,12 @@ use reifydb_flow_async::{
 		meta::NoKey,
 		settings::WindowSettings,
 	},
+};
+use reifydb_model::{
+	common::OnEmpty,
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	metrics::heap::HeapSize,
+	state::timer::TimerKind,
 };
 use reifydb_value::{
 	error::ValueError,

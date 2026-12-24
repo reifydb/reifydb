@@ -10,11 +10,12 @@ use std::{
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	commit::queue::CommitPull,
-	common::CommitVersion,
-	error::diagnostic::flow::flow_step_panicked,
-	interface::{catalog::flow::FlowId, commit::CommitEntry, operator::FlowCheckpoint},
+	interface::{commit::CommitEntry, operator::FlowCheckpoint},
 };
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
+use reifydb_model::{
+	common::CommitVersion, error::diagnostic::flow::flow_step_panicked, interface::catalog::flow::FlowId,
+};
 use reifydb_runtime::{actor::context::Context, fatal::describe_payload};
 use reifydb_value::error::ValueError;
 use tracing::{instrument, warn};

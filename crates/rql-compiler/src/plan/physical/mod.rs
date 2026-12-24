@@ -28,7 +28,7 @@ pub mod drop;
 pub mod mutate;
 
 use reifydb_catalog::catalog::{Catalog, table::TableColumnToCreate, view::ViewColumnToCreate};
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	interface::{
 		catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},

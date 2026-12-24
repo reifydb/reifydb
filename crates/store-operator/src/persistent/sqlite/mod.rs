@@ -15,7 +15,7 @@ use std::sync::{
 	atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-use reifydb_core::metrics::collect::MetricsCollector;
+use reifydb_model::metrics::collect::MetricsCollector;
 use reifydb_runtime::{
 	shutdown::{Shutdown, ShutdownErrors},
 	sync::mutex::{Mutex, MutexGuard},

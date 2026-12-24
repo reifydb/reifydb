@@ -4,12 +4,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_core::{
-	interface::{
-		auth::{AuthStep, AuthenticationProvider},
-		catalog::authentication_method::AuthenticationMethod,
-	},
+	interface::auth::{AuthStep, AuthenticationProvider},
 	retry::RetryStrategy,
 };
+use reifydb_model::interface::catalog::authentication_method::AuthenticationMethod;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

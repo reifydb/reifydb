@@ -6,7 +6,12 @@ use std::num::NonZeroU64;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::flow::{CellsScanned, ForgetScanned, ScannedRows},
-	interface::{catalog::flow::OperatorId, store::RowLimit},
+	interface::store::RowLimit,
+};
+use reifydb_engine::engine::StandardEngine;
+use reifydb_flow_async::operator::state::cell_close::{cell_keyspaces, scanned_cells};
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
 	internal_err, internal_error,
 	key::{
 		any::TaggedKey,
@@ -14,8 +19,6 @@ use reifydb_core::{
 	},
 	state::timer::sweep_order,
 };
-use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::operator::state::cell_close::{cell_keyspaces, scanned_cells};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_value::error::ValueError;

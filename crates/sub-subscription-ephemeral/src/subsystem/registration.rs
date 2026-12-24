@@ -5,13 +5,13 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
-	flow::{dag::FlowDag, operator::OperatorDef},
-	operator_with::ApplyWith,
-};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionContext;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::{engine::FlowEngineInner, operator::apply::ApplyOperator};
+use reifydb_model::{
+	flow::{dag::FlowDag, operator::OperatorDef},
+	operator_with::ApplyWith,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 

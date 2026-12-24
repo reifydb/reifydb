@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{
-	interface::{
-		catalog::{id::durability::Durability, storage::StorageId},
-		store::{EntryKind, EntryLayout, StorageKey},
-	},
+use reifydb_model::{
+	interface::catalog::{id::durability::Durability, storage::StorageId},
 	key::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 	},
 };
+
+use crate::interface::store::{EntryKind, EntryLayout, StorageKey};
 
 pub(crate) fn row_storage_key(storage: StorageId, row: StorageRowKey) -> Option<StorageKey> {
 	match storage {

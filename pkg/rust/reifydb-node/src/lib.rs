@@ -17,14 +17,12 @@ use napi_derive::napi;
 use reifydb::{
 	Database, Frame as CoreFrame, IdentityId, Migration, MigrationSource, WithSubsystem,
 	auth::service::AuthResponse,
-	core::{
-		actors::server::method_not_enabled_reason,
-		interface::catalog::{
-			ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
-			id::ephemeral_subscription::EphemeralSubscriptionId,
-		},
-	},
+	core::actors::server::method_not_enabled_reason,
 	embedded,
+	model::interface::catalog::{
+		ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+		id::ephemeral_subscription::EphemeralSubscriptionId,
+	},
 };
 use reifydb_codec::json::to::convert_frames;
 use reifydb_sub_server::wire::{WireParams, WireValue};

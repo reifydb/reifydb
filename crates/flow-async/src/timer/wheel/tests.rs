@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{keyspace::timer::TimerWheelKey, state::KeyspaceId},
 	state::{timer::TimerKind, typed::SuffixBytes},

@@ -10,7 +10,7 @@ use std::{
 	},
 };
 
-use reifydb_core::key::tag::KeyTag;
+use reifydb_model::key::tag::KeyTag;
 
 pub const TAG_SLOTS: usize = 0x6C + 1;
 

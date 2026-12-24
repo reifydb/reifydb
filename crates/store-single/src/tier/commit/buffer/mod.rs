@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::metrics::{collect::MetricsCollector, sample::MetricsSample};
+use reifydb_model::metrics::{collect::MetricsCollector, sample::MetricsSample};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{byte_size::ByteSize, count::Count, error::ValueError, util::cowvec::CowVec};
 

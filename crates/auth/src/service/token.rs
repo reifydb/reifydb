@@ -4,13 +4,8 @@
 use std::collections::HashMap;
 
 use reifydb_catalog::{drop_expired_tokens, drop_token, drop_tokens_by_identity, find_token_by_value};
-use reifydb_core::{
-	interface::{
-		auth::AuthStep,
-		catalog::token::{Token, TokenId, TokenKind},
-	},
-	retry::RetryStrategy,
-};
+use reifydb_core::{interface::auth::AuthStep, retry::RetryStrategy};
+use reifydb_model::interface::catalog::token::{Token, TokenId, TokenKind};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

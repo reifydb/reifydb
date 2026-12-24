@@ -17,7 +17,7 @@ default = []
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }

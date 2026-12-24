@@ -4,7 +4,7 @@
 use std::{fmt::Debug, slice};
 
 use rand::rngs::StdRng;
-use reifydb_core::interface::change::{Change, Diff, Diffs};
+use reifydb_model::interface::change::{Change, Diff, Diffs};
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::chaos::operator::view::OutputKey;

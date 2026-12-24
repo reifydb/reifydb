@@ -13,12 +13,10 @@ use reifydb_codec::{
 	frame::Frame,
 	json::{to::convert_frames, types::ResponseFrame},
 };
-use reifydb_core::{
-	actors::server::{
-		Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
-	},
-	metrics::execution::ExecutionMetrics,
+use reifydb_core::actors::server::{
+	Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
 };
+use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_runtime::actor::reply::reply_channel;
 use reifydb_sub_server::{
 	auth::{AuthError, extract_identity_from_auth_header},

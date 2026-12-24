@@ -7,7 +7,7 @@ pub mod join;
 pub mod lookup;
 pub mod window;
 
-use reifydb_core::operator_with::{AggregateWith, DistinctWith, Emit};
+use reifydb_model::operator_with::{AggregateWith, DistinctWith, Emit};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},

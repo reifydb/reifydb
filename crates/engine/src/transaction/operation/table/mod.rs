@@ -11,7 +11,7 @@ use reifydb_codec::row::{
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 	view::Row,
 };
-use reifydb_core::{common::CommitVersion, interface::catalog::table::Table, internal_error, key::any::TaggedKey};
+use reifydb_model::{common::CommitVersion, interface::catalog::table::Table, internal_error, key::any::TaggedKey};
 use reifydb_transaction::{
 	interceptor::WithInterceptors,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, read::Read, write::Write},

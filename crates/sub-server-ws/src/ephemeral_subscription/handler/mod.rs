@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::{
 	errors::CreateEphemeralSubscriptionError,
 	handler::{

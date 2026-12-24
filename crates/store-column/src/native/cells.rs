@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use postcard::{from_bytes, to_allocvec};
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_value::{
 	error::ValueError,
 	value::{

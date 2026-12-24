@@ -9,7 +9,7 @@ use std::{
 	},
 };
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_runtime::shutdown::Shutdown;
 #[cfg(feature = "column")]
 use reifydb_runtime::{actor::system::ActorHandle, shutdown::ShutdownErrors, sync::mutex::Mutex};

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::change::CatalogTrackChangeOperations;
+use reifydb_model::interface::catalog::change::CatalogTrackChangeOperations;
 
 use crate::transaction::admin::AdminTransaction;
 

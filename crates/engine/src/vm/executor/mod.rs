@@ -13,8 +13,8 @@ use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::Operato
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::frame::Frame;
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_core::metrics::execution::ExecutionMetrics;
-use reifydb_core::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
+use reifydb_model::metrics::execution::ExecutionMetrics;
+use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;

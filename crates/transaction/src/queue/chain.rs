@@ -8,10 +8,8 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
-	interface::{catalog::id::buffer::QueueId, store::SingleVersionRangeRev},
-	key::queue::QueueKeyActiveKey,
-};
+use reifydb_core::interface::store::SingleVersionRangeRev;
+use reifydb_model::{interface::catalog::id::buffer::QueueId, key::queue::QueueKeyActiveKey};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{
 	error::ValueError,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
+use reifydb_model::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
 use reifydb_rql_syntax::ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

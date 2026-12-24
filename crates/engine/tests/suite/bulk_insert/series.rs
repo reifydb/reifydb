@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
 };
 use reifydb_testing::engine::TestEngine;

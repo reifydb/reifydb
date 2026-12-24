@@ -6,7 +6,8 @@ use reifydb_codec::row::{
 	ringbuffer::EncodedRingBufferRow,
 	shape::{RowFamily, RowShape},
 };
-use reifydb_core::{
+use reifydb_flow::writer::ring::RingWriter;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	delta::SetPre,
 	interface::{
@@ -18,7 +19,6 @@ use reifydb_core::{
 	ring::Evicted,
 	row::row_shape_from_columns,
 };
-use reifydb_flow::writer::ring::RingWriter;
 use reifydb_transaction::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::ringbuffer_row::RingBufferRowInterceptor,

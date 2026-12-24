@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row as FlowRow, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{id::object::TableId, object::ObjectId},
@@ -327,7 +327,7 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 }
 
 pub mod helpers {
-	use reifydb_core::interface::change::Change;
+	use reifydb_model::interface::change::Change;
 	use reifydb_value::value::row_number::RowNumber;
 
 	use super::*;

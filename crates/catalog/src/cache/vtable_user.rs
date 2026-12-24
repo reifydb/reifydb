@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{id::object::NamespaceId, vtable::VTable};
+use reifydb_model::interface::catalog::{id::object::NamespaceId, vtable::VTable};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{

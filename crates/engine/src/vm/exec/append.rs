@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::Row,
 };
-use reifydb_core::{error::CoreError, internal_error};
+use reifydb_model::{error::CoreError, internal_error};
 use reifydb_rql_evaluate::{
 	stack::{Variable, strip_dollar_prefix},
 	tree::row::overlay_row,

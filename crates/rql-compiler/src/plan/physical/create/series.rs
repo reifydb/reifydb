@@ -5,7 +5,7 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::series::shape::serialize_encoding_config,
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::catalog::namespace_not_found,
 	interface::{catalog::series::SeriesEncoding, resolved::ResolvedNamespace},
 };

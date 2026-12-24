@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{actors::server::Operation, metrics::execution::ExecutionMetrics};
+use reifydb_core::actors::server::Operation;
+use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_sub_core::envelope::{BinaryKind, encode_rbcf_envelope};
 use reifydb_sub_server::{
 	claim::{WireClaimRequest, native::dispatch_claim},

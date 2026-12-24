@@ -4,8 +4,8 @@
 use std::{cmp::Reverse, collections::BTreeSet, ops::Bound};
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
-	actors::flow::ForgetScanned,
+use reifydb_core::actors::flow::ForgetScanned;
+use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},

@@ -14,7 +14,10 @@ use reifydb_codec::{
 		view::{Row, RowSlot},
 	},
 };
-use reifydb_core::{
+use reifydb_flow::operator::source::decode_change;
+use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	interface::{
 		catalog::{flow::OperatorId, id::ephemeral_subscription::EphemeralSubscriptionId},
 		change::{Change, Diff},
@@ -23,9 +26,6 @@ use reifydb_core::{
 	internal_err, internal_error,
 	metrics::heap::HeapSize,
 };
-use reifydb_flow::operator::source::decode_change;
-use reifydb_flow_async::operator::{HostOperator, OperatorOutput, host::HostContext};
-use reifydb_macro::operator_state;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,

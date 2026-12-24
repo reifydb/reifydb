@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::common::CommitVersion;
+use reifydb_model::common::CommitVersion;
 use tracing::{debug, instrument};
 
 use super::CommittedWindow;

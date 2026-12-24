@@ -3,10 +3,8 @@
 
 use std::{str::FromStr, sync::Arc};
 
-use reifydb_core::{
-	event::EventBus,
-	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
-};
+use reifydb_core::event::EventBus;
+use reifydb_model::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},

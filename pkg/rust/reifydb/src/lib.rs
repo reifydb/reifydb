@@ -49,14 +49,7 @@ pub use reifydb_codec::frame::{
 pub use reifydb_core as core;
 #[cfg(feature = "sub_server")]
 pub use reifydb_core::actors::server::Operation;
-pub use reifydb_core::{
-	error::CoreError,
-	event::EventBus,
-	interface::catalog::{
-		config::{ConfigKey, GetConfig},
-		ephemeral_subscription::HydrationConfig,
-	},
-};
+pub use reifydb_core::event::EventBus;
 pub use reifydb_derive as derive;
 pub use reifydb_derive::FromFrame;
 pub use reifydb_engine as engine;
@@ -77,6 +70,14 @@ pub use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator};
 #[cfg(feature = "sub_flow")]
 pub use reifydb_flow_async::window;
 pub use reifydb_macro as r#macro;
+pub use reifydb_model as model;
+pub use reifydb_model::{
+	error::CoreError,
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		ephemeral_subscription::HydrationConfig,
+	},
+};
 pub use reifydb_policy as policy;
 pub use reifydb_policy::error::PolicyError;
 pub use reifydb_profiler as profiler;

@@ -11,7 +11,7 @@ pub mod store;
 pub mod strategy;
 
 use reifydb_codec::row::view::Row;
-use reifydb_core::interface::change::Diff;
+use reifydb_model::interface::change::Diff;
 use reifydb_value::value::row_number::RowNumber;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

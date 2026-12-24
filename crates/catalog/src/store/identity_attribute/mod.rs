@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_value_type};
-use reifydb_core::interface::{catalog::identity::IdentityAttribute, store::MultiVersionRow};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::interface::catalog::identity::IdentityAttribute;
 use reifydb_value::error::ValueError;
 
 use crate::store::identity_attribute::shape::identity_attribute;

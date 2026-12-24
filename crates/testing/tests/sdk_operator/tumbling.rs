@@ -5,7 +5,7 @@
 //! the real operator and through `tumbling_accumulator_oracle`, and the materialized tables
 //! must agree. Covers an invertible sum, a removal-safe multiset min, and immutable OHLCV.
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };

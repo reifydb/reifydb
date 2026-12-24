@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_engine::queue::wake::QueueWakeRegistry;
+use reifydb_model::interface::catalog::id::buffer::QueueId;
 use reifydb_runtime::sync::waiter::WaiterHandle;
 
 use crate::consumer::{run::ConsumerMessage, state::ConsumerShared};

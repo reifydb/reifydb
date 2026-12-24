@@ -11,10 +11,10 @@ autotests = false
 [dev-dependencies]
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-codec = { workspace = true }
-reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-engine = { workspace = true, features = ["testing"] }
 reifydb-flow-async = { workspace = true }
 reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true }
 reifydb-sub-flow = { workspace = true }

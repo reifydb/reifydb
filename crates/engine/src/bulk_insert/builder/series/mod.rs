@@ -10,7 +10,7 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::registered::RegisteredRowShape};
-use reifydb_core::{
+use reifydb_model::{
 	delta::Delta,
 	interface::catalog::{
 		namespace::Namespace,

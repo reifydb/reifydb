@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::operator::append::AppendOperator;
+use reifydb_model::{
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
 };
-use reifydb_flow::operator::append::AppendOperator;
 use reifydb_value::error::ValueError;
 
 use crate::{

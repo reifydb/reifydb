@@ -10,7 +10,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::catalog::{column_block::ColumnBlock, config::ConfigKey};
+use reifydb_model::interface::catalog::{column_block::ColumnBlock, config::ConfigKey};
 use reifydb_runtime::{
 	io::fs::{
 		memory::MemoryFs,

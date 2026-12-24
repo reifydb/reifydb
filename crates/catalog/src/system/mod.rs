@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::{catalog::vtable::VTable, version::SystemVersion};
+use reifydb_model::interface::{catalog::vtable::VTable, version::SystemVersion};
 
 pub mod authentication;
 pub mod bindings;

@@ -4,7 +4,7 @@
 use std::{collections::HashMap, vec::IntoIter};
 
 use reifydb_codec::row::{bytes::SourceRowBuilder, layout::RowLayout};
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	error::CoreError,
 	interface::catalog::{

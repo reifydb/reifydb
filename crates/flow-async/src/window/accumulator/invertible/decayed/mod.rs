@@ -3,8 +3,8 @@
 
 use std::f64::consts::LN_2;
 
-use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
+use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::{
 	reifydb_assertions,
 	value::{datetime::DateTime, duration::Duration},

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{common::CommitVersion, interface::catalog::storage::StorageId};
+use reifydb_model::{common::CommitVersion, interface::catalog::storage::StorageId};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
 	change::{Change, TransactionalCatalogChanges},

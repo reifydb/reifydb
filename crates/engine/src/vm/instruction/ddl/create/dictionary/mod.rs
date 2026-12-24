@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::dictionary::DictionaryToCreate;
-use reifydb_core::interface::catalog::change::CatalogTrackDictionaryChangeOperations;
+use reifydb_model::interface::catalog::change::CatalogTrackDictionaryChangeOperations;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateDictionaryNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

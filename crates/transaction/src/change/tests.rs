@@ -5,7 +5,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, SHAPE_HEADER_SIZE, write_storage_time},
 	shape::{RowFamily, RowShape},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},

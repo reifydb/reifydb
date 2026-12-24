@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, mem::size_of, ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::metrics::heap::HeapSize;
+use reifydb_model::metrics::heap::HeapSize;
 use reifydb_runtime::{context::transaction::TransactionContext, sync::rwlock::RwLock};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 use tracing::instrument;

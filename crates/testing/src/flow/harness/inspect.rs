@@ -4,23 +4,21 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-#[cfg(reifydb_target = "host")]
-use reifydb_core::internal_err;
-#[cfg(reifydb_target = "host")]
-use reifydb_core::key::operator::keyspace::timer::TimerWheelKey;
-#[cfg(reifydb_target = "host")]
-use reifydb_core::state::typed::SuffixBytes;
-use reifydb_core::{
-	interface::store::WalkStep,
-	key::{
-		any::TaggedKey,
-		operator::state::{KeyspaceId, OperatorStateKey},
-	},
-};
+use reifydb_core::interface::store::WalkStep;
 use reifydb_flow_async::{
 	operator::HostOperator,
 	transaction::{FlowTransaction, operator_queue::OperatorQueueExtension},
 };
+#[cfg(reifydb_target = "host")]
+use reifydb_model::internal_err;
+#[cfg(reifydb_target = "host")]
+use reifydb_model::key::operator::keyspace::timer::TimerWheelKey;
+use reifydb_model::key::{
+	any::TaggedKey,
+	operator::state::{KeyspaceId, OperatorStateKey},
+};
+#[cfg(reifydb_target = "host")]
+use reifydb_model::state::typed::SuffixBytes;
 use reifydb_store_operator::api::Flush;
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};

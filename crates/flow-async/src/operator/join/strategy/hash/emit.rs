@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::interface::{catalog::config::ConfigKey, change::Diff};
+use reifydb_model::interface::{catalog::config::ConfigKey, change::Diff};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::{Span, instrument};
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::value::rows::{typed_column, typed_rows};
+use reifydb_model::value::rows::{typed_column, typed_rows};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

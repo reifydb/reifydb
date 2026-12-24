@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::change::Diff;
+use reifydb_model::interface::change::Diff;
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use super::{

@@ -6,16 +6,23 @@ use std::{collections::Bound, slice, sync::Arc};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	actors::pending::Pending,
 	commit::tracker::WriteTracker,
+	interface::store::{MultiVersionRow, WalkStep},
+};
+use reifydb_flow::txn::FlowGet;
+use reifydb_flow_async::transaction::{
+	DeferredParams, FlowTransaction,
+	deferred::DeferredTransaction,
+	state::{StateExtension, StateRange},
+	substrate::{FlowSubstrate, operator_section},
+};
+use reifydb_model::{
+	actors::pending::Pending,
 	common::CommitVersion,
-	interface::{
-		catalog::{
-			flow::OperatorId,
-			id::{buffer::QueueId, object::TableId},
-			storage::StorageId,
-		},
-		store::{MultiVersionRow, WalkStep},
+	interface::catalog::{
+		flow::OperatorId,
+		id::{buffer::QueueId, object::TableId},
+		storage::StorageId,
 	},
 	key::{
 		any::TaggedKey,
@@ -30,13 +37,6 @@ use reifydb_core::{
 		row::RowKey,
 	},
 	state::timer::sweep_order,
-};
-use reifydb_flow::txn::FlowGet;
-use reifydb_flow_async::transaction::{
-	DeferredParams, FlowTransaction,
-	deferred::DeferredTransaction,
-	state::{StateExtension, StateRange},
-	substrate::{FlowSubstrate, operator_section},
 };
 use reifydb_runtime::context::{
 	RuntimeContext,

@@ -7,15 +7,15 @@ use std::{collections::HashMap, mem};
 #[cfg(feature = "runtime")]
 use reifydb_codec::row::layout::RowLayout;
 #[cfg(feature = "runtime")]
-use reifydb_core::interface::change::ChangeOrigin;
+use reifydb_model::interface::change::ChangeOrigin;
 #[cfg(feature = "runtime")]
-use reifydb_core::{
+use reifydb_model::{
 	common::ChangeVersion,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
 };
 #[cfg(feature = "runtime")]
-use reifydb_core::{
+use reifydb_model::{
 	interface::change::{Change, Diff, Diffs},
 	internal_err,
 };

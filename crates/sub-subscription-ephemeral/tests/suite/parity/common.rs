@@ -12,14 +12,14 @@ use std::collections::BTreeMap;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row as EncodedRow};
-use reifydb_core::interface::{
+use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_model::interface::{
 	catalog::{
 		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	change::StagedBatch,
 };
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
 	db::TestDb,

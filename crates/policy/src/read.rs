@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::{
+use reifydb_model::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
 	resolved::object::ResolvedObject,
 };

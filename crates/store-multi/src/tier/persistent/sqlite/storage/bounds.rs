@@ -4,12 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_codec::row::bytes::{SHAPE_HEADER_SIZE, read_storage_time};
-use reifydb_core::{
-	interface::store::EntryKind,
-	key::{
-		row::partitioned::StoragePartitionedRowKey,
-		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
-	},
+use reifydb_core::interface::store::EntryKind;
+use reifydb_model::key::{
+	row::partitioned::StoragePartitionedRowKey,
+	series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 };
 use reifydb_value::{util::cowvec::CowVec, value::datetime::DateTime};
 

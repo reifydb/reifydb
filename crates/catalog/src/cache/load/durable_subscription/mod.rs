@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{
-	interface::{
-		catalog::{
-			durable_subscription::DurableSubscription,
-			id::object::{DurableSubscriptionId, NamespaceId, ViewId},
-		},
-		store::MultiVersionRow,
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
+	interface::catalog::{
+		durable_subscription::DurableSubscription,
+		id::object::{DurableSubscriptionId, NamespaceId, ViewId},
 	},
 	key::catalog::object::DurableSubscriptionKey,
 };

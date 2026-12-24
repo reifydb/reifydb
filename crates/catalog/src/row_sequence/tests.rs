@@ -8,7 +8,7 @@ use std::{
 	time::Duration,
 };
 
-use reifydb_core::interface::catalog::{id::object::TableId, storage::StorageId};
+use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId};
 use reifydb_value::error::ValueError;
 
 use super::{ROW_BLOCK, Refill, RowSequenceBlocks, RowSequenceStorage};

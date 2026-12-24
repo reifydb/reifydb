@@ -4,7 +4,7 @@
 use std::{iter, sync::Arc, time::Duration as StdDuration};
 
 use reifydb_codec::frame::Frame;
-use reifydb_core::{
+use reifydb_model::{
 	execution::ExecutionResult,
 	internal_error,
 	metrics::execution::{ExecutionMetrics, StatementMetrics},

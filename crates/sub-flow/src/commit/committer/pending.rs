@@ -4,13 +4,11 @@
 use std::{collections::BTreeSet, mem::take, sync::Arc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::operator::OperatorSlice;
+use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	delta::RemoveVisibility,
-	interface::{
-		catalog::{id::buffer::QueueId, object::ObjectId, storage::StorageId},
-		operator::OperatorSlice,
-	},
+	interface::catalog::{id::buffer::QueueId, object::ObjectId, storage::StorageId},
 	key::{any::TaggedKey, queue::QueueKey},
 	return_internal_error,
 };

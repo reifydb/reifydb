@@ -4,9 +4,11 @@
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	commit::queue::CommitQueue,
+	event::{EventListener, transaction::PostCommitEvent},
+};
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	delta::{Delta, SetPre},
-	event::{EventListener, transaction::PostCommitEvent},
 	interface::catalog::{id::buffer::RingBufferId, storage::StorageId},
 	key::row::partitioned::PartitionedRowKey,
 	metrics::collect::MetricsCollector,

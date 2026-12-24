@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_model::{
 	key::{
 		operator::{
 			keyspace::due::CellCloseKey,

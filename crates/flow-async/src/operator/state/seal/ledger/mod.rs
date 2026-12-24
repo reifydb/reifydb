@@ -4,12 +4,12 @@
 use std::slice::from_ref;
 
 use reifydb_codec::row::operator::state::{OperatorState, decode};
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	metrics::heap::HeapSize,
 	state::timer::StateStore,
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::{operator::state::seal::rule::SealedThrough, timer::Timer};

@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	table::{EncodedTableRow, EncodedTableRowBuilder},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, table_not_found},
 		engine,

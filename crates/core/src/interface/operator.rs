@@ -2,13 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_wal::lsn::Lsn;
-
-use crate::{
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::{GroupStateKey, group::GroupId},
 };
+use reifydb_wal::lsn::Lsn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlowCheckpoint {

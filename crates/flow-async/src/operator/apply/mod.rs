@@ -9,7 +9,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::WindowKind,
 	interface::{
 		catalog::flow::OperatorId,

@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::storage::StorageId,
 	key::{
 		partition::{PartitionEdge, partition_edge},

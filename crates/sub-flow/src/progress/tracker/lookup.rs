@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_flow_async::transaction::{LookupAt, LookupVersions, ViewLayers};
+use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::id::object::ViewId,
 };
-use reifydb_flow_async::transaction::{LookupAt, LookupVersions, ViewLayers};
 
 use crate::progress::tracker::{FlowLookupVersions, FlowWaker};
 

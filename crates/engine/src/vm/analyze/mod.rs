@@ -7,7 +7,7 @@ pub(crate) mod report;
 use std::time::Duration;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_transaction::{
 	counting::{Counters, CountersSnapshot},

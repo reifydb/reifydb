@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::storage::StorageId};
+use reifydb_model::{error::diagnostic::internal::internal, interface::catalog::storage::StorageId};
 use reifydb_value::{error, error::ValueError};
 use rusqlite::{Error as SqliteError, Row, ToSql};
 

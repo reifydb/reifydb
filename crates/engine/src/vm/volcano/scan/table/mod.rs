@@ -6,7 +6,7 @@ pub(crate) mod drain;
 use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_model::{
 	interface::{
 		catalog::{dictionary::Dictionary, storage::StorageId},
 		resolved::table::ResolvedTable,

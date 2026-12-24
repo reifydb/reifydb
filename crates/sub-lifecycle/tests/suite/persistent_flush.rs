@@ -10,16 +10,14 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionCommit, WalCheckpoint};
+use reifydb_model::{
 	common::CommitVersion,
 	default,
 	delta::{Delta, SetPre},
-	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			id::buffer::QueueId,
-		},
-		store::{MultiVersionCommit, WalCheckpoint},
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		id::buffer::QueueId,
 	},
 	key::queue::QueueDeduplicationKey,
 	lifecycle::{floor::FlushFloor, progress::Progress, task::LifecycleTask},

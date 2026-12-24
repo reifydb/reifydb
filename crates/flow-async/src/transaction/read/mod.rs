@@ -5,13 +5,11 @@ use std::{cmp::Ordering, iter, ops::Bound, vec};
 
 use iter::Peekable;
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
+use reifydb_core::interface::store::{MultiVersionRow, WalkStep};
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
-	interface::{
-		catalog::flow::OperatorId,
-		store::{MultiVersionRow, WalkStep},
-	},
+	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,

@@ -7,7 +7,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
-use reifydb_core::{
+use reifydb_model::{
 	error::diagnostic::index::primary_key_violation,
 	interface::catalog::{id::index::IndexId, key::PrimaryKey},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},

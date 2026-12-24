@@ -8,7 +8,7 @@ pub mod security;
 
 use std::{fmt, ops::Bound, sync::Arc};
 
-use reifydb_core::{
+use reifydb_model::{
 	common::JoinType,
 	interface::{
 		catalog::namespace::Namespace,

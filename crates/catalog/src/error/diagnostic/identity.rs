@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::authentication::AuthenticationId;
+use reifydb_model::interface::catalog::authentication::AuthenticationId;
 use reifydb_value::{error::Diagnostic, fragment::Fragment, value::value_type::ValueType};
 
 pub(crate) fn identity_attribute_type_unsupported(

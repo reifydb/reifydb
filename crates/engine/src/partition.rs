@@ -7,15 +7,13 @@ use std::{
 };
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	interface::{
-		catalog::{dictionary::Dictionary, id::object::TableId, object::ObjectId, storage::StorageId},
-		store::MultiVersionRow,
-	},
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_flow::{operator::source::ResolvedIds, txn::Resolve, writer::table::TableRowAddress};
+use reifydb_model::{
+	interface::catalog::{dictionary::Dictionary, id::object::TableId, object::ObjectId, storage::StorageId},
 	key::{any::TaggedKey, partition::PartitionKey, row::partitioned::StoragePartitionedRowKey},
 	partition::{BatchPartitions, layout::PartitionLayout, partition_exists_row},
 };
-use reifydb_flow::{operator::source::ResolvedIds, txn::Resolve, writer::table::TableRowAddress};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

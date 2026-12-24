@@ -3,7 +3,7 @@
 
 use std::str::FromStr;
 
-use reifydb_core::sort::SortKey;
+use reifydb_model::sort::SortKey;
 use reifydb_rql_expression::Expression;
 use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 

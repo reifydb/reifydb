@@ -14,7 +14,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape},
 	view::{Row, RowBase, RowSlot},
 };
-use reifydb_core::{util::budget::MemoryBudget, value::rows::typed_rows};
+use reifydb_model::{util::budget::MemoryBudget, value::rows::typed_rows};
 #[cfg(reifydb_assertions)]
 use reifydb_rql_evaluate::stack::SymbolTable;
 #[cfg(reifydb_assertions)]

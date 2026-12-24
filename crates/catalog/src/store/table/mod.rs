@@ -12,7 +12,7 @@ pub mod set_pk;
 pub mod set_row_shape;
 pub(crate) mod shape;
 
-use reifydb_core::common::TimeSource;
+use reifydb_model::common::TimeSource;
 use reifydb_value::error::ValueError;
 
 use crate::store::{table::shape::table, time_source::read_time_source};

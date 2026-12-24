@@ -7,7 +7,7 @@
 #![allow(clippy::tabs_in_doc_comments)]
 extern crate core;
 
-use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion};
+use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod challenge;
 pub mod error;

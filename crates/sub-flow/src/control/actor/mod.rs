@@ -16,25 +16,25 @@ use std::{
 };
 
 use reifydb_core::{
-	actors::pending::Pending,
 	commit::{loader::CommitLoaderMessage, queue::CommitQueue},
-	common::CommitVersion,
-	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::{
-		catalog::{
-			flow::FlowId,
-			id::{buffer::QueueId, object::ViewId},
-			object::ObjectId,
-		},
-		commit::CommitEntry,
-	},
-	operator_with::Emit,
+	interface::commit::CommitEntry,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	operator::metrics::OperatorMetricsRegistry,
 	transaction::substrate::FlowSubstrate,
+};
+use reifydb_model::{
+	actors::pending::Pending,
+	common::CommitVersion,
+	flow::{dag::FlowDag, operator::OperatorDef},
+	interface::catalog::{
+		flow::FlowId,
+		id::{buffer::QueueId, object::ViewId},
+		object::ObjectId,
+	},
+	operator_with::Emit,
 };
 use reifydb_runtime::{actor::mailbox::ActorRef, context::clock::Clock, sync::mutex::Mutex};
 use reifydb_store_operator::store::pin::CheckpointPin;

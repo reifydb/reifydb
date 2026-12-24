@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::column::Column,
 	value::{
 		cast::{cast_none, cast_scalar},

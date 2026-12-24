@@ -4,7 +4,13 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
-use reifydb_core::{
+use reifydb_flow::{
+	context::FlowContext,
+	error::FlowGraphError,
+	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
+	time_domain::JoinTime,
+};
+use reifydb_model::{
 	common::JoinType,
 	error::diagnostic::operation::{join_key_type_mismatch, lookup_key_type_mismatch, lookup_right_unsupported},
 	flow::operator::LookupObject,
@@ -19,12 +25,6 @@ use reifydb_core::{
 	},
 	operator_with::{Emit, JoinWith, LookupWith},
 	row::row_shape_from_columns,
-};
-use reifydb_flow::{
-	context::FlowContext,
-	error::FlowGraphError,
-	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
-	time_domain::JoinTime,
 };
 use reifydb_rql_expression::{
 	Expression,

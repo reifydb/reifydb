@@ -7,7 +7,11 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	queue::EncodedQueueRow,
 };
-use reifydb_core::{
+use reifydb_engine::{
+	queue::hydrate::hydrate_queues,
+	transaction::operation::queue::{QueueInsertRow, QueueOperations},
+};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		column::Column,
@@ -19,10 +23,6 @@ use reifydb_core::{
 	},
 	key::row::RowKey,
 	partition::{ordered_by_index, partition_by_indices, placement_of},
-};
-use reifydb_engine::{
-	queue::hydrate::hydrate_queues,
-	transaction::operation::queue::{QueueInsertRow, QueueOperations},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::engine::TestEngine;

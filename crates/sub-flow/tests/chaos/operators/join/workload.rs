@@ -5,14 +5,14 @@
 
 use rand::{RngExt, rngs::StdRng};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_flow_async::operator::InputOrder;
+use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing::{
 	chaos::operator::workload::{Lanes, Op, Workload},
 	flow::rows::{layout_of, rows_of},

@@ -16,7 +16,8 @@ use reifydb_codec::{
 		pod::EncodedPodRow,
 	},
 };
-use reifydb_core::{
+use reifydb_macro::operator_state;
+use reifydb_model::{
 	key::operator::{
 		keyspace::due::{TumblingSeal, TumblingSealSuffix},
 		state::{GroupStateKey, group::GroupId},
@@ -24,7 +25,6 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	state::{operator_queue::DueOperatorQueue, timer::StateStore},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

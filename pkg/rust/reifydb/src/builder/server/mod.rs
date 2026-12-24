@@ -7,12 +7,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use reifydb_auth::service::AuthConfigurator;
-use reifydb_core::{
-	common::CommitVersion,
-	interface::{auth::AuthenticationProvider, catalog::config::ConfigKey},
-};
+use reifydb_core::interface::auth::AuthenticationProvider;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
+use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	context::{clock::Clock, transaction::TransactionContext},

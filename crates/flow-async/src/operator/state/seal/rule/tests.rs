@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::common::OnEmpty;
+use reifydb_model::common::OnEmpty;
 use reifydb_value::factory::time::at_millis;
 
 use super::*;

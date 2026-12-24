@@ -16,15 +16,18 @@ use reifydb_codec::{
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
 use reifydb_core::{
-	actors::pending::PendingQueueItem,
-	commit::position::ReaderPosition,
-	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::{
-		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId, storage::StorageId},
 		commit::CommitEntry,
 		operator::OperatorStateWrite,
 		store::{WalFloorCheckpoint, WalkStep},
 	},
+	wal::{CommitRecord, WalRecord},
+};
+use reifydb_model::{
+	actors::pending::PendingQueueItem,
+	commit::position::ReaderPosition,
+	delta::{Delta, RemoveAnnounce, SetPre},
+	interface::catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId, storage::StorageId},
 	internal_error,
 	key::{
 		any::TaggedKey,
@@ -34,7 +37,6 @@ use reifydb_core::{
 		series::SeriesRowKey,
 		tag::KeyTag,
 	},
-	wal::{CommitRecord, WalRecord},
 };
 use reifydb_runtime::{
 	actor::system::ActorSystem,

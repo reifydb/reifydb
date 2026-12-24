@@ -4,14 +4,14 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::{
+use reifydb_flow::aggregate::SlotKind;
+use reifydb_model::{
 	common::OnEmpty,
 	interface::change::{Change, Diff},
 	internal_err,
 	key::operator::state::group::GroupId,
 	state::timer::TimerKind,
 };
-use reifydb_flow::aggregate::SlotKind;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

@@ -4,8 +4,8 @@
 use std::fmt::Debug;
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::metrics::heap::HeapSize;
 use reifydb_macro::operator_state;
+use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::value::datetime::DateTime;
 
 use crate::{

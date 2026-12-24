@@ -4,7 +4,7 @@
 use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::flow::OperatorId, key::operator::state::group::GroupId, metrics::heap::HeapSize,
 	state::timer::StateStore,
 };

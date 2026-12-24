@@ -3,7 +3,7 @@
 
 use std::thread::scope;
 
-use reifydb_core::{interface::catalog::series::SeriesPartitionMetadata, partition::partition_of_exact_values};
+use reifydb_model::{interface::catalog::series::SeriesPartitionMetadata, partition::partition_of_exact_values};
 use reifydb_testing::{assert::column_values, engine::TestEngine};
 use reifydb_transaction::error::TransactionError;
 use reifydb_value::params;

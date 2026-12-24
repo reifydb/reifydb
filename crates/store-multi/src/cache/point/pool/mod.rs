@@ -8,7 +8,7 @@ use std::{
 };
 
 use hashbrown::HashTable;
-use reifydb_core::{
+use reifydb_model::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 	util::budget::MemoryBudget,
 };

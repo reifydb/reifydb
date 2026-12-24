@@ -3,7 +3,7 @@
 
 use std::{cmp::Ordering, slice::from_ref};
 
-use reifydb_core::partition::partition_of_values;
+use reifydb_model::partition::partition_of_values;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_testing::engine::create_test_admin_transaction;

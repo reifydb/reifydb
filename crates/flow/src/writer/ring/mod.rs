@@ -4,12 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::{
 	delta::SetPre,
-	interface::{
-		catalog::{ringbuffer::RingBufferMetadata, storage::StorageId},
-		store::MultiVersionRow,
-	},
+	interface::catalog::{ringbuffer::RingBufferMetadata, storage::StorageId},
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},

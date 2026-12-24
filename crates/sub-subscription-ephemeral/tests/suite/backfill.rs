@@ -5,7 +5,15 @@ use std::{collections::BTreeMap, sync::Arc, thread};
 
 use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
+use reifydb_engine::{
+	engine::StandardEngine,
+	ephemeral_subscription::{
+		EphemeralSubscriptionServiceRef, HandOffHooks, HydrateError, HydrateOutcome, HydrationBound,
+		InstalledHandOffHooks,
+	},
+};
+use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
+use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
@@ -16,14 +24,6 @@ use reifydb_core::{
 		change::StagedBatch,
 	},
 };
-use reifydb_engine::{
-	engine::StandardEngine,
-	ephemeral_subscription::{
-		EphemeralSubscriptionServiceRef, HandOffHooks, HydrateError, HydrateOutcome, HydrationBound,
-		InstalledHandOffHooks,
-	},
-};
-use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_sub_subscription_ephemeral::{
 	store::{EphemeralSubscriptionStore, batches::Batches},

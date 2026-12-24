@@ -11,14 +11,12 @@ use std::{
 	},
 };
 
-use reifydb_core::{
-	interface::{
-		catalog::durable_subscription::DurableSubscriptionInspectorRef,
-		version::{ComponentType, HasVersion, SystemVersion},
-	},
-	util::ioc::IocContainer,
-};
+use reifydb_core::util::ioc::IocContainer;
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::interface::{
+	catalog::durable_subscription::DurableSubscriptionInspectorRef,
+	version::{ComponentType, HasVersion, SystemVersion},
+};
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_value::error::ValueError;

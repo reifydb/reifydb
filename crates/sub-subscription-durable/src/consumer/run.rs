@@ -7,7 +7,9 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowOverlayIndex, RowSlot},
 };
-use reifydb_core::{
+use reifydb_core::retry::RetryStrategy;
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	error::diagnostic::durable_subscription::{
 		connect_revoked, records_not_encodable, source_flow_failed, subscription_dropped,
 	},
@@ -17,9 +19,7 @@ use reifydb_core::{
 		id::object::NamespaceId,
 	},
 	internal_error,
-	retry::RetryStrategy,
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_routine::procedure::queue::claim::claim_items;
 use reifydb_routine_abi::output::ProcedureOutput;
 use reifydb_runtime::actor::{

@@ -4,14 +4,12 @@
 use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
-use reifydb_core::{
+use reifydb_core::interface::store::SingleVersionRange;
+use reifydb_model::{
 	error::diagnostic::queue::counter_underflow,
-	interface::{
-		catalog::{
-			id::buffer::QueueId,
-			queue::{QueuePartitionCounters, decode_queue_partition_counters},
-		},
-		store::SingleVersionRange,
+	interface::catalog::{
+		id::buffer::QueueId,
+		queue::{QueuePartitionCounters, decode_queue_partition_counters},
 	},
 	key::queue::{QueueDueKey, QueueItemStateKey, QueueKeyActiveKey, QueuePartitionKey},
 	return_internal_error,

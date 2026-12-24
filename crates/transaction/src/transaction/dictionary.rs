@@ -4,7 +4,7 @@
 use std::collections::{HashMap, hash_map::Entry};
 
 use postcard::from_bytes;
-use reifydb_core::{interface::catalog::dictionary::Dictionary, internal_error};
+use reifydb_model::{interface::catalog::dictionary::Dictionary, internal_error};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, dictionary::DictionaryEntryId},

@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
 	view::Row,
 };
-use reifydb_core::{
+use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
 	interface::{
 		catalog::{
@@ -216,29 +216,12 @@ use std::{
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	actors::pending::PendingWrite,
 	commit::{
-		position::ReaderPosition,
 		queue::{CommitPull, CommitQueue},
 		tracker::WriteTracker,
 	},
-	common::TimeDomain,
-	flow::{
-		dag::FlowDag,
-		operator::{FlowNode, OperatorDef},
-	},
-	interface::{
-		catalog::{flow::FlowEdge, id::buffer::SeriesId},
-		change::Change,
-		commit::FlowWal,
-		flow::OperatorCapability,
-	},
-	key::{
-		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
-		tag::KeyTag,
-	},
+	interface::commit::FlowWal,
 	marker::{LatencyReader, Marker, MarkerEntry, MarkerSink},
-	state::timer::TimerKind,
 	util::ioc::IocContainer,
 };
 use reifydb_flow::txn::FlowGet;
@@ -254,6 +237,25 @@ use reifydb_flow_async::{
 		source_watermark::SourceWatermarks,
 		substrate::FlowSubstrate,
 	},
+};
+use reifydb_model::{
+	actors::pending::PendingWrite,
+	commit::position::ReaderPosition,
+	common::TimeDomain,
+	flow::{
+		dag::FlowDag,
+		operator::{FlowNode, OperatorDef},
+	},
+	interface::{
+		catalog::{flow::FlowEdge, id::buffer::SeriesId},
+		change::Change,
+		flow::OperatorCapability,
+	},
+	key::{
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
+		tag::KeyTag,
+	},
+	state::timer::TimerKind,
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Instant, spawner::Spawner, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, prelude::*};
@@ -2257,7 +2259,7 @@ fn a_slice_that_wrote_no_view_reports_no_marker_span() {
 }
 
 mod dictionary_ids {
-	use reifydb_core::interface::catalog::column::view_layout;
+	use reifydb_model::interface::catalog::column::view_layout;
 	use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 	use reifydb_value::value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
@@ -2402,7 +2404,7 @@ mod dictionary_ids {
 
 mod kept_layers_carry_source_watermarks {
 	use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-	use reifydb_core::{
+	use reifydb_model::{
 		actors::pending::{Pending, PendingWrite},
 		common::SourceVersion,
 		interface::catalog::flow::OperatorId,

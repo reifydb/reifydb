@@ -7,7 +7,8 @@ pub mod resolver;
 
 use std::sync::Arc;
 
-use reifydb_core::{
+use reifydb_engine::engine::StandardEngine;
+use reifydb_model::{
 	common::CommitVersion,
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
@@ -15,7 +16,6 @@ use reifydb_core::{
 		metrics::{ClassSnapshot, LifecycleMetrics, StuckOnset},
 	},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{context::clock::Clock, version_epoch::VersionEpoch};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 use tracing::warn;

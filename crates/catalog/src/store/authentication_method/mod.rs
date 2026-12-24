@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::{EncodedCatalogRow, EncodedCatalogRowBuilder};
-use reifydb_core::interface::{catalog::authentication_method::AuthenticationMethod, store::MultiVersionRow};
+use reifydb_core::interface::store::MultiVersionRow;
+use reifydb_model::interface::catalog::authentication_method::AuthenticationMethod;
 use reifydb_value::error::ValueError;
 use serde_json::{from_str, to_string};
 

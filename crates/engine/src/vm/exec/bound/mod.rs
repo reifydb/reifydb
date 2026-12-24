@@ -4,7 +4,7 @@
 use std::iter::once;
 
 use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
-use reifydb_core::internal_error;
+use reifydb_model::internal_error;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	tree::{Layout, Tree, row::overlay_row, typed::TypedTree},

@@ -8,7 +8,8 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
 };
-use reifydb_core::{delta::Delta, event::EventBus, interface::WithEventBus};
+use reifydb_core::{event::EventBus, interface::WithEventBus};
+use reifydb_model::delta::Delta;
 use reifydb_runtime::sync::rwlock::{ArcRwLock, RwLock};
 use reifydb_store_single::SingleStore;
 

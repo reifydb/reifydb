@@ -8,8 +8,8 @@ use std::{
 
 use indexmap::{IndexMap, IndexSet};
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
+use reifydb_model::{key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

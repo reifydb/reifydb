@@ -6,7 +6,7 @@ use std::sync::Arc;
 use postcard::to_stdvec;
 use reifydb_catalog::catalog::{dictionary::DictionaryToCreate, namespace::NamespaceToCreate};
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{
+use reifydb_model::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryEntryKey,
 	partition::partition_of_exact_values,

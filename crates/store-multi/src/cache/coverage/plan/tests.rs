@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::typed::{Edge, OpaqueKey};
+use reifydb_model::key::typed::{Edge, OpaqueKey};
 
 use super::{GapHistogram, ScanPlan, Segment, gap_guard::GapGuard, plan};
 use crate::cache::coverage::interval::{CoverageSet, Interval};

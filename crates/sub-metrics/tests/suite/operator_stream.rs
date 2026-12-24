@@ -9,7 +9,8 @@
 
 use std::sync::Arc;
 
-use reifydb_core::metrics::{collect::MetricsCollector, registry::MetricsRegistry, sample::MetricsSample};
+use reifydb_core::metrics::registry::MetricsRegistry;
+use reifydb_model::metrics::{collect::MetricsCollector, sample::MetricsSample};
 use reifydb_sub_metrics::domains::runtime::{Domain, SampleReader, collect::Collectors};
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::byte_size::ByteSize;

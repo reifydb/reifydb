@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use reifydb_value::byte_size::ByteSize;
-
-use super::MetricsRegistry;
-use crate::metrics::{
+use reifydb_model::metrics::{
 	collect::MetricsCollector,
 	report::MetricsReporter,
 	sample::{MetricsSample, Reading},
 };
+use reifydb_value::byte_size::ByteSize;
+
+use super::MetricsRegistry;
 
 struct Fixed {
 	scope: &'static str,

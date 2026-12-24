@@ -9,9 +9,9 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	view::{Row, RowBase},
 };
-use reifydb_core::{
+use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_model::{
 	actors::pending::Pending,
-	commit::tracker::WriteTracker,
 	common::{JoinType, TimeDomain, WindowKind, WindowSize},
 	flow::operator::{FlowNode, LookupObject, OperatorDef},
 	interface::{

@@ -8,7 +8,8 @@ use std::{
 };
 
 use reifydb_codec::row::shape::{RowFamily, RowShape};
-use reifydb_core::{event::EventBus, interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_core::event::EventBus;
+use reifydb_model::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},

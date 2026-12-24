@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::{common::CommitVersion, define_event, interface::catalog::source::Source};
+use reifydb_model::{common::CommitVersion, interface::catalog::source::Source};
+
+use crate::define_event;
 
 #[derive(Debug, Clone)]
 pub enum CatalogChangedEventPayload {

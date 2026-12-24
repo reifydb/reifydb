@@ -11,7 +11,7 @@ use std::{
 
 use batch_entries::BatchEntries;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::{
+use reifydb_model::{
 	key::{any::TaggedKey, bound::TaggedKeyBound},
 	metrics::heap::HeapSize,
 };

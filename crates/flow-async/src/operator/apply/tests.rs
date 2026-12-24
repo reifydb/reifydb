@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
+use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	operator_with::Windows,
 };
@@ -182,13 +182,10 @@ use std::{
 };
 
 use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
-use reifydb_core::{
-	actors::flow::ForgetScanned,
+use reifydb_core::{actors::flow::ForgetScanned, interface::store::RowLimit};
+use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{id::object::TableId, object::ObjectId},
-		store::RowLimit,
-	},
+	interface::catalog::{id::object::TableId, object::ObjectId},
 	key::operator::{
 		keyspace::{due::CustomManagedDueKey, timer::TimerWheelKey},
 		state::{
@@ -891,7 +888,7 @@ fn a_declared_id_whose_decoded_type_differs_from_its_bound_dictionary_is_an_erro
 use std::sync::Mutex;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{common::ChangeVersion, interface::change::Diff, metrics::heap::DropCounts};
+use reifydb_model::{common::ChangeVersion, interface::change::Diff, metrics::heap::DropCounts};
 use reifydb_testing::flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,

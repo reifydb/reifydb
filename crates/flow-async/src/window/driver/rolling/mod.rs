@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_core::{
+use reifydb_model::{
 	common::OnEmpty,
 	interface::catalog::flow::OperatorId,
 	internal_err,
