@@ -237,7 +237,14 @@ impl CommandTransaction {
 	) -> Result<(), ValueError> {
 		let changes = TransactionalCatalogChanges::default();
 		let self_lease = multi.take_self_lease();
-		self.run_post_commit(PostCommitContext::new(multi.id(), version, changes, row_changes))?;
+		if let Err(err) =
+			self.run_post_commit(PostCommitContext::new(multi.id(), version, changes, row_changes))
+		{
+			if version == CommitVersion(0) {
+				return Err(err);
+			}
+			panic!("post-commit hook failed for committed version {}: {err}", version.0);
+		}
 		release_multi(self_lease, multi);
 		Ok(())
 	}

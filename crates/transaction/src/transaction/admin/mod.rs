@@ -248,9 +248,26 @@ impl AdminTransaction {
 		let changes =
 			Arc::into_inner(changes).expect("the publish step must be dropped once the commit returns");
 		let _self_lease = multi.take_self_lease();
-		self.remove_dropped_dictionaries(&changes)?;
-		self.remove_dropped_queues(&changes)?;
-		self.interceptors.post_commit.execute(PostCommitContext::new(id, version, changes, row_changes))?;
+		if let Err(err) = self.remove_dropped_dictionaries(&changes) {
+			if version == CommitVersion(0) {
+				return Err(err);
+			}
+			panic!("dictionary cleanup failed for committed version {}: {err}", version.0);
+		}
+		if let Err(err) = self.remove_dropped_queues(&changes) {
+			if version == CommitVersion(0) {
+				return Err(err);
+			}
+			panic!("queue cleanup failed for committed version {}: {err}", version.0);
+		}
+		if let Err(err) =
+			self.interceptors.post_commit.execute(PostCommitContext::new(id, version, changes, row_changes))
+		{
+			if version == CommitVersion(0) {
+				return Err(err);
+			}
+			panic!("post-commit hook failed for committed version {}: {err}", version.0);
+		}
 		Ok(version)
 	}
 
