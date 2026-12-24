@@ -20,6 +20,7 @@ use crate::error::{
 			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
 			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
 			dictionary_value_type_optional, primary_key_column_not_found, primary_key_empty,
+			required_column_on_rows,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -138,6 +139,13 @@ impl IntoDiagnostic for CatalogError {
 				ty,
 				fragment,
 			} => dictionary_id_type_unsupported(dictionary, ty, fragment),
+			CatalogError::RequiredColumnOnRows {
+				namespace,
+				table,
+				column,
+				ty,
+				fragment,
+			} => required_column_on_rows(namespace, table, column, ty, fragment),
 			CatalogError::DictionaryColumnUnsupported {
 				column,
 				ty,

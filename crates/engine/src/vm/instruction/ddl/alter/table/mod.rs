@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::{catalog::table::TableColumnToCreate, error::CatalogObjectKind};
+use reifydb_catalog::{
+	catalog::table::TableColumnToCreate,
+	error::{CatalogError, CatalogObjectKind},
+};
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	shape::{RowShape, id::RowShapeId},
@@ -135,9 +138,42 @@ impl TableAlteration<'_> {
 		transaction: &mut AdminTransaction,
 		column: TableColumnToCreate,
 	) -> Result<Outcome, ValueError> {
+		self.refuse_required_on_rows(transaction, &column)?;
 		let name = column.name.text().to_string();
 		self.services.catalog.add_table_column(transaction, self.table.id, column, self.namespace)?;
 		Ok(("ADD COLUMN", Value::Utf8(name)))
+	}
+
+	fn refuse_required_on_rows(
+		&self,
+		transaction: &mut AdminTransaction,
+		column: &TableColumnToCreate,
+	) -> Result<(), ValueError> {
+		let name = column.name.text();
+		if column.constraint.is_optional() || find_column(self.table, name).is_some() {
+			return Ok(());
+		}
+		if !self.has_rows(transaction)? {
+			return Ok(());
+		}
+		Err(CatalogError::RequiredColumnOnRows {
+			namespace: self.namespace.to_string(),
+			table: self.name.to_string(),
+			column: name.to_string(),
+			ty: column.constraint.get_type(),
+			fragment: column.fragment.clone(),
+		}
+		.into())
+	}
+
+	fn has_rows(&self, transaction: &mut AdminTransaction) -> Result<bool, ValueError> {
+		let range = if self.table.partition_by.is_empty() {
+			RowKey::full_scan(self.table.id)
+		} else {
+			PartitionedRowKey::full_scan(self.table.id)
+		};
+		let first = transaction.range(range, RangeScope::All, 1)?.next().transpose()?;
+		Ok(first.is_some())
 	}
 
 	fn drop_column(&self, transaction: &mut AdminTransaction, column: &Fragment) -> Result<Outcome, ValueError> {

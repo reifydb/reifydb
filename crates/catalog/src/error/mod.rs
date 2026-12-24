@@ -193,6 +193,15 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("column `{column}` is required, but table `{namespace}::{table}` already holds rows")]
+	RequiredColumnOnRows {
+		namespace: String,
+		table: String,
+		column: String,
+		ty: ValueType,
+		fragment: Fragment,
+	},
+
 	#[error("column `{column}` of type `{ty}` cannot use a dictionary")]
 	DictionaryColumnUnsupported {
 		column: String,

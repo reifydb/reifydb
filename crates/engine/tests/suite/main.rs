@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod add_required_column;
 mod aggregate;
 mod aggregate_arguments;
 mod aggregate_decimal_sum_scale;

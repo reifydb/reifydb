@@ -227,3 +227,27 @@ pub(crate) fn dictionary_id_type_unsupported(dictionary: String, ty: ValueType, 
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn required_column_on_rows(
+	namespace: String,
+	table: String,
+	column: String,
+	ty: ValueType,
+	fragment: Fragment,
+) -> Diagnostic {
+	Diagnostic {
+		code: "CA_151".to_string(),
+		rql: None,
+		message: format!(
+			"column `{}` is required, but table `{}::{}` already holds rows that have no value for it",
+			column, namespace, table
+		),
+		fragment,
+		label: Some("required column on a table with rows".to_string()),
+		help: Some(format!("declare the column as Option({})", ty)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
