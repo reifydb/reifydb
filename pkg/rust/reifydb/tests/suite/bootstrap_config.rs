@@ -45,6 +45,9 @@ fn a_startup_config_set_before_a_crash_shapes_the_next_boot() {
 
 		let control = path.join("control");
 		copy_dir(&path.join("db"), &control.join("db"))?;
+		for logged in ["operator.db", "single.db"] {
+			fs::remove_file(control.join("db").join(logged))?;
+		}
 		fs::remove_dir_all(control.join("db").join("wal"))?;
 		assert_ne!(range_shards(&control), 5, "the set must live only in the log, or this test proves nothing");
 

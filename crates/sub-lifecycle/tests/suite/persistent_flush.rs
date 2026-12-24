@@ -18,7 +18,6 @@ use reifydb_core::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
 			id::buffer::QueueId,
-			storage::StorageId,
 		},
 		store::{MultiVersionCommit, WalCheckpoint},
 	},

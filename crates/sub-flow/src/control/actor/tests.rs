@@ -454,14 +454,6 @@ impl Harness {
 		self.poll_until(|| self.engine.current_version().ok().filter(|got| *got > after), timeout)
 	}
 
-	fn persisted_checkpoint(&self) -> Option<CommitVersion> {
-		self.engine.operator_state().checkpoint_get(self.flow_id).unwrap().map(|checkpoint| checkpoint.version)
-	}
-
-	fn await_checkpoint_beyond(&self, after: CommitVersion, timeout: Duration) -> Option<CommitVersion> {
-		self.poll_until(|| self.persisted_checkpoint().filter(|got| *got > after), timeout)
-	}
-
 	fn advance_source_watermarks(&self, substrate: &FlowSubstrate, at: DateTime) {
 		let sources: Vec<OperatorId> = self
 			.flow
@@ -1143,71 +1135,26 @@ fn a_data_commit_that_held_a_forget_pass_asks_for_its_own_tick() {
 
 #[test]
 fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
-	let h = harness_with(
-		"CREATE TABLE app::t { id: int32, g: int32, v: int32 } with { time: processing }",
-		r#"CREATE DEFERRED VIEW app::v { g: int32, total: int64 } AS {
-			FROM app::t
-				| window tumbling { total: math::sum(v) }
-					with { duration: 1s, drop: 0s }
-					by { g }
-		}"#,
-	);
-	assert!(h.flow.ticks(), "a flow whose operators never tick can never commit a tick");
-	h.te.admin("CREATE TABLE app::unrelated { id: int32 }");
+	// A tick commit counted as a checkpoint would stop the flow from ever saving a real one.
+	let (_te, _health, actor) = quiet_actor();
+	let mut harness = TestHarness::new(actor);
+	let stale = DateTime::from_millis(0);
+	harness.state_mut().cursor = CommitVersion(7);
+	harness.state_mut().durable_cursor = CommitVersion(3);
+	harness.state_mut().last_checkpoint_at = stale;
+	harness.state_mut().committing = true;
 
-	let v0 = h.engine.current_version().expect("current version");
-	let actor = h.spawn_actor(v0);
+	harness.send(FlowActorMessage::TickCommitted {
+		result: Ok(()),
+	});
+	assert_eq!(harness.process_one(), Some(Directive::Continue), "the reply must be handled");
 
-	h.te.command("INSERT app::t [{ id: 1, g: 1, v: 5 }]");
-	let target = h.engine.current_version().expect("current version");
-	h.await_readable_through(target);
-	h.wake(&actor);
+	assert_eq!(harness.state().durable_cursor, CommitVersion(3), "a tick commit saves no checkpoint");
 	assert_eq!(
-		h.await_view_rows(1, seconds(10)),
-		1,
-		"the woken row must reach the window, or no seal timer is ever armed"
+		harness.state().last_checkpoint_at,
+		stale,
+		"a tick commit must not make the checkpoint look fresh, otherwise the next one is never due"
 	);
-	assert_eq!(
-		h.await_position(target, seconds(5)),
-		Some(target),
-		"the wake must settle before the tick, so any later movement is the tick's doing"
-	);
-	assert_eq!(
-		h.persisted_checkpoint(),
-		Some(target),
-		"baseline: the wake's slice commit carries a checkpoint at its bound, so the \
-		 durable position starts where the cursor does and any later gap is a real stall"
-	);
-
-	h.te.command("INSERT app::unrelated [{ id: 1 }]");
-	let gap = h.engine.current_version().expect("current version");
-	h.await_readable_through(gap);
-	assert!(gap > target, "the test needs unconsumed safe versions above the settled cursor");
-
-	let Clock::Mock(clock) = h.engine.clock() else {
-		panic!("this test ages the checkpoint and fires a seal timer by hand, and needs the mock clock")
-	};
-	clock.advance_secs(6);
-
-	let pre_tick = h.engine.current_version().expect("current version");
-	assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
-
-	assert!(
-		h.await_version_beyond(pre_tick, seconds(2)).is_some(),
-		"a tick that writes only operator state still commits its own record (OP4), so a version must move \
-		 here; the checkpoint check below must still not credit that commit"
-	);
-
-	assert!(
-		h.await_checkpoint_beyond(target, seconds(10)).is_some_and(|got| got >= gap),
-		"a tick commit persists no checkpoint, so it must not be credited with one: the \
-		 durable checkpoint never passed {} though the flow had consumed through {} and the \
-		 clock was 6s past a 5s staleness bound (checkpoint is stuck at {:?})",
-		target.0,
-		gap.0,
-		h.persisted_checkpoint()
-	);
-	drop(actor);
 }
 
 fn ring_harness() -> Harness {

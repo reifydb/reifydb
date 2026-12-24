@@ -362,6 +362,7 @@ fn every_catalog_listing_reads_the_same_from_the_live_cache_and_after_a_restart(
 			db.try_admin(ddl).unwrap_or_else(|error| panic!("{ddl}: {}", error.0.message));
 		}
 		db.command("insert app::t [{ name: \"a\", c: \"red\", s: \"dot\", dv: \"x\", amount: 1.5 }]");
+		db.await_all_flows(SETTLE);
 		let live = catalog_listing(&db);
 		let live_rows = rendered(&db, "from app::t");
 		db.stop();
