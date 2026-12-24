@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod cursor;
+mod entry;
 
 use std::num::NonZeroU64;
 
@@ -13,6 +14,10 @@ use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 use reifydb_wal::lsn::Lsn;
 
+use self::entry::{
+	partitioned_row_storage_key, partitioned_series_storage_key, partitioned_source_entry, row_storage_key,
+	series_storage_key, source_entry, state_entry,
+};
 use crate::{
 	common::CommitVersion,
 	delta::Delta,
@@ -20,6 +25,8 @@ use crate::{
 	key::{
 		KeyRangeCodec,
 		any::TaggedKey,
+		partition::PartitionKey,
+		ringbuffer::RingBufferMetadataKey,
 		row::{
 			RowKey, RowKeyRange, StorageRowKey,
 			partitioned::{PartitionedRowKey, PartitionedRowKeyRange, StoragePartitionedRowKey},
@@ -75,6 +82,8 @@ pub enum EntryKind {
 	Source(StorageId, EntryLayout),
 
 	PartitionedSource(StorageId, EntryLayout),
+
+	VolatileState(StorageId),
 }
 
 impl EntryKind {
@@ -84,9 +93,9 @@ impl EntryKind {
 
 	pub fn durability(&self) -> Durability {
 		match self {
-			EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => {
-				storage.durability()
-			}
+			EntryKind::Source(storage, _)
+			| EntryKind::PartitionedSource(storage, _)
+			| EntryKind::VolatileState(storage) => storage.durability(),
 			EntryKind::Multi => Durability::Persistent,
 		}
 	}
@@ -109,60 +118,6 @@ pub enum StorageKey {
 
 	PartitionedSeries(StoragePartitionedSeriesKey),
 	PartitionedSeriesView(StoragePartitionedSeriesKey),
-}
-
-fn row_storage_key(storage: StorageId, row: StorageRowKey) -> Option<StorageKey> {
-	match storage {
-		StorageId::Table(_) => Some(StorageKey::Table(row)),
-		StorageId::RingBuffer(_) => Some(StorageKey::RingBuffer(row)),
-		StorageId::Queue(_) => Some(StorageKey::Queue(row)),
-		StorageId::View(_) => Some(StorageKey::View(row)),
-		StorageId::Series(_) => None,
-	}
-}
-
-fn partitioned_row_storage_key(storage: StorageId, row: StoragePartitionedRowKey) -> Option<StorageKey> {
-	match storage {
-		StorageId::Table(_) => Some(StorageKey::PartitionedTable(row)),
-		StorageId::RingBuffer(_) => Some(StorageKey::PartitionedRingBuffer(row)),
-		StorageId::Queue(_) => Some(StorageKey::PartitionedQueue(row)),
-		StorageId::View(_) => Some(StorageKey::PartitionedView(row)),
-		StorageId::Series(_) => None,
-	}
-}
-
-fn series_storage_key(storage: StorageId, series: StorageSeriesKey) -> Option<StorageKey> {
-	match storage {
-		StorageId::Series(_) => Some(StorageKey::Series(series)),
-		StorageId::View(_) => Some(StorageKey::SeriesView(series)),
-		StorageId::Table(_) | StorageId::RingBuffer(_) | StorageId::Queue(_) => None,
-	}
-}
-
-fn partitioned_series_storage_key(storage: StorageId, series: StoragePartitionedSeriesKey) -> Option<StorageKey> {
-	match storage {
-		StorageId::Series(_) => Some(StorageKey::PartitionedSeries(series)),
-		StorageId::View(_) => Some(StorageKey::PartitionedSeriesView(series)),
-		StorageId::Table(_) | StorageId::RingBuffer(_) | StorageId::Queue(_) => None,
-	}
-}
-
-fn source_entry(storage: StorageId, layout: EntryLayout, key: Option<StorageKey>) -> (EntryKind, Option<StorageKey>) {
-	match key {
-		Some(key) => (EntryKind::Source(storage, layout), Some(key)),
-		None => (EntryKind::Multi, None),
-	}
-}
-
-fn partitioned_source_entry(
-	storage: StorageId,
-	layout: EntryLayout,
-	key: Option<StorageKey>,
-) -> (EntryKind, Option<StorageKey>) {
-	match key {
-		Some(key) => (EntryKind::PartitionedSource(storage, layout), Some(key)),
-		None => (EntryKind::Multi, None),
-	}
 }
 
 pub fn storage_key(key: &EncodedKey) -> (EntryKind, Option<StorageKey>) {
@@ -213,6 +168,12 @@ pub fn storage_key(key: &EncodedKey) -> (EntryKind, Option<StorageKey>) {
 			Some(storage) => (EntryKind::PartitionedSource(storage, EntryLayout::SortedView), None),
 			None => (EntryKind::Multi, None),
 		},
+		Some(KeyTag::RingBufferMetadata) => {
+			state_entry(RingBufferMetadataKey::decode(key).map(|metadata| metadata.storage))
+		}
+		Some(KeyTag::Partition) => state_entry(
+			PartitionKey::decode(key).and_then(|partition| StorageId::from_object(partition.object)),
+		),
 		_ => (EntryKind::Multi, None),
 	}
 }
@@ -249,6 +210,8 @@ pub fn storage_key_of(key: &TaggedKey) -> (EntryKind, Option<StorageKey>) {
 		TaggedKey::PartitionedSortedViewRow(sorted) => {
 			(EntryKind::PartitionedSource(sorted.storage, EntryLayout::SortedView), None)
 		}
+		TaggedKey::RingBufferMetadata(metadata) => state_entry(Some(metadata.storage)),
+		TaggedKey::Partition(partition) => state_entry(StorageId::from_object(partition.object)),
 		_ => (EntryKind::Multi, None),
 	}
 }
@@ -290,7 +253,8 @@ pub fn classify_range(range: &EncodedKeyRange) -> Option<EntryKind> {
 		return Some(EntryKind::PartitionedSource(storage, EntryLayout::SortedView));
 	}
 
-	None
+	let state = RingBufferMetadataKey::range_storage_of(range).or_else(|| PartitionKey::range_storage_of(range));
+	state.is_some().then(|| state_entry(state).0)
 }
 
 #[derive(Debug, Clone)]

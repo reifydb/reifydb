@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::key::encoded::EncodedKey;
+use std::ops::Bound;
+
+use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_macro::KeyCodec;
 use reifydb_value::value::partition::Partition;
 
@@ -19,6 +21,7 @@ use crate::{
 		any::field::{Field, KeyFields, RawEncoding, Width},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		row::sorted::bound_storage_of,
 	},
 };
 
@@ -84,6 +87,16 @@ impl RingBufferMetadataKey {
 
 	pub fn full_scan_for_storage(storage: impl Into<StorageId>) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(Self::TAG, object_fields(ObjectId::from(storage.into())))
+	}
+
+	pub fn range_storage_of(range: &EncodedKeyRange) -> Option<StorageId> {
+		let (Bound::Included(end) | Bound::Excluded(end)) = &range.end else {
+			return None;
+		};
+		if KeyTag::of(end)? != Self::TAG {
+			return None;
+		}
+		bound_storage_of(&range.start, Self::TAG)
 	}
 }
 

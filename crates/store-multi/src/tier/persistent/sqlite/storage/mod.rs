@@ -405,7 +405,9 @@ fn resolve_schema(conn: &Connection, table: EntryKind) -> Result<SqliteSchema, V
 
 fn source_storage(table: EntryKind) -> Option<StorageId> {
 	match table {
-		EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => Some(storage),
+		EntryKind::Source(storage, _)
+		| EntryKind::PartitionedSource(storage, _)
+		| EntryKind::VolatileState(storage) => Some(storage),
 		EntryKind::Multi => None,
 	}
 }

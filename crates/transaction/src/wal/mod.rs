@@ -11,7 +11,12 @@ use reifydb_codec::log::{LogOffset, record::HEADER_BYTES};
 use reifydb_core::{
 	common::CommitVersion,
 	default::{query::ORACLE_LSN_STEP, wal::SEGMENT_BYTES},
-	interface::{catalog::flow::OperatorId, commit::FlowWal, store::WalFloorCheckpoint},
+	delta::Delta,
+	interface::{
+		catalog::{flow::OperatorId, id::durability::Durability},
+		commit::FlowWal,
+		store::{WalFloorCheckpoint, classify_key_of},
+	},
 	key::operator::state::GroupStateKey,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 	wal::WalRecord,
@@ -259,6 +264,10 @@ pub struct Recovery {
 	pub lsns: VecDeque<(CommitVersion, Lsn)>,
 }
 
+fn is_persistent(delta: &Delta) -> bool {
+	classify_key_of(delta.key()).durability() == Durability::Persistent
+}
+
 pub fn replay(
 	wal: &CommitWal,
 	store: &CommitStore,
@@ -303,7 +312,8 @@ pub fn replay(
 		}
 		last = last.max(version);
 		if version > saved_through {
-			store.set(version, classify_deltas(&CowVec::new(record.deltas)));
+			let persistent = record.deltas.into_iter().filter(is_persistent).collect();
+			store.set(version, classify_deltas(&CowVec::new(persistent)));
 			note_lsn(&mut lsns, version, replayed.lsn, ORACLE_LSN_STEP);
 		}
 	}

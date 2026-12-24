@@ -3,18 +3,25 @@
 
 use std::{borrow::Cow, ops::Bound};
 
-use reifydb_codec::key::{deserializer::KeyDeserializer, encoded::EncodedKey, serializer::KeySerializer};
+use reifydb_codec::key::{
+	deserializer::KeyDeserializer,
+	encoded::{EncodedKey, EncodedKeyRange},
+	serializer::KeySerializer,
+};
 use reifydb_macro::KeyCodec;
 use reifydb_value::value::partition::{Partition, PartitionSpan};
 
 use super::KeyTag;
 use crate::{
-	interface::catalog::object::ObjectId,
+	interface::catalog::{object::ObjectId, storage::StorageId},
 	key::{
 		any::field::{Field, KeyFields, RawEncoding, Width},
 		bound::{OwnedField, TaggedKeyBound, TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
-		row::sorted::{SORT_RUN_END, SORT_RUN_MARKER, SORT_RUN_ZERO, encode_sort_run, read_sort_run_bytes},
+		row::sorted::{
+			SORT_RUN_END, SORT_RUN_MARKER, SORT_RUN_ZERO, bound_storage_of, encode_sort_run,
+			read_sort_run_bytes,
+		},
 	},
 };
 
@@ -43,6 +50,16 @@ impl PartitionKey {
 			TaggedKeyBound::prefix(Self::TAG, object_fields(object)),
 			TaggedKeyBound::prefix(Self::TAG, object_fields(object.prev())),
 		)
+	}
+
+	pub fn range_storage_of(range: &EncodedKeyRange) -> Option<StorageId> {
+		let (Bound::Included(end) | Bound::Excluded(end)) = &range.end else {
+			return None;
+		};
+		if KeyTag::of(end)? != Self::TAG {
+			return None;
+		}
+		bound_storage_of(&range.start, Self::TAG)
 	}
 }
 

@@ -47,6 +47,7 @@ pub(crate) fn sqlite_schema(table: EntryKind) -> SqliteSchema {
 		EntryKind::Source(_, EntryLayout::Row) => SqliteSchema::Row,
 		EntryKind::PartitionedSource(_, EntryLayout::Row) => SqliteSchema::Partitioned,
 		EntryKind::Multi
+		| EntryKind::VolatileState(_)
 		| EntryKind::Source(_, EntryLayout::Series | EntryLayout::SortedView)
 		| EntryKind::PartitionedSource(_, EntryLayout::Series | EntryLayout::SortedView) => SqliteSchema::Blob,
 	}
@@ -57,6 +58,7 @@ pub(crate) fn narrow_series_schema(table: EntryKind) -> Option<SqliteSchema> {
 		EntryKind::Source(_, EntryLayout::Series) => Some(SqliteSchema::Series),
 		EntryKind::PartitionedSource(_, EntryLayout::Series) => Some(SqliteSchema::PartitionedSeries),
 		EntryKind::Multi
+		| EntryKind::VolatileState(_)
 		| EntryKind::Source(_, EntryLayout::Row | EntryLayout::SortedView)
 		| EntryKind::PartitionedSource(_, EntryLayout::Row | EntryLayout::SortedView) => None,
 	}
@@ -99,6 +101,7 @@ fn entry_id_to_name(kind: EntryKind) -> String {
 		EntryKind::PartitionedSource(id, layout) => {
 			format!("partsource_{}_{}_{}", layout.type_tag(), id.type_tag(), id.as_u64())
 		}
+		EntryKind::VolatileState(id) => format!("volatile_{}_{}", id.type_tag(), id.as_u64()),
 	}
 }
 

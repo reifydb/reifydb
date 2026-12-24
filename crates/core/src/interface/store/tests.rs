@@ -166,6 +166,7 @@ fn a_source_entry_never_holds_a_key_without_an_identity() {
 				EntryKind::Source(_, _) | EntryKind::PartitionedSource(_, _) => {
 					assert!(ident.is_some(), "{entry:?} took a key with no identity")
 				}
+				EntryKind::VolatileState(_) => panic!("{key:?} is no state of a volatile object"),
 			}
 		}
 	}

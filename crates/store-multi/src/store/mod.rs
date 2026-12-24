@@ -277,9 +277,9 @@ impl StandardMultiStore {
 		let mut size_of = |table: EntryKind, rows: Count, disk: ByteSize, memory: ByteSize| {
 			let object = match table {
 				EntryKind::Multi => None,
-				EntryKind::Source(storage, _) | EntryKind::PartitionedSource(storage, _) => {
-					Some(storage)
-				}
+				EntryKind::Source(storage, _)
+				| EntryKind::PartitionedSource(storage, _)
+				| EntryKind::VolatileState(storage) => Some(storage),
 			};
 			let size = sizes.entry(object).or_insert_with(|| MultiObjectSize {
 				object,

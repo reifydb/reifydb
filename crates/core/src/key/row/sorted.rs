@@ -154,7 +154,7 @@ fn storage_order(storage: StorageId) -> (u8, Desc<u64>) {
 	(ObjectId::from(storage).type_tag(), Desc(storage.as_u64()))
 }
 
-fn bound_storage_of(bound: &Bound<EncodedKey>, kind: KeyTag) -> Option<StorageId> {
+pub(crate) fn bound_storage_of(bound: &Bound<EncodedKey>, kind: KeyTag) -> Option<StorageId> {
 	let key = match bound {
 		Bound::Included(key) | Bound::Excluded(key) => key,
 		Bound::Unbounded => return None,
