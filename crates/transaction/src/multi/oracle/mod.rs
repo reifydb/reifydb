@@ -34,9 +34,7 @@ use reifydb_runtime::{
 use reifydb_store_commit::TierBatch;
 use reifydb_store_multi::MultiStore;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
-use reifydb_wal::lsn::Lsn;
-#[cfg(reifydb_assertions)]
-use reifydb_wal::sync::WalMode;
+use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use tracing::{Span, field, instrument};
 
 use crate::{
@@ -413,11 +411,11 @@ where
 				!deltas.iter().any(|delta| matches!(delta, Delta::Set { pre: SetPre::Unknown, .. })),
 				"commit_deferred_flow got a set with an unresolved pre: its old value would be read under the commit lock while every user commit waits"
 			);
-			assert!(
-				encoded.is_some() || self.wal.mode() == WalMode::Off,
-				"commit_deferred_flow got no encoded record while the WAL is on: the record would be encoded under the commit lock while every user commit waits"
-			);
 		}
+		assert!(
+			encoded.is_some() || self.wal.mode() == WalMode::Off,
+			"commit_deferred_flow got no encoded record while the WAL is on: its operator state would never reach the commit log"
+		);
 		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		let install = Some(self.store.prepare_commit(&deltas));
 		let mut inner = self.inner.write();

@@ -4,6 +4,7 @@
 use std::{
 	mem::discriminant,
 	ops::Bound,
+	panic::{AssertUnwindSafe, catch_unwind},
 	sync::{
 		Arc,
 		atomic::{AtomicU64, Ordering},
@@ -13,6 +14,7 @@ use std::{
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	default,
+	delta::SetPre,
 	interface::{
 		catalog::{
 			id::{index::IndexId, object::TableId},
@@ -38,6 +40,7 @@ use reifydb_value::{
 	byte_size::ByteSize,
 	value::{Value, partition::Partition, row_number::RowNumber},
 };
+use reifydb_wal::sync::WalMode;
 
 use super::*;
 use crate::{
@@ -762,6 +765,26 @@ fn a_deferred_flow_commit_with_an_unresolved_pre_never_reaches_the_lock() {
 	};
 	let buf = deferred_flow_record(&CowVec::new(vec![set(SetPre::Absent)]));
 	let _ = oracle.commit_deferred_flow(CowVec::new(vec![set(SetPre::Unknown)]), Some(buf), None);
+}
+
+#[test]
+fn a_deferred_flow_commit_without_its_record_never_reaches_the_log() {
+	// Without this, the log keeps the rows but never the operator state, and a crash loses that state.
+	let oracle = create_test_oracle(0);
+	assert_ne!(oracle.wal.mode(), WalMode::Off, "the case needs a commit log that is switched on");
+	let deltas = CowVec::new(vec![Delta::Set {
+		key: create_test_key("unlogged"),
+		bytes: EncodedBytes(CowVec::new(vec![1])),
+		pre: SetPre::Absent,
+	}]);
+
+	let outcome = catch_unwind(AssertUnwindSafe(|| oracle.commit_deferred_flow(deltas, None, None).map(drop)));
+
+	let logged = oracle.wal.replay(Lsn::FIRST).expect("the commit log replays from its first record").count();
+	assert_eq!(logged, 0, "a flow commit without its record must never be logged");
+	let payload = outcome.expect_err("a flow commit without its record must never return");
+	let message = payload.downcast_ref::<&str>().expect("the panic carries a message");
+	assert!(message.contains("got no encoded record while the WAL is on"), "unexpected panic: {message}");
 }
 
 impl ModifiedKeyIndex {
