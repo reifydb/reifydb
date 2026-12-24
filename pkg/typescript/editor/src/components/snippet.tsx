@@ -64,7 +64,7 @@ export function Snippet({
   }, []);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
+    const onFsChange = () => setIsFullscreen(containerRef.current !== null && document.fullscreenElement === containerRef.current);
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);

@@ -4,7 +4,7 @@
 
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Snippet } from '../src/components/snippet';
 import { RQL_THEME } from '../src/monaco/themes';
 import type { ExecutionResult } from '../src/types';
@@ -76,5 +76,19 @@ describe('snippet', () => {
     // A read only example must never run.
     show(rows, true);
     expect(screen.queryByRole('button', { name: /^run/i })).toBeNull();
+  });
+
+  it('only the expanded example changes to the fullscreen layout', () => {
+    // If the others follow, every editor on the page loads again on each click.
+    const [first, second] = [show(rows).box, show(rows).box];
+    const expand = (element: Element | null) => act(() => {
+      Object.defineProperty(document, 'fullscreenElement', { value: element, configurable: true });
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    expand(first);
+    expect(first.classList.contains('rdb-snippet--fullscreen')).toBe(true);
+    expect(second.classList.contains('rdb-snippet--fullscreen')).toBe(false);
+    expand(null);
+    expect(first.classList.contains('rdb-snippet--fullscreen')).toBe(false);
   });
 });
