@@ -393,7 +393,8 @@ pub fn replay_operator(wal: &CommitWal, store: &OperatorStore, saved_lsn: Option
 		let WalRecord::Multi(record) = replayed.body else {
 			continue;
 		};
-		for slice in &record.operator.slices {
+		let last = record.operator.slices.len();
+		for (at, slice) in record.operator.slices.iter().enumerate() {
 			let probes: Vec<(OperatorId, GroupStateKey)> =
 				slice.writes.iter().map(|(operator, key, _)| (*operator, key.clone())).collect();
 			let existed = store.state_exists(&probes).unwrap_or_else(|err| {
@@ -407,7 +408,7 @@ pub fn replay_operator(wal: &CommitWal, store: &OperatorStore, saved_lsn: Option
 				&slice.checkpoints,
 				&slice.deletes,
 				&slice.forgets,
-				Some(replayed.lsn),
+				(at + 1 == last).then_some(replayed.lsn),
 			)
 			.unwrap_or_else(|err| {
 				panic!(
