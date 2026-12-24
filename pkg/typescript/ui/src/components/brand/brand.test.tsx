@@ -10,13 +10,13 @@ describe("Brand", () => {
     // The name is lower case in all five apps, so the component must never change its letters.
     const { container } = render(<Brand name="raptor.trade" />);
     expect(screen.getByText("raptor.trade")).toBeInTheDocument();
-    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.querySelectorAll(".brand-bird")).toHaveLength(1);
   });
 
   it("is read out once", () => {
     // The bird repeats the name; without aria-hidden a screen reader says the brand twice.
     const { container } = render(<a href="/"><Brand name="reifydb" /></a>);
-    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".brand-bird")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("link")).toHaveAccessibleName("reifydb");
   });
 });

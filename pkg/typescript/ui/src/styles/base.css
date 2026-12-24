@@ -236,4 +236,8 @@
   .rule-dashed {
     border-top: 1px dashed var(--color-border-default);
   }
+
+  .brand-bird {
+    background: url("../brand/bird.svg") center / contain no-repeat;
+  }
 }

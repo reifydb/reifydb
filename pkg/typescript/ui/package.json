@@ -19,7 +19,8 @@
     },
     "./styles.css": "./src/styles/index.css",
     "./theme.css": "./src/styles/theme.css",
-    "./base.css": "./src/styles/base.css"
+    "./base.css": "./src/styles/base.css",
+    "./brand/*": "./src/brand/*"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -27,7 +28,8 @@
   "files": [
     "dist",
     "src/styles",
-    "src/fonts"
+    "src/fonts",
+    "src/brand"
   ],
   "scripts": {
     "build": "tsup",
