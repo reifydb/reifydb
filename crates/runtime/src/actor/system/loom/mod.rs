@@ -22,6 +22,7 @@ use crate::{
 struct ActorSystemInner {
 	cancel: CancellationToken,
 	clock: Clock,
+	pools: Option<Pools>,
 	parked: Mutex<Vec<Box<dyn Any + Send + Sync>>>,
 }
 
@@ -31,22 +32,27 @@ pub struct ActorSystem {
 }
 
 impl ActorSystem {
-	pub fn new(_pools: Pools, clock: Clock) -> Self {
-		Self::with_clock(clock)
+	pub fn new(pools: Pools, clock: Clock) -> Self {
+		Self::build(Some(pools), clock)
 	}
 
 	pub fn testing(clock: Clock) -> Self {
-		Self::with_clock(clock)
+		Self::build(None, clock)
 	}
 
-	fn with_clock(clock: Clock) -> Self {
+	fn build(pools: Option<Pools>, clock: Clock) -> Self {
 		Self {
 			inner: Arc::new(ActorSystemInner {
 				cancel: CancellationToken::new(),
 				clock,
+				pools,
 				parked: Mutex::new(Vec::new()),
 			}),
 		}
+	}
+
+	pub fn pools(&self) -> Pools {
+		self.inner.pools.clone().expect("loom testing actor system has no pools")
 	}
 
 	pub fn spawner(&self) -> ActorSpawner {
@@ -140,6 +146,10 @@ impl ActorSpawner {
 
 	pub fn clock(&self) -> &Clock {
 		&self.clock
+	}
+
+	pub fn pools(&self) -> Pools {
+		self.system().pools()
 	}
 
 	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
