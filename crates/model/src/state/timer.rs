@@ -10,6 +10,7 @@ use reifydb_value::{
 };
 
 use crate::{
+	interface::change::BatchPlace,
 	internal_err,
 	key::operator::{
 		keyspace::{RootSibling, root_sibling_of},
@@ -176,6 +177,10 @@ pub trait StateStore: OperatorQueueAccess {
 	fn set_row_numbers_for_groups(&mut self, rows: &[(GroupId, RowNumber)]) -> Result<(), ValueError>;
 
 	fn batch_time(&self) -> DateTime;
+
+	fn batch_place(&self) -> BatchPlace {
+		BatchPlace::default()
+	}
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

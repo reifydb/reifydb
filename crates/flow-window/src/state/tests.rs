@@ -8,7 +8,7 @@ use reifydb_codec::{
 	row::pod::EncodedPodRow,
 };
 use reifydb_model::{
-	interface::catalog::flow::OperatorId,
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
 	key::operator::{
 		keyspace::{
 			due::CellCloseKey,
@@ -77,6 +77,7 @@ pub(crate) struct MockStore {
 	cell_closes: Vec<DateTime>,
 	flow_watermark: Option<DateTime>,
 	batch_time: Option<DateTime>,
+	batch_place: BatchPlace,
 	rows_visited: usize,
 	range_reads: usize,
 	identity_sweeps: bool,
@@ -106,6 +107,10 @@ impl MockStore {
 
 	pub(crate) fn set_batch_time(&mut self, at: DateTime) {
 		self.batch_time = Some(at);
+	}
+
+	pub(crate) fn set_batch_place(&mut self, place: BatchPlace) {
+		self.batch_place = place;
 	}
 
 	pub(crate) fn with_flow_watermark(mut self, flow_watermark: DateTime) -> Self {
@@ -473,6 +478,10 @@ impl StateStore for MockStore {
 
 	fn batch_time(&self) -> DateTime {
 		self.batch_time.unwrap_or(DateTime::EPOCH)
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.batch_place
 	}
 }
 

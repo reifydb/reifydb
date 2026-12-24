@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, HashMap},
+	collections::{BTreeMap, HashMap, HashSet},
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
@@ -28,6 +28,7 @@ use reifydb_model::{
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
+	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
@@ -144,6 +145,7 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	due_batch: usize,
 	dropped_retractions: u64,
 	opened: Vec<(G, WindowSpan<S>)>,
+	carried_in_change: HashSet<Hash128>,
 	seals: bool,
 	seal_watch: SealWatch,
 	home: SlotHome<Accumulator, St>,
@@ -248,6 +250,7 @@ where
 			due_batch: config.due_batch(),
 			dropped_retractions: 0,
 			opened: Vec::new(),
+			carried_in_change: HashSet::new(),
 			seals: true,
 			seal_watch: SealWatch::Off,
 			home: SlotHome::default(),
@@ -334,6 +337,9 @@ where
 	{
 		self.dropped_retractions = 0;
 		self.opened.clear();
+		if !store.batch_place().continues {
+			self.carried_in_change.clear();
+		}
 		if buckets.is_empty() {
 			return Ok(Vec::new());
 		}

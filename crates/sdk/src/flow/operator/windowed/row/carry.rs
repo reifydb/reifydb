@@ -179,7 +179,7 @@ where
 	) -> Result<(), SdkError> {
 		for member in members {
 			let routed = member.runner.route_extracted(diffs)?;
-			if routed.buckets.is_empty() {
+			if routed.buckets.is_empty() && ctx.batch_place().is_whole() {
 				member.routed = None;
 				continue;
 			}

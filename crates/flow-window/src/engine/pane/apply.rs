@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, fmt::Debug, hash::Hash, mem::take, ops::Bound, 
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_model::{
+	interface::change::BatchPlace,
 	internal_err,
 	key::operator::{keyspace::due::RollingAgeOut, state::group::GroupId},
 	metrics::heap::HeapSize,
@@ -18,8 +19,8 @@ use crate::{
 		daba::DabaQueue,
 		group_hash,
 		pane::{
-			PaneApplied, PaneEngine, PaneEvents, PaneFold, PaneLines, PaneOp, PanePublisher, RollingGroup,
-			RollingHeld, RollingIndexEntry, RollingPane, panes::Panes,
+			ChangeStart, PaneApplied, PaneEngine, PaneEvents, PaneFold, PaneLines, PaneOp, PanePublisher,
+			RollingGroup, RollingHeld, RollingIndexEntry, RollingPane, panes::Panes,
 		},
 	},
 	meta::RollingMetaKey,
@@ -44,6 +45,7 @@ where
 		cutoff: Option<u64>,
 		new_accumulator: &dyn Fn() -> A,
 		publisher: &P,
+		place: BatchPlace,
 		applied: &mut PaneApplied<P::Emit>,
 	) -> Result<(), ValueError>
 	where
@@ -56,12 +58,18 @@ where
 				from_ref(&RollingMetaKey(group_id)),
 			)?
 			.remove(0);
-		let lines = stored.as_ref().map(|row| self.lines(C::from_order(row.newest)));
-		let admission = match &stored {
-			Some(row) => self.group_cutoff(row.newest, cutoff),
-			None => cutoff,
-		};
+		let newest = stored.as_ref().map(|row| row.newest);
+		let (lines, admission) = self.admission(group_id, newest, cutoff);
 		let mut held = stored.as_mut().map(|row| take(&mut row.held)).unwrap_or_default();
+		if !place.is_whole() {
+			let start = self.starts.entry(group_id).or_insert_with(|| ChangeStart {
+				newest,
+				held: BTreeMap::new(),
+			});
+			for (row_number, record) in take(&mut start.held) {
+				held.entry(row_number).or_insert(record);
+			}
+		}
 		let mut held_changed = false;
 		let mut panes: BTreeMap<u64, AccumulatorEvents<A::Contributions>> = BTreeMap::new();
 		let PaneEvents {
@@ -187,9 +195,16 @@ where
 			return internal_err!("a rolling update pre in group {group_id:?} has no update post");
 		}
 		if panes.is_empty() {
-			if let Some(mut row) = stored.filter(|_| held_changed) {
-				row.held = held;
-				set(store, vec![(RollingMetaKey(group_id), row)])?;
+			if let Some(mut row) = stored {
+				if !place.is_whole() {
+					self.retain_held(group_id, &mut held, row.newest, cutoff, place);
+				}
+				if held_changed {
+					row.held = held;
+					set(store, vec![(RollingMetaKey(group_id), row)])?;
+				}
+			} else if place.more {
+				self.starts.entry(group_id).and_modify(|start| start.held = held);
 			}
 			return Ok(());
 		}
@@ -242,6 +257,10 @@ where
 			);
 		}
 		if !touched {
+			if !place.is_whole() {
+				let newest = row.newest;
+				self.retain_held(group_id, &mut row.held, newest, cutoff, place);
+			}
 			if held_changed {
 				let store = view.flush()?;
 				set(store, vec![(RollingMetaKey(group_id), row)])?;
@@ -257,8 +276,35 @@ where
 			prior_oldest,
 			cutoff,
 			publisher,
+			place,
 			applied,
 		)
+	}
+
+	fn retain_held(
+		&mut self,
+		group_id: GroupId,
+		held: &mut BTreeMap<u64, RollingHeld<Contribution<A>>>,
+		newest: u64,
+		cutoff: Option<u64>,
+		place: BatchPlace,
+	) {
+		let lines = self.lines(C::from_order(newest));
+		let admission = self.group_cutoff(newest, cutoff);
+		let admits = |record: &RollingHeld<Contribution<A>>| {
+			PaneLines::admits(Some(&lines), admission, record.seen, true)
+				|| record
+					.held
+					.as_ref()
+					.is_some_and(|(at, _)| PaneLines::admits(Some(&lines), admission, *at, true))
+		};
+		if !place.more {
+			held.retain(|_, record| admits(record));
+			return;
+		}
+		let (kept, left) = take(held).into_iter().partition(|(_, record)| admits(record));
+		*held = kept;
+		self.starts.entry(group_id).and_modify(|start| start.held = left);
 	}
 
 	#[allow(clippy::too_many_arguments)]
@@ -272,6 +318,7 @@ where
 		prior_oldest: Option<u64>,
 		cutoff: Option<u64>,
 		publisher: &P,
+		place: BatchPlace,
 		applied: &mut PaneApplied<P::Emit>,
 	) -> Result<(), ValueError>
 	where
@@ -280,13 +327,8 @@ where
 	{
 		let lines = self.lines(C::from_order(row.newest));
 		let admission = self.group_cutoff(row.newest, cutoff);
-		row.held.retain(|_, record| {
-			PaneLines::admits(Some(&lines), admission, record.seen, true)
-				|| record
-					.held
-					.as_ref()
-					.is_some_and(|(at, _)| PaneLines::admits(Some(&lines), admission, *at, true))
-		});
+		let newest = row.newest;
+		self.retain_held(group_id, &mut row.held, newest, cutoff, place);
 		if let Some(cutoff) = admission {
 			for (pane, value) in view.scan(Bound::Unbounded, Bound::Included(cutoff))? {
 				view.put(pane, None);
@@ -304,6 +346,7 @@ where
 		}
 		let through = match self.fold {
 			PaneFold::Running => lines.output,
+			PaneFold::Queue if place.more => None,
 			PaneFold::Queue => lines.queue,
 		};
 		if let Some(through) = through

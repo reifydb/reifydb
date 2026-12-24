@@ -620,3 +620,15 @@ fn the_context_answers_the_call_info_without_asking_the_host() {
 		assert!(host.calls.is_empty());
 	}
 }
+
+#[test]
+fn the_context_answers_the_place_of_a_batch_from_the_call_info() {
+	// A guest that always sees a whole change would judge lateness again in every batch.
+	for (continues, more) in [(false, false), (false, true), (true, true), (true, false)] {
+		let mut host = MemoryHost::new(NODE);
+		let mut told = info();
+		(told.continues, told.more) = (continues, more);
+		let ctx = PortContext::of::<Plain>(&mut host, NODE, told, page(1));
+		assert_eq!((ctx.batch_place().continues, ctx.batch_place().more), (continues, more));
+	}
+}

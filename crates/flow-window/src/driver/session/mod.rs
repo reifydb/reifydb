@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	fmt::Debug,
-	hash::Hash,
-	slice::from_ref,
-};
+use std::{collections::HashMap, fmt::Debug, hash::Hash, slice::from_ref};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::{
@@ -250,11 +245,11 @@ pub fn open_sessions_state<C: Coord>(open: &OpenSessions<C>) -> OpenSessionsStat
 struct GroupSessions<C: Coord> {
 	loaded_due: Option<u64>,
 	open: OpenSessions<C>,
+	closed: bool,
 	touched: bool,
 }
 
-struct IndexEvent<G> {
-	group: G,
+struct IndexEvent {
 	hash: Hash128,
 	row: RowNumber,
 	session: u64,
@@ -266,7 +261,7 @@ pub(crate) struct SessionPass<'a, G, C: Coord, X: Contributions> {
 	identities: &'a HashMap<G, (Hash128, EncodedKey)>,
 	routing: Routing<G, C, X>,
 	groups: HashMap<Hash128, GroupSessions<C>>,
-	events: Vec<IndexEvent<G>>,
+	events: Vec<IndexEvent>,
 	first_admitted: C,
 	gap: C::Span,
 }
@@ -279,6 +274,16 @@ pub(crate) struct SessionPassed<G, C: Coord, X> {
 	pub bounds: HashMap<(Hash128, u64), (C, C)>,
 }
 
+pub struct Withheld<C> {
+	latest: C,
+	events: u64,
+	rows: HashMap<RowNumber, bool>,
+}
+
+pub type WithheldSessions<C> = HashMap<(Hash128, u64), Withheld<C>>;
+
+pub type SealedSessions<G, C> = HashMap<(G, WindowSpan<C>), Withheld<C>>;
+
 pub type GatedMeta<G, C> = HashMap<(G, WindowSpan<C>), Option<EngineMeta>>;
 
 pub fn gate_sessions<G, C, X>(
@@ -286,7 +291,7 @@ pub fn gate_sessions<G, C, X>(
 	routed: &mut Routed<G, C, X>,
 	identities: &HashMap<G, (Hash128, EncodedKey)>,
 	first_admitted: C,
-) -> Result<(GatedMeta<G, C>, HashSet<(G, WindowSpan<C>)>, u64), ValueError>
+) -> Result<(GatedMeta<G, C>, SealedSessions<G, C>), ValueError>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	C: Coord + Hash,
@@ -310,24 +315,28 @@ where
 			gated.insert((group.clone(), *span), meta);
 		}
 	}
-	let mut sealed = HashSet::new();
-	let mut dropped = 0u64;
+	let mut sealed = SealedSessions::new();
 	for (key, events) in routed.buckets.iter() {
 		let prior_last = gated[key].as_ref().map(|meta| meta.last_event_time);
 		let batch_last = routed.window_max_coord.get(key).map(|coord| coord.to_order());
 		let Some(last) = prior_last.max(batch_last) else {
 			continue;
 		};
-		if is_sealed(C::from_order(last), first_admitted) {
-			dropped += events.len() as u64;
-			sealed.insert(key.clone());
+		let latest = C::from_order(last);
+		if is_sealed(latest, first_admitted) {
+			let withheld = Withheld {
+				latest,
+				events: events.len() as u64,
+				rows: HashMap::new(),
+			};
+			sealed.insert(key.clone(), withheld);
 		}
 	}
 	if !sealed.is_empty() {
-		routed.buckets.retain(|key, _| !sealed.contains(key));
-		routed.arrival.retain(|key| !sealed.contains(key));
+		routed.buckets.retain(|key, _| !sealed.contains_key(key));
+		routed.arrival.retain(|key| !sealed.contains_key(key));
 	}
-	Ok((gated, sealed, dropped))
+	Ok((gated, sealed))
 }
 
 pub fn tracker_moves<C: SealDomain>(

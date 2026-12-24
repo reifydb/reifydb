@@ -104,6 +104,8 @@ fn called(batch_time: DateTime, forgets_groups: bool) -> CallInfo {
 	CallInfo {
 		batch_time,
 		forgets_groups,
+		continues: false,
+		more: false,
 	}
 }
 

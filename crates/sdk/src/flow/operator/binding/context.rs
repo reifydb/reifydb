@@ -6,7 +6,10 @@ use std::{num::NonZeroUsize, ops::Bound};
 use reifydb_codec::{key::encoded::EncodedKey, row::view::Row as DiffRow, tag::ValueKind};
 use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
-	interface::{catalog::flow::OperatorId, change::Diff},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{BatchPlace, Diff},
+	},
 	key::operator::state::{KeyspaceId, group::GroupId},
 	state::{
 		operator_queue::OperatorQueueEntry,
@@ -171,6 +174,13 @@ impl<P: HostPort> GuestEmitContext for PortContext<'_, P> {
 
 	fn batch_time(&self) -> DateTime {
 		self.info.batch_time
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		BatchPlace {
+			continues: self.info.continues,
+			more: self.info.more,
+		}
 	}
 
 	fn get_or_create_row_numbers(

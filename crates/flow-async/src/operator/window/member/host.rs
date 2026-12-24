@@ -9,7 +9,7 @@ use reifydb_flow_window::{
 	state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
 };
 use reifydb_model::{
-	interface::catalog::flow::OperatorId,
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -249,5 +249,9 @@ impl StateStore for MemberHost<'_> {
 
 	fn batch_time(&self) -> DateTime {
 		self.host.batch_time()
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.host.batch_place()
 	}
 }

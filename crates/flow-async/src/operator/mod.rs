@@ -171,6 +171,35 @@ impl OperatorOutput {
 		self.diffs.is_empty()
 	}
 
+	pub fn append(&mut self, operator: OperatorId, next: OperatorOutput) -> Result<(), ValueError> {
+		self.changed_at = self.changed_at.max(next.changed_at);
+		if next.diffs.is_empty() {
+			return Ok(());
+		}
+		if self.diffs.is_empty() {
+			self.diffs = next.diffs;
+			return Ok(());
+		}
+		match (&mut self.diffs, next.diffs) {
+			(TargetedDiffs::All(diffs), TargetedDiffs::All(more)) => diffs.extend(more),
+			(TargetedDiffs::PerMember(members), TargetedDiffs::PerMember(more)) => {
+				if members.len() < more.len() {
+					members.resize_with(more.len(), Diffs::new);
+				}
+				for (diffs, more) in members.iter_mut().zip(more) {
+					diffs.extend(more);
+				}
+			}
+			_ => {
+				return internal_err!(
+					"operator {} emitted to all children and to single members in one call",
+					operator.0
+				);
+			}
+		}
+		Ok(())
+	}
+
 	pub fn fan_out(
 		self,
 		operator: OperatorId,

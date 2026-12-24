@@ -6,6 +6,7 @@ use std::{collections::HashMap, ops::Bound};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_flow_window::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_model::{
+	interface::change::BatchPlace,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -253,5 +254,9 @@ impl<C: GuestContext> StateStore for GuestAsHost<'_, C> {
 
 	fn batch_time(&self) -> DateTime {
 		self.0.batch_time()
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.0.batch_place()
 	}
 }

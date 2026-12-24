@@ -756,3 +756,5 @@ fn a_pane_scan_of_a_group_with_no_group_row_still_reads_the_store() {
 
 	assert_eq!(found, vec![15], "a group with no group row must still find its stored pane");
 }
+
+mod batches;

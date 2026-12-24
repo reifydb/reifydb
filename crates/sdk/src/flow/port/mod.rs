@@ -212,6 +212,8 @@ pub struct EmitDiff {
 pub struct CallInfo {
 	pub batch_time: DateTime,
 	pub forgets_groups: bool,
+	pub continues: bool,
+	pub more: bool,
 }
 
 #[operator_port]

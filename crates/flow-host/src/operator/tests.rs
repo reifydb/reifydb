@@ -15,7 +15,7 @@ use reifydb_model::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{
 		catalog::flow::OperatorId,
-		change::{Change, Diff},
+		change::{BatchPlace, Change, Diff},
 		flow::OperatorCapability,
 	},
 	metrics::heap::OperatorSample,
@@ -232,6 +232,32 @@ fn call_info_says_what_the_host_does_with_groups() {
 		};
 		bound(wire, guest).apply(&mut fixture.host(), trigger()).unwrap();
 		assert_eq!(seen.lock().unwrap().last(), Some(&format!("forgets {forgets}")), "{wire:?}");
+	}
+}
+
+#[test]
+fn call_info_says_which_batch_of_a_change_the_call_carries() {
+	// A guest that takes a batch for a whole change judges the rows of the next batch as late.
+	for wire in WIRES {
+		let mut fixture = Fixture::new();
+		let seen = Arc::<Mutex<Vec<String>>>::default();
+		let guest = Scripted {
+			seen: seen.clone(),
+			apply: |guest, _, info, _, _| {
+				guest.note(format!("{} {}", info.continues, info.more));
+				Ok(())
+			},
+			..Scripted::default()
+		};
+		let mut operator = bound(wire, guest);
+		for (continues, more) in [(false, true), (true, true), (true, false), (false, false)] {
+			let place = BatchPlace {
+				continues,
+				more,
+			};
+			operator.apply(&mut fixture.host().with_batch_place(place), trigger()).unwrap();
+			assert_eq!(seen.lock().unwrap().last(), Some(&format!("{continues} {more}")), "{wire:?}");
+		}
 	}
 }
 

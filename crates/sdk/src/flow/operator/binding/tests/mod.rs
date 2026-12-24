@@ -31,6 +31,8 @@ fn info() -> CallInfo {
 	CallInfo {
 		batch_time: DateTime::from_nanos(5),
 		forgets_groups: false,
+		continues: false,
+		more: false,
 	}
 }
 

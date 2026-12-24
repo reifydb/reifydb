@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{HashMap, HashSet},
+	collections::{HashMap, HashSet, hash_map::Entry},
 	fmt::Debug,
 	hash::Hash,
 	mem::replace,
@@ -17,19 +17,19 @@ use reifydb_model::{
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
-	accumulator::{AccumulatorOp, Contributions},
+	accumulator::{AccumulatorEvents, AccumulatorOp, Contributions},
 	driver::{
 		route::{Routed, Routing},
 		session::{
-			GroupSessions, IndexEvent, SessionPass, SessionPassed, earliest_due, load_open_sessions,
-			open_sessions_state, session_span,
+			GroupSessions, IndexEvent, SealedSessions, SessionPass, SessionPassed, WithheldSessions,
+			earliest_due, load_open_sessions, open_sessions_state, session_span,
 		},
 	},
 	kind::session::open::{Insertion, Member, OpenSessions, Removal},
 	meta::{SessionMemberKey, WindowMeta},
 	mint::Mint,
 	span::WindowSpan,
-	state::seal::coord::Coord,
+	state::seal::{coord::Coord, rule::is_sealed},
 };
 
 impl<'a, G, C, X> SessionPass<'a, G, C, X>
@@ -58,7 +58,7 @@ where
 		}
 	}
 
-	pub(crate) fn load(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError> {
+	pub(crate) fn load(&mut self, store: &mut dyn StateStore, closed: &HashSet<Hash128>) -> Result<(), ValueError> {
 		let mut hashes: Vec<Hash128> = self.identities.values().map(|(hash, _)| *hash).collect();
 		hashes.sort();
 		hashes.dedup();
@@ -73,6 +73,7 @@ where
 				GroupSessions {
 					loaded_due,
 					open,
+					closed: closed.contains(&hash),
 					touched: false,
 				},
 			);
@@ -84,8 +85,9 @@ where
 		let Some(group) = self.groups.get_mut(&hash) else {
 			return internal_err!("session group {hash:?} was not loaded before the batch touched it");
 		};
-		if !group.touched {
-			group.touched = true;
+		group.touched = true;
+		if !group.closed {
+			group.closed = true;
 			for closed in group.open.close(self.first_admitted) {
 				for member in &closed.members {
 					self.meta.drop_session_member(
@@ -185,7 +187,6 @@ where
 		Mint::new(&mut self.meta).record_membership(store, GroupId::hashed(hash), row, target)?;
 		self.meta.store_session_member(store, GroupId::window(hash, target), row, &contribution)?;
 		self.events.push(IndexEvent {
-			group: group.clone(),
 			hash,
 			row,
 			session: target,
@@ -211,7 +212,6 @@ where
 				self.meta.load_session_member(store, GroupId::window(hash, session), row)?;
 			self.routing.retract_span(group, session_span(session), &contribution);
 			self.events.push(IndexEvent {
-				group: group.clone(),
 				hash,
 				row,
 				session,
@@ -250,29 +250,91 @@ where
 		Ok(())
 	}
 
-	pub(crate) fn withdraw_sealed(
+	pub(crate) fn reopen(
 		&mut self,
 		store: &mut dyn StateStore,
-		sealed: &HashSet<(G, WindowSpan<C>)>,
+		routed: &mut Routed<G, C, X>,
+		withheld: &mut WithheldSessions<C>,
 	) -> Result<(), ValueError> {
-		let mut first_touch: HashMap<(Hash128, RowNumber, u64), bool> = HashMap::new();
-		for event in &self.events {
-			if sealed.contains(&(event.group.clone(), session_span(event.session))) {
-				first_touch.entry((event.hash, event.row, event.session)).or_insert(event.added);
+		if withheld.is_empty() {
+			return Ok(());
+		}
+		let mut gone: HashSet<(G, WindowSpan<C>)> = HashSet::new();
+		for (key, events) in routed.buckets.iter_mut() {
+			let (hash, id) = (self.hash(&key.0)?, key.1.start.to_order());
+			let Entry::Occupied(mut entry) = withheld.entry((hash, id)) else {
+				continue;
+			};
+			let before = entry.get().latest;
+			let latest = routed.window_max_coord.get(key).map_or(before, |now| before.max(*now));
+			routed.window_max_coord.insert(key.clone(), latest);
+			if is_sealed(latest, self.first_admitted) {
+				entry.get_mut().latest = latest;
+				continue;
+			}
+			entry.remove();
+			let session = self
+				.groups
+				.get(&hash)
+				.and_then(|group| group.open.sessions().iter().find(|session| session.id == id));
+			let Some(session) = session else {
+				gone.insert(key.clone());
+				continue;
+			};
+			*events = AccumulatorEvents::new();
+			for member in &session.members {
+				let item: X::Item =
+					self.meta.load_session_member(store, GroupId::window(hash, id), member.row)?;
+				events.push(AccumulatorOp::Add, item);
 			}
 		}
-		for ((hash, row, session), added) in first_touch {
-			if added {
-				Mint::new(&mut self.meta).withdraw_membership(
-					store,
-					GroupId::hashed(hash),
-					row,
-					session,
-				)?;
-				self.meta.drop_session_member(store, GroupId::window(hash, session), row)?;
+		routed.buckets.retain(|key, _| !gone.contains(key));
+		routed.arrival.retain(|key| !gone.contains(key));
+		Ok(())
+	}
+
+	pub(crate) fn withhold(
+		&self,
+		sealed: SealedSessions<G, C>,
+		withheld: &mut WithheldSessions<C>,
+	) -> Result<(), ValueError> {
+		for ((group, span), now) in sealed {
+			let key = (self.hash(&group)?, span.start.to_order());
+			match withheld.entry(key) {
+				Entry::Occupied(mut before) => before.get_mut().events += now.events,
+				Entry::Vacant(slot) => {
+					slot.insert(now);
+				}
+			}
+		}
+		if !withheld.is_empty() {
+			for event in &self.events {
+				if let Some(session) = withheld.get_mut(&(event.hash, event.session)) {
+					session.rows.entry(event.row).or_insert(event.added);
+				}
 			}
 		}
 		Ok(())
+	}
+
+	pub(crate) fn withdraw(
+		&mut self,
+		store: &mut dyn StateStore,
+		withheld: &mut WithheldSessions<C>,
+	) -> Result<u64, ValueError> {
+		let mut dropped = 0;
+		for ((hash, id), session) in withheld.drain() {
+			dropped += session.events;
+			for (row, _) in session.rows.into_iter().filter(|(_, added)| *added) {
+				Mint::new(&mut self.meta).withdraw_membership(store, GroupId::hashed(hash), row, id)?;
+				self.meta.drop_session_member(store, GroupId::window(hash, id), row)?;
+			}
+		}
+		Ok(dropped)
+	}
+
+	pub(crate) fn touched(&self) -> impl Iterator<Item = Hash128> + '_ {
+		self.groups.iter().filter(|(_, group)| group.touched).map(|(hash, _)| *hash)
 	}
 
 	pub(crate) fn take_routed(&mut self) -> Routed<G, C, X> {

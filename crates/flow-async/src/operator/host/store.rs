@@ -10,7 +10,7 @@ use reifydb_flow_window::{
 };
 use reifydb_model::{
 	actors::pending::PendingWrite,
-	interface::catalog::flow::OperatorId,
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
 	key::{
 		any::TaggedKey,
 		operator::state::{
@@ -248,6 +248,10 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 
 	fn batch_time(&self) -> DateTime {
 		self.batch_time
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.batch_place
 	}
 }
 

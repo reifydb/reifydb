@@ -400,3 +400,5 @@ fn a_window_folded_by_a_seal_takes_no_further_events() {
 		"a late event for a folded window must not recreate its rows"
 	);
 }
+
+mod batches;

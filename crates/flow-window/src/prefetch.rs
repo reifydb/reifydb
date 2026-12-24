@@ -9,6 +9,7 @@ use std::{
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_model::{
 	actors::pending::PendingWrite,
+	interface::change::BatchPlace,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -264,5 +265,9 @@ impl StateStore for Prefetched<'_> {
 
 	fn batch_time(&self) -> DateTime {
 		self.store.batch_time()
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.store.batch_place()
 	}
 }

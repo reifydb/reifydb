@@ -7,10 +7,11 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::txn::Intern;
 use reifydb_model::{
 	common::ChangeVersion,
+	default::flow::APPLY_ROWS_MAX,
 	flow::{dag::FlowDag, operator::FlowNode},
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
-		change::{Change, ChangeOrigin},
+		change::{Change, ChangeBatch, ChangeOrigin},
 	},
 };
 use reifydb_value::error::ValueError;
@@ -160,7 +161,7 @@ impl FlowEngineInner {
 		} = self;
 
 		let lock_start = runtime_context.clock.instant();
-		let node = match operators.get_mut(&(flow_id, operator.id)) {
+		let mut node = match operators.get_mut(&(flow_id, operator.id)) {
 			Some(operator) => Node::Operator(operator),
 			None => Node::DurableSink(durable_sinks.get_mut(&(flow_id, operator.id)).unwrap()),
 		};
@@ -169,20 +170,38 @@ impl FlowEngineInner {
 		Span::current().record("input_rows", change.row_count());
 
 		let apply_start = runtime_context.clock.instant();
-		let result = match node {
+		match &node {
 			Node::Operator(operator) => {
-				enforce_apply_capabilities(operator.id(), operator.capabilities(), &change);
-				let mut host = TxnHostContext::with_forget(txn, operator.id(), operator.forget())
-					.with_member_states(operator.member_states())
-					.with_scans(&mut self.forget_scans);
-				operator.apply(&mut host, change)?
+				enforce_apply_capabilities(operator.id(), operator.capabilities(), &change)
 			}
-			Node::DurableSink(sink) => {
-				enforce_apply_capabilities(sink.id(), sink.capabilities(), &change);
-				let written = txn.run_durable_sink(&mut **sink, change)?;
-				OperatorOutput::all(written.diffs, written.changed_at)
+			Node::DurableSink(sink) => enforce_apply_capabilities(sink.id(), sink.capabilities(), &change),
+		}
+		let mut applied: Option<OperatorOutput> = None;
+		for ChangeBatch {
+			place,
+			change: batch,
+		} in change.into_batches(APPLY_ROWS_MAX)
+		{
+			let output = match &mut node {
+				Node::Operator(operator) => {
+					let mut host =
+						TxnHostContext::with_forget(txn, operator.id(), operator.forget())
+							.with_batch_place(place)
+							.with_member_states(operator.member_states())
+							.with_scans(&mut self.forget_scans);
+					operator.apply(&mut host, batch)?
+				}
+				Node::DurableSink(sink) => {
+					let written = txn.run_durable_sink(&mut ***sink, batch)?;
+					OperatorOutput::all(written.diffs, written.changed_at)
+				}
+			};
+			match &mut applied {
+				Some(result) => result.append(operator.id, output)?,
+				None => applied = Some(output),
 			}
-		};
+		}
+		let result = applied.expect("every change is applied at least once");
 		Span::current().record("apply_time_us", apply_start.elapsed().as_micros() as u64);
 		Span::current().record("output_diffs", result.diffs.diff_count());
 		Span::current().record("output_rows", result.diffs.row_count());

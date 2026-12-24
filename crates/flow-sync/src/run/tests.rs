@@ -337,3 +337,18 @@ fn entries_of_an_object_no_flow_reads_are_skipped_without_error() {
 	assert!(txn.emitted.is_empty());
 	assert_eq!(txn.cursor, 1);
 }
+
+#[test]
+fn a_large_insert_reaches_the_sink_in_calls_of_at_most_a_thousand_rows() {
+	// Every row must arrive once and in order, although no call may carry more than the limit.
+	let mut txn = memory_txn(vec![table_into_view(1)]);
+	let input: Vec<(u64, i64)> = (1..=2_500).map(|row| (row, 60)).collect();
+	txn.entries.push(table_entry(Diff::insert(rows(&input))));
+
+	run_all(&mut txn);
+
+	let emitted: Vec<Vec<RowNumber>> = emitted_to(&txn, VIEW).into_iter().map(row_numbers).collect();
+	assert_eq!(emitted.iter().map(Vec::len).collect::<Vec<_>>(), vec![1_000, 1_000, 500]);
+	assert_eq!(emitted.concat(), (1..=2_500).map(RowNumber).collect::<Vec<_>>());
+	assert_eq!(txn.rows.len(), 2_500);
+}

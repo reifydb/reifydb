@@ -15,8 +15,12 @@ use reifydb_flow_async::{
 use reifydb_flow_window::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::{
-		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
+	interface::{
+		catalog::{
+			config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId,
+			storage::StorageId,
+		},
+		change::BatchPlace,
 	},
 	key::operator::{
 		keyspace::join::JoinRowMappingKey,
@@ -258,6 +262,10 @@ impl<T: FlowTransaction> StateStore for CountingHost<'_, T> {
 
 	fn batch_time(&self) -> DateTime {
 		self.inner.batch_time()
+	}
+
+	fn batch_place(&self) -> BatchPlace {
+		self.inner.batch_place()
 	}
 }
 

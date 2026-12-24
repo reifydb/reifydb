@@ -652,6 +652,8 @@ fn a_plugin_reads_ranges_in_pages_of_the_fixed_size() {
 	let info = CallInfo {
 		batch_time: at(1),
 		forgets_groups: false,
+		continues: false,
+		more: false,
 	};
 	guest.apply(&mut host, info, &TestChangeBuilder::new().build(), &[]).unwrap();
 	assert_eq!(host.transport.0, [128, 128, 3, 128, 2]);

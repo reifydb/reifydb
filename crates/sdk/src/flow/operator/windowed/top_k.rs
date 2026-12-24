@@ -361,7 +361,7 @@ where
 			route_rolling(&mut SdkRows::new(&self.aggregator, ctx, &change), Some(self.pane), &|group| {
 				GroupId::window(xxh3_128(group.into_encoded_key().as_slice()), 0)
 			})?;
-		if routed.is_empty() {
+		if routed.is_empty() && ctx.batch_place().is_whole() {
 			return Ok(());
 		}
 		let Self {

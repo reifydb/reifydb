@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, fmt::Debug, hash::Hash};
+use std::{
+	collections::{HashMap, HashSet},
+	fmt::Debug,
+	hash::Hash,
+};
 
 use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_model::{
@@ -11,7 +15,7 @@ use reifydb_model::{
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
 };
-use reifydb_value::{error::ValueError, value::row_number::RowNumber};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
 	accumulator::{Contributions, WindowAccumulator},
@@ -21,8 +25,8 @@ use crate::{
 		rows::{WindowDiff, WindowRows},
 		seal::{close_through, forget_pass, rearming, seal, seal_slice},
 		session::{
-			SessionOp, SessionPass, SessionRows, finish::finish_session, forget_trackers, gate_sessions,
-			tracker_hash, tracker_moves,
+			SessionOp, SessionPass, SessionRows, WithheldSessions, finish::finish_session, forget_trackers,
+			gate_sessions, tracker_hash, tracker_moves,
 		},
 		store::WindowStore,
 		tumbling::finish_tumbling,
@@ -55,6 +59,8 @@ pub struct WindowRunner<C: SealDomain> {
 	refused: DropCounter,
 	forget_pass_pending: bool,
 	admitted: Option<C>,
+	closed_in_change: HashSet<Hash128>,
+	withheld: WithheldSessions<C>,
 }
 
 impl<C> WindowRunner<C>
@@ -78,6 +84,8 @@ where
 			refused: DropCounter::new(operator, "session rows refused by assignment"),
 			forget_pass_pending: true,
 			admitted: None,
+			closed_in_change: HashSet::new(),
+			withheld: WithheldSessions::new(),
 		}
 	}
 
@@ -270,6 +278,11 @@ where
 			return internal_err!("a session window runner needs a seal span and a gap");
 		};
 		let first_admitted = C::first_admitted(C::operator_watermark(store)?, seal_span);
+		let place = store.batch_place();
+		if !place.continues {
+			self.closed_in_change.clear();
+			self.withheld.clear();
+		}
 		let SessionRows {
 			ops,
 			mut refused,
@@ -305,7 +318,7 @@ where
 		let mut pass = SessionPass::<_, C, HookContributions<H>>::new(&identities, first_admitted, gap);
 		{
 			let mut prefetched = Prefetched::read(store, keys)?;
-			pass.load(&mut prefetched)?;
+			pass.load(&mut prefetched, &self.closed_in_change)?;
 			let retracted: Vec<(&H::Group, RowNumber)> = ops
 				.iter()
 				.filter_map(|op| match op {
@@ -363,11 +376,16 @@ where
 			prefetched.write()?;
 		}
 		self.refused.note(refused);
+		match place.more {
+			true => self.closed_in_change.extend(pass.touched()),
+			false => self.closed_in_change.clear(),
+		}
 		let mut routed = pass.take_routed();
-		let (gated, sealed, dropped) = gate_sessions(store, &mut routed, &identities, first_admitted)?;
-		self.sealed_drops.note(dropped);
-		if !sealed.is_empty() {
-			pass.withdraw_sealed(store, &sealed)?;
+		pass.reopen(store, &mut routed, &mut self.withheld)?;
+		let (gated, sealed) = gate_sessions(store, &mut routed, &identities, first_admitted)?;
+		pass.withhold(sealed, &mut self.withheld)?;
+		if !place.more {
+			self.sealed_drops.note(pass.withdraw(store, &mut self.withheld)?);
 		}
 		let passed = pass.finish(routed);
 		let mut meta = WindowMeta::new();

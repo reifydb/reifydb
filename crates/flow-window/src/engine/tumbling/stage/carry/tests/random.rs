@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_model::interface::change::BatchPlace;
 use reifydb_value::factory::time::millis;
 
 use super::{
@@ -258,4 +259,51 @@ fn a_window_opened_in_a_gap_of_a_cell_with_no_section_is_still_listed_after_the_
 	let late = fold_one(&mut node, &mut members, &[(ADD, BTC, 1, 2, 11.5)]);
 	let values: Vec<Out> = late.iter().map(|row| row.3).collect();
 	assert_eq!(values, vec![(22.5, Some(10.0)), (12.0, Some(11.5))]);
+}
+
+fn real_rows(dice: &mut Dice, live: &mut Vec<(u32, u64, u64, f64)>, step: u64) -> Vec<Event> {
+	(0..1 + dice.roll(6))
+		.map(|index| {
+			if dice.roll(3) == 0 && !live.is_empty() {
+				let recent = live.len() - 1 - dice.roll(live.len().min(6) as u64) as usize;
+				let (pair, window, entry, price) = live.remove(recent);
+				return (DEL, pair, window, entry, price);
+			}
+			let pair = [BTC, ETH][dice.roll(2) as usize];
+			let row = (pair, step / 8 + dice.roll(6), step * 10 + index, dice.roll(4) as f64);
+			live.push(row);
+			(ADD, row.0, row.1, row.2, row.3)
+		})
+		.collect()
+}
+
+#[test]
+fn a_change_cut_into_batches_freezes_its_windows_only_after_its_last_batch() {
+	// A window frozen between two batches of one change loses the rows of the next batch.
+	for (size, seed) in [1, 2, 3].into_iter().flat_map(|size| (1..=6).map(move |seed| (size, seed))) {
+		let mut node = Counted::default();
+		let mut members = [never_sealing(TICK, millis(2 * WINDOW))];
+		let mut dice = Dice(seed);
+		let mut model = Model::default();
+		let mut live: Vec<(u32, u64, u64, f64)> = Vec::new();
+		for step in 0..300u64 {
+			let events = real_rows(&mut dice, &mut live, step);
+			let name = format!("size {size} seed {seed} step {step} {events:?}");
+			let mut batches: Vec<&[Event]> = events.chunks(size).collect();
+			if step % 2 == 0 {
+				batches.insert(0, &[]);
+			}
+			let count = batches.len();
+			let mut view = BTreeMap::new();
+			for (index, events) in batches.into_iter().enumerate() {
+				members[0].store.inner.set_batch_place(BatchPlace {
+					continues: index > 0,
+					more: index + 1 < count,
+				});
+				view = model.sink(&fold_one(&mut node, &mut members, events), &name);
+			}
+			model.apply(&events, Some(2));
+			assert_eq!(view, model.expected(), "{name}: the cut change left other rows than the whole one");
+		}
+	}
 }

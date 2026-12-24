@@ -221,9 +221,12 @@ where
 }
 
 fn call_info(host: &dyn HostContext) -> CallInfo {
+	let place = host.batch_place();
 	CallInfo {
 		batch_time: host.batch_time(),
 		forgets_groups: host.state_forgets_groups(),
+		continues: place.continues,
+		more: place.more,
 	}
 }
 

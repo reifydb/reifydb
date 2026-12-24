@@ -12,7 +12,7 @@ use reifydb_codec::{
 	row::{operator::state::decode, pod::EncodedPodRow},
 };
 use reifydb_model::{
-	interface::catalog::flow::OperatorId,
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
 	key::operator::state::{
 		GroupStateKey, KeyspaceId,
 		group::GroupId,
@@ -391,6 +391,10 @@ impl OperatorQueueAccess for Counted {
 }
 
 impl StateStore for Counted {
+	fn batch_place(&self) -> BatchPlace {
+		self.inner.batch_place()
+	}
+
 	fn state_forgets_groups(&self) -> bool {
 		self.forgets
 	}

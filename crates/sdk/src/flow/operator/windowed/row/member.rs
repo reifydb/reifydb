@@ -337,7 +337,7 @@ where
 			unreachable!("create builds a runner for every session window")
 		};
 		let routed = route_session(&mut SdkRows::sessions(aggregator, ctx, change))?;
-		if routed.ops.is_empty() && routed.refused == 0 {
+		if routed.ops.is_empty() && routed.refused == 0 && ctx.batch_place().is_whole() {
 			return Ok((Vec::new(), Vec::new(), Vec::new()));
 		}
 		let emits = scope.store(ctx, |store| {
@@ -366,7 +366,7 @@ where
 		let routed = route_rolling(&mut SdkRows::new(aggregator, ctx, change), Some(mode.pane), &|group| {
 			GroupId::window(xxh3_128(group.into_encoded_key().as_slice()), 0)
 		})?;
-		if routed.is_empty() {
+		if routed.is_empty() && ctx.batch_place().is_whole() {
 			return Ok(None);
 		}
 		scope.store(ctx, |store| {

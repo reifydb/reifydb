@@ -201,7 +201,7 @@ where
 		batch: FoldBatch<'_, G, S, A>,
 	) -> Result<Folded<G, S, A, CarrySlot<C, O>, O>, ValueError> {
 		let FoldBatch {
-			store: _,
+			store,
 			mut buckets,
 			order,
 			resolved: _,
@@ -212,6 +212,22 @@ where
 			pairs: mut plan,
 			claims,
 		} = plan;
+		let place = store.batch_place();
+		if let Some(immutable) = self.immutable {
+			for pair_plan in plan.values_mut() {
+				if engine.carried_in_change.contains(&pair_plan.pair) {
+					continue;
+				}
+				if place.more {
+					engine.carried_in_change.insert(pair_plan.pair);
+				}
+				let settled = pair_plan.chain.settled::<S>(immutable);
+				if let Some(last) = settled.checked_sub(1) {
+					pair_plan.chain.immutable_up_to = Some(pair_plan.chain.starts[last]);
+					engine.home.set_chain(pair_plan.held, pair_plan.chain.clone())?;
+				}
+			}
+		}
 		let mut touched: Vec<Option<WindowSlot<A, CarrySlot<C, O>>>> = Vec::new();
 		touched.resize_with(slots.len(), || None);
 		let mut rank_of: Vec<usize> = vec![usize::MAX; slots.len()];
@@ -429,13 +445,10 @@ where
 					}
 				}
 			}
-			if let (Some(immutable), Some(high_water)) = (self.immutable, chain.high_water) {
-				let high_water = S::from_order(high_water);
-				let folded = chain
-					.starts
-					.iter()
-					.take_while(|start| high_water.span_since(S::from_order(**start)) > immutable)
-					.count();
+			if let Some(immutable) = self.immutable
+				&& !place.more
+			{
+				let folded = chain.settled::<S>(immutable);
 				for start in chain.starts.drain(..folded) {
 					chain.immutable_carry =
 						match carries.iter().position(|(known, _)| *known == start) {

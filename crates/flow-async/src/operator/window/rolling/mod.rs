@@ -145,7 +145,7 @@ pub fn apply_rolling_engine(
 		let routed = route_rolling(&mut rows, pane, &|hash: &Hash128| GroupId::window(*hash, 0))?;
 		(routed, rows.into_group_values())
 	};
-	if routed.is_empty() {
+	if routed.is_empty() && host.batch_place().is_whole() {
 		return Ok(Change::from_flow(operator.core.operator, change.version, Vec::new(), change.changed_at));
 	}
 	let types = operator.core.slot_types().to_vec();

@@ -14,7 +14,7 @@ use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::OperatorClass,
-	interface::catalog::flow::OperatorId,
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, ManagedKey, UnmanagedKey, group::GroupId, mask::KeyspaceMask,
 	},
@@ -285,6 +285,7 @@ pub trait GuestEmitContext: StateTarget {
 
 	fn operator_id(&self) -> OperatorId;
 	fn batch_time(&self) -> DateTime;
+	fn batch_place(&self) -> BatchPlace;
 	fn get_or_create_row_numbers(
 		&mut self,
 		group: GroupId,

@@ -82,9 +82,12 @@ impl<G: GuestPort> PortOperator<G> {
 		change: Option<&Change>,
 		call: impl FnOnce(&mut G, &mut HostDispatcher<'_>, CallInfo) -> Result<(), SdkError>,
 	) -> Result<TargetedDiffs, ValueError> {
+		let place = host.batch_place();
 		let info = CallInfo {
 			batch_time: host.batch_time(),
 			forgets_groups: host.state_forgets_groups(),
+			continues: place.continues,
+			more: place.more,
 		};
 		let mut dispatcher = HostDispatcher::new(host, self.operator, self.descriptor.class, &self.output);
 		let guest = self.guest.get_mut();

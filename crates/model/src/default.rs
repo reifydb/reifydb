@@ -108,7 +108,11 @@ pub mod store {
 }
 
 pub mod flow {
+	use std::num::NonZeroUsize;
+
 	use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
+
+	pub const APPLY_ROWS_MAX: NonZeroUsize = NonZeroUsize::new(1_000).unwrap();
 
 	pub const TICK: Duration = Duration::from_seconds_const(1);
 	pub const TICK_TESTING: Duration = Duration::from_seconds_const(1);

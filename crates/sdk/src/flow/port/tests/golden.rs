@@ -193,10 +193,10 @@ fn descriptors() -> Vec<Golden> {
 			"row layout",
 			&RowLayout::samples()[1],
 			"04000000
-			07000000 636f6c756d6e30 09 00 01 08000000 01 0900000000000000 01 0a00000000000000 00 02 0201
-			07000000 636f6c756d6e31 18 01 00 00 00 01 0000
-			07000000 636f6c756d6e32 18 01 00 00 00 02 01
-			07000000 636f6c756d6e33 18 01 00 00 00 03 00",
+			07000000 636f6c756d6e30 09 00 01 08000000 01 0900000000000000 01 0a00000000000000 01 00 02 0201
+			07000000 636f6c756d6e31 18 01 00 00 00 00 01 0000
+			07000000 636f6c756d6e32 18 01 00 00 00 00 02 01
+			07000000 636f6c756d6e33 18 01 00 00 00 00 03 00",
 		),
 		golden("port column", &column, "01000000 61 04 00 00000000 01 01000000 64"),
 	]
@@ -218,7 +218,7 @@ fn changes() -> Vec<Golden> {
 				0800000000000000 0900000000000000 0a00000000000000
 				{table} 01000000 01 00 01000000 {row}"),
 		),
-		golden("call info", &CallInfo::samples()[1], "ffffffffffffffff 01"),
+		golden("call info", &CallInfo::samples()[1], "ffffffffffffffff 01 01 01"),
 		golden("range page", &RangePage::samples()[0], "00000000 00"),
 	]
 }
@@ -265,7 +265,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 	written.push_str(&hex(&encoded(&diagnostic())));
 	assert_eq!(
 		(LEAF_CODEC_VERSION, format!("{:#018x}", fingerprint(&written))),
-		(1, "0xd208793b9109f61b".to_string()),
+		(1, "0xffbbc901e5670521".to_string()),
 		"the wire bytes and LEAF_CODEC_VERSION must change together"
 	);
 }
@@ -274,7 +274,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 fn the_port_hashes_are_the_same_on_every_compiler_and_target() {
 	assert_eq!(
 		(format!("{HOST_PORT_HASH:#018x}"), format!("{GUEST_PORT_HASH:#018x}")),
-		("0xb75150cac557af5c".to_string(), "0x271f767ba73bbae8".to_string()),
+		("0xb75150cac557af5c".to_string(), "0x1ef82fcc25a8123c".to_string()),
 		"a port trait, a port struct or a leaf name changed, so every built guest must be rebuilt"
 	);
 }

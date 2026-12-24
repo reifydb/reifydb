@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, BTreeSet},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
@@ -12,6 +12,7 @@ use std::{
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec, decode};
 use reifydb_model::{
+	interface::change::BatchPlace,
 	internal_err,
 	key::operator::{
 		keyspace::due::RollingAgeOut,
@@ -51,6 +52,7 @@ where
 			merge,
 			unmerge: None,
 			spans,
+			starts: HashMap::new(),
 			_pd: PhantomData,
 		}
 	}
@@ -82,6 +84,22 @@ where
 		match (cutoff, own) {
 			(Some(clock), Some(own)) => Some(clock.max(own)),
 			(clock, own) => clock.or(own),
+		}
+	}
+
+	pub(crate) fn admission(
+		&self,
+		group_id: GroupId,
+		newest: Option<u64>,
+		cutoff: Option<u64>,
+	) -> (Option<PaneLines>, Option<u64>) {
+		let newest = match self.starts.get(&group_id) {
+			Some(start) => start.newest,
+			None => newest,
+		};
+		match newest {
+			Some(newest) => (Some(self.lines(C::from_order(newest))), self.group_cutoff(newest, cutoff)),
+			None => (None, cutoff),
 		}
 	}
 
@@ -124,6 +142,10 @@ where
 				 order (order={ordered}, groups={grouped})"
 			);
 		}
+		let place = store.batch_place();
+		if !place.continues {
+			self.starts.clear();
+		}
 		let cutoff = cutoff.map(Coord::to_order);
 		let mut applied = PaneApplied::default();
 		let mut groups = self.resolve_moves::<P>(store, groups, cutoff)?;
@@ -139,6 +161,7 @@ where
 				cutoff,
 				new_accumulator,
 				publisher,
+				place,
 				&mut applied,
 			)?;
 		}
@@ -168,6 +191,9 @@ where
 				numbered.push((RollingMetaKey(group_id), row));
 			}
 			set(store, numbered)?;
+		}
+		if !place.more {
+			self.starts.clear();
 		}
 		Ok(applied)
 	}
@@ -203,6 +229,7 @@ where
 				None,
 				Some(cutoff.to_order()),
 				publisher,
+				BatchPlace::default(),
 				&mut applied,
 			)?;
 		}
@@ -252,12 +279,7 @@ where
 			.into_iter()
 			.zip(rows)
 			.map(|(group_id, row)| {
-				let lines = row.as_ref().map(|row| self.lines(C::from_order(row.newest)));
-				let admission = match &row {
-					Some(row) => self.group_cutoff(row.newest, cutoff),
-					None => cutoff,
-				};
-				(group_id, (lines, admission))
+				(group_id, self.admission(group_id, row.as_ref().map(|row| row.newest), cutoff))
 			})
 			.collect();
 		let admits = |side: Option<(GroupId, u64)>, retraction: bool| {

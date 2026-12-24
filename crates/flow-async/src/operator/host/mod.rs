@@ -23,8 +23,12 @@ use reifydb_flow_window::{
 };
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::{
-		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
+	interface::{
+		catalog::{
+			config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId,
+			storage::StorageId,
+		},
+		change::BatchPlace,
 	},
 	internal_err,
 	key::operator::{
@@ -184,6 +188,7 @@ pub struct TxnHostContext<'a, T: FlowTransaction> {
 	target: OperatorId,
 	members: Vec<OperatorId>,
 	batch_time: DateTime,
+	batch_place: BatchPlace,
 	forget: Option<Duration>,
 	scans: Option<&'a mut ForgetScans>,
 	cell_scans: Option<&'a mut CellScans>,
@@ -204,6 +209,7 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 			target: operator,
 			members: Vec::new(),
 			batch_time,
+			batch_place: BatchPlace::default(),
 			forget,
 			scans: None,
 			cell_scans: None,
@@ -214,6 +220,11 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 
 	pub fn with_scans(mut self, scans: &'a mut ForgetScans) -> Self {
 		self.scans = Some(scans);
+		self
+	}
+
+	pub fn with_batch_place(mut self, place: BatchPlace) -> Self {
+		self.batch_place = place;
 		self
 	}
 

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, fmt::Debug, hash::Hash, marker::PhantomData};
+use std::{
+	collections::{BTreeMap, HashMap},
+	fmt::Debug,
+	hash::Hash,
+	marker::PhantomData,
+};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_macro::operator_state;
@@ -9,7 +14,7 @@ use reifydb_model::{key::operator::state::group::GroupId, metrics::heap::HeapSiz
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::{
-	accumulator::{CountedAccumulator, UnmergeAccumulator},
+	accumulator::{Contribution, CountedAccumulator, UnmergeAccumulator, WindowAccumulator},
 	engine::{
 		EmitKind,
 		daba::{DabaQueue, Merge},
@@ -265,11 +270,17 @@ pub trait PanePublisher<G, C, A> {
 	) -> Result<(), ValueError>;
 }
 
-pub struct PaneEngine<G, C: Coord, A> {
+pub(crate) struct ChangeStart<X> {
+	newest: Option<u64>,
+	held: BTreeMap<u64, RollingHeld<X>>,
+}
+
+pub struct PaneEngine<G, C: Coord, A: WindowAccumulator> {
 	fold: PaneFold,
 	merge: Merge<CountedAccumulator<A>>,
 	unmerge: Option<fn(&mut CountedAccumulator<A>, &CountedAccumulator<A>)>,
 	spans: PaneSpans<C::Span>,
+	starts: HashMap<GroupId, ChangeStart<Contribution<A>>>,
 	_pd: PhantomData<G>,
 }
 

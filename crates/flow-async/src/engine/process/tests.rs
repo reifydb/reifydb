@@ -53,7 +53,7 @@ use super::*;
 use crate::{
 	operator::{
 		BoxedHostOperator, HostOperator, InputOrder, OperatorOutput, TargetedDiffs, host::HostContext,
-		metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider,
+		metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider, sink::DurableSink,
 	},
 	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
@@ -1000,4 +1000,127 @@ fn each_member_output_reaches_only_its_own_child() {
 		vec![vec![ChangeOrigin::Flow(OperatorId(101))]],
 		"child 1 must see exactly the diff tagged for member 1"
 	);
+}
+
+struct RowCounter {
+	id: OperatorId,
+	fail_on: Option<usize>,
+	calls: Arc<Mutex<Vec<usize>>>,
+}
+
+impl RowCounter {
+	fn count(&self, change: &Change) -> Result<(), ValueError> {
+		let mut calls = self.calls.lock().unwrap();
+		calls.push(change.row_count());
+		if self.fail_on == Some(calls.len()) {
+			return Err(internal_error!("call {} fails", calls.len()));
+		}
+		Ok(())
+	}
+}
+
+impl HostOperator for RowCounter {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<OperatorOutput, ValueError> {
+		self.count(&change)?;
+		Ok(OperatorOutput::all(change.diffs, change.changed_at))
+	}
+}
+
+impl DurableSink for RowCounter {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _txn: &mut DeferredTransaction, change: Change) -> Result<Change, ValueError> {
+		self.count(&change)?;
+		Ok(Change::from_flow(self.id, change.version, Vec::new(), change.changed_at))
+	}
+}
+
+fn run_rows(rows: u64, fail_on: Option<usize>) -> (Result<u32, ValueError>, [Vec<usize>; 3]) {
+	let engine = TestEngine::new();
+	let mut inner = lookup_engine(&engine);
+	let ids = [OperatorId(1), OperatorId(2), OperatorId(3)];
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		ids[0],
+		OperatorDef::SourceTable {
+			table: TableId::persistent(9),
+			time_domain: TimeDomain::Event,
+		},
+	));
+	builder.add_node(FlowNode::new(ids[1], no_members()));
+	builder.add_node(FlowNode::new(ids[2], no_members()));
+	builder.add_edge(FlowEdge::new(1u64, FlowId(1), ids[0], ids[1])).unwrap();
+	builder.add_edge(FlowEdge::new(2u64, FlowId(1), ids[1], ids[2])).unwrap();
+	let flow = builder.build();
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
+	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), ids[0])]);
+	let calls = [(); 3].map(|_| Arc::new(Mutex::new(Vec::new())));
+	let counter = |at: usize, fail_on: Option<usize>| {
+		Box::new(RowCounter {
+			id: ids[at],
+			fail_on,
+			calls: calls[at].clone(),
+		})
+	};
+	inner.insert_operator(FlowId(1), ids[0], counter(0, None));
+	inner.insert_operator(FlowId(1), ids[1], counter(1, fail_on));
+	inner.operators.remove(&(FlowId(1), ids[2]));
+	inner.durable_sinks.insert((FlowId(1), ids[2]), counter(2, None));
+
+	let layout = layout_of(&[("k", TypeSpec::bare(ValueType::Uint64))]);
+	let post = rows_of(&layout, (0..rows).map(|k| vec![("k", Value::Uint64(k))]).collect());
+	let result = inner.process_version(
+		&mut deferred(&engine),
+		&flow,
+		FlowId(1),
+		ChangeVersion::from(CommitVersion(5)),
+		vec![Change {
+			origin: ChangeOrigin::Object(ObjectId::View(ViewId(9))),
+			version: ChangeVersion::from(CommitVersion(5)),
+			diffs: smallvec![Diff::insert(post)],
+			changed_at: DateTime::default(),
+		}],
+		flow.topological_order(),
+	);
+	(result, calls.map(|calls| calls.lock().unwrap().clone()))
+}
+
+#[test]
+fn no_operator_and_no_sink_gets_more_than_a_thousand_rows_in_one_call() {
+	// Without the limit one large commit decides how much memory a single operator call needs.
+	let (result, calls) = run_rows(2_500, None);
+	result.unwrap();
+	assert_eq!(calls, [(); 3].map(|_| vec![1_000, 1_000, 500]));
+}
+
+#[test]
+fn a_change_of_a_thousand_rows_is_one_call() {
+	let (result, calls) = run_rows(1_000, None);
+	result.unwrap();
+	assert_eq!(calls, [(); 3].map(|_| vec![1_000]));
+}
+
+#[test]
+fn an_error_in_a_later_batch_fails_the_apply_and_stops_the_flow() {
+	// Rows of the batches before the failure must never reach the next operator.
+	let (result, calls) = run_rows(3_500, Some(2));
+	let err = result.expect_err("a failed batch must fail the whole apply");
+	assert!(err.to_string().contains("call 2 fails"), "the error must be the operator's own, got: {err}");
+	assert_eq!(calls[1], vec![1_000, 1_000]);
+	assert!(calls[2].is_empty());
 }
