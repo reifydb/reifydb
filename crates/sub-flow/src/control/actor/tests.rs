@@ -95,6 +95,7 @@ const RETRY_LIMIT: u32 = 3;
 const SINK: OperatorId = OperatorId(9_003);
 const MEMBER_SOURCE: OperatorId = OperatorId(9_101);
 const MEMBER_SEEN: OperatorId = OperatorId(9_102);
+const MEMBER_SINK: OperatorId = OperatorId(9_103);
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -2964,6 +2965,57 @@ fn a_commit_conflict_from_a_concurrent_view_drop_neither_panics_nor_wedges_the_f
 	});
 	assert_eq!(harness.process_one(), Some(Directive::Stop), "the supervisor's stop must still land");
 	assert!(replied.load(Ordering::SeqCst), "the supervisor waits on this reply");
+}
+
+#[test]
+fn a_unit_starting_after_a_member_drop_waits_for_the_stop_instead_of_reporting_poison() {
+	// A drop that lands before the unit registers must not poison it, otherwise the healthy head never runs again.
+	let (poisoned, reports) = mpsc::channel();
+	let (te, mut actor) = unit_actor_with("boom", failing_unit_operators(), |engine| {
+		engine.spawner()
+			.spawn_ephemeral(
+				"unit-start-poison-recorder",
+				PoisonRecorder {
+					poisoned,
+				},
+			)
+			.actor_ref()
+			.clone()
+	});
+	let w = view_named(te.inner(), "w");
+	let mut member = FlowDag::builder(flow_named(te.inner(), "x"));
+	member.add_node(FlowNode::new(
+		MEMBER_SOURCE,
+		OperatorDef::SourceView {
+			view: w,
+		},
+	));
+	member.add_node(FlowNode::new(
+		MEMBER_SINK,
+		OperatorDef::SinkTableView {
+			view: view_named(te.inner(), "x"),
+		},
+	));
+	member.add_edge(FlowEdge::new(3, member.id(), MEMBER_SOURCE, MEMBER_SINK)).expect("edge");
+	actor.members = vec![(member.build(), w)];
+	te.admin("DROP VIEW app::x");
+
+	let mut harness = TestHarness::new(actor);
+	assert!(
+		te.actor_system().no_message(&reports),
+		"a unit whose member is gone must report no poison to the supervisor"
+	);
+	harness.send(FlowActorMessage::Drain);
+	assert_eq!(harness.process_one(), Some(Directive::Continue), "the unit must stay idle until its stop");
+
+	let replied = Arc::new(AtomicBool::new(false));
+	let flag = replied.clone();
+	harness.send(FlowActorMessage::Stop {
+		delete_checkpoint: false,
+		reply: Box::new(move || flag.store(true, Ordering::SeqCst)),
+	});
+	assert_eq!(harness.process_one(), Some(Directive::Stop), "the supervisor's stop must still land");
+	assert!(replied.load(Ordering::SeqCst), "the supervisor reforms the unit only after this reply");
 }
 
 #[test]

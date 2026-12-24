@@ -11,7 +11,7 @@ use reifydb_runtime::actor::{
 	traits::{Actor, Directive},
 };
 use reifydb_wal::lsn::Lsn;
-use tracing::{error, trace_span};
+use tracing::{debug, error, trace_span};
 
 use crate::{
 	commit::merge::{HeldReads, ReadCache},
@@ -29,6 +29,14 @@ impl Actor for FlowActor {
 		let mut flow_engine = self.build_flow_engine();
 		let mut poisoned = match self.register_flow(&mut flow_engine) {
 			Ok(()) => false,
+			Err(e) if self.flow_dropped() => {
+				debug!(
+					flow_id = self.flow_id.0,
+					error = %e,
+					"failed to register after a flow was dropped, waiting for the supervisor's stop"
+				);
+				true
+			}
 			Err(e) => {
 				error!(flow_id = self.flow_id.0, error = %e, "failed to register flow, poisoning");
 				self.report_poisoned(ctx, format!("registration failed: {}: {}", e.code, e.message));
