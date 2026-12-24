@@ -5,7 +5,7 @@ mod lookup;
 mod position;
 
 use std::{
-	collections::{BTreeMap, HashMap, HashSet, VecDeque},
+	collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
 	mem::take,
 	sync::{
 		Arc,
@@ -245,7 +245,7 @@ struct FlowProgress {
 	last_commits: HashMap<FlowId, CommitVersion>,
 	completions: HashMap<FlowId, VecDeque<Completion>>,
 	upstreams: HashMap<FlowId, Arc<FlowUpstreams>>,
-	readers: HashMap<FlowId, HashSet<FlowId>>,
+	readers: HashMap<FlowId, BTreeSet<FlowId>>,
 	wakers: HashMap<FlowId, FlowWaker>,
 	source_counts: HashMap<FlowId, usize>,
 	sources: FlowSources,
