@@ -15,9 +15,10 @@ use reifydb_flow_async::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
-	timer::{Timer, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks, substrate::FlowSubstrate},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::{CommitVersion, TimeDomain},
 	flow::{

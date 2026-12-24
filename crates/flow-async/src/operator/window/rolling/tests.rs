@@ -7,6 +7,13 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_flow_window::{
+	engine::{
+		pane::{PaneEvents, PaneGroups},
+		publish::RowPublisher,
+	},
+	state::seal::{coord::Coord, rule::EvictionRule},
+};
 use reifydb_model::{
 	key::operator::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
@@ -23,21 +30,12 @@ use reifydb_store_operator::operator_queue::map::OperatorQueue;
 use reifydb_value::value::{datetime::DateTime, digest::Digest, value_type::ValueType};
 
 use super::*;
-use crate::{
-	operator::{
-		aggregation::{
-			accumulator::WindowSlotKey,
-			core::{SlotRow, tests::slot_row},
-		},
-		state::{
-			seal::{coord::Coord, rule::EvictionRule},
-			tests::inner_bytes,
-		},
+use crate::operator::{
+	aggregation::{
+		accumulator::WindowSlotKey,
+		core::{SlotRow, tests::slot_row},
 	},
-	window::engine::{
-		pane::{PaneEvents, PaneGroups},
-		publish::RowPublisher,
-	},
+	state::tests::inner_bytes,
 };
 
 const PPM: u32 = 10_000;

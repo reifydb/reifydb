@@ -5,6 +5,7 @@ use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_flow_window::drops::DropCounter;
 use reifydb_model::{
 	common::JoinType,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -31,7 +32,6 @@ use super::{
 use crate::{
 	error::FlowAsyncError,
 	operator::{
-		drops::DropCounter,
 		host::HostContext,
 		state::seal::check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES},
 	},

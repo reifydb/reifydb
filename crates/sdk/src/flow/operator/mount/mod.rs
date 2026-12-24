@@ -13,10 +13,10 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 };
-use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext},
-	timer::Timer,
+use reifydb_flow_async::operator::{
+	BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext,
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,

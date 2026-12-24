@@ -334,6 +334,7 @@ use reifydb_flow::{
 	operator::sink::partition::{forget_partition, resolve_partitions_flow},
 	txn::FlowGet,
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::catalog::{id::object::TableId, object::ObjectId, ringbuffer::EvictionVisibility},
 	key::partition::PartitionKey,
@@ -342,7 +343,7 @@ use reifydb_model::{
 use reifydb_value::value::{duration::Duration, partition::Partition};
 
 use super::{row_ttl::RowTtl, view::SinkTableViewOperator};
-use crate::{timer::Timer, transaction::tests::FlowTxn};
+use crate::transaction::tests::FlowTxn;
 
 fn txn() -> DeferredTransaction {
 	let engine = TestEngine::new();

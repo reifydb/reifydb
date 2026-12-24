@@ -1,0 +1,29 @@
+[package]
+name = "reifydb-flow-window"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Window engine and group state helpers for flow operators, usable by hosts and guests"
+
+[lib]
+doctest = false
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-codec = { workspace = true }
+reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true }
+reifydb-value = { workspace = true }
+serde = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+reifydb-model = { workspace = true, features = ["testing"] }
+reifydb-store-operator = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

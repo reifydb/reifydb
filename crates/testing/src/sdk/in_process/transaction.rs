@@ -15,12 +15,12 @@ use reifydb_core::{
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
-	timer::Timer,
 	transaction::{
 		FlowTransaction, dictionary::DictionaryExtension, operator_queue::TxnOperatorQueues, pending_get,
 		substrate::FlowSubstrate,
 	},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::Pending,
 	common::CommitVersion,

@@ -12,6 +12,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	operator::{layout_context, map::layout_column},
 };
+use reifydb_flow_window::{coord::ByDateTime, engine::tumbling::TumblingEngine};
 use reifydb_model::{
 	error::diagnostic::flow::aggregate::flow_extremum_input_rejected, interface::catalog::flow::OperatorId,
 };
@@ -25,12 +26,9 @@ use reifydb_value::{
 	value::value_type::{ValueType, field::FieldType},
 };
 
-use crate::{
-	operator::aggregation::{
-		accumulator::RowAccumulator,
-		core::{Aggregation, SlotInput, bare_slot, declared_slot_type},
-	},
-	window::{coord::ByDateTime, engine::tumbling::TumblingEngine},
+use crate::operator::aggregation::{
+	accumulator::RowAccumulator,
+	core::{Aggregation, SlotInput, bare_slot, declared_slot_type},
 };
 
 fn keyable_extremum(input: &ValueType) -> bool {

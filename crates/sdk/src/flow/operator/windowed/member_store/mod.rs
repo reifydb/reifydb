@@ -4,7 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_flow_async::operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
+use reifydb_flow_window::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{

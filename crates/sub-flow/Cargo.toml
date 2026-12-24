@@ -25,6 +25,7 @@ reifydb-engine = { workspace = true }
 reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, features = ["runtime"] }
+reifydb-flow-window = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-store-operator = { workspace = true }

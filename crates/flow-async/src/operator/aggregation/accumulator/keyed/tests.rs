@@ -7,13 +7,13 @@ use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId, group_key::GroupStateRange},
 	state::timer::StateStore,
 };
+use reifydb_testing::sdk::state_store::MemoryStateStore;
 use reifydb_value::{
 	util::hash::Hash128,
 	value::{Value, value_type::ValueType},
 };
 
 use super::{Extreme, KeyedExtremum};
-use crate::operator::state::tests::MockStore;
 
 fn group() -> GroupId {
 	GroupId::hashed(Hash128(7))
@@ -23,7 +23,7 @@ fn int(v: i64) -> Value {
 	Value::Int64(v)
 }
 
-fn rows(store: &mut MockStore) -> usize {
+fn rows(store: &mut MemoryStateStore) -> usize {
 	store.state_page(
 		GroupStateRange::Keyspace {
 			group: group(),
@@ -37,7 +37,7 @@ fn rows(store: &mut MockStore) -> usize {
 	.len()
 }
 
-fn settle(extremum: &mut KeyedExtremum, store: &mut MockStore, extreme: Extreme) {
+fn settle(extremum: &mut KeyedExtremum, store: &mut MemoryStateStore, extreme: Extreme) {
 	extremum.settle(store, group(), 0, extreme, Some(&ValueType::Int64)).expect("settle");
 }
 
@@ -98,7 +98,7 @@ fn removing_the_last_value_empties_the_slot_without_a_rescan() {
 #[test]
 fn settle_refreshes_a_lost_min_from_the_keyspace_and_keeps_duplicates_counted() {
 	// The count row must survive one removal of a duplicate, or the second copy disappears from the min.
-	let mut store = MockStore::default();
+	let mut store = MemoryStateStore::default();
 	let mut min = KeyedExtremum::default();
 	for v in [3, 1, 1, 2] {
 		min.add(Extreme::Min, &int(v));
@@ -117,7 +117,7 @@ fn settle_refreshes_a_lost_min_from_the_keyspace_and_keeps_duplicates_counted() 
 #[test]
 fn settle_refreshes_a_lost_max_through_the_descending_keycode() {
 	// A max scanned in ascending key order would surface the smallest value instead.
-	let mut store = MockStore::default();
+	let mut store = MemoryStateStore::default();
 	let mut max = KeyedExtremum::default();
 	for v in [-4, 10, 7, -20] {
 		max.add(Extreme::Max, &int(v));
@@ -131,7 +131,7 @@ fn settle_refreshes_a_lost_max_through_the_descending_keycode() {
 #[test]
 fn settle_after_removing_every_value_leaves_no_rows() {
 	// A zero count row left behind grows the keyspace forever and resurfaces on the next rescan.
-	let mut store = MockStore::default();
+	let mut store = MemoryStateStore::default();
 	let mut min = KeyedExtremum::default();
 	for v in [1, 2, 2] {
 		min.add(Extreme::Min, &int(v));
@@ -148,7 +148,7 @@ fn settle_after_removing_every_value_leaves_no_rows() {
 #[test]
 fn settle_refuses_a_count_that_would_fall_below_zero() {
 	// A removal of a value the keyspace never held means the blob and keyspace diverged; it must not pass silently.
-	let mut store = MockStore::default();
+	let mut store = MemoryStateStore::default();
 	let mut min = KeyedExtremum::default();
 	min.add(Extreme::Min, &int(1));
 	min.remove(&int(1));

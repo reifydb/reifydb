@@ -2,19 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{
+	accumulator::{WindowAccumulator, invertible::multiset::Multiset},
+	state::immutable::{max::ImmutableMax, min::ImmutableMin},
+};
 use reifydb_value::value::{Value, duration::Duration};
 
-use crate::{
-	operator::{
-		aggregation::accumulator::{
-			AggregateSlot, DigestSlot, SlotSlice, endpoint,
-			keyed::{Extreme, KeyedExtremum},
-			numeric::{accumulate, is_negative, present, widen},
-			parts,
-		},
-		state::immutable::{max::ImmutableMax, min::ImmutableMin},
-	},
-	window::accumulator::{WindowAccumulator, invertible::multiset::Multiset},
+use crate::operator::aggregation::accumulator::{
+	AggregateSlot, DigestSlot, SlotSlice, endpoint,
+	keyed::{Extreme, KeyedExtremum},
+	numeric::{accumulate, is_negative, present, widen},
+	parts,
 };
 
 impl AggregateSlot {

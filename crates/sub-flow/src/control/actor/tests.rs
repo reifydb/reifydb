@@ -1895,10 +1895,10 @@ use reifydb_flow_async::{
 	operator::{
 		BoxedHostOperator, HostOperator, OperatorOutput,
 		host::{HostContext, TxnHostContext},
-		state::forget_pass::enqueue,
 	},
-	timer::{Timer, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 };
+use reifydb_flow_window::{state::forget_pass::enqueue, timer::Timer};
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{OperatorClass, TimeDomain, WindowNeeds, WindowRequirements, WindowSizeDomain},

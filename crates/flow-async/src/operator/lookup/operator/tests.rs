@@ -18,6 +18,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow::operator::{sink::table::TableSink, source::catalog_layout};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
@@ -72,7 +73,7 @@ use crate::{
 		},
 		sink::DurableSink,
 	},
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction, LookupAt, LookupContext, LookupVersions, ViewLayers, deferred::DeferredTransaction,
 		substrate::tests::persist, tests::FlowTxn,

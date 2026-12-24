@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::{MergeAccumulator, TailShare, WindowAccumulator, invertible::moments::Moments},
 	coord::ByDateTime,
 	settings::WindowSettings,

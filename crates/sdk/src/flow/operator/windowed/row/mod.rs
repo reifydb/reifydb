@@ -8,22 +8,20 @@ mod plain;
 mod stage;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain, ledger::FiredAt},
-	window::{
-		driver::{
-			rolling::{RollingRunner, RoutedPanes, RowHooks},
-			runner::WindowRunner,
-			store::WindowStore,
-		},
-		engine::{
-			KeyspaceFamily,
-			pane::{PaneEngine, RollingEmit},
-			tumbling::{TumblingEngine, home::cell::Outlives, stage::NoCarry},
-		},
-		meta::NoKey,
-		settings::WindowSettings,
+use reifydb_flow_window::{
+	driver::{
+		rolling::{RollingRunner, RoutedPanes, RowHooks},
+		runner::WindowRunner,
+		store::WindowStore,
 	},
+	engine::{
+		KeyspaceFamily,
+		pane::{PaneEngine, RollingEmit},
+		tumbling::{TumblingEngine, home::cell::Outlives, stage::NoCarry},
+	},
+	meta::NoKey,
+	settings::WindowSettings,
+	state::seal::{coord::Coord, domain::SealDomain, ledger::FiredAt},
 };
 use reifydb_model::{
 	common::OnEmpty,

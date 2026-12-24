@@ -13,23 +13,21 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_flow_async::{
-	operator::state::{
+use reifydb_flow_window::{
+	accumulator::{
+		Contribution, Contributions, MergeAccumulator, TailShare, WindowAccumulator,
+		invertible::{
+			entry_map::EntryMapAccumulator, keyed::KeyedInvertibleAccumulator, moments::Moments,
+			multiset::Multiset, ordf64::OrdF64,
+		},
+		one,
+	},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::{
 		immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
 		seal::{coord::Coord, domain::SealDomain},
-	},
-	window::{
-		accumulator::{
-			Contribution, Contributions, MergeAccumulator, TailShare, WindowAccumulator,
-			invertible::{
-				entry_map::EntryMapAccumulator, keyed::KeyedInvertibleAccumulator, moments::Moments,
-				multiset::Multiset, ordf64::OrdF64,
-			},
-			one,
-		},
-		coord::ByDateTime,
-		settings::WindowSettings,
-		span::WindowSpan,
 	},
 };
 use reifydb_model::{

@@ -5,6 +5,11 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_flow::error::FlowGraphError;
+use reifydb_flow_window::{
+	drops::seal_drops,
+	state::seal::ledger::{FiredAt, SealLedger},
+	timer::Timer,
+};
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -21,19 +26,14 @@ use reifydb_value::{
 	value::{datetime::DateTime, duration::Duration, system_columns::SystemColumn},
 };
 
-use crate::{
-	operator::{
-		HostOperator, InputOrder, OperatorOutput,
-		drops::seal_drops,
-		host::HostContext,
-		join::{
-			column::joined_layout,
-			rows::{SideRows, decode_side},
-		},
-		lookup::operator::{CAPABILITIES, ChangeReads, LookupOperator},
-		state::seal::ledger::{FiredAt, SealLedger},
+use crate::operator::{
+	HostOperator, InputOrder, OperatorOutput,
+	host::HostContext,
+	join::{
+		column::joined_layout,
+		rows::{SideRows, decode_side},
 	},
-	timer::Timer,
+	lookup::operator::{CAPABILITIES, ChangeReads, LookupOperator},
 };
 
 impl HostOperator for LookupOperator {

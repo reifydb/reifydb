@@ -4,6 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{keyspace::timer::TimerWheelKey, state::KeyspaceId},
@@ -13,7 +14,7 @@ use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::at_millis, value::datetime::DateTime};
 
 use crate::{
-	timer::{Timer, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction, deferred::DeferredTransaction, operator_queue::OperatorQueueExtension,
 		substrate::tests::persist, tests::FlowTxn,

@@ -16,6 +16,11 @@ use reifydb_codec::{
 	},
 };
 use reifydb_flow::txn::{Find, Resolve};
+use reifydb_flow_window::{
+	driver::store::WindowStore,
+	state::{forget_pass::dequeue, forget_pass_outcome::ForgetPassOutcome, seal::rule::SEAL_GATE_STEP},
+	timer::Timer,
+};
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{
@@ -43,15 +48,9 @@ use reifydb_value::{
 
 use crate::{
 	engine::{cell_scans::CellScans, forget_scans::ForgetScans},
-	operator::state::{
-		due::{managed_due_key, managed_latest_key},
-		forget_pass::dequeue,
-		forget_pass_outcome::ForgetPassOutcome,
-		seal::rule::SEAL_GATE_STEP,
-	},
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	operator::state::due::{managed_due_key, managed_latest_key},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{FlowTransaction, LookupAt, join_forget::JoinDueEntry, state::StateExtension},
-	window::driver::store::WindowStore,
 };
 
 mod context;

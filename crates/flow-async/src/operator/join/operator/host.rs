@@ -3,6 +3,11 @@
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_flow::error::{FlowGraphError, FlowOperatorError};
+use reifydb_flow_window::{
+	drops::seal_drops,
+	state::seal::ledger::{FiredAt, SealLedger},
+	timer::Timer,
+};
 use reifydb_model::{
 	error::diagnostic::operation::natural_join_no_shared_column,
 	interface::{
@@ -23,20 +28,15 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber, system_columns::SystemColumn},
 };
 
-use crate::{
-	operator::{
-		HostOperator, InputOrder, OperatorOutput,
-		drops::seal_drops,
-		host::HostContext,
-		join::{
-			column::joined_layout,
-			operator::{CAPABILITIES, JoinOperator},
-			state::{JoinSide, JoinState},
-		},
-		state::seal::ledger::{FiredAt, SealLedger},
-		take::{enum_columns, system_slot},
+use crate::operator::{
+	HostOperator, InputOrder, OperatorOutput,
+	host::HostContext,
+	join::{
+		column::joined_layout,
+		operator::{CAPABILITIES, JoinOperator},
+		state::{JoinSide, JoinState},
 	},
-	timer::Timer,
+	take::{enum_columns, system_slot},
 };
 
 impl HostOperator for JoinOperator {

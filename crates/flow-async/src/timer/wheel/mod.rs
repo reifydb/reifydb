@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::{
@@ -20,7 +21,7 @@ use reifydb_model::{
 use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
 
 use crate::{
-	timer::{Timer, timers_per_scan::TimersPerScan},
+	timer::timers_per_scan::TimersPerScan,
 	transaction::{
 		FlowTransaction,
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueue},

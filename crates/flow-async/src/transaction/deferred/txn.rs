@@ -13,6 +13,7 @@ use reifydb_codec::{
 };
 use reifydb_core::interface::store::{MultiVersionRow, RowLimit, WalkStep};
 use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Range, Resolve};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::{CommitVersion, SourceVersion},
@@ -44,7 +45,6 @@ use reifydb_value::{
 
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
-	timer::Timer,
 	transaction::{
 		FlowTransaction, LookupAt, ViewLayers,
 		deferred::{

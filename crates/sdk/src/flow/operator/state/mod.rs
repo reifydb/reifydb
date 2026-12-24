@@ -8,7 +8,7 @@ use reifydb_codec::{
 		pod::EncodedPodRow,
 	},
 };
-use reifydb_flow_async::operator::state::cell_close::scanned_cells;
+use reifydb_flow_window::state::cell_close::scanned_cells;
 use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	state::{

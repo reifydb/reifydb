@@ -7,6 +7,8 @@ use std::{collections::HashMap, mem};
 #[cfg(feature = "runtime")]
 use reifydb_codec::row::layout::RowLayout;
 #[cfg(feature = "runtime")]
+use reifydb_flow_window::timer::Timer;
+#[cfg(feature = "runtime")]
 use reifydb_model::interface::change::ChangeOrigin;
 #[cfg(feature = "runtime")]
 use reifydb_model::{
@@ -32,7 +34,7 @@ use reifydb_value::{
 };
 
 #[cfg(feature = "runtime")]
-use crate::{operator::host::HostContext, timer::Timer};
+use crate::operator::host::HostContext;
 
 #[cfg(feature = "runtime")]
 pub mod aggregation;
@@ -44,7 +46,6 @@ pub mod apply;
 pub mod changes;
 #[cfg(feature = "runtime")]
 pub mod distinct;
-pub mod drops;
 #[cfg(feature = "runtime")]
 pub mod extend;
 #[cfg(feature = "runtime")]
@@ -71,8 +72,8 @@ pub mod sink;
 pub mod sort;
 #[cfg(feature = "runtime")]
 pub mod source;
+#[cfg(feature = "runtime")]
 pub mod state;
-pub mod state_access;
 #[cfg(feature = "runtime")]
 pub mod take;
 #[cfg(feature = "runtime")]

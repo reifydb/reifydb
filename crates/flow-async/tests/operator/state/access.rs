@@ -4,13 +4,8 @@
 use std::{collections::HashMap, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_flow_async::{
-	operator::{
-		host::TxnHostContext,
-		state_access::{get, set},
-	},
-	transaction::FlowTransaction,
-};
+use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
+use reifydb_flow_window::state_access::{get, set};
 use reifydb_macro::operator_state;
 use reifydb_model::{
 	actors::pending::PendingWrite,

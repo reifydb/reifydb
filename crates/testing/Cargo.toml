@@ -26,6 +26,7 @@ sdk = [
     "dep:reifydb-flow",
     "dep:reifydb-flow-async",
     "reifydb-flow-async/runtime",
+    "dep:reifydb-flow-window",
     "dep:reifydb-macro",
     "dep:reifydb-sdk",
     "reifydb-sdk/mount",
@@ -77,6 +78,7 @@ reifydb-engine = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
+reifydb-flow-window = { workspace = true, optional = true }
 reifydb-macro = { workspace = true, optional = true }
 reifydb-model = { workspace = true }
 reifydb-routine = { workspace = true, optional = true }

@@ -19,6 +19,7 @@ use reifydb_codec::{
 	},
 };
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
+use reifydb_flow_window::{drops::DropCounter, state::sweep::sweep_all};
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -44,9 +45,7 @@ use crate::{
 			process::Side,
 			state::{DistinctEntry, DistinctLayout, DistinctState, SerializedRow},
 		},
-		drops::DropCounter,
 		host::HostContext,
-		state::sweep::sweep_all,
 	},
 };
 

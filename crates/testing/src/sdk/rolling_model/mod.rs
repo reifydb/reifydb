@@ -6,7 +6,7 @@ use std::{
 	mem::take,
 };
 
-use reifydb_flow_async::operator::state::seal::coord::Coord;
+use reifydb_flow_window::state::seal::coord::Coord;
 use reifydb_value::value::row_number::RowNumber;
 
 pub struct RollingRules<C: Coord> {

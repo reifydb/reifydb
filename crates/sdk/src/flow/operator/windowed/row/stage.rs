@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::engine::tumbling::{home::SlotHome, stage::Stage},
+use reifydb_flow_window::{
+	engine::tumbling::{home::SlotHome, stage::Stage},
+	state::seal::coord::Coord,
 };
 use reifydb_model::{
 	common::WindowRequirements, interface::catalog::flow::OperatorId, metrics::heap::DropCounts,

@@ -8,6 +8,7 @@ use std::{
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::actors::flow::CellsScanned;
+use reifydb_flow_window::state::cell_close::{CELL_SCAN_PAIRS, cell_keyspaces, scanned_cells};
 use reifydb_model::{
 	actors::pending::Pending,
 	interface::catalog::flow::OperatorId,
@@ -25,10 +26,7 @@ use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_value::error::ValueError;
 
 use crate::{
-	operator::{
-		host::TxnHostContext,
-		state::cell_close::{CELL_SCAN_PAIRS, cell_keyspaces, scanned_cells},
-	},
+	operator::host::TxnHostContext,
 	transaction::{FlowTransaction, operator_queue::OperatorQueueExtension},
 };
 

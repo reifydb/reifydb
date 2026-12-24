@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::{EncodedKey, IntoEncodedKey};
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::WindowAccumulator,
 	driver::hooks::{WindowEmits, WindowHooks},
 	settings::WindowSettings,

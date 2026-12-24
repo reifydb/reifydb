@@ -6,9 +6,10 @@ use std::{collections::HashMap, ops::Bound, slice::from_ref};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_flow_async::{
 	operator::host::TxnHostContext,
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{FlowTransaction, operator_queue::TxnOperatorQueue, state::StateExtension},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,

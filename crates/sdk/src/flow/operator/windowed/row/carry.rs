@@ -4,16 +4,14 @@
 use std::fmt::Debug;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::{
-		driver::{route::Routed, runner::WindowRunner, tumbling::finish_staged},
-		engine::tumbling::{
-			TumblingEngine,
-			stage::carry::{Carry as CarryStage, CarryFold},
-		},
-		settings::WindowSettings,
+use reifydb_flow_window::{
+	driver::{route::Routed, runner::WindowRunner, tumbling::finish_staged},
+	engine::tumbling::{
+		TumblingEngine,
+		stage::carry::{Carry as CarryStage, CarryFold},
 	},
+	settings::WindowSettings,
+	state::seal::{coord::Coord, domain::SealDomain},
 };
 use reifydb_model::{
 	common::{WindowNeeds, WindowRequirements},

@@ -14,12 +14,10 @@ use reifydb_codec::{
 };
 use reifydb_flow::txn::Resolve;
 use reifydb_flow_async::{
-	operator::{
-		host::HostContext,
-		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
-	},
+	operator::host::HostContext,
 	transaction::{LookupAt, join_forget::JoinDueEntry},
 };
+use reifydb_flow_window::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_model::{
 	common::{CommitVersion, OperatorClass, SourceVersion},
 	interface::catalog::{

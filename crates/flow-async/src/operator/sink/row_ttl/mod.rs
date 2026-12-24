@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE, read_storage_time},
 };
 use reifydb_flow::{error::FlowSinkError, operator::sink::RowWrites, txn::FlowGet};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility},
@@ -23,7 +24,6 @@ use reifydb_value::{
 use crate::{
 	error::FlowAsyncError,
 	operator::{OperatorOutput, sink::announce::announce_removed},
-	timer::Timer,
 	transaction::{FlowTransaction, deferred::DeferredTransaction},
 };
 

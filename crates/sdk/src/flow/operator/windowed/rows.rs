@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_flow_async::window::driver::rows::{RetractRows, WindowColumns, WindowDiff, WindowRows};
+use reifydb_flow_window::driver::rows::{RetractRows, WindowColumns, WindowDiff, WindowRows};
 use reifydb_value::{error::ValueError, value::diff_type::DiffType};
 
 use crate::{

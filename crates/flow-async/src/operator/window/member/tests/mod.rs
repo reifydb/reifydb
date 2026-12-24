@@ -5,6 +5,7 @@ use std::{fmt::Write, ops::Bound, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::context::FlowContext;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
 	interface::{
@@ -59,7 +60,7 @@ use crate::{
 			operator::{WindowConfig, WindowOperator},
 		},
 	},
-	timer::{Timer, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction, deferred::DeferredTransaction, operator_queue::OperatorQueueExtension, tests::FlowTxn,
 	},

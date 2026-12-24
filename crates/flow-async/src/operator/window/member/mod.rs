@@ -5,6 +5,17 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::context::FlowContext;
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	driver::{
+		rows::{WindowDiff, extract_diffs},
+		runner::WindowRunner,
+	},
+	engine::config::WindowEngineConfig,
+	kind::sliding::fits_slide,
+	state::seal::{coord::Coord, domain::SealDomain, ledger::FiredAt, rule::SealRule},
+	timer::Timer,
+};
 use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	error::CoreError,
@@ -28,26 +39,8 @@ use super::{
 	operator::WindowOperator,
 	rows::BuiltinRows,
 };
-use crate::{
-	operator::{
-		OperatorOutput, TargetedDiffs,
-		host::HostContext,
-		state::{
-			seal::{coord::Coord, domain::SealDomain, ledger::FiredAt, rule::SealRule},
-			store::empty_key,
-		},
-		window::member::host::on_member,
-	},
-	timer::Timer,
-	window::{
-		coord::ByDateTime,
-		driver::{
-			rows::{WindowDiff, extract_diffs},
-			runner::WindowRunner,
-		},
-		engine::config::WindowEngineConfig,
-		kind::sliding::fits_slide,
-	},
+use crate::operator::{
+	OperatorOutput, TargetedDiffs, host::HostContext, state::store::empty_key, window::member::host::on_member,
 };
 
 mod host;

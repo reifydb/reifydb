@@ -9,12 +9,10 @@ use reifydb_codec::{
 };
 use reifydb_flow::txn::{Intern, Resolve};
 use reifydb_flow_async::{
-	operator::{
-		host::{HostContext, TxnHostContext},
-		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
-	},
+	operator::host::{HostContext, TxnHostContext},
 	transaction::{FlowTransaction, LookupAt, join_forget::JoinDueEntry},
 };
+use reifydb_flow_window::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{

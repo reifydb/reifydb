@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_flow_window::timer::Timer;
 #[cfg(reifydb_assertions)]
 use reifydb_model::common::SourceVersion;
 #[cfg(reifydb_assertions)]
@@ -49,7 +50,7 @@ use crate::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
-	timer::{Timer, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction,
 		source_watermark::SourceWatermarks,

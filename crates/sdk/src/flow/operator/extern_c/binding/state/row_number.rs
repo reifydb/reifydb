@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
+use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::key::operator::state::group::GroupId;
 use reifydb_value::{count::Count, value::row_number::RowNumber};
 

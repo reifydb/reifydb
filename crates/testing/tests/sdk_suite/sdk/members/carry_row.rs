@@ -10,7 +10,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, layout::RowLayout, shape::RowShapeField, view::Row},
 };
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	coord::{ByU8, SlotSpan},
 	settings::WindowSettings,
 	span::WindowSpan,

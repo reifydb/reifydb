@@ -15,7 +15,6 @@ use reifydb_flow::{
 };
 use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
-	timer::Timer,
 	transaction::{
 		FlowTransaction,
 		dictionary::DictionaryExtension,
@@ -26,6 +25,7 @@ use reifydb_flow_async::{
 		substrate::FlowSubstrate,
 	},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::CommitVersion,

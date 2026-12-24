@@ -4,7 +4,7 @@
 use std::{cmp::Ordering, collections::BTreeMap};
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::invertible::{keyed::KeyedInvertibleAccumulator, moments::Moments},
 	coord::ByDateTime,
 	settings::WindowSettings,

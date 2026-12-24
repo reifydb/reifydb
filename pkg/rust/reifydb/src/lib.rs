@@ -64,11 +64,11 @@ pub use reifydb_extension::error::ExtensionError;
 #[cfg(feature = "sub_flow")]
 pub use reifydb_flow_async::error::FlowAsyncError;
 #[cfg(feature = "sub_flow")]
-pub use reifydb_flow_async::operator::state::{immutable, seal};
-#[cfg(feature = "sub_flow")]
 pub use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator};
 #[cfg(feature = "sub_flow")]
-pub use reifydb_flow_async::window;
+pub use reifydb_flow_window as window;
+#[cfg(feature = "sub_flow")]
+pub use reifydb_flow_window::state::{immutable, seal};
 pub use reifydb_macro as r#macro;
 pub use reifydb_model as model;
 pub use reifydb_model::{

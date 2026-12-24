@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_flow_async::window::coord::ByDateTime;
+use reifydb_flow_window::coord::ByDateTime;
 use reifydb_value::value::{datetime::DateTime, duration::Duration, row_number::RowNumber};
 
 use super::{RollingModel, RollingRules};

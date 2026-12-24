@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_flow_window::{coord::ByDateTime, driver::store::WindowStore, state::seal::domain::SealDomain};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration},
-};
-
-use crate::{
-	operator::state::seal::domain::SealDomain,
-	window::{coord::ByDateTime, driver::store::WindowStore},
 };
 
 pub const SEALED_INSERTS: &str = "inserts past the seal";

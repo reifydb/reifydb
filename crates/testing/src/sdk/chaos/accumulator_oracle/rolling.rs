@@ -3,14 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::{Contributions as _, CountedAccumulator, MergeAccumulator, WindowAccumulator, one},
-		coord::ByDateTime,
-		settings::WindowSettings,
-		span::WindowSpan,
-	},
+use reifydb_flow_window::{
+	accumulator::{Contributions as _, CountedAccumulator, MergeAccumulator, WindowAccumulator, one},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::coord::Coord,
 };
 use reifydb_sdk::flow::operator::{
 	view::in_process::InProcessColumnsView,

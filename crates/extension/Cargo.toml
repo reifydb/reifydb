@@ -38,6 +38,7 @@ vortex-array = { workspace = true }
 
 [dev-dependencies]
 reifydb-flow = { workspace = true }
+reifydb-flow-window = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }

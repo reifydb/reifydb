@@ -16,13 +16,14 @@ use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::operator::apply::ApplyOperator;
 use reifydb_flow_async::{
 	operator::{HostOperator, host::TxnHostContext, latest_row_time, sink::DurableSink},
-	timer::{Timer, timer_runs, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{
 		DeferredParams, FlowTransaction,
 		deferred::DeferredTransaction,
 		substrate::{FlowSubstrate, operator_section},
 	},
 };
+use reifydb_flow_window::timer::{Timer, timer_runs};
 #[cfg(reifydb_target = "host")]
 use reifydb_model::interface::catalog::flow::OperatorId;
 #[cfg(reifydb_target = "host")]

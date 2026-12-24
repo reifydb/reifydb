@@ -7,3 +7,6 @@ pub mod member;
 pub mod operator;
 pub mod rolling;
 pub mod rows;
+
+#[cfg(test)]
+mod tests;

@@ -2,17 +2,15 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::{
-			TailShare, WindowAccumulator,
-			invertible::{moments::Moments, multiset::Multiset, ordf64::OrdF64},
-		},
-		coord::ByDateTime,
-		settings::WindowSettings,
-		span::WindowSpan,
+use reifydb_flow_window::{
+	accumulator::{
+		TailShare, WindowAccumulator,
+		invertible::{moments::Moments, multiset::Multiset, ordf64::OrdF64},
 	},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::coord::Coord,
 };
 use reifydb_model::{
 	common::{OnEmpty, OperatorClass, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},

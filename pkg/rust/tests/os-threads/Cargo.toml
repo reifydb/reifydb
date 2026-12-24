@@ -12,7 +12,7 @@ autotests = false
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-codec = { workspace = true }
 reifydb-engine = { workspace = true, features = ["testing"] }
-reifydb-flow-async = { workspace = true }
+reifydb-flow-window = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-runtime = { workspace = true }

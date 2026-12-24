@@ -3,6 +3,13 @@
 
 use std::{collections::HashMap, slice::from_ref};
 
+use reifydb_flow_window::{
+	drops::DropCounter,
+	state::{
+		forget_pass::{StoreForgetter, dequeue, drain, drain_group, enqueue, queued},
+		seal::{ledger::FiredAt, rule::SealRule},
+	},
+};
 use reifydb_model::{
 	key::operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
 	state::timer::TimerKind,
@@ -16,7 +23,6 @@ use tracing::instrument;
 
 use crate::{
 	operator::{
-		drops::DropCounter,
 		host::HostContext,
 		join::{
 			operator::{FORGET_PASS_BATCH, ForgetMoves, JoinOperator, QUEUE_SWEEP_EVERY},
@@ -24,10 +30,7 @@ use crate::{
 			state::{JoinSide, JoinState},
 			strategy::JoinStrategy,
 		},
-		state::{
-			forget_pass::{StoreForgetter, dequeue, drain, drain_group, enqueue, queued},
-			seal::{check::first_admitted_once, ledger::FiredAt, rule::SealRule},
-		},
+		state::seal::check::first_admitted_once,
 		take::enum_columns,
 	},
 	transaction::join_forget::{JoinDueEntry, join_forget_range},

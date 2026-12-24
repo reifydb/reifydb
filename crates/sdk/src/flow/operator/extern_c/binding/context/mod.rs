@@ -16,7 +16,7 @@ use reifydb_codec::{
 		shape::RowShape,
 	},
 };
-use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
+use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,

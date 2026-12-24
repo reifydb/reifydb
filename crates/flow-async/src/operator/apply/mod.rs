@@ -9,6 +9,17 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
+use reifydb_flow_window::{
+	drops::{DropCounter, merge_drops, seal_drops},
+	state::{
+		forget_pass::enqueue,
+		seal::{
+			ledger::{FiredAt, SealLedger},
+			rule::{SEAL_GATE_STEP, SealRule},
+		},
+	},
+	timer::Timer,
+};
 use reifydb_model::{
 	common::WindowKind,
 	interface::{
@@ -33,23 +44,12 @@ use reifydb_value::{
 	},
 };
 
-use crate::{
-	operator::{
-		BoxedHostOperator, DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
-		apply::time::{kept_rows, refuse_untimed},
-		drops::{DropCounter, merge_drops, seal_drops},
-		host::HostContext,
-		join::kept::dictionary_columns,
-		state::{
-			forget_pass::enqueue,
-			seal::{
-				check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted},
-				ledger::{FiredAt, SealLedger},
-				rule::{SEAL_GATE_STEP, SealRule},
-			},
-		},
-	},
-	timer::Timer,
+use crate::operator::{
+	BoxedHostOperator, DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
+	apply::time::{kept_rows, refuse_untimed},
+	host::HostContext,
+	join::kept::dictionary_columns,
+	state::seal::check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted},
 };
 
 const FORGET_PASS_BATCH: usize = 256;

@@ -4,6 +4,10 @@
 use std::{borrow::Cow, collections::BTreeSet, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_flow_window::{
+	state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
+	timer::Timer,
+};
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	interface::catalog::flow::OperatorId,
@@ -28,11 +32,8 @@ use reifydb_value::{
 use crate::{
 	engine::cell_scans::read_queued_cells,
 	error::FlowAsyncError,
-	operator::{
-		host::{TxnHostContext, managed_group},
-		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
-	},
-	timer::{Timer, extension::TimerExtension},
+	operator::host::{TxnHostContext, managed_group},
+	timer::extension::TimerExtension,
 	transaction::{
 		FlowTransaction,
 		forget_pass::ForgetPassExtension,

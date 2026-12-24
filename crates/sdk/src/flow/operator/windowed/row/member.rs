@@ -4,23 +4,21 @@
 use std::slice::from_ref;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::{
-		driver::{
-			hooks::WindowEmits,
-			rolling::{RollingRunner, route_rolling},
-			route::Routed,
-			runner::WindowRunner,
-			session::route_session,
-		},
-		engine::{
-			pane::PaneSpans,
-			tumbling::{TumblingEngine, home::SlotHome},
-		},
-		kind::sliding::fits_slide,
-		settings::WindowSettings,
+use reifydb_flow_window::{
+	driver::{
+		hooks::WindowEmits,
+		rolling::{RollingRunner, route_rolling},
+		route::Routed,
+		runner::WindowRunner,
+		session::route_session,
 	},
+	engine::{
+		pane::PaneSpans,
+		tumbling::{TumblingEngine, home::SlotHome},
+	},
+	kind::sliding::fits_slide,
+	settings::WindowSettings,
+	state::seal::{coord::Coord, domain::SealDomain},
 };
 use reifydb_model::{
 	common::{OnEmpty, WindowKind},

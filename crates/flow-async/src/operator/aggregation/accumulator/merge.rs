@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_flow_window::accumulator::MergeAccumulator;
 use reifydb_value::value::{Value, number::safe::div::SafeDiv};
 
-use crate::{
-	operator::aggregation::accumulator::{
-		AggregateSlot,
-		numeric::{accumulate_pair, declared, finalize_compensated},
-	},
-	window::accumulator::MergeAccumulator,
+use crate::operator::aggregation::accumulator::{
+	AggregateSlot,
+	numeric::{accumulate_pair, declared, finalize_compensated},
 };
 
 impl AggregateSlot {

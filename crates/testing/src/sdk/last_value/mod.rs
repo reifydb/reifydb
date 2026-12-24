@@ -4,9 +4,9 @@
 use std::fmt::Debug;
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+use reifydb_flow_window::{
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+	state::seal::coord::Coord,
 };
 use reifydb_macro::operator_state;
 use reifydb_model::metrics::heap::HeapSize;

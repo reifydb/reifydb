@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_flow::context::FlowContext;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::{CommitVersion, TimeDomain, WindowKind, WindowSize},
 	flow::{
@@ -33,7 +34,7 @@ use crate::{
 			operator::{WindowConfig, WindowOperator},
 		},
 	},
-	timer::{Timer, extension::TimerExtension},
+	timer::extension::TimerExtension,
 	transaction::{source_watermark::SourceWatermarks, tests::FlowTxn},
 };
 

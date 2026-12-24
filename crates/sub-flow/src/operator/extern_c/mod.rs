@@ -20,12 +20,10 @@ use reifydb_extension::{
 		extern_c::loader::extract_column_defs,
 	},
 };
-use reifydb_flow_async::{
-	operator::{
-		EmittedDiffs, HostOperator, OperatorOutput, TargetedDiffs, apply::declared_layout, host::HostContext,
-	},
-	timer::Timer,
+use reifydb_flow_async::operator::{
+	EmittedDiffs, HostOperator, OperatorOutput, TargetedDiffs, apply::declared_layout, host::HostContext,
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::OperatorClass,
 	interface::{

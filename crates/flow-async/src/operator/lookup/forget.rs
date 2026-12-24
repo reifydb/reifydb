@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_flow_window::state::seal::{ledger::FiredAt, rule::SealRule};
 use reifydb_model::{
 	key::{
 		operator::{
@@ -20,10 +21,7 @@ use reifydb_value::{
 };
 
 use super::store::read_key;
-use crate::operator::{
-	host::HostContext,
-	state::seal::{ledger::FiredAt, rule::SealRule},
-};
+use crate::operator::host::HostContext;
 
 const LEFT_SIDE: u8 = 0;
 

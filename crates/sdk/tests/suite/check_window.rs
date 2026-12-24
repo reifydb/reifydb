@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use reifydb_flow_async::window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan};
+use reifydb_flow_window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan};
 use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},

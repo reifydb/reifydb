@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::{
@@ -10,10 +11,7 @@ use reifydb_model::{
 };
 use reifydb_value::{count::Count, error::ValueError, reifydb_assertions};
 
-use crate::{
-	operator::state::forget_pass_outcome::ForgetPassOutcome,
-	transaction::state::{StateExtension, StateRange},
-};
+use crate::transaction::state::{StateExtension, StateRange};
 
 pub trait ForgetPassExtension: StateExtension {
 	fn forget_group_identities(

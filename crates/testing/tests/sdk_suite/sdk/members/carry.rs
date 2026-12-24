@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan},
-};
+use reifydb_flow_window::{coord::ByDateTime, settings::WindowSettings, span::WindowSpan, state::seal::coord::Coord};
 use reifydb_model::{
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::HeapSize,

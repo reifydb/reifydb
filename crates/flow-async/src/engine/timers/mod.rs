@@ -13,6 +13,7 @@ use std::{
 
 use forget_passes_per_dispatch::ForgetPassesPerDispatch;
 use reifydb_flow::txn::Intern;
+use reifydb_flow_window::timer::{Timer, timer_runs};
 use reifydb_model::{
 	common::ChangeVersion,
 	flow::dag::FlowDag,
@@ -29,7 +30,7 @@ use timers_per_dispatch::TimersPerDispatch;
 use crate::{
 	engine::{FlowEngineInner, dispatch::Node},
 	operator::host::TxnHostContext,
-	timer::{Timer, timer_runs, wheel::TimerWheel},
+	timer::wheel::TimerWheel,
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
 };
 

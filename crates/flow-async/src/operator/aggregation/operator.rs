@@ -9,6 +9,12 @@ use reifydb_flow::{
 	context::FlowContext,
 	operator::source::decode_change,
 };
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	engine::{EmitKind, config::WindowEngineConfig, tumbling::TumblingEngine},
+	span::WindowSpan,
+	state::seal::coord::Coord,
+};
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -37,18 +43,7 @@ use super::{
 		route_into_buckets,
 	},
 };
-use crate::{
-	operator::{
-		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
-		host::HostContext,
-		state::{seal::coord::Coord, store},
-	},
-	window::{
-		coord::ByDateTime,
-		engine::{EmitKind, config::WindowEngineConfig, tumbling::TumblingEngine},
-		span::WindowSpan,
-	},
-};
+use crate::operator::{DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput, host::HostContext, state::store};
 
 pub struct AggregateOperator {
 	core: Aggregation,

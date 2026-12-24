@@ -38,6 +38,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
+reifydb-flow-window = { workspace = true }
 reifydb-routine-abi = { workspace = true, optional = true }
 reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-rql-expression = { workspace = true }

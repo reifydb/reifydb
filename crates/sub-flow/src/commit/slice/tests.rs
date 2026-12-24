@@ -231,13 +231,13 @@ use reifydb_flow_async::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
 	},
-	timer::Timer,
 	transaction::{
 		read::{ReadFrom, read_from},
 		source_watermark::SourceWatermarks,
 		substrate::FlowSubstrate,
 	},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	commit::position::ReaderPosition,

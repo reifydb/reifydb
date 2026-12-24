@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_flow_window::state::seal::rule::SEAL_GATE_STEP;
 use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
-use crate::{operator::state::seal::rule::SEAL_GATE_STEP, timer::wheel::TimerWheel, transaction::FlowTransaction};
+use crate::{timer::wheel::TimerWheel, transaction::FlowTransaction};
 
 pub(crate) struct OwedTimers {
 	pub(crate) flow_watermark: Option<DateTime>,

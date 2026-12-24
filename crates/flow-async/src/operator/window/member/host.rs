@@ -4,6 +4,10 @@
 use std::ops::Bound;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_flow_window::{
+	driver::store::WindowStore,
+	state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
+};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{
@@ -20,13 +24,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
-use crate::{
-	operator::{
-		host::HostContext,
-		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
-	},
-	window::driver::store::WindowStore,
-};
+use crate::operator::host::HostContext;
 
 pub(crate) struct MemberHost<'a> {
 	host: &'a mut dyn HostContext,

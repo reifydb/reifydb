@@ -9,6 +9,7 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::interface::store::WalkStep;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -72,7 +73,6 @@ use crate::{
 			tests::{emit_sym_column, emit_syms, rendered_emits},
 		},
 	},
-	timer::Timer,
 	transaction::{
 		FlowTransaction, deferred::tests::StorageCounts, operator_queue::OperatorQueueExtension,
 		scope::scoped_key, substrate::tests::persist, tests::FlowTxn,

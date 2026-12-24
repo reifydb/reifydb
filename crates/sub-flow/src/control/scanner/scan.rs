@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::store::RowLimit,
 };
 use reifydb_engine::engine::StandardEngine;
-use reifydb_flow_async::operator::state::cell_close::{cell_keyspaces, scanned_cells};
+use reifydb_flow_window::state::cell_close::{cell_keyspaces, scanned_cells};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err, internal_error,

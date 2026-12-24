@@ -10,10 +10,8 @@ use std::sync::Arc;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_flow::context::FlowContext;
-use reifydb_flow_async::{
-	operator::window::operator::{WindowConfig, WindowOperator},
-	timer::Timer,
-};
+use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,

@@ -4,6 +4,12 @@
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use reifydb_codec::row::view::Row;
+use reifydb_flow_window::{
+	accumulator::{AccumulatorEvents, AccumulatorOp},
+	coord::ByDateTime,
+	engine::tumbling::TumblingBuckets,
+	span::WindowSpan,
+};
 use reifydb_model::key::operator::state::group::GroupId;
 use reifydb_value::{
 	error::ValueError,
@@ -15,12 +21,6 @@ use tracing::instrument;
 use super::{
 	accumulator::{SlotContributions, WindowSlotKey},
 	core::{Aggregation, SlotRow, slots::BoundInput},
-};
-use crate::window::{
-	accumulator::{AccumulatorEvents, AccumulatorOp},
-	coord::ByDateTime,
-	engine::tumbling::TumblingBuckets,
-	span::WindowSpan,
 };
 
 pub(crate) type EngineBuckets = TumblingBuckets<Hash128, ByDateTime, SlotContributions>;

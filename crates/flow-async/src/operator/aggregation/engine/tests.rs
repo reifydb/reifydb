@@ -33,10 +33,10 @@ fn a_window_id_orders_its_groups_ahead_of_every_later_window() {
 	assert!(earlier > later, "on the wire the raw order is inverted, so the older window sorts first");
 }
 
+use reifydb_flow_window::state::seal::coord::Coord;
 use reifydb_value::value::duration::Duration;
 
 use super::*;
-use crate::operator::state::seal::coord::Coord;
 
 fn order(millis: i64) -> u64 {
 	DateTime::from_epoch_millis(millis).unwrap().to_order()

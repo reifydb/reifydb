@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::engine::tumbling::stage::NoCarry,
+use reifydb_flow_window::{
+	engine::tumbling::stage::NoCarry,
+	state::seal::{coord::Coord, domain::SealDomain},
 };
 use reifydb_model::{
 	common::{WindowNeeds, WindowRequirements, WindowSizeDomain},

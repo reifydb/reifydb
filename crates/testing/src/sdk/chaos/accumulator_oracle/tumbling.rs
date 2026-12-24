@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::{Contributions as _, CountedAccumulator, WindowAccumulator, one},
 	settings::WindowSettings,
 	span::WindowSpan,

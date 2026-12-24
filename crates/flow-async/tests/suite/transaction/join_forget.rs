@@ -7,10 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
-	operator::{
-		host::TxnHostContext,
-		state::forget_pass::{StoreForgetter, batch::enqueue_batches, drain, enqueue},
-	},
+	operator::host::TxnHostContext,
 	transaction::{
 		DeferredParams, FlowTransaction,
 		deferred::DeferredTransaction,
@@ -20,6 +17,7 @@ use reifydb_flow_async::{
 		substrate::{FlowSubstrate, operator_section},
 	},
 };
+use reifydb_flow_window::state::forget_pass::{StoreForgetter, batch::enqueue_batches, drain, enqueue};
 use reifydb_model::{
 	actors::pending::Pending,
 	interface::catalog::flow::OperatorId,

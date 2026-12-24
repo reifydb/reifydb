@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	state::seal::rule::{SealRule, is_sealed, output_watermark},
+};
 use reifydb_value::{
 	factory::time::at_millis,
 	fragment::Fragment,
@@ -10,11 +14,6 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
-};
-
-use crate::{
-	operator::state::seal::rule::{SealRule, is_sealed, output_watermark},
-	window::coord::ByDateTime,
 };
 
 const SIZE_MS: u64 = 10_000;
@@ -65,6 +64,7 @@ use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_flow::context::FlowContext;
+use reifydb_flow_window::{state::forget_pass::enqueue, timer::Timer};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, WindowKind, WindowSize},
 	interface::{
@@ -94,13 +94,9 @@ use crate::{
 	operator::{
 		HostOperator, OperatorOutput,
 		host::TxnHostContext,
-		state::{
-			forget_pass::enqueue,
-			tests::{scan_operator, whole_keyspace},
-		},
+		state::tests::{scan_operator, whole_keyspace},
 		window::operator::{WindowConfig, WindowOperator},
 	},
-	timer::Timer,
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,
@@ -193,23 +189,19 @@ fn a_forget_pass_queue_that_empties_in_one_pass_arms_nothing_further() {
 use std::{collections::HashMap, mem::take};
 
 use reifydb_codec::row::operator::state::decode;
+use reifydb_flow_window::{
+	accumulator::{AccumulatorEvents, AccumulatorOp},
+	driver::{route::Routed as DriverRouted, session::tracker_key, tumbling::finish_tumbling},
+	engine::WindowReindex,
+	span::WindowSpan,
+	state::seal::coord::Coord,
+};
 use reifydb_model::{key::operator::keyspace::timer::TimerWheelKey, state::typed::SuffixBytes};
 
-use crate::{
-	operator::{
-		aggregation::{
-			accumulator::SlotContributions,
-			core::tests::slot_row,
-			engine::{EngineBuckets, slot_coord},
-		},
-		state::seal::coord::Coord,
-	},
-	window::{
-		accumulator::{AccumulatorEvents, AccumulatorOp},
-		driver::{route::Routed as DriverRouted, session::tracker_key, tumbling::finish_tumbling},
-		engine::WindowReindex,
-		span::WindowSpan,
-	},
+use crate::operator::aggregation::{
+	accumulator::SlotContributions,
+	core::tests::slot_row,
+	engine::{EngineBuckets, slot_coord},
 };
 
 fn seal_arm_window() -> WindowOperator {

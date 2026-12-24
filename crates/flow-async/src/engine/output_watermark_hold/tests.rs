@@ -7,6 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow::context::FlowContext;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::Pending,
 	common::{TimeDomain, WindowKind, WindowSize},
@@ -49,7 +50,7 @@ use crate::{
 		provider::EmptyOperatorProvider,
 		window::operator::{WindowConfig, WindowOperator},
 	},
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		DeferredParams,
 		deferred::DeferredTransaction,

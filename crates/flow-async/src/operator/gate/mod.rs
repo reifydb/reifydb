@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
+use reifydb_flow_window::state_access::{get, remove, set};
 use reifydb_macro::operator_state;
 use reifydb_model::{
 	interface::{
@@ -31,11 +32,7 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::operator::{
-	HostOperator, OperatorOutput,
-	host::HostContext,
-	state_access::{get, remove, set},
-};
+use crate::operator::{HostOperator, OperatorOutput, host::HostContext};
 
 #[operator_state]
 #[derive(Clone, Default)]

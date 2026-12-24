@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_flow_async::window::driver::store::WindowStore;
+use reifydb_flow_window::driver::store::WindowStore;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	metrics::heap::DropCounts,

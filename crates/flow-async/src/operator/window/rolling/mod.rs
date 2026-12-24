@@ -5,6 +5,16 @@ use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{
+	accumulator::WindowAccumulator,
+	coord::ByDateTime,
+	driver::rolling::{RollingRunner, RowHooks, route_rolling},
+	engine::{
+		daba::Merge,
+		pane::{PaneEngine, PaneSpans, RollingEmit},
+	},
+	state::seal::ledger::FiredAt,
+};
 use reifydb_model::{
 	common::OnEmpty,
 	interface::change::{Change, Diff},
@@ -20,21 +30,9 @@ use reifydb_value::{
 use tracing::{Span, instrument};
 
 use super::{operator::WindowOperator, rows::BuiltinRows};
-use crate::{
-	operator::{
-		aggregation::{accumulator::RowAccumulator, core::EmitRow},
-		host::HostContext,
-		state::seal::ledger::FiredAt,
-	},
-	window::{
-		accumulator::WindowAccumulator,
-		coord::ByDateTime,
-		driver::rolling::{RollingRunner, RowHooks, route_rolling},
-		engine::{
-			daba::Merge,
-			pane::{PaneEngine, PaneSpans, RollingEmit},
-		},
-	},
+use crate::operator::{
+	aggregation::{accumulator::RowAccumulator, core::EmitRow},
+	host::HostContext,
 };
 
 pub(crate) type NativePaneEngine = PaneEngine<Hash128, ByDateTime, RowAccumulator>;

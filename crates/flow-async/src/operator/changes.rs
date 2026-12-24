@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_flow_window::state_access::RowNumberReserve;
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -18,7 +19,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::operator::{HostOperator, OperatorOutput, host::HostContext, state_access::RowNumberReserve};
+use crate::operator::{HostOperator, OperatorOutput, host::HostContext};
 
 const APART_FROM_SOURCE_NUMBERS: u64 = 1 << 63;
 

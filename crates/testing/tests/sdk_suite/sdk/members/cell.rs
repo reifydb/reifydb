@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	pod::EncodedPodRow,
 	shape::RowShapeField,
 };
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	coord::ByU8, driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
 	settings::WindowSettings, span::WindowSpan,
 };

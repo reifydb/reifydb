@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_flow_window::state_access::mint_row_numbers;
 use reifydb_model::{internal_err, key::operator::state::group::GroupId, state::join::ContentVersion};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec, value::row_number::RowNumber};
 
@@ -11,7 +12,6 @@ use crate::operator::{
 		Pin, Published, PublishedEntry, PublishedLedger, PublishedRight, TAG_JOINED, TAG_UNMATCHED, cached,
 		decode_pin, right_of, sort_entries,
 	},
-	state_access::mint_row_numbers,
 };
 
 impl PublishedLedger {

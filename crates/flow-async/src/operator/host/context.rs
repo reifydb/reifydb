@@ -11,6 +11,7 @@ use reifydb_codec::{
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
 use reifydb_flow::txn::{Intern, Resolve};
+use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{
@@ -44,12 +45,9 @@ use reifydb_value::{
 };
 
 use crate::{
-	operator::{
-		host::{
-			HostContext, TxnHostContext,
-			store::{framed_state_key, range_site},
-		},
-		state::forget_pass_outcome::ForgetPassOutcome,
+	operator::host::{
+		HostContext, TxnHostContext,
+		store::{framed_state_key, range_site},
 	},
 	timer::extension::TimerExtension,
 	transaction::{

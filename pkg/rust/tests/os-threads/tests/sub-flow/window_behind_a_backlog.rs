@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::invertible::moments::Moments, coord::ByDateTime, settings::WindowSettings, span::WindowSpan,
 };
 use reifydb_model::{

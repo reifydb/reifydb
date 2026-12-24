@@ -4,6 +4,15 @@
 use std::{mem, ops::Range};
 
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{
+	accumulator::{
+		ContributionSlice, Contributions, MergeAccumulator, TailShare, UnmergeAccumulator, WindowAccumulator,
+		invertible::multiset::Multiset,
+	},
+	coord::ByDateTime,
+	span::Slot,
+	state::immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
+};
 use reifydb_macro::operator_state;
 use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::{
@@ -11,20 +20,7 @@ use reifydb_value::{
 	value::{Value, digest::Digest, duration::Duration},
 };
 
-use crate::{
-	operator::{
-		aggregation::{accumulator::keyed::KeyedExtremum, core::SlotRow},
-		state::immutable::{endpoint::ImmutableEndpoint, max::ImmutableMax, min::ImmutableMin},
-	},
-	window::{
-		accumulator::{
-			ContributionSlice, Contributions, MergeAccumulator, TailShare, UnmergeAccumulator,
-			WindowAccumulator, invertible::multiset::Multiset,
-		},
-		coord::ByDateTime,
-		span::Slot,
-	},
-};
+use crate::operator::aggregation::{accumulator::keyed::KeyedExtremum, core::SlotRow};
 
 pub(crate) mod keyed;
 mod merge;

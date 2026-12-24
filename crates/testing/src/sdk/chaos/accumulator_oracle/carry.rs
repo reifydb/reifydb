@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_flow_async::window::{settings::WindowSettings, span::WindowSpan};
+use reifydb_flow_window::{settings::WindowSettings, span::WindowSpan};
 use reifydb_sdk::flow::operator::{view::in_process::InProcessColumnsView, windowed::operator::WindowedOperator};
 
 use crate::{

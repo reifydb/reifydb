@@ -5,6 +5,23 @@ use std::{mem::take, slice, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	driver::runner::WindowRunner,
+	engine::{
+		KeyspaceFamily,
+		config::WindowEngineConfig,
+		tumbling::{
+			TumblingEngine,
+			home::{
+				SlotHome,
+				cell::{Outlives, outlives},
+			},
+		},
+	},
+	state::seal::ledger::FiredAt,
+	timer::Timer,
+};
 use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
@@ -27,29 +44,10 @@ use super::{
 	},
 	rolling::{BuiltinRolling, apply_rolling_engine, seal_rolling_engine},
 };
-use crate::{
-	operator::{
-		DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
-		aggregation::{accumulator::RowAccumulator, core::Aggregation},
-		host::HostContext,
-		state::seal::ledger::FiredAt,
-	},
-	timer::Timer,
-	window::{
-		coord::ByDateTime,
-		driver::runner::WindowRunner,
-		engine::{
-			KeyspaceFamily,
-			config::WindowEngineConfig,
-			tumbling::{
-				TumblingEngine,
-				home::{
-					SlotHome,
-					cell::{Outlives, outlives},
-				},
-			},
-		},
-	},
+use crate::operator::{
+	DERIVED_SYSTEM_COLUMNS, HostOperator, OperatorOutput,
+	aggregation::{accumulator::RowAccumulator, core::Aggregation},
+	host::HostContext,
 };
 
 const CAPABILITIES: &[OperatorCapability] = OperatorCapability::STANDARD;

@@ -5,6 +5,7 @@ use std::{cmp::Reverse, collections::BTreeSet, ops::Bound};
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::actors::flow::ForgetScanned;
+use reifydb_flow_window::state::forget_pass::{dequeue, queued_group};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
@@ -15,13 +16,7 @@ use reifydb_store_operator::{api::StateRead, store::OperatorStore};
 use reifydb_value::error::ValueError;
 
 use crate::{
-	operator::{
-		host::TxnHostContext,
-		state::{
-			due::managed_latest_key,
-			forget_pass::{dequeue, queued_group},
-		},
-	},
+	operator::{host::TxnHostContext, state::due::managed_latest_key},
 	transaction::FlowTransaction,
 };
 

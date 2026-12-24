@@ -16,6 +16,7 @@ default = ["host"]
 host = [
     "dep:reifydb-codec",
     "dep:reifydb-flow-async",
+    "dep:reifydb-flow-window",
     "dep:bumpalo",
     "dep:reifydb-runtime",
     "dep:reifydb-value",
@@ -35,6 +36,7 @@ reifydb-build = { workspace = true }
 [dependencies]
 reifydb-codec = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
+reifydb-flow-window = { workspace = true, optional = true }
 bumpalo = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-value = { workspace = true, optional = true }

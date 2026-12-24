@@ -4,6 +4,11 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	driver::rows::{RetractRows, WindowColumns, WindowDiff, WindowRows},
+	state::seal::coord::Coord,
+};
 use reifydb_model::{
 	interface::change::{Change, Diff},
 	internal_err,
@@ -15,20 +20,13 @@ use reifydb_value::{
 	value::{Value, duration::Duration, row_number::RowNumber},
 };
 
-use crate::{
-	operator::{
-		aggregation::{
-			accumulator::WindowSlotKey,
-			core::{SlotRow, slots::BoundInput},
-			engine::slot_coord,
-		},
-		state::seal::coord::Coord,
-		window::operator::WindowOperator,
+use crate::operator::{
+	aggregation::{
+		accumulator::WindowSlotKey,
+		core::{SlotRow, slots::BoundInput},
+		engine::slot_coord,
 	},
-	window::{
-		coord::ByDateTime,
-		driver::rows::{RetractRows, WindowColumns, WindowDiff, WindowRows},
-	},
+	window::operator::WindowOperator,
 };
 
 pub struct BuiltinRows<'a> {

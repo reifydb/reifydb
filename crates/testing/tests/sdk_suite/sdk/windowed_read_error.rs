@@ -4,7 +4,7 @@
 use std::{env, process::Command};
 
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::{
 		TailShare, WindowAccumulator,
 		invertible::{moments::Moments, ordf64::OrdF64},

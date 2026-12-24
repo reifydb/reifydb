@@ -7,15 +7,13 @@
 use std::slice::from_ref;
 
 use reifydb_codec::row::operator::state::{OperatorState, decode};
-use reifydb_flow_async::{
-	operator::state::immutable::{endpoint::ImmutableEndpoint, min::ImmutableMin},
-	window::{
-		accumulator::{
-			WindowAccumulator,
-			invertible::{keyed::KeyedInvertibleAccumulator, moments::Moments, ordf64::OrdF64},
-		},
-		coord::ByDateTime,
+use reifydb_flow_window::{
+	accumulator::{
+		WindowAccumulator,
+		invertible::{keyed::KeyedInvertibleAccumulator, moments::Moments, ordf64::OrdF64},
 	},
+	coord::ByDateTime,
+	state::immutable::{endpoint::ImmutableEndpoint, min::ImmutableMin},
 };
 use reifydb_testing::sdk::last_value::LastValue;
 use reifydb_value::factory::time::{at_millis, millis};

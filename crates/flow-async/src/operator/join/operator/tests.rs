@@ -49,6 +49,10 @@ use reifydb_flow::{
 	time_domain::JoinTime,
 	txn::{Find, FlowBatch, FlowGet, Intern, Resolve},
 };
+use reifydb_flow_window::{
+	state::forget_pass::{StoreForgetter, drain, enqueue},
+	timer::Timer,
+};
 use reifydb_model::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion},
@@ -92,12 +96,9 @@ use crate::{
 		host::TxnHostContext,
 		join::{Identity, rows::SideRows, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
-		state::{
-			forget_pass::{StoreForgetter, drain, enqueue},
-			tests::{scan_operator, whole_keyspace},
-		},
+		state::tests::{scan_operator, whole_keyspace},
 	},
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,

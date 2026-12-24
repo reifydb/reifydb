@@ -11,6 +11,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::commit::tracker::TrackerLease;
 use reifydb_flow::{context::FlowContext, time_domain::JoinTime};
+use reifydb_flow_window::drops::DropCounter;
 use reifydb_model::{
 	common::JoinType,
 	flow::operator::LookupObject,
@@ -43,7 +44,6 @@ use super::{
 };
 use crate::{
 	operator::{
-		drops::DropCounter,
 		host::HostContext,
 		join::{
 			column::JoinedRowsCache,

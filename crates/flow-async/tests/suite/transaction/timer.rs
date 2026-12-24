@@ -7,9 +7,10 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
-	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
+	timer::{timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{actors::pending::Pending, interface::catalog::flow::OperatorId, state::timer::TimerKind};
 use reifydb_runtime::context::{
 	RuntimeContext,

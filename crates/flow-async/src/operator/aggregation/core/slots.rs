@@ -8,6 +8,7 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 };
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{coord::ByDateTime, span::WindowSpan};
 use reifydb_model::{error::diagnostic::operation::aggregate_group_by_unkeyable, internal_err, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_value::{
@@ -20,11 +21,8 @@ use reifydb_value::{
 	},
 };
 
-use crate::{
-	operator::aggregation::core::{
-		Aggregation, BatchGroups, SlotColumn, SlotColumns, SlotInput, SlotViews, check_digest_input,
-	},
-	window::{coord::ByDateTime, span::WindowSpan},
+use crate::operator::aggregation::core::{
+	Aggregation, BatchGroups, SlotColumn, SlotColumns, SlotInput, SlotViews, check_digest_input,
 };
 
 pub struct BoundInput {

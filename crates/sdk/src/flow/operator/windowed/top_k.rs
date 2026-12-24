@@ -7,13 +7,11 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
 	row::operator::state::StateCodec,
 };
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, domain::SealDomain},
-	window::{
-		driver::rolling::{RollingHooks, RollingRunner, route_rolling},
-		engine::pane::{PaneApplied, PaneEngine, PanePublisher, PaneSpans},
-		settings::WindowSettings,
-	},
+use reifydb_flow_window::{
+	driver::rolling::{RollingHooks, RollingRunner, route_rolling},
+	engine::pane::{PaneApplied, PaneEngine, PanePublisher, PaneSpans},
+	settings::WindowSettings,
+	state::seal::{coord::Coord, domain::SealDomain},
 };
 use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements},

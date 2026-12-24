@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_flow_window::{coord::ByDateTime, state::seal::rule::output_watermark};
 use reifydb_model::{
 	common::TimeDomain,
 	flow::dag::FlowDag,
@@ -19,9 +20,8 @@ use reifydb_value::{
 
 use crate::{
 	engine::{FlowEngineInner, output_watermark_hold::owed::OwedTimers},
-	operator::{BoxedHostOperator, state::seal::rule::output_watermark},
+	operator::BoxedHostOperator,
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
-	window::coord::ByDateTime,
 };
 
 mod owed;

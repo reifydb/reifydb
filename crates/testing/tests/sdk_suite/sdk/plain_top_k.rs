@@ -7,14 +7,12 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
 	row::{layout::RowLayout, shape::RowShapeField},
 };
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
-		coord::ByDateTime,
-		settings::WindowSettings,
-		span::WindowSpan,
-	},
+use reifydb_flow_window::{
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::coord::Coord,
 };
 use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},

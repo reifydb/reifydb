@@ -57,12 +57,12 @@ pub mod source_watermark;
 pub mod state;
 pub mod substrate;
 
+use reifydb_flow_window::timer::Timer;
 use reifydb_store_operator::api::StateRead;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
-	timer::Timer,
 	transaction::{operator_queue::TxnOperatorQueues, read::flow_merge_pending_iterator, substrate::FlowSubstrate},
 };
 

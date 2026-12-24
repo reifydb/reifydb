@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	coord::{ByDateTime, ByU8},
 	settings::WindowSettings,
 	span::WindowSpan,

@@ -5,6 +5,11 @@ use std::{borrow::Cow, collections::HashMap};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	driver::hooks::{WindowEmits, WindowHooks},
+	span::WindowSpan,
+};
 use reifydb_model::{interface::change::Diff, internal_err};
 use reifydb_value::{
 	error::ValueError,
@@ -12,19 +17,12 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber},
 };
 
-use crate::{
-	operator::{
-		aggregation::{
-			accumulator::RowAccumulator,
-			core::{Aggregation, EmitRow},
-		},
-		state::store,
+use crate::operator::{
+	aggregation::{
+		accumulator::RowAccumulator,
+		core::{Aggregation, EmitRow},
 	},
-	window::{
-		coord::ByDateTime,
-		driver::hooks::{WindowEmits, WindowHooks},
-		span::WindowSpan,
-	},
+	state::store,
 };
 
 pub struct BuiltinRow {

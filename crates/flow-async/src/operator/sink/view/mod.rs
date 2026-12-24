@@ -2,11 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_flow::operator::sink::table::TableSink;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_value::error::ValueError;
 
 use super::{DurableSink, decoded_input, row_ttl::RowTtl};
-use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
 
 impl DurableSink for TableSink {
 	fn id(&self) -> OperatorId {

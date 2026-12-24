@@ -7,6 +7,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::{
@@ -25,7 +26,7 @@ use reifydb_value::{
 
 use crate::{
 	operator::sink::row_ttl::{CUT_PAGE, DueEntry, RowTtl, batch::Batch},
-	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	timer::{extension::TimerExtension, wheel::TimerWheel},
 	transaction::{
 		deferred::DeferredTransaction,
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueue},

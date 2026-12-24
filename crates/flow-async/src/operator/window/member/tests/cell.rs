@@ -5,6 +5,9 @@ use reifydb_codec::row::{
 	operator::state::{OperatorState, decode},
 	pod::EncodedPodRow,
 };
+use reifydb_flow_window::{
+	driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
+};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::KeyspaceId,
@@ -23,7 +26,6 @@ use crate::{
 		window::operator::WindowOperator,
 	},
 	transaction::deferred::DeferredTransaction,
-	window::{driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell},
 };
 
 const HOUR_SEALED: i64 = 4_000_000;

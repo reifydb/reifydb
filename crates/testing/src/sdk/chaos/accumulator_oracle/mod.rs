@@ -3,20 +3,15 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use reifydb_flow_async::{
-	operator::{
-		host::TxnHostContext,
-		state::seal::{
-			coord::{Coord, IsZero},
-			domain::SealDomain,
-		},
-	},
-	transaction::FlowTransaction,
-	window::{
-		accumulator::{Contributions as _, CountedAccumulator, MergeAccumulator, WindowAccumulator, one},
-		coord::ByDateTime,
-		settings::WindowSettings,
-		span::WindowSpan,
+use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
+use reifydb_flow_window::{
+	accumulator::{Contributions as _, CountedAccumulator, MergeAccumulator, WindowAccumulator, one},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::{
+		coord::{Coord, IsZero},
+		domain::SealDomain,
 	},
 };
 use reifydb_model::{

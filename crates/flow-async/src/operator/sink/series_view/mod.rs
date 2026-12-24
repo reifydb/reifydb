@@ -12,6 +12,7 @@ use reifydb_flow::{
 	},
 	writer::series::SeriesRowAddress,
 };
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{
 		catalog::{
@@ -31,7 +32,7 @@ use reifydb_value::{
 };
 
 use super::{DurableSink, decoded_input, row_ttl::RowTtl};
-use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
 
 mod delete;
 mod insert;

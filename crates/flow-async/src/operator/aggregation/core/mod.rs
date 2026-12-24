@@ -9,6 +9,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	operator::map::bind_without_layout,
 };
+use reifydb_flow_window::{coord::ByDateTime, engine::tumbling::TumblingEngine, span::WindowSpan};
 use reifydb_model::{
 	error::diagnostic::flow::aggregate::{
 		flow_digest_accuracy_given_for_digest, flow_digest_accuracy_required, flow_digest_input_rejected,
@@ -35,12 +36,9 @@ use reifydb_value::{
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{
-	operator::aggregation::accumulator::{
-		RowAccumulator,
-		numeric::{avg_type, sum_type},
-	},
-	window::{coord::ByDateTime, engine::tumbling::TumblingEngine, span::WindowSpan},
+use crate::operator::aggregation::accumulator::{
+	RowAccumulator,
+	numeric::{avg_type, sum_type},
 };
 
 mod build;

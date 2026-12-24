@@ -12,19 +12,17 @@ pub mod rows;
 pub mod top_k;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
-use reifydb_flow_async::{
-	operator::state::seal::{coord::Coord, ledger::FiredAt},
-	timer::Timer as FlowTimer,
-	window::{
-		accumulator::{CountedAccumulator, WindowAccumulator},
-		engine::{
-			KeyspaceFamily,
-			config::WindowEngineConfig,
-			pane::{PaneEngine, PaneSpans, RollingIndexEntry, RollingPane},
-		},
-		settings::WindowSettings,
-		span::WindowSpan,
+use reifydb_flow_window::{
+	accumulator::{CountedAccumulator, WindowAccumulator},
+	engine::{
+		KeyspaceFamily,
+		config::WindowEngineConfig,
+		pane::{PaneEngine, PaneSpans, RollingIndexEntry, RollingPane},
 	},
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::{coord::Coord, ledger::FiredAt},
+	timer::Timer as FlowTimer,
 };
 use reifydb_value::config::ExtensionParams;
 

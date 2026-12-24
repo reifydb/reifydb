@@ -16,13 +16,13 @@ use reifydb_flow_async::{
 		HostOperator,
 		apply::{ApplyOperator, output_layout_of},
 	},
-	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
+	timer::{timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::{
 		FlowTransaction,
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
 	},
-	window::engine::tumbling::TumblingIndexEntry,
 };
+use reifydb_flow_window::{engine::tumbling::TumblingIndexEntry, timer::Timer};
 use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::{ChangeVersion, CommitVersion},

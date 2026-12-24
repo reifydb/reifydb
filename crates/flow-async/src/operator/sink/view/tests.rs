@@ -11,6 +11,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::interface::store::SingleVersionGet;
 use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -57,7 +58,6 @@ use reifydb_value::value::{
 
 use crate::{
 	operator::sink::{DurableSink, row_ttl::RowTtl, view::SinkTableViewOperator},
-	timer::Timer,
 	transaction::{
 		FlowTransaction,
 		deferred::{DeferredTransaction, tests::StorageCounts},

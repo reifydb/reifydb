@@ -3,16 +3,14 @@
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::operator::append::AppendOperator;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
 };
 use reifydb_value::error::ValueError;
 
-use crate::{
-	operator::{HostOperator, OperatorOutput, host::HostContext},
-	timer::Timer,
-};
+use crate::operator::{HostOperator, OperatorOutput, host::HostContext};
 
 const CAPABILITIES: &[OperatorCapability] = OperatorCapability::STANDARD;
 

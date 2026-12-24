@@ -23,6 +23,7 @@ members = [
     "crates/flow",
     "crates/flow-async",
     "crates/flow-sync",
+    "crates/flow-window",
     "crates/policy",
     "crates/profiler",
     "crates/macro",
@@ -116,6 +117,7 @@ default-members = [
     "crates/flow",
     "crates/flow-async",
     "crates/flow-sync",
+    "crates/flow-window",
     "crates/policy",
     "crates/profiler",
     "crates/macro",
@@ -265,6 +267,7 @@ reifydb-filter = { version = "0.10.6", path = "crates/filter" }
 reifydb-flow = { version = "0.10.6", path = "crates/flow" }
 reifydb-flow-async = { version = "0.10.6", path = "crates/flow-async" }
 reifydb-flow-sync = { version = "0.10.6", path = "crates/flow-sync" }
+reifydb-flow-window = { version = "0.10.6", path = "crates/flow-window" }
 reifydb-policy = { version = "0.10.6", path = "crates/policy" }
 reifydb-profiler = { version = "0.10.6", path = "crates/profiler" }
 reifydb-runtime = { version = "0.10.6", path = "crates/runtime" }

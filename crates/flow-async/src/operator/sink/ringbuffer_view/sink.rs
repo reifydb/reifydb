@@ -3,6 +3,7 @@
 
 use reifydb_codec::row::view::Row;
 use reifydb_flow::operator::sink::RowWrites;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -21,7 +22,6 @@ use crate::{
 			ringbuffer_view::{SinkRingBufferViewOperator, codec::sequence_ordered_runs},
 		},
 	},
-	timer::Timer,
 	transaction::deferred::DeferredTransaction,
 };
 

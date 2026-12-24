@@ -6,6 +6,7 @@ use reifydb_codec::{
 	row::bytes::{EncodedBytes, SHAPE_HEADER_SIZE, write_storage_time},
 };
 use reifydb_flow::operator::sink::{RowWrite, RowWrites};
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::Pending,
 	interface::catalog::{
@@ -24,7 +25,6 @@ use reifydb_value::{
 use super::{ROW_SCAN_ROWS, RowScans};
 use crate::{
 	operator::sink::row_ttl::RowTtl,
-	timer::Timer,
 	transaction::{FlowTransaction, substrate::tests::persist, tests::FlowTxn},
 };
 

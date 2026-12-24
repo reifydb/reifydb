@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::invertible::entry_map::EntryMapAccumulator, coord::ByDateTime, settings::WindowSettings,
 	span::WindowSpan,
 };

@@ -4,14 +4,12 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField, view::Row};
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::invertible::entry_map::EntryMapAccumulator,
-		coord::{ByDateTime, ByU8},
-		settings::WindowSettings,
-		span::WindowSpan,
-	},
+use reifydb_flow_window::{
+	accumulator::invertible::entry_map::EntryMapAccumulator,
+	coord::{ByDateTime, ByU8},
+	settings::WindowSettings,
+	span::WindowSpan,
+	state::seal::coord::Coord,
 };
 use reifydb_model::{
 	common::{WindowKind, WindowSize},

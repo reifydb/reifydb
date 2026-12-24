@@ -8,7 +8,7 @@ pub(crate) mod timer;
 use std::{ptr, ptr::null_mut, slice::from_raw_parts};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_flow_async::operator::state::cell_close::CELL_SCAN_PAIRS;
+use reifydb_flow_window::state::cell_close::CELL_SCAN_PAIRS;
 use reifydb_model::{
 	actors::pending::PendingWrite,
 	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask},

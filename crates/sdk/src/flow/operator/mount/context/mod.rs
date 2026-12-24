@@ -8,9 +8,8 @@ use reifydb_codec::{
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
 	tag::ValueKind,
 };
-use reifydb_flow_async::operator::{
-	EmittedDiffs, TargetedDiffs, host::HostContext, state::forget_pass_outcome::ForgetPassOutcome,
-};
+use reifydb_flow_async::operator::{EmittedDiffs, TargetedDiffs, host::HostContext};
+use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	common::OperatorClass,
 	error::CoreError,

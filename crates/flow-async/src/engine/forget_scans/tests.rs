@@ -5,6 +5,7 @@ use std::{collections::BTreeSet, ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{actors::flow::ForgetScanned, commit::tracker::WriteTracker};
+use reifydb_flow_window::state::forget_pass::enqueue;
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeDomain},
 	flow::{
@@ -33,7 +34,7 @@ use crate::{
 		host::TxnHostContext,
 		metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
-		state::{due::managed_latest_key, forget_pass::enqueue, tests::whole_keyspace},
+		state::{due::managed_latest_key, tests::whole_keyspace},
 	},
 	transaction::{
 		FlowTransaction,

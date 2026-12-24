@@ -2,13 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
-use reifydb_flow_async::{
-	operator::state::seal::coord::Coord,
-	window::{
-		accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
-		coord::ByDateTime,
-		settings::WindowSettings,
-	},
+use reifydb_flow_window::{
+	accumulator::{MergeAccumulator, TailShare, WindowAccumulator},
+	coord::ByDateTime,
+	settings::WindowSettings,
+	state::seal::coord::Coord,
 };
 use reifydb_model::{
 	common::{OnEmpty, WindowKind, WindowSize},
@@ -201,7 +199,7 @@ macro_rules! sum_operator {
 			fn build_output(
 				&self,
 				group: &String,
-				span: reifydb_flow_async::window::span::WindowSpan<ByDateTime>,
+				span: reifydb_flow_window::span::WindowSpan<ByDateTime>,
 				value: &f64,
 			) -> Option<SumOut> {
 				Some(SumOut {

@@ -4,6 +4,12 @@ use std::collections::HashMap;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::aggregate::SlotKind;
+use reifydb_flow_window::{
+	coord::ByDateTime,
+	driver::{route::Routed, seal::forget_pass, session::route_session, store::WindowStore},
+	state::seal::ledger::FiredAt,
+	timer::Timer,
+};
 use reifydb_model::{
 	interface::change::{Change, Diff},
 	state::timer::TimerKind,
@@ -16,14 +22,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use super::{hooks::BuiltinHooks, operator::WindowOperator, rows::BuiltinRows};
-use crate::{
-	operator::{aggregation::accumulator::SlotContributions, host::HostContext, state::seal::ledger::FiredAt},
-	timer::Timer,
-	window::{
-		coord::ByDateTime,
-		driver::{route::Routed, seal::forget_pass, session::route_session, store::WindowStore},
-	},
-};
+use crate::operator::{aggregation::accumulator::SlotContributions, host::HostContext};
 
 #[instrument(name = "flow::operator::window::tumbling", level = "trace", skip_all)]
 pub fn apply_tumbling_engine(

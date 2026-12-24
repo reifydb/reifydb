@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use reifydb_flow_async::window::{
+use reifydb_flow_window::{
 	accumulator::{MergeAccumulator, TailShare, UnmergeAccumulator, WindowAccumulator},
 	coord::{ByDateTime, ByU8, SlotSpan},
 	driver::rolling::rolling_cutoff,

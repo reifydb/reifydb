@@ -10,6 +10,7 @@ pub mod view;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::operator::source::decode_change_keeping;
+use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	interface::{
 		catalog::{column::Column, flow::OperatorId},
@@ -20,7 +21,7 @@ use reifydb_model::{
 };
 use reifydb_value::error::ValueError;
 
-use crate::{operator::OperatorOutput, timer::Timer, transaction::deferred::DeferredTransaction};
+use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
 
 pub trait DurableSink: Send {
 	fn id(&self) -> OperatorId;

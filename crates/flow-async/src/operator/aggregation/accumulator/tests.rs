@@ -4,6 +4,14 @@
 use std::{str::FromStr, sync::Arc};
 
 use reifydb_codec::row::operator::state::{OperatorState, decode, encode};
+use reifydb_flow_window::{
+	accumulator::{
+		AccumulatorEvents, AccumulatorOp, Applied, Contribution as EventOf, Contributions, CountedAccumulator,
+		WindowAccumulator, one,
+	},
+	span::WindowSpan,
+	state::seal::coord::Coord,
+};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	datetime::DateTime,
@@ -13,23 +21,11 @@ use reifydb_value::value::{
 };
 
 use super::*;
-use crate::{
-	operator::{
-		aggregation::{
-			accumulator::numeric::{avg_type, finalize_compensated, sum_type},
-			core::{
-				SlotColumn, SlotColumns,
-				tests::{slot_column, slot_row},
-			},
-		},
-		state::seal::coord::Coord,
-	},
-	window::{
-		accumulator::{
-			AccumulatorOp, Applied, CountedAccumulator, one,
-			tests::{Op, drive, events as accumulator_events},
-		},
-		span::WindowSpan,
+use crate::operator::aggregation::{
+	accumulator::numeric::{avg_type, finalize_compensated, sum_type},
+	core::{
+		SlotColumn, SlotColumns,
+		tests::{slot_column, slot_row},
 	},
 };
 
@@ -39,6 +35,30 @@ const DECIMAL_5_2: ValueType = ValueType::Decimal {
 	precision: Precision::new(5),
 	scale: Scale::new(2),
 };
+
+enum Op<Contribution> {
+	Add(Contribution),
+	Remove(Contribution),
+}
+
+fn drive<A: WindowAccumulator>(accumulator: &mut A, ops: &[Op<EventOf<A>>]) {
+	for op in ops {
+		match op {
+			Op::Add(c) => accumulator.add(one::<A::Contributions>(c.clone()).slice()),
+			Op::Remove(c) => accumulator.remove(one::<A::Contributions>(c.clone()).slice()),
+		}
+	}
+}
+
+fn accumulator_events<X: Contributions>(
+	ops: impl IntoIterator<Item = (AccumulatorOp, X::Item)>,
+) -> AccumulatorEvents<X> {
+	let mut events = AccumulatorEvents::new();
+	for (op, contribution) in ops {
+		events.push(op, contribution);
+	}
+	events
+}
 
 fn i4(v: i32) -> Option<Value> {
 	Some(Value::Int32(v))

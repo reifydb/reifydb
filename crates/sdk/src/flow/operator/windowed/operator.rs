@@ -4,17 +4,15 @@
 use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_flow_async::{
-	operator::state::seal::domain::SealDomain,
-	window::{
-		accumulator::{
-			Contribution as AccumulatorContribution, CountedAccumulator, MergeAccumulator, TailShare,
-			UnmergeAccumulator, WindowAccumulator,
-		},
-		engine::daba::Merge,
-		settings::WindowSettings,
-		span::{WindowAnchor, WindowSpan},
+use reifydb_flow_window::{
+	accumulator::{
+		Contribution as AccumulatorContribution, CountedAccumulator, MergeAccumulator, TailShare,
+		UnmergeAccumulator, WindowAccumulator,
 	},
+	engine::daba::Merge,
+	settings::WindowSettings,
+	span::{WindowAnchor, WindowSpan},
+	state::seal::domain::SealDomain,
 };
 use reifydb_model::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
 use reifydb_value::config::ExtensionParams;
