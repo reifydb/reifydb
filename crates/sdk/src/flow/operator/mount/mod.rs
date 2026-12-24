@@ -9,10 +9,7 @@ use std::{
 	panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
 };
 
-use reifydb_codec::{
-	row::{layout::RowLayout, view::Row},
-	tag::ValueKind,
-};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_flow_async::operator::{
 	BoxedHostOperator, HostOperator, OperatorOutput, apply::declared_layout, host::HostContext,
 };
@@ -36,10 +33,8 @@ use crate::{
 	error::SdkError,
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
-		column::{
-			operator::{OperatorColumn, reads_entry_ids},
-			sink::emitted_types,
-		},
+		column::operator::{OperatorColumn, reads_entry_ids},
+		context::check::{check_emitted, check_inputs},
 		mount::context::InProcessContext,
 		timer::Timer as SdkTimer,
 		view::in_process::{DictionaryValues, InProcessChangeView, entry_ids},
@@ -93,68 +88,6 @@ fn dictionary_values(
 		values.insert(position, entries);
 	}
 	Ok(values)
-}
-
-fn check_emitted<C: OperatorMetadata>(emitted: &[&[(&str, ValueKind, bool)]]) -> Result<(), SdkError> {
-	let declared = C::OUTPUT_COLUMNS;
-	if declared.is_empty() {
-		return Ok(());
-	}
-	for columns in emitted {
-		if columns.len() != declared.len() {
-			return Err(SdkError::DeclarationMismatch(format!(
-				"{} emits {} columns but declares {} output columns",
-				C::NAME,
-				columns.len(),
-				declared.len()
-			)));
-		}
-		let emitted_types = emitted_types(columns, declared)?;
-		for (((name, _, optional), emitted_type), column) in columns.iter().zip(emitted_types).zip(declared) {
-			let declared_type = column.type_constraint.get_type();
-			if *name != column.name || emitted_type != declared_type {
-				return Err(SdkError::DeclarationMismatch(format!(
-					"{} emits {} of {:?} but declares {} of {:?}",
-					C::NAME,
-					name,
-					emitted_type,
-					column.name,
-					declared_type
-				)));
-			}
-			let declared_optional = column.type_constraint.is_optional();
-			if *optional != declared_optional {
-				return Err(SdkError::DeclarationMismatch(format!(
-					"{} emits {} with optional {} but declares {} with optional {}",
-					C::NAME,
-					name,
-					optional,
-					column.name,
-					declared_optional
-				)));
-			}
-		}
-	}
-	Ok(())
-}
-
-fn check_inputs<C: OperatorMetadata>(layout: &RowLayout) -> Result<(), SdkError> {
-	for column in C::INPUT_COLUMNS {
-		let declared_optional = column.type_constraint.is_optional();
-		let arrives_optional = layout
-			.columns()
-			.iter()
-			.any(|arriving| arriving.name == column.name && arriving.field_type.optional);
-		if arrives_optional && !declared_optional {
-			return Err(SdkError::DeclarationMismatch(format!(
-				"{} receives {} with optional true but declares {} with optional false",
-				C::NAME,
-				column.name,
-				column.name
-			)));
-		}
-	}
-	Ok(())
 }
 
 fn diff_side(diff: &Diff, post: bool) -> Option<&[Row]> {
@@ -212,7 +145,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 
 	fn bind_layouts(&mut self, input: Option<RowLayout>, _output: Option<RowLayout>) -> Result<(), ValueError> {
 		if let Some(layout) = input.as_ref() {
-			check_inputs::<C>(layout)?;
+			check_inputs(C::NAME, C::INPUT_COLUMNS, layout)?;
 		}
 		self.input = input;
 		Ok(())
@@ -242,7 +175,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 			let logic = &mut self.logic;
 			run_or_abort(self.operator, "apply", || logic.apply(&mut ctx, view));
 		}
-		check_emitted::<C>(&ctx.take_emitted())?;
+		check_emitted(C::NAME, C::OUTPUT_COLUMNS, &ctx.take_emitted())?;
 		let diffs = ctx.take_diffs()?;
 		Ok(OperatorOutput::targeted(diffs, changed_at))
 	}
@@ -263,7 +196,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HostOperator for GuestAdap
 				)
 			});
 		}
-		check_emitted::<C>(&ctx.take_emitted())?;
+		check_emitted(C::NAME, C::OUTPUT_COLUMNS, &ctx.take_emitted())?;
 		let diffs = ctx.take_diffs()?;
 		if diffs.is_empty() {
 			return Ok(None);

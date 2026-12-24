@@ -12,7 +12,6 @@ use reifydb_flow_async::operator::{EmittedDiffs, TargetedDiffs, host::HostContex
 use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_model::{
 	common::OperatorClass,
-	error::CoreError,
 	interface::{catalog::flow::OperatorId, change::Diff},
 	key::operator::state::{KeyspaceId, group::GroupId},
 	state::{
@@ -36,7 +35,9 @@ use crate::{
 		column::{operator::OperatorColumn, row::Row, sink::in_process::InProcessRowSink},
 		context::{
 			CustomClass, GuestContext, GuestEmit, GuestEmitContext, GuestUpdateEmit, StateTarget, Target,
-			WindowClass, check::check_row_number_keys,
+			WindowClass,
+			check::{check_row_number_keys, reject_reserved_kind, reject_unique_rearm},
+			classed::ClassedState,
 		},
 		state::{decode_payload, encode_payload},
 	},
@@ -46,26 +47,6 @@ mod state;
 
 fn to_sdk_err<E: ToString>(e: E) -> SdkError {
 	SdkError::Other(e.to_string())
-}
-
-fn reject_reserved_kind(kind: TimerKind) -> Result<(), SdkError> {
-	if kind == TimerKind::ForgetPass {
-		return Err(ValueError::from(CoreError::OperatorTimerKindReserved {
-			kind: kind.name(),
-		})
-		.into());
-	}
-	Ok(())
-}
-
-fn reject_unique_rearm(kind: TimerKind) -> Result<(), SdkError> {
-	if kind.is_unique() {
-		return Err(ValueError::from(CoreError::OperatorTimerKindNotBatched {
-			kind: kind.name(),
-		})
-		.into());
-	}
-	Ok(())
 }
 
 fn decode<T: OperatorState>(row: &EncodedPodRow) -> Result<T, SdkError> {
@@ -185,11 +166,6 @@ pub struct InProcessState<'a> {
 	host: *mut (dyn HostContext + 'a),
 	class: OperatorClass,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
-}
-
-pub struct InProcessClassState<'a, C> {
-	state: InProcessState<'a>,
-	_class: PhantomData<fn() -> C>,
 }
 
 impl StateTarget for InProcessContext<'_> {
@@ -354,7 +330,7 @@ impl GuestEmitContext for InProcessContext<'_> {
 
 impl<C> GuestContext<C> for InProcessContext<'_> {
 	type State<'s>
-		= InProcessClassState<'s, C>
+		= ClassedState<InProcessState<'s>, C>
 	where
 		Self: 's,
 		C: CustomClass;
@@ -369,18 +345,15 @@ impl<C> GuestContext<C> for InProcessContext<'_> {
 		unsafe { (*self.host).state_forgets_groups() }
 	}
 
-	fn state(&mut self) -> InProcessClassState<'_, C>
+	fn state(&mut self) -> ClassedState<InProcessState<'_>, C>
 	where
 		C: CustomClass,
 	{
-		InProcessClassState {
-			state: InProcessState {
-				host: self.host,
-				class: C::CLASS,
-				_marker: PhantomData,
-			},
-			_class: PhantomData,
-		}
+		ClassedState::new(InProcessState {
+			host: self.host,
+			class: C::CLASS,
+			_marker: PhantomData,
+		})
 	}
 	fn window_state(&mut self) -> InProcessState<'_>
 	where

@@ -13,10 +13,10 @@ use crate::{
 	error::SdkError,
 	flow::operator::{
 		context::{
-			ClassBatch, ClassState, CustomClass, GuestBound, GuestState,
+			GuestBound, GuestState,
 			check::{check_class_batch, class_framed, class_keyspace, guest_sweep_mask},
 		},
-		mount::context::{InProcessClassState, InProcessState, decode, encode, to_sdk_err},
+		mount::context::{InProcessState, decode, encode, to_sdk_err},
 	},
 };
 
@@ -172,41 +172,5 @@ impl GuestState for InProcessState<'_> {
 		// SAFETY: host is the &'a mut dyn HostContext InProcessContext::new was built from;
 		// PhantomData keeps that borrow live for 'a and this handle holds it exclusively.
 		unsafe { (*self.host).state_last(range) }.map_err(to_sdk_err)
-	}
-}
-
-impl<C> ClassState<C> for InProcessClassState<'_, C>
-where
-	C: CustomClass,
-{
-	fn get<T>(&self, keys: &[C::Key]) -> Result<Vec<Option<T>>, SdkError>
-	where
-		T: OperatorState,
-	{
-		ClassState::<C>::get(&self.state, keys)
-	}
-	fn set<T>(&mut self, rows: &[(C::Key, T)]) -> Result<(), SdkError>
-	where
-		T: OperatorState,
-	{
-		ClassState::<C>::set(&mut self.state, rows)
-	}
-	fn remove(&mut self, keys: &[C::Key]) -> Result<(), SdkError> {
-		ClassState::<C>::remove(&mut self.state, keys)
-	}
-	fn contains(&self, keys: &[C::Key]) -> Result<Vec<bool>, SdkError> {
-		ClassState::<C>::contains(&self.state, keys)
-	}
-	fn batch<T>(&mut self, keys: &[C::Key]) -> Result<ClassBatch<C, T>, SdkError>
-	where
-		T: OperatorState,
-	{
-		ClassState::<C>::batch(&mut self.state, keys)
-	}
-	fn write_batch<T>(&mut self, batch: ClassBatch<C, T>) -> Result<(), SdkError>
-	where
-		T: OperatorState,
-	{
-		ClassState::<C>::write_batch(&mut self.state, batch)
 	}
 }

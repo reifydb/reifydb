@@ -6,7 +6,6 @@ mod guest_state;
 mod target;
 
 use core::ffi::c_void;
-use std::marker::PhantomData;
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -271,11 +270,6 @@ impl ExternCContext {
 pub struct ClassFramedState<'a> {
 	state: State<'a>,
 	class: OperatorClass,
-}
-
-pub struct ExternCClassState<'a, C> {
-	state: ClassFramedState<'a>,
-	_class: PhantomData<fn() -> C>,
 }
 
 impl GuestState for ClassFramedState<'_> {

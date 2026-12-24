@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod check;
+pub mod classed;
 
 use std::{collections::HashMap, marker::PhantomData, ops::Bound};
 

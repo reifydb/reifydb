@@ -31,7 +31,10 @@ use super::{ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, RowCel
 use crate::flow::operator::view::in_process::cell::column_read;
 use crate::{
 	error::SdkError,
-	flow::operator::view::in_process::cell::{cell, missing_entry, read_cell},
+	flow::{
+		operator::view::in_process::cell::{cell, missing_entry, read_cell},
+		port::DiffDictionaries,
+	},
 };
 
 mod cell;
@@ -396,15 +399,15 @@ impl<'a> InProcessDiffView<'a> {
 	fn new(
 		diff: &'a Diff,
 		layout: &'a RowLayout,
-		dictionary: Option<&'a [DictionaryValues; 2]>,
+		dictionary: Option<(&'a DictionaryValues, &'a DictionaryValues)>,
 	) -> Result<Self, SdkError> {
 		let side = |rows: Option<&'a [Row]>, dictionary: Option<&'a DictionaryValues>| {
 			rows.map(|rows| RowColumns::new(rows, layout, dictionary).map(Rc::new)).transpose()
 		};
 		Ok(Self {
 			kind: diff.kind(),
-			pre: side(diff.pre().map(|rows| &**rows), dictionary.map(|[pre, _]| pre))?,
-			post: side(diff.post().map(|rows| &**rows), dictionary.map(|[_, post]| post))?,
+			pre: side(diff.pre().map(|rows| &**rows), dictionary.map(|(pre, _)| pre))?,
+			post: side(diff.post().map(|rows| &**rows), dictionary.map(|(_, post)| post))?,
 		})
 	}
 }
@@ -442,11 +445,34 @@ impl<'a> InProcessChangeView<'a> {
 		layout: &'a RowLayout,
 		dictionary: &'a [[DictionaryValues; 2]],
 	) -> Result<Self, SdkError> {
+		Self::read(change, layout, |index| dictionary.get(index).map(|[pre, post]| (pre, post)))
+	}
+
+	pub(crate) fn resolved(
+		change: &'a Change,
+		layout: &'a RowLayout,
+		dictionaries: &'a [DiffDictionaries],
+	) -> Result<Self, SdkError> {
+		if dictionaries.len() != change.diffs.len() {
+			return Err(SdkError::InvalidInput(format!(
+				"a change of {} diffs arrived with dictionary values for {}",
+				change.diffs.len(),
+				dictionaries.len()
+			)));
+		}
+		Self::read(change, layout, |index| dictionaries.get(index).map(|side| (&side.pre, &side.post)))
+	}
+
+	fn read(
+		change: &'a Change,
+		layout: &'a RowLayout,
+		dictionary: impl Fn(usize) -> Option<(&'a DictionaryValues, &'a DictionaryValues)>,
+	) -> Result<Self, SdkError> {
 		let diffs = change
 			.diffs
 			.iter()
 			.enumerate()
-			.map(|(index, diff)| InProcessDiffView::new(diff, layout, dictionary.get(index)))
+			.map(|(index, diff)| InProcessDiffView::new(diff, layout, dictionary(index)))
 			.collect::<Result<Vec<_>, SdkError>>()?;
 		Ok(Self {
 			diffs,
