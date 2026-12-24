@@ -55,7 +55,7 @@ use crate::{
 		binding::Binding,
 		builders::TestChangeBuilder,
 		in_process::{
-			counting::{Call, CountingHost},
+			counting::{Call, CountingHost, drop_host_only_calls},
 			harness::{
 				builder::InProcessOperatorHarnessBuilder,
 				members::{host_of, silent_member_output},
@@ -147,7 +147,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			key: EncodedKey::new(key),
 		};
 		let output = match self.calls.as_mut() {
-			Some(calls) => self.operator.on_timer(&mut CountingHost::new(host, calls), timer)?,
+			Some(calls) => {
+				let output = self.operator.on_timer(&mut CountingHost::new(host, calls), timer);
+				drop_host_only_calls(calls);
+				output?
+			}
 			None => self.operator.on_timer(&mut { host }, timer)?,
 		};
 		let version = ChangeVersion::from(self.version());

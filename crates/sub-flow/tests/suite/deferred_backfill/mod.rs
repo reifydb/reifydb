@@ -42,6 +42,7 @@ use reifydb_sdk::{
 		ManagedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed},
+		kind::{ManagedKind, OperatorKind},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
@@ -1839,6 +1840,10 @@ impl OperatorMetadata for Tally {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for Tally {
+	type Kind = ManagedKind;
+}
+
 impl ManagedOperator for Tally {
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Tally)
@@ -1891,7 +1896,7 @@ fn managed_memory(batch: u16) -> TestDb {
 	let db = TestDb::builder()
 		.running_clock()
 		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
-		.with_flow(|f| f.register_managed_operator::<Tally>())
+		.with_flow(|f| f.register_operator::<Tally>())
 		.memory();
 	timed(&db);
 	db
@@ -1901,7 +1906,7 @@ fn managed_sqlite(path: &Path) -> TestDb {
 	TestDb::builder()
 		.running_clock()
 		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
-		.with_flow(|f| f.register_managed_operator::<Tally>())
+		.with_flow(|f| f.register_operator::<Tally>())
 		.sqlite(SqliteConfig::new(path))
 }
 

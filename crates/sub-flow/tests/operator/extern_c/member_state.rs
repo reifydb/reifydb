@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::Cell, ptr, slice::from_ref};
+use std::{cell::Cell, collections::HashMap, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_flow_async::{
@@ -9,8 +9,9 @@ use reifydb_flow_async::{
 	timer::wheel::TimerWheel,
 	transaction::FlowTransaction,
 };
+use reifydb_flow_host::operator::PortOperator;
 use reifydb_model::{
-	common::{CommitVersion, OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
+	common::{CommitVersion, WindowNeeds, WindowRequirements, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::{
 		keyspace::suffix_width_of,
@@ -26,16 +27,16 @@ use reifydb_sdk::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
-		extern_c::binding::exports::{create_descriptor, create_operator_instance},
 		view::ChangeView,
 		windowed::member_store::MemberStore,
 	},
 };
-use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
 use reifydb_testing::sdk::{
 	builders::row_layout, in_process::transaction::TestFlowTransaction, operator::change::trigger,
 };
 use reifydb_value::{config::ExtensionParams, error::ValueError, value::datetime::DateTime};
+
+use super::extern_c_guest;
 
 const NODE: OperatorId = OperatorId(7);
 const STATE_A: OperatorId = OperatorId(71);
@@ -98,11 +99,8 @@ impl MountedOperator for MemberProbe {
 
 fn apply_naming(txn: &mut TestFlowTransaction, state: OperatorId) -> Result<(), ValueError> {
 	NAMED_STATE.with(|cell| cell.set(state));
-	// SAFETY: both param pointers are null with zero length, and the handle frees the instance on drop.
-	let instance = unsafe { create_operator_instance::<MemberProbe>(ptr::null(), 0, ptr::null(), 0, NODE.0) };
-	assert!(!instance.is_null(), "the guest refused to create the operator");
-	let mut handle =
-		ExternCOperatorHandle::new(create_descriptor::<MemberProbe>(), OperatorClass::Windowed, instance, NODE);
+	let params = ExtensionParams::new("params", HashMap::new());
+	let mut handle = PortOperator::create(extern_c_guest::<MemberProbe>(), NODE, &params, &ApplyWith::default())?;
 
 	let change = trigger();
 	let shape = change.diffs[0].post().expect("the trigger inserts")[0].bases()[0].shape().clone();

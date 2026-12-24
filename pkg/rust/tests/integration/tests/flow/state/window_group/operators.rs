@@ -12,6 +12,7 @@ use reifydb::{
 			OperatorMetadata,
 			column::operator::OperatorColumn,
 			context::{GuestContext, Windowed},
+			kind::{CarryKind, OperatorKind, WindowedKind},
 			view::{ColumnsView, RowView},
 			windowed::operator::{CarryEmit, Emit, NoRolling, WindowedOperator},
 		},
@@ -143,6 +144,10 @@ impl OperatorMetadata for GroupPlain {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for GroupPlain {
+	type Kind = WindowedKind;
+}
+
 #[reifydb::r#macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
 pub struct GroupCarryWindow {
@@ -271,4 +276,8 @@ impl OperatorMetadata for GroupCarry {
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for GroupCarry {
+	type Kind = CarryKind;
 }

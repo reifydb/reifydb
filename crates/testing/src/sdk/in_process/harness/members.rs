@@ -18,7 +18,11 @@ use reifydb_sdk::{
 use reifydb_value::error::ValueError;
 
 use crate::sdk::{
-	in_process::{counting::CountingHost, harness::InProcessOperatorHarness, transaction::TestFlowTransaction},
+	in_process::{
+		counting::{CountingHost, drop_host_only_calls},
+		harness::InProcessOperatorHarness,
+		transaction::TestFlowTransaction,
+	},
 	laid::assert_change_declared_optional,
 };
 
@@ -63,7 +67,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		}
 		let host = host_of(&mut self.txn, &self.operator, self.operator_id);
 		Ok(match self.calls.as_mut() {
-			Some(calls) => self.operator.apply(&mut CountingHost::new(host, calls), input)?,
+			Some(calls) => {
+				let output = self.operator.apply(&mut CountingHost::new(host, calls), input);
+				drop_host_only_calls(calls);
+				output?
+			}
 			None => self.operator.apply(&mut { host }, input)?,
 		})
 	}

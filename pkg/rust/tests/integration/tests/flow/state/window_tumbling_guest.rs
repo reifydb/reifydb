@@ -14,6 +14,7 @@ use reifydb::{
 			OperatorMetadata,
 			column::operator::OperatorColumn,
 			context::{GuestContext, Windowed},
+			kind::{OperatorKind, WindowedKind},
 			view::{ColumnsView, RowView},
 			windowed::operator::{Emit, NoRolling, WindowedOperator},
 		},
@@ -147,9 +148,13 @@ impl OperatorMetadata for GuestTumbling {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for GuestTumbling {
+	type Kind = WindowedKind;
+}
+
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
-	TestDb::builder().running_clock().with_flow(|f| f.register_windowed_operator::<GuestTumbling>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<GuestTumbling>()).memory()
 }
 
 fn guest_operator(db: &TestDb) -> u64 {

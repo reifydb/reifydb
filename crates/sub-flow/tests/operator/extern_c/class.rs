@@ -1,26 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::Cell, ptr};
+use std::{cell::Cell, collections::HashMap};
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow_async::operator::{HostOperator, host::TxnHostContext};
+use reifydb_flow_host::{operator::PortOperator, shim::extern_c::ExternC};
 use reifydb_model::{
 	common::OperatorClass,
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::state::range::unmanaged_key,
+	metrics::heap::OperatorSample,
 	operator_with::ApplyWith,
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::operator::{
-		OperatorMetadata, UnmanagedMount, UnmanagedOperator,
-		column::operator::OperatorColumn,
-		context::{ClassState, GuestContext, Unmanaged},
-		extern_c::binding::exports::{create_descriptor, create_operator_instance},
-		view::ChangeView,
+	flow::{
+		operator::{
+			OperatorMetadata, UnmanagedMount, UnmanagedOperator,
+			column::operator::OperatorColumn,
+			context::{ClassState, GuestContext, Unmanaged},
+			timer::Timer,
+			view::ChangeView,
+		},
+		port::{CallInfo, DiffDictionaries, GuestPort, GuestPortClient, HostPort, OperatorDescriptor},
 	},
 };
-use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
 use reifydb_testing::{
 	engine::TestEngine,
 	sdk::{
@@ -29,6 +34,8 @@ use reifydb_testing::{
 	},
 };
 use reifydb_value::config::ExtensionParams;
+
+use super::extern_c_guest;
 
 thread_local! {
 	static WRITE_ACCEPTED: Cell<Option<bool>> = const { Cell::new(None) };
@@ -60,9 +67,50 @@ impl UnmanagedOperator for WriteProbe {
 	}
 }
 
+struct Declaring {
+	class: OperatorClass,
+	guest: GuestPortClient<ExternC>,
+}
+
+impl GuestPort for Declaring {
+	fn describe(&mut self) -> Result<OperatorDescriptor, SdkError> {
+		Ok(OperatorDescriptor {
+			class: self.class,
+			..self.guest.describe()?
+		})
+	}
+
+	fn create(&mut self, operator: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<(), SdkError> {
+		self.guest.create(operator, params, with)
+	}
+
+	fn bind(&mut self, input: &RowLayout) -> Result<(), SdkError> {
+		self.guest.bind(input)
+	}
+
+	fn apply(
+		&mut self,
+		host: &mut impl HostPort,
+		info: CallInfo,
+		change: &Change,
+		dictionaries: &[DiffDictionaries],
+	) -> Result<(), SdkError> {
+		self.guest.apply(host, info, change, dictionaries)
+	}
+
+	fn on_timer(&mut self, host: &mut impl HostPort, info: CallInfo, timer: Timer<'_>) -> Result<(), SdkError> {
+		self.guest.on_timer(host, info, timer)
+	}
+
+	fn sample(&mut self) -> Result<Option<OperatorSample>, SdkError> {
+		self.guest.sample()
+	}
+}
+
 #[test]
-fn the_handle_hands_its_own_class_to_the_host_state_checks() {
-	// A handle that forwards any class but its own lets a guest write keyspaces its class must never reach.
+fn the_declared_class_is_the_one_the_host_state_checks_use() {
+	// An operator that checks any class but the declared one lets a guest write keyspaces its class must never
+	// reach.
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let id = OperatorId(7);
@@ -70,28 +118,27 @@ fn the_handle_hands_its_own_class_to_the_host_state_checks() {
 	for (class, expected) in
 		[(OperatorClass::Unmanaged, true), (OperatorClass::Managed, false), (OperatorClass::Nostate, false)]
 	{
-		// SAFETY: both param pointers are null with zero length, and the handle frees the instance on drop.
-		let instance = unsafe {
-			create_operator_instance::<UnmanagedMount<WriteProbe>>(ptr::null(), 0, ptr::null(), 0, id.0)
-		};
-		let mut handle = ExternCOperatorHandle::new(
-			create_descriptor::<UnmanagedMount<WriteProbe>>(),
+		let guest = Declaring {
 			class,
-			instance,
-			id,
-		);
+			guest: extern_c_guest::<UnmanagedMount<WriteProbe>>(),
+		};
+		let params = ExtensionParams::new("params", HashMap::new());
+		let mut handle =
+			PortOperator::create(guest, id, &params, &ApplyWith::default()).expect("the probe is created");
 
 		let change = trigger();
 		let shape = change.diffs[0].post().expect("the trigger inserts")[0].bases()[0].shape().clone();
 		let layout = row_layout(&shape).expect("the trigger shape has a layout");
 		let output = handle.output_layout().expect("the probe reports its output layout");
 		handle.bind_layouts(Some(layout), output).expect("the trigger layout binds");
-		handle.apply(&mut TxnHostContext::new(&mut txn, id), change).expect("the probe never fails");
+		let applied = handle.apply(&mut TxnHostContext::new(&mut txn, id), change);
 
 		assert_eq!(
 			WRITE_ACCEPTED.with(Cell::take),
 			Some(expected),
 			"an unmanaged key written under class {class:?}"
 		);
+		// The probe hides the refusal, so the operator must fail the apply itself.
+		assert_eq!(applied.is_ok(), expected, "an apply that wrote an unmanaged key under class {class:?}");
 	}
 }

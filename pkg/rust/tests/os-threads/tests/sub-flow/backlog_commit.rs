@@ -18,10 +18,8 @@ const ROUNDS: usize = 3;
 const T0: &str = "2026-01-01T00:00:00Z";
 
 fn memory_db() -> TestDb {
-	let mut db = TestDb::builder()
-		.running_clock()
-		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-		.memory();
+	let mut db =
+		TestDb::builder().running_clock().with_flow(|f| f.register_operator::<GatedPassThrough>()).memory();
 	db.hold_commits();
 	db
 }
@@ -30,7 +28,7 @@ fn memory_db_without_commit_log() -> TestDb {
 	let mut db = TestDb::builder()
 		.running_clock()
 		.with_wal(|wal| wal.mode(WalMode::Off))
-		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.with_flow(|f| f.register_operator::<GatedPassThrough>())
 		.memory();
 	db.hold_commits();
 	db

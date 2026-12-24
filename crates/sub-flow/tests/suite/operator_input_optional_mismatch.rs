@@ -14,6 +14,7 @@ use reifydb_sdk::{
 		NostateOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Nostate},
+		kind::{NostateKind, OperatorKind},
 		view::ChangeView,
 	},
 };
@@ -51,6 +52,10 @@ impl OperatorMetadata for LenientProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for LenientProbe {
+	type Kind = NostateKind;
+}
+
 impl NostateOperator for LenientProbe {
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(LenientProbe)
@@ -72,6 +77,10 @@ impl OperatorMetadata for StrictProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for StrictProbe {
+	type Kind = NostateKind;
+}
+
 impl NostateOperator for StrictProbe {
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(StrictProbe)
@@ -82,11 +91,8 @@ impl NostateOperator for StrictProbe {
 	}
 }
 
-fn open<O: NostateOperator + OperatorMetadata + 'static>(path: &Path) -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.with_flow(|f| f.register_nostate_operator::<O>())
-		.sqlite(SqliteConfig::new(path))
+fn open<O: OperatorKind>(path: &Path) -> TestDb {
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<O>()).sqlite(SqliteConfig::new(path))
 }
 
 fn flow_status(db: &TestDb) -> HealthStatus {
@@ -153,7 +159,7 @@ fn an_operator_upgraded_to_require_an_optional_input_poisons_with_the_real_messa
 #[test]
 fn creating_a_view_whose_operator_requires_an_optional_input_is_refused_with_flow_100() {
 	// The create check must refuse the mismatch as a user error naming operator and column, never INTERNAL_ERROR.
-	let db = TestDb::builder().running_clock().with_flow(|f| f.register_nostate_operator::<StrictProbe>()).memory();
+	let db = TestDb::builder().running_clock().with_flow(|f| f.register_operator::<StrictProbe>()).memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: Option(int32) }");
 

@@ -18,6 +18,7 @@ use reifydb_sdk::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Target, Unmanaged},
+		kind::{OperatorKind, UnmanagedKind},
 		view::{ChangeView, ColumnsView, DiffView},
 	},
 	row,
@@ -59,6 +60,10 @@ impl OperatorMetadata for SlowCounter {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for SlowCounter {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for SlowCounter {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -90,7 +95,7 @@ impl UnmanagedOperator for SlowCounter {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<SlowCounter>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<SlowCounter>()).memory()
 }
 
 #[test]

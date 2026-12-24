@@ -16,6 +16,7 @@ use reifydb_sdk::{
 		ManagedOperator, OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed, Unmanaged},
+		kind::{ManagedKind, OperatorKind, UnmanagedKind},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
@@ -48,6 +49,10 @@ impl OperatorMetadata for Tally {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for Tally {
+	type Kind = ManagedKind;
 }
 
 impl ManagedOperator for Tally {
@@ -90,6 +95,10 @@ impl OperatorMetadata for Untracked {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for Untracked {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for Untracked {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -104,14 +113,14 @@ impl UnmanagedOperator for Untracked {
 fn memory() -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
+		.with_flow(|f| f.register_operator::<Tally>().register_operator::<Untracked>())
 		.memory()
 }
 
 fn sqlite(path: &Path) -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_managed_operator::<Tally>().register_unmanaged_operator::<Untracked>())
+		.with_flow(|f| f.register_operator::<Tally>().register_operator::<Untracked>())
 		.sqlite(SqliteConfig::new(path))
 }
 

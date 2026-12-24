@@ -14,9 +14,9 @@ use reifydb_model::{
 };
 use reifydb_sdk::flow::{
 	operator::context::Target,
-	port::{EmitDiff, PortColumn},
+	port::{EmitDiff, HostPort, PortColumn},
 };
-use reifydb_testing::sdk::operator::change::trigger;
+use reifydb_testing::sdk::{in_process::counting::CountingHost, operator::change::trigger};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -238,6 +238,27 @@ fn a_dictionary_id_must_have_the_width_of_the_bound_dictionary() {
 		answer.expect("an id of the dictionary's own width is sound");
 	}
 	refused(&output, emitted([mint_cell(DictionaryEntryId::U64(1))], 1), "emits mint of");
+}
+
+#[test]
+fn the_id_width_of_a_dictionary_is_looked_up_once_per_bind() {
+	// Without the kept width every emitted batch pays a catalog lookup per dictionary column.
+	let mut fixture = Fixture::new();
+	fixture.dictionary(&[Value::utf8("usdc")]);
+	let bound = layout(&[("mint", mint_id_type(), false, Some(MINTS))]);
+	let mut output = EmitCheck::declared("scripted", &[column("mint", TypeConstraint::of(mint_id_type()))]);
+	for bind in 1..=2 {
+		output.bind(&bound);
+		let mut calls = Vec::new();
+		for number in 1..=3 {
+			let mut host = CountingHost::new(fixture.host(), &mut calls);
+			let mut dispatcher = HostDispatcher::new(&mut host, OPERATOR, OperatorClass::Nostate, &output);
+			let row = emitted([mint_cell(DictionaryEntryId::U32(1))], number);
+			dispatcher.emit(all(Diff::insert(vec![row.clone(), row]))).unwrap();
+			dispatcher.finish().unwrap();
+		}
+		assert_eq!(calls, [("dictionary_id_type", 1)], "lookups after bind {bind}");
+	}
 }
 
 #[test]

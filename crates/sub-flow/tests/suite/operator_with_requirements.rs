@@ -22,6 +22,7 @@ use reifydb_sdk::{
 		UnmanagedMount, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Managed, Nostate, Unmanaged, Windowed},
+		kind::{CarryKind, ManagedKind, NostateKind, OperatorKind, TopKKind, UnmanagedKind, WindowedKind},
 		view::{ChangeView, ColumnsView},
 		windowed::operator::{AllKinds, CarryEmit, Emit, NoRolling, WindowedOperator},
 	},
@@ -59,6 +60,10 @@ impl OperatorMetadata for NostateProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for NostateProbe {
+	type Kind = NostateKind;
+}
+
 impl NostateOperator for NostateProbe {
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(NostateProbe)
@@ -78,6 +83,10 @@ impl OperatorMetadata for ManagedProbe {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for ManagedProbe {
+	type Kind = ManagedKind;
 }
 
 impl ManagedOperator for ManagedProbe {
@@ -101,6 +110,10 @@ impl OperatorMetadata for UnmanagedProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for UnmanagedProbe {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for UnmanagedProbe {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -117,9 +130,9 @@ fn memory() -> TestDb {
 	TestDb::builder()
 		.running_clock()
 		.with_flow(|f| {
-			f.register_nostate_operator::<NostateProbe>()
-				.register_managed_operator::<ManagedProbe>()
-				.register_unmanaged_operator::<UnmanagedProbe>()
+			f.register_operator::<NostateProbe>()
+				.register_operator::<ManagedProbe>()
+				.register_operator::<UnmanagedProbe>()
 		})
 		.memory()
 }
@@ -393,7 +406,7 @@ row!(RankedRow {
 });
 
 macro_rules! window_probe {
-	($probe:ident, $name:literal, $coord:ty, $kinds:ty, $output:ty) => {
+	($probe:ident, $name:literal, $kind:ty, $coord:ty, $kinds:ty, $output:ty) => {
 		struct $probe;
 
 		impl OperatorMetadata for $probe {
@@ -403,6 +416,10 @@ macro_rules! window_probe {
 			const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+		}
+
+		impl OperatorKind for $probe {
+			type Kind = $kind;
 		}
 
 		impl WindowedOperator for $probe {
@@ -463,23 +480,23 @@ macro_rules! window_probe {
 	};
 }
 
-window_probe!(TimeWindowProbe, "time_window_probe", ByDateTime, NoRolling, GRow);
-window_probe!(SlotWindowProbe, "slot_window_probe", ByU8, NoRolling, GRow);
-window_probe!(RollingProbe, "rolling_probe", ByDateTime, AllKinds, GRow);
-window_probe!(TopKProbe, "top_k_probe", ByDateTime, AllKinds, BTreeMap<u32, RankedRow>);
+window_probe!(TimeWindowProbe, "time_window_probe", WindowedKind, ByDateTime, NoRolling, GRow);
+window_probe!(SlotWindowProbe, "slot_window_probe", WindowedKind, ByU8, NoRolling, GRow);
+window_probe!(RollingProbe, "rolling_probe", WindowedKind, ByDateTime, AllKinds, GRow);
+window_probe!(TopKProbe, "top_k_probe", TopKKind, ByDateTime, AllKinds, BTreeMap<u32, RankedRow>);
 
 fn windowed_memory() -> TestDb {
 	// Every window shape the create check branches on must be registered, or a skipped branch would read as a pass.
 	TestDb::builder()
 		.running_clock()
 		.with_flow(|f| {
-			f.register_nostate_operator::<NostateProbe>()
-				.register_managed_operator::<ManagedProbe>()
-				.register_unmanaged_operator::<UnmanagedProbe>()
-				.register_windowed_operator::<TimeWindowProbe>()
-				.register_windowed_operator::<SlotWindowProbe>()
-				.register_windowed_operator::<RollingProbe>()
-				.register_top_k_operator::<TopKProbe>()
+			f.register_operator::<NostateProbe>()
+				.register_operator::<ManagedProbe>()
+				.register_operator::<UnmanagedProbe>()
+				.register_operator::<TimeWindowProbe>()
+				.register_operator::<SlotWindowProbe>()
+				.register_operator::<RollingProbe>()
+				.register_operator::<TopKProbe>()
 		})
 		.memory()
 }
@@ -737,6 +754,10 @@ impl OperatorMetadata for RefusingWindowProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for RefusingWindowProbe {
+	type Kind = WindowedKind;
+}
+
 impl WindowedOperator for RefusingWindowProbe {
 	type Coord = ByDateTime;
 	type GroupKey = u32;
@@ -794,6 +815,10 @@ impl OperatorMetadata for CarryProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for CarryProbe {
+	type Kind = CarryKind;
+}
+
 impl WindowedOperator for CarryProbe {
 	type Coord = ByDateTime;
 	type GroupKey = u32;
@@ -838,9 +863,9 @@ fn forget_memory() -> TestDb {
 	TestDb::builder()
 		.running_clock()
 		.with_flow(|f| {
-			f.register_windowed_operator::<TimeWindowProbe>()
-				.register_windowed_operator::<RefusingWindowProbe>()
-				.register_carry_operator::<CarryProbe>()
+			f.register_operator::<TimeWindowProbe>()
+				.register_operator::<RefusingWindowProbe>()
+				.register_operator::<CarryProbe>()
 		})
 		.memory()
 }
@@ -907,6 +932,10 @@ impl OperatorMetadata for SlotCarryProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for SlotCarryProbe {
+	type Kind = CarryKind;
+}
+
 impl WindowedOperator for SlotCarryProbe {
 	type Coord = ByU8;
 	type GroupKey = u32;
@@ -951,9 +980,9 @@ fn closing_memory() -> TestDb {
 	TestDb::builder()
 		.running_clock()
 		.with_flow(|f| {
-			f.register_carry_operator::<CarryProbe>()
-				.register_carry_operator::<SlotCarryProbe>()
-				.register_windowed_operator::<SlotWindowProbe>()
+			f.register_operator::<CarryProbe>()
+				.register_operator::<SlotCarryProbe>()
+				.register_operator::<SlotWindowProbe>()
 		})
 		.memory()
 }

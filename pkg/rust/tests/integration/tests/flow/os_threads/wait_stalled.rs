@@ -24,6 +24,7 @@ use reifydb::{
 			NostateOperator, OperatorMetadata,
 			column::operator::OperatorColumn,
 			context::{GuestContext, Nostate},
+			kind::{NostateKind, OperatorKind},
 			view::ChangeView,
 		},
 	},
@@ -113,6 +114,10 @@ impl OperatorMetadata for Wedged {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for Wedged {
+	type Kind = NostateKind;
+}
+
 impl NostateOperator for Wedged {
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Wedged)
@@ -128,10 +133,7 @@ impl NostateOperator for Wedged {
 fn waiting_on_a_flow_wedged_inside_an_operator_fails_fast_naming_the_stall() {
 	// the wedge blocks the flow's own actor, so only a check running off that actor can ever report it
 	let clock = MockClock::from_millis(0);
-	let db = TestDb::builder()
-		.mock_clock(clock.clone())
-		.with_flow(|f| f.register_nostate_operator::<Wedged>())
-		.memory();
+	let db = TestDb::builder().mock_clock(clock.clone()).with_flow(|f| f.register_operator::<Wedged>()).memory();
 	let _open = OpenOnDrop;
 	db.admin("create namespace test");
 	db.admin("create table test::src { id: int32 }");

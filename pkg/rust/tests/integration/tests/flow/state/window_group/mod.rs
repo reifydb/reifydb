@@ -73,14 +73,14 @@ impl Kind {
 pub fn memory() -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
+		.with_flow(|f| f.register_operator::<GroupPlain>().register_operator::<GroupCarry>())
 		.memory()
 }
 
 pub fn sqlite_at(path: &Path) -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_windowed_operator::<GroupPlain>().register_carry_operator::<GroupCarry>())
+		.with_flow(|f| f.register_operator::<GroupPlain>().register_operator::<GroupCarry>())
 		.sqlite_at(path)
 }
 

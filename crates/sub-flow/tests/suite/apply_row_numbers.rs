@@ -13,6 +13,7 @@ use reifydb_sdk::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
+		kind::{OperatorKind, UnmanagedKind},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -67,6 +68,10 @@ impl OperatorMetadata for RownumProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for RownumProbe {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for RownumProbe {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -107,7 +112,7 @@ impl UnmanagedOperator for RownumProbe {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<RownumProbe>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<RownumProbe>()).memory()
 }
 
 #[test]

@@ -1,26 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{marker::PhantomData, ops::Index, ptr};
+use std::{collections::HashMap, marker::PhantomData, ops::Index};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow_async::operator::{HostOperator, apply::ApplyOperator, host::TxnHostContext};
+use reifydb_flow_host::{operator::PortOperator, shim::extern_c::ExternC};
 use reifydb_model::{
 	common::CommitVersion,
 	interface::{catalog::flow::OperatorId, change::Change},
 	operator_with::ApplyWith,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_sdk::flow::operator::{
-	MountedOperator, OperatorMetadata,
-	context::ClassValue,
-	extern_c::binding::exports::{create_descriptor, create_operator_instance},
+use reifydb_sdk::flow::{
+	operator::{MountedOperator, OperatorMetadata},
+	port::{GuestPortClient, shim::extern_c::ExternCTable},
 };
-use reifydb_sub_flow::operator::extern_c::ExternCOperatorHandle;
 use reifydb_testing::sdk::{in_process::transaction::TestFlowTransaction, output::single_change};
-use reifydb_value::error::ValueError;
+use reifydb_value::{config::ExtensionParams, error::ValueError};
 
 const OPERATOR: OperatorId = OperatorId(1);
+
+pub fn extern_c_guest<C: MountedOperator + OperatorMetadata + 'static>() -> GuestPortClient<ExternC> {
+	// SAFETY: the table is complete and its functions are part of this binary.
+	let transport = unsafe { ExternC::new(&ExternCTable::of::<C>()) }.expect("the guest makes its instance");
+	GuestPortClient {
+		transport,
+	}
+}
 
 pub struct Harness<C> {
 	operator: ApplyOperator,
@@ -64,18 +71,15 @@ impl<C: MountedOperator + OperatorMetadata + 'static> HarnessBuilder<C> {
 	}
 
 	pub fn build(self) -> Result<Harness<C>, ValueError> {
-		// SAFETY: both param pointers are null with zero length, and the handle frees the instance on drop.
-		let instance = unsafe { create_operator_instance::<C>(ptr::null(), 0, ptr::null(), 0, OPERATOR.0) };
-		assert!(!instance.is_null(), "the guest refused to create the operator");
-		let handle = ExternCOperatorHandle::new(
-			create_descriptor::<C>(),
-			<C::Class as ClassValue>::CLASS,
-			instance,
+		let operator = PortOperator::create(
+			extern_c_guest::<C>(),
 			OPERATOR,
-		);
-		let schema = handle.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
+			&ExtensionParams::new("params", HashMap::new()),
+			&ApplyWith::default(),
+		)?;
+		let schema = operator.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		Ok(Harness {
-			operator: ApplyOperator::new(schema, OPERATOR, Box::new(handle), &ApplyWith::default())?
+			operator: ApplyOperator::new(schema, OPERATOR, Box::new(operator), &ApplyWith::default())?
 				.with_input_layout(self.input_layout)
 				.with_bound_layouts()?,
 			txn: TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0))),

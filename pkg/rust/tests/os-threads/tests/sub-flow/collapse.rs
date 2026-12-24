@@ -36,10 +36,8 @@ const BACKLOG: &[&str] = &[
 ];
 
 fn memory_db() -> TestDb {
-	let mut db = TestDb::builder()
-		.running_clock()
-		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
-		.memory();
+	let mut db =
+		TestDb::builder().running_clock().with_flow(|f| f.register_operator::<GatedPassThrough>()).memory();
 	db.hold_commits();
 	db
 }

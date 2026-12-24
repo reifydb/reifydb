@@ -21,6 +21,7 @@ use reifydb_sdk::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Target, Unmanaged},
+		kind::{OperatorKind, UnmanagedKind},
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
@@ -76,6 +77,10 @@ impl OperatorMetadata for Alarm {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for Alarm {
+	type Kind = UnmanagedKind;
 }
 
 fn group_key(g: i32) -> EncodedKey {
@@ -138,7 +143,7 @@ impl UnmanagedOperator for Alarm {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<Alarm>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<Alarm>()).memory()
 }
 
 fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
@@ -282,6 +287,10 @@ impl OperatorMetadata for Snooze {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for Snooze {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for Snooze {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -353,7 +362,7 @@ impl UnmanagedOperator for Snooze {
 }
 
 fn setup_snooze() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<Snooze>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<Snooze>()).memory()
 }
 
 fn declare_snooze(db: &TestDb, config: &str) {
@@ -416,10 +425,7 @@ fn a_guest_disarm_must_match_the_exact_instant_it_armed() {
 }
 
 fn open_with_alarm(path: &Path) -> TestDb {
-	TestDb::builder()
-		.running_clock()
-		.with_flow(|f| f.register_unmanaged_operator::<Alarm>())
-		.sqlite(SqliteConfig::new(path))
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<Alarm>()).sqlite(SqliteConfig::new(path))
 }
 
 #[test]

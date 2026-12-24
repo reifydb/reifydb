@@ -19,7 +19,7 @@ const HELD: Duration = Duration::from_seconds_const(1);
 const T0: &str = "2026-01-01T00:00:00Z";
 
 fn memory_db() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>()).memory()
+	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<GatedPassThrough>()).memory()
 }
 
 fn create_level(db: &TestDb) {
@@ -418,7 +418,7 @@ fn a_retraction_after_gc_and_flush_equals_the_published_row() {
 	let (config, _guard) = SqliteConfig::in_memory();
 	let db = TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_unmanaged_operator::<GatedPassThrough>())
+		.with_flow(|f| f.register_operator::<GatedPassThrough>())
 		.sqlite(config);
 	create_level(&db);
 	create_price_view(&db, "MAP { k, v }");

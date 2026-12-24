@@ -14,6 +14,7 @@ use reifydb_sdk::{
 		OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		kind::{OperatorKind, WindowedKind},
 		view::{ColumnsView, RowView},
 		windowed::operator::{AllKinds, Emit, WindowedOperator},
 	},
@@ -187,13 +188,14 @@ impl OperatorMetadata for FoldWindowProbe {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for FoldWindowProbe {
+	type Kind = WindowedKind;
+}
+
 fn memory_db() -> TestDb {
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| {
-			f.register_unmanaged_operator::<GatedPassThroughTimed>()
-				.register_windowed_operator::<FoldWindowProbe>()
-		})
+		.with_flow(|f| f.register_operator::<GatedPassThroughTimed>().register_operator::<FoldWindowProbe>())
 		.memory()
 }
 

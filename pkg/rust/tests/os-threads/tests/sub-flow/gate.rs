@@ -14,6 +14,7 @@ use reifydb_sdk::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
+		kind::{OperatorKind, UnmanagedKind},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -98,6 +99,10 @@ impl OperatorMetadata for GatedPassThrough {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = KEY_VALUE_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for GatedPassThrough {
+	type Kind = UnmanagedKind;
 }
 
 fn key_values(columns: &impl ColumnsView) -> Result<(Vec<KeyValue>, Vec<RowNumber>), SdkError> {
@@ -186,6 +191,10 @@ impl OperatorMetadata for GatedPassThroughTimed {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = KEY_VALUE_TIME_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl OperatorKind for GatedPassThroughTimed {
+	type Kind = UnmanagedKind;
 }
 
 fn key_value_times(columns: &impl ColumnsView) -> Result<(Vec<KeyValueTime>, Vec<RowNumber>, Vec<DateTime>), SdkError> {

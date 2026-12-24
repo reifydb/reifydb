@@ -29,6 +29,7 @@ use reifydb_sdk::{
 		OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
+		kind::{OperatorKind, UnmanagedKind},
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -288,6 +289,10 @@ impl OperatorMetadata for SymIds {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for SymIds {
+	type Kind = UnmanagedKind;
+}
+
 impl UnmanagedOperator for SymIds {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, _params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
@@ -332,7 +337,7 @@ fn open_with_sym_ids(path: &Path) -> TestDb {
 	TestDb::builder()
 		.running_clock()
 		.with_wal(|wal| wal.mode(WalMode::default()))
-		.with_flow(|f| f.register_unmanaged_operator::<SymIds>())
+		.with_flow(|f| f.register_operator::<SymIds>())
 		.sqlite(SqliteConfig::new(path))
 }
 

@@ -13,6 +13,7 @@ use reifydb::{
 			OperatorMetadata,
 			column::operator::OperatorColumn,
 			context::{GuestContext, Windowed},
+			kind::{CarryKind, OperatorKind},
 			view::{ColumnsView, RowView},
 			windowed::operator::{CarryEmit, WindowedOperator},
 		},
@@ -161,11 +162,15 @@ impl OperatorMetadata for GuestCarry {
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
+impl OperatorKind for GuestCarry {
+	type Kind = CarryKind;
+}
+
 fn setup() -> TestDb {
 	// The guest operator is registered in process, so no dylib is built and the ABI plays no part here.
 	TestDb::builder()
 		.running_clock()
-		.with_flow(|f| f.register_carry_operator::<GuestCarry>())
+		.with_flow(|f| f.register_operator::<GuestCarry>())
 		.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 		.memory()

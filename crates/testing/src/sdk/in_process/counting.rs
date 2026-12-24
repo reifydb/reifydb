@@ -42,6 +42,10 @@ use reifydb_value::{
 
 pub type Call = (&'static str, usize);
 
+pub(crate) fn drop_host_only_calls(calls: &mut Vec<Call>) {
+	calls.retain(|(name, _)| *name != "dictionary_id_type");
+}
+
 pub struct CountingHost<'a, T: FlowTransaction> {
 	inner: TxnHostContext<'a, T>,
 	calls: &'a mut Vec<Call>,
