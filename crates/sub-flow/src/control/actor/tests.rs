@@ -854,6 +854,47 @@ fn a_gated_reader_held_below_its_safe_bound_wakes_its_lagging_producer() {
 }
 
 #[test]
+fn a_reader_that_still_moves_wakes_its_producer_when_it_stops_below_its_safe_bound() {
+	// A reader that moves part of the way must still wake its producer, otherwise both stop short of the bound.
+	let h = harness();
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
+	let (reader, reader_sources, upstreams) = h.reader_flow();
+	let reader_id = reader.id;
+	let v0 = h.engine.current_version().expect("current version");
+	h.control.store(v0);
+	let producer = h.spawn_flow_actor_with_waker(h.flow.clone(), h.source_objects.clone(), v0, h.substrate.clone());
+	let consumer = h.spawn_flow_actor_with_waker(reader, reader_sources, v0, h.substrate.clone());
+
+	h.te.command("INSERT app::t [{ id: 1 }]");
+	let input = h.engine.current_version().expect("current version");
+	h.await_readable_through(input);
+	h.control.store(input);
+	h.wake(&producer);
+	assert_eq!(h.await_position(input, seconds(10)), Some(input), "precondition: the producer stops at the input");
+	let output = h.engine.current_version().expect("current version");
+	assert!(output > input, "precondition: the producer's own commit lies above its position");
+	h.await_readable_through(output);
+	assert_eq!(h.flow_position(reader_id), Some(v0), "precondition: the reader has not moved yet");
+
+	h.tracker.set_upstreams(reader_id, upstreams);
+	h.control.store(output);
+	h.wake(&consumer);
+
+	assert_eq!(
+		h.await_position(output, seconds(2)),
+		Some(output),
+		"the reader moved to the producer's position and stopped, so it must wake the producer for the rest"
+	);
+	assert_eq!(
+		h.await_flow_position(reader_id, output, seconds(2)),
+		Some(output),
+		"the producer's new position must release the reader"
+	);
+	drop(consumer);
+	drop(producer);
+}
+
+#[test]
 fn a_held_reader_wakes_its_lagging_producer_once_per_safe_bound() {
 	struct DrainingRecorder {
 		pending: Arc<AtomicBool>,

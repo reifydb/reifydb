@@ -322,16 +322,7 @@ impl FlowActor {
 		};
 		let mut merged = merge(cursor, &tables, &upstream_reads.reads, &scope);
 		merged.more |= bound.is_capped();
-		if merged.target <= cursor {
-			if upstream_reads
-				.reads
-				.values()
-				.any(|upstream| upstream.position.is_none_or(|position| position < safe))
-			{
-				state.waits.begin_upstream();
-			} else {
-				state.waits.end_upstream();
-			}
+		if merged.target <= cursor || !merged.more {
 			let lagging: Vec<FlowId> = upstream_reads
 				.reads
 				.iter()
@@ -344,6 +335,17 @@ impl FlowActor {
 			}
 			if !lagging.is_empty() {
 				self.flow_tracker.wake_flows_now(lagging);
+			}
+		}
+		if merged.target <= cursor {
+			if upstream_reads
+				.reads
+				.values()
+				.any(|upstream| upstream.position.is_none_or(|position| position < safe))
+			{
+				state.waits.begin_upstream();
+			} else {
+				state.waits.end_upstream();
 			}
 			let moved = self.advance_view_cursors(state, &upstream_reads, cursor);
 			if moved && merged.more {
