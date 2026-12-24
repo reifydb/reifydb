@@ -310,7 +310,7 @@ fn a_sliced_seal_keeps_the_cell_of_a_pair_with_an_open_window() {
 
 #[test]
 fn a_shorter_members_sliced_seal_leaves_every_cell_as_it_was() {
-	// Fails when a slice of any member marks the others: the second's seal rewrites cells it has no part in.
+	// Fails when a shorter member's slice loads the cells: its seal rewrites cells it has no part in.
 	let engine = TestEngine::new();
 	let mut txn = txn_at(&engine, 1);
 	let mut group = group_window();
