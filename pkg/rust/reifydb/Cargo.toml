@@ -54,7 +54,7 @@ reifydb-sub-api = { workspace = true }
 reifydb-sub-lifecycle = { workspace = true }
 reifydb-sub-store = { workspace = true }
 reifydb-flow = { workspace = true, optional = true, features = ["runtime"] }
-reifydb-flow-async = { workspace = true, optional = true, features = ["runtime"] }
+reifydb-flow-async = { workspace = true, optional = true }
 reifydb-flow-window = { workspace = true, optional = true }
 reifydb-model = { workspace = true }
 reifydb-sub-flow = { workspace = true, optional = true }

@@ -5,7 +5,7 @@
 # Build Targets - Build all packages
 # =============================================================================
 
-.PHONY: build build-workspace build-pkg-typescript build-wasm build-wasm-release check check-value-no-features check-flow-async-no-features
+.PHONY: build build-workspace build-pkg-typescript build-wasm build-wasm-release check check-value-no-features check-guest-sdk
 
 # Main build target - builds everything
 build: build-workspace build-wasm build-pkg-typescript
@@ -39,9 +39,10 @@ check-value-no-features:
 	@echo "Checking reifydb-value tests compile without features..."
 	@MAKEFLAGS= cargo check --profile $(PROFILE) -p reifydb-value --tests $(CARGO_OFFLINE)
 
-check-flow-async-no-features:
-	@echo "Checking reifydb-flow-async compiles without features..."
-	@MAKEFLAGS= cargo check --profile $(PROFILE) -p reifydb-flow-async $(CARGO_OFFLINE)
+check-guest-sdk:
+	@MAKEFLAGS= ./scripts/check-guest-tree.sh $(CARGO_OFFLINE)
+	@echo "Checking reifydb-sdk compiles for a wasm guest..."
+	@MAKEFLAGS= cargo check --profile $(PROFILE) --target wasm32-unknown-unknown -p reifydb-sdk $(CARGO_OFFLINE)
 
 check-wasm-release:
 	@echo "Checking reifydb-webassembly compiles for wasm with release lints..."

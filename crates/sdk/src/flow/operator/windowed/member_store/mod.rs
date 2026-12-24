@@ -245,5 +245,5 @@ impl<C: GuestContext> StateStore for MemberStore<'_, C> {
 	}
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "mount"))]
 mod tests;

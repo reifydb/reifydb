@@ -32,7 +32,7 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-codec = { workspace = true }
-reifydb-value = { workspace = true }
+reifydb-value = { workspace = true, features = ["host"] }
 reifydb-client-derive = { workspace = true }
 async-trait = { workspace = true }
 

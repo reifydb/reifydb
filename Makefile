@@ -140,7 +140,7 @@ help:
 	@printf "  %-25s %s\n" "tidy" "List every style guide violation tidy finds"
 	@printf "  %-25s %s\n" "tidy-changed" "Same, only for files changed since the last push"
 	@printf "  %-25s %s\n" "check-value-no-features" "Check reifydb-value tests compile with no features"
-	@printf "  %-25s %s\n" "check-flow-async-no-features" "Check reifydb-flow-async compiles with no features"
+	@printf "  %-25s %s\n" "check-guest-sdk" "Check reifydb-sdk builds for a wasm guest and pulls no host crate"
 	@printf "  %-25s %s\n" "check" "Cargo check all features, all targets, plus siblings"
 	@printf "  %-25s %s\n" "check-workspace" "Check for uncommitted changes"
 	@printf "  %-25s %s\n" "precheck" "Format, lint, and uncommitted checks (no build/test)"
@@ -260,7 +260,7 @@ check-code-quality:
 	@cargo hakari generate --diff
 	@cargo hakari manage-deps --dry-run
 	@$(MAKE) --no-print-directory check-value-no-features
-	@$(MAKE) --no-print-directory check-flow-async-no-features
+	@$(MAKE) --no-print-directory check-guest-sdk
 	@$(MAKE) --no-print-directory check-wasm-release
 	@$(MAKE) --no-print-directory check-dst
 	cd $(TEST_SUITE_DIR) && $(MAKE) check-code-quality

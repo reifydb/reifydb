@@ -25,7 +25,6 @@ sdk = [
     "dep:reifydb-catalog",
     "dep:reifydb-flow",
     "dep:reifydb-flow-async",
-    "reifydb-flow-async/runtime",
     "dep:reifydb-flow-window",
     "dep:reifydb-macro",
     "dep:reifydb-sdk",

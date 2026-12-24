@@ -10,9 +10,8 @@ license.workspace = true
 doctest = false
 
 [features]
-default = ["json", "host"]
+default = ["json"]
 json = ["dep:serde_json"]
-host = ["reifydb-value/host"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }

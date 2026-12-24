@@ -1,95 +1,58 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(feature = "runtime")]
 use std::{collections::HashMap, mem};
 
-#[cfg(feature = "runtime")]
 use reifydb_codec::row::layout::RowLayout;
-#[cfg(feature = "runtime")]
 use reifydb_flow_window::timer::Timer;
-#[cfg(feature = "runtime")]
-use reifydb_model::interface::change::ChangeOrigin;
-#[cfg(feature = "runtime")]
 use reifydb_model::{
 	common::ChangeVersion,
-	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{Change, ChangeOrigin, Diff, Diffs},
+		flow::OperatorCapability,
+	},
+	internal_err,
 	metrics::heap::OperatorSample,
 };
-#[cfg(feature = "runtime")]
-use reifydb_model::{
-	interface::change::{Change, Diff, Diffs},
-	internal_err,
-};
-#[cfg(feature = "runtime")]
 use reifydb_routine_abi::value_call::rows_layout;
-#[cfg(feature = "runtime")]
-use reifydb_value::value::Value;
-#[cfg(feature = "runtime")]
-use reifydb_value::value::duration::Duration;
-#[cfg(feature = "runtime")]
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, system_columns::SystemColumn},
+	value::{Value, datetime::DateTime, duration::Duration, system_columns::SystemColumn},
 };
 
-#[cfg(feature = "runtime")]
 use crate::operator::host::HostContext;
 
-#[cfg(feature = "runtime")]
 pub mod aggregation;
-#[cfg(feature = "runtime")]
 pub mod append;
-#[cfg(feature = "runtime")]
 pub mod apply;
-#[cfg(feature = "runtime")]
 pub mod changes;
-#[cfg(feature = "runtime")]
 pub mod distinct;
-#[cfg(feature = "runtime")]
 pub mod extend;
-#[cfg(feature = "runtime")]
 pub mod filter;
-#[cfg(feature = "runtime")]
 pub mod gate;
-#[cfg(feature = "runtime")]
 pub mod guard;
-#[cfg(feature = "runtime")]
 pub mod host;
-#[cfg(feature = "runtime")]
 pub mod join;
-#[cfg(feature = "runtime")]
 pub mod lookup;
-#[cfg(feature = "runtime")]
 pub mod map;
-#[cfg(feature = "runtime")]
 pub mod metrics;
-#[cfg(feature = "runtime")]
 pub mod provider;
-#[cfg(feature = "runtime")]
 pub mod sink;
-#[cfg(feature = "runtime")]
 pub mod sort;
-#[cfg(feature = "runtime")]
 pub mod source;
-#[cfg(feature = "runtime")]
 pub mod state;
-#[cfg(feature = "runtime")]
 pub mod take;
-#[cfg(feature = "runtime")]
 pub mod window;
 
-#[cfg(feature = "runtime")]
 pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 2] = [SystemColumn::RowNumbers, SystemColumn::Time];
 
-#[cfg(feature = "runtime")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputOrder {
 	Declared,
 	Reversed,
 }
 
-#[cfg(feature = "runtime")]
 impl InputOrder {
 	pub fn rank(self, index: usize, arity: usize) -> usize {
 		match self {
@@ -99,14 +62,12 @@ impl InputOrder {
 	}
 }
 
-#[cfg(feature = "runtime")]
 #[derive(Debug, Clone)]
 pub enum TargetedDiffs {
 	All(Diffs),
 	PerMember(Vec<Diffs>),
 }
 
-#[cfg(feature = "runtime")]
 impl TargetedDiffs {
 	pub fn is_empty(&self) -> bool {
 		match self {
@@ -144,14 +105,12 @@ impl TargetedDiffs {
 	}
 }
 
-#[cfg(feature = "runtime")]
 #[derive(Debug, Default)]
 pub struct EmittedDiffs {
 	all: Vec<Diff>,
 	members: Vec<Vec<Diff>>,
 }
 
-#[cfg(feature = "runtime")]
 impl EmittedDiffs {
 	pub fn all(&mut self) -> &mut Vec<Diff> {
 		&mut self.all
@@ -181,21 +140,18 @@ impl EmittedDiffs {
 	}
 }
 
-#[cfg(feature = "runtime")]
 #[derive(Debug, Clone)]
 pub struct OperatorOutput {
 	pub diffs: TargetedDiffs,
 	pub changed_at: DateTime,
 }
 
-#[cfg(feature = "runtime")]
 impl From<Change> for OperatorOutput {
 	fn from(change: Change) -> Self {
 		Self::all(change.diffs, change.changed_at)
 	}
 }
 
-#[cfg(feature = "runtime")]
 impl OperatorOutput {
 	pub fn all(diffs: impl Into<Diffs>, changed_at: DateTime) -> Self {
 		Self {
@@ -276,7 +232,6 @@ impl OperatorOutput {
 	}
 }
 
-#[cfg(feature = "runtime")]
 pub trait HostOperator: Send {
 	fn id(&self) -> OperatorId;
 
@@ -345,10 +300,8 @@ pub trait HostOperator: Send {
 	}
 }
 
-#[cfg(feature = "runtime")]
 pub type BoxedHostOperator = Box<dyn HostOperator>;
 
-#[cfg(feature = "runtime")]
 pub fn latest_row_time<'a>(
 	changes: &[Change],
 	layouts: &dyn Fn(&ChangeOrigin) -> Option<&'a RowLayout>,

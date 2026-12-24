@@ -14,45 +14,25 @@ doctest = false
 [build-dependencies]
 reifydb-build = { workspace = true }
 
-[features]
-default = []
-runtime = [
-    "dep:reifydb-catalog",
-    "dep:reifydb-flow",
-    "reifydb-flow/runtime",
-    "dep:reifydb-rql-evaluate",
-    "dep:reifydb-routine-abi",
-    "dep:reifydb-rql-compiler",
-    "dep:reifydb-runtime",
-    "dep:reifydb-store-operator",
-    "dep:reifydb-transaction",
-    "dep:dashmap",
-    "dep:indexmap",
-    "dep:postcard",
-    "dep:smallvec",
-]
-
 [dependencies]
-reifydb-catalog = { workspace = true, optional = true }
+reifydb-catalog = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
-reifydb-rql-evaluate = { workspace = true, optional = true }
-reifydb-flow = { workspace = true, optional = true }
+reifydb-rql-evaluate = { workspace = true }
+reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-window = { workspace = true }
-reifydb-routine-abi = { workspace = true, optional = true }
-reifydb-rql-compiler = { workspace = true, optional = true }
+reifydb-routine-abi = { workspace = true }
 reifydb-rql-expression = { workspace = true }
-reifydb-runtime = { workspace = true, optional = true }
-reifydb-store-operator = { workspace = true, optional = true }
-reifydb-transaction = { workspace = true, optional = true }
+reifydb-runtime = { workspace = true }
+reifydb-store-operator = { workspace = true }
+reifydb-transaction = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true }
 
-dashmap = { workspace = true, optional = true }
-indexmap = { workspace = true, optional = true }
-postcard = { workspace = true, optional = true }
-smallvec = { workspace = true, optional = true }
+indexmap = { workspace = true }
+postcard = { workspace = true }
+smallvec = { workspace = true }
 tracing = { workspace = true }
 serde = { workspace = true }
 serde_bytes = { workspace = true }
@@ -61,6 +41,7 @@ thiserror = { workspace = true }
 [dev-dependencies]
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }
+reifydb-rql-compiler = { workspace = true }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }
 reifydb-sdk = { workspace = true }
 reifydb-wal = { workspace = true }
