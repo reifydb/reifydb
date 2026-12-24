@@ -8,6 +8,8 @@
 
 pub mod call_depth;
 pub mod config;
+#[cfg(all(feature = "runtime", not(target_arch = "wasm32")))]
+pub mod guest;
 pub mod instructions;
 pub mod memory_bytes;
 pub mod memory_pages;
@@ -70,6 +72,10 @@ impl From<Trap> for EnvironmentError {
 pub enum LoadError {
 	CompilationFailed(String),
 	Unlinkable(String),
+	AbiMismatch {
+		guest: u64,
+		host: u64,
+	},
 }
 
 impl fmt::Display for LoadError {
@@ -77,6 +83,13 @@ impl fmt::Display for LoadError {
 		match self {
 			LoadError::CompilationFailed(msg) => write!(f, "compilation failed: {}", msg),
 			LoadError::Unlinkable(msg) => write!(f, "unlinkable: {}", msg),
+			LoadError::AbiMismatch {
+				guest,
+				host,
+			} => write!(
+				f,
+				"ABI tag mismatch: the guest reports {guest:#018x}, the host expects {host:#018x}"
+			),
 		}
 	}
 }

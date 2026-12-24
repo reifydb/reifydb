@@ -10,6 +10,7 @@ mod dictionary;
 pub mod dispatcher;
 pub mod emit;
 pub mod operator;
+pub mod shim;
 
 #[cfg(test)]
 mod tests;

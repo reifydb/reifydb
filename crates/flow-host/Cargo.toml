@@ -10,6 +10,10 @@ description = "Host half of the operator port: answers guest calls and runs a gu
 [lib]
 doctest = false
 
+[features]
+default = []
+wasm = ["dep:reifydb-wasm", "reifydb-wasm/runtime"]
+
 [build-dependencies]
 reifydb-build = { workspace = true }
 
@@ -21,13 +25,16 @@ reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true }
 reifydb-value = { workspace = true }
+reifydb-wasm = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-flow-host = { path = ".", features = ["wasm"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-sdk = { workspace = true, features = ["testing"] }
 reifydb-store-operator = { workspace = true }
 reifydb-testing = { workspace = true, features = ["operator", "sdk"] }
 reifydb-wal = { workspace = true }
+wat = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
