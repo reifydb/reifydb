@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::{Arc, Mutex};
+use std::{
+	mem::take,
+	sync::{Arc, Mutex},
+};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::commit::tracker::WriteTracker;
@@ -36,7 +39,7 @@ use reifydb_value::{
 };
 
 #[cfg(reifydb_assertions)]
-use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransaction};
+use crate::transaction::{LookupContext, LookupVersions};
 use crate::{
 	engine::{
 		FlowEngineInner,
@@ -48,11 +51,12 @@ use crate::{
 	},
 	operator::{
 		HostOperator, OperatorOutput, host::HostContext, metrics::OperatorMetricsRegistry,
-		provider::EmptyOperatorProvider,
+		provider::EmptyOperatorProvider, sink::DurableSink,
 	},
 	timer::wheel::TimerWheel,
 	transaction::{
 		FlowTransaction,
+		deferred::DeferredTransaction,
 		source_watermark::SourceWatermarks,
 		substrate::{FlowSubstrate, tests::persist},
 		tests::FlowTxn,
@@ -115,14 +119,20 @@ fn engine_inner(engine: &TestEngine) -> FlowEngineInner {
 }
 
 fn dag() -> FlowDag {
+	dag_of(&[OPERATOR])
+}
+
+fn dag_of(sources: &[OperatorId]) -> FlowDag {
 	let mut builder = FlowDag::builder(FLOW);
-	builder.add_node(FlowNode::new(
-		OPERATOR,
-		OperatorDef::SourceTable {
-			table: TableId::persistent(1),
-			time_domain: TimeDomain::Event,
-		},
-	));
+	for id in sources {
+		builder.add_node(FlowNode::new(
+			*id,
+			OperatorDef::SourceTable {
+				table: TableId::persistent(id.0),
+				time_domain: TimeDomain::Event,
+			},
+		));
+	}
 	builder.build()
 }
 
@@ -471,17 +481,7 @@ fn dispatch_recorded(timers: &[(OperatorId, Timer)]) -> Vec<(OperatorId, i64, Ti
 fn dispatch_with(timers: &[(OperatorId, Timer)], probe: impl Fn(OperatorId) -> Box<dyn HostOperator>) {
 	let engine = TestEngine::new();
 	let mut inner = engine_inner(&engine);
-	let mut builder = FlowDag::builder(FLOW);
-	for (id, view) in [(OPERATOR, 1), (OTHER, 2)] {
-		builder.add_node(FlowNode::new(
-			id,
-			OperatorDef::SourceTable {
-				table: TableId::persistent(view),
-				time_domain: TimeDomain::Event,
-			},
-		));
-	}
-	let flow = builder.build();
+	let flow = dag_of(&[OPERATOR, OTHER]);
 	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
 	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
 
@@ -554,6 +554,91 @@ fn timer_at(millis: i64, kind: TimerKind, key: &str) -> Timer {
 		kind,
 		key: EncodedKey::new(key.as_bytes()),
 	}
+}
+
+struct RecordingSink {
+	fired: Fired,
+}
+
+impl DurableSink for RecordingSink {
+	fn id(&self) -> OperatorId {
+		OTHER
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _txn: &mut DeferredTransaction, change: Change) -> Result<Change, ValueError> {
+		Ok(change)
+	}
+
+	fn on_timer(
+		&mut self,
+		_txn: &mut DeferredTransaction,
+		timer: Timer,
+	) -> Result<Option<OperatorOutput>, ValueError> {
+		self.fired.lock().unwrap().push((OTHER, timer.due.to_millis(), timer.kind, timer.key.to_vec()));
+		Ok(None)
+	}
+}
+
+#[test]
+fn a_row_ttl_timer_waits_for_a_row_scan_only_when_a_sink_armed_it() {
+	// Sent to the row scan, an operator's own key must decode as a view partition and stops the flow.
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag_of(&[OPERATOR, OTHER]);
+	let mut registering = engine.begin_query(IdentityId::system()).unwrap();
+	inner.register_flow_dag(&mut Transaction::Query(&mut registering), flow.clone()).unwrap();
+
+	let mut seed = engine.flow_txn().deferred();
+	for id in [OPERATOR, OTHER] {
+		SourceWatermarks::advance(id, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	}
+	TimerWheel::arm(OPERATOR, &mut seed, &timer_at(5_000, TimerKind::RowTtl, "mint")).unwrap();
+	TimerWheel::arm(OTHER, &mut seed, &timer_at(5_000, TimerKind::RowTtl, "")).unwrap();
+	let store = engine.inner().operator_state();
+	persist(&store, &seed.take_pending());
+
+	let fired: Fired = Arc::default();
+	inner.operators.clear();
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(RecordingProbe {
+			id: OPERATOR,
+			fired: fired.clone(),
+		}),
+	);
+	inner.durable_sinks.insert(
+		(FLOW, OTHER),
+		Box::new(RecordingSink {
+			fired: fired.clone(),
+		}),
+	);
+	inner.scan_expired_rows(true);
+
+	let mut dispatch = |inner: &mut FlowEngineInner| {
+		let mut txn = engine.flow_txn().deferred();
+		inner.dispatch_due_timers(
+			&mut txn,
+			&flow,
+			ChangeVersion::from(CommitVersion(1)),
+			flow.topological_order(),
+		)
+		.unwrap();
+		persist(&store, &txn.take_pending());
+		take(&mut *fired.lock().unwrap())
+	};
+	let own = vec![(OPERATOR, 5_000, TimerKind::RowTtl, b"mint".to_vec())];
+	assert_eq!(dispatch(&mut inner), own, "the operator must get its timer at once, the sink must wait");
+
+	let asked = inner.request_row_scan().expect("the sink's queue reads");
+	assert!(asked.is_some(), "a held sink timer must ask for its rows, or it never fires");
+	inner.accept_row_scan(Vec::new());
+	let view = vec![(OTHER, 5_000, TimerKind::RowTtl, Vec::new())];
+	assert_eq!(dispatch(&mut inner), view, "an answered scan must admit the sink and never repeat the operator");
 }
 
 #[test]
