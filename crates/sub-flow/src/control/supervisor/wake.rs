@@ -52,7 +52,9 @@ impl FlowSupervisor {
 				advance_to,
 				..
 			} => self.scan(state, ctx, &entries, advance_to, released),
-			CommitPull::Behind => self.request_load(state, ctx, bound),
+			CommitPull::Behind {
+				covered_from,
+			} => self.request_load(state, ctx, bound.min(covered_from)),
 		}
 	}
 

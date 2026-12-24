@@ -83,7 +83,7 @@ fn queue_with_commits(through: u64) -> (CommitQueue, CommitQueuePosition) {
 }
 
 fn is_behind(queue: &CommitQueue, after: u64, up_to: u64) -> bool {
-	matches!(queue.pull(cv(after), cv(up_to), ByteSize::from_mib(1)), CommitPull::Behind)
+	matches!(queue.pull(cv(after), cv(up_to), ByteSize::from_mib(1)), CommitPull::Behind { .. })
 }
 
 fn await_behind(queue: &CommitQueue, after: u64, up_to: u64) -> bool {

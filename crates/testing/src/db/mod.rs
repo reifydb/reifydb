@@ -86,7 +86,9 @@ impl TestDb {
 				entries,
 				..
 			} => entries,
-			CommitPull::Behind => {
+			CommitPull::Behind {
+				..
+			} => {
 				WalCommitLog::new(self.db.engine().multi().wal().clone(), "test-history")
 					.read((*start, *start_lsn), released, ByteSize::from_bytes(u64::MAX))
 					.expect(

@@ -349,7 +349,9 @@ fn pull_step(
 		advance_to,
 		more,
 	} = (match commit_queue(engine).pull(cursor.cursor, safe, ByteSize::from_bytes(u64::MAX)) {
-		CommitPull::Behind => {
+		CommitPull::Behind {
+			..
+		} => {
 			let loaded = engine
 				.ioc()
 				.resolve::<FlowWal>()

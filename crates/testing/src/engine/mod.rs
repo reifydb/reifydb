@@ -205,7 +205,9 @@ impl TestEngine {
 				entries,
 				..
 			} => entries,
-			CommitPull::Behind => {
+			CommitPull::Behind {
+				..
+			} => {
 				WalCommitLog::new(self.engine.multi().wal().clone(), "test-history")
 					.read(self.queue_seed, released, ByteSize::from_bytes(u64::MAX))
 					.expect("commit entries past the queue cap read the rest from the commit log")

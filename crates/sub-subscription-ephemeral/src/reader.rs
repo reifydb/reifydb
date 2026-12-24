@@ -158,7 +158,9 @@ impl EphemeralSubscriptionReader {
 			return;
 		}
 		match self.queue.pull(state.cursor, bound, self.budget()) {
-			CommitPull::Behind => self.request_load(state, ctx, bound),
+			CommitPull::Behind {
+				covered_from,
+			} => self.request_load(state, ctx, bound.min(covered_from)),
 			CommitPull::Hit {
 				entries,
 				advance_to,

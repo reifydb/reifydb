@@ -17,7 +17,7 @@ use reifydb_core::{
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
 		position::ReaderPosition,
-		queue::{CommitQueuePosition, FlowQueuePosition},
+		queue::{CommitPull, CommitQueuePosition, FlowQueuePosition},
 		tracker::WriteTracker,
 	},
 	common::SourceVersion,
@@ -689,6 +689,47 @@ fn a_flow_behind_the_backlog_recovers_through_the_loader() {
 		total,
 		"no version may be applied twice across the loader chunk and later backlog pulls"
 	);
+	drop(actor);
+}
+
+#[test]
+fn a_flow_behind_the_queue_reads_the_log_only_up_to_where_the_queue_starts() {
+	// The log holds no volatile rows, so a load past the queue's start skips volatile commits still in the queue.
+	let h = harness_with(
+		"CREATE TABLE app::t { id: int32 } WITH { durability: volatile }",
+		"CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }",
+	);
+	h.te.admin("CREATE TABLE app::keep { id: int32, pad: utf8 }");
+	let v0 = h.engine.current_version().expect("current version");
+	let actor = h.spawn_actor(v0);
+
+	let pad = "x".repeat(128 * 1024);
+	for id in 1..=2 {
+		h.te.command(&format!("INSERT app::keep [{{ id: {id}, pad: \"{pad}\" }}]"));
+		h.te.command(&format!("INSERT app::t [{{ id: {id} }}]"));
+	}
+	let target = h.engine.current_version().expect("current version");
+	h.await_readable_through(target);
+	match h.queue.pull(v0, target, ByteSize::from_bytes(u64::MAX)) {
+		CommitPull::Behind {
+			covered_from,
+		} => assert!(
+			v0 < covered_from && covered_from < target,
+			"precondition: the queue must have dropped the first commit and still hold later ones, it starts at \
+			 {covered_from:?}"
+		),
+		CommitPull::Hit {
+			..
+		} => panic!("precondition: a flow at {v0:?} must be behind the queue"),
+	}
+
+	h.wake(&actor);
+
+	assert!(
+		h.await_position_at_least(target, seconds(10)).is_some(),
+		"the flow must read through every insert before its rows are counted"
+	);
+	assert_eq!(h.view_rows(), 2, "the view must hold every row of the volatile table");
 	drop(actor);
 }
 

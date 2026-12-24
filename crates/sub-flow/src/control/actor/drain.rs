@@ -388,8 +388,10 @@ impl FlowActor {
 					more,
 				})
 			}
-			CommitPull::Behind => {
-				self.request_load(state, ctx, from, up_to);
+			CommitPull::Behind {
+				covered_from,
+			} => {
+				self.request_load(state, ctx, from, up_to.min(covered_from));
 				None
 			}
 		}

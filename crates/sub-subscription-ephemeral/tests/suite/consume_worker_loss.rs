@@ -86,7 +86,9 @@ fn entries(db: &TestDb, after: CommitVersion, target: CommitVersion) -> Vec<Arc<
 			entries,
 			..
 		} => entries,
-		CommitPull::Behind => panic!("the held position must keep every commit after {after:?}"),
+		CommitPull::Behind {
+			..
+		} => panic!("the held position must keep every commit after {after:?}"),
 	}
 }
 

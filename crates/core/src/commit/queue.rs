@@ -25,7 +25,7 @@ use crate::{
 	commit::tracker::WriteTracker,
 	common::CommitVersion,
 	event::{EventListener, transaction::PostCommitEvent},
-	interface::commit::CommitEntry,
+	interface::{catalog::id::durability::Durability, commit::CommitEntry, store::classify_key_of},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 
@@ -39,14 +39,26 @@ pub enum CommitPull {
 		more: bool,
 	},
 
-	Behind,
+	Behind {
+		covered_from: CommitVersion,
+	},
 }
 
-struct FreedEntries(BTreeMap<CommitVersion, (u64, Arc<CommitEntry>)>);
+struct QueuedCommit {
+	entry: Arc<CommitEntry>,
+	bytes: u64,
+	volatile: bool,
+}
+
+fn holds_volatile_rows(entry: &CommitEntry) -> bool {
+	entry.deltas.iter().any(|delta| classify_key_of(delta.key()).durability() == Durability::Volatile)
+}
+
+struct FreedEntries(BTreeMap<CommitVersion, QueuedCommit>);
 
 struct QueueInner {
-	parked: BTreeMap<CommitVersion, (Lsn, Option<Arc<CommitEntry>>, Instant)>,
-	entries: BTreeMap<CommitVersion, (u64, Arc<CommitEntry>)>,
+	parked: BTreeMap<CommitVersion, (Lsn, Option<QueuedCommit>, Instant)>,
+	entries: BTreeMap<CommitVersion, QueuedCommit>,
 	bytes: u64,
 	cover_from: CommitVersion,
 	freed_through: CommitVersion,
@@ -136,13 +148,13 @@ impl CommitQueue {
 	pub(crate) fn charge(&self, version: CommitVersion, entry: *const CommitEntry, bytes: u64) {
 		let mut guard = self.shared.inner.write();
 		let inner = &mut *guard;
-		let Some((held, arc)) = inner.entries.get_mut(&version) else {
+		let Some(held) = inner.entries.get_mut(&version) else {
 			return;
 		};
-		if !ptr::eq(Arc::as_ptr(arc), entry) {
+		if !ptr::eq(Arc::as_ptr(&held.entry), entry) {
 			return;
 		}
-		*held += bytes;
+		held.bytes += bytes;
 		inner.bytes += bytes;
 	}
 
@@ -188,13 +200,13 @@ impl CommitQueue {
 		inner.cover_from = inner.cover_from.max(lowest);
 		inner.freed_through = inner.freed_through.max(lowest);
 		self.shared.evicted_floor.fetch_add(freed.len() as u64, Ordering::Relaxed);
-		inner.bytes -= freed.values().map(|(bytes, _)| bytes).sum::<u64>();
+		inner.bytes -= freed.values().map(|commit| commit.bytes).sum::<u64>();
 		FreedEntries(freed)
 	}
 
 	fn release_freed(&self, freed: FreedEntries) {
 		let FreedEntries(entries) = freed;
-		let bytes: u64 = entries.values().map(|(bytes, _)| bytes).sum();
+		let bytes: u64 = entries.values().map(|commit| commit.bytes).sum();
 		if entries.len() < FREE_INLINE_ENTRIES && bytes < FREE_INLINE_BYTES {
 			return;
 		}
@@ -230,9 +242,14 @@ impl CommitQueue {
 			event.layers().iter().cloned().collect(),
 		);
 		let entry = (!entry.deltas.is_empty()).then(|| {
+			let volatile = holds_volatile_rows(&entry);
 			let entry = Arc::new(entry);
 			entry.attach(Arc::downgrade(&self.shared));
-			entry
+			QueuedCommit {
+				bytes: entry.bytes(),
+				entry,
+				volatile,
+			}
 		});
 		let mut inner = self.shared.inner.write();
 		if version <= inner.released || inner.parked.contains_key(&version) {
@@ -253,10 +270,10 @@ impl CommitQueue {
 				u64::try_from(self.shared.clock.instant().duration_since(&arrived_at).as_micros())
 					.unwrap_or(u64::MAX);
 			drop(trace_span!("transaction::commit::queue::parked", parked_us));
-			if let Some(entry) = entry {
-				let bytes = entry.bytes();
-				inner.bytes += bytes;
-				inner.entries.insert(next, (bytes, entry));
+			if let Some(mut commit) = entry {
+				commit.bytes = commit.entry.bytes();
+				inner.bytes += commit.bytes;
+				inner.entries.insert(next, commit);
 				self.shared.published_entries.fetch_add(1, Ordering::Relaxed);
 			}
 			inner.released = next;
@@ -282,10 +299,15 @@ impl CommitQueue {
 			return;
 		}
 		while inner.bytes > self.shared.limit {
-			let Some((version, (bytes, _))) = inner.entries.pop_first() else {
+			let Some(oldest) = inner.entries.first_entry() else {
 				break;
 			};
-			inner.bytes -= bytes;
+			if oldest.get().volatile {
+				self.shared.over_soft_cap.fetch_add(1, Ordering::Relaxed);
+				break;
+			}
+			let (version, commit) = oldest.remove_entry();
+			inner.bytes -= commit.bytes;
 			inner.cover_from = inner.cover_from.max(version);
 			self.shared.evicted_ceiling.fetch_add(1, Ordering::Relaxed);
 		}
@@ -303,19 +325,21 @@ impl CommitQueue {
 		}
 		if cursor < inner.cover_from {
 			self.shared.pull_behinds.fetch_add(1, Ordering::Relaxed);
-			return CommitPull::Behind;
+			return CommitPull::Behind {
+				covered_from: inner.cover_from,
+			};
 		}
 		let budget = budget.as_bytes().max(1);
 		let mut entries: Vec<Arc<CommitEntry>> = Vec::new();
 		let mut taken = 0u64;
 		let mut cut = false;
-		for (bytes, entry) in inner.entries.range(next_version(cursor)..=up_to).map(|(_, held)| held) {
-			if !entries.is_empty() && taken + bytes > budget {
+		for (_, commit) in inner.entries.range(next_version(cursor)..=up_to) {
+			if !entries.is_empty() && taken + commit.bytes > budget {
 				cut = true;
 				break;
 			}
-			taken += bytes;
-			entries.push(entry.clone());
+			taken += commit.bytes;
+			entries.push(commit.entry.clone());
 		}
 		self.shared.pull_hits.fetch_add(1, Ordering::Relaxed);
 		if cut {
