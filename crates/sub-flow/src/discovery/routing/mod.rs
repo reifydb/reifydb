@@ -68,6 +68,7 @@ pub fn flow_upstreams(
 pub fn lookup_producers(graph: &FlowDependencyGraph, flow: FlowId) -> BTreeMap<ViewId, FlowId> {
 	graph.exact_lookup_views
 		.iter()
+		.chain(&graph.emit_lookup_views)
 		.filter(|(_, consumer_flows)| consumer_flows.contains(&flow))
 		.filter_map(|(view_id, _)| graph.sink_views.get(view_id).map(|producer| (*view_id, *producer)))
 		.filter(|(_, producer)| *producer != flow)

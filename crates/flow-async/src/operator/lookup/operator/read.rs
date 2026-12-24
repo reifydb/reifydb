@@ -95,6 +95,17 @@ impl LookupOperator {
 		partitions.keys(host, &mut reads.dictionary, &key_columns, row_count)
 	}
 
+	pub(crate) fn position_read(&self, host: &dyn HostContext) -> LookupAt {
+		match self.config.right {
+			LookupObject::View(view) if self.config.deferred => {
+				host.lookup_view_read(view, SourceVersion(host.position().0))
+			}
+			LookupObject::Table(_) | LookupObject::RingBuffer(_) | LookupObject::View(_) => {
+				LookupAt::Commit(host.position())
+			}
+		}
+	}
+
 	pub(crate) fn read_version(
 		&self,
 		host: &dyn HostContext,
@@ -102,6 +113,7 @@ impl LookupOperator {
 		reads: &mut ChangeReads,
 	) -> LookupAt {
 		*reads.version.get_or_insert_with(|| match self.config.right {
+			_ if self.re_emits() => self.position_read(host),
 			_ if !self.config.exact => LookupAt::Commit(host.snapshot_version()),
 			LookupObject::View(view) if self.config.deferred => host.lookup_view_read(view, source),
 			LookupObject::Table(_) | LookupObject::RingBuffer(_) | LookupObject::View(_) => {
@@ -184,21 +196,6 @@ impl LookupOperator {
 		missed
 	}
 
-	fn left_version(
-		&self,
-		host: &dyn HostContext,
-		source: SourceVersion,
-		reads: &mut ChangeReads,
-		key: &RowKey,
-	) -> LookupAt {
-		match key {
-			RowKey::Found(partition) if self.waiting.contains_key(partition) => {
-				LookupAt::Commit(host.version().max(self.read_version(host, source, reads).commit()))
-			}
-			_ => self.read_version(host, source, reads),
-		}
-	}
-
 	pub(crate) fn wanted(
 		&self,
 		host: &dyn HostContext,
@@ -209,7 +206,7 @@ impl LookupOperator {
 		keys.iter()
 			.filter_map(|key| match key {
 				RowKey::Found(partition) => {
-					Some((partition.clone(), self.left_version(host, source, reads, key)))
+					Some((partition.clone(), self.read_version(host, source, reads)))
 				}
 				_ => None,
 			})
@@ -227,7 +224,7 @@ impl LookupOperator {
 		if matches!(key, RowKey::Missing) && self.config.join_type == JoinType::Inner {
 			return Ok(None);
 		}
-		let version = self.left_version(host, source, reads, key);
+		let version = self.read_version(host, source, reads);
 		let right = self.read_right(host, partitions, reads, key, version)?;
 		if right.is_none() && self.config.join_type == JoinType::Inner && !self.re_emits() {
 			return Ok(None);

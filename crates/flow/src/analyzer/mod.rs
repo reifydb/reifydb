@@ -17,7 +17,7 @@ use reifydb_core::{
 		},
 		object::ObjectId,
 	},
-	operator_with::Emit,
+	operator_with::{Emit, LookupWith},
 };
 use serde::{Deserialize, Serialize};
 
@@ -63,6 +63,7 @@ pub struct FlowDependencyGraph {
 	pub sink_views: BTreeMap<ViewId, FlowId>,
 	pub lookup_views: BTreeMap<ViewId, Vec<FlowId>>,
 	pub exact_lookup_views: BTreeMap<ViewId, Vec<FlowId>>,
+	pub emit_lookup_views: BTreeMap<ViewId, Vec<FlowId>>,
 	pub from_views: BTreeMap<ViewId, Vec<FlowId>>,
 }
 
@@ -141,6 +142,7 @@ impl FlowGraphAnalyzer {
 				sink_views: BTreeMap::new(),
 				lookup_views: BTreeMap::new(),
 				exact_lookup_views: BTreeMap::new(),
+				emit_lookup_views: BTreeMap::new(),
 				from_views: BTreeMap::new(),
 			},
 		}
@@ -295,15 +297,16 @@ impl FlowGraphAnalyzer {
 		sinks
 	}
 
-	fn get_lookup_views(flow: &FlowDag) -> BTreeSet<ViewId> {
+	fn get_lookup_views(flow: &FlowDag, wanted: impl Fn(&LookupWith) -> bool) -> BTreeSet<ViewId> {
 		let mut views = BTreeSet::new();
 
 		for node_id in flow.get_operator_ids() {
 			if let Some(node) = flow.get_operator(&node_id)
 				&& let OperatorDef::Lookup {
 					right: LookupObject::View(view),
+					with,
 					..
-				} = &node.ty
+				} = &node.ty && wanted(with)
 			{
 				views.insert(*view);
 			}
@@ -325,29 +328,20 @@ impl FlowGraphAnalyzer {
 		let mut sink_views: BTreeMap<ViewId, FlowId> = BTreeMap::new();
 		let mut lookup_views: BTreeMap<ViewId, Vec<FlowId>> = BTreeMap::new();
 		let mut exact_lookup_views: BTreeMap<ViewId, Vec<FlowId>> = BTreeMap::new();
+		let mut emit_lookup_views: BTreeMap<ViewId, Vec<FlowId>> = BTreeMap::new();
 		let mut from_views: BTreeMap<ViewId, Vec<FlowId>> = BTreeMap::new();
 
 		for flow in &self.flows {
 			let summary = Self::analyze_flow(flow);
 
-			for view_id in Self::get_lookup_views(flow) {
+			for view_id in Self::get_lookup_views(flow, |_| true) {
 				lookup_views.entry(view_id).or_default().push(flow.id());
 			}
-
-			let exact: BTreeSet<ViewId> = flow
-				.get_operator_ids()
-				.into_iter()
-				.filter_map(|node_id| match flow.get_operator(&node_id).map(|node| &node.ty) {
-					Some(OperatorDef::Lookup {
-						right: LookupObject::View(view),
-						with,
-						..
-					}) if with.exact => Some(*view),
-					_ => None,
-				})
-				.collect();
-			for view_id in exact {
+			for view_id in Self::get_lookup_views(flow, |with| with.exact) {
 				exact_lookup_views.entry(view_id).or_default().push(flow.id());
+			}
+			for view_id in Self::get_lookup_views(flow, |with| with.emit != Emit::Off) {
+				emit_lookup_views.entry(view_id).or_default().push(flow.id());
 			}
 
 			let lookup_rights: BTreeSet<OperatorId> = flow
@@ -412,6 +406,7 @@ impl FlowGraphAnalyzer {
 			sink_views,
 			lookup_views,
 			exact_lookup_views,
+			emit_lookup_views,
 			from_views,
 		}
 	}
@@ -472,6 +467,7 @@ impl FlowGraphAnalyzer {
 			sink_views: BTreeMap::new(),
 			lookup_views: BTreeMap::new(),
 			exact_lookup_views: BTreeMap::new(),
+			emit_lookup_views: BTreeMap::new(),
 			from_views: BTreeMap::new(),
 		};
 	}

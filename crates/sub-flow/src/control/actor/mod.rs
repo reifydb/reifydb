@@ -25,6 +25,7 @@ use reifydb_core::{
 		id::{buffer::QueueId, object::ViewId},
 		object::ObjectId,
 	},
+	operator_with::Emit,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
@@ -220,7 +221,7 @@ impl FlowActor {
 		let has_lookup = unit.iter().any(|flow| {
 			flow.get_operator_ids().any(|id| {
 				flow.get_operator(&id).is_some_and(
-					|node| matches!(&node.ty, OperatorDef::Lookup { with, .. } if with.exact),
+					|node| matches!(&node.ty, OperatorDef::Lookup { with, .. } if with.exact || with.emit != Emit::Off),
 				)
 			})
 		});

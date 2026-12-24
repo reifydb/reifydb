@@ -2544,6 +2544,78 @@ fn tick(harness: &mut TestHarness<FlowActor>) {
 	assert_eq!(harness.process_one(), Some(Directive::Continue), "the tick must be handled");
 }
 
+fn holds_old_versions_for_a_lookup_with(with: &str) -> bool {
+	let te = TestEngine::builder().with_commit_queue().build();
+	let engine = te.inner().clone();
+	te.admin("CREATE NAMESPACE app");
+	te.admin("CREATE TABLE app::l { id: int32, k: int32 }");
+	te.admin("CREATE TABLE app::r { k: int32, v: int32 } WITH { partition: { by: { k } } }");
+	te.admin(&format!("CREATE DEFERRED VIEW app::j {{ id: int32, v: Option(int32) }} AS {{ FROM app::l \
+		 | left lookup {{ from app::r }} as r using (k, r.k) with {{ {with} }} | map {{ id: id, v: r_v }} }}"));
+	let mut query = engine.begin_query(IdentityId::system()).expect("query");
+	let flow = engine
+		.catalog()
+		.get_flow_dag(&mut Transaction::Query(&mut query), flow_named(&engine, "j"))
+		.expect("load flow");
+	drop(query);
+	let committer = idle(&engine, "lookup-lease-committer");
+	let actor = FlowActor::new(FlowActorParams {
+		engine: engine.clone(),
+		supervisor: idle(&engine, "lookup-lease-supervisor"),
+		committer: committer.clone(),
+		terminal_committer: committer,
+		queue: CommitQueue::new(
+			ByteSize::from_mib(8),
+			false,
+			CommitVersion(0),
+			LOOKUP_TRACKER_ENTRIES_TESTING as usize,
+			engine.clock().clone(),
+		),
+		loader: idle(&engine, "lookup-lease-loader"),
+		scanner: idle(&engine, "lookup-lease-scanner"),
+		control: PullLimit::new(),
+		custom_operators: timer_operators(),
+		substrate: FlowSubstrate::with_dictionary(
+			engine.dictionary_allocators(),
+			engine.operator_state(),
+			WriteTracker::detached(),
+		),
+		operator_metrics: OperatorMetricsRegistry::new(),
+		clock: engine.clock().clone(),
+		health: FlowHealthRegistry::new(),
+		flow_tracker: FlowPositionTracker::new(),
+		flow,
+		members: Vec::new(),
+		source_objects: Arc::new(BTreeSet::new()),
+		completeness_objects: None,
+		cursor: engine.current_version().expect("current version"),
+		cursor_lsn: Lsn::new(0),
+		pull_batch_bytes: ByteSize::from_mib(8),
+		load_batch_bytes: ByteSize::from_mib(8),
+		checkpoint_lag: 10_000,
+		checkpoint_max_age: Duration::from_milliseconds(5_000).unwrap(),
+		retry_limit: RETRY_LIMIT,
+		retry_backoff: Duration::from_milliseconds(50).unwrap(),
+		wake_coalesce: Duration::from_nanoseconds_const(FLOW_WAKE_COALESCE_NANOS),
+		batch_size: 8,
+	});
+	let harness = TestHarness::new(actor);
+	assert!(!harness.state().poisoned, "precondition: registration must succeed");
+	harness.state().lookup_lease.is_some()
+}
+
+#[test]
+fn a_lookup_that_reads_at_its_own_position_holds_that_version_against_collection() {
+	// Without the hold the version a lagging lookup reads at may be collected, and the read returns another row.
+	assert!(holds_old_versions_for_a_lookup_with("emit: true"));
+	assert!(holds_old_versions_for_a_lookup_with("emit: 1s"));
+	assert!(holds_old_versions_for_a_lookup_with("emit: false"));
+	assert!(
+		!holds_old_versions_for_a_lookup_with("emit: false, exact: false"),
+		"a lookup that reads the newest row must not keep old versions alive"
+	);
+}
+
 #[test]
 fn a_failed_tick_counts_a_retry_instead_of_being_logged_away() {
 	let (_te, _health, actor) = ticking_actor();

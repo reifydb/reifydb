@@ -203,6 +203,10 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		self.version()
 	}
 
+	fn position(&self) -> CommitVersion {
+		self.version()
+	}
+
 	fn clock(&self) -> &Clock;
 
 	fn catalog(&self) -> &Catalog;

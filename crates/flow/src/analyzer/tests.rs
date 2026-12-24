@@ -992,6 +992,33 @@ fn only_an_exact_lookup_lists_its_reader_as_an_exact_reader_once() {
 }
 
 #[test]
+fn only_an_emitting_view_lookup_lists_its_reader_as_an_emit_reader_once() {
+	// A reader missing here gets no producer history, so it cannot find the commit its view row landed in.
+	let on_view = |emit: Emit, exact: bool| OperatorDef::Lookup {
+		join_type: JoinType::Left,
+		right: LookupObject::View(ViewId(500)),
+		left: vec![],
+		alias: None,
+		with: LookupWith {
+			emit,
+			exact,
+			..LookupWith::default()
+		},
+	};
+	let mut analyzer = FlowGraphAnalyzer::new();
+	analyzer.add(create_test_flow_with_nodes(1, vec![on_view(Emit::On, false), on_view(Emit::On, false)]));
+	analyzer.add(create_test_flow_with_nodes(2, vec![on_view(Emit::After(second()), false)]));
+	analyzer.add(create_test_flow_with_nodes(3, vec![on_view(Emit::Off, true)]));
+	analyzer.add(create_test_flow_with_nodes(4, vec![on_view(Emit::Off, false)]));
+	analyzer.add(create_test_flow_with_nodes(5, vec![lookup_with(LookupWith::default())]));
+
+	assert_eq!(
+		analyzer.get_dependency_graph().emit_lookup_views,
+		BTreeMap::from([(ViewId(500), vec![FlowId(1), FlowId(2)])])
+	);
+}
+
+#[test]
 fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(

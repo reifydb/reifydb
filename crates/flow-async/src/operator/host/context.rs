@@ -71,6 +71,10 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		self.txn.snapshot_version()
 	}
 
+	fn position(&self) -> CommitVersion {
+		self.txn.position()
+	}
+
 	fn now(&self) -> DateTime {
 		self.txn.clock().now()
 	}

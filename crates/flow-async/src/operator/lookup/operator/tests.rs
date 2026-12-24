@@ -491,6 +491,23 @@ fn a_re_emitting_lookup_pairs_a_new_row_at_its_step_end() {
 }
 
 #[test]
+fn a_re_emitting_lookup_never_pairs_with_a_right_row_committed_after_its_step() {
+	// A right row read early must never be published: its later removal can fold away, and the pair would stay
+	// forever.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let step = put_right(&engine, "a", 10);
+	let ahead = put_right(&engine, "a", 20);
+	for mut op in [re_emitting(&table, JoinType::Inner, None), delayed(&table, Duration::from_hours(1).unwrap())] {
+		let mut txn = txn_at(&engine, step);
+		txn.snapshot = ahead;
+		let left = Diff::insert(rows(&[Some("a")], &[7], at_millis(5)));
+		let out = only_insert(&run(&mut op, &mut txn, step, left));
+		assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(10));
+	}
+}
+
+#[test]
 fn an_inner_lookup_returns_the_right_row_of_its_partition() {
 	let engine = TestEngine::new();
 	let table = right_table(&engine, false);
@@ -1233,6 +1250,37 @@ fn a_left_update_on_a_waiting_key_sends_the_newest_right_once() {
 }
 
 #[test]
+fn a_left_row_on_a_waiting_key_never_pairs_with_a_right_row_past_the_flows_position() {
+	// A waiting key must not read ahead, otherwise a right row whose delete folds away stays paired forever.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let (mut op, _, reached) = waiting_after_a_right_change(&engine, &table, &[7]);
+	let ahead = put_right(&engine, "a", 12);
+	let mut txn = txn_at(&engine, ahead);
+	txn.position = reached;
+
+	let out = only_insert(&run(&mut op, &mut txn, reached, Diff::insert(rows(&[Some("a")], &[8], at_millis(6)))));
+
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(11));
+}
+
+#[test]
+fn a_due_key_sends_the_right_row_at_the_flows_position() {
+	// A due key must not read ahead, otherwise it sends a right row whose delete can fold away unseen.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let (mut op, _, reached) = waiting_after_a_right_change(&engine, &table, &[7]);
+	let ahead = put_right(&engine, "a", 12);
+	let mut txn = txn_at(&engine, ahead);
+	txn.position = reached;
+
+	make_due(&mut op);
+	let (_, post) = only_update(&tick(&mut op, &mut txn));
+
+	assert_eq!(cell(&op, &post, "r_v", 0), Value::Int32(11));
+}
+
+#[test]
 fn a_flush_after_a_merged_left_update_sends_nothing_for_that_row() {
 	let engine = TestEngine::new();
 	let table = right_table(&engine, false);
@@ -1514,6 +1562,81 @@ impl LookupVersions for FoldedProducer {
 		self.layers_asked.fetch_add(1, Ordering::SeqCst);
 		Some(Arc::new(ViewLayers::default()))
 	}
+}
+
+#[test]
+fn a_re_emitting_lookup_into_a_view_reads_the_commit_its_producer_wrote_for_the_flows_position() {
+	// A view row lands after its source commit, so a read at the bare position misses it and publishes none.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let reached = put_right(&engine, "a", 10);
+	let produced = put_right(&engine, "a", 20);
+	let ahead = put_right(&engine, "a", 30);
+	for mut op in [re_emitting(&table, JoinType::Inner, None), delayed(&table, Duration::from_hours(1).unwrap())] {
+		op.config.right = LookupObject::View(ViewId(1));
+		let mut txn = txn_at(&engine, ahead);
+		txn.position = reached;
+		txn.lookup = Some(LookupContext {
+			versions: Arc::new(Producer {
+				for_source: produced,
+				through_lookup_floor: produced,
+			}),
+			floor: reached,
+		});
+		let left = Diff::insert(rows(&[Some("a")], &[7], at_millis(5)));
+		let out = only_insert(&run(&mut op, &mut txn, reached, left));
+		assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(20));
+	}
+}
+
+#[test]
+fn a_due_key_of_a_view_lookup_sends_the_row_its_producer_wrote_for_the_flows_position() {
+	// A due key read at the bare position misses the view row and retracts or blanks a row that still exists.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let (mut op, _, reached) = waiting_after_a_right_change(&engine, &table, &[7]);
+	let produced = put_right(&engine, "a", 12);
+	let ahead = put_right(&engine, "a", 13);
+	op.config.right = LookupObject::View(ViewId(1));
+	let mut txn = txn_at(&engine, ahead);
+	txn.position = reached;
+	txn.lookup = Some(LookupContext {
+		versions: Arc::new(Producer {
+			for_source: produced,
+			through_lookup_floor: produced,
+		}),
+		floor: reached,
+	});
+
+	make_due(&mut op);
+	let (_, post) = only_update(&tick(&mut op, &mut txn));
+
+	assert_eq!(cell(&op, &post, "r_v", 0), Value::Int32(12));
+}
+
+#[test]
+fn a_due_key_of_a_view_lookup_never_sends_a_row_from_a_later_source_in_the_same_producer_commit() {
+	// One producer commit can hold later sources too; reading all of it sends a row the flow has not reached.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let (mut op, _, reached) = waiting_after_a_right_change(&engine, &table, &[7]);
+	let merged = put_right(&engine, "a", 12);
+	op.config.right = LookupObject::View(ViewId(1));
+	let mut txn = txn_at(&engine, merged);
+	txn.position = reached;
+	txn.lookup = Some(LookupContext {
+		versions: Arc::new(FoldedProducer {
+			plain: SourceVersion(merged.0),
+			commit: merged,
+			layers_asked: AtomicUsize::new(0),
+		}),
+		floor: reached,
+	});
+
+	make_due(&mut op);
+	let (_, post) = only_update(&tick(&mut op, &mut txn));
+
+	assert_eq!(cell(&op, &post, "r_v", 0), Value::Int32(11), "the row before the merged commit");
 }
 
 #[test]

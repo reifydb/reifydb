@@ -68,6 +68,10 @@ impl FlowTransaction for DeferredTransaction {
 		self.snapshot
 	}
 
+	fn position(&self) -> CommitVersion {
+		self.position
+	}
+
 	fn lookup_floor(&self) -> Option<CommitVersion> {
 		self.lookup.as_ref().map(|lookup| lookup.floor)
 	}

@@ -68,6 +68,10 @@ pub trait HostContext: WindowStore + Resolve {
 		self.version()
 	}
 
+	fn position(&self) -> CommitVersion {
+		self.version()
+	}
+
 	fn now(&self) -> DateTime;
 
 	fn disarm_timer_by_key(&mut self, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError>;

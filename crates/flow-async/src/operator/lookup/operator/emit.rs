@@ -42,7 +42,8 @@ impl LookupOperator {
 		if due.is_empty() {
 			return Ok(());
 		}
-		let rows = host.lookup_read(self.config.storage, host.version(), &due)?;
+		let at = self.position_read(host);
+		let rows = host.lookup_read_at(self.config.storage, at, &due)?;
 		for (partition, right) in due.into_iter().zip(rows) {
 			self.waiting.remove(&partition);
 			self.re_emit(host, partition, right, result)?;

@@ -32,6 +32,7 @@ fn empty_graph() -> FlowDependencyGraph {
 		sink_views: BTreeMap::new(),
 		lookup_views: BTreeMap::new(),
 		exact_lookup_views: BTreeMap::new(),
+		emit_lookup_views: BTreeMap::new(),
 		from_views: BTreeMap::new(),
 	}
 }
@@ -442,6 +443,7 @@ fn graph(
 		source_series: BTreeMap::new(),
 		sink_views: BTreeMap::from([(PRICES, PRODUCER), (LEVELS, PRODUCER)]),
 		exact_lookup_views: lookup_views.clone(),
+		emit_lookup_views: BTreeMap::new(),
 		lookup_views,
 		from_views: BTreeMap::new(),
 	}
@@ -500,6 +502,18 @@ fn only_an_exact_reader_is_given_its_lookup_producer_but_every_reader_still_wait
 		flow_upstreams(&graph, opted_out, &deferred).contains_key(&PRODUCER),
 		"an opted-out reader must still run after its producer, or it pairs with a step-old view"
 	);
+}
+
+#[test]
+fn an_emitting_reader_is_given_its_lookup_producer_and_still_lets_it_collapse() {
+	// Without its producer the reader cannot find the view's commit; refusing the fold would slow every backlog.
+	let mut graph = with_flows(empty_graph(), &[(PRODUCER.0, true), (READER.0, true)]);
+	graph.sink_views.insert(PRICES, PRODUCER);
+	graph.lookup_views.insert(PRICES, vec![READER]);
+	graph.emit_lookup_views.insert(PRICES, vec![READER]);
+
+	assert_eq!(lookup_producers(&graph, READER), BTreeMap::from([(PRICES, PRODUCER)]));
+	assert_eq!(collapsing_flows(&graph), BTreeSet::from([PRODUCER, READER]));
 }
 
 fn at(version: u64, head: Option<u64>) -> Option<FlowCheckpoint> {

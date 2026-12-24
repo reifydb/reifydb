@@ -104,6 +104,7 @@ impl SliceComputer {
 			substrate: flow_engine.substrate().clone(),
 			lookup: self.lookup.clone(),
 		});
+		txn.position = cursor;
 
 		flow_engine.begin_source_watermarks(&mut txn)?;
 		if !self.members.is_empty() {

@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::{
-	common::ChangeVersion,
+	common::{ChangeVersion, SourceVersion},
 	interface::{
 		catalog::{
 			flow::OperatorId,
@@ -274,7 +274,7 @@ use tracing::{
 
 use crate::{
 	commit::{
-		committer::{Committer, CommitterActor, CommitterHandle, CommitterMessage},
+		committer::{Committer, CommitterActor, CommitterHandle, CommitterMessage, produced_output},
 		quiescence::FlowMaterialization,
 		tests::persist,
 	},
@@ -1195,6 +1195,146 @@ fn a_folding_flow_with_two_sources_folds_every_pending_source_version_into_one_s
 			..
 		} => panic!("the first insert must produce view rows, not a skip to {advance_to:?}"),
 	}
+}
+
+struct LookupSteps {
+	te: TestEngine,
+	computer: SliceComputer,
+	committer: CommitterHandle,
+	flow: FlowId,
+	flow_engine: FlowEngineInner,
+	sources: BTreeSet<ObjectId>,
+	cursor: CommitVersion,
+}
+
+impl LookupSteps {
+	fn new(emit: &str) -> Self {
+		let te = TestEngine::builder().with_commit_queue().build();
+		te.admin("CREATE NAMESPACE app");
+		te.admin("CREATE TABLE app::l { id: int32, k: int32 }");
+		te.admin("CREATE TABLE app::r { k: int32, v: int32 } WITH { partition: { by: { k } } }");
+		te.admin(&format!("CREATE DEFERRED VIEW app::j {{ id: int32, v: Option(int32) }} AS {{ FROM app::l \
+			 | left lookup {{ from app::r }} as r using (k, r.k) with {{ emit: {emit} }} | map {{ id: id, v: r_v }} }}"));
+		let engine = te.inner().clone();
+		let (flow, flow_engine, sources) = one_view_flow(&te);
+		Self {
+			computer: SliceComputer::new(engine.clone()),
+			committer: spawn_committer(&engine),
+			cursor: engine.current_version().expect("current version"),
+			te,
+			flow,
+			flow_engine,
+			sources,
+		}
+	}
+
+	fn write(&self, rql: &str) -> CommitVersion {
+		self.te.command(rql);
+		self.te.inner().current_version().expect("current version")
+	}
+
+	fn step_through(&mut self, through: CommitVersion) {
+		let queue = commit_queue(self.te.inner());
+		let mut released = false;
+		for _ in 0..400 {
+			if queue.released_through().min(self.te.inner().done_until()) >= through {
+				released = true;
+				break;
+			}
+			sleep(Duration::from_milliseconds_const(5).to_std());
+		}
+		assert!(released, "the commit log producer never caught up to {through:?}");
+		let CommitPull::Hit {
+			entries,
+			advance_to,
+			more,
+		} = queue.pull(self.cursor, through, ByteSize::from_bytes(u64::MAX))
+		else {
+			panic!("the queue must still hold the commits after {:?}", self.cursor);
+		};
+		let cursor = SliceCursor {
+			flow_id: self.flow,
+			source_objects: &self.sources,
+			completeness_objects: None,
+			cursor: self.cursor,
+			lsn: Lsn::new(0),
+			released: (CommitVersion(0), Lsn::new(0)),
+			durable_cursor: self.cursor,
+			fold_shape: FoldShape::Collapsed,
+		};
+		let config = SliceConfig {
+			checkpoint_lag: 10_000,
+		};
+		let step = self
+			.computer
+			.compute_pulled(&mut self.flow_engine, &entries, cursor, advance_to, more, &config, &mut None)
+			.expect("compute_pulled");
+		if let SliceStep::Commit {
+			slice,
+			..
+		} = step
+		{
+			commit(&self.te, &self.committer, slice);
+		}
+		self.cursor = advance_to;
+	}
+
+	fn tick(&mut self) {
+		let (pending, emitted, _) =
+			self.computer.tick(&mut self.flow_engine, self.flow, self.cursor).expect("the tick runs");
+		if !produced_output(&pending, emitted) {
+			return;
+		}
+		let (sender, receiver) = mpsc::channel();
+		let sent = self
+			.committer
+			.actor_ref()
+			.send(CommitterMessage::Tick {
+				flow_id: self.flow,
+				members: Vec::new(),
+				source: SourceVersion(self.cursor.0 + 1),
+				pending,
+				owned_queues: Arc::default(),
+				reply: Box::new(move |result| {
+					let _ = sender.send(result);
+				}),
+			})
+			.is_ok();
+		assert!(sent, "the committer must accept the tick");
+		self.te.actor_system().await_message(&receiver, "tick reply timed out").expect("commit tick");
+	}
+
+	fn right_value(&self) -> Option<i32> {
+		let frames = self.te.query("FROM app::j");
+		let row = frames[0].rows().next().expect("the left row is published");
+		row.get::<i32>("v").expect("the v column reads")
+	}
+}
+
+#[test]
+fn a_lookup_view_drops_a_right_row_that_came_and_went_within_one_folded_step() {
+	// A right row read before its own step folds away with its delete, otherwise the view keeps a deleted row.
+	let mut lookup = LookupSteps::new("true");
+	let left = lookup.write("INSERT app::l [{ id: 1, k: 1 }]");
+	lookup.write("INSERT app::r [{ k: 1, v: 10 }]");
+	lookup.step_through(left);
+	let deleted = lookup.write("DELETE app::r FILTER { k == 1 }");
+	lookup.step_through(deleted);
+	assert_eq!(lookup.right_value(), None, "the right table holds no row for the key");
+}
+
+#[test]
+fn a_tick_of_a_delayed_lookup_never_sends_a_right_row_the_flow_has_not_reached() {
+	// A tick that reads past the cursor publishes a right row whose delete can fold away and never retract it.
+	let mut lookup = LookupSteps::new("1s");
+	let left = lookup.write("INSERT app::l [{ id: 1, k: 1 }]");
+	lookup.step_through(left);
+	let reached = lookup.write("INSERT app::r [{ k: 1, v: 10 }]");
+	lookup.step_through(reached);
+	lookup.write("UPDATE app::r { v: 20 } FILTER { k == 1 }");
+	lookup.te.mock_clock().advance_secs(2);
+	lookup.tick();
+	assert_eq!(lookup.right_value(), Some(10), "the tick must send the right row as of the flow's cursor");
 }
 
 fn spawn_observed_committer(engine: &StandardEngine) -> (CommitterHandle, FlowMaterialization) {
