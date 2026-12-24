@@ -383,6 +383,14 @@ fn await_flows(db: &Database, timeout: Duration, moves_time: bool) -> Result<(),
 		if wait.expired() {
 			panic!("flows did not catch up to version {target:?} within {timeout}");
 		}
+		#[cfg(reifydb_dst)]
+		{
+			let missed = flow.unread();
+			assert!(
+				missed.is_empty(),
+				"flows {missed:?} have unread work at version {target:?} but no actor will run: a wake was missed"
+			);
+		}
 		flow.wake_all();
 		wait.step();
 	}

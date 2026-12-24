@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::{
-	Arc,
-	atomic::{AtomicBool, Ordering},
-	mpsc,
+use std::{
+	collections::BTreeSet,
+	sync::{
+		Arc,
+		atomic::{AtomicBool, Ordering},
+		mpsc,
+	},
 };
 
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::flow::FlowId,
+	interface::catalog::{flow::FlowId, object::ObjectId},
 };
 use reifydb_runtime::{
 	actor::{
@@ -31,6 +34,10 @@ const PRODUCER: FlowId = FlowId(1);
 const READER: FlowId = FlowId(2);
 
 const PRICES: ViewId = ViewId(7);
+
+const SOURCE: ObjectId = ObjectId::View(ViewId(3));
+
+const OTHER: ObjectId = ObjectId::View(ViewId(4));
 
 fn cv(version: u64) -> CommitVersion {
 	CommitVersion(version)
@@ -507,4 +514,46 @@ fn the_newest_tick_output_of_a_flow_is_kept_until_the_flow_is_removed() {
 
 	tracker.remove(PRODUCER);
 	assert_eq!(tracker.last_tick_output(PRODUCER), None);
+}
+
+fn reader_of_source_at(position: u64) -> FlowPositionTracker {
+	let tracker = FlowPositionTracker::new();
+	tracker.set_source_objects(READER, Arc::new(BTreeSet::from([SOURCE])));
+	tracker.update(READER, cv(position));
+	tracker
+}
+
+#[test]
+fn a_flow_behind_a_change_of_its_own_source_is_unread() {
+	// A change the flow never reads is exactly what a missed wake leaves behind.
+	let tracker = reader_of_source_at(10);
+	assert_eq!(tracker.unread_flows(&BTreeMap::from([(SOURCE, cv(11))])), vec![READER]);
+	assert_eq!(tracker.unread_flows(&BTreeMap::from([(SOURCE, cv(10))])), Vec::<FlowId>::new());
+}
+
+#[test]
+fn a_flow_behind_a_change_it_does_not_read_is_not_unread() {
+	// An idle flow must never count, otherwise every write to an unrelated table fails the wait.
+	let tracker = reader_of_source_at(10);
+	assert_eq!(tracker.unread_flows(&BTreeMap::from([(OTHER, cv(99))])), Vec::<FlowId>::new());
+}
+
+#[test]
+fn a_flow_that_did_not_pass_its_own_commit_is_unread() {
+	// Without its own commit counted, a flow stuck behind its own write looks idle.
+	let tracker = reader_of_source_at(10);
+	tracker.record_commit(READER, cv(12));
+	assert_eq!(tracker.unread_flows(&BTreeMap::new()), vec![READER]);
+	tracker.update(READER, cv(12));
+	assert_eq!(tracker.unread_flows(&BTreeMap::new()), Vec::<FlowId>::new());
+}
+
+#[test]
+fn a_retrying_flow_is_not_unread_until_its_position_moves_again() {
+	// A retry waits for its timer on purpose, but a mark that never clears would hide every later miss.
+	let tracker = reader_of_source_at(10);
+	tracker.mark_retrying(READER);
+	assert_eq!(tracker.unread_flows(&BTreeMap::from([(SOURCE, cv(11))])), Vec::<FlowId>::new());
+	tracker.update(READER, cv(11));
+	assert_eq!(tracker.unread_flows(&BTreeMap::from([(SOURCE, cv(12))])), vec![READER]);
 }

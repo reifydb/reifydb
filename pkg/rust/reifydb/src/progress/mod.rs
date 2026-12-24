@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::FlowId,
 		ephemeral_subscription::{EphemeralSubscriptionPositionRow, EphemeralSubscriptionPositionSampler},
-		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler, FlowWakeTrigger},
+		flow::{FlowPositionRow, FlowPositionSampler, FlowTickSampler, FlowUnreadSampler, FlowWakeTrigger},
 		lifecycle::LifecycleTrigger,
 		store_trigger::StoreTrigger,
 	},
@@ -53,10 +53,12 @@ impl<'a> Progress<'a> {
 	pub fn flow(&self) -> Option<FlowPositions<'a>> {
 		let source = self.db.engine().ioc().resolve::<FlowPositionSampler>().ok()?;
 		let ticks = self.db.engine().ioc().resolve::<FlowTickSampler>().ok()?;
+		let unread = self.db.engine().ioc().resolve::<FlowUnreadSampler>().ok()?;
 		let wake = self.db.engine().ioc().resolve::<FlowWakeTrigger>().ok()?;
 		Some(FlowPositions {
 			source,
 			ticks,
+			unread,
 			wake,
 			_marker: PhantomData,
 		})
@@ -267,6 +269,7 @@ impl ReaderProgress<'_> {
 pub struct FlowPositions<'a> {
 	source: FlowPositionSampler,
 	ticks: FlowTickSampler,
+	unread: FlowUnreadSampler,
 	wake: FlowWakeTrigger,
 	_marker: PhantomData<&'a Database>,
 }
@@ -278,6 +281,10 @@ impl FlowPositions<'_> {
 
 	pub fn ticks(&self) -> Vec<(FlowId, u64)> {
 		self.ticks.all()
+	}
+
+	pub fn unread(&self) -> Vec<FlowId> {
+		self.unread.all()
 	}
 
 	pub fn wake_all(&self) {

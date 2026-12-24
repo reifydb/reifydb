@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, HashMap},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	sync::Arc,
 };
 
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	interface::{
-		catalog::{flow::FlowId, id::object::ViewId},
+		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 		commit::CommitEntry,
 	},
 };
@@ -246,12 +246,28 @@ impl FlowPositionTracker {
 		}
 	}
 
-	pub fn set_source_count(&self, flow_id: FlowId, count: usize) {
-		self.inner.write().source_counts.insert(flow_id, count);
+	pub fn set_source_objects(&self, flow_id: FlowId, objects: Arc<BTreeSet<ObjectId>>) {
+		self.inner.write().source_objects.insert(flow_id, objects);
+	}
+
+	pub fn mark_retrying(&self, flow_id: FlowId) {
+		self.inner.write().retrying.insert(flow_id);
+	}
+
+	pub fn unread_flows(&self, versions: &BTreeMap<ObjectId, CommitVersion>) -> Vec<FlowId> {
+		let progress = self.inner.read();
+		let mut flows: Vec<FlowId> = progress
+			.source_objects
+			.keys()
+			.copied()
+			.filter(|flow_id| progress.has_unread(*flow_id, versions))
+			.collect();
+		flows.sort();
+		flows
 	}
 
 	pub fn registered_flows(&self) -> Vec<FlowId> {
-		let mut flows: Vec<FlowId> = self.inner.read().source_counts.keys().copied().collect();
+		let mut flows: Vec<FlowId> = self.inner.read().source_objects.keys().copied().collect();
 		flows.sort();
 		flows
 	}
@@ -268,7 +284,8 @@ impl FlowPositionTracker {
 		progress.tick_outputs.remove(&flow_id);
 		progress.unlink_reader(flow_id);
 		progress.wakers.remove(&flow_id);
-		progress.source_counts.remove(&flow_id);
+		progress.source_objects.remove(&flow_id);
+		progress.retrying.remove(&flow_id);
 		progress.sources.remove(flow_id);
 		progress.lookup_producers.remove(&flow_id);
 		progress.units.remove(&flow_id);

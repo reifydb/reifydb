@@ -32,7 +32,10 @@ use reifydb_core::{
 	interface::{
 		WithEventBus,
 		catalog::config::{ConfigKey, GetConfig},
-		flow::{FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler, FlowWakeTrigger},
+		flow::{
+			FlowPositionSampler, FlowTickSampler, FlowUnitRow, FlowUnitSampler, FlowUnreadSampler,
+			FlowWakeTrigger,
+		},
 		version::{ComponentType, HasVersion, SystemVersion},
 	},
 	lifecycle::floor::ConsumerPositions,
@@ -204,6 +207,7 @@ impl FlowSubsystem {
 
 		Self::register_position_sampler(ioc, &engine, &object_tracker, &flow_tracker, &materialization);
 		Self::register_unit_sampler(ioc, &flow_tracker);
+		Self::register_unread_sampler(ioc, &object_tracker, &flow_tracker);
 		Self::register_tick_sampler(ioc, &flow_tracker);
 		Self::register_wake_trigger(ioc, &flow_tracker, &spawner);
 
@@ -300,6 +304,19 @@ impl FlowSubsystem {
 					unit,
 				})
 				.collect()
+		}));
+	}
+
+	#[inline]
+	fn register_unread_sampler(
+		ioc: &IocContainer,
+		object_tracker: &ObjectVersionTracker,
+		flow_tracker: &FlowPositionTracker,
+	) {
+		let object_tracker = object_tracker.clone();
+		let flow_tracker = flow_tracker.clone();
+		ioc.register_service::<FlowUnreadSampler>(FlowUnreadSampler::new(move || {
+			flow_tracker.unread_flows(&object_tracker.all())
 		}));
 	}
 

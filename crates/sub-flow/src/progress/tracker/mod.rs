@@ -248,7 +248,8 @@ struct FlowProgress {
 	upstreams: HashMap<FlowId, Arc<FlowUpstreams>>,
 	readers: HashMap<FlowId, BTreeSet<FlowId>>,
 	wakers: HashMap<FlowId, FlowWaker>,
-	source_counts: HashMap<FlowId, usize>,
+	source_objects: HashMap<FlowId, Arc<BTreeSet<ObjectId>>>,
+	retrying: BTreeSet<FlowId>,
 	sources: FlowSources,
 	lookup_producers: HashMap<FlowId, BTreeMap<ViewId, FlowId>>,
 	units: HashMap<FlowId, FlowId>,
@@ -262,6 +263,7 @@ impl FlowProgress {
 			Some(current) if version <= *current => false,
 			Some(current) => {
 				*current = version;
+				self.retrying.remove(&flow_id);
 				true
 			}
 			None => {
@@ -269,6 +271,18 @@ impl FlowProgress {
 				true
 			}
 		}
+	}
+
+	fn has_unread(&self, flow_id: FlowId, versions: &BTreeMap<ObjectId, CommitVersion>) -> bool {
+		if self.retrying.contains(&flow_id) {
+			return false;
+		}
+		let position = self.positions.get(&flow_id).copied().unwrap_or(CommitVersion(0));
+		let own_commit = self.last_commits.get(&flow_id).is_some_and(|commit| *commit > position);
+		own_commit
+			|| self.source_objects.get(&flow_id).is_some_and(|objects| {
+				objects.iter().any(|object| versions.get(object).is_some_and(|at| *at > position))
+			})
 	}
 
 	fn advance_last_commit(&mut self, flow_id: FlowId, version: CommitVersion) {

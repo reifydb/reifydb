@@ -94,6 +94,26 @@ impl FlowTickSampler {
 }
 
 #[derive(Clone)]
+pub struct FlowUnreadSampler {
+	fetch: Arc<dyn Fn() -> Vec<FlowId> + Send + Sync>,
+}
+
+impl FlowUnreadSampler {
+	pub fn new<F>(fetch: F) -> Self
+	where
+		F: Fn() -> Vec<FlowId> + Send + Sync + 'static,
+	{
+		Self {
+			fetch: Arc::new(fetch),
+		}
+	}
+
+	pub fn all(&self) -> Vec<FlowId> {
+		(self.fetch)()
+	}
+}
+
+#[derive(Clone)]
 pub struct FlowWakeTrigger {
 	wake: Arc<dyn Fn() + Send + Sync>,
 	tick: Arc<dyn Fn() + Send + Sync>,

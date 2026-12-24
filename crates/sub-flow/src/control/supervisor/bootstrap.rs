@@ -129,7 +129,7 @@ impl FlowSupervisor {
 			let source_objects = self.compute_source_objects(state, flow_id, &registered);
 			let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 			state.sources.insert(flow_id, source_objects.clone());
-			self.flow_tracker.set_source_count(flow_id, source_objects.len());
+			self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
 			self.publish_upstreams(state, flow_id);
 			let start = match checkpoint {
 				Some(checkpoint) => FlowStart::Resume(checkpoint),

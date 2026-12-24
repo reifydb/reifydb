@@ -174,7 +174,7 @@ impl FlowSupervisor {
 			let source_objects = self.compute_source_objects(state, flow_id, &registered);
 			let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 			state.sources.insert(flow_id, source_objects.clone());
-			self.flow_tracker.set_source_count(flow_id, source_objects.len());
+			self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
 			self.publish_upstreams(state, flow_id);
 			let pin = self.engine.operator_state().checkpoint_pin(version);
 			prepared.push((
@@ -200,7 +200,7 @@ impl FlowSupervisor {
 				let source_objects = self.compute_source_objects(state, flow_id, &registered);
 				let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 				state.sources.insert(flow_id, source_objects.clone());
-				self.flow_tracker.set_source_count(flow_id, source_objects.len());
+				self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
 				self.publish_routing(state, flow_id);
 				if let Some(handle) = state.flows.get(&flow_id) {
 					let _ = handle.actor_ref().send(FlowActorMessage::UpdateSources {

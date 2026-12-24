@@ -199,7 +199,10 @@ impl FlowActor {
 		let attempt = strikes + 1;
 		match strike {
 			Strike::Tick => state.retry_count = attempt,
-			Strike::Step => state.step_retry_count = attempt,
+			Strike::Step => {
+				state.step_retry_count = attempt;
+				self.flow_tracker.mark_retrying(self.flow_id);
+			}
 		}
 		let backoff = match self.retry_backoff.try_mul(1i64 << attempt.min(16)) {
 			Ok(backoff) => backoff,
