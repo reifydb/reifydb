@@ -3,7 +3,7 @@
 
 use std::{
 	cell::RefCell,
-	collections::{BTreeMap, BTreeSet},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
@@ -13,6 +13,11 @@ use std::{
 
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
+	commit::{
+		loader::{CommitLoader, CommitLoaderMetrics},
+		position::ReaderPosition,
+		queue::{CommitQueue, FlowQueuePosition},
+	},
 	common::{CommitVersion, SourceVersion},
 	flow::{
 		dag::FlowDag,
@@ -28,12 +33,15 @@ use reifydb_core::{
 			object::ObjectId,
 			view::View,
 		},
+		commit::FlowWal,
 		operator::FlowCheckpoint,
 	},
 };
+use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_runtime::{
 	actor::{
 		context::Context,
+		mailbox::ActorRef,
 		system::{ActorConfig, ActorSystem},
 		traits::{Actor, Directive},
 	},
@@ -43,20 +51,37 @@ use reifydb_runtime::{
 use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
 use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::identity::IdentityId;
-use reifydb_wal::lsn::Lsn;
+use reifydb_value::{
+	byte_size::ByteSize,
+	value::{duration::Duration, identity::IdentityId},
+};
+use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
+	FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams, flow_log_floor,
+	owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
 };
 use crate::{
-	commit::tests::sqlite_store,
-	control::supervisor::{
-		join::{hold_joins_until_read, joined_checkpoints, joiner_has_read_head},
-		orphan::remove_orphan_checkpoints,
+	builder::CustomOperators,
+	commit::{
+		committer::{Committer, CommitterActor, CommitterMessage},
+		quiescence::FlowMaterialization,
+		tests::sqlite_store,
 	},
-	progress::tracker::FlowPositionTracker,
+	control::{
+		evictor::FlowQueueEvictor,
+		health::FlowHealthRegistry,
+		scanner::Scanner,
+		supervisor::{
+			join::{hold_joins_until_read, joined_checkpoints, joiner_has_read_head},
+			orphan::remove_orphan_checkpoints,
+		},
+	},
+	progress::{
+		pull_limit::PullLimit,
+		tracker::{FlowPositionTracker, ObjectVersionTracker},
+	},
 };
 
 const HEAD: FlowId = FlowId(1);
@@ -459,6 +484,168 @@ fn a_flow_with_no_kept_queue_set_stops_the_spawn() {
 	let owned = BTreeMap::from([(FlowId(1), Arc::new(BTreeSet::from([QueueId(7)])))]);
 
 	queues_at_spawn(&owned, FlowId(1), &[FlowId(2)]);
+}
+
+struct HoldsTheJoin {
+	committer: ActorRef<CommitterMessage>,
+	held: mpsc::Sender<CommitterMessage>,
+}
+
+impl Actor for HoldsTheJoin {
+	type State = ();
+	type Message = CommitterMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		let is_join = match &msg {
+			CommitterMessage::Slice {
+				slice,
+				..
+			} => !slice.checkpoints.is_empty() && slice.checkpoints.iter().all(|(_, at)| at.head.is_some()),
+			_ => false,
+		};
+		if is_join {
+			self.held.send(msg).expect("the test outlives the committer");
+		} else {
+			assert!(self.committer.send(msg).is_ok(), "the real committer is running");
+		}
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+struct JoiningSupervisor {
+	te: TestEngine,
+	tracker: FlowPositionTracker,
+	supervisor: FlowSupervisorHandle,
+	committer: ActorRef<CommitterMessage>,
+	held: mpsc::Receiver<CommitterMessage>,
+	head: FlowId,
+	joiner: FlowId,
+}
+
+fn supervisor_with_two_flows_apart() -> JoiningSupervisor {
+	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+	let engine = te.inner().clone();
+	te.admin("CREATE NAMESPACE app");
+	te.admin("CREATE TABLE app::t { id: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::a { id: int32 } AS { FROM app::t | filter { id > 0 } }");
+	te.admin("CREATE DEFERRED VIEW app::b { id: int32 } AS { FROM app::a | filter { id > 0 } }");
+	let mut query = engine.begin_query(IdentityId::system()).unwrap();
+	let flows = engine.catalog().list_flows_all(&mut Transaction::Query(&mut query)).unwrap();
+	let id = |name: &str| flows.iter().find(|flow| flow.name == name).expect("both views have a flow").id;
+	let (head, joiner) = (id("a"), id("b"));
+	drop(query);
+
+	te.await_released();
+	let queue = engine.ioc().resolve::<CommitQueue>().unwrap();
+	let FlowQueuePosition(queue_position) = engine.ioc().resolve::<FlowQueuePosition>().unwrap();
+	let (version, lsn) = queue.released();
+	for flow in [head, joiner] {
+		let apart = FlowCheckpoint {
+			version,
+			lsn,
+			head: None,
+		};
+		engine.operator_state().checkpoint_set(flow, apart).unwrap();
+	}
+
+	let tracker = FlowPositionTracker::new();
+	let substrate = FlowSubstrate::with_dictionary(
+		engine.dictionary_allocators(),
+		engine.operator_state(),
+		engine.write_tracker(),
+	);
+	let polled_through = ReaderPosition::default();
+	let real = Committer::new(
+		engine.clone(),
+		tracker.clone(),
+		FlowMaterialization::new(polled_through.clone(), tracker.clone()),
+		engine.operator_state(),
+	);
+	let spawner = engine.spawner();
+	let committer = spawner.spawn_flow("real-committer", CommitterActor::new(real)).actor_ref().clone();
+	let (sender, held) = mpsc::channel();
+	let holding = HoldsTheJoin {
+		committer: committer.clone(),
+		held: sender,
+	};
+	let holding = spawner.spawn_flow("holding-committer", holding).actor_ref().clone();
+	let wal = engine.ioc().resolve::<FlowWal>().unwrap();
+	let loader = CommitLoader::new(wal.log.clone(), CommitLoaderMetrics::default());
+	let evictor = FlowQueueEvictor::new(engine.operator_state(), queue_position.clone());
+	let supervisor = spawner.spawn_signal(
+		"joining-supervisor",
+		FlowSupervisor::new(FlowSupervisorParams {
+			engine: engine.clone(),
+			committers: vec![holding],
+			terminal_committers: vec![committer.clone()],
+			queue,
+			queue_position,
+			evictor: spawner.spawn_maintenance("evictor", evictor).actor_ref().clone(),
+			loader: spawner.spawn_flow("loader", loader).actor_ref().clone(),
+			scanner: spawner.spawn_maintenance("scanner", Scanner::new(engine.clone())).actor_ref().clone(),
+			log: wal.log.clone(),
+			log_floor: wal.floor.clone(),
+			control: PullLimit::new(),
+			polled_through,
+			view_lineage: engine.view_lineage(),
+			tracker: ObjectVersionTracker::new(),
+			flow_tracker: tracker.clone(),
+			health: FlowHealthRegistry::new(),
+			custom_operators: CustomOperators::new(HashMap::new()),
+			substrate,
+			operator_metrics: OperatorMetricsRegistry::new(),
+			clock: engine.clock().clone(),
+			spawner: spawner.clone(),
+			pull_batch_bytes: ByteSize::from_mib(8),
+			load_batch_bytes: ByteSize::from_mib(8),
+			checkpoint_lag: 10_000,
+			checkpoint_max_age: Duration::from_seconds_const(5),
+			output_watermark_persist: Duration::from_seconds_const(5),
+			markers: None,
+		}),
+	);
+	let (scan_from, scan_lease) = engine.acquire_current_snapshot_lease().unwrap();
+	let bootstrap = FlowSupervisorMessage::Bootstrap {
+		scan_from,
+		scan_lease,
+	};
+	assert!(supervisor.actor_ref().send(bootstrap).is_ok(), "bootstrap the supervisor");
+	JoiningSupervisor {
+		te,
+		tracker,
+		supervisor,
+		committer,
+		held,
+		head,
+		joiner,
+	}
+}
+
+#[test]
+fn a_unit_starts_only_after_its_join_is_saved() {
+	// Started early, the unit saves a newer position first and the late join then moves it backwards.
+	let s = supervisor_with_two_flows_apart();
+	let system = s.te.actor_system();
+	system.idle_for(Duration::from_milliseconds(100).unwrap());
+	assert!(s.tracker.units().is_empty(), "precondition: the two flows must start apart");
+
+	assert!(s.supervisor.actor_ref().send(FlowSupervisorMessage::CheckStalls).is_ok(), "ask for a join");
+	let join = system.await_message(&s.held, "the join must reach the committer");
+	system.idle_for(Duration::from_milliseconds(200).unwrap());
+	assert_eq!(s.tracker.units(), vec![], "the unit started while its join was not saved yet");
+
+	assert!(s.committer.send(join).is_ok(), "let the join be saved");
+	let want = BTreeSet::from([(s.head, s.head), (s.joiner, s.head)]);
+	let units = || s.tracker.units().into_iter().collect::<BTreeSet<_>>();
+	system.await_until("the saved join must start the unit", || (units() == want).then_some(()));
+	let saved = stored_checkpoint(&s.te.inner().operator_state(), s.joiner).expect("the joiner has a checkpoint");
+	assert_eq!(saved.head, Some(s.head), "the join must be stored before the unit runs");
 }
 
 thread_local! {

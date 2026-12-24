@@ -80,18 +80,27 @@ pub(crate) fn hold_joins_until_read(
 }
 
 impl FlowSupervisor {
-	fn record_join(&self, head: FlowId, joiners: &[(FlowId, ViewId)]) {
+	fn record_join(&self, head: FlowId, joiners: &[(FlowId, ViewId)], ctx: &Context<FlowSupervisorMessage>) {
 		let mut slice = FlowSlice::empty();
 		slice.checkpoints = joined_checkpoints(&self.engine.operator_state(), head, joiners);
+		let self_ref = ctx.self_ref().clone();
+		let joiners = joiners.to_vec();
 		let reply: SliceCommitReply = Box::new(move |result| {
 			if let Err(e) = result {
 				panic!("the join of unit {} could not be recorded: {e}", head.0);
 			}
+			let _ = self_ref.send(FlowSupervisorMessage::JoinRecorded {
+				head,
+				joiners,
+			});
 		});
-		let _ = self.committers[head.0 as usize % self.committers.len()].send(CommitterMessage::Slice {
+		let sent = self.committers[head.0 as usize % self.committers.len()].send(CommitterMessage::Slice {
 			slice,
 			reply,
 		});
+		if sent.is_err() && !ctx.is_cancelled() {
+			panic!("the join of unit {} could not be recorded: its committer is stopped", head.0);
+		}
 	}
 
 	pub(crate) fn try_join(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
@@ -205,8 +214,6 @@ impl FlowSupervisor {
 		joiners: Vec<(FlowId, ViewId)>,
 		ctx: &Context<FlowSupervisorMessage>,
 	) {
-		state.joining = false;
-		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		let operators = self.engine.operator_state();
 		let known = |flow_id: FlowId| {
 			self.engine.catalog().cache().find_flow(flow_id).is_some()
@@ -217,27 +224,42 @@ impl FlowSupervisor {
 				known(*member) && joiner_has_read_head(&operators, &self.flow_tracker, head, *member)
 			});
 		if fused {
-			self.record_join(head, &joiners);
-			for (member, _) in &joiners {
-				state.sources.insert(*member, Arc::new(BTreeSet::new()));
-			}
-			state.units
-				.entry(head)
-				.or_insert_with(|| routing::FusedUnit {
-					head,
-					members: Vec::new(),
-				})
-				.members
-				.extend(joiners.iter().copied());
+			self.record_join(head, &joiners, ctx);
+			return;
 		}
+		state.joining = false;
+		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		self.respawn(state, head, ctx);
-		if !fused {
-			for (member, _) in &joiners {
-				self.respawn(state, *member, ctx);
-			}
+		for (member, _) in &joiners {
+			self.respawn(state, *member, ctx);
 		}
 		state.wake_sets = wake_sets(&state.sources, &self.flow_tracker);
 		debug!(flow_id = head.0, fused, "a join attempt finished");
+	}
+
+	pub(crate) fn handle_join_recorded(
+		&self,
+		state: &mut SupervisorState,
+		head: FlowId,
+		joiners: Vec<(FlowId, ViewId)>,
+		ctx: &Context<FlowSupervisorMessage>,
+	) {
+		state.joining = false;
+		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
+		for (member, _) in &joiners {
+			state.sources.insert(*member, Arc::new(BTreeSet::new()));
+		}
+		state.units
+			.entry(head)
+			.or_insert_with(|| routing::FusedUnit {
+				head,
+				members: Vec::new(),
+			})
+			.members
+			.extend(joiners);
+		self.respawn(state, head, ctx);
+		state.wake_sets = wake_sets(&state.sources, &self.flow_tracker);
+		debug!(flow_id = head.0, fused = true, "a join attempt finished");
 	}
 
 	pub(crate) fn respawn(

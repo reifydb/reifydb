@@ -119,6 +119,11 @@ pub enum FlowSupervisorMessage {
 		joiners: Vec<(FlowId, ViewId)>,
 	},
 
+	JoinRecorded {
+		head: FlowId,
+		joiners: Vec<(FlowId, ViewId)>,
+	},
+
 	TryJoin,
 
 	Loaded {

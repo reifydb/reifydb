@@ -67,6 +67,10 @@ impl Actor for FlowSupervisor {
 				head,
 				joiners,
 			} => self.handle_join(state, head, joiners, ctx),
+			FlowSupervisorMessage::JoinRecorded {
+				head,
+				joiners,
+			} => self.handle_join_recorded(state, head, joiners, ctx),
 			FlowSupervisorMessage::TryJoin => self.try_join(state, ctx),
 			FlowSupervisorMessage::Loaded {
 				outcome,
