@@ -11,6 +11,7 @@ use crate::flow::{
 	},
 };
 
+pub mod extern_c;
 pub mod in_process;
 #[cfg(any(test, feature = "testing"))]
 pub mod loopback;

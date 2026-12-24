@@ -200,9 +200,13 @@ const REFUSED: &[Refused] = &[
 
 type Refused = (&'static str, OperatorClass, fn(&mut dyn HostPort) -> Result<(), SdkError>, &'static str);
 
-fn on_both<R: PartialEq + Debug>(class: OperatorClass, guest: impl Fn(&mut dyn HostPort) -> Result<R, SdkError>) -> R {
-	let [direct, bytes] = WIRES.map(|wire| Fixture::new().answered(wire, class, &guest));
-	assert_eq!(direct, bytes, "the two transports answer differently");
+fn on_every_wire<R: PartialEq + Debug>(
+	class: OperatorClass,
+	guest: impl Fn(&mut dyn HostPort) -> Result<R, SdkError>,
+) -> R {
+	let [direct, bytes, extern_c] = WIRES.map(|wire| Fixture::new().answered(wire, class, &guest));
+	assert_eq!(direct, bytes, "the bytes answer differently");
+	assert_eq!(direct, extern_c, "the C functions answer differently");
 	direct
 }
 
@@ -334,7 +338,7 @@ fn every_page_size_reads_the_rows_an_unpaged_read_answers() {
 fn a_page_resumes_after_the_full_suffix_of_its_last_row_and_only_when_it_is_full() {
 	// A resume key that is included, shortened or framed restarts or skips; a resume on a short page never ends.
 	let read = |size| {
-		on_both(OperatorClass::Unmanaged, |host| {
+		on_every_wire(OperatorClass::Unmanaged, |host| {
 			host.state_set((1..=3).map(|id| (key(id), pod(id as u8))).collect())?;
 			host.state_range(
 				GroupId::ROOT,
@@ -363,7 +367,7 @@ fn a_range_that_ends_before_it_starts_is_empty_and_never_a_host_panic() {
 		(Bound::Included(&low), Bound::Excluded(&low)),
 	];
 	for (start, end) in inverted {
-		let answered = on_both(OperatorClass::Unmanaged, |host| {
+		let answered = on_every_wire(OperatorClass::Unmanaged, |host| {
 			host.state_set((1..=5).map(|id| (key(id), pod(id as u8))).collect())?;
 			let keyspace = KeyspaceId::CUSTOM_UNMANAGED;
 			let range = host.state_range(GroupId::ROOT, keyspace, start, end, page(3))?;
@@ -381,7 +385,7 @@ fn a_range_that_ends_before_it_starts_is_empty_and_never_a_host_panic() {
 fn a_range_from_a_key_to_itself_reads_that_key() {
 	// Treating an included pair of equal bounds as empty would lose the row.
 	let only = key(2).as_slice()[GroupId::WIDTH + 1..].to_vec();
-	let read = on_both(OperatorClass::Unmanaged, |host| {
+	let read = on_every_wire(OperatorClass::Unmanaged, |host| {
 		host.state_set((1..=3).map(|id| (key(id), pod(id as u8))).collect())?;
 		paged(host, GroupId::ROOT, (Bound::Included(&only), Bound::Included(&only)), 5)
 	});
@@ -392,7 +396,7 @@ fn a_range_from_a_key_to_itself_reads_that_key() {
 fn state_last_answers_the_greatest_row_inside_the_bounds() {
 	// Fails when a bound is dropped or swapped on its way to the host.
 	let last = |end: Bound<&[u8]>| {
-		on_both(OperatorClass::Unmanaged, |host| {
+		on_every_wire(OperatorClass::Unmanaged, |host| {
 			host.state_set((1..=5).map(|id| (key(id), pod(id as u8))).collect())?;
 			host.state_last(GroupId::ROOT, KeyspaceId::CUSTOM_UNMANAGED, Bound::Unbounded, end)
 		})
@@ -434,7 +438,7 @@ fn a_sweep_answers_only_windowed_keyspaces_and_says_when_rows_are_left() {
 fn scanned_cells_carry_the_rows_of_every_queued_group() {
 	// A lost cell row closes a window over the wrong content.
 	let cell = windowed_key(KeyspaceId::GUEST_WINDOW_CELL, group(1), 3);
-	let cells = on_both(OperatorClass::Windowed, |host| {
+	let cells = on_every_wire(OperatorClass::Windowed, |host| {
 		let close = EncodedKey::new(group(1).as_bytes().map(|byte| !byte));
 		host.operator_queue_push(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE, vec![(close, pod(0))])?;
 		host.state_set(vec![(cell.clone(), pod(3))])?;
@@ -447,7 +451,7 @@ fn scanned_cells_carry_the_rows_of_every_queued_group() {
 #[test]
 fn row_number_calls_keep_one_number_per_key_and_group() {
 	// Fails when a row number call is routed to its neighbour or answers slots out of order.
-	on_both(OperatorClass::Unmanaged, |host| {
+	on_every_wire(OperatorClass::Unmanaged, |host| {
 		let created = host.get_or_create_row_numbers(group(1), &[name("a"), name("b"), name("a")])?;
 		let [(a, true), (b, true), (again, false)] = created[..] else {
 			panic!("two new keys and one repeat, got {created:?}");
@@ -550,7 +554,7 @@ fn dictionary_calls_find_interned_values_and_intern_new_ones() {
 #[test]
 fn a_queue_orders_pops_and_removes_by_key() {
 	// Fails when a bound or limit of a queue call is lost, which fires windows twice or never.
-	let read = on_both(OperatorClass::Windowed, |host| {
+	let read = on_every_wire(OperatorClass::Windowed, |host| {
 		host.operator_queue_push(QUEUE, (1..=5).map(|due| (queue_key(due, 1), pod(due as u8))).collect())?;
 		let first = host.operator_queue_first(QUEUE, Bound::Excluded(&2u64.to_be_bytes()))?;
 		let peeked = host.operator_queue_peek(QUEUE, Bound::Included(&2u64.to_be_bytes()), 2)?;

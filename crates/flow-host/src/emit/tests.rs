@@ -14,7 +14,7 @@ use reifydb_model::{
 };
 use reifydb_sdk::flow::{
 	operator::context::Target,
-	port::{EmitDiff, HostPort, HostPortClient, PortColumn, shim::loopback::HostLoopback},
+	port::{EmitDiff, PortColumn},
 };
 use reifydb_testing::sdk::operator::change::trigger;
 use reifydb_value::{
@@ -64,13 +64,7 @@ fn emit_on(wire: Wire, output: &EmitCheck, diffs: Vec<EmitDiff>) -> Result<Targe
 	let mut host = fixture.host();
 	let mut dispatcher = HostDispatcher::new(&mut host, OPERATOR, OperatorClass::Nostate, output);
 	for diff in diffs {
-		match wire {
-			Wire::Direct => dispatcher.emit(diff)?,
-			Wire::Bytes => HostPortClient {
-				transport: HostLoopback::new(&mut dispatcher),
-			}
-			.emit(diff)?,
-		}
+		wire.reach(&mut dispatcher, |host| host.emit(diff))?;
 	}
 	dispatcher.finish()
 }
@@ -82,7 +76,7 @@ fn all(diff: Diff) -> EmitDiff {
 	}
 }
 
-fn insert(output: &EmitCheck, row: Row) -> [Result<TargetedDiffs, ValueError>; 2] {
+fn insert(output: &EmitCheck, row: Row) -> [Result<TargetedDiffs, ValueError>; WIRES.len()] {
 	WIRES.map(|wire| emit_on(wire, output, vec![all(Diff::insert(vec![row.clone()]))]))
 }
 
@@ -200,7 +194,10 @@ fn a_diff_the_host_must_name_or_pair_itself_is_refused() {
 	};
 	let failure = emit_on(Wire::Direct, &declared(), vec![all(unpaired.clone())]).unwrap_err().to_string();
 	assert!(failure.contains("an update of 1 pre rows and 0 post rows"), "{failure}");
-	emit_on(Wire::Bytes, &declared(), vec![all(unpaired)]).expect_err("the codec refuses an unpaired update");
+	for wire in [Wire::Bytes, Wire::ExternC] {
+		let answer = emit_on(wire, &declared(), vec![all(unpaired.clone())]);
+		answer.expect_err("the codec refuses an unpaired update");
+	}
 }
 
 #[test]

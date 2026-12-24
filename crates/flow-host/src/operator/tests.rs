@@ -43,7 +43,7 @@ use reifydb_value::{
 };
 
 use super::PortOperator;
-use crate::tests::{Fixture, MINTS, OPERATOR, WIRES, Wire, at, emitted, key, layout, mint_id_type, pod};
+use crate::tests::{Fixture, MINTS, OPERATOR, WIRES, Wire, at, emitted, key, layout, mint_id_type, over_extern_c, pod};
 
 const CHILD: &str = "REIFYDB_FLOW_HOST_CHILD";
 
@@ -144,6 +144,7 @@ fn mounted(wire: Wire, guest: Scripted) -> Result<Box<dyn HostOperator>, ValueEr
 	Ok(match wire {
 		Wire::Direct => Box::new(PortOperator::create(guest, OPERATOR, &params, &with)?),
 		Wire::Bytes => Box::new(PortOperator::create(over_bytes(guest), OPERATOR, &params, &with)?),
+		Wire::ExternC => Box::new(PortOperator::create(over_extern_c(guest), OPERATOR, &params, &with)?),
 	})
 }
 
@@ -578,11 +579,7 @@ fn a_guest_error_or_panic_in_any_stage_stops_the_process_and_names_the_operator(
 			panic!("no case {case}");
 		};
 		let fail = fails.iter().find(|(name, _)| *name == kind).unwrap().1;
-		let wire = if wire == "Direct" {
-			Wire::Direct
-		} else {
-			Wire::Bytes
-		};
+		let wire = WIRES.into_iter().find(|known| format!("{known:?}") == wire).unwrap();
 		run(stage, &mut *bound(wire, failing(stage, fail)));
 		println!("the call returned");
 		return;

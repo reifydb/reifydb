@@ -2,6 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	any::Any,
+	cell::RefCell,
+	marker::PhantomData,
 	slice::from_ref,
 	sync::atomic::{AtomicU64, Ordering},
 };
@@ -22,7 +25,13 @@ use reifydb_model::{
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::port::{HostPort, HostPortClient, shim::loopback::HostLoopback},
+	flow::port::{
+		GuestPort, GuestPortClient, HostPort, HostPortClient, dispatch_host_port,
+		shim::{
+			extern_c::{ExternCGuest, ExternCTable},
+			loopback::HostLoopback,
+		},
+	},
 };
 use reifydb_store_operator::{api::StateWrite, types::classify_slice};
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
@@ -38,14 +47,18 @@ use reifydb_value::{
 };
 use reifydb_wal::lsn::Lsn;
 
-use crate::{dispatcher::HostDispatcher, emit::EmitCheck};
+use crate::{
+	dispatcher::HostDispatcher,
+	emit::EmitCheck,
+	shim::extern_c::{ExternC, back::BackCalls},
+};
 
 mod paths;
 
 pub(crate) const OPERATOR: OperatorId = OperatorId(7);
 pub(crate) const MEMBER: OperatorId = OperatorId(8);
 pub(crate) const MINTS: DictionaryId = DictionaryId(41);
-pub(crate) const WIRES: [Wire; 2] = [Wire::Direct, Wire::Bytes];
+pub(crate) const WIRES: [Wire; 3] = [Wire::Direct, Wire::Bytes, Wire::ExternC];
 
 static LSN: AtomicU64 = AtomicU64::new(1);
 
@@ -53,6 +66,52 @@ static LSN: AtomicU64 = AtomicU64::new(1);
 pub(crate) enum Wire {
 	Direct,
 	Bytes,
+	ExternC,
+}
+
+impl Wire {
+	pub(crate) fn reach<R>(self, port: &mut impl HostPort, guest: impl FnOnce(&mut dyn HostPort) -> R) -> R {
+		match self {
+			Wire::Direct => guest(port),
+			Wire::Bytes => guest(&mut HostPortClient {
+				transport: HostLoopback::new(port),
+			}),
+			Wire::ExternC => {
+				BackCalls::new(&mut |message| dispatch_host_port(port, message)).open(|host| {
+					guest(&mut HostPortClient {
+						transport: host,
+					})
+				})
+			}
+		}
+	}
+}
+
+thread_local! {
+	static NEXT: RefCell<Option<Box<dyn Any>>> = const { RefCell::new(None) };
+}
+
+struct Next<G>(PhantomData<G>);
+
+impl<G: GuestPort + Send + 'static> ExternCGuest for Next<G> {
+	type Port = G;
+
+	fn port() -> G {
+		let next = NEXT.take().expect("no guest is waiting to be made");
+		*next.downcast().expect("another guest is waiting to be made")
+	}
+}
+
+pub(crate) fn over_extern_c<G: GuestPort + Send + 'static>(guest: G) -> GuestPortClient<ExternC> {
+	NEXT.set(Some(Box::new(guest)));
+	extern_c::<Next<G>>()
+}
+
+pub(crate) fn extern_c<G: ExternCGuest>() -> GuestPortClient<ExternC> {
+	GuestPortClient {
+		// SAFETY: the table is a local value of this binary, so its functions stay loaded.
+		transport: unsafe { ExternC::new(&ExternCTable::of::<G>()) }.unwrap(),
+	}
 }
 
 pub(crate) struct Fixture {
@@ -84,12 +143,7 @@ impl Fixture {
 		let output = EmitCheck::declared("scripted", &[]);
 		let mut host = self.host();
 		let mut dispatcher = HostDispatcher::new(&mut host, OPERATOR, class, &output);
-		let answer = match wire {
-			Wire::Direct => guest(&mut dispatcher),
-			Wire::Bytes => guest(&mut HostPortClient {
-				transport: HostLoopback::new(&mut dispatcher),
-			}),
-		};
+		let answer = wire.reach(&mut dispatcher, guest);
 		(answer, dispatcher.finish())
 	}
 

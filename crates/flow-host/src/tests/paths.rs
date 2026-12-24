@@ -40,7 +40,11 @@ use reifydb_sdk::{
 				top_k::TopKDriver,
 			},
 		},
-		port::shim::{Shim, in_process::InProcess, loopback::Loopback},
+		port::{
+			CallInfo, GuestPort, GuestPortClient, HostPortCall, HostPortClient, HostPortReply, RangePage,
+			message::{HostTransport, PortError, decode_all, reply},
+			shim::{RANGE_PAGE, Shim, in_process::InProcess, loopback::Loopback},
+		},
 	},
 	row,
 };
@@ -60,16 +64,22 @@ use reifydb_value::{
 	},
 };
 
-use super::{Fixture, MEMBER, OPERATOR, at};
-use crate::operator::PortOperator;
+use super::{Fixture, MEMBER, OPERATOR, at, extern_c};
+use crate::{operator::PortOperator, shim::extern_c::ExternC};
 
 const OTHER_MEMBER: OperatorId = OperatorId(9);
 const COINS: [&str; 3] = ["btc", "eth", "sol"];
 const ROUNDS_MAX: usize = 100;
 const SPACE: KeyspaceId = KeyspaceId::GUEST_ACCUMULATOR;
 
-const PORT_PATHS: [Path; 5] =
-	[Path::InProcess, Path::Loopback(1), Path::Loopback(2), Path::Loopback(4), Path::Loopback(usize::MAX)];
+const PORT_PATHS: [Path; 6] = [
+	Path::InProcess,
+	Path::Loopback(1),
+	Path::Loopback(2),
+	Path::Loopback(4),
+	Path::Loopback(usize::MAX),
+	Path::ExternC,
+];
 
 const STREAM: &[Step] = &[
 	Step::Insert(&[(1, "btc", 2.0, 10), (2, "eth", 3.0, 20), (3, "btc", 5.0, 30), (4, "sol", 6.0, 35)]),
@@ -96,6 +106,21 @@ enum Path {
 	Mount,
 	InProcess,
 	Loopback(usize),
+	ExternC,
+}
+
+struct OverExternC;
+
+impl Shim for OverExternC {
+	type Guest<M: MountedOperator + OperatorMetadata + 'static> = GuestPortClient<ExternC>;
+
+	fn page(&self) -> NonZeroUsize {
+		RANGE_PAGE
+	}
+
+	fn guest<M: MountedOperator + OperatorMetadata + 'static>(&self) -> GuestPortClient<ExternC> {
+		extern_c::<M>()
+	}
 }
 
 fn params() -> ExtensionParams {
@@ -122,6 +147,7 @@ where
 			},
 			with,
 		),
+		Path::ExternC => over::<M>(OverExternC, with),
 	};
 	let declared = inner.output_layout().unwrap().map(|layout| layout.user_layout().unwrap());
 	let parent = input.user_layout().unwrap();
@@ -527,4 +553,58 @@ fn ranges_over_pending_and_stored_rows_read_the_same_on_every_path() {
 	let read = |step: usize, reader: &str| trace.steps[step].join("").matches(&format!("\"{reader}\"")).count();
 	assert_eq!([read(1, "all"), read(1, "root"), read(1, "some"), read(1, "part")], [8, 8, 3, 2]);
 	assert_eq!([read(1, "from"), read(1, "cut"), read(4, "all")], [5, 5, 6]);
+}
+
+#[test]
+fn ranges_over_more_rows_than_one_page_read_the_same_on_every_path() {
+	// a plugin asks for pages of a fixed size, with fewer rows than one page its resume key is never used
+	let rows = (1..=2 * RANGE_PAGE.get() as u64 + 3).map(|number| (number, "btc", number as f64, number));
+	let rows: &'static [Priced] = rows.collect::<Vec<_>>().leak();
+	let trace =
+		same_on_every_path::<Ledger>(&ApplyWith::default(), &[Step::Insert(rows), Step::Remove(&rows[..1])]);
+	assert_eq!(trace.steps[0].join("").matches("\"all\"").count(), rows.len());
+	assert_eq!(trace.steps[1].join("").matches("\"all\"").count(), rows.len() - 1);
+}
+
+struct Asked(Vec<usize>);
+
+impl HostTransport for Asked {
+	fn call(&mut self, message: &[u8]) -> Result<Vec<u8>, SdkError> {
+		let answer = match decode_all(message).map_err(PortError::from)? {
+			HostPortCall::StateRange {
+				page,
+				..
+			} => {
+				self.0.push(page.get());
+				HostPortReply::StateRange(RangePage {
+					rows: Vec::new(),
+					resume: None,
+				})
+			}
+			HostPortCall::StateLast {
+				..
+			} => HostPortReply::StateLast(None),
+			HostPortCall::StateSweep {
+				..
+			} => HostPortReply::StateSweep((Vec::new(), true)),
+			_ => return Err(SdkError::Other("the host only knows reads".to_string())),
+		};
+		Ok(reply(message[0], Ok(answer))?)
+	}
+}
+
+#[test]
+fn a_plugin_reads_ranges_in_pages_of_the_fixed_size() {
+	// one page for a whole range would build a message of any size, up to the limit where the call fails
+	let mut guest = extern_c::<Ledger>();
+	guest.create(OPERATOR, &params(), &ApplyWith::default()).unwrap();
+	let mut host = HostPortClient {
+		transport: Asked(Vec::new()),
+	};
+	let info = CallInfo {
+		batch_time: at(1),
+		forgets_groups: false,
+	};
+	guest.apply(&mut host, info, &TestChangeBuilder::new().build(), &[]).unwrap();
+	assert_eq!(host.transport.0, [128, 128, 3, 128, 2]);
 }
