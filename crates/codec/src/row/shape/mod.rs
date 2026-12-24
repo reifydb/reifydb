@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod allocate;
+mod check;
 pub mod id;
 pub mod number;
 pub mod registered;

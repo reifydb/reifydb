@@ -16,6 +16,7 @@ default = ["host"]
 host = [
     "dep:reifydb-codec",
     "dep:reifydb-flow-window",
+    "dep:reifydb-macro",
     "dep:bumpalo",
     "dep:reifydb-value",
     "dep:postcard",
@@ -23,6 +24,7 @@ host = [
     "dep:tracing",
 ]
 mount = ["host", "dep:reifydb-flow-async", "dep:reifydb-runtime"]
+testing = ["host"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }
@@ -31,6 +33,7 @@ reifydb-build = { workspace = true }
 reifydb-codec = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
 reifydb-flow-window = { workspace = true, optional = true }
+reifydb-macro = { workspace = true, optional = true }
 bumpalo = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-value = { workspace = true, optional = true }
@@ -39,7 +42,6 @@ reifydb-model = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
-reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["operator", "sdk"] }
 reifydb-runtime = { workspace = true }

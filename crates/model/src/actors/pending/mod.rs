@@ -20,7 +20,7 @@ use crate::{
 	key::{operator::state::group::GroupId, tag::KeyTag},
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PendingWrite {
 	Set(EncodedBytes),
 	Remove {

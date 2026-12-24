@@ -183,7 +183,7 @@ impl Diff {
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Change {
 	pub origin: ChangeOrigin,
 

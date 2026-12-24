@@ -12,4 +12,5 @@ mod series;
 mod shape;
 mod shape_number;
 mod table;
+mod untrusted;
 mod wire;

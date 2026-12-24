@@ -9,7 +9,8 @@
 use proc_macro::TokenStream;
 use reifydb_macro_impl::{
 	derive_from_frame_with_crate, derive_heap_size as derive_heap_size_impl, derive_key as derive_key_impl,
-	derive_typed_key as derive_typed_key_impl, expand_catalog_shape, operator_state_with_crate,
+	derive_typed_key as derive_typed_key_impl, expand_catalog_shape, expand_operator_port,
+	operator_state_with_crate,
 };
 
 #[proc_macro]
@@ -45,4 +46,9 @@ pub fn operator_state(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn operator_state_facade(attr: TokenStream, item: TokenStream) -> TokenStream {
 	operator_state_with_crate(attr.into(), item.into(), "::reifydb::codec").into()
+}
+
+#[proc_macro_attribute]
+pub fn operator_port(attribute: TokenStream, item: TokenStream) -> TokenStream {
+	expand_operator_port(attribute.into(), item.into()).into()
 }

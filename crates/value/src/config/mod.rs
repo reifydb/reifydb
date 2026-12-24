@@ -34,7 +34,7 @@ pub mod u64;
 pub mod u8;
 pub mod usize;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ExtensionParams {
 	name: String,
 	values: HashMap<String, Value>,

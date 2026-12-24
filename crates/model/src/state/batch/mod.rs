@@ -14,6 +14,7 @@ use crate::{
 	key::operator::state::{GroupStateKey, mask::is_framed_inner},
 };
 
+#[derive(Debug, PartialEq)]
 pub struct StateBatch {
 	keys: Vec<GroupStateKey>,
 	values: Vec<Option<EncodedPodRow>>,

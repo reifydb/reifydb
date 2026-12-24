@@ -4,6 +4,7 @@
 use reifydb_model::state::timer::TimerKind;
 use reifydb_value::value::datetime::DateTime;
 
+#[derive(Debug, PartialEq)]
 pub struct Timer<'a> {
 	pub due: DateTime,
 	pub kind: TimerKind,

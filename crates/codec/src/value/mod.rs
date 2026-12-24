@@ -240,7 +240,7 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Record => {
 			let types = decode_composite_type(r, kind)?;
 			let count = r.u32()?;
-			let mut fields = Vec::with_capacity((count as usize).min(4096));
+			let mut fields = Vec::with_capacity((count as usize).min(r.remaining()).min(4096));
 			for _ in 0..count {
 				let key = decode_len_prefixed_str(r)?.to_string();
 				fields.push((key, decode_value_from(r)?));
@@ -275,7 +275,7 @@ fn decode_composite_type(r: &mut Reader, kind: ValueKind) -> Result<TypeRef, Dec
 
 fn decode_value_sequence(r: &mut Reader) -> Result<Vec<Value>, DecodeError> {
 	let count = r.u32()?;
-	let mut items = Vec::with_capacity((count as usize).min(4096));
+	let mut items = Vec::with_capacity((count as usize).min(r.remaining()).min(4096));
 	for _ in 0..count {
 		items.push(decode_value_from(r)?);
 	}
@@ -322,7 +322,7 @@ pub fn decode_params(bytes: &[u8]) -> Result<Params, DecodeError> {
 		0 => Params::None,
 		1 => {
 			let count = r.u32()?;
-			let mut values = Vec::with_capacity((count as usize).min(4096));
+			let mut values = Vec::with_capacity((count as usize).min(r.remaining()).min(4096));
 			for _ in 0..count {
 				values.push(decode_value_from(&mut r)?);
 			}
@@ -330,7 +330,7 @@ pub fn decode_params(bytes: &[u8]) -> Result<Params, DecodeError> {
 		}
 		2 => {
 			let count = r.u32()?;
-			let mut map = HashMap::with_capacity((count as usize).min(4096));
+			let mut map = HashMap::with_capacity((count as usize).min(r.remaining()).min(4096));
 			for _ in 0..count {
 				let key = decode_len_prefixed_str(&mut r)?.to_string();
 				map.insert(key, decode_value_from(&mut r)?);

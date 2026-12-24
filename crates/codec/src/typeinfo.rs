@@ -125,7 +125,7 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 		ValueKind::DictionaryId => ValueType::dictionary_id(decode_type_spec(r)?),
 		ValueKind::Record => {
 			let count = r.u16()?;
-			let mut fields = Vec::with_capacity(count as usize);
+			let mut fields = Vec::with_capacity((count as usize).min(r.remaining()));
 			for _ in 0..count {
 				let name_len = r.u16()? as usize;
 				let name = from_utf8(r.take(name_len)?)
@@ -141,7 +141,7 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 		}
 		ValueKind::Tuple => {
 			let count = r.u16()?;
-			let mut elements = Vec::with_capacity(count as usize);
+			let mut elements = Vec::with_capacity((count as usize).min(r.remaining()));
 			for _ in 0..count {
 				elements.push(decode_type_spec(r)?);
 			}

@@ -6,6 +6,9 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+#[cfg(feature = "host")]
+extern crate self as reifydb_sdk;
+
 pub mod common;
 #[cfg(feature = "host")]
 pub mod error;
