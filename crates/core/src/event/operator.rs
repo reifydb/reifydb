@@ -17,6 +17,23 @@ pub struct OperatorColumn {
 	pub description: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperatorShim {
+	Native,
+	ExternC,
+	Wasm,
+}
+
+impl OperatorShim {
+	pub const fn as_str(self) -> &'static str {
+		match self {
+			OperatorShim::Native => "native",
+			OperatorShim::ExternC => "extern_c",
+			OperatorShim::Wasm => "wasm",
+		}
+	}
+}
+
 define_event! {
 
 	pub struct OperatorLoadedEvent {
@@ -25,7 +42,9 @@ define_event! {
 
 		pub library_path: PathBuf,
 
-		pub abi: Option<u32>,
+		pub shim: OperatorShim,
+
+		pub abi: Option<u64>,
 
 		pub version: String,
 

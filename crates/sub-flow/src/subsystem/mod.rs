@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(reifydb_target = "host")]
-pub mod extern_c;
-#[cfg(reifydb_target = "host")]
-pub mod extern_rust;
 pub mod factory;
 pub mod shutdown;
 use std::{
 	any::Any,
 	mem::take,
-	path::PathBuf,
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
@@ -18,16 +13,11 @@ use std::{
 	thread,
 };
 
-#[cfg(reifydb_target = "host")]
-use extern_c::load_extern_c_operators;
-#[cfg(reifydb_target = "host")]
-use extern_rust::load_extern_rust_operators;
 use reifydb_core::{
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
 		queue::{CommitQueue, FlowQueuePosition},
 	},
-	event::operator::OperatorLoadedEvent,
 	interface::WithEventBus,
 	marker::LatencyConsumer,
 	metrics::registry::MetricsRegistry,
@@ -60,8 +50,10 @@ use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_transaction::wal::flow_wal;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
 
+#[cfg(reifydb_target = "host")]
+use crate::operator::{loader::load_plugins, registry::OperatorSource};
 use crate::{
-	builder::{CustomOperators, FlowConfig},
+	builder::FlowConfig,
 	check::FlowRegistrationProbe,
 	commit::{
 		committer::{Committer, CommitterActor, CommitterHandle},
@@ -74,6 +66,7 @@ use crate::{
 		supervisor::{FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams},
 	},
 	marker::MarkerPlane,
+	operator::registry::CustomOperators,
 	progress::{
 		position::compute_flow_positions,
 		pull_limit::PullLimit,
@@ -102,15 +95,17 @@ pub struct FlowSubsystem {
 
 impl FlowSubsystem {
 	pub fn publish_operator_catalog(config: &FlowConfig, engine: &StandardEngine) {
-		Self::publish_custom_operators(&config.custom_operators, engine);
+		let event_bus = engine.event_bus();
+		for entry in config.custom_operators.iter() {
+			event_bus.emit(entry.loaded_event());
+		}
 	}
 
 	pub fn new(config: FlowConfig, engine: StandardEngine, ioc: &IocContainer) -> Result<Self, ValueError> {
-		Self::maybe_load_extern_operators(&config, &engine);
+		let custom_operators = Self::load_operators(config, &engine)?;
 
 		let clock = ioc.resolve::<Clock>().expect("Clock must be registered");
 		let spawner = ioc.resolve::<ActorSpawner>().expect("ActorSpawner must be registered");
-		let custom_operators = config.custom_operators;
 		let substrate = FlowSubstrate::with_dictionary(
 			engine.dictionary_allocators(),
 			engine.operator_state(),
@@ -257,41 +252,23 @@ impl FlowSubsystem {
 		})
 	}
 
-	#[inline]
-	fn publish_custom_operators(custom_operators: &CustomOperators, engine: &StandardEngine) {
-		let event_bus = engine.event_bus();
-		for (name, entry) in custom_operators.iter() {
-			event_bus.emit(OperatorLoadedEvent::new(
-				name.clone(),
-				PathBuf::new(),
-				entry.abi,
-				entry.version.clone(),
-				entry.description.clone(),
-				entry.input.clone(),
-				entry.output.clone(),
-				entry.capabilities,
-				entry.class,
-				entry.window,
-			));
+	#[cfg(reifydb_target = "host")]
+	fn load_operators(config: FlowConfig, engine: &StandardEngine) -> Result<CustomOperators, ValueError> {
+		let mut operators = config.custom_operators;
+		if let Some(dir) = &config.operators_dir {
+			load_plugins(dir, &mut operators)?;
 		}
+		operators.report_skipped();
+		let event_bus = engine.event_bus();
+		for entry in operators.iter().filter(|entry| matches!(entry.source, OperatorSource::Plugin { .. })) {
+			event_bus.emit(entry.loaded_event());
+		}
+		Ok(operators)
 	}
 
-	#[inline]
-	fn maybe_load_extern_operators(config: &FlowConfig, engine: &StandardEngine) {
-		#[cfg(reifydb_target = "host")]
-		if let Some(ref operators_dir) = config.operators_dir {
-			let event_bus = engine.event_bus();
-			if let Err(e) = load_extern_rust_operators(operators_dir, event_bus) {
-				panic!("Failed to load extern-Rust operators from {:?}: {}", operators_dir, e);
-			}
-			if let Err(e) = load_extern_c_operators(operators_dir, event_bus) {
-				panic!("Failed to load extern-C operators from {:?}: {}", operators_dir, e);
-			}
-		}
-		#[cfg(not(reifydb_target = "host"))]
-		{
-			let _ = (config, engine);
-		}
+	#[cfg(not(reifydb_target = "host"))]
+	fn load_operators(config: FlowConfig, _engine: &StandardEngine) -> Result<CustomOperators, ValueError> {
+		Ok(config.custom_operators)
 	}
 
 	#[inline]

@@ -12,6 +12,7 @@ use std::{
 use crate::{
 	common::extern_c::wire::buffer::ExternCBuffer,
 	error::SdkError,
+	extern_c_operator_symbol,
 	flow::{
 		operator::{MountedOperator, OperatorMetadata, binding::OperatorGuest},
 		port::{
@@ -24,6 +25,7 @@ use crate::{
 };
 
 const TABLE_VERSION: u64 = 1;
+pub const EXTERN_C_OPERATOR_SYMBOL: &str = extern_c_operator_symbol!();
 pub const EXTERN_C_OPERATOR_ABI_TAG: u64 = mix(OPERATOR_PORT_ABI_TAG, TABLE_VERSION);
 const STATUS_MESSAGE: u32 = 0;
 const STATUS_ERROR: u32 = 1;

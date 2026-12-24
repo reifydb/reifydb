@@ -38,6 +38,7 @@ use crate::{
 		ManagedOperator, NostateOperator, OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed, Nostate, Target, Unmanaged, Windowed},
+		kind::{CarryKind, ManagedKind, NostateKind, OperatorKind, TopKKind, UnmanagedKind, WindowedKind},
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 		windowed::operator::{AllKinds, CarryEmit, Emit, WindowedOperator},
@@ -113,6 +114,10 @@ pub struct Counter {
 
 metadata!(Counter, "counter", COUNTED);
 
+impl OperatorKind for Counter {
+	type Kind = ManagedKind;
+}
+
 fn counter_key(name: &str) -> ManagedKey {
 	managed_key_in(group(name), b"count").unwrap()
 }
@@ -178,6 +183,10 @@ pub struct Latest;
 
 metadata!(Latest, "latest", COUNTED);
 
+impl OperatorKind for Latest {
+	type Kind = UnmanagedKind;
+}
+
 fn latest_key(name: &str) -> UnmanagedKey {
 	unmanaged_key_in(group(name), b"row").unwrap()
 }
@@ -211,6 +220,10 @@ impl UnmanagedOperator for Latest {
 pub struct Rename;
 
 metadata!(Rename, "rename", COUNTED);
+
+impl OperatorKind for Rename {
+	type Kind = NostateKind;
+}
 
 impl NostateOperator for Rename {
 	fn create(_: OperatorId, params: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
@@ -306,6 +319,11 @@ macro_rules! windowed {
 pub struct Bars;
 
 metadata!(Bars, "bars", BARS);
+
+impl OperatorKind for Bars {
+	type Kind = WindowedKind;
+}
+
 windowed!(Bars, EntryMapAccumulator<u64, f64>, Bar);
 
 impl Emit for Bars {
@@ -324,6 +342,11 @@ impl Emit for Bars {
 pub struct RollingBars;
 
 metadata!(RollingBars, "rolling_bars", BARS);
+
+impl OperatorKind for RollingBars {
+	type Kind = WindowedKind;
+}
+
 windowed!(RollingBars, KeyedInvertibleAccumulator<u64, Moments>, Bar);
 
 impl Emit for RollingBars {
@@ -347,6 +370,11 @@ impl Emit for RollingBars {
 pub struct CarriedBars;
 
 metadata!(CarriedBars, "carried_bars", BARS);
+
+impl OperatorKind for CarriedBars {
+	type Kind = CarryKind;
+}
+
 windowed!(CarriedBars, EntryMapAccumulator<u64, f64>, Bar);
 
 impl CarryEmit for CarriedBars {
@@ -375,6 +403,11 @@ impl CarryEmit for CarriedBars {
 pub struct TopRows;
 
 metadata!(TopRows, "top_rows", BARS);
+
+impl OperatorKind for TopRows {
+	type Kind = TopKKind;
+}
+
 windowed!(TopRows, KeyedInvertibleAccumulator<u64, Moments>, BTreeMap<u32, Bar>);
 
 impl Emit for TopRows {
@@ -408,6 +441,10 @@ pub fn at(millis: i64) -> DateTime {
 pub struct Sides;
 
 metadata!(Sides, "sides", COUNTED);
+
+impl OperatorKind for Sides {
+	type Kind = NostateKind;
+}
 
 impl NostateOperator for Sides {
 	fn create(_: OperatorId, _: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {

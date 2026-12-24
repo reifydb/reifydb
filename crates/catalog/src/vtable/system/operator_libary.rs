@@ -3,7 +3,10 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use reifydb_core::event::{EventListener, operator::OperatorLoadedEvent};
+use reifydb_core::event::{
+	EventListener,
+	operator::{OperatorLoadedEvent, OperatorShim},
+};
 use reifydb_model::common::{OperatorClass, WindowRequirements};
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::value::constraint::TypeConstraint;
@@ -19,7 +22,8 @@ pub struct OperatorLibraryColumnInfo {
 pub struct OperatorLibraryInfo {
 	pub operator: String,
 	pub library_path: PathBuf,
-	pub abi: Option<u32>,
+	pub shim: OperatorShim,
+	pub abi: Option<u64>,
 	pub capabilities: u32,
 	pub input_columns: Vec<OperatorLibraryColumnInfo>,
 	pub output_columns: Vec<OperatorLibraryColumnInfo>,
@@ -75,6 +79,7 @@ impl EventListener<OperatorLoadedEvent> for OperatorLibraryEventListener {
 		self.store.add(OperatorLibraryInfo {
 			operator: event.operator().clone(),
 			library_path: event.library_path().clone(),
+			shim: *event.shim(),
 			abi: *event.abi(),
 			capabilities: *event.capabilities(),
 			input_columns: event

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
@@ -9,20 +9,14 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
-use reifydb_model::{
-	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
-	interface::{
-		catalog::flow::OperatorId,
-		change::Change,
-		flow::{OperatorCapability, to_bitmask},
-	},
-};
+use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{
-	builder::{CustomOperatorEntry, CustomOperators, FlowConfig},
+	builder::FlowConfig,
+	operator::registry::{CustomOperators, tests::native_entry},
 	subsystem::{FlowSubsystem, committer_shards},
 };
 
@@ -55,32 +49,18 @@ impl SubsystemFactory for FlowWithAPanickingOperator {
 		let engine = ioc.resolve::<StandardEngine>()?;
 		let queue = ioc.resolve::<CommitQueue>()?;
 		ioc.register_service(FlowQueuePosition(queue.position("flow")));
-		let entry = CustomOperatorEntry {
-			factory: Arc::new(|operator, _params, _with| {
+		let mut custom_operators = CustomOperators::default();
+		custom_operators.register(native_entry(
+			PANICKING_OPERATOR,
+			Arc::new(|operator, _params, _with| {
 				Ok(Box::new(PanicsOnApply {
 					operator,
 				}) as BoxedHostOperator)
 			}),
-			abi: None,
-			version: "0.0.0".to_string(),
-			description: "a native operator whose apply panics".to_string(),
-			capabilities: to_bitmask(OperatorCapability::STANDARD),
-			input: Vec::new(),
-			output: Vec::new(),
-			class: OperatorClass::Unmanaged,
-			window: WindowRequirements {
-				takes_window: false,
-				kinds: &[],
-				domain: WindowSizeDomain::Time,
-				needs: WindowNeeds::NONE,
-			},
-		};
+		));
 		let config = FlowConfig {
 			operators_dir: None,
-			custom_operators: CustomOperators::new(HashMap::from([(
-				PANICKING_OPERATOR.to_string(),
-				entry,
-			)])),
+			custom_operators,
 		};
 		FlowSubsystem::publish_operator_catalog(&config, &engine);
 		Ok(Box::new(FlowSubsystem::new(config, engine, ioc)?))

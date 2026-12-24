@@ -41,6 +41,10 @@ pub mod vendor;
 
 #[cfg(feature = "host")]
 pub use host::*;
+pub use reifydb_codec as codec;
+pub use reifydb_flow_window as window;
+pub use reifydb_flow_window::state::{immutable, seal};
+pub use reifydb_macro as r#macro;
 pub use reifydb_model as model;
 pub use reifydb_sdk as sdk;
 pub use reifydb_value as value;

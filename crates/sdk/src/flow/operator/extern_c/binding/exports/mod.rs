@@ -26,7 +26,7 @@ use crate::{
 				},
 				wire::{
 					descriptor::{ExternCOperatorDescriptor, ExternCWindowRequirements},
-					types::{OPERATOR_ABI_TAG, OPERATOR_MAGIC},
+					types::OPERATOR_ABI_TAG,
 				},
 			},
 		},
@@ -166,10 +166,6 @@ pub unsafe extern "C" fn create_operator_instance<C: MountedOperator + OperatorM
 
 	let wrapper = Box::new(OperatorWrapper::new(operator));
 	Box::into_raw(wrapper) as *mut c_void
-}
-
-pub extern "C" fn operator_magic() -> u32 {
-	OPERATOR_MAGIC
 }
 
 #[cfg(test)]

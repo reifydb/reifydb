@@ -48,7 +48,8 @@ impl BaseVTable for SystemOperatorLibraries {
 				vec![
 					Value::utf8(info.operator.as_str()),
 					Value::utf8(info.library_path.to_str().unwrap_or("<invalid path>")),
-					info.abi.map_or(Value::none(), Value::uint32),
+					info.abi.map_or(Value::none(), Value::uint64),
+					Value::utf8(info.shim.as_str()),
 					Value::bool(info.capabilities & OperatorCapability::Insert.bit() != 0),
 					Value::bool(info.capabilities & OperatorCapability::Update.bit() != 0),
 					Value::bool(info.capabilities & OperatorCapability::Delete.bit() != 0),
@@ -59,7 +60,7 @@ impl BaseVTable for SystemOperatorLibraries {
 		self.exhausted = true;
 		Ok(Some(Batch::new(
 			&self.vtable,
-			&["operator_name", "library_path", "abi", "can_insert", "can_update", "can_delete"],
+			&["operator_name", "library_path", "abi", "shim", "can_insert", "can_update", "can_delete"],
 			rows,
 		)?))
 	}

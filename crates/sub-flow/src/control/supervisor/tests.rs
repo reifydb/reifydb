@@ -3,7 +3,7 @@
 
 use std::{
 	cell::RefCell,
-	collections::{BTreeMap, BTreeSet, HashMap},
+	collections::{BTreeMap, BTreeSet},
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
@@ -64,7 +64,6 @@ use super::{
 	wake_sets, wake_targets,
 };
 use crate::{
-	builder::CustomOperators,
 	commit::{
 		committer::{Committer, CommitterActor, CommitterMessage},
 		quiescence::FlowMaterialization,
@@ -79,6 +78,7 @@ use crate::{
 			orphan::remove_orphan_checkpoints,
 		},
 	},
+	operator::registry::CustomOperators,
 	progress::{
 		pull_limit::PullLimit,
 		tracker::{FlowPositionTracker, ObjectVersionTracker},
@@ -547,7 +547,7 @@ fn supervisor_params(
 		tracker: ObjectVersionTracker::new(),
 		flow_tracker: tracker.clone(),
 		health: FlowHealthRegistry::new(),
-		custom_operators: CustomOperators::new(HashMap::new()),
+		custom_operators: CustomOperators::default(),
 		substrate: FlowSubstrate::with_dictionary(
 			engine.dictionary_allocators(),
 			engine.operator_state(),

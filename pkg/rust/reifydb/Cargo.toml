@@ -16,13 +16,13 @@ reifydb-auth = { workspace = true, optional = true }
 reifydb-catalog = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
 vortex-array = { workspace = true, optional = true }
-reifydb-codec = { workspace = true, optional = true }
+reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true, optional = true }
 reifydb-derive = { workspace = true, optional = true }
 reifydb-engine = { workspace = true, optional = true }
 reifydb-export = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
-reifydb-macro = { workspace = true, optional = true }
+reifydb-macro = { workspace = true }
 reifydb-policy = { workspace = true, optional = true }
 reifydb-profiler = { workspace = true, optional = true }
 reifydb-remote-proxy = { workspace = true, optional = true }
@@ -55,7 +55,7 @@ reifydb-sub-lifecycle = { workspace = true, optional = true }
 reifydb-sub-store = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true, features = ["runtime"] }
 reifydb-flow-async = { workspace = true, optional = true }
-reifydb-flow-window = { workspace = true, optional = true }
+reifydb-flow-window = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-sub-flow = { workspace = true, optional = true }
 reifydb-sub-subscription-durable = { workspace = true, optional = true }
@@ -103,13 +103,11 @@ host = [
     "dep:reifydb-allocator",
     "dep:reifydb-auth",
     "dep:reifydb-catalog",
-    "dep:reifydb-codec",
     "dep:reifydb-core",
     "dep:reifydb-derive",
     "dep:reifydb-engine",
     "dep:reifydb-export",
     "dep:reifydb-extension",
-    "dep:reifydb-macro",
     "dep:reifydb-policy",
     "dep:reifydb-profiler",
     "dep:reifydb-remote-proxy",
@@ -146,11 +144,11 @@ guest = []
 
 # Allocator selection - forwards to the reifydb-allocator facade's backend gate.
 alloc-jemalloc = ["host", "reifydb-allocator/alloc-jemalloc"]
-wasm = ["host", "reifydb-extension/wasm"]
+wasm = ["host", "reifydb-extension/wasm", "reifydb-sub-flow?/wasm"]
 
 # Subsystem features
 column = ["host", "dep:reifydb-store-column", "dep:vortex-array", "reifydb-engine/column", "reifydb-sub-lifecycle/column", "reifydb-sub-store/column"]
-sub_flow = ["host", "dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-flow-window", "dep:reifydb-sub-flow", "dep:reifydb-sub-subscription-durable", "dep:reifydb-sub-subscription-ephemeral"]
+sub_flow = ["host", "dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-sub-flow", "dep:reifydb-sub-subscription-durable", "dep:reifydb-sub-subscription-ephemeral"]
 sub_tracing = ["host", "dep:reifydb-sub-tracing"]
 sub_metric_profiler = ["host", "dep:tracing-subscriber"]
 sub_server = ["host", "dep:reifydb-sub-server", "reifydb-sub-metrics/server"]

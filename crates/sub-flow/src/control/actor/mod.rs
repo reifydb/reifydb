@@ -46,7 +46,6 @@ use reifydb_value::{
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	builder::CustomOperators,
 	commit::{
 		backfill::{BackfillProgress, Snapshot},
 		committer::CommitterMessage,
@@ -57,6 +56,7 @@ use crate::{
 		actor::spans::WaitSpans, health::FlowHealthRegistry, scanner::Scan, supervisor::FlowSupervisorMessage,
 	},
 	marker::MarkerMap,
+	operator::registry::CustomOperators,
 	progress::{pull_limit::PullLimit, tracker::FlowPositionTracker},
 };
 

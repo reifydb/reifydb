@@ -13,6 +13,7 @@ doctest = false
 [features]
 default = []
 chaos = []
+wasm = ["reifydb-flow-host/wasm"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }
@@ -45,6 +46,7 @@ tracing = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libloading = { workspace = true }
+reifydb-flow-host = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
@@ -64,8 +66,11 @@ reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-testing-macro = { workspace = true }
+reifydb-sdk = { workspace = true, features = ["testing"] }
 rand = { workspace = true }
+tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
+wat = { workspace = true }
 
 [[test]]
 name = "chaos"

@@ -16,7 +16,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, value::duration::Duration};
 
-use crate::{builder::CustomOperators, operator::provider::StandardOperatorProvider};
+use crate::operator::{provider::StandardOperatorProvider, registry::CustomOperators};
 
 pub(crate) struct FlowRegistrationProbe {
 	pub(crate) engine: StandardEngine,

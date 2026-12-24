@@ -82,7 +82,7 @@ impl ExternLoad {
 	}
 }
 
-fn exports_symbol(path: &Path, symbol_name: &[u8]) -> Result<bool, ExtensionError> {
+pub fn exports_symbol(path: &Path, symbol_name: &[u8]) -> Result<bool, ExtensionError> {
 	let name = symbol_name.strip_suffix(b"\0").unwrap_or(symbol_name);
 	let read_error = |e: &dyn Display| {
 		ExtensionError::ExternError(format!("Failed to read symbols of {}: {}", path.display(), e))

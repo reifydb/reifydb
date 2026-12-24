@@ -6,7 +6,6 @@ pub use reifydb_auth as auth;
 pub use reifydb_auth::error::AuthError;
 pub use reifydb_catalog as catalog;
 pub use reifydb_catalog::error::CatalogError;
-pub use reifydb_codec as codec;
 pub use reifydb_codec::frame::{
 	Frame,
 	extract::FrameError,
@@ -32,11 +31,6 @@ pub use reifydb_extension::error::ExtensionError;
 pub use reifydb_flow_async::error::FlowAsyncError;
 #[cfg(feature = "sub_flow")]
 pub use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator};
-#[cfg(feature = "sub_flow")]
-pub use reifydb_flow_window as window;
-#[cfg(feature = "sub_flow")]
-pub use reifydb_flow_window::state::{immutable, seal};
-pub use reifydb_macro as r#macro;
 pub use reifydb_model::{
 	error::CoreError,
 	interface::catalog::{

@@ -5,7 +5,9 @@ pub mod binding;
 pub mod change;
 pub mod column;
 pub mod context;
+pub mod export;
 pub mod extern_c;
+pub mod kind;
 #[cfg(all(feature = "mount", reifydb_target = "host"))]
 pub mod mount;
 #[cfg(any(test, feature = "testing"))]

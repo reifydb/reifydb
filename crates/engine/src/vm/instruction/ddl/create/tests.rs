@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use reifydb_catalog::vtable::system::operator_libary::{OperatorLibrary, OperatorLibraryInfo};
+use reifydb_core::event::operator::OperatorShim;
 use reifydb_model::{
 	common::{OperatorClass, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	flow::{
@@ -22,6 +23,7 @@ fn managed_library() -> OperatorLibrary {
 	library.add(OperatorLibraryInfo {
 		operator: "managed_probe".to_string(),
 		library_path: PathBuf::new(),
+		shim: OperatorShim::Native,
 		abi: None,
 		capabilities: 0,
 		input_columns: Vec::new(),
@@ -74,6 +76,7 @@ fn slot_carry_library() -> OperatorLibrary {
 	library.add(OperatorLibraryInfo {
 		operator: "managed_probe".to_string(),
 		library_path: PathBuf::new(),
+		shim: OperatorShim::Native,
 		abi: None,
 		capabilities: 0,
 		input_columns: Vec::new(),

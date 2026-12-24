@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::HashMap,
 	mem::replace,
 	num::NonZeroU64,
 	panic::{AssertUnwindSafe, catch_unwind},
@@ -222,7 +221,7 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		committer_handle,
 		loader_handle,
 		scanner,
-		custom_operators: CustomOperators::new(HashMap::new()),
+		custom_operators: CustomOperators::default(),
 		flow,
 		flow_id,
 		source_objects,
@@ -362,7 +361,7 @@ impl Harness {
 			loader: self.loader_handle.actor_ref().clone(),
 			scanner: self.scanner.clone(),
 			control: self.control.clone(),
-			custom_operators: CustomOperators::new(HashMap::new()),
+			custom_operators: CustomOperators::default(),
 			substrate,
 			operator_metrics: OperatorMetricsRegistry::new(),
 			clock: self.engine.clock().clone(),
@@ -1772,7 +1771,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 			loader: h.loader_handle.actor_ref().clone(),
 			scanner: h.scanner.clone(),
 			control: h.control.clone(),
-			custom_operators: CustomOperators::new(HashMap::new()),
+			custom_operators: CustomOperators::default(),
 			substrate: substrate2.clone(),
 			operator_metrics: OperatorMetricsRegistry::new(),
 			clock: h.engine.clock().clone(),
@@ -1901,7 +1900,7 @@ use reifydb_flow_async::{
 use reifydb_flow_window::{state::forget_pass::enqueue, timer::Timer};
 use reifydb_model::{
 	actors::pending::PendingWrite,
-	common::{OperatorClass, TimeDomain, WindowNeeds, WindowRequirements, WindowSizeDomain},
+	common::TimeDomain,
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
 		catalog::{flow::FlowEdge, id::object::ViewId},
@@ -1944,7 +1943,7 @@ use tracing_subscriber::{
 	registry::LookupSpan,
 };
 
-use crate::builder::{CustomOperatorEntry, CustomOperators};
+use crate::operator::registry::{CustomOperatorEntry, CustomOperators, tests::native_entry};
 
 struct Boom {
 	id: OperatorId,
@@ -2167,117 +2166,72 @@ fn recorder(engine: &StandardEngine, sources: mpsc::Sender<SourceVersion>) -> Ac
 }
 
 fn timer_operators() -> CustomOperators {
-	let mut map = HashMap::new();
-	map.insert(
-		"boom".to_string(),
-		CustomOperatorEntry {
-			factory: Arc::new(|id, _params, _with| {
-				Ok(Box::new(Boom {
-					id,
-				}) as BoxedHostOperator)
-			}),
-			abi: None,
-			version: "0.0.1".to_string(),
-			description: "test-only operator whose timer handler always fails".to_string(),
-			capabilities: 0,
-			input: Vec::new(),
-			output: Vec::new(),
-			class: OperatorClass::Unmanaged,
-			window: WindowRequirements {
-				takes_window: false,
-				kinds: &[],
-				domain: WindowSizeDomain::Time,
-				needs: WindowNeeds::NONE,
-			},
-		},
-	);
-	map.insert(
-		"silent".to_string(),
-		CustomOperatorEntry {
-			factory: Arc::new(|id, _params, _with| {
-				Ok(Box::new(Silent {
-					id,
-				}) as BoxedHostOperator)
-			}),
-			abi: None,
-			version: "0.0.1".to_string(),
-			description: "test-only operator whose timer handler succeeds and emits nothing".to_string(),
-			capabilities: 0,
-			input: Vec::new(),
-			output: Vec::new(),
-			class: OperatorClass::Unmanaged,
-			window: WindowRequirements {
-				takes_window: false,
-				kinds: &[],
-				domain: WindowSizeDomain::Time,
-				needs: WindowNeeds::NONE,
-			},
-		},
-	);
-	CustomOperators::new(map)
+	let mut operators = CustomOperators::default();
+	operators.register(test_entry(
+		"boom",
+		Arc::new(|id| {
+			Box::new(Boom {
+				id,
+			}) as BoxedHostOperator
+		}),
+	));
+	operators.register(test_entry(
+		"silent",
+		Arc::new(|id| {
+			Box::new(Silent {
+				id,
+			}) as BoxedHostOperator
+		}),
+	));
+	operators
 }
 
-fn test_entry(factory: Arc<dyn Fn(OperatorId) -> BoxedHostOperator + Send + Sync>) -> CustomOperatorEntry {
-	CustomOperatorEntry {
-		factory: Arc::new(move |id, _params, _with| Ok(factory(id))),
-		abi: None,
-		version: "0.0.1".to_string(),
-		description: "test-only operator for a fused unit".to_string(),
-		capabilities: 0,
-		input: Vec::new(),
-		output: Vec::new(),
-		class: OperatorClass::Unmanaged,
-		window: WindowRequirements {
-			takes_window: false,
-			kinds: &[],
-			domain: WindowSizeDomain::Time,
-			needs: WindowNeeds::NONE,
-		},
-	}
+fn test_entry(name: &str, factory: Arc<dyn Fn(OperatorId) -> BoxedHostOperator + Send + Sync>) -> CustomOperatorEntry {
+	native_entry(name, Arc::new(move |id, _params, _with| Ok(factory(id))))
 }
 
 fn unit_operators(rows: Arc<AtomicUsize>) -> CustomOperators {
-	let mut map = HashMap::new();
-	map.insert(
-		"ring".to_string(),
-		test_entry(Arc::new(|id| {
+	let mut operators = CustomOperators::default();
+	operators.register(test_entry(
+		"ring",
+		Arc::new(|id| {
 			Box::new(Ring {
 				id,
 			}) as BoxedHostOperator
-		})),
-	);
-	map.insert(
-		"seen".to_string(),
-		test_entry(Arc::new(move |id| {
+		}),
+	));
+	operators.register(test_entry(
+		"seen",
+		Arc::new(move |id| {
 			Box::new(Seen {
 				id,
 				rows: rows.clone(),
 			}) as BoxedHostOperator
-		})),
-	);
-	CustomOperators::new(map)
+		}),
+	));
+	operators
 }
 
 fn failing_unit_operators() -> CustomOperators {
-	let mut map = HashMap::new();
-	map.insert(
-		"boom".to_string(),
-		test_entry(Arc::new(|id| {
+	let mut operators = CustomOperators::default();
+	operators.register(test_entry(
+		"boom",
+		Arc::new(|id| {
 			Box::new(Boom {
 				id,
 			}) as BoxedHostOperator
-		})),
-	);
-	map.insert(
-		"seen".to_string(),
-		test_entry(Arc::new(|id| {
+		}),
+	));
+	operators.register(test_entry(
+		"seen",
+		Arc::new(|id| {
 			Box::new(Seen {
 				id,
 				rows: Arc::new(AtomicUsize::new(0)),
 			}) as BoxedHostOperator
-		})),
-	);
-	CustomOperators::new(map)
+		}),
+	));
+	operators
 }
 
 fn flow_named(engine: &StandardEngine, name: &str) -> FlowId {
@@ -4273,12 +4227,16 @@ impl HostOperator for Swallow {
 }
 
 fn swallow_operators() -> CustomOperators {
-	let entry = test_entry(Arc::new(|id| {
-		Box::new(Swallow {
-			id,
-		}) as BoxedHostOperator
-	}));
-	CustomOperators::new(HashMap::from([("swallow".to_string(), entry)]))
+	let mut operators = CustomOperators::default();
+	operators.register(test_entry(
+		"swallow",
+		Arc::new(|id| {
+			Box::new(Swallow {
+				id,
+			}) as BoxedHostOperator
+		}),
+	));
+	operators
 }
 
 fn expired_group() -> GroupId {

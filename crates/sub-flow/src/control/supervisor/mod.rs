@@ -68,7 +68,6 @@ use reifydb_value::{
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	builder::CustomOperators,
 	commit::committer::CommitterMessage,
 	control::{
 		evictor::EvictorMessage,
@@ -77,6 +76,7 @@ use crate::{
 	},
 	discovery::{ddl::DroppedView, routing},
 	marker::MarkerMap,
+	operator::registry::CustomOperators,
 	progress::{
 		pull_limit::PullLimit,
 		tracker::{FlowPositionTracker, ObjectVersionTracker},
