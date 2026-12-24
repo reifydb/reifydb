@@ -19,7 +19,7 @@ use reifydb_value::byte_size::ByteSize;
 use crate::{
 	error::StoreLogError,
 	partition::index_base_of,
-	segment::{Scan, discard, read_exact, scan_from, staging, write_all},
+	segment::{Scan, discard, read_exact, scan_from, scan_upto, staging, write_all},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,8 +200,9 @@ pub fn find_at<F: Open>(
 	path: &Path,
 	entries: &[Entry],
 	index: LogIndex,
+	end: Option<LogOffset>,
 ) -> Result<Option<Record>, StoreLogError> {
-	let scan = scan_from(fs, path, offset_of_index(entries, index))?;
+	let scan = scan_upto(fs, path, offset_of_index(entries, index), None, usize::MAX, None, end)?;
 	Ok(scan.records.into_iter().find(|record| record.index == index))
 }
 

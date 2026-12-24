@@ -319,10 +319,10 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		let base = self.bases[at - 1];
 		let log = self.dir.join(log_name(base));
 		if base == self.base() {
-			return find_at(&self.fs, &log, self.index.entries(), index);
+			return find_at(&self.fs, &log, self.index.entries(), index, Some(self.segment.head()));
 		}
 		let (_, entries) = read(&self.fs, &self.dir.join(index_name(base)))?;
-		find_at(&self.fs, &log, &entries, index)
+		find_at(&self.fs, &log, &entries, index, None)
 	}
 
 	pub fn base_indexes(&self) -> &[LogIndex] {
