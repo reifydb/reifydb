@@ -67,7 +67,7 @@ struct QueueInner {
 	positions: BTreeMap<u64, CommitVersion>,
 }
 
-type Waker = Box<dyn Fn() + Send + Sync>;
+type Waker = Arc<dyn Fn() + Send + Sync>;
 
 struct PositionWaker {
 	armed: AtomicBool,
@@ -182,14 +182,21 @@ impl CommitQueue {
 	}
 
 	fn notify(&self) {
-		for waker in self.shared.wakers.read().values() {
-			if let Some(wake) = waker.wake.as_ref()
-				&& waker.armed
+		let due: Vec<Waker> = self
+			.shared
+			.wakers
+			.read()
+			.values()
+			.filter_map(|waker| {
+				let wake = waker.wake.as_ref()?;
+				waker.armed
 					.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
 					.is_ok()
-			{
-				wake();
-			}
+					.then(|| wake.clone())
+			})
+			.collect();
+		for wake in due {
+			wake();
 		}
 	}
 
@@ -399,7 +406,7 @@ impl CommitQueuePosition {
 			handle.queue.release_freed(freed);
 		}
 		if let Some(slot) = shared.wakers.write().get_mut(&handle.id) {
-			slot.wake = Some(Box::new(waker));
+			slot.wake = Some(Arc::new(waker));
 		}
 	}
 
