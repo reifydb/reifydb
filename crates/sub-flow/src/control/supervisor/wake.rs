@@ -58,7 +58,7 @@ impl FlowSupervisor {
 		}
 	}
 
-	fn request_load(
+	pub(crate) fn request_load(
 		&self,
 		state: &mut SupervisorState,
 		ctx: &Context<FlowSupervisorMessage>,
@@ -160,7 +160,7 @@ impl FlowSupervisor {
 		self.advance_flow_log_floor(state);
 	}
 
-	fn evict_queue(&self, state: &SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
+	pub(crate) fn evict_queue(&self, state: &SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
 		let sent = self.evictor.send(EvictorMessage::Evict {
 			scan_cursor: state.scan_cursor,
 		});

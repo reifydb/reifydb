@@ -14,11 +14,12 @@ use std::{
 use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	commit::{
-		loader::{CommitLoader, CommitLoaderMetrics},
+		loader::{CommitLoader, CommitLoaderMessage, CommitLoaderMetrics},
 		queue::{CommitQueue, FlowQueuePosition},
 	},
 	interface::{commit::FlowWal, operator::FlowCheckpoint},
 };
+use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_model::{
 	commit::position::ReaderPosition,
@@ -41,7 +42,7 @@ use reifydb_runtime::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, SendError},
-		system::{ActorConfig, ActorSystem},
+		system::{ActorConfig, ActorSpawner, ActorSystem},
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -58,8 +59,9 @@ use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-	FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams, expect_sent_unless_stopping,
-	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
+	FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams, SupervisorState,
+	expect_sent_unless_stopping, flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint,
+	wake_sets, wake_targets,
 };
 use crate::{
 	builder::CustomOperators,
@@ -69,7 +71,7 @@ use crate::{
 		tests::sqlite_store,
 	},
 	control::{
-		evictor::FlowQueueEvictor,
+		evictor::{EvictorMessage, FlowQueueEvictor},
 		health::FlowHealthRegistry,
 		scanner::Scanner,
 		supervisor::{
@@ -517,6 +519,52 @@ impl Actor for HoldsTheJoin {
 	}
 }
 
+fn supervisor_params(
+	engine: &StandardEngine,
+	spawner: &ActorSpawner,
+	tracker: &FlowPositionTracker,
+	committers: Vec<ActorRef<CommitterMessage>>,
+	terminal_committers: Vec<ActorRef<CommitterMessage>>,
+) -> FlowSupervisorParams {
+	let FlowQueuePosition(queue_position) = engine.ioc().resolve::<FlowQueuePosition>().unwrap();
+	let wal = engine.ioc().resolve::<FlowWal>().unwrap();
+	let loader = CommitLoader::new(wal.log.clone(), CommitLoaderMetrics::default());
+	let evictor = FlowQueueEvictor::new(engine.operator_state(), queue_position.clone());
+	FlowSupervisorParams {
+		engine: engine.clone(),
+		committers,
+		terminal_committers,
+		queue: engine.ioc().resolve::<CommitQueue>().unwrap(),
+		queue_position,
+		evictor: spawner.spawn_maintenance("evictor", evictor).actor_ref().clone(),
+		loader: spawner.spawn_flow("loader", loader).actor_ref().clone(),
+		scanner: spawner.spawn_maintenance("scanner", Scanner::new(engine.clone())).actor_ref().clone(),
+		log: wal.log.clone(),
+		log_floor: wal.floor.clone(),
+		control: PullLimit::new(),
+		polled_through: ReaderPosition::default(),
+		view_lineage: engine.view_lineage(),
+		tracker: ObjectVersionTracker::new(),
+		flow_tracker: tracker.clone(),
+		health: FlowHealthRegistry::new(),
+		custom_operators: CustomOperators::new(HashMap::new()),
+		substrate: FlowSubstrate::with_dictionary(
+			engine.dictionary_allocators(),
+			engine.operator_state(),
+			engine.write_tracker(),
+		),
+		operator_metrics: OperatorMetricsRegistry::new(),
+		clock: engine.clock().clone(),
+		spawner: spawner.clone(),
+		pull_batch_bytes: ByteSize::from_mib(8),
+		load_batch_bytes: ByteSize::from_mib(8),
+		checkpoint_lag: 10_000,
+		checkpoint_max_age: Duration::from_seconds_const(5),
+		output_watermark_persist: Duration::from_seconds_const(5),
+		markers: None,
+	}
+}
+
 struct JoiningSupervisor {
 	te: TestEngine,
 	tracker: FlowPositionTracker,
@@ -542,7 +590,6 @@ fn supervisor_with_two_flows_apart() -> JoiningSupervisor {
 
 	te.await_released();
 	let queue = engine.ioc().resolve::<CommitQueue>().unwrap();
-	let FlowQueuePosition(queue_position) = engine.ioc().resolve::<FlowQueuePosition>().unwrap();
 	let (version, lsn) = queue.released();
 	for flow in [head, joiner] {
 		let apart = FlowCheckpoint {
@@ -554,16 +601,10 @@ fn supervisor_with_two_flows_apart() -> JoiningSupervisor {
 	}
 
 	let tracker = FlowPositionTracker::new();
-	let substrate = FlowSubstrate::with_dictionary(
-		engine.dictionary_allocators(),
-		engine.operator_state(),
-		engine.write_tracker(),
-	);
-	let polled_through = ReaderPosition::default();
 	let real = Committer::new(
 		engine.clone(),
 		tracker.clone(),
-		FlowMaterialization::new(polled_through.clone(), tracker.clone()),
+		FlowMaterialization::new(ReaderPosition::default(), tracker.clone()),
 		engine.operator_state(),
 	);
 	let spawner = engine.spawner();
@@ -574,41 +615,8 @@ fn supervisor_with_two_flows_apart() -> JoiningSupervisor {
 		held: sender,
 	};
 	let holding = spawner.spawn_flow("holding-committer", holding).actor_ref().clone();
-	let wal = engine.ioc().resolve::<FlowWal>().unwrap();
-	let loader = CommitLoader::new(wal.log.clone(), CommitLoaderMetrics::default());
-	let evictor = FlowQueueEvictor::new(engine.operator_state(), queue_position.clone());
-	let supervisor = spawner.spawn_signal(
-		"joining-supervisor",
-		FlowSupervisor::new(FlowSupervisorParams {
-			engine: engine.clone(),
-			committers: vec![holding],
-			terminal_committers: vec![committer.clone()],
-			queue,
-			queue_position,
-			evictor: spawner.spawn_maintenance("evictor", evictor).actor_ref().clone(),
-			loader: spawner.spawn_flow("loader", loader).actor_ref().clone(),
-			scanner: spawner.spawn_maintenance("scanner", Scanner::new(engine.clone())).actor_ref().clone(),
-			log: wal.log.clone(),
-			log_floor: wal.floor.clone(),
-			control: PullLimit::new(),
-			polled_through,
-			view_lineage: engine.view_lineage(),
-			tracker: ObjectVersionTracker::new(),
-			flow_tracker: tracker.clone(),
-			health: FlowHealthRegistry::new(),
-			custom_operators: CustomOperators::new(HashMap::new()),
-			substrate,
-			operator_metrics: OperatorMetricsRegistry::new(),
-			clock: engine.clock().clone(),
-			spawner: spawner.clone(),
-			pull_batch_bytes: ByteSize::from_mib(8),
-			load_batch_bytes: ByteSize::from_mib(8),
-			checkpoint_lag: 10_000,
-			checkpoint_max_age: Duration::from_seconds_const(5),
-			output_watermark_persist: Duration::from_seconds_const(5),
-			markers: None,
-		}),
-	);
+	let params = supervisor_params(&engine, &spawner, &tracker, vec![holding], vec![committer.clone()]);
+	let supervisor = spawner.spawn_signal("joining-supervisor", FlowSupervisor::new(params));
 	let (scan_from, scan_lease) = engine.acquire_current_snapshot_lease().unwrap();
 	let bootstrap = FlowSupervisorMessage::Bootstrap {
 		scan_from,
@@ -645,6 +653,78 @@ fn a_unit_starts_only_after_its_join_is_saved() {
 	system.await_until("the saved join must start the unit", || (units() == want).then_some(()));
 	let saved = stored_checkpoint(&s.te.inner().operator_state(), s.joiner).expect("the joiner has a checkpoint");
 	assert_eq!(saved.head, Some(s.head), "the join must be stored before the unit runs");
+}
+
+struct Ignores;
+
+impl Actor for Ignores {
+	type State = ();
+	type Message = FlowSupervisorMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), _msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+fn asks_stopped_actors(
+	cancelled: bool,
+	ask: fn(&FlowSupervisor, &mut SupervisorState, &Context<FlowSupervisorMessage>),
+) {
+	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+	let engine = te.inner().clone();
+	let scope = engine.spawner().scope();
+	let params = supervisor_params(&engine, &scope, &FlowPositionTracker::new(), Vec::new(), Vec::new());
+	let (evictor, loader) = (params.evictor.clone(), params.loader.clone());
+	let supervisor = FlowSupervisor::new(params);
+	let cancel = CancellationToken::new();
+	let self_ref = engine.spawner().spawn_signal("ignores", Ignores).actor_ref().clone();
+	let ctx = Context::new(self_ref, te.actor_system(), cancel.clone());
+	let mut state = supervisor.init(&ctx);
+	scope.shutdown();
+	let evict = || EvictorMessage::Evict {
+		scan_cursor: CommitVersion(0),
+	};
+	let fetch = || CommitLoaderMessage::Fetch {
+		after: (CommitVersion(0), Lsn::new(0)),
+		up_to: CommitVersion(0),
+		budget: ByteSize::from_mib(1),
+		reply: Box::new(|_| {}),
+	};
+	te.actor_system().await_until("the evictor and the loader must stop", || {
+		(evictor.send(evict()).is_err() && loader.send(fetch()).is_err()).then_some(())
+	});
+	if cancelled {
+		cancel.cancel();
+	}
+	ask(&supervisor, &mut state, &ctx);
+}
+
+#[test]
+fn a_supervisor_that_outlives_its_helpers_during_shutdown_does_not_panic() {
+	// All flow actors are cancelled at once, a panic for the one that stops first kills the process on a clean
+	// stop.
+	asks_stopped_actors(true, |supervisor, state, ctx| supervisor.evict_queue(state, ctx));
+	asks_stopped_actors(true, |supervisor, state, ctx| supervisor.request_load(state, ctx, CommitVersion(9)));
+}
+
+#[test]
+#[should_panic(expected = "the evictor is stopped")]
+fn a_stopped_evictor_outside_a_shutdown_still_panics() {
+	// Without it nothing frees the commit queue any more and memory grows until the process dies.
+	asks_stopped_actors(false, |supervisor, state, ctx| supervisor.evict_queue(state, ctx));
+}
+
+#[test]
+#[should_panic(expected = "the commit loader is stopped")]
+fn a_stopped_loader_outside_a_shutdown_still_panics() {
+	// Without it the supervisor waits forever for commits that never arrive.
+	asks_stopped_actors(false, |supervisor, state, ctx| supervisor.request_load(state, ctx, CommitVersion(9)));
 }
 
 thread_local! {
