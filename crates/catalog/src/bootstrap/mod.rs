@@ -48,6 +48,7 @@ pub mod epoch;
 pub mod flow;
 pub mod identity;
 pub mod instruments;
+pub mod leftover;
 pub mod lifecycle;
 pub mod metric;
 pub mod policy;
@@ -83,6 +84,7 @@ pub fn bootstrap_system_objects(
 	completeness::bootstrap_completeness(multi, single, catalog, eventbus, runtime)?;
 	policy::bootstrap_call_policies(multi, single, eventbus, runtime)?;
 	load_catalog_cache(multi, single, catalog, runtime)?;
+	leftover::remove_dropped_leftovers(multi, single, runtime)?;
 	Ok(())
 }
 

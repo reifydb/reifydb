@@ -2,6 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	collections::BTreeSet,
+	ops::Bound,
 	slice,
 	sync::{
 		Arc,
@@ -17,6 +19,7 @@ use reifydb_core::{
 	interface::store::{SingleVersionGet, SingleVersionRange},
 	key::{
 		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
 		catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
 	},
 	return_internal_error,
@@ -39,6 +42,30 @@ pub struct DictEntryWrite {
 	pub entry_value: EncodedPodRow,
 	pub index_key: DictionaryEntryIndexKey,
 	pub index_value: EncodedPodRow,
+}
+
+pub fn stored_dictionaries(
+	ctx: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+) -> Result<BTreeSet<DictionaryId>, ValueError> {
+	let store = single.read_store();
+	let mut stored = BTreeSet::new();
+	let mut range = TaggedKeyBoundRange::kind(DictionaryEntryIndexKey::TAG).encode();
+	loop {
+		let Some(row) = SingleVersionRange::range_batch(&store, ctx, range.clone(), 1)?.items.pop() else {
+			return Ok(stored);
+		};
+		let Some(key) = DictionaryEntryIndexKey::decode(&row.key) else {
+			return_internal_error!(
+				"a dictionary index scan yielded a key that is not a DictionaryEntryIndexKey"
+			);
+		};
+		stored.insert(key.dictionary);
+		let Bound::Excluded(next) = DictionaryEntryIndexKey::full_scan(key.dictionary).encode().end else {
+			return Ok(stored);
+		};
+		range.start = Bound::Included(next);
+	}
 }
 
 pub fn remove_dictionary_entries(

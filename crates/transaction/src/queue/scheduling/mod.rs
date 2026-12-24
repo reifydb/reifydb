@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{slice::from_ref, sync::Arc};
+use std::{collections::BTreeSet, ops::Bound, slice::from_ref, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
@@ -17,6 +17,7 @@ use reifydb_core::{
 	},
 	key::{
 		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
 		queue::{QueueDueKey, QueueItemStateKey, QueueKeyActiveKey, QueuePartitionKey},
 	},
 	return_internal_error,
@@ -411,6 +412,28 @@ pub fn remove_item_states(
 	tx.commit()?;
 
 	Ok(dead + done)
+}
+
+pub fn stored_queues(
+	ctx: &Arc<TransactionContext>,
+	single: &SingleTransaction,
+) -> Result<BTreeSet<QueueId>, ValueError> {
+	let store = single.read_store();
+	let mut stored = BTreeSet::new();
+	let mut range = TaggedKeyBoundRange::kind(QueuePartitionKey::TAG).encode();
+	loop {
+		let Some(row) = SingleVersionRange::range_batch(&store, ctx, range.clone(), 1)?.items.pop() else {
+			return Ok(stored);
+		};
+		let Some(key) = QueuePartitionKey::decode(&row.key) else {
+			return_internal_error!("a queue partition scan yielded a key that is not a QueuePartitionKey");
+		};
+		stored.insert(key.queue);
+		let Bound::Excluded(next) = QueuePartitionKey::queue_scan(key.queue).encode().end else {
+			return Ok(stored);
+		};
+		range.start = Bound::Included(next);
+	}
 }
 
 pub fn remove_queue_scheduling_state(
