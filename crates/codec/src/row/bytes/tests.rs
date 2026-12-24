@@ -177,7 +177,14 @@ fn time_consumes_no_definedness_bit() {
 
 	assert_eq!(shape.time(row.as_slice()), Some(DateTime::MAX), "#time is unaffected by definedness writes");
 	assert_eq!(shape.bitvec_size(), 2, "9 fields still need exactly 2 bitvec bytes");
-	assert_eq!(shape.data_offset(), SHAPE_HEADER_SIZE + 2);
+
+	let mut expected = vec![1, 0, 0, 0x80];
+	expected.extend(LeBytes::to_le_bytes(&DateTime::MAX));
+	expected.extend([0b0000_1000, 0]);
+	expected.extend([0; 24]);
+	expected.extend(42u64.to_le_bytes());
+	expected.extend([0; 40]);
+	assert_eq!(row.as_slice(), expected);
 }
 
 #[test]

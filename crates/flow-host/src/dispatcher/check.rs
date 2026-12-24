@@ -97,8 +97,9 @@ pub(crate) fn no_root(groups: &[GroupId], call: &str) -> Result<(), ValueError> 
 	}
 }
 
-pub(crate) fn guest_timer(kind: TimerKind) -> Result<(), ValueError> {
+pub(crate) fn guest_timer(class: OperatorClass, kind: TimerKind) -> Result<(), ValueError> {
 	match kind {
+		TimerKind::CellClose => windowed(class, "arm_timer for a CellClose timer"),
 		TimerKind::ForgetPass => Err(CoreError::OperatorTimerKindReserved {
 			kind: kind.name(),
 		}
@@ -107,8 +108,8 @@ pub(crate) fn guest_timer(kind: TimerKind) -> Result<(), ValueError> {
 	}
 }
 
-pub(crate) fn batched_timers(kind: TimerKind, moves: &[TimerMove]) -> Result<(), ValueError> {
-	guest_timer(kind)?;
+pub(crate) fn batched_timers(class: OperatorClass, kind: TimerKind, moves: &[TimerMove]) -> Result<(), ValueError> {
+	guest_timer(class, kind)?;
 	if kind.is_unique() {
 		return Err(CoreError::OperatorTimerKindNotBatched {
 			kind: kind.name(),

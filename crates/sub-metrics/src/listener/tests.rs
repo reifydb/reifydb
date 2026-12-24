@@ -4,6 +4,7 @@
 use reifydb_runtime::{
 	actor::{
 		context::Context,
+		mailbox::SendError,
 		system::ActorSystem,
 		traits::{Actor, Directive},
 	},
@@ -36,7 +37,9 @@ fn a_forward_to_a_stopped_actor_panics_while_the_system_runs() {
 	let handle = spawner.spawn_maintenance("stops", StopsOnFirst);
 	let actor_ref = handle.actor_ref().clone();
 	actor_ref.send(()).unwrap();
-	system.await_until("the actor stops", || (!actor_ref.is_alive()).then_some(()));
+	system.await_until("the actor stops", || {
+		matches!(actor_ref.send(()), Err(SendError::Closed(()))).then_some(())
+	});
 	handle.join().unwrap();
 
 	forward(&actor_ref, &spawner, (), "stops");
@@ -50,7 +53,9 @@ fn a_forward_to_a_stopped_actor_during_shutdown_is_dropped() {
 	let handle = spawner.spawn_maintenance("stops", StopsOnFirst);
 	let actor_ref = handle.actor_ref().clone();
 	actor_ref.send(()).unwrap();
-	system.await_until("the actor stops", || (!actor_ref.is_alive()).then_some(()));
+	system.await_until("the actor stops", || {
+		matches!(actor_ref.send(()), Err(SendError::Closed(()))).then_some(())
+	});
 	handle.join().unwrap();
 	system.shutdown();
 

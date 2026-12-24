@@ -22,10 +22,10 @@ use reifydb_model::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		per_key,
 		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerStore},
 	},
 };
+use reifydb_testing::per_key;
 use reifydb_value::{
 	error::ValueError,
 	factory::time::millis,

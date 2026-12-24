@@ -72,10 +72,6 @@ impl<M: Send> ActorRefInner<M> {
 			Err(CcSendError((_, m))) => Err(SendError::Closed(m)),
 		}
 	}
-
-	pub fn is_alive(&self) -> bool {
-		!self.tx.is_empty() || self.tx.capacity().is_some()
-	}
 }
 
 pub(crate) struct Mailbox<M> {

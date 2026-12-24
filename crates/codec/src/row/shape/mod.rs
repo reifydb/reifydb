@@ -236,10 +236,6 @@ impl RowShape {
 		self.fields.len().div_ceil(8)
 	}
 
-	pub fn data_offset(&self) -> usize {
-		self.header_size() + self.bitvec_size()
-	}
-
 	#[inline]
 	pub fn is_defined(&self, row: &[u8], index: usize) -> bool {
 		read_defined_at(row, self.header_size(), index)

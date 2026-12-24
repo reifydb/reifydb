@@ -4,18 +4,32 @@
 use reifydb_codec::row::{
 	bytes::{
 		CATALOG_HEADER_SIZE, QUEUE_ATTEMPT_HEADER_SIZE, QUEUE_DEDUPLICATION_HEADER_SIZE, QUEUE_HEADER_SIZE,
-		RINGBUFFER_HEADER_SIZE, SHAPE_HEADER_SIZE, write_storage_time,
+		RINGBUFFER_HEADER_SIZE, RowBuilder, SHAPE_HEADER_SIZE, write_storage_time,
 	},
 	operator::{OPERATOR_HEADER_SIZE, write_time},
 	pod::POD_HEADER_SIZE,
-	shape::{RowFamily, RowShape, RowShapeField},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 };
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
 const SOURCE_FAMILIES: [RowFamily; 4] = [RowFamily::Table, RowFamily::Series, RowFamily::RingBuffer, RowFamily::Queue];
 
+const BODY: [u8; 19] = [0b11, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, b'a', b'b'];
+
 fn fields() -> Vec<RowShapeField> {
 	vec![RowShapeField::of("id", ValueType::Uint64), RowShapeField::of("name", ValueType::Utf8)]
+}
+
+fn stored(family: RowFamily) -> Vec<u8> {
+	let shape = RegisteredRowShape::new(RowShape::new(family, fields()), RowShapeId(1));
+	let mut row = shape.allocate();
+	shape.set::<u64>(&mut row, 0, 7);
+	shape.set_utf8(&mut row, 1, "ab");
+	row.as_slice().to_vec()
+}
+
+fn framed(header: &[u8]) -> Vec<u8> {
+	[header, &BODY].concat()
 }
 
 #[test]
@@ -25,12 +39,12 @@ fn a_catalog_shape_starts_its_bitvec_at_byte_zero() {
 
 	assert_eq!(shape.header_size(), CATALOG_HEADER_SIZE);
 	assert_eq!(shape.header_size(), 0, "a catalog row has no header");
-	assert_eq!(
-		shape.data_offset(),
-		shape.bitvec_size(),
-		"fields must begin right after the bitvec, which itself begins at byte zero"
-	);
 	assert_eq!(shape.fields()[0].offset as usize, CATALOG_HEADER_SIZE + shape.bitvec_size());
+
+	let mut row = shape.allocate_catalog();
+	shape.set::<u64>(&mut row, 0, 7);
+	shape.set_utf8(&mut row, 1, "ab");
+	assert_eq!(row.as_slice(), BODY, "fields must begin right after the bitvec, which itself begins at byte zero");
 }
 
 #[test]
@@ -83,9 +97,12 @@ fn the_two_twelve_byte_source_families_lay_their_fields_out_identically() {
 	let series = RowShape::new(RowFamily::Series, fields());
 
 	assert_eq!(series.header_size(), table.header_size());
-	assert_eq!(series.data_offset(), table.data_offset());
 	assert_eq!(series.fields()[0].offset, table.fields()[0].offset);
 	assert_eq!(series.total_static_size(), table.total_static_size());
+
+	let expected = framed(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+	assert_eq!(stored(RowFamily::Table), expected);
+	assert_eq!(stored(RowFamily::Series), expected);
 }
 
 #[test]
@@ -95,9 +112,14 @@ fn a_ring_buffer_lays_its_fields_out_eight_bytes_after_a_table() {
 	let ringbuffer = RowShape::new(RowFamily::RingBuffer, fields());
 
 	assert_eq!(ringbuffer.header_size(), table.header_size() + 8);
-	assert_eq!(ringbuffer.data_offset(), table.data_offset() + 8);
 	assert_eq!(ringbuffer.fields()[0].offset, table.fields()[0].offset + 8);
 	assert_eq!(ringbuffer.total_static_size(), table.total_static_size() + 8);
+
+	assert_eq!(stored(RowFamily::Table), framed(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+	assert_eq!(
+		stored(RowFamily::RingBuffer),
+		framed(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+	);
 }
 
 #[test]

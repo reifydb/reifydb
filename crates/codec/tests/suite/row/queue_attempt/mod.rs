@@ -35,8 +35,15 @@ fn the_bitvec_starts_after_finished_at_so_fields_do_not_alias_the_instant() {
 	// At the 12-byte source offset the bitvec would start past the attempt header and misframe every field.
 	let shape = shape();
 
-	assert_eq!(shape.data_offset(), QUEUE_ATTEMPT_HEADER_SIZE + shape.bitvec_size());
 	assert_eq!(shape.fields()[0].offset as usize, QUEUE_ATTEMPT_HEADER_SIZE + shape.bitvec_size());
+
+	let mut row = shape.allocate_queue_attempt();
+	shape.set_utf8(&mut row, 0, "ab");
+	let mut expected = vec![0u8; 10];
+	expected.extend([0b001, 0, 0, 0, 0, 2, 0, 0, 0]);
+	expected.extend([0; 16]);
+	expected.extend(b"ab");
+	assert_eq!(row.as_slice(), expected);
 }
 
 #[test]
@@ -168,6 +175,5 @@ fn thawing_an_open_attempt_closes_it_without_rewriting_the_body() {
 #[should_panic(expected = "allocate_queue_attempt on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_an_attempt_row() {
 	// Allocating across families must panic, otherwise the declared shape and the layout disagree.
-	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("worker", ValueType::Utf8)])
-		.allocate_queue_attempt();
+	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("worker", ValueType::Utf8)]).allocate_queue_attempt();
 }

@@ -129,7 +129,7 @@ fn state_get() -> Vec<u8> {
 	impl HostTransport for &mut Kept {
 		fn call(&mut self, message: &[u8]) -> Result<Vec<u8>, SdkError> {
 			self.0 = message.to_vec();
-			Err(SdkError::Timeout)
+			Err(SdkError::Other("no".to_string()))
 		}
 	}
 
@@ -193,7 +193,7 @@ struct Counting(usize);
 impl HostTransport for &mut Counting {
 	fn call(&mut self, _message: &[u8]) -> Result<Vec<u8>, SdkError> {
 		self.0 += 1;
-		Err(SdkError::Timeout)
+		Err(SdkError::Other("no".to_string()))
 	}
 }
 

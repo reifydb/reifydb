@@ -270,21 +270,21 @@ impl HostPort for HostDispatcher<'_> {
 
 	fn arm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), SdkError> {
 		self.answer(|this| {
-			guest_timer(kind)?;
+			guest_timer(this.class, kind)?;
 			this.host.arm_timer(due, kind, key)
 		})
 	}
 
 	fn disarm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), SdkError> {
 		self.answer(|this| {
-			guest_timer(kind)?;
+			guest_timer(this.class, kind)?;
 			this.host.disarm_timer(due, kind, key)
 		})
 	}
 
 	fn rearm_timers(&mut self, kind: TimerKind, moves: &[TimerMove]) -> Result<(), SdkError> {
 		self.answer(|this| {
-			batched_timers(kind, moves)?;
+			batched_timers(this.class, kind, moves)?;
 			this.host.rearm_timers(kind, moves)
 		})
 	}

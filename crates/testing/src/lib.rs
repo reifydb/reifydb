@@ -28,6 +28,7 @@ pub mod frame;
 pub mod goldenfile;
 pub mod keyspace;
 pub mod network;
+pub mod per_key;
 pub mod prelude;
 pub mod run;
 #[cfg(feature = "scenario")]

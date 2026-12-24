@@ -109,10 +109,6 @@ impl IndexShapeInner {
 		}
 	}
 
-	pub const fn data_offset(&self) -> usize {
-		self.bitvec_size
-	}
-
 	pub fn value(&self, index: usize) -> ValueType {
 		self.fields[index].value.clone()
 	}

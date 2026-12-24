@@ -29,8 +29,7 @@ fn a_field_less_shape_carries_no_bitvec_and_ends_at_the_header() {
 	let shape = shape();
 
 	assert_eq!(shape.bitvec_size(), 0);
-	assert_eq!(shape.data_offset(), QUEUE_DEDUPLICATION_HEADER_SIZE);
-	assert_eq!(shape.allocate_queue_deduplication().freeze().as_slice().len(), QUEUE_DEDUPLICATION_HEADER_SIZE);
+	assert_eq!(shape.allocate_queue_deduplication().freeze().as_slice(), [0; QUEUE_DEDUPLICATION_HEADER_SIZE]);
 }
 
 #[test]
@@ -133,6 +132,5 @@ fn thawing_a_claim_extends_its_expiry_without_moving_the_row_number() {
 #[should_panic(expected = "allocate_queue_deduplication on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_deduplication_row() {
 	// Allocating across families must panic, otherwise the declared shape and the layout disagree.
-	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("key", ValueType::Utf8)])
-		.allocate_queue_deduplication();
+	RowShape::new(RowFamily::Pod, vec![RowShapeField::of("key", ValueType::Utf8)]).allocate_queue_deduplication();
 }

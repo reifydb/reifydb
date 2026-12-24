@@ -34,8 +34,15 @@ fn the_bitvec_starts_after_not_before_so_fields_do_not_alias_the_instant() {
 	// At a 12-byte offset the bitvec would sit inside not_before and read its bytes as validity bits.
 	let shape = shape();
 
-	assert_eq!(shape.data_offset(), QUEUE_HEADER_SIZE + shape.bitvec_size());
 	assert_eq!(shape.fields()[0].offset as usize, QUEUE_HEADER_SIZE + shape.bitvec_size());
+
+	let mut row = shape.allocate_queue();
+	shape.set::<i32>(&mut row, 0, 7);
+	shape.set::<i32>(&mut row, 1, 9);
+	assert_eq!(
+		row.as_slice(),
+		[7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0b11, 7, 0, 0, 0, 9, 0, 0, 0]
+	);
 }
 
 #[test]

@@ -4,9 +4,7 @@
 use std::ops::Bound;
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_value::error::ValueError;
-
-use crate::{
+use reifydb_model::{
 	actors::pending::PendingWrite,
 	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	state::{
@@ -14,6 +12,7 @@ use crate::{
 		timer::{GroupSweep, StateStore, sweep_order},
 	},
 };
+use reifydb_value::error::ValueError;
 
 pub fn read_batch<S: StateStore + ?Sized>(store: &mut S, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
 	let batch = StateBatch::read(keys, |keys| store.state_get(keys))?;

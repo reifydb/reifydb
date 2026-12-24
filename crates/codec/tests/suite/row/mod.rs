@@ -7,6 +7,8 @@ mod le;
 mod operator;
 mod pod;
 mod queue;
+mod queue_attempt;
+mod queue_deduplication;
 mod ringbuffer;
 mod series;
 mod shape;

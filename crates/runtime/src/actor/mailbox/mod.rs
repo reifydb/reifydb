@@ -151,11 +151,6 @@ impl<M: Send> ActorRef<M> {
 	pub fn send_blocking(&self, msg: M) -> Result<(), SendError<M>> {
 		self.inner.send_blocking(msg)
 	}
-
-	#[inline]
-	pub fn is_alive(&self) -> bool {
-		self.inner.is_alive()
-	}
 }
 
 #[cfg(reifydb_dst)]
@@ -275,7 +270,7 @@ impl<M> ActorRef<M> {
 	}
 
 	#[inline]
-	pub fn is_alive(&self) -> bool {
+	pub(crate) fn is_alive(&self) -> bool {
 		self.inner.is_alive()
 	}
 

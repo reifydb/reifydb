@@ -170,6 +170,36 @@ const REFUSED: &[Refused] = &[
 		|host| host.rearm_timers(TimerKind::ForgetPass, &[]),
 		"FLOW_074",
 	),
+	(
+		"managed arm of a cell close",
+		OperatorClass::Managed,
+		|host| host.arm_timer(at(1), TimerKind::CellClose, &name("")),
+		WINDOWED,
+	),
+	(
+		"unmanaged arm of a cell close",
+		OperatorClass::Unmanaged,
+		|host| host.arm_timer(at(1), TimerKind::CellClose, &name("")),
+		WINDOWED,
+	),
+	(
+		"nostate arm of a cell close",
+		OperatorClass::Nostate,
+		|host| host.arm_timer(at(1), TimerKind::CellClose, &name("")),
+		WINDOWED,
+	),
+	(
+		"disarm of a cell close",
+		OperatorClass::Managed,
+		|host| host.disarm_timer(at(1), TimerKind::CellClose, &name("")),
+		WINDOWED,
+	),
+	(
+		"rearm of a cell close",
+		OperatorClass::Managed,
+		|host| host.rearm_timers(TimerKind::CellClose, &[]),
+		WINDOWED,
+	),
 	("rearm of a unique kind", OperatorClass::Managed, |host| host.rearm_timers(TimerKind::Tick, &[]), "FLOW_097"),
 	(
 		"rearm that moves one key twice",
@@ -674,6 +704,19 @@ fn a_refused_call_is_an_error_with_a_reason_that_writes_nothing_and_fails_the_ca
 			assert_eq!(kept, told, "{case} over {wire:?}");
 			assert!(fixture.txn.pending().is_empty(), "{case} over {wire:?} must write nothing");
 		}
+	}
+}
+
+#[test]
+fn a_windowed_guest_arms_a_cell_close() {
+	// Refused here, the cells of a sealed window are never folded and their state is never freed.
+	for wire in WIRES {
+		let mut fixture = Fixture::new();
+		fixture.answered(wire, OperatorClass::Windowed, |host| {
+			host.arm_timer(at(1), TimerKind::CellClose, &name(""))
+		});
+		let armed = TimerWheel::earliest(OPERATOR, &mut fixture.txn).unwrap();
+		assert_eq!(armed, Some(at(1)), "{wire:?}");
 	}
 }
 

@@ -222,8 +222,10 @@ fn a_reason_the_operator_does_not_have_emits_no_metric() {
 #[test]
 fn collector_emits_row_number_cache_after_window_state() {
 	let registry = OperatorMetricsRegistry::new();
-	let sample = OperatorSample::with_memory(StateMemory::new(Count::new(4), ByteSize::from_bytes(4096)))
-		.with_row_number_cache(StateMemory::new(Count::new(9), ByteSize::from_bytes(900)));
+	let sample = OperatorSample {
+		row_number_cache: Some(StateMemory::new(Count::new(9), ByteSize::from_bytes(900))),
+		..OperatorSample::with_memory(StateMemory::new(Count::new(4), ByteSize::from_bytes(4096)))
+	};
 	registry.record_sample(OperatorId(7), sample);
 
 	let collector = OperatorMetricsCollector::new(registry);
@@ -245,8 +247,10 @@ fn collector_emits_row_number_cache_after_window_state() {
 #[test]
 fn collector_emits_row_number_cache_without_window_state() {
 	let registry = OperatorMetricsRegistry::new();
-	let sample = OperatorSample::default()
-		.with_row_number_cache(StateMemory::new(Count::new(2), ByteSize::from_bytes(64)));
+	let sample = OperatorSample {
+		row_number_cache: Some(StateMemory::new(Count::new(2), ByteSize::from_bytes(64))),
+		..OperatorSample::default()
+	};
 	registry.record_sample(OperatorId(3), sample);
 
 	let collector = OperatorMetricsCollector::new(registry);

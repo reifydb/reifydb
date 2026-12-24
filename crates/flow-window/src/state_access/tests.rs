@@ -13,10 +13,10 @@ use reifydb_model::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		per_key,
 		timer::{GroupSweep, TimerKind, TimerStore},
 	},
 };
+use reifydb_testing::per_key;
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::*;

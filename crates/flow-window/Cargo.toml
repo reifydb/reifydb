@@ -24,6 +24,7 @@ tracing = { workspace = true }
 [dev-dependencies]
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-store-operator = { workspace = true }
+reifydb-testing = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

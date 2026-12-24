@@ -122,11 +122,6 @@ impl OperatorSample {
 		}
 	}
 
-	pub fn with_row_number_cache(mut self, memory: StateMemory) -> Self {
-		self.row_number_cache = Some(memory);
-		self
-	}
-
 	pub fn with_drops(mut self, drops: DropCounts) -> Self {
 		self.drops = drops;
 		self

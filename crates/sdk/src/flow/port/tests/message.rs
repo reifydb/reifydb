@@ -101,7 +101,7 @@ fn the_reply_of_another_method_is_loud() {
 		state_get_answered_with(vec![0, STATE_SET]),
 		"Serialization error: HostPort::state_get was asked and method Some(2) answered"
 	);
-	let error = reply::<HostPortReply>(STATE_SET, Err(SdkError::Timeout)).unwrap();
+	let error = reply::<HostPortReply>(STATE_SET, Err(SdkError::Other("no".to_string()))).unwrap();
 	assert_eq!(
 		state_get_answered_with(error),
 		"Serialization error: port method 1 was asked and method 2 answered with an error"
@@ -122,7 +122,7 @@ fn a_malformed_reply_is_loud() {
 		state_get_answered_with(Vec::new()),
 		"Serialization error: malformed port message: unexpected EOF: expected 1 bytes, got 0"
 	);
-	let mut error = reply::<HostPortReply>(STATE_GET, Err(SdkError::Timeout)).unwrap();
+	let mut error = reply::<HostPortReply>(STATE_GET, Err(SdkError::Other("no".to_string()))).unwrap();
 	error.push(0);
 	assert_eq!(
 		state_get_answered_with(error),

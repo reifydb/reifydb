@@ -63,11 +63,17 @@ fn one_generic_path_writes_every_width_into_its_own_slot() {
 			let offset = shape.fields()[*index].offset as usize;
 			at >= offset && at < offset + bytes.len()
 		});
-		let in_bitvec = at >= SHAPE_HEADER_SIZE && at < shape.data_offset();
+		let in_bitvec = at == SHAPE_HEADER_SIZE;
 		if !in_slot && !in_bitvec {
 			assert_eq!(old, new, "byte {at} lies outside every written slot but changed");
 		}
 	}
+
+	let mut expected = vec![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0b0011_1111];
+	expected.extend([0xAA; 8]);
+	expected.extend(written.iter().flat_map(|(_, bytes)| bytes));
+	expected.extend([0xBB; 8]);
+	assert_eq!(row.as_slice(), expected);
 
 	assert_eq!(shape.get::<u64>(&row, 0), 0xAAAA_AAAA_AAAA_AAAAu64);
 	assert_eq!(shape.get::<u64>(&row, 5), 0xBBBB_BBBB_BBBB_BBBBu64);
