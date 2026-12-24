@@ -220,6 +220,7 @@ impl Series {
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 			));
 		}
@@ -236,6 +237,7 @@ impl Series {
 						bytes_max: None,
 						dictionary_id: Some(id),
 						sumtype: None,
+						none_only: false,
 					},
 					None => declared_field(column.constraint.get_type(), optional),
 				},
@@ -252,6 +254,7 @@ fn declared_field(value_type: ValueType, optional: bool) -> FieldType {
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	}
 }
 

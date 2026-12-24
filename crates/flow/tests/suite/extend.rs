@@ -204,6 +204,7 @@ fn an_extend_types_system_columns_and_dictionary_ids_like_the_rows_it_evaluates(
 				bytes_max: None,
 				dictionary_id: Some(DictionaryId(7)),
 				sumtype: None,
+				none_only: false,
 			},
 		),
 	])

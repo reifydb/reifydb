@@ -155,6 +155,7 @@ impl Aggregation {
 								bytes_max: None,
 								dictionary_id: None,
 								sumtype: None,
+								none_only: false,
 							},
 						)
 					}))?;
@@ -183,6 +184,7 @@ impl Aggregation {
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 				_ => FieldType::optional_any(),
 			};

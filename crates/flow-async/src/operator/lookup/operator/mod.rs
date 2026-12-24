@@ -361,6 +361,7 @@ fn stored_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 						_ => None,
 					},
 					sumtype: None,
+					none_only: false,
 				},
 				slot: RowSlot::Base {
 					base: 0,

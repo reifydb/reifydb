@@ -152,6 +152,7 @@ impl Aggregation {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			};
 			(synthetic_aggregate_column_name(slot), field_type)
 		}))?;

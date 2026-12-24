@@ -61,7 +61,7 @@ impl Node {
 	}
 
 	pub(crate) fn untyped(kind: Kind, name: &str) -> Result<Self, ValueError> {
-		Ok(Node::shaped(kind, (name.to_string(), FieldType::optional_any()), Shape::Untyped))
+		Ok(Node::shaped(kind, (name.to_string(), FieldType::none_only()), Shape::Untyped))
 	}
 
 	fn shaped(kind: Kind, field: (String, FieldType), shape: Shape) -> Self {
@@ -122,7 +122,7 @@ fn value_field(value: &Value) -> FieldType {
 			optional: true,
 			..FieldType::from(inner.clone())
 		},
-		Value::Any(inner) if inner.is_none() => FieldType::optional_any(),
+		Value::Any(inner) if inner.is_none() => FieldType::none_only(),
 		Value::Any(_) | Value::Type(_) => FieldType::from(ValueType::Any),
 		other => FieldType::from(other.get_type()),
 	}
@@ -267,10 +267,7 @@ impl Binder<'_, '_> {
 				true => (name.to_string(), field_type),
 				false => (column_name, field_type),
 			};
-			if self.layout.is_untyped(index) {
-				return Node::untyped(Kind::Slot(self.slot(index)?), &field.0);
-			}
-			return Node::new(Kind::Slot(self.slot(index)?), field);
+			return self.read(index, field);
 		}
 		if let Some((value, field_type)) = self.ctx.symbols.get(name).and_then(Variable::as_scalar) {
 			return scalar_constant(name, value.clone(), field_type);
@@ -281,7 +278,15 @@ impl Binder<'_, '_> {
 	fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
 		let index = self.layout.access(access)?;
 		let field = self.layout.field(index);
-		Node::new(Kind::Slot(self.slot(index)?), field)
+		self.read(index, field)
+	}
+
+	fn read(&mut self, index: usize, field: (String, FieldType)) -> Result<Node, ValueError> {
+		let kind = Kind::Slot(self.slot(index)?);
+		match self.layout.is_untyped(index) {
+			true => Node::untyped(kind, &field.0),
+			false => Node::new(kind, field),
+		}
 	}
 
 	fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {

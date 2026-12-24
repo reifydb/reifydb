@@ -41,6 +41,7 @@ fn side(columns: &[(&str, Option<DictionaryId>)]) -> RowLayout {
 				bytes_max: None,
 				dictionary_id: *dictionary,
 				sumtype: None,
+				none_only: false,
 			},
 		)
 	}))

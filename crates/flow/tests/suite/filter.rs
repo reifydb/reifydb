@@ -235,6 +235,7 @@ fn symbol_layout() -> RowLayout {
 			bytes_max: None,
 			dictionary_id: Some(DictionaryId(7)),
 			sumtype: None,
+			none_only: false,
 		},
 	)])
 	.unwrap()

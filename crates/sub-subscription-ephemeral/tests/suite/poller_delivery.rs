@@ -105,6 +105,7 @@ fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscr
 						bytes_max: None,
 						dictionary_id: None,
 						sumtype: None,
+						none_only: false,
 					},
 				)])
 				.unwrap();

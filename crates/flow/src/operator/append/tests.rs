@@ -447,6 +447,7 @@ fn lane(columns: &[(&str, TypeSpec, Option<DictionaryId>)]) -> RowLayout {
 				bytes_max: None,
 				dictionary_id: *dictionary,
 				sumtype: None,
+				none_only: false,
 			},
 		)
 	}))

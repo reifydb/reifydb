@@ -132,6 +132,7 @@ fn row(value: i64) -> (RowLayout, Vec<Row>) {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		},
 	)])
 	.unwrap();

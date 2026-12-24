@@ -847,6 +847,7 @@ fn one_row<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> (RowLayout
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			};
 			((name.to_string(), field_type), value)
 		})

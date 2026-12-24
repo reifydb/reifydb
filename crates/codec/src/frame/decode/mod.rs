@@ -377,6 +377,7 @@ pub(crate) fn decoded_column(
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	};
 	Ok((name.to_string(), field_type, values))
 }

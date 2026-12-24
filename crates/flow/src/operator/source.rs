@@ -192,6 +192,7 @@ fn decode_change_where<T: Resolve + ?Sized>(
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 				false => column.field_type.clone(),
 			};
@@ -315,6 +316,7 @@ pub fn decoded_types(layout: &RowLayout) -> Result<RowLayout, ValueError> {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		));
 	}
@@ -422,6 +424,7 @@ fn column_field_type(column: &Column) -> FieldType {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		};
 	};
 	FieldType {
@@ -430,5 +433,6 @@ fn column_field_type(column: &Column) -> FieldType {
 		bytes_max: None,
 		dictionary_id: Some(id),
 		sumtype: None,
+		none_only: false,
 	}
 }

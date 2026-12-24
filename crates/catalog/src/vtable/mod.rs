@@ -46,6 +46,7 @@ impl Batch {
 						bytes_max: None,
 						dictionary_id: None,
 						sumtype,
+						none_only: false,
 					},
 				))
 			})

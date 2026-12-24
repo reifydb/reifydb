@@ -223,6 +223,7 @@ pub fn sink_layout(columns: &[(&str, ValueKind, bool)], declared: &[OperatorColu
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 			)
 		})

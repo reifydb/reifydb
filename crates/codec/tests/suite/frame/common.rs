@@ -103,6 +103,7 @@ pub fn with_system(frame: Frame, column: SystemColumn, values: Vec<Value>) -> Fr
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	};
 	let rank = |system: SystemColumn| SystemColumn::ALL.iter().position(|other| *other == system);
 	let mut fields: Vec<(String, FieldType)> =

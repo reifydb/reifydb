@@ -45,9 +45,9 @@ fn a_cast_lowers_to_the_field_and_array_of_the_old_path() {
 fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 	// The old path returns such a constant untouched, so casting it anyway could retype a none.
 	let mut recorded = Recorded::inline(&[
-		"\"none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\"]",
+		"\"none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None, none_only: true } [\"none\"]",
 		"\"cast(true, bool)\" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"true\", \"true\"]",
-		"\"cast(none, Any)\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
+		"\"cast(none, Any)\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None, none_only: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let none_type = recorded.old(&env, &none(), rows(1)).unwrap().2[0].get_type();

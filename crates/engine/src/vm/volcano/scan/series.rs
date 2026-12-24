@@ -52,6 +52,7 @@ pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> R
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: Some(sumtype),
+				none_only: false,
 			},
 		));
 	}

@@ -246,7 +246,7 @@ fn bind_group_keys(
 	});
 	for (index, alias) in found.iter().zip(aliases) {
 		if let Some(field_type) = index.map(|index| &layout.columns()[index].field_type)
-			&& *field_type != FieldType::optional_any()
+			&& !field_type.is_optional_any()
 			&& !field_type.value_type.is_scalar()
 		{
 			return Err(error!(operation::aggregate_group_by_unkeyable(

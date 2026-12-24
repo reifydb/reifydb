@@ -67,7 +67,10 @@ fn logic_type(left: &Node, right: &Node, fragment: &Fragment, logical_op: Logica
 	} else if left.is_uuid() || right.is_uuid() {
 		OperandCategory::Uuid
 	} else {
-		unimplemented!("{} {:?} {}", left, logical_op, right);
+		OperandCategory::Other(match left == ValueType::Bool {
+			true => right,
+			false => left,
+		})
 	};
 	Err(TypeError::LogicalOperatorNotApplicable {
 		operator: logical_op,
@@ -167,7 +170,7 @@ impl Binder<'_, '_> {
 		let name = name.text();
 		let untyped = left.is_untyped() && right.is_untyped();
 		let field = match (left.is_untyped(), right.is_untyped()) {
-			(true, true) => (name.to_string(), FieldType::optional_any()),
+			(true, true) => (name.to_string(), FieldType::none_only()),
 			(true, false) => typed_field(name, right.inner_type()?, true),
 			(false, true) => typed_field(name, left.inner_type()?, true),
 			(false, false) => typed_field(

@@ -59,6 +59,7 @@ impl Display for OperandCategory {
 			OperandCategory::Text => f.write_str("text"),
 			OperandCategory::Temporal => f.write_str("temporal value"),
 			OperandCategory::Uuid => f.write_str("UUID"),
+			OperandCategory::Other(value_type) => write!(f, "{value_type}"),
 		}
 	}
 }

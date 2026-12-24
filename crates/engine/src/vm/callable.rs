@@ -166,7 +166,7 @@ fn procedure_column(
 ) -> Result<OutputColumn, ValueError> {
 	if type_spec.value_type == ValueType::Any && values.iter().all(|value| matches!(value, Value::None { .. })) {
 		let values = values.into_iter().map(|_| Value::none()).collect();
-		return Ok((name, FieldType::optional_any(), values));
+		return Ok((name, FieldType::none_only(), values));
 	}
 	let (field_type, values) =
 		typed_column(Some(type_spec), values, &|| Fragment::internal(&name), |row, declared, found| {

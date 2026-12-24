@@ -60,7 +60,7 @@ impl Layout {
 
 	pub(crate) fn of_columns(columns: Vec<(String, FieldType)>) -> Self {
 		Self {
-			untyped: vec![false; columns.len()],
+			untyped: columns.iter().map(|(_, field_type)| field_type.none_only).collect(),
 			columns,
 		}
 	}

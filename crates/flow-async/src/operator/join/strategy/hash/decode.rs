@@ -38,6 +38,7 @@ fn shape_field_type(store: &Store, field: &RowShapeField) -> FieldType {
 			_ => None,
 		},
 		sumtype: None,
+		none_only: false,
 	}
 }
 

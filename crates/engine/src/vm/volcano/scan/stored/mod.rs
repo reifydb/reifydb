@@ -122,6 +122,7 @@ impl StoredRows {
 								bytes_max: None,
 								dictionary_id: None,
 								sumtype,
+								none_only: false,
 							},
 							RowSlot::Base {
 								base: 0,
@@ -150,6 +151,7 @@ impl StoredRows {
 									bytes_max: None,
 									dictionary_id: None,
 									sumtype,
+									none_only: false,
 								},
 								slot,
 							)
@@ -192,6 +194,7 @@ impl StoredRows {
 				bytes_max: None,
 				dictionary_id: Some(read.id),
 				sumtype: None,
+				none_only: false,
 			};
 			columns[read.position].slot = RowSlot::Base {
 				base: 0,
@@ -389,8 +392,7 @@ pub(crate) fn split_against(
 		let expected = &column.field_type.value_type;
 		let given_field = &found.columns()[position].field_type;
 		let given = &given_field.value_type;
-		let untyped_fits =
-			*given_field == FieldType::optional_any() && (rows.is_empty() || column.field_type.optional);
+		let untyped_fits = given_field.is_optional_any() && (rows.is_empty() || column.field_type.optional);
 		if expected != given && !untyped_fits {
 			return Err(internal_error!(
 				"{} gave column {} as {:?}, expected {:?}",

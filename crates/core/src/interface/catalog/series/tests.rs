@@ -150,6 +150,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		),
 		(
@@ -160,6 +161,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 				bytes_max: None,
 				dictionary_id: Some(DictionaryId(3)),
 				sumtype: None,
+				none_only: false,
 			},
 		),
 		(
@@ -170,6 +172,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		),
 		(
@@ -180,6 +183,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		),
 	];

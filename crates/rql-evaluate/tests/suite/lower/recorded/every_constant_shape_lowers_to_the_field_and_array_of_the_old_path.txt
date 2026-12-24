@@ -1,4 +1,4 @@
-"none" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } ["none", "none", "none"]
+"none" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None, none_only: true } ["none", "none", "none"]
 "true" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["true", "true", "true"]
 "false" FieldType { value_type: Bool, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["false", "false", "false"]
 "42" FieldType { value_type: Int8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } ["42", "42", "42"]

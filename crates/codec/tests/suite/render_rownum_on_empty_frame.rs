@@ -25,6 +25,7 @@ fn rows(columns: Vec<(&str, ValueType, Vec<Value>)>) -> Frame {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		)
 	}))

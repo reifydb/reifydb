@@ -3,7 +3,7 @@
 
 use std::{
 	fmt,
-	fmt::{Display, Formatter},
+	fmt::{Debug, Display, Formatter},
 };
 
 use serde::{Deserialize, Serialize};
@@ -12,13 +12,15 @@ use crate::value::{
 	constraint::bytes::FieldBytes, dictionary::DictionaryId, sumtype::SumTypeId, value_type::ValueType,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldType {
 	pub value_type: ValueType,
 	pub optional: bool,
 	pub bytes_max: Option<FieldBytes>,
 	pub dictionary_id: Option<DictionaryId>,
 	pub sumtype: Option<SumTypeId>,
+	#[serde(skip)]
+	pub none_only: bool,
 }
 
 impl FieldType {
@@ -29,7 +31,34 @@ impl FieldType {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		}
+	}
+
+	pub const fn none_only() -> Self {
+		FieldType {
+			none_only: true,
+			..Self::optional_any()
+		}
+	}
+
+	pub fn is_optional_any(&self) -> bool {
+		self.none_only || *self == Self::optional_any()
+	}
+}
+
+impl Debug for FieldType {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		let mut printed = f.debug_struct("FieldType");
+		printed.field("value_type", &self.value_type)
+			.field("optional", &self.optional)
+			.field("bytes_max", &self.bytes_max)
+			.field("dictionary_id", &self.dictionary_id)
+			.field("sumtype", &self.sumtype);
+		if self.none_only {
+			printed.field("none_only", &self.none_only);
+		}
+		printed.finish()
 	}
 }
 
@@ -51,6 +80,7 @@ impl From<ValueType> for FieldType {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		}
 	}
 }

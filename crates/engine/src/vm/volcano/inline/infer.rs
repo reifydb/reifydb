@@ -258,7 +258,7 @@ impl InlineRows {
 			_ => None,
 		});
 		let Some(base) = none_type else {
-			return Ok((FieldType::optional_any(), all_values.iter().map(|_| Value::none()).collect()));
+			return Ok((FieldType::none_only(), all_values.iter().map(|_| Value::none()).collect()));
 		};
 		Ok((
 			FieldType {

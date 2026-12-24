@@ -158,8 +158,7 @@ fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, V
 		return Ok(lead.field_type.clone());
 	}
 	let (lead_type, part_type) = (&lead.field_type.value_type, &part.field_type.value_type);
-	let untyped = FieldType::optional_any();
-	let inner = match (lead.field_type == untyped, part.field_type == untyped) {
+	let inner = match (lead.field_type.is_optional_any(), part.field_type.is_optional_any()) {
 		(true, false) => part_type.clone(),
 		(false, true) => lead_type.clone(),
 		_ if lead_type == part_type => lead_type.clone(),

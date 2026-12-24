@@ -266,7 +266,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		Ok(match node {
 			ScalarNode::Expression(_) => {
 				let field = first_user(&schema)?;
-				match field.field_type == FieldType::optional_any() {
+				match field.field_type.is_optional_any() {
 					true => Typed::Column(NamedType {
 						untyped: true,
 						..field

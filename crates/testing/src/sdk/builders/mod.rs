@@ -290,6 +290,7 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 				bytes_max: None,
 				dictionary_id: Some(*dictionary),
 				sumtype: None,
+				none_only: false,
 			},
 			_ => FieldType {
 				value_type: field.constraint.get_type(),
@@ -297,6 +298,7 @@ pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		};
 		columns.push(LayoutColumn {

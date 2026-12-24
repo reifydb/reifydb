@@ -33,6 +33,7 @@ fn declared_column(name: &str, value_type: ValueType, optional: bool, values: Ve
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	};
 	(name.to_string(), field_type, values)
 }

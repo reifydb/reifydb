@@ -24,7 +24,7 @@ use crate::{
 pub(crate) fn untyped() -> NamedType {
 	NamedType {
 		name: "value".to_string(),
-		field_type: FieldType::optional_any(),
+		field_type: FieldType::none_only(),
 		untyped: true,
 		pending: false,
 	}

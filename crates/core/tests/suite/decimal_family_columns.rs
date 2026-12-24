@@ -39,6 +39,7 @@ fn decoding_a_stored_row_keeps_precision_and_scale() {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		},
 		slot: RowSlot::Base {
 			base: 0,

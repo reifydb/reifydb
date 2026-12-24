@@ -83,6 +83,7 @@ pub enum OperandCategory {
 	Text,
 	Temporal,
 	Uuid,
+	Other(ValueType),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -95,7 +95,7 @@ fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 	// A none must stay none per row, and a bare none must not turn into a typed zero.
 	let mut recorded = Recorded::inline(&[
 		"\"-a\" FieldType { value_type: Int32, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"-1\", \"none\", \"3\"]",
-		"\"-none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None } [\"none\", \"none\"]",
+		"\"-none\" FieldType { value_type: Any, optional: true, bytes_max: None, dictionary_id: None, sumtype: None, none_only: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![masked(

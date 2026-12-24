@@ -95,6 +95,7 @@ impl RowLayout {
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 				slot: RowSlot::Overlay(RowOverlayIndex::try_from(next)?),
 			});

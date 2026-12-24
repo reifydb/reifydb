@@ -137,7 +137,7 @@ impl Vm {
 	}
 
 	fn emit_closure(&mut self, sink: EmitSink<'_, '_>) -> Result<(), ValueError> {
-		let layout = RowLayout::overlay([(sink.column.to_string(), FieldType::optional_any())])?;
+		let layout = RowLayout::overlay([(sink.column.to_string(), FieldType::none_only())])?;
 		sink.result.push(Frame::new(&layout, vec![overlay_row([Value::none()])])?);
 		self.emitted_scalar = Some((Variable::scalar(Value::none()), sink.column.to_string()));
 		Ok(())

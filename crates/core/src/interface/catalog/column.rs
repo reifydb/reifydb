@@ -105,6 +105,7 @@ pub fn source_layout(
 				bytes_max: None,
 				dictionary_id: Some(id),
 				sumtype: None,
+				none_only: false,
 			},
 			None => FieldType {
 				value_type: declared,
@@ -115,6 +116,7 @@ pub fn source_layout(
 					Some(Constraint::SumType(id)) => Some(*id),
 					_ => None,
 				},
+				none_only: false,
 			},
 		};
 		layout.push(LayoutColumn {
@@ -150,6 +152,7 @@ pub fn source_layout(
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 			slot,
 		});

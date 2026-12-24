@@ -137,6 +137,7 @@ fn parent() -> RowLayout {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			},
 		),
 		("n".to_string(), FieldType::from(ValueType::Int32)),
@@ -278,6 +279,7 @@ fn dictionary_parent() -> RowLayout {
 			bytes_max: None,
 			dictionary_id: Some(DictionaryId(7)),
 			sumtype: None,
+			none_only: false,
 		},
 	)])
 	.unwrap()

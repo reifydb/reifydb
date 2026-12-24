@@ -29,6 +29,10 @@ pub(crate) fn logical_operator_not_applicable(
 		(LogicalOp::Xor, OperandCategory::Text) => "OPERATOR_014",
 		(LogicalOp::Xor, OperandCategory::Temporal) => "OPERATOR_015",
 		(LogicalOp::Xor, OperandCategory::Uuid) => "OPERATOR_016",
+		(LogicalOp::Not, OperandCategory::Other(_)) => "OPERATOR_029",
+		(LogicalOp::And, OperandCategory::Other(_)) => "OPERATOR_030",
+		(LogicalOp::Or, OperandCategory::Other(_)) => "OPERATOR_031",
+		(LogicalOp::Xor, OperandCategory::Other(_)) => "OPERATOR_032",
 	};
 
 	let message = format!("Cannot apply {} operator to {}", operator, operand_category);
@@ -39,6 +43,7 @@ pub(crate) fn logical_operator_not_applicable(
 			OperandCategory::Text => "text",
 			OperandCategory::Temporal => "temporal",
 			OperandCategory::Uuid => "UUID",
+			OperandCategory::Other(_) => "non-boolean",
 		}
 	));
 
@@ -144,6 +149,7 @@ pub(crate) fn logical_operator_not_applicable(
 			);
 			notes.push("UUID types include Uuid4 and Uuid7".to_string());
 		}
+		(_, OperandCategory::Other(_)) => {}
 	}
 
 	Diagnostic {

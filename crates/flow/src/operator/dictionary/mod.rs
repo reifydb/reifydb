@@ -237,6 +237,7 @@ impl DictionaryBinding {
 				bytes_max: None,
 				dictionary_id: None,
 				sumtype: None,
+				none_only: false,
 			};
 			column.slot = RowSlot::Overlay(RowOverlayIndex::try_from(free + offset)?);
 		}
@@ -251,6 +252,7 @@ impl DictionaryBinding {
 					bytes_max: None,
 					dictionary_id: Some(dictionaries[index].id),
 					sumtype: None,
+					none_only: false,
 				},
 				slot: RowSlot::Overlay(RowOverlayIndex::try_from(free + self.decoded.len() + slot)?),
 			});

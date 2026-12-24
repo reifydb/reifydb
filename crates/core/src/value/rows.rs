@@ -86,7 +86,7 @@ pub fn typed_column(
 		mut optional,
 	}) = first
 	else {
-		return Ok((FieldType::optional_any(), values.into_iter().map(|_| Value::none()).collect()));
+		return Ok((FieldType::none_only(), values.into_iter().map(|_| Value::none()).collect()));
 	};
 	column = match column {
 		ValueType::Enum(_) => return Err(internal_error!("an inline row column can not be an enum")),

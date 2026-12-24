@@ -76,6 +76,7 @@ impl Frame {
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 				slot: column.slot,
 			});
@@ -127,6 +128,7 @@ fn user_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, ValueErr
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		},
 		_ => declared.clone(),
 	};
@@ -162,7 +164,11 @@ fn resolved_field(column: &LayoutColumn, rows: &[Row]) -> Result<FieldType, Valu
 			}
 		}
 	}
-	Ok(found.map(FieldType::from).unwrap_or_else(FieldType::optional_any))
+	Ok(match (found, column.field_type.none_only) {
+		(Some(value_type), _) => FieldType::from(value_type),
+		(None, true) => FieldType::none_only(),
+		(None, false) => FieldType::optional_any(),
+	})
 }
 
 fn optional_field(field_type: FieldType) -> FieldType {

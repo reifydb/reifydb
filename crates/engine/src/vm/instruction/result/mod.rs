@@ -87,7 +87,7 @@ impl SeenTypes {
 				optional: true,
 				..FieldType::from(inner)
 			},
-			(None, None) => FieldType::optional_any(),
+			(None, None) => FieldType::none_only(),
 		}
 	}
 }

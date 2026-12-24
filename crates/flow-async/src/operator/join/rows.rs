@@ -179,6 +179,7 @@ pub(crate) fn decode_side(
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 				false => column.field_type.clone(),
 			};

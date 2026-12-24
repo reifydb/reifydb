@@ -125,6 +125,7 @@ fn int64_frame(name: &str, value: i64) -> Frame {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		},
 	)])
 	.unwrap();

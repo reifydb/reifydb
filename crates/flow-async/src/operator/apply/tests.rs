@@ -781,6 +781,7 @@ fn dictionary_field(dictionary: DictionaryId) -> FieldType {
 		bytes_max: None,
 		dictionary_id: Some(dictionary),
 		sumtype: None,
+		none_only: false,
 	}
 }
 

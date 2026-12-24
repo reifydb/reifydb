@@ -18,6 +18,7 @@ fn field(value_type: ValueType, optional: bool, dictionary_id: Option<Dictionary
 		bytes_max: None,
 		dictionary_id,
 		sumtype: None,
+		none_only: false,
 	}
 }
 

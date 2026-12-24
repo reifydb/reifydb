@@ -809,6 +809,7 @@ fn nullable_column(ty: ValueType, bytes_max: Option<FieldBytes>, values: Vec<Val
 		bytes_max,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	};
 	("a".to_string(), field_type, values)
 }

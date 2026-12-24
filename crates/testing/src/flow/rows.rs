@@ -182,6 +182,7 @@ fn column_field_type(value_type: ValueType, optional: bool) -> FieldType {
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	}
 }
 

@@ -96,6 +96,7 @@ mod missing_column_lookup;
 mod name_taken_across_kinds;
 mod nested_option_types;
 mod nested_read_policy_bypass;
+mod none_only_column;
 mod none_operand_expression_types;
 mod optional_partition_prune;
 mod ordinal_insert;

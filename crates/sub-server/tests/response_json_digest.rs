@@ -43,6 +43,7 @@ fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
 			bytes_max: None,
 			dictionary_id: None,
 			sumtype: None,
+			none_only: false,
 		},
 	)])
 	.unwrap();

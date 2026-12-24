@@ -214,6 +214,7 @@ fn resolve_object(
 					bytes_max: None,
 					dictionary_id: None,
 					sumtype: None,
+					none_only: false,
 				},
 			)])?;
 			Ok((format!("{}::{}", ns.name(), dict.name), layout))

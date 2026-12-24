@@ -37,6 +37,7 @@ fn declared(value_type: ValueType) -> FieldType {
 		bytes_max: None,
 		dictionary_id: None,
 		sumtype: None,
+		none_only: false,
 	}
 }
 

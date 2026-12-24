@@ -89,6 +89,7 @@ fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 		bytes_max: None,
 		dictionary_id: Some(DictionaryId(dictionary)),
 		sumtype: None,
+		none_only: false,
 	};
 	let values = entries
 		.into_iter()

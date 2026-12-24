@@ -21,7 +21,7 @@ impl Vm {
 				value,
 				field_type,
 			} => Ok((value, field_type)),
-			Variable::Closure(_) => Ok((Value::none(), FieldType::optional_any())),
+			Variable::Closure(_) => Ok((Value::none(), FieldType::none_only())),
 			Variable::Rows {
 				..
 			}

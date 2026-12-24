@@ -49,7 +49,7 @@ pub fn is_untyped_scalar(value: &Value, field_type: &FieldType) -> bool {
 		Value::None {
 			inner: ValueType::Any
 		}
-	) && *field_type == FieldType::optional_any()
+	) && field_type.is_optional_any()
 }
 
 #[derive(Debug, Clone)]
