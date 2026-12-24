@@ -36,8 +36,6 @@ pub enum SdkError {
 		reason: ColumnReadReason,
 	},
 
-	MemoryError(String),
-
 	Timeout,
 
 	NotImplemented(String),
@@ -69,7 +67,6 @@ impl fmt::Display for SdkError {
 				target,
 				reason,
 			} => write!(f, "cannot read column {column} of {column_type} as {target}: {reason}"),
-			SdkError::MemoryError(msg) => write!(f, "Memory error: {}", msg),
 			SdkError::Timeout => write!(f, "Operation timeout"),
 			SdkError::NotImplemented(msg) => write!(f, "Not implemented: {}", msg),
 			SdkError::Internal(msg) => write!(f, "Internal error: {}", msg),

@@ -13,13 +13,9 @@ use reifydb_model::{
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::operator::{
-		change::BorrowedChange,
-		extern_c::binding::{arena::Arena, marshal::InputShapes, view::ExternCChangeView},
-		view::{
-			ChangeView, ColumnsView, DiffView, RowView,
-			in_process::{DictionaryValues, InProcessChangeView},
-		},
+	flow::operator::view::{
+		ChangeView, ColumnsView, DiffView, RowView,
+		in_process::{DictionaryValues, InProcessChangeView},
 	},
 };
 use reifydb_testing::sdk::{
@@ -80,21 +76,6 @@ fn assert_orphan_is_internal(view: &impl ChangeView) {
 	assert!(matches!(row.utf8("orphan"), Err(SdkError::Engine(_))));
 	assert!(matches!(row.is_defined("orphan"), Err(SdkError::Engine(_))));
 	assert_eq!(row.dictionary_id("orphan").unwrap(), Some(DictionaryEntryId::U32(3)));
-}
-
-#[test]
-fn an_extern_c_view_read_of_an_id_with_no_entry_is_an_internal_error() {
-	// A defined id with no entry must never read as none, otherwise a lost entry silently drops the value.
-	let batch = batch();
-	let change = insert(&batch);
-	let id_types = HashMap::from([(MINTS, ValueType::Uint32)]);
-	let mut shapes = InputShapes::new(batch.layout().clone(), &id_types).unwrap();
-	let mut arena = Arena::new();
-	let extern_c = arena.marshal_change(&change, &mut shapes).unwrap();
-	// SAFETY: `extern_c` points into `arena`, which outlives every read below.
-	let borrowed = unsafe { BorrowedChange::from_raw(&extern_c) }.unwrap();
-	let dictionary = dictionary();
-	assert_orphan_is_internal(&ExternCChangeView::new(borrowed, &dictionary));
 }
 
 #[test]

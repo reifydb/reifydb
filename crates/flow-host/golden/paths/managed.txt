@@ -1,0 +1,44 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "count", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }] }))
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(1), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(1), Uint64(2), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(1), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(2), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95fedd = 02
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95feed636f756e740000000000000000000000 = 01
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878dd = 01
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ed636f756e740000000000000000000000 = 02
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02627463 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02657468 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000016b969d0003 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1b800000016b969d00ffffffffffffffff078def629a53a0cc12012ca0b93b95fe = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1b800000016b969d00ffffffffffffffffdaf37369f016e28c690ad3c814ea2878 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 03
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffecffffffffffffffff078def629a53a0cc12012ca0b93b95fe = 80f4b4b92d
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffecffffffffffffffffdaf37369f016e28c690ad3c814ea2878 = 80f4b4b92d
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(1), Uint64(3), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(2), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(3), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72dd = 03
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72ed636f756e740000000000000000000000 = 01
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ed636f756e740000000000000000000000 = 03
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02736f6c = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1b800000016b969d00ffffffffffffffffac58d8f341f65081b535161951037f72 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1b800000016b969d00ffffffffffffffffdaf37369f016e28c690ad3c814ea2878 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 04
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffecffffffffffffffffac58d8f341f65081b535161951037f72 = 80f4b4b92d
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffecffffffffffffffffdaf37369f016e28c690ad3c814ea2878 = 80f4b4b92d
+forget []
+
+timer Timer { due: DateTime { nanos: 5000000010 }, kind: Tick, key: EncodedKey([62, 74, 63]) }
+out Some(OperatorOutput { diffs: All([Remove { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(3), Uint64(1), DateTime(DateTime { nanos: 5000000010 })] }], origin: None }]), changed_at: DateTime { nanos: 5000000010 } })
+timer Timer { due: DateTime { nanos: 5000000010 }, kind: Tick, key: EncodedKey([65, 74, 68]) }
+out Some(OperatorOutput { diffs: All([Remove { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(1), Uint64(2), DateTime(DateTime { nanos: 5000000010 })] }], origin: None }]), changed_at: DateTime { nanos: 5000000010 } })
+timer Timer { due: DateTime { nanos: 5000000010 }, kind: Tick, key: EncodedKey([73, 6f, 6c]) }
+out Some(OperatorOutput { diffs: All([Remove { pre: [Row { bases: [], overlay: [Utf8("sol"), Uint64(1), Uint64(3), DateTime(DateTime { nanos: 5000000010 })] }], origin: None }]), changed_at: DateTime { nanos: 5000000010 } })
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95feed636f756e740000000000000000000000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72ed636f756e740000000000000000000000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ed636f756e740000000000000000000000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02627463 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02657468 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000012a05f20a02736f6c removed Silent
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: Some(0), updates_past_seal: Some(0), removes_past_seal: Some(0), rows_in_sealed_windows: None, changes_past_immutable: None, refused_session_rows: Some(705), removes_of_forgotten_distinct: None } })

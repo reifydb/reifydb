@@ -23,7 +23,6 @@ use crate::{
 				window::{GuestWindowCell, WindowCell},
 			},
 			state::{
-				GroupStateKey,
 				group::{GroupId, GroupSet},
 				group_key::GroupStateRange,
 				mask::{KeyspaceMask, guest_may_address, is_class_framed_inner, is_framed_inner},
@@ -152,7 +151,6 @@ fn the_empty_key_is_not_guest_framing_even_though_it_is_host_framing() {
 	let empty: &[u8] = &[];
 	assert!(is_framed_inner(empty));
 	assert!(!is_class_framed_inner(OperatorClass::Unmanaged, empty));
-	assert!(GroupStateKey::from_class_framed(OperatorClass::Unmanaged, EncodedKey::new(Vec::new())).is_none());
 
 	assert!(is_class_framed_inner(
 		OperatorClass::Unmanaged,

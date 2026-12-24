@@ -22,7 +22,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::{error::SdkError, flow::operator::change::BorrowedColumn};
+use crate::error::SdkError;
 
 pub enum RowCell<'a> {
 	None,
@@ -51,18 +51,6 @@ pub trait ViewCell<'a>: Sized {
 
 	fn read_cell(cell: RowCell<'a>) -> Result<Option<Self>, ColumnReadReason>;
 }
-
-pub trait BorrowedCell<'a>: Sized {
-	const READS_ENTRY_ID: bool = false;
-
-	fn read_borrowed(column: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError>;
-
-	fn read_value(value: &'a Value, column: &BorrowedColumn<'_>) -> Result<Option<Self>, SdkError>;
-}
-
-pub trait CursorValue<'a>: ViewCell<'a> + BorrowedCell<'a> {}
-
-impl<'a, T: ViewCell<'a> + BorrowedCell<'a>> CursorValue<'a> for T {}
 
 pub trait ColumnCursor<T> {
 	fn get(&self, index: usize) -> Result<Option<T>, SdkError>;
@@ -102,11 +90,11 @@ pub trait ColumnsView {
 	type Cursor<'c, T>: ColumnCursor<T>
 	where
 		Self: 'c,
-		T: CursorValue<'c> + 'c;
+		T: ViewCell<'c> + 'c;
 
 	fn row_count(&self) -> usize;
 	fn row(&self, index: usize) -> Option<Self::Row<'_>>;
-	fn column<'c, T: CursorValue<'c> + 'c>(&'c self, name: &str) -> Result<Option<Self::Cursor<'c, T>>, SdkError>;
+	fn column<'c, T: ViewCell<'c> + 'c>(&'c self, name: &str) -> Result<Option<Self::Cursor<'c, T>>, SdkError>;
 	fn dictionary_of(&self, name: &str) -> Result<Option<DictionaryId>, SdkError>;
 	fn kind_of(&self, name: &str) -> Result<Option<ValueKind>, SdkError>;
 	fn row_numbers(&self) -> RowNumbers<'_>;

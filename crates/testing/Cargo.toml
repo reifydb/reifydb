@@ -29,7 +29,6 @@ sdk = [
     "dep:reifydb-flow-window",
     "dep:reifydb-macro",
     "dep:reifydb-sdk",
-    "reifydb-sdk/mount",
     "reifydb-sdk/testing",
     "dep:reifydb-store-operator",
     "dep:reifydb-transaction",

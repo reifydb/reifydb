@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::Diagnostic, value::value_type::ValueType};
+use reifydb_value::error::Diagnostic;
 
 use crate::error::diagnostic::flow::flow_diagnostic;
-
-pub fn extern_column_type_unsupported(column: &str, ty: ValueType) -> Diagnostic {
-	flow_diagnostic(
-		"EXTERN_001",
-		format!("column '{}' of type {} cannot be passed to an extension", column, ty),
-		"Extensions receive scalar columns only. Read what the extension needs from the column first, e.g., \
-		 'stats::approx_percentile(d, 0.99)', and pass that instead.",
-	)
-}
 
 pub fn extern_library_load_failed(path: &str, cause: String) -> Diagnostic {
 	flow_diagnostic(

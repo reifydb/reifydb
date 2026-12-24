@@ -32,7 +32,6 @@ use reifydb_value::value::{
 };
 
 use crate::{
-	common::extern_c::wire::callbacks::builder::EMIT_TARGET_ALL,
 	error::SdkError,
 	flow::operator::{
 		column::{row::Row, sink::RowSink},
@@ -267,15 +266,6 @@ impl<C: CustomClass, S: GuestState> ClassState<C> for S {
 pub enum Target {
 	All,
 	Member(u8),
-}
-
-impl Target {
-	pub fn to_wire(self) -> u32 {
-		match self {
-			Target::All => EMIT_TARGET_ALL,
-			Target::Member(member) => u32::from(member),
-		}
-	}
 }
 
 pub trait StateTarget {

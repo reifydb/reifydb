@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{operator::EncodedOperatorRowBuilder, shape::RowShape};
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -30,13 +29,6 @@ pub trait SinkValue: sealed::Sealed {
 	}
 
 	fn build_value(&self, fit: Self::Fit, column: usize) -> Result<Value, SdkError>;
-
-	#[inline]
-	fn check_field(&self, _shape: &RowShape, _index: usize) -> Result<(), SdkError> {
-		Ok(())
-	}
-
-	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize);
 }
 
 macro_rules! fixed_value {
@@ -49,11 +41,6 @@ macro_rules! fixed_value {
 			#[inline]
 			fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 				Ok($value(*self))
-			}
-
-			#[inline]
-			fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-				shape.set::<$t>(row, index, *self);
 			}
 		}
 	)*};
@@ -74,11 +61,6 @@ macro_rules! float_value {
 			#[inline]
 			fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 				Ok($value(*self))
-			}
-
-			#[inline]
-			fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-				shape.set::<$t>(row, index, *self);
 			}
 		}
 	)*};
@@ -113,11 +95,6 @@ impl SinkValue for str {
 	fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 		Ok(Value::Utf8(self.to_string()))
 	}
-
-	#[inline]
-	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-		shape.set_utf8(row, index, self);
-	}
 }
 
 impl sealed::Sealed for [u8] {}
@@ -128,11 +105,6 @@ impl SinkValue for [u8] {
 	#[inline]
 	fn build_value(&self, _fit: (), _column: usize) -> Result<Value, SdkError> {
 		Ok(Value::Blob(Blob::new(self.to_vec())))
-	}
-
-	#[inline]
-	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-		shape.set_blob_from_slice(row, index, self);
 	}
 }
 
@@ -152,23 +124,6 @@ impl SinkValue for Decimal {
 		})?;
 		Ok(Value::Decimal(fitted))
 	}
-
-	#[inline]
-	fn check_field(&self, shape: &RowShape, index: usize) -> Result<(), SdkError> {
-		if shape.decimal_fits(index, self) {
-			return Ok(());
-		}
-		Err(SdkError::InvalidInput(format!(
-			"decimal {self} does not fit output field {} of {}",
-			shape.fields()[index].name,
-			shape.fields()[index].constraint.get_type()
-		)))
-	}
-
-	#[inline]
-	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-		shape.set_decimal(row, index, self);
-	}
 }
 
 impl sealed::Sealed for DictionaryEntryId {}
@@ -179,10 +134,5 @@ impl SinkValue for DictionaryEntryId {
 	#[inline]
 	fn build_value(&self, decoded: TypeRef, _column: usize) -> Result<Value, SdkError> {
 		Ok(DictionaryEntryId::to_value(*self, decoded))
-	}
-
-	#[inline]
-	fn set_field(&self, shape: &RowShape, row: &mut EncodedOperatorRowBuilder, index: usize) {
-		shape.set_dictionary_id(row, index, self);
 	}
 }

@@ -92,9 +92,7 @@ impl ProfilerCategory {
 	}
 
 	pub fn from_span_name(name: &str) -> Option<Self> {
-		if name.starts_with("flow::extern_c::") {
-			Some(ProfilerCategory::ExternC)
-		} else if name.starts_with("flow::") {
+		if name.starts_with("flow::") {
 			Some(ProfilerCategory::Flow)
 		} else if name.starts_with("transaction::") {
 			Some(ProfilerCategory::Txn)

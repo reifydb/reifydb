@@ -32,7 +32,7 @@ use crate::{
 			},
 		},
 		context::check::check_emit_count,
-		view::{ColumnCursor, ColumnsView, CursorValue},
+		view::{ColumnCursor, ColumnsView, ViewCell},
 	},
 };
 
@@ -134,7 +134,7 @@ impl InProcessRowSink {
 		}
 	}
 
-	fn copy<'c, T: CursorValue<'c> + 'c>(
+	fn copy<'c, T: ViewCell<'c> + 'c>(
 		&mut self,
 		col: usize,
 		input: &'c impl ColumnsView,

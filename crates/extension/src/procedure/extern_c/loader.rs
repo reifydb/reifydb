@@ -161,10 +161,6 @@ impl ProcedureLoader {
 		self.load_procedure(&path, params)?
 			.ok_or_else(|| SdkError::Other(format!("Procedure library no longer valid: {}", name)))
 	}
-
-	pub fn has_procedure(&self, name: &str) -> bool {
-		self.procedure_paths.contains_key(name)
-	}
 }
 
 #[derive(Debug, Clone)]

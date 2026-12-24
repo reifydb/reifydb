@@ -39,7 +39,7 @@ if [ -n "$violations" ]; then
         cargo tree -e normal,no-proc-macro --target "$TARGET" -p "$PACKAGE" -i "$crate" "$@"
         echo ""
     done <<< "$violations"
-    echo "A guest links only crates that build without a host. Move the dependency behind the mount feature."
+    echo "A guest links only crates that build without a host. Move the code that needs it into a host crate."
     exit 1
 fi
 

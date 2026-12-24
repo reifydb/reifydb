@@ -6,7 +6,6 @@ use std::ops::Bound;
 use reifydb_codec::key::{encode_u8, encoded::EncodedKey};
 
 use crate::{
-	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
@@ -16,7 +15,7 @@ use crate::{
 			state::{
 				GroupStateKey, KeyspaceId, ManagedKey, OperatorStateKey, UnmanagedKey,
 				group::GroupId,
-				mask::{is_class_framed_inner, is_framed_inner},
+				mask::is_framed_inner,
 				range::{group_data_range, group_identity_range, group_range, keyspace_range},
 			},
 			traits::Keyspace,
@@ -36,10 +35,6 @@ impl GroupStateKey {
 
 	pub fn from_framed(key: EncodedKey) -> Option<Self> {
 		is_framed_inner(key.as_slice()).then_some(Self(key))
-	}
-
-	pub fn from_class_framed(class: OperatorClass, key: EncodedKey) -> Option<Self> {
-		is_class_framed_inner(class, key.as_slice()).then_some(Self(key))
 	}
 
 	pub fn bound_unchecked(key: EncodedKey) -> Self {

@@ -11,8 +11,6 @@ use reifydb_codec::{
 	tag::ValueKind,
 };
 use reifydb_model::interface::change::{Change, Diff};
-#[cfg(all(feature = "mount", reifydb_target = "host"))]
-use reifydb_value::error::ColumnReadReason;
 use reifydb_value::value::{
 	Value,
 	date::Date,
@@ -26,9 +24,7 @@ use reifydb_value::value::{
 	time::Time,
 };
 
-use super::{ChangeView, ColumnCursor, ColumnsView, CursorValue, DiffView, RowCell, RowView, ViewCell};
-#[cfg(all(feature = "mount", reifydb_target = "host"))]
-use crate::flow::operator::view::in_process::cell::column_read;
+use super::{ChangeView, ColumnCursor, ColumnsView, DiffView, RowCell, RowView, ViewCell};
 use crate::{
 	error::SdkError,
 	flow::{
@@ -142,28 +138,6 @@ impl<'a> RowColumns<'a> {
 		}
 		RowTimes::new(&self.times, self.times_defined.as_deref().map(|defined| (defined, 0)))
 	}
-}
-
-#[cfg(all(feature = "mount", reifydb_target = "host"))]
-pub(crate) fn entry_ids(
-	rows: &[Row],
-	column: &LayoutColumn,
-	position: usize,
-) -> Result<Vec<DictionaryEntryId>, SdkError> {
-	let mut ids = Vec::with_capacity(rows.len());
-	for row in rows {
-		match cell(row, column, position)?.value() {
-			Ok(Some(Value::DictionaryId(id, _))) => ids.push(*id),
-			Ok(None) => {}
-			Ok(Some(_)) => {
-				return Err(column_read::<DictionaryEntryId>(column, ColumnReadReason::WrongType));
-			}
-			Err(reason) => return Err(column_read::<DictionaryEntryId>(column, reason)),
-		}
-	}
-	ids.sort_unstable();
-	ids.dedup();
-	Ok(ids)
 }
 
 fn system_read(column: SystemColumn) -> SdkError {
@@ -341,7 +315,7 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 		= InProcessCursor<'c, T>
 	where
 		Self: 'c,
-		T: CursorValue<'c> + 'c;
+		T: ViewCell<'c> + 'c;
 
 	fn row_count(&self) -> usize {
 		self.columns.rows.len()
@@ -357,10 +331,7 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 		})
 	}
 
-	fn column<'c, T: CursorValue<'c> + 'c>(
-		&'c self,
-		name: &str,
-	) -> Result<Option<InProcessCursor<'c, T>>, SdkError> {
+	fn column<'c, T: ViewCell<'c> + 'c>(&'c self, name: &str) -> Result<Option<InProcessCursor<'c, T>>, SdkError> {
 		let columns: &'c RowColumns<'c> = &self.columns;
 		Ok(columns.column(name).map(|(position, column)| InProcessCursor {
 			columns,

@@ -27,20 +27,19 @@ use reifydb_model::{
 };
 use reifydb_value::value::{dictionary::DictionaryId, diff_type::DiffType};
 
-use crate::{
-	common::extern_c::wire::callbacks::builder::EMIT_TARGET_ALL,
-	flow::{
-		operator::context::Target,
-		port::{
-			codec::{
-				PortDecode, PortEncode, PortLayout, read_count,
-				row::{ShapeTable, WrittenShapes, decode_rows, encode_rows},
-				unknown_tag, write_count,
-			},
-			hash::fnv,
+use crate::flow::{
+	operator::context::Target,
+	port::{
+		codec::{
+			PortDecode, PortEncode, PortLayout, read_count,
+			row::{ShapeTable, WrittenShapes, decode_rows, encode_rows},
+			unknown_tag, write_count,
 		},
+		hash::fnv,
 	},
 };
+
+const EMIT_TARGET_ALL: u32 = u32::MAX;
 
 const ORIGIN_FLOW: u8 = 0;
 const ORIGIN_TABLE: u8 = 1;
@@ -58,7 +57,11 @@ impl PortLayout for Target {
 
 impl PortEncode for Target {
 	fn encode(&self, writer: &mut Writer<'_>) -> Result<(), EncodeError> {
-		self.to_wire().encode(writer)
+		match self {
+			Target::All => EMIT_TARGET_ALL,
+			Target::Member(member) => u32::from(*member),
+		}
+		.encode(writer)
 	}
 }
 

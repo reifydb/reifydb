@@ -1,0 +1,259 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "start", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "total", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "carried", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(4)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(5)) }] }))
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036864775808), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 10000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036874775808), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372036889775808), Float64(OrderedF64(6.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 35000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000001 = 010000000000000040
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000003 = 030000000000001440
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010180dac4090201000000000000004003000000000000144002
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe4 = 8087a78e808080808001
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe6 = 80ade2848080808080018087a78e80808080800180ade28480808080800180dac409
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e00000000000000002 = 020000000000000840
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 010280b489130102000000000000084001
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e4 = 80dac489808080808001
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e6 = 80dac48980808080800180dac48980808080800180dac48980808080800180b48913
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e00000000000000004 = 040000000000001840
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 010380bbb0210104000000000000184001
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e4 = c09dd890808080808001
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e6 = c09dd890808080808001c09dd890808080808001c09dd89080808080800180bbb021
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e6 = 01c09dd89080808080800101c09dd8908080808080010400
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e70000000000000004 = 01c09dd890808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 0180ade2848080808080010280ade284808080808001018087a78e8080808080010300
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000001 = 0180ade284808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000003 = 0180ade284808080808001
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e6 = 0180dac4898080808080010180dac4898080808080010200
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e70000000000000002 = 0180dac489808080808001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000736504000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000a3140c0008206744ec2aad9b3e3ec0db5c23cccc6 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000ac9d74000a4a915766389f926da3bd1ffa1b5d9d0 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000b16228000db148a0148a8f329a57dc4aa709a9ca6 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000001312d004c11fb52a02b6b7be015df5f6c51d6ed7ffffffffeced2ff = 017ffffffffeced2ff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000001c9c380117e08b48415cc36bd0d629ff73af92d7fffffffff67697f = 017fffffffff67697fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000002160ec0d76d11286665f6d787afa0afe438c4627ffffffffde9f13f = 017ffffffffde9f13fdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 04
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036944775808), Float64(OrderedF64(15.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 90000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036964775808), Float64(OrderedF64(11.0)), Float64(OrderedF64(0.0)), Uint64(5), DateTime(DateTime { nanos: 110000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036864775808), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 10000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036864775808), Float64(OrderedF64(16.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 10000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000008 = 080000000000002240
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010180dac4090301000000000000004003000000000000144008000000000000224003
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe4 = 80b48993808080808001
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe6 = 80ade28480808080800180b4899380808080800180ade28480808080800180dac409
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe00000000000000005 = 050000000000001c40
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe00000000000000007 = 070000000000002040
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010480aaea5502050000000000001c4007000000000000204002
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe4 = c0aba6ad808080808001
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe6 = 8095f5aa808080808001c0aba6ad8080808080018095f5aa80808080800180aaea55
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e00000000000000006 = 060000000000002640
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 010580def3680106000000000000264001
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e4 = 80efb9b4808080808001
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e6 = 80efb9b480808080800180efb9b480808080800180efb9b480808080800180def368
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 0280ade2848080808080010380ade284808080808001018087a78e8080808080010380b48993808080808001088095f5aa808080808001028095f5aa80808080800105c0aba6ad8080808080010700
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000005 = 018095f5aa808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000007 = 018095f5aa808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000008 = 0180ade284808080808001
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e6 = 0280dac4898080808080010180dac4898080808080010280efb9b48080808080010180efb9b48080808080010600
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e70000000000000006 = 0180efb9b4808080808001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000ac9d74000a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000b626dc000a4a915766389f926da3bd1ffa1b5d9d0 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000001c9c380117e08b48415cc36bd0d629ff73af92d7fffffffff67697f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000002625a00117e08b48415cc36bd0d629ff73af92d7fffffffff67697f = 017fffffffff67697fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005a995c0117e08b48415cc36bd0d629ff73af92d7ffffffffaa2b57f = 017ffffffffaa2b57fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000068e77804c11fb52a02b6b7be015df5f6c51d6ed7ffffffff971887f = 017ffffffff971887f8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 06
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372036964775808), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(6), DateTime(DateTime { nanos: 110000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036864775808), Float64(OrderedF64(16.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 10000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036864775808), Float64(OrderedF64(17.5)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 10000000 })] }], origin: None }, Remove { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036964775808), Float64(OrderedF64(11.0)), Float64(OrderedF64(0.0)), Uint64(5), DateTime(DateTime { nanos: 110000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000003 = 030000000000001a40
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010180dac40903010000000000000040030000000000001a4008000000000000224003
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe4 = 80b48993808080808001
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e00000000000000006 = 06000000000000f03f
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 010680def3680106000000000000f03f01
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e4 = 80efb9b4808080808001
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e6 = 80efb9b480808080800180efb9b480808080800180efb9b480808080800180def368
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e00000000000000006 removed Silent
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 removed Silent
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e4 removed Silent
+write ecfffffffffffffff880000000068e77807df98bb13d55264c1c13f24a3dc33339e6 removed Silent
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e6 = 02c09dd89080808080800101c09dd8908080808080010480efb9b48080808080010180efb9b48080808080010600
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e70000000000000006 = 0180efb9b4808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 0280ade2848080808080010380ade284808080808001018087a78e8080808080010380b48993808080808001088095f5aa808080808001028095f5aa80808080800105c0aba6ad8080808080010700
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e6 = 0180dac4898080808080010180dac4898080808080010200
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e70000000000000006 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000068e77804c11fb52a02b6b7be015df5f6c51d6ed7ffffffff971887f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000068e7780d76d11286665f6d787afa0afe438c4627ffffffff971887f = 017ffffffff971887fdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 07
+forget []
+
+timer Timer { due: DateTime { nanos: 121000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 136000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 141000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000736504000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000081b320000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000008677d4000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000baeb90000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000d2c314002 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1880000000009896805b56ea899c7606d925c42e005e4a262f = 187fffffffff67697fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff188000000001312d007df98bb13d55264c1c13f24a3dc33339 = 187ffffffffeced2ff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff188000000002160ec024eb75feb7570cd65a823b558f656359 = 187ffffffffde9f13fdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000001312d004c11fb52a02b6b7be015df5f6c51d6ed7ffffffffeced2ff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000002160ec0d76d11286665f6d787afa0afe438c4627ffffffffde9f13f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000002625a00117e08b48415cc36bd0d629ff73af92d7fffffffff67697f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = c0fa9dc380808080800101c0e2b0e9808080808001
+forget []
+
+out OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036944775808), Float64(OrderedF64(15.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 90000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036944775808), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 90000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000001 removed Silent
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000003 removed Silent
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe00000000000000008 removed Silent
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e00000000000000004 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe00000000000000007 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010480aaea5501050000000000001c4001
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe4 = c0aba6ad808080808001
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe6 = 8095f5aa8080808080018095f5aa8080808080018095f5aa80808080800180aaea55
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e6 = 0180efb9b48080808080010180efb9b48080808080010601c09dd890808080808001
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e70000000000000004 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 018095f5aa808080808001018095f5aa808080808001050180b48993808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000001 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000003 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000007 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000008 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000b16228000db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000b626dc000a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000e5d5e4000a4a915766389f926da3bd1ffa1b5d9d0 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000f8e8b4000db148a0148a8f329a57dc4aa709a9ca6 = 
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372037064775808), Float64(OrderedF64(13.0)), Float64(OrderedF64(0.0)), Uint64(7), DateTime(DateTime { nanos: 210000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372037069775808), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(8), DateTime(DateTime { nanos: 215000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372037074775808), Float64(OrderedF64(4.0)), Float64(OrderedF64(0.0)), Uint64(9), DateTime(DateTime { nanos: 220000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e00000000000000002 removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe00000000000000009 = 090000000000002a40
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010780e2a2c80101090000000000002a4001
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe4 = 80b191e4808080808001
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe6 = 80b191e480808080800180b191e480808080800180b191e480808080800180e2a2c801
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e0000000000000000a = 0a000000000000f03f
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 0108808f85cd01010a000000000000f03f01
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e4 = c0c7c2e6808080808001
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e6 = c0c7c2e6808080808001c0c7c2e6808080808001c0c7c2e6808080808001808f85cd01
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e0000000000000000b = 0b0000000000001040
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 010980bce7d101010b000000000000104001
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e4 = 80def3e8808080808001
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e6 = 80def3e880808080800180def3e880808080800180def3e880808080800180bce7d101
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e6 = 0280efb9b48080808080010180efb9b480808080800106c0c7c2e680808080800101c0c7c2e68080808080010a01c09dd890808080808001
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e7000000000000000a = 01c0c7c2e6808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 028095f5aa808080808001018095f5aa8080808080010580b191e48080808080010180b191e4808080808001090180b48993808080808001
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000009 = 0180b191e4808080808001
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e6 = 0180def3e88080808080010180def3e88080808080010b0180dac489808080808001
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e70000000000000002 removed Silent
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e7000000000000000b = 0180def3e8808080808001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000a3140c0008206744ec2aad9b3e3ec0db5c23cccc6 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000161d02c0008206744ec2aad9b3e3ec0db5c23cccc6 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000c845880117e08b48415cc36bd0d629ff73af92d7ffffffff37ba77f = 017ffffffff37ba77fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000cd0a3c0d76d11286665f6d787afa0afe438c4627ffffffff32f5c3f = 017ffffffff32f5c3fdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000d1cef004c11fb52a02b6b7be015df5f6c51d6ed7ffffffff2e310ff = 017ffffffff2e310ff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0a
+forget []
+
+timer Timer { due: DateTime { nanos: 196000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 221000000 }, kind: Tick, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 241000000 }, kind: Seal, key: EncodedKey([a4, a9, 15, 76, 63, 89, f9, 26, da, 3b, d1, ff, a1, b5, d9, d0]) }
+out None
+timer Timer { due: DateTime { nanos: 261000000 }, kind: Seal, key: EncodedKey([db, 14, 8a, 01, 48, a8, f3, 29, a5, 7d, c4, aa, 70, 9a, 9c, a6]) }
+out None
+timer Timer { due: DateTime { nanos: 371000000 }, kind: Seal, key: EncodedKey([82, 06, 74, 4e, c2, aa, d9, b3, e3, ec, 0d, b5, c2, 3c, cc, c6]) }
+out None
+timer Timer { due: DateTime { nanos: 211000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 311000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 341000000 }, kind: Tick, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 361000000 }, kind: Seal, key: EncodedKey([a4, a9, 15, 76, 63, 89, f9, 26, da, 3b, d1, ff, a1, b5, d9, d0]) }
+out None
+timer Timer { due: DateTime { nanos: 366000000 }, kind: Seal, key: EncodedKey([db, 14, 8a, 01, 48, a8, f3, 29, a5, 7d, c4, aa, 70, 9a, 9c, a6]) }
+out None
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fdd removed Silent
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe4 removed Silent
+write ecfffffffffffffff880000000009896805b56ea899c7606d925c42e005e4a262fe6 removed Silent
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 removed Silent
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e4 removed Silent
+write ecfffffffffffffff88000000001312d007df98bb13d55264c1c13f24a3dc33339e6 removed Silent
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359dd removed Silent
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e4 removed Silent
+write ecfffffffffffffff88000000002160ec024eb75feb7570cd65a823b558f656359e6 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fdd removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe00000000000000005 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe4 removed Silent
+write ecfffffffffffffff880000000055d4a805b56ea899c7606d925c42e005e4a262fe6 removed Silent
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359dd removed Silent
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e00000000000000006 removed Silent
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e4 removed Silent
+write ecfffffffffffffff880000000068e778024eb75feb7570cd65a823b558f656359e6 removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fdd removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe00000000000000009 removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe4 removed Silent
+write ecfffffffffffffff8800000000c8458805b56ea899c7606d925c42e005e4a262fe6 removed Silent
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359dd removed Silent
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e0000000000000000a removed Silent
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e4 removed Silent
+write ecfffffffffffffff8800000000cd0a3c024eb75feb7570cd65a823b558f656359e6 removed Silent
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e0000000000000000b removed Silent
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 removed Silent
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e4 removed Silent
+write ecfffffffffffffff8800000000d1cef007df98bb13d55264c1c13f24a3dc33339e6 removed Silent
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e6 removed Silent
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e70000000000000006 removed Silent
+write ecfffffffffffffff8ffffffffffffffff24eb75feb7570cd65a823b558f656359e7000000000000000a removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000005 removed Silent
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe70000000000000009 removed Silent
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e6 removed Silent
+write ecfffffffffffffff8ffffffffffffffff7df98bb13d55264c1c13f24a3dc33339e7000000000000000b removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000baeb90000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000c939ac000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000d2c314002 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000e5d5e4000a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000f8e8b4000db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000012897bc000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000014533f4002 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000015846c4000a4a915766389f926da3bd1ffa1b5d9d0 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000015d0b78000db148a0148a8f329a57dc4aa709a9ca6 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000161d02c0008206744ec2aad9b3e3ec0db5c23cccc6 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1880000000009896805b56ea899c7606d925c42e005e4a262f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff188000000001312d007df98bb13d55264c1c13f24a3dc33339 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff188000000002160ec024eb75feb7570cd65a823b558f656359 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1880000000055d4a805b56ea899c7606d925c42e005e4a262f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1880000000068e778024eb75feb7570cd65a823b558f656359 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff18800000000c8458805b56ea899c7606d925c42e005e4a262f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005a995c0117e08b48415cc36bd0d629ff73af92d7ffffffffaa2b57f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000068e7780d76d11286665f6d787afa0afe438c4627ffffffff971887f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000c845880117e08b48415cc36bd0d629ff73af92d7ffffffff37ba77f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000cd0a3c0d76d11286665f6d787afa0afe438c4627ffffffff32f5c3f removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000d1cef004c11fb52a02b6b7be015df5f6c51d6ed7ffffffff2e310ff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = c085f4b081808080800100
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372038064775808), Float64(OrderedF64(21.0)), Float64(OrderedF64(0.0)), Uint64(10), DateTime(DateTime { nanos: 1210000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000481f22805b56ea899c7606d925c42e005e4a262fe0000000000000000c = 0c0000000000003540
+write ecfffffffffffffff880000000481f22805b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010a808af98109010c000000000000354001
+write ecfffffffffffffff880000000481f22805b56ea899c7606d925c42e005e4a262fe4 = 80c5fcc0848080808001
+write ecfffffffffffffff880000000481f22805b56ea899c7606d925c42e005e4a262fe6 = 80c5fcc084808080800180c5fcc084808080800180c5fcc0848080808001808af98109
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe6 = 0180c5fcc08480808080010180c5fcc08480808080010c00
+write ecfffffffffffffff8ffffffffffffffff5b56ea899c7606d925c42e005e4a262fe7000000000000000c = 0180c5fcc0848080808001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000004e2445c000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000511f364000a4a915766389f926da3bd1ffa1b5d9d0 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000481f2280117e08b48415cc36bd0d629ff73af92d7fffffffb7e0dd7f = 017fffffffb7e0dd7fa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0b
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: None, updates_past_seal: None, removes_past_seal: None, rows_in_sealed_windows: Some(0), changes_past_immutable: None, refused_session_rows: Some(0), removes_of_forgotten_distinct: None } })

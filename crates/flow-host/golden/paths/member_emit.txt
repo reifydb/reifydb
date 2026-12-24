@@ -1,0 +1,25 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "count", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }] }))
+
+out OperatorOutput { diffs: PerMember([[], [Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("ETH"), Uint64(1), Uint64(2), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(3), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("SOL"), Uint64(1), Uint64(4), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+out OperatorOutput { diffs: PerMember([[], [Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(5), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("ETH"), Uint64(1), Uint64(6), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(7), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(8), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+out OperatorOutput { diffs: PerMember([[], [Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(3), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("SOL"), Uint64(1), Uint64(6), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+forget []
+
+out OperatorOutput { diffs: All([]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+out OperatorOutput { diffs: PerMember([[], [Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(9), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("SOL"), Uint64(1), Uint64(10), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("ETH"), Uint64(1), Uint64(11), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+forget []
+
+out OperatorOutput { diffs: PerMember([[], [Insert { post: [Row { bases: [], overlay: [Utf8("BTC"), Uint64(1), Uint64(12), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: None, updates_past_seal: None, removes_past_seal: None, rows_in_sealed_windows: None, changes_past_immutable: None, refused_session_rows: None, removes_of_forgotten_distinct: None } })

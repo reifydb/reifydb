@@ -3,5 +3,4 @@
 
 pub mod buffer;
 pub mod callbacks;
-pub mod key_ref;
 pub mod status;

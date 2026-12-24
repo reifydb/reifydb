@@ -67,39 +67,6 @@ pub fn ranges_of(groups: &[GroupId], mask: KeyspaceMask) -> Vec<EncodedKeyRange>
 	ranges
 }
 
-pub type KeyspaceInnerRangeSplit = (GroupId, KeyspaceId, Bound<Vec<u8>>, Bound<Vec<u8>>);
-
-pub fn keyspace_inner_range_split(range: &EncodedKeyRange) -> Option<KeyspaceInnerRangeSplit> {
-	let (group, keyspace, start) = match &range.start {
-		Bound::Included(key) => {
-			let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())?;
-			(group, keyspace, Bound::Included(suffix.to_vec()))
-		}
-		Bound::Excluded(key) => {
-			let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_slice())?;
-			(group, keyspace, Bound::Excluded(suffix.to_vec()))
-		}
-		Bound::Unbounded => return None,
-	};
-	let whole = EncodedKeyRange::prefix(&keyspace_inner_prefix(group, keyspace));
-	let end = if range.end == whole.end {
-		Bound::Unbounded
-	} else {
-		match &range.end {
-			Bound::Included(key) => match OperatorStateKey::decode_inner(key.as_slice())? {
-				(g, k, suffix) if g == group && k == keyspace => Bound::Included(suffix.to_vec()),
-				_ => return None,
-			},
-			Bound::Excluded(key) => match OperatorStateKey::decode_inner(key.as_slice())? {
-				(g, k, suffix) if g == group && k == keyspace => Bound::Excluded(suffix.to_vec()),
-				_ => return None,
-			},
-			Bound::Unbounded => return None,
-		}
-	};
-	Some((group, keyspace, start, end))
-}
-
 pub fn group_inner_range_split(range: &EncodedKeyRange) -> Option<GroupId> {
 	let key = match &range.start {
 		Bound::Included(key) | Bound::Excluded(key) => key,

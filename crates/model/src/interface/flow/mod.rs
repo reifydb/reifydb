@@ -38,10 +38,6 @@ pub fn to_bitmask(caps: &[OperatorCapability]) -> u32 {
 	mask
 }
 
-pub fn from_bitmask(mask: u32) -> Vec<OperatorCapability> {
-	OperatorCapability::ALL.iter().copied().filter(|cap| mask & cap.bit() != 0).collect()
-}
-
 #[derive(Debug, Clone)]
 pub struct FlowPositionRow {
 	pub flow_id: FlowId,

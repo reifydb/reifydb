@@ -16,7 +16,7 @@ use reifydb_model::{
 			group::GroupId,
 			group_key::GroupStateRange,
 			mask::{KeyspaceMask, guest_may_address},
-			range::managed_key_in,
+			range::{managed_key_in, unmanaged_key_in},
 		},
 	},
 	state::{
@@ -390,6 +390,29 @@ fn a_range_from_a_key_to_itself_reads_that_key() {
 		paged(host, GroupId::ROOT, (Bound::Included(&only), Bound::Included(&only)), 5)
 	});
 	assert_eq!(read, vec![(key(2), pod(2))]);
+}
+
+#[test]
+fn a_bound_shorter_than_a_key_covers_every_key_that_starts_with_it() {
+	// A short excluded start filled up with zeros would hand back rows the guest asked to skip.
+	let id = |[lead, tail]: [u8; 2]| -> GroupStateKey {
+		unmanaged_key_in(GroupId::ROOT, &[lead, tail]).unwrap().into()
+	};
+	let stored = [[1, 0], [2, 0], [2, 9], [3, 0]];
+	let cases: [(Bound<&[u8]>, Bound<&[u8]>, &[[u8; 2]]); 4] = [
+		(Bound::Included(&[2]), Bound::Unbounded, &stored[1..]),
+		(Bound::Excluded(&[2]), Bound::Unbounded, &stored[3..]),
+		(Bound::Unbounded, Bound::Included(&[2]), &stored[..3]),
+		(Bound::Unbounded, Bound::Excluded(&[2]), &stored[..1]),
+	];
+	for (start, end, expected) in cases {
+		let read = on_every_wire(OperatorClass::Unmanaged, |host| {
+			host.state_set(stored.map(|at| (id(at), pod(1))).to_vec())?;
+			paged(host, GroupId::ROOT, (start, end), 5)
+		});
+		let keys = read.into_iter().map(|(key, _)| key).collect::<Vec<_>>();
+		assert_eq!(keys, expected.iter().map(|at| id(*at)).collect::<Vec<_>>(), "{start:?}..{end:?}");
+	}
 }
 
 #[test]

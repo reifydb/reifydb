@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, num::NonZeroUsize};
+use std::{
+	collections::HashMap,
+	env::var,
+	fs::{read_to_string, write},
+	num::NonZeroUsize,
+	path::PathBuf,
+};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -17,6 +23,7 @@ use reifydb_flow_async::{
 	transaction::{FlowTransaction, deferred::DeferredTransaction},
 };
 use reifydb_model::{
+	actors::pending::PendingWrite,
 	common::{OnEmpty, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	key::operator::{
@@ -32,7 +39,6 @@ use reifydb_sdk::{
 			ManagedMount, MountedOperator, NostateMount, OperatorMetadata, UnmanagedMount,
 			column::operator::OperatorColumn,
 			context::{GuestBound, GuestContext, GuestState, Target, Windowed},
-			mount::mount,
 			sample::{Bars, CarriedBars, Counter, Latest, NAMES, Rename, RollingBars, Sides, TopRows},
 			view::{ChangeView, ColumnsView, DiffView, RowView},
 			windowed::{
@@ -72,14 +78,8 @@ const COINS: [&str; 3] = ["btc", "eth", "sol"];
 const ROUNDS_MAX: usize = 100;
 const SPACE: KeyspaceId = KeyspaceId::GUEST_ACCUMULATOR;
 
-const PORT_PATHS: [Path; 6] = [
-	Path::InProcess,
-	Path::Loopback(1),
-	Path::Loopback(2),
-	Path::Loopback(4),
-	Path::Loopback(usize::MAX),
-	Path::ExternC,
-];
+const BYTE_PATHS: [Path; 5] =
+	[Path::Loopback(1), Path::Loopback(2), Path::Loopback(4), Path::Loopback(usize::MAX), Path::ExternC];
 
 const STREAM: &[Step] = &[
 	Step::Insert(&[(1, "btc", 2.0, 10), (2, "eth", 3.0, 20), (3, "btc", 5.0, 30), (4, "sol", 6.0, 35)]),
@@ -103,7 +103,6 @@ enum Step {
 
 #[derive(Debug, Clone, Copy)]
 enum Path {
-	Mount,
 	InProcess,
 	Loopback(usize),
 	ExternC,
@@ -139,7 +138,6 @@ where
 	M: MountedOperator + OperatorMetadata + 'static,
 {
 	let inner = match path {
-		Path::Mount => mount(M::create(OPERATOR, &params(), with).unwrap(), OPERATOR, M::CAPABILITIES),
 		Path::InProcess => over::<M>(InProcess, with),
 		Path::Loopback(page) => over::<M>(
 			Loopback {
@@ -238,6 +236,27 @@ impl Trace {
 	fn wrote(&self) -> usize {
 		self.steps.iter().flatten().filter(|line| line.starts_with("write")).count()
 	}
+
+	fn text(&self) -> String {
+		let steps = self.steps.iter().map(|step| step.join("\n") + "\n").collect::<Vec<_>>();
+		format!("{}\n\n{}\n{}\n", self.metadata, steps.join("\n"), self.sample)
+	}
+
+	fn assert_recorded(&self, name: &str) {
+		let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("golden/paths").join(name);
+		let text = self.text();
+		if var("REIFYDB_GOLDEN_WRITE").is_ok_and(|write| write == "1") {
+			write(&path, &text).unwrap();
+		}
+		let recorded = read_to_string(&path).unwrap();
+		let first = recorded.lines().zip(text.lines()).find(|(recorded, now)| recorded != now);
+		assert_eq!(first, None, "{name} no longer runs as recorded");
+		assert_eq!(recorded, text, "{name} no longer runs as recorded");
+	}
+}
+
+fn hex(bytes: &[u8]) -> String {
+	bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn host<'a>(txn: &'a mut DeferredTransaction, operator: &ApplyOperator) -> TxnHostContext<'a, DeferredTransaction> {
@@ -285,7 +304,15 @@ where
 			}
 		}
 		let pending = fixture.txn.pending();
-		log.extend(pending.iter_sorted().map(|write| format!("write {write:?}")));
+		log.extend(pending.iter_sorted().map(|(key, write)| {
+			let key = hex(key.as_slice());
+			match write {
+				PendingWrite::Set(row) => format!("write {key} = {}", hex(row)),
+				PendingWrite::Remove {
+					announce,
+				} => format!("write {key} removed {announce:?}"),
+			}
+		}));
 		log.push(format!("forget {:?}", pending.forgets()));
 		fixture.commit();
 		trace.steps.push(log);
@@ -299,19 +326,24 @@ where
 	M: MountedOperator + OperatorMetadata + 'static,
 {
 	let [plain, by_id] = [Input::plain(), Input::by_id()].map(|mut input| {
-		let today = trace::<M>(Path::Mount, with, &mut input, steps);
-		for path in PORT_PATHS {
-			let port = trace::<M>(path, with, &mut input, steps);
-			assert_eq!(port.metadata, today.metadata, "{path:?}");
-			for (step, (port, today)) in port.steps.iter().zip(&today.steps).enumerate() {
-				let first = port.iter().zip(today).find(|(port, today)| port != today);
-				assert_eq!(first, None, "{} over {path:?} differs from mount in step {step}", M::NAME);
-				assert_eq!(port.len(), today.len(), "{} over {path:?}, step {step}", M::NAME);
+		let direct = trace::<M>(Path::InProcess, with, &mut input, steps);
+		for path in BYTE_PATHS {
+			let bytes = trace::<M>(path, with, &mut input, steps);
+			assert_eq!(bytes.metadata, direct.metadata, "{path:?}");
+			for (step, (bytes, direct)) in bytes.steps.iter().zip(&direct.steps).enumerate() {
+				let first = bytes.iter().zip(direct).find(|(bytes, direct)| bytes != direct);
+				assert_eq!(
+					first,
+					None,
+					"{} over {path:?} differs from in process in step {step}",
+					M::NAME
+				);
+				assert_eq!(bytes.len(), direct.len(), "{} over {path:?}, step {step}", M::NAME);
 			}
-			assert_eq!(port, today, "{} over {path:?}", M::NAME);
+			assert_eq!(bytes, direct, "{} over {path:?}", M::NAME);
 		}
-		assert!(today.emitted() > 0, "{} emits nothing, the comparison proves nothing", M::NAME);
-		today
+		assert!(direct.emitted() > 0, "{} emits nothing, the comparison proves nothing", M::NAME);
+		direct
 	});
 	assert_eq!(plain.emitted(), by_id.emitted());
 	plain
@@ -359,29 +391,34 @@ fn a_managed_operator_runs_the_same_on_every_path() {
 		Step::Insert(&[(4, "sol", 2.0, 10), (5, "btc", 3.0, 20)]),
 		Step::Watermark(6_000),
 	];
-	assert_busy(&same_on_every_path::<ManagedMount<Counter>>(&forget, &steps));
+	let trace = same_on_every_path::<ManagedMount<Counter>>(&forget, &steps);
+	assert_busy(&trace);
+	trace.assert_recorded("managed.txt");
 }
 
 #[test]
 fn an_unmanaged_operator_runs_the_same_on_every_path() {
 	let trace = same_on_every_path::<UnmanagedMount<Latest>>(&ApplyWith::default(), STREAM);
+	trace.assert_recorded("unmanaged.txt");
 	assert!(trace.wrote() > 0);
 }
 
 #[test]
 fn a_nostate_operator_reads_both_sides_the_same_on_every_path() {
 	let steps = [Step::Update(&[((3, "btc", 5.0, 30), (3, "eth", 6.5, 30))])];
-	same_on_every_path::<NostateMount<Sides>>(&ApplyWith::default(), &steps);
+	same_on_every_path::<NostateMount<Sides>>(&ApplyWith::default(), &steps).assert_recorded("nostate.txt");
 }
 
 #[test]
 fn a_member_emit_and_the_dictionary_run_the_same_on_every_path() {
-	same_on_every_path::<NostateMount<Rename>>(&ApplyWith::default(), STREAM);
+	same_on_every_path::<NostateMount<Rename>>(&ApplyWith::default(), STREAM).assert_recorded("member_emit.txt");
 }
 
 #[test]
 fn a_tumbling_operator_runs_the_same_on_every_path() {
-	assert_busy(&same_on_every_path::<RowDriver<Bars>>(&single(tumbling(100)), STREAM));
+	let trace = same_on_every_path::<RowDriver<Bars>>(&single(tumbling(100)), STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("tumbling.txt");
 }
 
 #[test]
@@ -390,12 +427,16 @@ fn a_session_operator_runs_the_same_on_every_path() {
 	let gap = WindowKind::Session {
 		gap: millis(50),
 	};
-	assert_busy(&same_on_every_path::<RowDriver<Bars>>(&single(gap), STREAM));
+	let trace = same_on_every_path::<RowDriver<Bars>>(&single(gap), STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("session.txt");
 }
 
 #[test]
 fn a_rolling_operator_runs_the_same_on_every_path() {
-	assert_busy(&same_on_every_path::<RowDriver<RollingBars>>(&single(rolling()), STREAM));
+	let trace = same_on_every_path::<RowDriver<RollingBars>>(&single(rolling()), STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("rolling.txt");
 }
 
 #[test]
@@ -406,17 +447,23 @@ fn a_member_window_operator_runs_the_same_on_every_path() {
 		immutable: None,
 	};
 	let with = windowed(Windows::Members(vec![member(MEMBER, 100), member(OTHER_MEMBER, 200)]));
-	assert_busy(&same_on_every_path::<RowDriver<Bars>>(&with, STREAM));
+	let trace = same_on_every_path::<RowDriver<Bars>>(&with, STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("member_window.txt");
 }
 
 #[test]
 fn a_carry_operator_runs_the_same_on_every_path() {
-	assert_busy(&same_on_every_path::<RowDriver<CarriedBars, Carry>>(&single(tumbling(100)), STREAM));
+	let trace = same_on_every_path::<RowDriver<CarriedBars, Carry>>(&single(tumbling(100)), STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("carry.txt");
 }
 
 #[test]
 fn a_top_k_operator_runs_the_same_on_every_path() {
-	assert_busy(&same_on_every_path::<TopKDriver<TopRows>>(&single(rolling()), STREAM));
+	let trace = same_on_every_path::<TopKDriver<TopRows>>(&single(rolling()), STREAM);
+	assert_busy(&trace);
+	trace.assert_recorded("top_k.txt");
 }
 
 struct Ledger;
@@ -550,6 +597,7 @@ fn ranges_over_pending_and_stored_rows_read_the_same_on_every_path() {
 	// edge
 	let steps = STREAM;
 	let trace = same_on_every_path::<Ledger>(&ApplyWith::default(), steps);
+	trace.assert_recorded("ranges.txt");
 	let read = |step: usize, reader: &str| trace.steps[step].join("").matches(&format!("\"{reader}\"")).count();
 	assert_eq!([read(1, "all"), read(1, "root"), read(1, "some"), read(1, "part")], [8, 8, 3, 2]);
 	assert_eq!([read(1, "from"), read(1, "cut"), read(4, "all")], [5, 5, 6]);

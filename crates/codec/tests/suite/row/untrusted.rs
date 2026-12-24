@@ -121,6 +121,7 @@ fn a_dynamic_reference_must_stay_inside_the_row() {
 #[test]
 fn bytes_that_a_reader_trusts_are_checked() {
 	assert!(!is_accepted(ValueType::Utf8, &reference(0, 1), &[0xff]), "the text reader skips the utf8 check");
+	assert!(!is_accepted(ValueType::Utf8, &reference(0, 1), "\u{e9}".as_bytes()), "the length splits a char");
 	assert!(is_accepted(ValueType::Blob, &reference(0, 1), &[0xff]));
 	assert!(is_accepted(ValueType::Date, &7i32.to_le_bytes(), &[]));
 	assert!(!is_accepted(ValueType::Date, &i32::MAX.to_le_bytes(), &[]));

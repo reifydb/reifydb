@@ -12,16 +12,6 @@ use crate::{
 };
 
 impl RowShape {
-	pub fn decimal_fits(&self, index: usize, value: &Decimal) -> bool {
-		match self.fields()[index].constraint.get_type() {
-			ValueType::Decimal {
-				precision,
-				scale,
-			} => decimal_unscaled(value, precision, scale).is_some(),
-			_ => false,
-		}
-	}
-
 	pub fn set_decimal(&self, row: &mut impl RowBuilder, index: usize, value: &Decimal) {
 		let field = &self.fields()[index];
 		reifydb_assertions! {

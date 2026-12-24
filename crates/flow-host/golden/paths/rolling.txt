@@ -1,0 +1,126 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "start", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "total", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "carried", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(4)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(5)) }] }))
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(6.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359dd = 03
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df8000000001312d00 = 01040100000000000018400000000000004240010100
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359e5 = 80dac48980808080800180dac48980808080800101fff8d8f1ffffffff7f00000000000000000000010303736f6c000000000000001840000000000000000080b4891300
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdd = 01
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000000000000 = 01010100000000000000400000000000001040010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000001312d00 = 01030100000000000014400000000000003940010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80dac4898080808080018080808080808080800101fff8d8f1ffffffff7f00000000000000000000010103627463000000000000001c40000000000000000080b4891300
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339dd = 02
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df8000000001312d00 = 01020100000000000008400000000000002240010100
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 = 80dac48980808080800180dac48980808080800101fff8d8f1ffffffff7f00000000000000000000010203657468000000000000000840000000000000000080b4891300
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000005f5e10000726f6c6c696e672d6465636179 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000000000000117e08b48415cc36bd0d629ff73af92d = 03627463ffffffffffffffffa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000001312d004c11fb52a02b6b7be015df5f6c51d6ed = 03657468ffffffffffffffff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000001312d00d76d11286665f6d787afa0afe438c462 = 03736f6cffffffffffffffffdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 04
+forget []
+
+out OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(31.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(14.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000000000000 = 01010100000000000000400000000000001040010101010101000000000000004000000000000010400101
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000002625a00 = 01080100000000000022400000000000405440010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000004c4b400 = 0205010000000000001c40000000000080484001070100000000000020400000000000005040010200
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80e892a68080808080018080808080808080800101ff86a78e8080808080010001018180808080808080800181808080808080808001818080808080808080018180808080808080800181dac4898080808080010001010301000000000000144000000000000039400101010103627463000000000000003f40000000000000000080b4891300
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df8000000001312d00 = 01020100000000000008400000000000002240010101010201000000000000084000000000000022400101
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df8000000005f5e100 = 01060100000000000026400000000000405e40010100
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 = 80c2d7af80808080800180dac48980808080800101ffe0eb9780808080800100010000000081dac48980808080800181dac4898080808080010101020100000000000008400000000000002240010100010203657468000000000000002c40000000000000000080b4891300
+forget []
+
+out OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(14.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(6.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df8000000001312d00 = 01040100000000000018400000000000004240010101010401000000000000184000000000000042400101
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df8000000005f5e100 = 010601000000000000f03f000000000000f03f010100
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359e5 = 80c2d7af80808080800180dac48980808080800101ffe0eb9780808080800100010000000081dac48980808080800181dac4898080808080010101040100000000000018400000000000004240010100010303736f6c000000000000001c40000000000000000080b4891300
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80e892a68080808080018080808080808080800101ff86a78e8080808080010001018180808080808080800181808080808080808001818080808080808080018180808080808080800181dac4898080808080010001010301000000000000144000000000000039400101010103627463000000000000003f40000000000000000080b4891301030180dac48980808080800103000000000000144080dac489808080808001
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df8000000005f5e100 removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 = 80c2d7af80808080800180dac48980808080800101ffe0eb9780808080800100010000000081dac48980808080800181dac4898080808080010101020100000000000008400000000000002240010100010203657468000000000000000840000000000000000080b4891300
+forget []
+
+timer Timer { due: DateTime { nanos: 100000000 }, kind: Seal, key: EncodedKey([72, 6f, 6c, 6c, 69, 6e, 67, 2d, 64, 65, 63, 61, 79]) }
+out Some(OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(31.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(29.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 100000000 } })
+timer Timer { due: DateTime { nanos: 120000000 }, kind: Seal, key: EncodedKey([72, 6f, 6c, 6c, 69, 6e, 67, 2d, 64, 65, 63, 61, 79]) }
+out Some(OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(29.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(24.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], origin: None }, Remove { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 120000000 } })
+timer Timer { due: DateTime { nanos: 140000000 }, kind: Seal, key: EncodedKey([72, 6f, 6c, 6c, 69, 6e, 67, 2d, 64, 65, 63, 61, 79]) }
+out Some(OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(24.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(15.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 140000000 } })
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df8000000001312d00 removed Silent
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359e5 = 80c2d7af80808080800180c2d7af80808080800101ffe0eb9780808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010303736f6c00000000000000f03f000000000000000080b4891300
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000000000000 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000001312d00 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000002625a00 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80e892a680808080800180e892a680808080800101ff86a78e80808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010103627463000000000000002e40000000000000000080b4891300
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df8000000001312d00 removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 = 80c2d7af80808080800180c2d7af80808080800101ffe0eb9780808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800100000000
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000005f5e10000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000007270e0000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000008583b0000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000aba950000726f6c6c696e672d6465636179 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000000000000117e08b48415cc36bd0d629ff73af92d removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000001312d00117e08b48415cc36bd0d629ff73af92d removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000001312d004c11fb52a02b6b7be015df5f6c51d6ed removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000001312d00d76d11286665f6d787afa0afe438c462 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000002625a00117e08b48415cc36bd0d629ff73af92d removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000004c4b400117e08b48415cc36bd0d629ff73af92d = 03627463ffffffffffffffffa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000005f5e1004c11fb52a02b6b7be015df5f6c51d6ed = 03657468ffffffffffffffff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000005f5e100d76d11286665f6d787afa0afe438c462 = 03736f6cffffffffffffffffdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = 80f6e0c280808080800100
+forget []
+
+out OperatorOutput { diffs: All([Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(15.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000004c4b400 = 0105010000000000001c400000000000804840010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80e892a680808080800180e892a680808080800101ff86a78e80808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010103627463000000000000001c40000000000000000080b4891300
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(4.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 220000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(13.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df8000000005f5e100 removed Silent
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df800000000bebc200 = 010a01000000000000f03f000000000000f03f010100
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359e5 = 8084afdf8080808080018084afdf80808080800101ffa2c3c780808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010303736f6c00000000000000f03f000000000000000080b4891300
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000004c4b400 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf800000000bebc200 = 0109010000000000002a400000000000206540010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 8084afdf8080808080018084afdf80808080800101ffa2c3c780808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010103627463000000000000002a40000000000000000080b4891300
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339dd = 04
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df800000000d1cef00 = 010b0100000000000010400000000000003040010100
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 = 80def3e880808080800180def3e880808080800101fffc87d180808080800100000081dac48980808080800181dac48980808080800181dac48980808080800181dac48980808080800181dac4898080808080010000010403657468000000000000001040000000000000000080bce7d10100
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000aba950000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000011e1a30000726f6c6c696e672d6465636179 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000004c4b400117e08b48415cc36bd0d629ff73af92d removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000005f5e1004c11fb52a02b6b7be015df5f6c51d6ed removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000005f5e100d76d11286665f6d787afa0afe438c462 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000bebc200117e08b48415cc36bd0d629ff73af92d = 03627463ffffffffffffffffa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000bebc200d76d11286665f6d787afa0afe438c462 = 03736f6cffffffffffffffffdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000d1cef004c11fb52a02b6b7be015df5f6c51d6ed = 03657468ffffffffffffffff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 05
+forget []
+
+timer Timer { due: DateTime { nanos: 300000000 }, kind: Seal, key: EncodedKey([72, 6f, 6c, 6c, 69, 6e, 67, 2d, 64, 65, 63, 61, 79]) }
+out Some(OperatorOutput { diffs: All([Remove { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(13.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 20000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 20000000 })] }], origin: None }]), changed_at: DateTime { nanos: 300000000 } })
+timer Timer { due: DateTime { nanos: 320000000 }, kind: Seal, key: EncodedKey([72, 6f, 6c, 6c, 69, 6e, 67, 2d, 64, 65, 63, 61, 79]) }
+out Some(OperatorOutput { diffs: All([Remove { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Float64(OrderedF64(4.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 220000000 })] }], origin: None }]), changed_at: DateTime { nanos: 320000000 } })
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359dd removed Silent
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359df800000000bebc200 removed Silent
+write ecfffffffffffffff8000000000000000024eb75feb7570cd65a823b558f656359e5 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdd removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf800000000bebc200 removed Silent
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339df800000000d1cef00 removed Silent
+write ecfffffffffffffff800000000000000007df98bb13d55264c1c13f24a3dc33339e5 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000011e1a30000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000001312d00000726f6c6c696e672d6465636179 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000bebc200117e08b48415cc36bd0d629ff73af92d removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000bebc200d76d11286665f6d787afa0afe438c462 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f800000000d1cef004c11fb52a02b6b7be015df5f6c51d6ed removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = 80a0cb9881808080800100
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Float64(OrderedF64(21.0)), Float64(OrderedF64(0.0)), Uint64(5), DateTime(DateTime { nanos: 1200000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdd = 05
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fdf8000000047868c00 = 010c0100000000000035400000000000907b40010100
+write ecfffffffffffffff800000000000000005b56ea899c7606d925c42e005e4a262fe5 = 80989abc84808080800180989abc84808080800101ffb6aea484808080800100000000000000000000010503627463000000000000003540000000000000000080b0b4f80800
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000004d7c6d0000726f6c6c696e672d6465636179 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1f8000000047868c00117e08b48415cc36bd0d629ff73af92d = 03627463ffffffffffffffffa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 06
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: None, updates_past_seal: None, removes_past_seal: None, rows_in_sealed_windows: Some(0), changes_past_immutable: Some(2), refused_session_rows: None, removes_of_forgotten_distinct: None } })

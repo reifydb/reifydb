@@ -7,6 +7,4 @@ pub const PROCEDURE_MAGIC: u32 = 19880803;
 
 pub const PROCEDURE_ABI_TAG: u32 = 0x2820;
 
-pub type ExternCProcedureMagicFn = extern "C" fn() -> u32;
-
 pub type ExternCProcedureCreateFn = extern "C" fn(params: *const u8, params_len: usize) -> *mut c_void;

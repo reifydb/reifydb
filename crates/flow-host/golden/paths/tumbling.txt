@@ -1,0 +1,66 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "start", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "total", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "carried", field_type: FieldType { value_type: Float64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(4)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(5)) }] }))
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036854775808), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 0 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036854775808), Float64(OrderedF64(3.0)), Float64(OrderedF64(0.0)), Uint64(2), DateTime(DateTime { nanos: 0 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372036854775808), Float64(OrderedF64(6.0)), Float64(OrderedF64(0.0)), Uint64(3), DateTime(DateTime { nanos: 0 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8800000000000000024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 0103000104000000000000184001
+write ecfffffffffffffff880000000000000005b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 0101000201000000000000004003000000000000144002
+write ecfffffffffffffff880000000000000007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 0102000102000000000000084001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000090013c000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000000000005b56ea899c7606d925c42e005e4a262f7fffffffffffffff = 037fffffffffffffffa4a915766389f926da3bd1ffa1b5d9d07fffffffffffffff8206744ec2aad9b3e3ec0db5c23cccc67fffffffffffffffdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 04
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036954775808), Float64(OrderedF64(11.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 100000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036854775808), Float64(OrderedF64(7.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 0 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036854775808), Float64(OrderedF64(31.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 0 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000000000005b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 01010005010000000000000040030000000000001440050000000000001c4007000000000000204008000000000000224005
+write ecfffffffffffffff88000000005f5e1007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 01048084af5f0106000000000000264001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005f5e1007df98bb13d55264c1c13f24a3dc333397ffffffffa0a1eff = 017ffffffffa0a1eff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 05
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372036954775808), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(5), DateTime(DateTime { nanos: 100000000 })] }], origin: None }, Update { pre: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036854775808), Float64(OrderedF64(31.0)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 0 })] }], post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372036854775808), Float64(OrderedF64(32.5)), Float64(OrderedF64(0.0)), Uint64(1), DateTime(DateTime { nanos: 0 })] }], origin: None }, Remove { pre: [Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372036954775808), Float64(OrderedF64(11.0)), Float64(OrderedF64(0.0)), Uint64(4), DateTime(DateTime { nanos: 100000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff880000000000000005b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 01010005010000000000000040030000000000001a40050000000000001c4007000000000000204008000000000000224005
+write ecfffffffffffffff88000000005f5e10024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 01058084af5f0106000000000000f03f01
+write ecfffffffffffffff88000000005f5e1007df98bb13d55264c1c13f24a3dc33339dd removed Silent
+write ecfffffffffffffff88000000005f5e1007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 008084af5f0000
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005f5e10024eb75feb7570cd65a823b558f6563597ffffffffa0a1eff = 017ffffffffa0a1effdb148a0148a8f329a57dc4aa709a9ca6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 06
+forget []
+
+timer Timer { due: DateTime { nanos: 151000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1780000000090013c000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000ef5f4c000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d80000000000000005b56ea899c7606d925c42e005e4a262f7fffffffffffffff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = c0a780c880808080800100
+forget [(OperatorId(7), GroupId([127, 255, 255, 255, 255, 255, 255, 255, 164, 169, 21, 118, 99, 137, 249, 38, 218, 59, 209, 255, 161, 181, 217, 208])), (OperatorId(7), GroupId([127, 255, 255, 255, 255, 255, 255, 255, 130, 6, 116, 78, 194, 170, 217, 179, 227, 236, 13, 181, 194, 60, 204, 198])), (OperatorId(7), GroupId([127, 255, 255, 255, 255, 255, 255, 255, 219, 20, 138, 1, 72, 168, 243, 41, 165, 125, 196, 170, 112, 154, 156, 166]))]
+
+out OperatorOutput { diffs: All([]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372037054775808), Float64(OrderedF64(13.0)), Float64(OrderedF64(0.0)), Uint64(6), DateTime(DateTime { nanos: 200000000 })] }, Row { bases: [], overlay: [Utf8("sol"), Uint64(9223372037054775808), Float64(OrderedF64(1.0)), Float64(OrderedF64(0.0)), Uint64(7), DateTime(DateTime { nanos: 200000000 })] }, Row { bases: [], overlay: [Utf8("eth"), Uint64(9223372037054775808), Float64(OrderedF64(4.0)), Float64(OrderedF64(0.0)), Uint64(8), DateTime(DateTime { nanos: 200000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8800000000bebc20024eb75feb7570cd65a823b558f656359e2db148a0148a8f329a57dc4aa709a9ca6 = 01078088debe01010a000000000000f03f01
+write ecfffffffffffffff8800000000bebc2005b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 01068088debe0101090000000000002a4001
+write ecfffffffffffffff8800000000bebc2007df98bb13d55264c1c13f24a3dc33339e28206744ec2aad9b3e3ec0db5c23cccc6 = 01088088debe01010b000000000000104001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000bebc2005b56ea899c7606d925c42e005e4a262f7ffffffff4143dff = 037ffffffff4143dffa4a915766389f926da3bd1ffa1b5d9d07ffffffff4143dffdb148a0148a8f329a57dc4aa709a9ca67ffffffff4143dff8206744ec2aad9b3e3ec0db5c23cccc6
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 09
+forget []
+
+timer Timer { due: DateTime { nanos: 251000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+timer Timer { due: DateTime { nanos: 351000000 }, kind: Seal, key: EncodedKey([]) }
+out None
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff17800000000ef5f4c000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000014ebd5c000 removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005f5e10024eb75feb7570cd65a823b558f6563597ffffffffa0a1eff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000005f5e1007df98bb13d55264c1c13f24a3dc333397ffffffffa0a1eff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d800000000bebc2005b56ea899c7606d925c42e005e4a262f7ffffffff4143dff removed Silent
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffe3 = c0abafa781808080800100
+forget [(OperatorId(7), GroupId([127, 255, 255, 255, 250, 10, 30, 255, 219, 20, 138, 1, 72, 168, 243, 41, 165, 125, 196, 170, 112, 154, 156, 166])), (OperatorId(7), GroupId([127, 255, 255, 255, 250, 10, 30, 255, 130, 6, 116, 78, 194, 170, 217, 179, 227, 236, 13, 181, 194, 60, 204, 198])), (OperatorId(7), GroupId([127, 255, 255, 255, 244, 20, 61, 255, 164, 169, 21, 118, 99, 137, 249, 38, 218, 59, 209, 255, 161, 181, 217, 208])), (OperatorId(7), GroupId([127, 255, 255, 255, 244, 20, 61, 255, 219, 20, 138, 1, 72, 168, 243, 41, 165, 125, 196, 170, 112, 154, 156, 166])), (OperatorId(7), GroupId([127, 255, 255, 255, 244, 20, 61, 255, 130, 6, 116, 78, 194, 170, 217, 179, 227, 236, 13, 181, 194, 60, 204, 198]))]
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9223372038054775808), Float64(OrderedF64(21.0)), Float64(OrderedF64(0.0)), Uint64(9), DateTime(DateTime { nanos: 1200000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff88000000047868c005b56ea899c7606d925c42e005e4a262fe2a4a915766389f926da3bd1ffa1b5d9d0 = 010980b0b4f808010c000000000000354001
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff178000000050869fc000 = 
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffff1d8000000047868c005b56ea899c7606d925c42e005e4a262f7fffffffb87973ff = 017fffffffb87973ffa4a915766389f926da3bd1ffa1b5d9d0
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0a
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: None, updates_past_seal: None, removes_past_seal: None, rows_in_sealed_windows: Some(2), changes_past_immutable: None, refused_session_rows: Some(0), removes_of_forgotten_distinct: None } })

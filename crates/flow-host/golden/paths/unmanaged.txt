@@ -1,0 +1,41 @@
+[Insert, Update, Delete] Ok(Some(RowLayout { columns: [LayoutColumn { name: "name", field_type: FieldType { value_type: Utf8, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(0)) }, LayoutColumn { name: "count", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(1)) }, LayoutColumn { name: "#rownum", field_type: FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(2)) }, LayoutColumn { name: "#time", field_type: FieldType { value_type: DateTime, optional: false, bytes_max: None, dictionary_id: None, sumtype: None }, slot: Overlay(RowOverlayIndex(3)) }] }))
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(0), Uint64(1), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(0), Uint64(2), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(1), Uint64(3), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(0), Uint64(4), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95feee726f7700000000000000000000000000 = 02
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72ee726f7700000000000000000000000000 = 04
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ee726f7700000000000000000000000000 = 03
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 05
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(3), Uint64(5), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(2), Uint64(6), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(5), Uint64(7), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(7), Uint64(8), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95feee726f7700000000000000000000000000 = 06
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ee726f7700000000000000000000000000 = 08
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 09
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(8), Uint64(9), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(4), Uint64(10), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72ee726f7700000000000000000000000000 = 06
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ee726f7700000000000000000000000000 = 03
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0b
+forget []
+
+forget []
+
+out OperatorOutput { diffs: All([]), changed_at: DateTime { nanos: 0 } }
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(3), Uint64(11), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("sol"), Uint64(6), Uint64(12), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }, Insert { post: [Row { bases: [], overlay: [Utf8("eth"), Uint64(6), Uint64(13), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffff078def629a53a0cc12012ca0b93b95feee726f7700000000000000000000000000 = 0b
+write ecfffffffffffffff8ffffffffffffffffac58d8f341f65081b535161951037f72ee726f7700000000000000000000000000 = 0a
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ee726f7700000000000000000000000000 = 09
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0e
+forget []
+
+forget []
+
+out OperatorOutput { diffs: All([Insert { post: [Row { bases: [], overlay: [Utf8("btc"), Uint64(9), Uint64(14), DateTime(DateTime { nanos: 5000000000 })] }], origin: None }]), changed_at: DateTime { nanos: 0 } }
+write ecfffffffffffffff8ffffffffffffffffdaf37369f016e28c690ad3c814ea2878ee726f7700000000000000000000000000 = 0c
+write ecfffffffffffffff8ffffffffffffffffffffffffffffffffffffffffffffffffda00 = 0f
+forget []
+
+Some(OperatorSample { memory: None, row_number_cache: None, drops: DropCounts { inserts_past_seal: None, updates_past_seal: None, removes_past_seal: None, rows_in_sealed_windows: None, changes_past_immutable: None, refused_session_rows: None, removes_of_forgotten_distinct: None } })
