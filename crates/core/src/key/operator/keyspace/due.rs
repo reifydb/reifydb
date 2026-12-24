@@ -42,6 +42,11 @@ pub struct ForgetBatchKey {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
+pub struct CellCloseKey {
+	pub group: Desc<GroupId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct CustomManagedDueKey {
 	pub threshold: Asc<u64>,
 	pub group: Desc<GroupId>,
@@ -63,6 +68,9 @@ pub struct ForgetPassQueue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgetBatch;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellCloseQueue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CustomManagedDue;

@@ -707,7 +707,8 @@ fn pairs_past_the_old_batch_size_are_all_sealed_across_seal_slice_fires() {
 		.find(|timer| timer.kind == TimerKind::Seal)
 		.expect("the inserts arm a seal timer");
 
-	let fired = h.advance_flow_watermark(seal.due).expect("advance flow watermark");
+	let closes = h.cell_closes();
+	let fired = h.advance_flow_watermark(seal.due).expect("advance flow watermark") - (h.cell_closes() - closes);
 
 	assert_eq!(
 		(fired, seal_rows(&mut h)),

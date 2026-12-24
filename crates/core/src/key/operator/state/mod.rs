@@ -34,7 +34,7 @@ impl KeyspaceId {
 
 	pub const LOWEST_OPERATOR_QUEUE: u8 = 0xE0;
 
-	pub const HIGHEST_OPERATOR_QUEUE: u8 = 0xE8;
+	pub const HIGHEST_OPERATOR_QUEUE: u8 = 0xE9;
 
 	pub const NODE_COUNTER: Self = Self(0x25);
 
@@ -130,6 +130,8 @@ impl KeyspaceId {
 
 	pub const OPERATOR_QUEUE_FORGET_BATCH: Self = Self(0xE7);
 
+	pub const OPERATOR_QUEUE_CELL_CLOSE: Self = Self(0xE9);
+
 	pub fn name(&self) -> Cow<'static, str> {
 		match *self {
 			Self::NODE_COUNTER => "NODE_COUNTER",
@@ -161,6 +163,7 @@ impl KeyspaceId {
 			Self::RINGBUFFER_META => "RINGBUFFER_META",
 			Self::OPERATOR_QUEUE_FORGET_PASS => "OPERATOR_QUEUE_FORGET_PASS",
 			Self::OPERATOR_QUEUE_FORGET_BATCH => "OPERATOR_QUEUE_FORGET_BATCH",
+			Self::OPERATOR_QUEUE_CELL_CLOSE => "OPERATOR_QUEUE_CELL_CLOSE",
 			Self::JOIN_ROW_FORGET => "JOIN_ROW_FORGET",
 			Self::OPERATOR_QUEUE_JOIN_FORGET_DUE => "OPERATOR_QUEUE_JOIN_FORGET_DUE",
 			Self::GUEST_ACCUMULATOR => "GUEST_ACCUMULATOR",

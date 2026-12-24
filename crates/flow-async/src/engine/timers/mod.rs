@@ -6,7 +6,10 @@ pub mod seal_slices_per_dispatch;
 pub mod timer_rounds;
 pub mod timers_per_dispatch;
 
-use std::{collections::HashMap, mem::take};
+use std::{
+	collections::{BTreeSet, HashMap},
+	mem::take,
+};
 
 use forget_passes_per_dispatch::ForgetPassesPerDispatch;
 use reifydb_core::{
@@ -75,6 +78,7 @@ impl FlowEngineInner {
 		let mut forget_left = forget_cap.passes();
 		let mut seal_slice_left = SealSlicesPerDispatch::MAX.slices();
 		let mut held: Vec<(OperatorId, Timer)> = Vec::new();
+		let mut cells_closed: BTreeSet<OperatorId> = BTreeSet::new();
 		loop {
 			let flow_watermark = SourceWatermarks::flow_watermark(&sources, txn)?;
 			txn.set_flow_watermark(flow_watermark);
@@ -105,6 +109,13 @@ impl FlowEngineInner {
 							continue;
 						}
 						seal_slice_left -= 1;
+					}
+					if timer.kind == TimerKind::CellClose
+						&& (!cells_closed.insert(operator_id)
+							|| !self.cell_scans.admit(operator_id))
+					{
+						held.push((operator_id, timer));
+						continue;
 					}
 					due.push((operator_id, timer));
 				}
@@ -195,7 +206,8 @@ impl FlowEngineInner {
 									operator.forget(),
 								)
 								.with_member_states(operator.member_states())
-								.with_scans(&mut self.forget_scans);
+								.with_scans(&mut self.forget_scans)
+								.with_cell_scans(&mut self.cell_scans);
 								outputs.push(operator.on_timer(&mut host, timer)?);
 							}
 							outputs

@@ -4,7 +4,7 @@
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow};
 use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
-	state::batch::StateBatch,
+	state::{batch::StateBatch, timer::ScannedCell},
 };
 
 use crate::{
@@ -71,5 +71,9 @@ impl GuestState for State<'_> {
 		keyspaces: KeyspaceMask,
 	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), SdkError> {
 		State::sweep_bytes(self, groups, limit, keyspaces)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, SdkError> {
+		State::take_scanned_cells(self)
 	}
 }

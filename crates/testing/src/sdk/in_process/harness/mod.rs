@@ -93,6 +93,7 @@ pub struct InProcessOperatorHarness<C: MountedOperator + OperatorMetadata + 'sta
 	pub(crate) operator_id: OperatorId,
 	pub(crate) history: Vec<Change>,
 	pub(crate) calls: Option<Vec<Call>>,
+	pub(crate) cell_closes: usize,
 	pub(crate) _phantom: PhantomData<C>,
 }
 
@@ -199,6 +200,10 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.txn.set_flow_watermark(flow_watermark);
 	}
 
+	pub fn cell_closes(&self) -> usize {
+		self.cell_closes
+	}
+
 	pub fn advance_flow_watermark(&mut self, at: DateTime) -> Result<usize, SdkError> {
 		let flow_watermark = self.txn.flow_watermark().map_or(at, |current| current.max(at));
 		self.txn.set_flow_watermark(flow_watermark);
@@ -212,6 +217,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			for timer in due {
 				self.fire_timer(timer.due, timer.kind, timer.key.as_slice())?;
 				fired += 1;
+				self.cell_closes += usize::from(timer.kind == TimerKind::CellClose);
 			}
 		}
 		panic!("advance_flow_watermark kept finding due timers after {ROUNDS_MAX} rounds; an operator is \

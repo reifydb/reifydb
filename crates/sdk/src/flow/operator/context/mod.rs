@@ -19,7 +19,7 @@ use reifydb_core::{
 	state::{
 		batch::StateBatch,
 		operator_queue::OperatorQueueEntry,
-		timer::{TimerKind, TimerMove},
+		timer::{ScannedCell, TimerKind, TimerMove},
 	},
 };
 use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
@@ -118,6 +118,8 @@ pub trait GuestState {
 		limit: usize,
 		keyspaces: KeyspaceMask,
 	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), SdkError>;
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, SdkError>;
 
 	fn last_bytes(
 		&self,

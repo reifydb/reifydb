@@ -15,11 +15,12 @@ use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::R
 
 use crate::{
 	operator::{
-		state::seal::coord::Coord,
+		state::seal::{coord::Coord, domain::SealDomain},
 		state_access::{TypedBatch, batch},
 	},
 	window::{
 		accumulator::{TailShare, WindowAccumulator},
+		driver::store::WindowStore,
 		engine::{
 			KeyspaceFamily, WindowStateKey,
 			tumbling::{
@@ -186,7 +187,20 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		out
 	}
 
-	pub fn flush<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
+	pub fn close_scanned<C: SealDomain>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
+	where
+		A: TailShare<C>,
+	{
+		match self {
+			SlotHome::Plain(plain) => internal_err!(
+				"member {:?} was asked to close cells on the plain slot home, which queues none",
+				plain.member
+			),
+			SlotHome::Cell(cells) => cells.close_scanned::<C>(store),
+		}
+	}
+
+	pub fn flush<C: SealDomain>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
 	where
 		A: TailShare<C>,
 	{

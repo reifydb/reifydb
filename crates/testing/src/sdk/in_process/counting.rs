@@ -19,7 +19,7 @@ use reifydb_core::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
+		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
 use reifydb_flow::txn::{Intern, Resolve};
@@ -190,6 +190,12 @@ impl<T: FlowTransaction> StateStore for CountingHost<'_, T> {
 	fn remove_root_siblings(&mut self, swept: &[(GroupStateKey, EncodedPodRow)]) -> Result<(), ValueError> {
 		self.record("remove_root_siblings", swept.len());
 		self.inner.remove_root_siblings(swept)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		let cells = self.inner.take_scanned_cells()?;
+		self.record("take_scanned_cells", cells.len());
+		Ok(cells)
 	}
 
 	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {

@@ -71,7 +71,8 @@ fn timer_kind_orders_by_its_repr_discriminant() {
 fn timer_kind_successor_stops_at_the_last_declared_variant() {
 	assert_eq!(TimerKind::Tick.successor(), Some(TimerKind::ForgetPass));
 	assert_eq!(TimerKind::ForgetPass.successor(), Some(TimerKind::SealSlice));
-	assert_eq!(TimerKind::SealSlice.successor(), None);
+	assert_eq!(TimerKind::SealSlice.successor(), Some(TimerKind::CellClose));
+	assert_eq!(TimerKind::CellClose.successor(), None);
 	assert_eq!(TimerKind::Seal.predecessor(), None);
 	assert_eq!(TimerKind::Seal.successor(), Some(TimerKind::RowTtl));
 }
@@ -88,7 +89,7 @@ fn desc_of_every_new_scalar_starts_at_its_maximum() {
 	assert_eq!(<Desc<Hash128> as BoundedKey>::low(), Desc(Hash128(u128::MAX)));
 	assert_eq!(<Desc<Partition> as BoundedKey>::low(), Desc(Partition::PAST_EVERY_ENCODING));
 	assert_eq!(<Desc<ContentVersion> as BoundedKey>::low(), Desc(ContentVersion(u64::MAX)));
-	assert_eq!(<Desc<TimerKind> as BoundedKey>::low(), Desc(TimerKind::SealSlice));
+	assert_eq!(<Desc<TimerKind> as BoundedKey>::low(), Desc(TimerKind::CellClose));
 }
 
 #[test]

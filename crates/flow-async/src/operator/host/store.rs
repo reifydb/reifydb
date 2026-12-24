@@ -16,7 +16,7 @@ use reifydb_core::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
+		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
 use reifydb_store_operator::api::StateRead;
@@ -26,6 +26,7 @@ use reifydb_value::{
 };
 
 use crate::{
+	engine::cell_scans::read_queued_cells,
 	error::FlowAsyncError,
 	operator::{
 		host::{TxnHostContext, managed_group},
@@ -185,6 +186,13 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 			rows,
 			complete: !batch.has_more,
 		})
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		match self.cell_scans.as_deref_mut() {
+			Some(scans) => scans.take(self.txn, self.operator),
+			None => read_queued_cells(self.txn, self.operator),
+		}
 	}
 
 	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {

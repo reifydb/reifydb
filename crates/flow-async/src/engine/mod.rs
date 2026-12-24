@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod cell_scans;
 mod dispatch;
 mod flows;
 pub mod forget_scans;
@@ -20,7 +21,7 @@ use std::{
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	actors::{
-		flow::{ForgetScanned, ScannedRows},
+		flow::{CellsScanned, ForgetScanned, ScannedRows},
 		pending::Pending,
 	},
 	common::TimeDomain,
@@ -40,6 +41,7 @@ use tracing::instrument;
 
 use crate::{
 	engine::{
+		cell_scans::{CellScanRequest, CellScans},
 		forget_scans::{ForgetScanRequest, ForgetScans},
 		row_scans::{RowScanRequest, RowScans},
 	},
@@ -74,6 +76,7 @@ pub struct FlowEngineInner {
 	pub(crate) forget_pass_held: bool,
 	pub(crate) forget_scans: ForgetScans,
 	pub(crate) row_scans: RowScans,
+	pub(crate) cell_scans: CellScans,
 }
 
 impl FlowEngineInner {
@@ -113,6 +116,7 @@ impl FlowEngineInner {
 			forget_pass_held: false,
 			forget_scans: ForgetScans::default(),
 			row_scans: RowScans::default(),
+			cell_scans: CellScans::default(),
 		}
 	}
 
@@ -134,6 +138,7 @@ impl FlowEngineInner {
 
 	pub fn scan_expired_rows(&mut self, enabled: bool) {
 		self.row_scans.enable(enabled);
+		self.cell_scans.enable(enabled);
 	}
 
 	pub fn request_row_scan(&mut self) -> Result<Option<RowScanRequest>, ValueError> {
@@ -149,10 +154,22 @@ impl FlowEngineInner {
 
 	pub fn drop_written_rows(&mut self, pending: &Pending) {
 		self.row_scans.written(pending);
+		self.cell_scans.written(pending);
 	}
 
-	pub fn row_scan_answered(&self) -> bool {
-		self.row_scans.answered()
+	pub fn scan_answered(&self) -> bool {
+		self.row_scans.answered() || self.cell_scans.answered()
+	}
+
+	pub fn request_cell_scan(&mut self) -> Result<Option<CellScanRequest>, ValueError> {
+		let Some(store) = self.substrate.operators.as_ref() else {
+			return Ok(None);
+		};
+		self.cell_scans.request(store)
+	}
+
+	pub fn accept_cell_scan(&mut self, scanned: CellsScanned) {
+		self.cell_scans.accept(scanned);
 	}
 
 	pub fn accept_forget_scan(&mut self, scanned: ForgetScanned) {

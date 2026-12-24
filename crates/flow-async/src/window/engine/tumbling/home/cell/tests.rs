@@ -114,6 +114,14 @@ fn seal(home: &mut SlotHome<SumAccumulator>, member: &mut Member, through_ms: i6
 	})
 }
 
+fn close(node: &mut MockStore, sealed_below: &[(OperatorId, u64)]) {
+	let mut home: SlotHome<SumAccumulator> = SlotHome::cell(KeyspaceFamily::Host, Some(LONG));
+	for (member, below) in sealed_below {
+		home.seal_member_below(*member, *below);
+	}
+	home.close_scanned::<ByDateTime>(node).expect("the queued cells close");
+}
+
 fn stored_cell(node: &mut MockStore) -> Option<Cell<SumAccumulator>> {
 	node.state_get(from_ref(&pair_key()))
 		.expect("the node store reads")
@@ -212,6 +220,7 @@ fn the_longest_members_seal_deletes_a_cell_with_no_open_section() {
 	cells.seal_member_below(SHORT, order(1));
 	assert_eq!(seal(&mut cells, &mut long, 0), [window_id(0)]);
 	cells.flush(&mut node).expect("the cell flushes");
+	close(&mut node, &[(SHORT, order(1)), (LONG, order(1))]);
 	assert!(stored_cell(&mut node).is_none(), "every section sealed, the cell row must be gone");
 }
 
@@ -230,12 +239,16 @@ fn the_longest_members_seal_keeps_a_cell_that_still_holds_an_open_section() {
 	cells.seal_member_below(SHORT, order(1));
 	seal(&mut cells, &mut long, 0);
 	cells.flush(&mut node).expect("the cell flushes");
-	assert_eq!(sections(&mut node), [(SHORT, order(9), Some(3))], "the open window must survive the seal");
+	let before = sections(&mut node);
+	assert!(before.contains(&(SHORT, order(9), Some(3))), "precondition: the short window is open");
+	close(&mut node, &[(SHORT, order(1)), (LONG, order(1))]);
+	assert_eq!(sections(&mut node), before, "a cell with an open window must be left as it was");
 
 	let mut cells = SlotHome::cell(KeyspaceFamily::Host, Some(LONG));
 	seal(&mut cells, &mut long, 0);
 	cells.flush(&mut node).expect("the cell flushes");
-	assert_eq!(sections(&mut node).len(), 1, "a member with no known seal threshold must keep its sections");
+	close(&mut node, &[(LONG, order(1))]);
+	assert_eq!(sections(&mut node), before, "a member with no known seal threshold must keep its sections");
 }
 
 #[test]
@@ -253,12 +266,14 @@ fn a_shorter_members_seal_neither_reads_nor_rewrites_the_cell() {
 	let mut cells = SlotHome::cell(KeyspaceFamily::Host, Some(LONG));
 	assert_eq!(seal(&mut cells, &mut short, 0), [window_id(0)]);
 	cells.flush(&mut node).expect("the cell flushes");
+	close(&mut node, &[(SHORT, order(1))]);
 	assert_eq!(node.range_reads(), reads, "a shorter member's seal must not sweep the node's cells");
 	assert_eq!(sections(&mut node), before, "a shorter member's seal must leave the cell as it was");
 
 	let mut cells = SlotHome::cell(KeyspaceFamily::Host, Some(LONG));
 	seal(&mut cells, &mut long, 0);
 	cells.flush(&mut node).expect("the cell flushes");
+	close(&mut node, &[(SHORT, order(1)), (LONG, order(1))]);
 	assert!(node.range_reads() > reads, "the longest member's seal must sweep the cells of its due pairs");
 }
 

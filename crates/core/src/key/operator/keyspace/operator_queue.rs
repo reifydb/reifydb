@@ -10,8 +10,9 @@ use crate::key::{
 		keyspace::{
 			columns_fixed_width,
 			due::{
-				CustomManagedDue, CustomManagedDueKey, ForgetBatch, ForgetBatchKey, ForgetPassQueue,
-				ForgetPassQueueKey, RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix,
+				CellCloseKey, CellCloseQueue, CustomManagedDue, CustomManagedDueKey, ForgetBatch,
+				ForgetBatchKey, ForgetPassQueue, ForgetPassQueueKey, RollingAgeOut, RollingAgeOutKey,
+				TumblingSeal, TumblingSealSuffix,
 			},
 			join::{JoinForgetDue, JoinForgetDueKey},
 			row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey},
@@ -22,7 +23,7 @@ use crate::key::{
 	typed::{BoundedKey, direction::Asc, layout::KeyLayout},
 };
 
-pub const OPERATOR_QUEUE_COUNT: usize = 9;
+pub const OPERATOR_QUEUE_COUNT: usize = 10;
 
 pub const OPERATOR_QUEUES: [OperatorQueueSpec; OPERATOR_QUEUE_COUNT] = [
 	spec::<RollingAgeOut>(),
@@ -34,6 +35,7 @@ pub const OPERATOR_QUEUES: [OperatorQueueSpec; OPERATOR_QUEUE_COUNT] = [
 	spec::<PartitionedRowTtlEntry>(),
 	spec::<ForgetBatch>(),
 	spec::<TimerWheel>(),
+	spec::<CellCloseQueue>(),
 ];
 
 pub trait OperatorQueueKey: Copy + Debug + 'static {
@@ -164,6 +166,17 @@ impl OperatorQueueKey for ForgetBatch {
 	const NAME: &'static str = "OPERATOR_QUEUE_FORGET_BATCH";
 
 	type Key = ForgetBatchKey;
+
+	fn lead_len(_key: &[u8]) -> usize {
+		0
+	}
+}
+
+impl OperatorQueueKey for CellCloseQueue {
+	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE;
+	const NAME: &'static str = "OPERATOR_QUEUE_CELL_CLOSE";
+
+	type Key = CellCloseKey;
 
 	fn lead_len(_key: &[u8]) -> usize {
 		0

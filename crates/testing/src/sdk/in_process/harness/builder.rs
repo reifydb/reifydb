@@ -124,6 +124,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 			operator_id: self.operator_id,
 			history: Vec::new(),
 			calls: self.counting.then(Vec::new),
+			cell_closes: 0,
 			_phantom: PhantomData,
 		})
 	}

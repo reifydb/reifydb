@@ -12,7 +12,7 @@ use reifydb_core::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore, member_timer_key},
+		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerMove, TimerStore, member_timer_key},
 	},
 };
 use reifydb_flow_async::operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome};
@@ -187,6 +187,10 @@ impl<C: GuestContext> StateStore for MemberStore<'_, C> {
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError> {
 		self.on_state(|store| store.group_sweep(groups, limit, keyspaces))
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		self.on_state(|store| store.take_scanned_cells())
 	}
 
 	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {

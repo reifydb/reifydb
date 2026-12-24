@@ -28,6 +28,7 @@ use crate::{
 		commit::Loaded,
 	},
 	key::operator::state::{GroupStateKey, group::GroupId},
+	state::timer::ScannedCell,
 };
 
 pub type FlowActorHandle = ActorHandle<FlowActorMessage>;
@@ -38,6 +39,11 @@ pub struct ForgetScanned {
 	pub operator: OperatorId,
 	pub whole: Vec<GroupId>,
 	pub rows: Vec<(GroupStateKey, EncodedPodRow)>,
+}
+
+pub struct CellsScanned {
+	pub operator: OperatorId,
+	pub cells: Vec<ScannedCell>,
 }
 
 pub enum FlowActorMessage {
@@ -92,6 +98,11 @@ pub enum FlowActorMessage {
 	RowsScanned {
 		scan: u64,
 		outcome: Result<ScannedRows, ValueError>,
+	},
+
+	CellsScanned {
+		scan: u64,
+		outcome: Result<CellsScanned, ValueError>,
 	},
 
 	CheckpointNow {

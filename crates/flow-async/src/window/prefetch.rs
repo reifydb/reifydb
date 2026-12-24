@@ -15,7 +15,7 @@ use reifydb_core::{
 	state::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
-		timer::{GroupSweep, StateStore},
+		timer::{GroupSweep, ScannedCell, StateStore},
 	},
 };
 use reifydb_value::{
@@ -209,6 +209,10 @@ impl StateStore for Prefetched<'_> {
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError> {
 		self.store.group_sweep(groups, limit, keyspaces)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		self.store.take_scanned_cells()
 	}
 
 	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {

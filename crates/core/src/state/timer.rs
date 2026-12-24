@@ -10,6 +10,7 @@ use reifydb_value::{
 };
 
 use crate::{
+	internal_err,
 	key::operator::{
 		keyspace::{RootSibling, root_sibling_of},
 		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
@@ -25,11 +26,12 @@ pub enum TimerKind {
 	Tick = 2,
 	ForgetPass = 3,
 	SealSlice = 4,
+	CellClose = 5,
 }
 
 impl TimerKind {
 	pub fn is_unique(&self) -> bool {
-		matches!(self, Self::RowTtl | Self::Tick | Self::ForgetPass)
+		matches!(self, Self::RowTtl | Self::Tick | Self::ForgetPass | Self::CellClose)
 	}
 
 	pub fn name(&self) -> &'static str {
@@ -39,6 +41,7 @@ impl TimerKind {
 			TimerKind::Tick => "Tick",
 			TimerKind::ForgetPass => "ForgetPass",
 			TimerKind::SealSlice => "SealSlice",
+			TimerKind::CellClose => "CellClose",
 		}
 	}
 
@@ -49,6 +52,7 @@ impl TimerKind {
 			2 => Some(TimerKind::Tick),
 			3 => Some(TimerKind::ForgetPass),
 			4 => Some(TimerKind::SealSlice),
+			5 => Some(TimerKind::CellClose),
 			_ => None,
 		}
 	}
@@ -57,6 +61,12 @@ impl TimerKind {
 pub struct GroupSweep {
 	pub rows: Vec<(GroupStateKey, EncodedPodRow)>,
 	pub complete: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedCell {
+	pub group: GroupId,
+	pub rows: Vec<(GroupStateKey, EncodedPodRow)>,
 }
 
 pub fn sweep_order(groups: &[GroupId]) -> Vec<GroupId> {
@@ -107,6 +117,10 @@ pub trait StateStore: OperatorQueueAccess {
 		limit: usize,
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError>;
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		internal_err!("this state store hands over no scanned cells, so no queued pair could ever be closed")
+	}
 
 	fn remove_root_siblings(&mut self, swept: &[(GroupStateKey, EncodedPodRow)]) -> Result<(), ValueError> {
 		let mut siblings = Vec::new();

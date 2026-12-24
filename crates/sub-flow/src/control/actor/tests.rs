@@ -79,10 +79,7 @@ use crate::{
 	},
 	control::{
 		actor::spans::WaitSpans,
-		scanner::{
-			ForgetScan, ForgetScanner,
-			rows::{RowScan, RowScanner, scan_rows},
-		},
+		scanner::{ForgetScan, RowScan, Scan, Scanner, scan::scan_rows},
 	},
 	discovery::routing,
 	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowUpstreams, FlowWaker},
@@ -112,8 +109,7 @@ struct Harness {
 	tracker: FlowPositionTracker,
 	committer_handle: CommitterHandle,
 	loader_handle: CommitLoaderHandle,
-	scanner: ActorRef<ForgetScan>,
-	row_scanner: ActorRef<RowScan>,
+	scanner: ActorRef<Scan>,
 	custom_operators: CustomOperators,
 	flow: FlowDag,
 	flow_id: FlowId,
@@ -202,13 +198,7 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 
 	let scanner = engine
 		.spawner()
-		.spawn_maintenance("pull-protocol-scanner", ForgetScanner::new(engine.operator_state()))
-		.actor_ref()
-		.clone();
-
-	let row_scanner = engine
-		.spawner()
-		.spawn_maintenance("pull-protocol-row-scanner", RowScanner::new(engine.clone()))
+		.spawn_maintenance("pull-protocol-scanner", Scanner::new(engine.clone()))
 		.actor_ref()
 		.clone();
 
@@ -228,7 +218,6 @@ fn harness_with(table_rql: &str, view_rql: &str) -> Harness {
 		committer_handle,
 		loader_handle,
 		scanner,
-		row_scanner,
 		custom_operators: CustomOperators::new(HashMap::new()),
 		flow,
 		flow_id,
@@ -283,7 +272,6 @@ impl Harness {
 				queue,
 				loader: self.loader_handle.actor_ref().clone(),
 				scanner: self.scanner.clone(),
-				row_scanner: self.row_scanner.clone(),
 				control: self.control.clone(),
 				custom_operators: self.custom_operators.clone(),
 				substrate,
@@ -318,6 +306,39 @@ impl Harness {
 		handle
 	}
 
+	fn unit_actor(&self) -> FlowActor {
+		FlowActor::new(FlowActorParams {
+			engine: self.engine.clone(),
+			supervisor: idle(&self.engine, "pull-protocol-supervisor"),
+			committer: self.committer_handle.actor_ref().clone(),
+			terminal_committer: self.committer_handle.actor_ref().clone(),
+			queue: self.queue.clone(),
+			loader: self.loader_handle.actor_ref().clone(),
+			scanner: self.scanner.clone(),
+			control: self.control.clone(),
+			custom_operators: self.custom_operators.clone(),
+			substrate: self.substrate.clone(),
+			operator_metrics: OperatorMetricsRegistry::new(),
+			clock: self.engine.clock().clone(),
+			health: self.health.clone(),
+			flow_tracker: self.tracker.clone(),
+			flow: self.flow.clone(),
+			members: Vec::new(),
+			source_objects: self.source_objects.clone(),
+			completeness_objects: None,
+			cursor: CommitVersion(self.engine.current_version().expect("current version").0),
+			cursor_lsn: Lsn::new(0),
+			pull_batch_bytes: ByteSize::from_mib(8),
+			load_batch_bytes: ByteSize::from_mib(8),
+			checkpoint_lag: 10_000,
+			checkpoint_max_age: Duration::from_milliseconds(5_000).unwrap(),
+			retry_limit: 3,
+			retry_backoff: Duration::from_milliseconds(50).unwrap(),
+			wake_coalesce: Duration::from_nanoseconds_const(FLOW_WAKE_COALESCE_NANOS),
+			batch_size: 8,
+		})
+	}
+
 	fn spawn_flow_actor_with_waker(
 		&self,
 		flow: FlowDag,
@@ -336,7 +357,6 @@ impl Harness {
 			queue: self.queue.clone(),
 			loader: self.loader_handle.actor_ref().clone(),
 			scanner: self.scanner.clone(),
-			row_scanner: self.row_scanner.clone(),
 			control: self.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate,
@@ -1593,7 +1613,6 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 			queue: h.queue.clone(),
 			loader: h.loader_handle.actor_ref().clone(),
 			scanner: h.scanner.clone(),
-			row_scanner: h.row_scanner.clone(),
 			control: h.control.clone(),
 			custom_operators: CustomOperators::new(HashMap::new()),
 			substrate: substrate2.clone(),
@@ -2212,7 +2231,6 @@ fn unit_actor_with(
 		),
 		loader: idle(&engine, "unit-tick-loader"),
 		scanner: idle(&engine, "unit-tick-scanner"),
-		row_scanner: idle(&engine, "unit-tick-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: operators,
 		substrate,
@@ -2325,7 +2343,6 @@ fn expire_actor() -> (TestEngine, FlowActor, ViewId, mpsc::Receiver<Pending>) {
 		),
 		loader: idle(&engine, "expire-loader"),
 		scanner: idle(&engine, "expire-scanner"),
-		row_scanner: idle(&engine, "expire-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -2495,7 +2512,6 @@ fn actor_with(
 		),
 		loader: idle(&engine, "tick-failures-loader"),
 		scanner: idle(&engine, "tick-failures-scanner"),
-		row_scanner: idle(&engine, "tick-failures-row-scanner"),
 		control: PullLimit::new(),
 		custom_operators: timer_operators(),
 		substrate,
@@ -3926,17 +3942,23 @@ fn a_handed_row_of_a_queue_the_flow_does_not_own_trips_the_ownership_assertion()
 }
 
 struct ScanRecorder {
+	others: ActorRef<Scan>,
 	asked: mpsc::Sender<(OperatorId, Vec<GroupId>)>,
 }
 
 impl Actor for ScanRecorder {
 	type State = ();
-	type Message = ForgetScan;
+	type Message = Scan;
 
 	fn init(&self, _ctx: &Context<Self::Message>) {}
 
 	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
-		self.asked.send((msg.operator, msg.groups)).expect("the test outlives the scanner");
+		match msg {
+			Scan::Forget(scan) => {
+				self.asked.send((scan.operator, scan.groups)).expect("the test outlives the scanner")
+			}
+			other => assert!(self.others.send(other).is_ok(), "the real scanner is gone"),
+		}
 		Directive::Continue
 	}
 
@@ -4062,6 +4084,7 @@ fn a_scanner_that_never_answers_delays_no_commit_and_gets_one_request() {
 			.spawn_maintenance(
 				"silent-scanner",
 				ScanRecorder {
+					others: h.scanner.clone(),
 					asked,
 				},
 			)
@@ -4096,17 +4119,21 @@ fn an_answer_that_finds_the_flow_idle_is_deleted_without_waiting_for_new_data() 
 }
 
 struct ScanHolder {
+	others: ActorRef<Scan>,
 	held: mpsc::Sender<ForgetScan>,
 }
 
 impl Actor for ScanHolder {
 	type State = ();
-	type Message = ForgetScan;
+	type Message = Scan;
 
 	fn init(&self, _ctx: &Context<Self::Message>) {}
 
 	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
-		self.held.send(msg).expect("the test outlives the scanner");
+		match msg {
+			Scan::Forget(scan) => self.held.send(scan).expect("the test outlives the scanner"),
+			other => assert!(self.others.send(other).is_ok(), "the real scanner is gone"),
+		}
 		Directive::Continue
 	}
 
@@ -4136,6 +4163,7 @@ fn an_answer_to_a_scan_from_before_a_rebuild_does_not_finish_the_scan_asked_afte
 			.spawn_maintenance(
 				"holding-scanner",
 				ScanHolder {
+					others: h.scanner.clone(),
 					held,
 				},
 			)
@@ -4172,17 +4200,21 @@ fn an_answer_to_a_scan_from_before_a_rebuild_does_not_finish_the_scan_asked_afte
 }
 
 struct RowScanHolder {
+	others: ActorRef<Scan>,
 	held: mpsc::Sender<RowScan>,
 }
 
 impl Actor for RowScanHolder {
 	type State = ();
-	type Message = RowScan;
+	type Message = Scan;
 
 	fn init(&self, _ctx: &Context<Self::Message>) {}
 
 	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
-		self.held.send(msg).expect("the test outlives the scanner");
+		match msg {
+			Scan::Row(scan) => self.held.send(scan).expect("the test outlives the scanner"),
+			other => assert!(self.others.send(other).is_ok(), "the real scanner is gone"),
+		}
 		Directive::Continue
 	}
 
@@ -4198,11 +4230,12 @@ fn expiring_harness(body: &str) -> (Harness, mpsc::Receiver<RowScan>) {
 		&format!("CREATE DEFERRED VIEW app::v {{ id: int32, v: int32 }} \
 			 WITH {{ row: {{ ttl: 1s }} }} AS {{ FROM app::t {body} }}"),
 	);
-	h.row_scanner =
+	h.scanner =
 		h.engine.spawner()
 			.spawn_maintenance(
 				"holding-row-scanner",
 				RowScanHolder {
+					others: h.scanner.clone(),
 					held,
 				},
 			)
@@ -4363,4 +4396,59 @@ fn deferred_txn(engine: &StandardEngine, substrate: &FlowSubstrate) -> DeferredT
 		substrate: substrate.clone(),
 		lookup: None,
 	})
+}
+
+fn unit_actor_with_closed_scanner() -> (Harness, FlowActor) {
+	let mut h = managed_harness();
+	let scope = h.engine.spawner().scope();
+	let closed = scope.spawn_ephemeral(
+		"closed-scanner",
+		Idle::<Scan> {
+			_marker: PhantomData,
+		},
+	);
+	h.scanner = closed.actor_ref().clone();
+	scope.shutdown();
+	closed.join().expect("the closed scanner must stop");
+	let actor = h.unit_actor();
+	(h, actor)
+}
+
+fn land_a_tick_commit(harness: &mut TestHarness<FlowActor>) {
+	// A landed commit is what makes a flow ask for its next scan.
+	harness.state_mut().committing = true;
+	harness.send(FlowActorMessage::TickCommitted {
+		result: Ok(()),
+	});
+	assert_eq!(harness.process_one(), Some(Directive::Continue), "the landed commit must be handled");
+}
+
+#[test]
+fn a_closed_scanner_in_shutdown_stops_the_flow_without_poison() {
+	// Fails when shutdown is not told apart from a dead scanner: every clean stop would panic its flows.
+	let (_h, actor) = unit_actor_with_closed_scanner();
+	let mut harness = TestHarness::new(actor);
+	harness.cancel();
+
+	land_a_tick_commit(&mut harness);
+
+	assert_eq!(harness.state().forget_scan, 1, "precondition: the flow must have asked for a scan");
+	assert!(!harness.state().poisoned, "a shutdown must leave the flow active for the next boot");
+}
+
+#[test]
+fn a_closed_scanner_outside_shutdown_panics_naming_the_worker() {
+	// Fails when a dead scanner is ignored: the queue would never shrink again and nothing would say so.
+	let (_h, actor) = unit_actor_with_closed_scanner();
+	let mut harness = TestHarness::new(actor);
+
+	let outcome = catch_unwind(AssertUnwindSafe(|| land_a_tick_commit(&mut harness)));
+
+	let payload = outcome.expect_err("a closed scanner outside shutdown must panic");
+	let message = payload
+		.downcast_ref::<String>()
+		.cloned()
+		.or_else(|| payload.downcast_ref::<&str>().map(|text| text.to_string()))
+		.unwrap_or_default();
+	assert!(message.contains("scanner stopped outside shutdown"), "the panic must name the worker: {message}");
 }

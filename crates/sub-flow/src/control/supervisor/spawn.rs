@@ -180,7 +180,6 @@ impl FlowSupervisor {
 			queue: self.queue.clone(),
 			loader: self.loader.clone(),
 			scanner: self.scanner.clone(),
-			row_scanner: self.row_scanner.clone(),
 			control: self.control.clone(),
 			custom_operators: self.custom_operators.clone(),
 			substrate: self.substrate.clone(),

@@ -53,6 +53,15 @@ pub struct StateCallbacks {
 		iterator_out: *mut *mut ExternCStateIterator,
 	) -> i32,
 
+	pub take_scanned_cells: extern "C" fn(
+		operator_id: u64,
+		ctx: *mut ExternCContextRaw,
+		groups_out: *mut ExternCGroupId,
+		groups_cap: usize,
+		groups_len_out: *mut usize,
+		iterator_out: *mut *mut ExternCStateIterator,
+	) -> i32,
+
 	pub iterator_next: extern "C" fn(
 		iterator: *mut ExternCStateIterator,
 		out: *mut ExternCStateEntry,

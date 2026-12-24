@@ -65,10 +65,7 @@ use crate::{
 	control::{
 		evictor::{FlowQueueEvictor, FlowQueueEvictorHandle},
 		health::{FlowHealthRegistry, PoisonedFlowsCollector, stored_poisoned},
-		scanner::{
-			ForgetScanner, ForgetScannerHandle,
-			rows::{RowScanner, RowScannerHandle},
-		},
+		scanner::{Scanner, ScannerHandle},
 		supervisor::{FlowSupervisor, FlowSupervisorHandle, FlowSupervisorMessage, FlowSupervisorParams},
 	},
 	marker::MarkerPlane,
@@ -88,8 +85,7 @@ pub struct FlowSubsystem {
 	flow_scope: ActorSpawner,
 	loader_handle: Mutex<Option<CommitLoaderHandle>>,
 	evictor_handle: Mutex<Option<FlowQueueEvictorHandle>>,
-	scanner_handle: Mutex<Option<ForgetScannerHandle>>,
-	row_scanner_handle: Mutex<Option<RowScannerHandle>>,
+	scanner_handle: Mutex<Option<ScannerHandle>>,
 	committer_handles: Mutex<Vec<CommitterHandle>>,
 	supervisor_handle: Mutex<Option<FlowSupervisorHandle>>,
 	view_lineage: ViewLineage,
@@ -166,10 +162,7 @@ impl FlowSubsystem {
 			"flow-queue-evictor",
 			FlowQueueEvictor::new(engine.operator_state(), queue_position.clone()),
 		);
-		let scanner_handle = flow_scope
-			.spawn_maintenance("flow-forget-scanner", ForgetScanner::new(engine.operator_state()));
-		let row_scanner_handle =
-			flow_scope.spawn_maintenance("flow-row-scanner", RowScanner::new(engine.clone()));
+		let scanner_handle = flow_scope.spawn_maintenance("flow-scanner", Scanner::new(engine.clone()));
 		let pull_batch_bytes =
 			ByteSize::from_bytes(engine.catalog().get_config_uint64(ConfigKey::FlowPullBatchBytes));
 		let load_batch_bytes =
@@ -186,7 +179,6 @@ impl FlowSubsystem {
 				evictor: evictor_handle.actor_ref().clone(),
 				loader: loader_handle.actor_ref().clone(),
 				scanner: scanner_handle.actor_ref().clone(),
-				row_scanner: row_scanner_handle.actor_ref().clone(),
 				log: flow_wal.log.clone(),
 				log_floor: flow_wal.floor.clone(),
 				control,
@@ -249,7 +241,6 @@ impl FlowSubsystem {
 			loader_handle: Mutex::new(Some(loader_handle)),
 			evictor_handle: Mutex::new(Some(evictor_handle)),
 			scanner_handle: Mutex::new(Some(scanner_handle)),
-			row_scanner_handle: Mutex::new(Some(row_scanner_handle)),
 			committer_handles: Mutex::new(committer_handles),
 			supervisor_handle: Mutex::new(Some(supervisor_handle)),
 			view_lineage,
@@ -384,13 +375,7 @@ impl Shutdown for FlowSubsystem {
 		if let Some(handle) = self.scanner_handle.lock().take()
 			&& let Err(err) = handle.join()
 		{
-			errors.fail("forget scanner", err);
-		}
-
-		if let Some(handle) = self.row_scanner_handle.lock().take()
-			&& let Err(err) = handle.join()
-		{
-			errors.fail("row scanner", err);
+			errors.fail("scanner", err);
 		}
 
 		for handle in take(&mut *self.committer_handles.lock()) {

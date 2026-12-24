@@ -168,6 +168,66 @@ pub(crate) extern "C" fn host_state_sweep(
 	}
 }
 
+pub(crate) extern "C" fn host_state_take_scanned_cells(
+	operator_id: u64,
+	ctx: *mut ExternCContextRaw,
+	groups_out: *mut ExternCGroupId,
+	groups_cap: usize,
+	groups_len_out: *mut usize,
+	iterator_out: *mut *mut ExternCStateIterator,
+) -> i32 {
+	if ctx.is_null() || groups_out.is_null() || groups_len_out.is_null() || iterator_out.is_null() {
+		return EXTERN_C_ERROR_NULL_PTR;
+	}
+
+	// SAFETY: every pointer is null-checked above; the guest must pass back the ExternCContextRaw the host
+	// handed it for this call, `groups_out` valid and aligned for `groups_cap` ExternCGroupId writes, and
+	// `groups_len_out` and `iterator_out` valid for one write each; no more than `groups_cap` groups are
+	// written, and the handle is freed via state.iterator_free.
+	unsafe {
+		let ctx_handle = &mut *ctx;
+		if !guest_may_address(guest_class(ctx_handle), KeyspaceId::GUEST_WINDOW_CELL) {
+			return EXTERN_C_ERROR_INTERNAL;
+		}
+		let Some(host) = target_host(ctx_handle, operator_id) else {
+			return EXTERN_C_ERROR_INTERNAL;
+		};
+
+		match host.take_scanned_cells() {
+			Ok(cells) if cells.len() > groups_cap => EXTERN_C_ERROR_INTERNAL,
+			Ok(cells) => {
+				let groups: Vec<GroupId> = cells.iter().map(|cell| cell.group).collect();
+				let rows = cells.into_iter().flat_map(|cell| cell.rows).collect();
+				let handle = state_iterator::create_iterator(iterator_entries(rows));
+
+				let iter_ptr = host_alloc(mem::size_of::<StateIteratorInternal>())
+					as *mut StateIteratorInternal;
+				if iter_ptr.is_null() {
+					state_iterator::free_iterator(handle);
+					return EXTERN_C_ERROR_ALLOC;
+				}
+
+				ptr::write(
+					iter_ptr,
+					StateIteratorInternal {
+						handle,
+					},
+				);
+
+				for (index, group) in groups.iter().enumerate() {
+					groups_out.add(index).write(ExternCGroupId {
+						bytes: *group.as_bytes(),
+					});
+				}
+				*groups_len_out = groups.len();
+				*iterator_out = iter_ptr as *mut ExternCStateIterator;
+				EXTERN_C_OK
+			}
+			Err(err) => stash_failure(&*ctx, err),
+		}
+	}
+}
+
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_iterator_next(
 	iterator: *mut ExternCStateIterator,

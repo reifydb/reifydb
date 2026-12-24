@@ -22,7 +22,7 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	state::{
 		batch::StateBatch,
-		timer::{TimerKind, TimerMove},
+		timer::{ScannedCell, TimerKind, TimerMove},
 	},
 };
 use reifydb_flow_async::operator::state::forget_pass_outcome::ForgetPassOutcome;
@@ -360,6 +360,10 @@ impl GuestState for ClassFramedState<'_> {
 		keyspaces: KeyspaceMask,
 	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), SdkError> {
 		State::sweep_bytes(&self.state, groups, limit, keyspaces)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, SdkError> {
+		State::take_scanned_cells(&mut self.state)
 	}
 }
 

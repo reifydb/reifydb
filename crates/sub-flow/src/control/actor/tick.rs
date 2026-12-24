@@ -44,6 +44,7 @@ impl FlowActor {
 						self.publish_tick_holds(state.cursor, holds);
 						self.flow_tracker.record_tick(self.flow_id);
 						self.request_row_scan(state, ctx);
+						self.request_cell_scan(state, ctx);
 					}
 				}
 				Err(e) => {

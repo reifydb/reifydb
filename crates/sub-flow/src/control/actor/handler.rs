@@ -90,6 +90,7 @@ impl Actor for FlowActor {
 			expired: None,
 			forget_scan: 0,
 			row_scan: 0,
+			cell_scan: 0,
 			waits: WaitSpans::default(),
 		};
 
@@ -201,6 +202,13 @@ impl Actor for FlowActor {
 				outcome,
 			} => {
 				self.on_rows_scanned(state, ctx, scan, outcome);
+				Directive::Continue
+			}
+			FlowActorMessage::CellsScanned {
+				scan,
+				outcome,
+			} => {
+				self.on_cells_scanned(state, ctx, scan, outcome);
 				Directive::Continue
 			}
 			FlowActorMessage::ExpireCommitted {

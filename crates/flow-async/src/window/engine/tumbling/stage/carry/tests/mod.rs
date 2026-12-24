@@ -23,7 +23,7 @@ use reifydb_core::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
-		timer::{GroupSweep, StateStore, TimerKind, TimerStore},
+		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerStore},
 	},
 };
 use reifydb_value::{
@@ -441,6 +441,10 @@ impl StateStore for Counted {
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError> {
 		self.inner.group_sweep(groups, limit, keyspaces)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		self.inner.take_scanned_cells()
 	}
 
 	fn get_or_create_row_numbers(
@@ -910,6 +914,11 @@ fn timer(node: &mut Counted, members: &mut [Carried], index: usize) {
 		}
 	});
 	home.flush::<ByDateTime>(node).expect("the cells flush");
+	close_cells(node, members);
+}
+
+fn close_cells(node: &mut Counted, members: &[Carried]) {
+	cells(node, members, &[]).close_scanned::<ByDateTime>(node).expect("the queued cells close");
 }
 
 fn close(node: &mut Counted, members: &mut [Carried], index: usize, first_admitted: u64) -> bool {
@@ -930,6 +939,7 @@ fn close(node: &mut Counted, members: &mut [Carried], index: usize, first_admitt
 		})
 		.expect("the due windows close");
 	home.flush::<ByDateTime>(node).expect("the cells flush");
+	close_cells(node, members);
 	pending
 }
 
@@ -1266,8 +1276,8 @@ fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_when_a_tra
 }
 
 #[test]
-fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_at_flush() {
-	// Without this the long member's seal timer drops a sealed short section and throws its carry away.
+fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_at_the_next_trade() {
+	// Without this a cell the long member's seal left open loses the carry of its sealed short section.
 	let mut node = Counted::default();
 	let mut members = [carried(TICK, 1), carried(HOUR, LONG)];
 	pinned_trade(&mut node, &mut members, &[(ADD, BTC, 0, 1, 10.0)], "open", &OLD_FLUSH_FOLD[0]);
@@ -1276,19 +1286,19 @@ fn a_sealed_section_of_a_short_member_folds_its_carry_into_the_header_at_flush()
 	members[1].sealed = Some(LONG);
 
 	timer(&mut node, &mut members, 1);
-	assert!(section(&mut node, BTC, TICK).is_none(), "the flush drops the sealed section");
+	assert!(section(&mut node, BTC, TICK).is_some(), "a cell that stays open must be left as it was");
 	assert!(section(&mut node, BTC, HOUR).is_some(), "precondition: the long window keeps the cell alive");
-	let header = header(&mut node, BTC, TICK);
-	assert_eq!((header.immutable_up_to, header.immutable_carry), (Some(order(9)), Some(19.0)));
 
 	let next = pinned_trade(
 		&mut node,
 		&mut members,
 		&[(ADD, BTC, 13, 3, 23.0)],
-		"trade after the flush",
+		"trade after the seal",
 		&OLD_FLUSH_FOLD[2],
 	);
 	assert_eq!(next[0][0].3, (23.0, Some(19.0)), "the next window carries in the folded carry");
+	let header = header(&mut node, BTC, TICK);
+	assert_eq!((header.immutable_up_to, header.immutable_carry), (Some(order(9)), Some(19.0)));
 }
 
 #[test]

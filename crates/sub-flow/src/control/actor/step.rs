@@ -95,6 +95,7 @@ impl FlowActor {
 				self.move_lookup_lease(state);
 				self.publish_position(advance_to);
 				self.request_row_scan(state, ctx);
+				self.request_cell_scan(state, ctx);
 				if more {
 					let _ = ctx.self_ref().send(FlowActorMessage::Drain);
 				} else {
@@ -303,8 +304,9 @@ impl FlowActor {
 				self.resume_after_commit(state, ctx, more);
 				self.request_forget_scan(state, ctx);
 				self.request_row_scan(state, ctx);
+				self.request_cell_scan(state, ctx);
 				let held = state.flow_engine.take_forget_pass_held();
-				if !more && (held || state.flow_engine.row_scan_answered()) {
+				if !more && (held || state.flow_engine.scan_answered()) {
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
 			}
@@ -391,7 +393,8 @@ impl FlowActor {
 				self.resume_after_commit(state, ctx, false);
 				self.request_forget_scan(state, ctx);
 				self.request_row_scan(state, ctx);
-				if state.flow_engine.row_scan_answered() {
+				self.request_cell_scan(state, ctx);
+				if state.flow_engine.scan_answered() {
 					let _ = ctx.self_ref().send(FlowActorMessage::TickNow);
 				}
 			}

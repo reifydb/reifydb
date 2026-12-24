@@ -132,6 +132,7 @@ fn every_queue_has_its_table_named_after_the_queue() {
 			"operator_queue_partitioned_row_ttl_entry",
 			"operator_queue_forget_batch",
 			"operator_queue_timer_wheel",
+			"operator_queue_cell_close",
 		]
 	);
 	for queue in OPERATOR_QUEUES {

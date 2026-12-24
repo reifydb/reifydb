@@ -62,6 +62,9 @@ pub(crate) fn message_kind(message: &FlowActorMessage) -> &'static str {
 		FlowActorMessage::RowsScanned {
 			..
 		} => "rows_scanned",
+		FlowActorMessage::CellsScanned {
+			..
+		} => "cells_scanned",
 		FlowActorMessage::CheckpointNow {
 			..
 		} => "checkpoint_now",

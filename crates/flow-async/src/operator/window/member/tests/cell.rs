@@ -23,11 +23,12 @@ use crate::{
 		window::operator::WindowOperator,
 	},
 	transaction::deferred::DeferredTransaction,
-	window::engine::tumbling::home::cell::stored::StoredCell,
+	window::{driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell},
 };
 
 const HOUR_SEALED: i64 = 4_000_000;
 const UNEVEN: [i64; 2] = [120_000, 300_000];
+const SLICED_PAIRS: usize = SealRowsPerFire::MAX.rows() * 3 + 1;
 
 fn steps() -> Vec<Step> {
 	vec![
@@ -250,6 +251,77 @@ fn a_shorter_members_seal_leaves_the_cell_as_it_was() {
 	assert!(!fired.fired.is_empty(), "the one second window's seal is due");
 	assert!(fired.fired.iter().all(|timer| timer.key.as_slice() == [0]), "only member 0 has a timer due");
 	assert_eq!(rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL), cell);
+}
+
+fn trade_pairs(txn: &mut DeferredTransaction, group: &mut WindowOperator, first: usize, at_ms: i64) {
+	// One batch per pair, otherwise all pairs share one seal queue row and a single slice takes them all.
+	for pair in first..first + SLICED_PAIRS {
+		let number = u64::try_from(pair).expect("a test pair fits in u64");
+		let key = i32::try_from(pair).expect("a test pair fits in i32");
+		apply(txn, group, pair, vec![insert(number, key, at_ms, 10)]);
+	}
+}
+
+fn sliced(fired: &Emitted) -> bool {
+	fired.fired.iter().any(|timer| timer.kind == TimerKind::SealSlice)
+}
+
+#[test]
+fn the_longest_seal_deletes_every_stopped_cell_when_it_takes_many_slices() {
+	// Fails when a later slice leaves the shorter members open: the cell is written back and never deleted.
+	let engine = TestEngine::new();
+	let mut txn = txn_at(&engine, 1);
+	let mut group = group_window();
+	trade_pairs(&mut txn, &mut group, 0, 500);
+	assert_eq!(rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL).len(), SLICED_PAIRS);
+
+	let fired = advance(&mut txn, &mut group, 3_601_000);
+
+	assert!(sliced(&fired), "the pairs must not fit in one slice");
+	assert_eq!(
+		rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL).len(),
+		0,
+		"every member sealed every window of every pair, so no cell row may remain"
+	);
+}
+
+#[test]
+fn a_sliced_seal_keeps_the_cell_of_a_pair_with_an_open_window() {
+	// Fails when a slice deletes or trims a cell whose windows are still open: the pair loses its totals.
+	let engine = TestEngine::new();
+	let mut txn = txn_at(&engine, 1);
+	let mut group = group_window();
+	trade_pairs(&mut txn, &mut group, 0, 500);
+	let stopped = rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL);
+	trade_pairs(&mut txn, &mut group, SLICED_PAIRS, 600);
+	trade_pairs(&mut txn, &mut group, SLICED_PAIRS, 3_700_000);
+	let mut trading = rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL);
+	trading.retain(|row| !stopped.contains(row));
+	assert_eq!(trading.len(), SLICED_PAIRS);
+
+	let fired = advance(&mut txn, &mut group, 3_601_000);
+
+	assert!(sliced(&fired), "the pairs must not fit in one slice");
+	let kept = rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL);
+	for row in &trading {
+		assert!(kept.contains(row), "a trading pair must keep its cell byte for byte: {row}");
+	}
+}
+
+#[test]
+fn a_shorter_members_sliced_seal_leaves_every_cell_as_it_was() {
+	// Fails when a slice of any member marks the others: the second's seal rewrites cells it has no part in.
+	let engine = TestEngine::new();
+	let mut txn = txn_at(&engine, 1);
+	let mut group = group_window();
+	trade_pairs(&mut txn, &mut group, 0, 500);
+	let cells = rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL);
+
+	let fired = advance(&mut txn, &mut group, 5_000);
+
+	assert!(sliced(&fired), "the pairs must not fit in one slice");
+	assert!(fired.fired.iter().all(|timer| timer.key.as_slice() == [0]), "only member 0 has a timer due");
+	assert_eq!(rows_in(&mut txn, NODE, KeyspaceId::WINDOW_CELL), cells);
 }
 
 #[test]

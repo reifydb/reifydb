@@ -22,16 +22,20 @@ use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::{
 	operator::{
-		state::seal::coord::Coord,
+		state::seal::{coord::Coord, domain::SealDomain},
 		state_access::{TypedBatch, batch, set},
 	},
 	window::{
 		accumulator::{TailShare, WindowAccumulator},
+		driver::store::WindowStore,
 		engine::{
 			KeyspaceFamily, WindowStateKey,
 			tumbling::{
 				WindowSlot,
-				home::cell::stored::StoredCell,
+				home::cell::{
+					close::{fold_sealed_sections, is_spent},
+					stored::StoredCell,
+				},
 				stage::{NoCarry, Stage},
 			},
 		},
@@ -419,7 +423,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		Ok(())
 	}
 
-	pub(crate) fn flush<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
+	pub(crate) fn flush<C: SealDomain>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
 	where
 		A: TailShare<C>,
 	{
@@ -429,32 +433,19 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 				self.seated
 			);
 		}
-		self.load_due::<C>(store)?;
+		match C::arms_timer() {
+			true => self.queue_due(store)?,
+			false => self.load_due::<C>(store)?,
+		}
 		let mut sets = Vec::new();
 		let mut removes = Vec::new();
 		for mut held in self.held.drain(..) {
 			let before = held.cell.sections.len();
-			let sealed_below = &self.sealed_below;
-			for section in take(&mut held.cell.sections) {
-				if sealed_below.get(&section.member).is_none_or(|below| section.start >= *below) {
-					held.cell.sections.push(section);
-				} else {
-					St::fold_sealed(
-						&mut held.cell.headers,
-						section.member,
-						section.start,
-						&section.slot.extra,
-					);
-				}
-			}
+			fold_sealed_sections::<A, St>(&mut held.cell, &self.sealed_below);
 			if held.cell.sections.len() != before {
 				held.dirty = true;
 			}
-			let mut empty = held.cell.sections.is_empty();
-			if empty && held.dirty {
-				St::trim(&mut held.cell.headers, sealed_below);
-				empty = !St::lists_any(&held.cell.headers);
-			}
+			let empty = held.dirty && is_spent::<A, St>(&mut held.cell, &self.sealed_below);
 			match (held.dirty, empty, held.stored) {
 				(false, ..) | (true, true, false) => {}
 				(true, true, true) => removes.push(held.key),
@@ -475,6 +466,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 }
 
 mod chain;
+mod close;
 pub mod stored;
 #[cfg(test)]
 mod tests;

@@ -25,7 +25,10 @@ use crate::{
 			hooks::group_identity,
 			member::{fired_member, member_windows, total_drops},
 			operator::WindowedOperator,
-			row::{Housing, RowDriver, stage::DriverStage},
+			row::{
+				Housing, RowDriver,
+				stage::{DriverStage, Home},
+			},
 			rows::SdkRows,
 			window_engine_config,
 		},
@@ -82,6 +85,9 @@ where
 	}
 
 	fn on_timer(&mut self, ctx: &mut impl GuestContext, timer: Timer<'_>) -> Result<(), SdkError> {
+		if timer.kind == TimerKind::CellClose {
+			return self.close_cells(ctx);
+		}
 		let Self {
 			aggregator,
 			members,
@@ -93,15 +99,6 @@ where
 			}
 			None => SlotHome::default(),
 		};
-		let fired = S::state(fired_member(A::NAME, members, S::scope, &timer)?.0);
-		if timer.kind == TimerKind::Seal && cells.as_ref().is_some_and(|housing| housing.longest == Some(fired))
-		{
-			for member in members.iter().filter(|member| S::state(member) != fired) {
-				if let Some(below) = S::sealed_below(member, ctx)? {
-					home.seal_member_below(S::state(member), below);
-				}
-			}
-		}
 		let (member, timer) = fired_member(A::NAME, members, S::scope, &timer)?;
 		let emitted = S::on_timer(member, aggregator, ctx, timer, &mut home)?;
 		home.flush::<A::Coord>(&mut GuestAsHost(ctx))?;
@@ -136,6 +133,31 @@ where
 			Self::emit_batches(ctx, S::scope(member).target(), &inserts, &updates, &removes)?;
 		}
 		home.flush::<A::Coord>(&mut GuestAsHost(ctx))?;
+		Ok(())
+	}
+}
+
+impl<A, S> RowDriver<A, S>
+where
+	A: WindowedOperator + 'static,
+	A::Output: Row,
+	for<'a> &'a A::GroupKey: IntoEncodedKey,
+	S: DriverStage<A>,
+{
+	fn close_cells(&mut self, ctx: &mut impl GuestContext) -> Result<(), SdkError> {
+		let Some(housing) = &self.cells else {
+			return Err(SdkError::OperatorError(format!(
+				"{}: a cell close timer fired on a window that keeps no cells",
+				A::NAME
+			)));
+		};
+		let mut home: Home<A, S> = SlotHome::cell(housing.family, housing.longest);
+		for member in &self.members {
+			if let Some(below) = S::sealed_below(member, ctx)? {
+				home.seal_member_below(S::state(member), below);
+			}
+		}
+		home.close_scanned::<A::Coord>(&mut GuestAsHost(ctx))?;
 		Ok(())
 	}
 }

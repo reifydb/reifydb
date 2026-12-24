@@ -10,8 +10,12 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
-	state::batch::{StateBatch, check_batch_keys},
+	state::{
+		batch::{StateBatch, check_batch_keys},
+		timer::ScannedCell,
+	},
 };
+use reifydb_flow_async::operator::state::cell_close::scanned_cells;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -126,6 +130,15 @@ impl<'a> State<'a> {
 			framed_rows.push((framed(k)?, EncodedPodRow::from(row)));
 		}
 		Ok((framed_rows, complete))
+	}
+
+	pub fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, SdkError> {
+		let (groups, rows) = extern_c::take_scanned_cells(self.ctx)?;
+		let mut framed_rows = Vec::with_capacity(rows.len());
+		for (k, row) in rows {
+			framed_rows.push((framed(k)?, EncodedPodRow::from(row)));
+		}
+		Ok(scanned_cells(&groups, framed_rows))
 	}
 }
 

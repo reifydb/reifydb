@@ -6,7 +6,7 @@ use reifydb_core::{
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
-	state::batch::StateBatch,
+	state::{batch::StateBatch, timer::ScannedCell},
 };
 
 use crate::{
@@ -147,6 +147,12 @@ impl GuestState for InProcessState<'_> {
 		let sweep = unsafe { (*self.host).group_sweep(groups, limit, guest_sweep_mask(keyspaces)) }
 			.map_err(to_sdk_err)?;
 		Ok((sweep.rows, sweep.complete))
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, SdkError> {
+		// SAFETY: host is the &'a mut dyn HostContext InProcessContext::new was built from;
+		// PhantomData keeps that borrow live for 'a and this handle holds it exclusively.
+		unsafe { (*self.host).take_scanned_cells() }.map_err(to_sdk_err)
 	}
 
 	fn last_bytes(

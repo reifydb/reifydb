@@ -26,6 +26,7 @@ pub fn create_host_callbacks() -> OperatorCallbacks {
 			remove: state::host_state_remove,
 			range: state::range::host_state_range,
 			sweep: state::range::host_state_sweep,
+			take_scanned_cells: state::range::host_state_take_scanned_cells,
 			iterator_next: state::range::host_state_iterator_next,
 			iterator_free: state::range::host_state_iterator_free,
 			batch_read: state::host_state_batch_read,

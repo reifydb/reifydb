@@ -16,7 +16,7 @@ use reifydb_core::{
 		batch::StateBatch,
 		operator_queue::{OperatorQueueAccess, OperatorQueueEntry},
 		per_key,
-		timer::{GroupSweep, StateStore, TimerKind, TimerStore},
+		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerStore, sweep_order},
 	},
 };
 use reifydb_store_operator::operator_queue::map::OperatorQueue;
@@ -27,7 +27,12 @@ use reifydb_value::{
 };
 
 use crate::{
-	operator::state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
+	engine::cell_scans::queued_pair,
+	operator::state::{
+		cell_close::{cell_keyspaces, scanned_cells},
+		forget_pass::IdentityForgetPass,
+		forget_pass_outcome::ForgetPassOutcome,
+	},
 	timer::Timer,
 };
 
@@ -62,6 +67,7 @@ pub(crate) struct MockStore {
 	rows: HashMap<(GroupId, Vec<u8>), u64>,
 	next_row: u64,
 	timers: Option<Vec<RecordedTimer>>,
+	cell_closes: Vec<DateTime>,
 	flow_watermark: Option<DateTime>,
 	batch_time: Option<DateTime>,
 	rows_visited: usize,
@@ -208,6 +214,10 @@ impl MockStore {
 
 impl TimerStore for MockStore {
 	fn arm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError> {
+		if self.timers.is_none() && kind == TimerKind::CellClose {
+			self.cell_closes.push(due);
+			return Ok(());
+		}
 		self.record_timer(RecordedTimer::armed(due, kind, key.clone()))
 	}
 
@@ -423,6 +433,16 @@ impl StateStore for MockStore {
 		keyspaces: KeyspaceMask,
 	) -> Result<GroupSweep, ValueError> {
 		per_key::group_sweep(self, groups, limit, keyspaces)
+	}
+
+	fn take_scanned_cells(&mut self) -> Result<Vec<ScannedCell>, ValueError> {
+		let groups = self
+			.operator_queue_peek(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE, Bound::Unbounded, usize::MAX)?
+			.iter()
+			.map(|(key, _)| queued_pair(key))
+			.collect::<Result<Vec<GroupId>, ValueError>>()?;
+		let rows = self.group_sweep(&sweep_order(&groups), usize::MAX, cell_keyspaces())?.rows;
+		Ok(scanned_cells(&groups, rows))
 	}
 
 	fn remove_row_number(&mut self, group: GroupId, keys: &[EncodedKey]) -> Result<(), ValueError> {

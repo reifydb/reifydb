@@ -42,7 +42,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	engine::forget_scans::ForgetScans,
+	engine::{cell_scans::CellScans, forget_scans::ForgetScans},
 	operator::state::{
 		due::{managed_due_key, managed_latest_key},
 		forget_pass::dequeue,
@@ -183,6 +183,7 @@ pub struct TxnHostContext<'a, T: FlowTransaction> {
 	batch_time: DateTime,
 	forget: Option<Duration>,
 	scans: Option<&'a mut ForgetScans>,
+	cell_scans: Option<&'a mut CellScans>,
 	#[cfg(test)]
 	pub dictionary_resolves: usize,
 }
@@ -202,6 +203,7 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 			batch_time,
 			forget,
 			scans: None,
+			cell_scans: None,
 			#[cfg(test)]
 			dictionary_resolves: 0,
 		}
@@ -209,6 +211,11 @@ impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
 
 	pub fn with_scans(mut self, scans: &'a mut ForgetScans) -> Self {
 		self.scans = Some(scans);
+		self
+	}
+
+	pub fn with_cell_scans(mut self, scans: &'a mut CellScans) -> Self {
+		self.cell_scans = Some(scans);
 		self
 	}
 

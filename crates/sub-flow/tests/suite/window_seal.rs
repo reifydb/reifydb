@@ -688,3 +688,27 @@ fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 		"the row's session sealed, so its index entry must be dropped"
 	);
 }
+
+#[test]
+fn the_cells_of_pairs_that_stopped_trading_are_deleted_in_a_running_flow() {
+	// Fails when the running flow never asks for a cell scan: a stopped pair's cell stays for good.
+	let db = TestDb::builder().running_clock().with_flow(|f| f).sqlite_memory();
+	db.admin("CREATE NAMESPACE app");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE DEFERRED WINDOWED VIEW GROUP app::grp { g: int32, total: int64 } WITH { members: [ \
+		  { view: app::grp_1s, duration: 1s }, { view: app::grp_10s, duration: 10s } ] } AS { \
+		  FROM app::t WINDOW TUMBLING { total: math::sum(v) } BY { g } WITH { drop: 0s } }");
+	let cells = || keyspace_keys(&db, "WINDOW_CELL");
+
+	db.command(
+		r#"INSERT app::t [{ id: 1, g: 1, v: 5, ts: "2026-01-01T00:00:00Z" },
+		{ id: 2, g: 2, v: 6, ts: "2026-01-01T00:00:00Z" }]"#,
+	);
+	db.await_row_count_advancing("FROM app::grp_10s", 2, TIMEOUT);
+	assert_eq!(db.await_value(2, TIMEOUT, cells), 2, "precondition: one cell per pair");
+
+	db.command(r#"INSERT app::t [{ id: 3, g: 3, v: 7, ts: "2026-01-01T00:01:00Z" }]"#);
+	db.await_row_count_advancing("FROM app::grp_10s", 3, TIMEOUT);
+
+	assert_eq!(db.await_value(1, TIMEOUT, cells), 1, "only the pair that still trades may keep its cell");
+}

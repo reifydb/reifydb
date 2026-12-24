@@ -15,7 +15,8 @@ use reifydb_core::{
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
 };
 use reifydb_flow_async::window::{
-	coord::ByU8, engine::tumbling::home::cell::stored::StoredCell, settings::WindowSettings, span::WindowSpan,
+	coord::ByU8, driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
+	settings::WindowSettings, span::WindowSpan,
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -53,6 +54,7 @@ const HOUR_SEALED: u64 = 4_000_000;
 const UNEVEN: [u64; 2] = [120_000, 300_000];
 const SLOT_SIZES: [u64; 2] = [10, 30];
 const SLOT_DROP: u64 = 2;
+const SLICED_PAIRS: usize = SealRowsPerFire::MAX.rows() * 3 + 1;
 
 type InProcessProbe = InProcessOperatorHarness<RowDriver<Probe>>;
 
@@ -222,7 +224,8 @@ fn a_cell_group_emits_what_three_single_views_emit_through_seal_and_rollover() {
 				}
 			}
 			Step::Watermark(ms) => {
-				let fired = advance(&mut group, ms);
+				let closes = group.cell_closes();
+				let fired = advance(&mut group, ms) - (group.cell_closes() - closes);
 				let alone: usize = singles.iter_mut().map(|single| advance(single, ms)).sum();
 				assert_eq!(fired, alone, "step {at}: the group fires the timers its single views fire");
 			}
@@ -278,6 +281,26 @@ fn the_longest_members_seal_deletes_the_cell_of_a_pair_with_no_open_window() {
 	);
 	insert(&mut group, 4, "BTC", 3_700_500);
 	assert_eq!(held(&group, NODE, KeyspaceId::GUEST_WINDOW_CELL), 1);
+}
+
+#[test]
+fn the_longest_seal_deletes_every_stopped_cell_when_it_takes_many_slices() {
+	// Fails when a later slice leaves the shorter members open: the cell is written back and never deleted.
+	let mut group = probe(1, group_with(DROP));
+	for pair in 0..SLICED_PAIRS {
+		insert(&mut group, pair as u64 + 1, &format!("PAIR{pair}"), 0);
+	}
+	advance(&mut group, 200_000);
+	assert_eq!(held(&group, NODE, KeyspaceId::GUEST_WINDOW_CELL), SLICED_PAIRS);
+
+	let fired = advance(&mut group, 3_603_000);
+
+	assert!(fired >= 4, "the hour's seal must take one slice per batch of rows, it took {fired}");
+	assert_eq!(
+		held(&group, NODE, KeyspaceId::GUEST_WINDOW_CELL),
+		0,
+		"every member sealed every window of every pair, so no cell row may remain"
+	);
 }
 
 #[test]
@@ -406,7 +429,8 @@ fn an_uneven_cell_group_emits_what_its_two_single_views_emit_while_the_pair_keep
 				}
 			}
 			Step::Watermark(ms) => {
-				let fired = advance(&mut group, ms);
+				let closes = group.cell_closes();
+				let fired = advance(&mut group, ms) - (group.cell_closes() - closes);
 				let alone: usize = singles.iter_mut().map(|single| advance(single, ms)).sum();
 				assert_eq!(fired, alone, "step {at}: the group fires the timers its single views fire");
 			}

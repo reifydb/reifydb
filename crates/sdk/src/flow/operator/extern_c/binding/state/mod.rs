@@ -13,6 +13,7 @@ use reifydb_core::{
 	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	state::batch::StateBatch,
 };
+use reifydb_flow_async::operator::state::cell_close::CELL_SCAN_PAIRS;
 use reifydb_value::util::cowvec::CowVec;
 use tracing::{Span, instrument};
 
@@ -47,6 +48,8 @@ const BOUND_UNBOUNDED: u8 = 0;
 const BOUND_INCLUDED: u8 = 1;
 const BOUND_EXCLUDED: u8 = 2;
 const ITERATOR_BATCH_CAP: usize = 256;
+
+type ScannedRows = Vec<(EncodedKey, EncodedBytes)>;
 
 fn wire_group(group: GroupId) -> ExternCGroupId {
 	ExternCGroupId {
@@ -331,6 +334,37 @@ pub(crate) fn sweep(
 		}
 
 		Ok((collect_iterator_results(ctx, iterator)?, complete != 0))
+	}
+}
+
+pub(crate) fn take_scanned_cells(ctx: &ExternCContext) -> Result<(Vec<GroupId>, ScannedRows), SdkError> {
+	let mut groups = [wire_group(GroupId::ROOT); CELL_SCAN_PAIRS];
+	let mut groups_len = 0usize;
+	let mut iterator: *mut ExternCStateIterator = null_mut();
+
+	// SAFETY: ExternCContext::new asserts ctx.ctx is non-null and the host keeps the ExternCContextRaw valid
+	// for the whole guest call; the group array holds CELL_SCAN_PAIRS slots, the capacity passed with it, and
+	// outlives the callback with the length slot. The handle the host opens is passed once to
+	// collect_iterator_results, which owns and frees it.
+	unsafe {
+		let result = ((*ctx.ctx).callbacks.state.take_scanned_cells)(
+			ctx.target().0,
+			ctx.ctx,
+			groups.as_mut_ptr(),
+			groups.len(),
+			&mut groups_len,
+			&mut iterator,
+		);
+
+		if result != EXTERN_C_OK {
+			return Err(SdkError::Other(format!(
+				"host_state_take_scanned_cells failed with code {}",
+				result
+			)));
+		}
+
+		let rows = collect_iterator_results(ctx, iterator)?;
+		Ok((groups[..groups_len].iter().map(|group| GroupId::from_bytes(group.bytes)).collect(), rows))
 	}
 }
 

@@ -2,10 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 mod drain;
-mod forget;
 mod handler;
 mod lifecycle;
-mod row_scan;
+mod scan;
 mod spans;
 mod step;
 mod tick;
@@ -51,10 +50,7 @@ use crate::{
 		slice::{HoldCache, SliceComputer, SliceConfig},
 	},
 	control::{
-		actor::spans::WaitSpans,
-		health::FlowHealthRegistry,
-		scanner::{ForgetScan, rows::RowScan},
-		supervisor::FlowSupervisorMessage,
+		actor::spans::WaitSpans, health::FlowHealthRegistry, scanner::Scan, supervisor::FlowSupervisorMessage,
 	},
 	marker::MarkerMap,
 	progress::{pull_limit::PullLimit, tracker::FlowPositionTracker},
@@ -67,8 +63,7 @@ pub struct FlowActorParams {
 	pub terminal_committer: ActorRef<CommitterMessage>,
 	pub queue: CommitQueue,
 	pub loader: ActorRef<CommitLoaderMessage>,
-	pub scanner: ActorRef<ForgetScan>,
-	pub row_scanner: ActorRef<RowScan>,
+	pub scanner: ActorRef<Scan>,
 	pub control: PullLimit,
 	pub custom_operators: CustomOperators,
 	pub substrate: FlowSubstrate,
@@ -99,8 +94,7 @@ pub struct FlowActor {
 	terminal_committer: ActorRef<CommitterMessage>,
 	queue: CommitQueue,
 	loader: ActorRef<CommitLoaderMessage>,
-	scanner: ActorRef<ForgetScan>,
-	row_scanner: ActorRef<RowScan>,
+	scanner: ActorRef<Scan>,
 	control: PullLimit,
 	custom_operators: CustomOperators,
 	substrate: FlowSubstrate,
@@ -214,6 +208,7 @@ pub struct FlowActorState {
 	expired: Option<Pending>,
 	forget_scan: u64,
 	row_scan: u64,
+	cell_scan: u64,
 	waits: WaitSpans,
 }
 
@@ -245,7 +240,6 @@ impl FlowActor {
 			queue: params.queue,
 			loader: params.loader,
 			scanner: params.scanner,
-			row_scanner: params.row_scanner,
 			control: params.control,
 			custom_operators: params.custom_operators,
 			substrate: params.substrate,
