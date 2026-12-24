@@ -1037,7 +1037,7 @@ fn a_data_commit_that_held_a_forget_pass_asks_for_its_own_tick() {
 		assert!(h.await_position_at_least(target, seconds(5)).is_some(), "the wake must settle");
 	}
 
-	let forgotten = h.poll_until(seconds(5), || Some(held_rows(&store)).filter(|held| *held <= 4));
+	let forgotten = h.poll_until(|| Some(held_rows(&store)).filter(|held| *held <= 4), seconds(5));
 	assert!(
 		forgotten.is_some(),
 		"each row moved the watermark past the row before it, so only the newest row may still be held; {} state \
