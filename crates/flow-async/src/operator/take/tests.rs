@@ -274,3 +274,187 @@ fn a_held_row_updated_to_a_newer_time_stays_one_update() {
 	assert_eq!(removed(&after), vec![11], "the moved row must rank by its new time, so row 11 is now the oldest");
 	assert_eq!(inserted(&after), vec![7]);
 }
+
+fn replay(held: &mut BTreeMap<u64, (Value, Value)>, diffs: &[Diff]) {
+	// A subscriber applies diffs in order; an update or remove of a row it does not hold is a broken stream.
+	let layout = row_layout();
+	let cells = |rows: &[Row]| -> Vec<(u64, (Value, Value))> {
+		let numbers = row_values(&layout, rows, SystemColumn::RowNumbers.name());
+		let times = row_values(&layout, rows, SystemColumn::Time.name());
+		let values = row_values(&layout, rows, "n");
+		numbers.into_iter().map(row_number).zip(values.into_iter().zip(times)).collect()
+	};
+	for diff in diffs {
+		match diff {
+			Diff::Insert {
+				post,
+				..
+			} => {
+				for (number, cell) in cells(post) {
+					assert_eq!(held.insert(number, cell), None, "row {number} was inserted twice");
+				}
+			}
+			Diff::Update {
+				pre,
+				post,
+				..
+			} => {
+				for ((number, old), (_, new)) in cells(pre).into_iter().zip(cells(post)) {
+					let known = held.insert(number, new);
+					assert_eq!(known, Some(old), "row {number} was updated from another value");
+				}
+			}
+			Diff::Remove {
+				pre,
+				..
+			} => {
+				for (number, old) in cells(pre) {
+					let known = held.remove(&number).map(|(value, _)| value);
+					assert_eq!(known, Some(old.0), "row {number} was removed with another value");
+				}
+			}
+		}
+	}
+}
+
+#[test]
+fn a_held_row_updated_and_then_evicted_by_the_same_diff_leaves_the_subscriber() {
+	// The update must be announced before the removal, otherwise it writes the evicted row back.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 1);
+	let mut held = BTreeMap::new();
+	replay(&mut held, &feed(&mut op, &mut txn, row(10, 1, 1_000)));
+	replay(&mut held, &feed(&mut op, &mut txn, row(20, 2, 2_000)));
+
+	let pre = [row(20, 2, 2_000), row(10, 1, 1_000)].concat();
+	let post = [row(21, 2, 2_000), row(11, 1, 3_000)].concat();
+	replay(&mut held, &feed_update(&mut op, &mut txn, pre, post));
+
+	assert_eq!(held.into_keys().collect::<Vec<_>>(), vec![1], "a take of one must leave one row");
+}
+
+#[test]
+fn a_held_row_updated_and_then_evicted_by_a_pruned_row_leaves_the_subscriber() {
+	// A pruned row re-enters as a new one, so it must evict in the same order as a re-ranked candidate.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 1);
+	let mut held = BTreeMap::new();
+	for number in 1..=6u64 {
+		replay(&mut held, &feed(&mut op, &mut txn, row(number as i32, number, number as i64 * 1_000)));
+	}
+
+	let pre = [row(6, 6, 6_000), row(1, 1, 1_000)].concat();
+	let post = [row(60, 6, 6_000), row(10, 1, 9_000)].concat();
+	replay(&mut held, &feed_update(&mut op, &mut txn, pre, post));
+
+	assert_eq!(held.into_keys().collect::<Vec<_>>(), vec![1], "a take of one must leave one row");
+}
+
+#[test]
+fn updates_of_many_rows_at_once_always_leave_the_newest_rows() {
+	// Every order of value and time moves inside one diff must replay to exactly the newest rows.
+	for seed in 1..=300u64 {
+		let mut random = seed.wrapping_mul(0x9E3779B97F4A7C15) | 1;
+		let mut next = |bound: u64| {
+			random ^= random << 13;
+			random ^= random >> 7;
+			random ^= random << 17;
+			random % bound
+		};
+		let limit = 1 + next(3) as usize;
+		let count = 2 + next(limit as u64 * 5 - 1);
+		let engine = TestEngine::new();
+		let mut txn = engine.flow_txn().deferred();
+		let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), limit);
+		let mut held = BTreeMap::new();
+		let mut live: BTreeMap<u64, (i32, i64)> =
+			(1..=count).map(|number| (number, (0, 1_000 * (1 + next(9) as i64)))).collect();
+		let first = live.iter().map(|(number, (n, time))| row(*n, *number, *time)).collect::<Vec<_>>().concat();
+		replay(&mut held, &feed(&mut op, &mut txn, first));
+
+		for step in 1..=6 {
+			let mut picked: Vec<u64> = live.keys().copied().filter(|_| next(2) == 0).collect();
+			if next(2) == 0 {
+				picked.reverse();
+			}
+			let (mut pre, mut post) = (Vec::new(), Vec::new());
+			for number in picked {
+				let (n, time) = live[&number];
+				let moved = if next(2) == 0 {
+					time
+				} else {
+					1_000 * (1 + next(9) as i64)
+				};
+				pre.extend(row(n, number, time));
+				post.extend(row(step, number, moved));
+				live.insert(number, (step, moved));
+			}
+			replay(&mut held, &feed_update(&mut op, &mut txn, pre, post));
+
+			let mut newest: Vec<(i64, u64)> =
+				live.iter().map(|(number, (_, time))| (*time, *number)).collect();
+			newest.sort_unstable_by(|a, b| b.cmp(a));
+			newest.truncate(limit);
+			let expected: BTreeMap<u64, (Value, Value)> = newest
+				.into_iter()
+				.map(|(time, number)| {
+					let at = DateTime::from_nanos(time);
+					(number, (Value::Int32(live[&number].0), Value::DateTime(at)))
+				})
+				.collect();
+			assert_eq!(held, expected, "seed {seed} step {step} limit {limit}");
+		}
+	}
+}
+
+#[test]
+fn a_held_row_updated_twice_by_one_diff_replays_in_order() {
+	// The second update moves the time; the first must still come before it, otherwise the old value wins.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 2);
+	let mut held = BTreeMap::new();
+	replay(&mut held, &feed(&mut op, &mut txn, row(10, 1, 1_000)));
+
+	let pre = [row(10, 1, 1_000), row(11, 1, 1_000)].concat();
+	let post = [row(11, 1, 1_000), row(12, 1, 2_000)].concat();
+	replay(&mut held, &feed_update(&mut op, &mut txn, pre, post));
+
+	assert_eq!(held[&1], (Value::Int32(12), Value::DateTime(DateTime::from_nanos(2_000))));
+}
+
+#[test]
+fn an_update_that_evicts_nothing_announces_new_rows_first_and_updates_in_input_order() {
+	// A history view numbers its rows by this order, so it must never depend on a hash.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let mut op = TakeOperator::new(Some(row_layout()), OperatorId(1), 20);
+	let order = [5u64, 2, 9, 1, 8, 3, 7, 4, 6];
+	let of = |n: i32| order.iter().map(|number| row(n, *number, 1_000)).collect::<Vec<_>>().concat();
+	feed(&mut op, &mut txn, of(0));
+
+	let pre = [of(0), row(0, 30, 2_000)].concat();
+	let post = [of(1), row(1, 30, 2_000)].concat();
+	let diffs = feed_update(&mut op, &mut txn, pre, post);
+
+	let [
+		Diff::Insert {
+			post: new,
+			..
+		},
+		Diff::Update {
+			post: updated,
+			..
+		},
+	] = diffs.as_slice()
+	else {
+		panic!("expected one insert and then one update, got {diffs:?}");
+	};
+	let numbers = |rows: &[Row]| -> Vec<u64> {
+		row_values(&row_layout(), rows, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
+	};
+	assert_eq!(numbers(new), vec![30]);
+	assert_eq!(numbers(updated), order);
+}

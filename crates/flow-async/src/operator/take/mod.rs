@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, HashMap, HashSet},
+	mem,
 	sync::Arc,
 };
 
@@ -235,6 +236,7 @@ pub(crate) struct Output {
 	post: Arc<[Row]>,
 	epochs: Vec<Vec<Group>>,
 	seen: HashSet<RowNumber>,
+	deferred: HashMap<RowNumber, Vec<usize>>,
 }
 
 impl Output {
@@ -245,6 +247,28 @@ impl Output {
 			post,
 			epochs: vec![Vec::new()],
 			seen: HashSet::new(),
+			deferred: HashMap::new(),
+		}
+	}
+
+	fn defer_update(&mut self, row_number: RowNumber, row_idx: usize) {
+		self.deferred.entry(row_number).or_default().push(row_idx);
+	}
+
+	fn announce_update(&mut self, row_number: RowNumber) {
+		for row_idx in self.deferred.remove(&row_number).unwrap_or_default() {
+			self.group(Kind::Update, Source::Input, row_number).indices.push(row_idx);
+		}
+	}
+
+	fn announce_deferred(&mut self) {
+		let mut rows: Vec<(usize, RowNumber)> = mem::take(&mut self.deferred)
+			.into_iter()
+			.flat_map(|(row_number, indices)| indices.into_iter().map(move |row_idx| (row_idx, row_number)))
+			.collect();
+		rows.sort_unstable();
+		for (row_idx, row_number) in rows {
+			self.input(Kind::Update, row_number, row_idx);
 		}
 	}
 
@@ -258,10 +282,12 @@ impl Output {
 	}
 
 	fn input(&mut self, kind: Kind, row_number: RowNumber, row_idx: usize) {
+		self.announce_update(row_number);
 		self.group(kind, Source::Input, row_number).indices.push(row_idx);
 	}
 
 	fn stored(&mut self, kind: Kind, row_number: RowNumber, timed: bool, encoded: Option<EncodedBytes>) {
+		self.announce_update(row_number);
 		let source = Source::Stored {
 			timed,
 		};

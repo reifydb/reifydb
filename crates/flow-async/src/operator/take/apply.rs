@@ -80,7 +80,6 @@ impl TakePlan {
 		let times = post.times();
 		let encoded = encode_take_rows(&schema, &post)?;
 		let mut output = Output::new(schema, pre.rows, Arc::clone(&post.rows));
-		let mut updated: Vec<(RowNumber, usize)> = Vec::new();
 		let mut fresh: Vec<(RowNumber, usize, usize)> = Vec::new();
 		let mut pending: HashMap<RowNumber, usize> = HashMap::new();
 
@@ -95,7 +94,7 @@ impl TakePlan {
 
 			if let Some(slot) = state.by_row.get_mut(&row_number) {
 				slot.2 = is_timed(&encoded[row_idx])?;
-				updated.push((row_number, row_idx));
+				output.defer_update(row_number, row_idx);
 				rows.fresh.insert(row_number, encoded[row_idx].clone());
 				continue;
 			}
@@ -115,10 +114,7 @@ impl TakePlan {
 			fresh.push((row_number, row_idx, 1));
 		}
 		self.admit_batch(state, rows, fresh, &times, &encoded, &mut output)?;
-
-		for (row_number, row_idx) in updated {
-			output.input(Kind::Update, row_number, row_idx);
-		}
+		output.announce_deferred();
 		Ok(Some(output))
 	}
 
