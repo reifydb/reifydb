@@ -160,4 +160,19 @@ describe('Float32Value', () => {
             expect(float32.valueOf()).toBe(0);
         });
     });
+
+    describe('text', () => {
+        it.each(['45.789', '0.1', '-3.4028235e+38', '16777216', '1.175494e-38', '0'])('shows %s as it was written', (text) => {
+            // The digits past float32 precision are noise that nobody entered.
+            expect(Float32Value.parse(text).toString()).toBe(text);
+        });
+
+        it('reads back as exactly the same value', () => {
+            // One digit too few would change the value on the way to the server.
+            for (const n of [1 / 3, 45.789, 0.1, 123456.789, 1.0000001, 9.999999e-7, 8388609.5]) {
+                const value = new Float32Value(n);
+                expect(Float32Value.parse(value.encode().value as string).value).toBe(value.value);
+            }
+        });
+    });
 });

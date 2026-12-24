@@ -68,6 +68,10 @@ export function decode(pair: TypeValuePair): Value {
         return new RecordValue(fields);
     }
 
+    if (describeType(pair.type) === 'Any') {
+        return new Utf8Value(typeof pair.value === 'string' ? pair.value : JSON.stringify(pair.value));
+    }
+
     if (pair.type === 'Bool' && typeof pair.value === 'boolean') {
         return new BoolValue(pair.value);
     }

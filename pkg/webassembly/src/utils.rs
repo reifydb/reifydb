@@ -2,9 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use js_sys::{Array, JSON, Object, Reflect};
-use reifydb_codec::{frame::Frame, json::to::convert_frames};
+use reifydb_codec::{
+	frame::Frame,
+	json::{to::convert_frames, types::ResponseColumn},
+};
 use reifydb_value::params::Params;
-use serde_json::{Value as JsonValue, from_str as json_from_str};
+use serde_json::{Value as JsonValue, from_str as json_from_str, to_string as json_to_string};
 use wasm_bindgen::prelude::*;
 use web_sys::console;
 
@@ -18,20 +21,33 @@ fn cell_to_js(payload: &JsonValue) -> Result<JsValue, JsValue> {
 	}
 }
 
+fn type_to_js(column: &ResponseColumn) -> Result<JsValue, JsValue> {
+	let json = json_to_string(&column.r#type).map_err(|e| JsError::from_error(&e))?;
+	JSON::parse(&json).map_err(|_| JsError::from_message("failed to parse column type"))
+}
+
 pub fn frames_to_js(frames: &[Frame]) -> Result<JsValue, JsValue> {
 	let response_frames = convert_frames(frames).map_err(|e| JsError::from_message(&e.to_string()))?;
 
 	let js_array = Array::new();
 
 	for response_frame in &response_frames {
+		let types = response_frame.columns.iter().map(type_to_js).collect::<Result<Vec<JsValue>, JsValue>>()?;
+
 		let row_count = response_frame.columns.first().map_or(0, |c| c.payload.len());
 
 		for row_idx in 0..row_count {
 			let row_obj = Object::new();
 
-			for column in &response_frame.columns {
-				let js_value = cell_to_js(&column.payload[row_idx])?;
-				Reflect::set(&row_obj, &JsValue::from_str(&column.name), &js_value)?;
+			for (column, ty) in response_frame.columns.iter().zip(&types) {
+				let cell = Object::new();
+				Reflect::set(&cell, &JsValue::from_str("type"), ty)?;
+				Reflect::set(
+					&cell,
+					&JsValue::from_str("value"),
+					&cell_to_js(&column.payload[row_idx])?,
+				)?;
+				Reflect::set(&row_obj, &JsValue::from_str(&column.name), &cell)?;
 			}
 
 			js_array.push(&row_obj);

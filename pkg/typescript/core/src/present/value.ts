@@ -95,7 +95,8 @@ export function formatValue(value: unknown): string {
     if (typeof value === 'object') {
         const name = typeName(value);
         if (name !== undefined) return String(value);
-        return JSON.stringify(value) ?? String(value);
+        const json: unknown = 'toJSON' in value && typeof value.toJSON === 'function' ? value.toJSON() : value;
+        return typeof json === 'string' ? json : JSON.stringify(json) ?? String(value);
     }
 
     return String(value);

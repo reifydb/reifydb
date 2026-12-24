@@ -433,4 +433,14 @@ describe('decode', () => {
             expect(rows[1].value).toBeInstanceOf(NoneValue);
         });
     });
+
+    it('shows an Any value as its text', () => {
+        // Refusing the type hides the whole result of json::object and json::array.
+        expect(String(decode({type: 'Any', value: '{"a":1}'} as unknown as TypeValuePair))).toBe('{"a":1}');
+    });
+
+    it('shows an Any list as json, not as its parts joined by commas', () => {
+        // Without json a nested value loses its brackets and names.
+        expect(String(decode({type: 'Any', value: [{a: '1'}]} as unknown as TypeValuePair))).toBe('[{"a":"1"}]');
+    });
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { decode, type TypeValuePair } from '@reifydb/core';
+import { decode, typeFromWire, type Type, type TypeValuePair, type WireType } from '@reifydb/core';
 import type { WasmDB as RawWasmDB } from '../wasm/reifydb_webassembly';
 import { wasmBytes } from './load';
 
@@ -11,6 +11,10 @@ export type { TypeValuePair, Value } from '@reifydb/core';
 export interface LoginResult {
   token: string;
   identity: string;
+}
+
+function isWireType(type: Type | WireType): type is WireType {
+  return typeof type === 'object' && 'id' in type;
 }
 
 /**
@@ -27,7 +31,8 @@ export function transformToValueInstances(result: unknown): unknown {
   }
   const obj = result as Record<string, unknown>;
   if ('type' in obj && 'value' in obj && Object.keys(obj).length === 2) {
-    return decode(obj as unknown as TypeValuePair);
+    const { type, value } = obj as { type: Type | WireType; value: TypeValuePair['value'] };
+    return decode({ type: isWireType(type) ? typeFromWire(type) : type, value });
   }
   const transformed: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {

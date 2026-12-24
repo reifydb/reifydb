@@ -57,6 +57,10 @@ export class Float32Value implements Value {
     }
 
     toString(): string {
+        for (let digits = 1; digits <= 9; digits++) {
+            const short = Number(this.value.toPrecision(digits));
+            if (Math.fround(short) === this.value) return short.toString();
+        }
         return this.value.toString();
     }
 
@@ -79,7 +83,7 @@ export class Float32Value implements Value {
     }
 
     toJSON(): string {
-        return this.value.toString();
+        return this.toString();
     }
 
     encode(): TypeValuePair {
