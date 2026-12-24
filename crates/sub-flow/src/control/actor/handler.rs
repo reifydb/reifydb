@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::atomic::Ordering};
+use std::{
+	collections::{BTreeMap, HashMap},
+	sync::atomic::Ordering,
+};
 
 use reifydb_core::{actors::flow::FlowActorMessage, common::CommitVersion};
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
@@ -86,6 +89,7 @@ impl Actor for FlowActor {
 			pending_view_cursors: HashMap::new(),
 			asked: HashMap::new(),
 			read_cache: ReadCache::default(),
+			read_marks: BTreeMap::new(),
 			held_reads: HeldReads::default(),
 			loading_from: self.initial_cursor,
 			backfilling: self.backfill,

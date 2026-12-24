@@ -10,7 +10,7 @@ mod step;
 mod tick;
 
 use std::{
-	collections::{BTreeSet, HashMap},
+	collections::{BTreeMap, BTreeSet, HashMap},
 	iter::once,
 	sync::{Arc, atomic::AtomicBool},
 };
@@ -20,10 +20,13 @@ use reifydb_core::{
 	commit::{loader::CommitLoaderMessage, queue::CommitQueue},
 	common::CommitVersion,
 	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::catalog::{
-		flow::FlowId,
-		id::{buffer::QueueId, object::ViewId},
-		object::ObjectId,
+	interface::{
+		catalog::{
+			flow::FlowId,
+			id::{buffer::QueueId, object::ViewId},
+			object::ObjectId,
+		},
+		commit::CommitEntry,
 	},
 	operator_with::Emit,
 };
@@ -197,6 +200,7 @@ pub struct FlowActorState {
 	pending_view_cursors: HashMap<FlowId, CommitVersion>,
 	asked: HashMap<FlowId, CommitVersion>,
 	read_cache: ReadCache,
+	read_marks: BTreeMap<CommitVersion, Lsn>,
 	held_reads: HeldReads,
 	loading_from: CommitVersion,
 	backfilling: bool,
@@ -288,6 +292,23 @@ impl FlowActor {
 			create_snapshot: Mutex::new(Some(create_snapshot)),
 			..Self::new(params)
 		}
+	}
+}
+
+impl FlowActorState {
+	fn mark_read(&mut self, from: CommitVersion, entries: &[Arc<CommitEntry>], read_to: CommitVersion) {
+		let (Some(first), Some(last)) = (entries.first(), entries.last()) else {
+			return;
+		};
+		let before = Lsn::new(first.lsn.as_u64().saturating_sub(1));
+		for (version, lsn) in [(from, before), (read_to, last.lsn)] {
+			let mark = self.read_marks.entry(version).or_insert(lsn);
+			*mark = lsn.max(*mark);
+		}
+	}
+
+	fn read_lsn(&self, from: CommitVersion) -> Lsn {
+		self.read_marks.range(..=from).next_back().map_or(self.cursor_lsn, |(_, lsn)| self.cursor_lsn.max(*lsn))
 	}
 }
 

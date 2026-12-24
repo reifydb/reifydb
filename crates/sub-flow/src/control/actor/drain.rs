@@ -103,6 +103,7 @@ impl FlowActor {
 			_ => DrainBound::Safe(safe),
 		};
 		state.read_cache.retain_after(state.cursor);
+		state.read_marks.retain(|read_to, _| *read_to > state.cursor);
 		if bound.up_to() <= state.cursor {
 			if state.released.0 > state.cursor {
 				state.waits.begin_bound();
@@ -383,6 +384,7 @@ impl FlowActor {
 				advance_to,
 				more,
 			} => {
+				state.mark_read(from, &entries, advance_to);
 				let items = state.read_cache.insert(from, entries, advance_to);
 				Some(StreamRead {
 					items,

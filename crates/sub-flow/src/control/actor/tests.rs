@@ -3,9 +3,10 @@
 
 use std::{
 	collections::HashMap,
+	mem::replace,
 	num::NonZeroU64,
 	panic::{AssertUnwindSafe, catch_unwind},
-	sync::{Arc, atomic::Ordering, mpsc},
+	sync::{Arc, Mutex, atomic::Ordering, mpsc},
 };
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
@@ -30,7 +31,7 @@ use reifydb_core::{
 			ringbuffer::{RingBufferMetadata, decode_ringbuffer_metadata},
 		},
 		change::{Change, ChangeOrigin, Diff},
-		commit::{CommitEntry, FlowWal},
+		commit::{CommitEntry, CommitLog, FlowWal, Loaded},
 		operator::FlowCheckpoint,
 		store::{RowLimit, WalkStep},
 	},
@@ -1020,6 +1021,101 @@ fn a_gated_reader_far_behind_the_backlog_converges_through_the_loader() {
 	);
 	drop(consumer);
 	drop(producer);
+}
+
+struct RecordingLog {
+	inner: Arc<dyn CommitLog>,
+	reads: Arc<Mutex<Vec<((CommitVersion, Lsn), Vec<(CommitVersion, Lsn)>)>>>,
+}
+
+impl CommitLog for RecordingLog {
+	fn read(
+		&self,
+		after: (CommitVersion, Lsn),
+		up_to: CommitVersion,
+		budget: ByteSize,
+	) -> Result<Loaded, ValueError> {
+		let loaded = self.inner.read(after, up_to, budget)?;
+		let returned = loaded.entries.iter().map(|entry| (entry.version.commit, entry.lsn)).collect();
+		self.reads.lock().unwrap().push((after, returned));
+		Ok(loaded)
+	}
+}
+
+#[test]
+fn a_reader_never_walks_more_than_one_read_of_the_log_again() {
+	// Without the right start every read of a view walks the whole backlog again, so a large backlog never drains.
+	let mut h = harness_with(
+		"CREATE TABLE app::t { id: int32, pad: utf8 }",
+		"CREATE DEFERRED VIEW app::v { id: int32, pad: utf8 } AS { FROM app::t MAP { id, pad } }",
+	);
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
+	let (reader, reader_sources, upstreams) = h.reader_flow();
+	let reader_id = reader.id;
+	h.tracker.set_upstreams(reader_id, upstreams);
+
+	let v0 = h.engine.current_version().expect("current version");
+	let producer = h.spawn_actor(v0);
+	let reads = Arc::new(Mutex::new(Vec::new()));
+	let flow_wal = h.engine.ioc().resolve::<FlowWal>().expect("the harness registers the flow wal");
+	let log = Arc::new(RecordingLog {
+		inner: flow_wal.log.clone(),
+		reads: reads.clone(),
+	});
+	let shared = replace(
+		&mut h.loader_handle,
+		h.engine.spawner()
+			.spawn_flow("recording-loader", CommitLoader::new(log, CommitLoaderMetrics::default())),
+	);
+	let consumer = h.spawn_flow_actor(reader, reader_sources, v0, h.substrate.clone());
+
+	let pad = "x".repeat(700 * 1024);
+	for id in 0..40 {
+		h.te.command(&format!("INSERT app::t [{{ id: {id}, pad: \"{pad}\" }}]"));
+	}
+	let target = h.engine.current_version().expect("current version");
+	h.await_readable_through(target);
+	h.wake(&producer);
+	assert!(h.await_position_at_least(target, seconds(30)).is_some(), "the producer must consume every insert");
+	let produced = h.engine.current_version().expect("current version");
+	h.await_readable_through(produced);
+	h.wake(&producer);
+	assert!(h.await_position_at_least(produced, seconds(30)).is_some(), "the producer must pass its own commits");
+	assert_eq!(h.flow_position(reader_id), Some(v0), "precondition: the reader has not consumed anything yet");
+
+	h.flow_position.advance(produced);
+	h.wake(&consumer);
+	assert!(
+		h.poll_until(|| h.flow_position(reader_id).filter(|position| *position >= produced), seconds(30))
+			.is_some(),
+		"the reader must converge through the loader"
+	);
+	assert_eq!(
+		h.await_query_rows("FROM app::w", 40, seconds(10)),
+		Some(40),
+		"a read that starts too far into the log must not skip a record"
+	);
+
+	let reads = reads.lock().unwrap();
+	assert!(reads.len() > 2, "precondition: the backlog must take several log reads, got {}", reads.len());
+	let largest = reads.iter().map(|(_, returned)| returned.len()).max().unwrap_or(0);
+	for (at, ((from, start), _)) in reads.iter().enumerate() {
+		let again: BTreeSet<Lsn> = reads[..at]
+			.iter()
+			.flat_map(|(_, returned)| returned)
+			.filter(|(commit, lsn)| commit <= from && lsn > start)
+			.map(|(_, lsn)| *lsn)
+			.collect();
+		assert!(
+			again.len() <= largest,
+			"read {at} asked for versions after {} but walks {} records it already read, more than one whole read of {largest}",
+			from.0,
+			again.len()
+		);
+	}
+	drop(consumer);
+	drop(producer);
+	drop(shared);
 }
 
 #[test]

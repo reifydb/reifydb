@@ -39,6 +39,7 @@ impl FlowActor {
 		advance_to: CommitVersion,
 		more: bool,
 	) -> Result<SliceStep, ValueError> {
+		let lsn = state.read_lsn(advance_to);
 		let computer = self.lookup_computer(state);
 		state.flow_engine.scan_expired_rows(!state.backfilling);
 		catch_unwind(AssertUnwindSafe(|| {
@@ -50,7 +51,7 @@ impl FlowActor {
 					source_objects: &state.source_objects,
 					completeness_objects: state.completeness_objects.as_deref(),
 					cursor: state.cursor,
-					lsn: state.cursor_lsn,
+					lsn,
 					released: state.released,
 					durable_cursor: state.durable_cursor,
 					fold_shape: self.flow_tracker.fold_shape(self.flow_id),
@@ -126,6 +127,7 @@ impl FlowActor {
 		from: CommitVersion,
 		up_to: CommitVersion,
 	) {
+		let lsn = state.read_lsn(from);
 		state.awaiting_load = true;
 		state.waits.begin_load();
 		state.loading_from = from;
@@ -137,7 +139,7 @@ impl FlowActor {
 		});
 		if self.loader
 			.send(CommitLoaderMessage::Fetch {
-				after: (from, state.cursor_lsn),
+				after: (from, lsn),
 				up_to,
 				budget: self.load_batch_bytes,
 				reply,
@@ -165,6 +167,7 @@ impl FlowActor {
 		}
 		match outcome {
 			Ok(loaded) => {
+				state.mark_read(state.loading_from, &loaded.entries, loaded.advance_to);
 				state.read_cache.insert(state.loading_from, loaded.entries, loaded.advance_to);
 				if state.committing {
 					state.drain_after_commit = true;
