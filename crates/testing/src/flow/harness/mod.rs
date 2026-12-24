@@ -27,8 +27,6 @@ use reifydb_flow_window::timer::{Timer, timer_runs};
 #[cfg(reifydb_target = "host")]
 use reifydb_model::interface::catalog::flow::OperatorId;
 #[cfg(reifydb_target = "host")]
-use reifydb_model::interface::flow::OperatorCapability;
-#[cfg(reifydb_target = "host")]
 use reifydb_model::operator_with::ApplyWith;
 use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
@@ -46,19 +44,21 @@ use reifydb_runtime::context::{
 use reifydb_sdk::flow::operator::MountedOperator;
 #[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::OperatorMetadata;
-#[cfg(reifydb_target = "host")]
-use reifydb_sdk::flow::operator::mount::mount;
 use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
 };
+#[cfg(reifydb_target = "host")]
+use reifydb_value::config::ExtensionParams;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},
 };
 use reifydb_wal::lsn::Lsn;
 
+#[cfg(reifydb_target = "host")]
+use crate::sdk::binding::Binding;
 use crate::{
 	chaos::operator::{forget_pass::StateFootprint, subject::Subject},
 	engine::TestEngine,
@@ -227,21 +227,13 @@ fn same_write(a: &PendingWrite, b: &PendingWrite) -> bool {
 #[cfg(reifydb_target = "host")]
 impl Harness<ApplyOperator> {
 	pub fn guest<C: MountedOperator + OperatorMetadata + 'static>(
-		logic: C,
+		binding: Binding,
 		operator: OperatorId,
-		capabilities: &'static [OperatorCapability],
-	) -> Self {
-		Self::guest_with(logic, operator, capabilities, &ApplyWith::default())
-	}
-
-	pub fn guest_with<C: MountedOperator + OperatorMetadata + 'static>(
-		logic: C,
-		operator: OperatorId,
-		capabilities: &'static [OperatorCapability],
+		params: &ExtensionParams,
 		with: &ApplyWith,
 	) -> Self {
 		Self::new(|_| {
-			let mounted = mount(logic, operator, capabilities);
+			let mounted = binding.operator::<C>(operator, params, with).expect("guest operator build");
 			let layout = mounted
 				.output_layout()
 				.expect("mounted operator output layout")

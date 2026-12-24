@@ -566,6 +566,8 @@ fn a_write_of_nothing_never_reaches_the_host() {
 	silent(|ctx| {
 		window_state(ctx).set_bytes(Vec::new()).unwrap();
 		window_state(ctx).remove_bytes(&[]).unwrap();
+		ctx.remove_row_number(GROUP, &[]).unwrap();
+		ctx.remove_row_number_for_group(&[]).unwrap();
 	});
 }
 

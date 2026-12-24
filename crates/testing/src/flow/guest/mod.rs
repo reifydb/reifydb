@@ -28,7 +28,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,
 };
-use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata, mount::mount};
+use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	config::ExtensionParams,
@@ -40,7 +40,7 @@ use crate::{
 	chaos::operator::event::Row,
 	engine::TestEngine,
 	flow::harness::persist,
-	sdk::{builders::TestChangeBuilder, output::single_change},
+	sdk::{binding::Binding, builders::TestChangeBuilder, output::single_change},
 };
 
 pub struct GuestOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
@@ -173,6 +173,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Index<usize> for GuestOper
 }
 
 pub struct GuestOperatorHarnessBuilder<C> {
+	binding: Binding,
 	params: HashMap<String, Value>,
 	with: ApplyWith,
 	operator_id: OperatorId,
@@ -191,6 +192,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Default for GuestOperatorH
 impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilder<C> {
 	pub fn new() -> Self {
 		Self {
+			binding: Binding::InProcess,
 			params: HashMap::new(),
 			with: ApplyWith::default(),
 			operator_id: OperatorId(1),
@@ -199,6 +201,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 			input_layout: None,
 			_phantom: PhantomData,
 		}
+	}
+
+	pub fn binding(mut self, binding: Binding) -> Self {
+		self.binding = binding;
+		self
 	}
 
 	pub fn with_params<I, K>(mut self, params: I) -> Self
@@ -242,13 +249,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 
 	pub fn build(self) -> Result<GuestOperatorHarness<C>, ValueError> {
 		let engine = TestEngine::new();
-		let core = C::create(
+		let mounted = self.binding.operator::<C>(
 			self.operator_id,
 			&ExtensionParams::new(<C as OperatorMetadata>::NAME, self.params.clone()),
 			&self.with,
 		)?;
-		let capabilities = <C as OperatorMetadata>::CAPABILITIES;
-		let mounted = mount(core, self.operator_id, capabilities);
 		let layout = mounted.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		let operator = ApplyOperator::new(layout, self.operator_id, mounted, &self.with)?
 			.with_input_layout(self.input_layout)

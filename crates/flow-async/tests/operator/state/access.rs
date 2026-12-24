@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice::from_ref};
+use std::{collections::HashMap, hash::Hash, slice::from_ref};
 
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, operator::state::OperatorState},
+};
 use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
 use reifydb_flow_window::state_access::{get, set};
 use reifydb_macro::operator_state;
 use reifydb_model::{
 	actors::pending::PendingWrite,
-	common::CommitVersion,
+	common::{CommitVersion, OperatorClass},
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::suffix_width_of,
@@ -18,8 +21,14 @@ use reifydb_model::{
 	metrics::heap::HeapSize,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
-use reifydb_sdk::flow::operator::{mount::context::InProcessContext, windowed::guest_as_host::GuestAsHost};
-use reifydb_testing::sdk::in_process::transaction::TestFlowTransaction;
+use reifydb_sdk::flow::operator::windowed::guest_as_host::GuestAsHost;
+use reifydb_testing::{
+	in_context,
+	sdk::{
+		binding::{Binding, Undeclared},
+		in_process::transaction::TestFlowTransaction,
+	},
+};
 
 const OPERATOR: OperatorId = OperatorId(1);
 
@@ -110,6 +119,35 @@ impl Host {
 		}
 	}
 
+	fn save<K, V>(&mut self, binding: Binding, entries: &[(K, V)])
+	where
+		K: Hash + Eq + Clone + HeapSize,
+		for<'a> &'a K: IntoGroupStateKey,
+		V: Clone + OperatorState + HeapSize,
+	{
+		let mut txn_host = TxnHostContext::new(&mut self.txn, OPERATOR);
+		in_context!(binding, &mut txn_host, OPERATOR, OperatorClass::Windowed, Undeclared, |ctx| {
+			for entry in entries {
+				set(&mut GuestAsHost(ctx), vec![entry.clone()]).expect("Set failed");
+			}
+		})
+		.accepted();
+	}
+
+	fn load<K, V>(&mut self, binding: Binding, keys: &[K]) -> Vec<Option<V>>
+	where
+		K: Hash + Eq + Clone + HeapSize,
+		for<'a> &'a K: IntoGroupStateKey,
+		V: Clone + OperatorState + HeapSize,
+	{
+		let mut txn_host = TxnHostContext::new(&mut self.txn, OPERATOR);
+		in_context!(binding, &mut txn_host, OPERATOR, OperatorClass::Windowed, Undeclared, |ctx| keys
+			.iter()
+			.map(|key| get(&mut GuestAsHost(ctx), from_ref(key)).expect("Get failed").remove(0))
+			.collect())
+		.accepted()
+	}
+
 	fn snapshot_state(&self) -> HashMap<EncodedKey, EncodedBytes> {
 		self.txn.pending()
 			.iter_sorted()
@@ -125,150 +163,120 @@ impl Host {
 
 #[test]
 fn test_set_and_get() {
-	let mut host = Host::new();
+	for binding in Binding::ALL {
+		let mut host = Host::new();
 
-	let key = TestKey::new("test_key");
-	let value = CounterState {
-		count: 42,
-	};
+		let key = TestKey::new("test_key");
+		let value = CounterState {
+			count: 42,
+		};
 
-	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-	set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
+		host.save(binding, &[(key.clone(), value.clone())]);
 
-	// Nothing buffers the write, so the value must be in host storage the moment set returns.
-	assert_eq!(host.snapshot_state().len(), 1);
+		// Nothing buffers the write, so the value must be in host storage the moment set returns.
+		assert_eq!(host.snapshot_state().len(), 1, "on {binding:?}");
 
-	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-	let retrieved = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
-	assert_eq!(retrieved, Some(value));
+		assert_eq!(host.load(binding, &[key]), vec![Some(value)], "on {binding:?}");
+	}
 }
 
 #[test]
 fn test_set_persists_to_host_storage_on_the_set_itself() {
-	let mut host = Host::new();
+	for binding in Binding::ALL {
+		let mut host = Host::new();
 
-	let key = TestKey::new("persist_key");
-	let value = CounterState {
-		count: 100,
-	};
+		let key = TestKey::new("persist_key");
+		let value = CounterState {
+			count: 100,
+		};
 
-	// Set is the sole point at which state reaches host storage; a guest that never sets writes nothing.
-	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-	set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
-	let persisted = host.snapshot_state();
-	assert_eq!(persisted.len(), 1, "Set must write through to host storage");
+		// Set is the sole point at which state reaches host storage; a guest that never sets writes nothing.
+		host.save(binding, &[(key.clone(), value.clone())]);
+		let persisted = host.snapshot_state();
+		assert_eq!(persisted.len(), 1, "on {binding:?}: Set must write through to host storage");
 
-	// A later context must observe the same bytes, or the write only reached the guest side.
-	let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-	let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-	assert_eq!(
-		get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0),
-		Some(value),
-		"the persisted row must read back across a fresh context"
-	);
-	assert_eq!(host.snapshot_state(), persisted, "a read must leave host storage byte-identical");
+		// A later context must observe the same bytes, or the write only reached the guest side.
+		assert_eq!(
+			host.load(binding, &[key]),
+			vec![Some(value)],
+			"on {binding:?}: the persisted row must read back across a fresh context"
+		);
+		assert_eq!(
+			host.snapshot_state(),
+			persisted,
+			"on {binding:?}: a read must leave host storage byte-identical"
+		);
+	}
 }
 
 #[test]
 fn test_multiple_keys() {
-	let mut host = Host::new();
+	for binding in Binding::ALL {
+		let mut host = Host::new();
 
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		for i in 0..5 {
-			let key = TestKey::new(&format!("sum_{}", i));
-			let value = SumState {
-				total: i * 10,
-			};
-			set(&mut GuestAsHost(&mut ctx), vec![(key, value)]).expect("Set failed");
-		}
-	}
+		let entries: Vec<(TestKey, SumState)> = (0..5)
+			.map(|i| {
+				(
+					TestKey::new(&format!("sum_{}", i)),
+					SumState {
+						total: i * 10,
+					},
+				)
+			})
+			.collect();
+		host.save(binding, &entries);
 
-	// Five distinct keys must frame five distinct rows; a collision would silently overwrite.
-	assert_eq!(host.snapshot_state().len(), 5);
+		// Five distinct keys must frame five distinct rows; a collision would silently overwrite.
+		assert_eq!(host.snapshot_state().len(), 5, "on {binding:?}");
 
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		for i in 0..5 {
-			let key = TestKey::new(&format!("sum_{}", i));
-			let result: Option<SumState> =
-				get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
-			assert_eq!(
-				result,
-				Some(SumState {
-					total: i * 10
-				})
-			);
-		}
+		let (keys, values): (Vec<TestKey>, Vec<SumState>) = entries.into_iter().unzip();
+		assert_eq!(
+			host.load(binding, &keys),
+			values.into_iter().map(Some).collect::<Vec<_>>(),
+			"on {binding:?}"
+		);
 	}
 }
 
 #[test]
 fn test_tuple_keys() {
-	let mut host = Host::new();
+	for binding in Binding::ALL {
+		let mut host = Host::new();
 
-	let key1 = TestPair(TestKey::new("base"), TestKey::new("quote"));
-	let key2 = TestPair(TestKey::new("foo"), TestKey::new("bar"));
-	let value1 = SumState {
-		total: 100,
-	};
-	let value2 = SumState {
-		total: 200,
-	};
+		let key1 = TestPair(TestKey::new("base"), TestKey::new("quote"));
+		let key2 = TestPair(TestKey::new("foo"), TestKey::new("bar"));
+		let value1 = SumState {
+			total: 100,
+		};
+		let value2 = SumState {
+			total: 200,
+		};
 
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		set(&mut GuestAsHost(&mut ctx), vec![(key1.clone(), value1.clone())]).expect("Set failed");
-		set(&mut GuestAsHost(&mut ctx), vec![(key2.clone(), value2.clone())]).expect("Set failed");
-	}
+		host.save(binding, &[(key1.clone(), value1.clone()), (key2.clone(), value2.clone())]);
 
-	// Two composite keys must never frame onto one row, otherwise the second set eats the first.
-	assert_eq!(host.snapshot_state().len(), 2);
+		// Two composite keys must never frame onto one row, otherwise the second set eats the first.
+		assert_eq!(host.snapshot_state().len(), 2, "on {binding:?}");
 
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		let result1 = get(&mut GuestAsHost(&mut ctx), from_ref(&key1)).expect("Get failed").remove(0);
-		let result2 = get(&mut GuestAsHost(&mut ctx), from_ref(&key2)).expect("Get failed").remove(0);
-		assert_eq!(result1, Some(value1));
-		assert_eq!(result2, Some(value2));
+		assert_eq!(host.load(binding, &[key1, key2]), vec![Some(value1), Some(value2)], "on {binding:?}");
 	}
 }
 
 #[test]
 fn test_get_reloads_from_host_storage() {
-	let mut host = Host::new();
+	for binding in Binding::ALL {
+		let mut host = Host::new();
 
-	let key = TestKey::new("miss_hit_key");
-	let value = CounterState {
-		count: 123,
-	};
+		let key = TestKey::new("miss_hit_key");
+		let value = CounterState {
+			count: 123,
+		};
 
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		set(&mut GuestAsHost(&mut ctx), vec![(key.clone(), value.clone())]).expect("Set failed");
-	}
+		host.save(binding, &[(key.clone(), value.clone())]);
 
-	// A reader that never saw the write can only answer from host storage, never from an in-process copy.
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		let result = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
-		assert_eq!(result, Some(value.clone()));
-	}
+		// A reader that never saw the write can only answer from host storage, never from an in-process copy.
+		assert_eq!(host.load(binding, from_ref(&key)), vec![Some(value.clone())], "on {binding:?}");
 
-	// A get must never consume the row, otherwise the next read of the same key strands the operator.
-	{
-		let mut txn_host = TxnHostContext::new(&mut host.txn, OPERATOR);
-		let mut ctx = InProcessContext::new(&mut txn_host, OPERATOR, &[]);
-		let result = get(&mut GuestAsHost(&mut ctx), from_ref(&key)).expect("Get failed").remove(0);
-		assert_eq!(result, Some(value));
+		// A get must never consume the row, otherwise the next read of the same key strands the operator.
+		assert_eq!(host.load(binding, from_ref(&key)), vec![Some(value)], "on {binding:?}");
 	}
 }

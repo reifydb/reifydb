@@ -40,7 +40,7 @@ use reifydb_model::{
 };
 use reifydb_sdk::{
 	error::SdkError,
-	flow::operator::{MountedOperator, OperatorMetadata, mount::mount},
+	flow::operator::{MountedOperator, OperatorMetadata},
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -52,6 +52,7 @@ use reifydb_value::{
 use crate::{
 	chaos::operator::{event::Row, subject::Subject},
 	sdk::{
+		binding::Binding,
 		builders::TestChangeBuilder,
 		in_process::{
 			counting::{Call, CountingHost},
@@ -85,6 +86,7 @@ pub struct ArmedTimer {
 }
 
 pub struct InProcessOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
+	pub(crate) binding: Binding,
 	pub(crate) operator: ApplyOperator,
 	pub(crate) input_layout: Option<RowLayout>,
 	pub(crate) txn: TestFlowTransaction,
@@ -103,13 +105,14 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	}
 
 	pub(crate) fn mount_operator(
+		binding: Binding,
 		operator_id: OperatorId,
 		params: &HashMap<String, Value>,
 		with: &ApplyWith,
 		input: Option<&RowLayout>,
 	) -> Result<ApplyOperator, SdkError> {
-		let logic = C::create(operator_id, &ExtensionParams::new("operator", params.clone()), with)?;
-		let mounted = mount(logic, operator_id, <C as OperatorMetadata>::CAPABILITIES);
+		let mounted =
+			binding.operator::<C>(operator_id, &ExtensionParams::new("operator", params.clone()), with)?;
 		let declared = mounted.output_layout()?.map(|layout| layout.user_layout()).transpose()?;
 		let sources = match input {
 			Some(_) => mounted.output_dictionaries(),
@@ -364,13 +367,19 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.history.clear();
 		self.clear_calls();
 
-		self.operator =
-			Self::mount_operator(self.operator_id, &self.params, &self.with, self.input_layout.as_ref())?;
+		self.operator = Self::mount_operator(
+			self.binding,
+			self.operator_id,
+			&self.params,
+			&self.with,
+			self.input_layout.as_ref(),
+		)?;
 		Ok(())
 	}
 
 	pub fn remount_with_input_layout(&mut self, layout: RowLayout) -> Result<(), SdkError> {
-		self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, Some(&layout))?;
+		self.operator =
+			Self::mount_operator(self.binding, self.operator_id, &self.params, &self.with, Some(&layout))?;
 		self.input_layout = Some(layout);
 		Ok(())
 	}

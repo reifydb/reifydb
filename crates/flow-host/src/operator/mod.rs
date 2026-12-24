@@ -25,7 +25,7 @@ use reifydb_runtime::fatal::{
 use reifydb_sdk::{
 	error::SdkError,
 	flow::{
-		operator::timer::Timer as GuestTimer,
+		operator::{timer::Timer as GuestTimer, view::in_process::InProcessChangeView},
 		port::{CallInfo, GuestPort, OperatorDescriptor},
 	},
 };
@@ -79,6 +79,7 @@ impl<G: GuestPort> PortOperator<G> {
 		&mut self,
 		host: &mut dyn HostContext,
 		stage: &'static str,
+		change: Option<&Change>,
 		call: impl FnOnce(&mut G, &mut HostDispatcher<'_>, CallInfo) -> Result<(), SdkError>,
 	) -> Result<TargetedDiffs, ValueError> {
 		let info = CallInfo {
@@ -92,7 +93,14 @@ impl<G: GuestPort> PortOperator<G> {
 			Err(error) if dispatcher.failure().is_none() && error.is_declaration_mismatch() => {
 				Err(error.into())
 			}
-			Err(error) => abort(self.operator, stage, &error, dispatcher.failure()),
+			Err(error) => {
+				if let (None, Some(change), Some(layout)) =
+					(dispatcher.failure(), change, self.input.as_ref())
+				{
+					InProcessChangeView::new(change, layout, &[])?;
+				}
+				abort(self.operator, stage, &error, dispatcher.failure())
+			}
 		}
 	}
 }
@@ -167,14 +175,15 @@ impl<G: GuestPort + Send> HostOperator for PortOperator<G> {
 			None if change.diffs.is_empty() => Vec::new(),
 			None => return internal_err!("mounted operator {} has no input layout", self.operator.0),
 		};
-		let diffs =
-			self.call(host, "apply", |guest, host, info| guest.apply(host, info, &change, &dictionaries))?;
+		let diffs = self.call(host, "apply", Some(&change), |guest, host, info| {
+			guest.apply(host, info, &change, &dictionaries)
+		})?;
 		Ok(OperatorOutput::targeted(diffs, change.changed_at))
 	}
 
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<OperatorOutput>, ValueError> {
 		let due = timer.due;
-		let diffs = self.call(host, "on_timer", |guest, host, info| {
+		let diffs = self.call(host, "on_timer", None, |guest, host, info| {
 			let timer = GuestTimer {
 				due,
 				kind: timer.kind,

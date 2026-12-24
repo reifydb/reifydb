@@ -194,10 +194,16 @@ impl<P: HostPort> GuestEmitContext for PortContext<'_, P> {
 
 	fn remove_row_number(&mut self, group: GroupId, keys: &[EncodedKey]) -> Result<(), SdkError> {
 		check_row_number_keys(keys)?;
+		if keys.is_empty() {
+			return Ok(());
+		}
 		self.port.remove_row_number(group, keys)
 	}
 
 	fn remove_row_number_for_group(&mut self, groups: &[GroupId]) -> Result<(), SdkError> {
+		if groups.is_empty() {
+			return Ok(());
+		}
 		self.port.remove_row_number_for_group(groups)
 	}
 

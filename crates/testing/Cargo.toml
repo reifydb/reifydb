@@ -25,10 +25,12 @@ sdk = [
     "dep:reifydb-catalog",
     "dep:reifydb-flow",
     "dep:reifydb-flow-async",
+    "dep:reifydb-flow-host",
     "dep:reifydb-flow-window",
     "dep:reifydb-macro",
     "dep:reifydb-sdk",
     "reifydb-sdk/mount",
+    "reifydb-sdk/testing",
     "dep:reifydb-store-operator",
     "dep:reifydb-transaction",
     "reifydb-model/testing",
@@ -77,6 +79,7 @@ reifydb-engine = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
+reifydb-flow-host = { workspace = true, optional = true }
 reifydb-flow-window = { workspace = true, optional = true }
 reifydb-macro = { workspace = true, optional = true }
 reifydb-model = { workspace = true }

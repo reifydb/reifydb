@@ -18,11 +18,11 @@ use reifydb_sdk::{
 		UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Managed, Nostate, Unmanaged},
-		extern_c::binding::exports::create_descriptor,
 		view::ChangeView,
 	},
 };
 use reifydb_testing::sdk::{
+	boundary::described,
 	builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 	in_process::harness::builder::InProcessOperatorHarnessBuilder,
 };
@@ -288,13 +288,16 @@ fn an_unmanaged_operator_refuses_any_window() {
 #[test]
 fn each_descriptor_carries_its_own_class() {
 	// A descriptor carrying another class makes the host mount the operator under the wrong state rules.
-	let unmanaged = create_descriptor::<UnmanagedMount<UnmanagedProbe>>();
-	assert_eq!(OperatorClass::from_u8(unmanaged.class), Some(OperatorClass::Unmanaged));
-	assert_eq!((unmanaged.window.takes_window, unmanaged.window.kinds), (0, 0));
+	for unmanaged in described::<UnmanagedMount<UnmanagedProbe>>() {
+		assert_eq!(unmanaged.class, OperatorClass::Unmanaged);
+		assert_eq!((unmanaged.window.takes_window, unmanaged.window.kinds), (false, &[][..]));
+	}
 
-	let managed = create_descriptor::<ManagedMount<ManagedProbe>>();
-	assert_eq!(OperatorClass::from_u8(managed.class), Some(OperatorClass::Managed));
+	for managed in described::<ManagedMount<ManagedProbe>>() {
+		assert_eq!(managed.class, OperatorClass::Managed);
+	}
 
-	let nostate = create_descriptor::<NostateMount<NostateProbe>>();
-	assert_eq!(OperatorClass::from_u8(nostate.class), Some(OperatorClass::Nostate));
+	for nostate in described::<NostateMount<NostateProbe>>() {
+		assert_eq!(nostate.class, OperatorClass::Nostate);
+	}
 }

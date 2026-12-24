@@ -13,11 +13,8 @@ use reifydb_flow_window::{
 	state::seal::coord::Coord,
 };
 use reifydb_model::{
-	common::{OnEmpty, OperatorClass, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
-	interface::{
-		catalog::flow::OperatorId,
-		flow::{OperatorCapability, from_bitmask},
-	},
+	common::{OnEmpty, OperatorClass, WindowKind, WindowNeeds, WindowSize, WindowSizeDomain},
+	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::KeyspaceId,
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, Windows, WithSpan},
@@ -28,7 +25,6 @@ use reifydb_sdk::{
 		OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
-		extern_c::binding::exports::create_descriptor,
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
@@ -40,6 +36,7 @@ use reifydb_sdk::{
 use reifydb_testing::{
 	chaos::operator::event::Row as CoreRow,
 	sdk::{
+		boundary::described,
 		builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 		in_process::harness::{InProcessOperatorHarness, builder::InProcessOperatorHarnessBuilder},
 	},
@@ -58,27 +55,24 @@ fn a_declared_capability_reaches_the_host_through_the_descriptor() {
 	// silently gates the wrong methods while the operator's source still looks correct.
 	assert!(TestVolume::CAPABILITIES.contains(&OperatorCapability::Delete));
 
-	let descriptor = create_descriptor::<RowDriver<TestVolume>>();
-
-	assert!(
-		from_bitmask(descriptor.capabilities).contains(&OperatorCapability::Delete),
-		"a declared capability must survive the descriptor round trip"
-	);
+	for descriptor in described::<RowDriver<TestVolume>>() {
+		assert!(
+			descriptor.capabilities.contains(&OperatorCapability::Delete),
+			"a declared capability must survive the descriptor round trip"
+		);
+	}
 }
 
 #[test]
 fn a_windowed_driver_descriptor_carries_its_class_and_window() {
 	// The host reads only these fields: one left at its default makes CREATE check the wrong class or window.
-	let descriptor = create_descriptor::<RowDriver<TestVolume>>();
-
-	assert_eq!(OperatorClass::from_u8(descriptor.class), Some(OperatorClass::Windowed));
-	assert_eq!(descriptor.window.takes_window, 1);
-	assert_eq!(
-		WindowRequirements::kinds_from_bitmask(descriptor.window.kinds),
-		Some(&["tumbling", "sliding", "session"][..])
-	);
-	assert_eq!(WindowSizeDomain::from_u8(descriptor.window.domain), Some(WindowSizeDomain::Time));
-	assert_eq!(descriptor.window.needs, 0);
+	for descriptor in described::<RowDriver<TestVolume>>() {
+		assert_eq!(descriptor.class, OperatorClass::Windowed);
+		assert!(descriptor.window.takes_window);
+		assert_eq!(descriptor.window.kinds, &["tumbling", "sliding", "session"]);
+		assert_eq!(descriptor.window.domain, WindowSizeDomain::Time);
+		assert_eq!(descriptor.window.needs, WindowNeeds::NONE);
+	}
 }
 
 // An invertible volume aggregator holding only running moments: the driver routes an Update

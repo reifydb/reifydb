@@ -17,9 +17,13 @@ use reifydb_sdk::{
 };
 use reifydb_value::value::Value;
 
-use crate::sdk::in_process::{harness::InProcessOperatorHarness, transaction::TestFlowTransaction};
+use crate::sdk::{
+	binding::Binding,
+	in_process::{harness::InProcessOperatorHarness, transaction::TestFlowTransaction},
+};
 
 pub struct InProcessOperatorHarnessBuilder<C: MountedOperator + OperatorMetadata + 'static> {
+	binding: Binding,
 	params: HashMap<String, Value>,
 	with: ApplyWith,
 	operator_id: OperatorId,
@@ -40,6 +44,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> Default for InProcessOpera
 impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBuilder<C> {
 	pub fn new() -> Self {
 		Self {
+			binding: Binding::InProcess,
 			params: HashMap::new(),
 			with: ApplyWith::default(),
 			operator_id: OperatorId(1),
@@ -50,6 +55,11 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 			input_layout: None,
 			_phantom: PhantomData,
 		}
+	}
+
+	pub fn binding(mut self, binding: Binding) -> Self {
+		self.binding = binding;
+		self
 	}
 
 	pub fn with_clock(mut self, clock: Clock) -> Self {
@@ -109,6 +119,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 		}
 
 		let operator = InProcessOperatorHarness::<C>::mount_operator(
+			self.binding,
 			self.operator_id,
 			&self.params,
 			&self.with,
@@ -116,6 +127,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 		)?;
 
 		Ok(InProcessOperatorHarness {
+			binding: self.binding,
 			operator,
 			input_layout: self.input_layout,
 			txn,

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};
+use reifydb_flow_host::dispatcher::HostDispatcher;
 use reifydb_flow_window::{
 	accumulator::{Contributions as _, CountedAccumulator, MergeAccumulator, WindowAccumulator, one},
 	coord::ByDateTime,
@@ -15,14 +16,15 @@ use reifydb_flow_window::{
 	},
 };
 use reifydb_model::{
-	common::{CommitVersion, WindowSizeDomain},
+	common::{CommitVersion, OperatorClass, WindowSizeDomain},
 	interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_sdk::flow::operator::{
+	OperatorMetadata,
+	binding::context::PortContext,
 	column::row::Row,
-	mount::context::InProcessContext,
 	windowed::operator::{CarryEmit, Contribution, Contributions, Emit, WindowedOperator},
 };
 
@@ -30,6 +32,7 @@ use super::context::ChaosContext;
 use crate::{
 	chaos::operator::{event::ChaosBatch, view::MaterializedView},
 	sdk::{
+		binding::{Answered, in_process_context},
 		chaos::accumulator_oracle::{
 			carry::bucket_carry,
 			rolling::{combine_rolling, fan_out, rolling_pane, rolling_windows},
@@ -43,7 +46,10 @@ mod carry;
 mod rolling;
 mod tumbling;
 
-fn with_oracle_ctx<R>(chaos: &ChaosContext, f: impl FnOnce(&mut InProcessContext<'_>) -> R) -> R {
+fn with_oracle_ctx<M, R>(chaos: &ChaosContext, f: impl FnOnce(&mut PortContext<'_, HostDispatcher<'_>>) -> R) -> R
+where
+	M: OperatorMetadata,
+{
 	let mut txn = TestFlowTransaction::new(CommitVersion(1), Clock::Mock(MockClock::new(0)));
 	for (dictionary, values) in &chaos.dictionaries {
 		txn.catalog().cache().set_dictionary(dictionary.id, CommitVersion(1), Some(dictionary.clone()));
@@ -52,8 +58,12 @@ fn with_oracle_ctx<R>(chaos: &ChaosContext, f: impl FnOnce(&mut InProcessContext
 			.unwrap_or_else(|err| panic!("oracle dictionary seed failed: {err}"));
 	}
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(1));
-	let mut ctx = InProcessContext::new(&mut host, OperatorId(1), &[]);
-	f(&mut ctx)
+	let Answered {
+		returned,
+		emitted,
+	} = in_process_context::<M, _>(&mut host, OperatorId(1), OperatorClass::Windowed, f);
+	emitted.unwrap_or_else(|err| panic!("oracle host call failed: {err}"));
+	returned
 }
 
 type TumblingCoord<A> = <A as WindowedOperator>::Coord;

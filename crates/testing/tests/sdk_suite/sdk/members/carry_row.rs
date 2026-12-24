@@ -46,6 +46,7 @@ use reifydb_testing::{
 };
 use reifydb_value::{
 	config::ExtensionParams,
+	error::ValueError,
 	factory::time::millis,
 	value::{Value, datetime::DateTime, value_type::ValueType},
 };
@@ -840,6 +841,10 @@ where
 	mounted::<D>(NODE.0, with.clone(), fields).map(|_| ()).map_err(|err| err.to_string())
 }
 
+fn refused(reason: &str) -> Result<(), String> {
+	Err(ValueError::from(SdkError::OperatorError(reason.to_string())).to_string())
+}
+
 fn window_checks() -> usize {
 	WINDOW_CHECKS.lock().unwrap_or_else(PoisonError::into_inner).values().sum()
 }
@@ -1120,16 +1125,14 @@ fn the_row_driver_refuses_at_create_what_the_old_carry_driver_refuses_with_the_s
 		(
 			"empty member list",
 			time(Windows::Members(Vec::new()), drop.clone(), None),
-			Err("State error: member_carry_probe: a member list holds no member, a member list takes at least \
-			     one tumbling window"
-				.to_string()),
+			refused("member_carry_probe: a member list holds no member, a member list takes at least one \
+			     tumbling window"),
 		),
 		(
 			"sliding member",
 			time(Windows::Members(vec![member(sliding)]), drop.clone(), None),
-			Err("State error: member_carry_probe: member 0 holds a sliding window, a member list takes tumbling \
-			     windows only"
-				.to_string()),
+			refused("member_carry_probe: member 0 holds a sliding window, a member list takes tumbling windows \
+			     only"),
 		),
 		("group", group_with(DROP), Ok(())),
 	];
@@ -1161,7 +1164,7 @@ fn the_row_driver_refuses_at_create_what_the_old_carry_driver_refuses_with_the_s
 		window: slots(size),
 		immutable: None,
 	};
-	let refused_slots = || Err("State error: slot_carry_probe refuses a seven slot window".to_string());
+	let refused_slots = || refused("slot_carry_probe refuses a seven slot window");
 	let slot_cases: Vec<(&str, ApplyWith, Result<(), String>, usize)> = vec![
 		("slot window", slot(Windows::Single(slots(10), None), Some(2), None), Ok(()), 1),
 		(
