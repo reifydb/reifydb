@@ -14,6 +14,7 @@ use crate::{
 	interface::catalog::{
 		id::index::{IndexId, PrimaryKeyId},
 		object::ObjectId,
+		storage::StorageId,
 	},
 	key::{
 		KeyRangeCodec,
@@ -23,6 +24,7 @@ use crate::{
 		},
 		bound::{TaggedKeyBound, TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
+		row::sorted::bound_storage_of,
 		tag::KeyTag,
 	},
 	value::index::{encoded::EncodedIndexKey, range::EncodedIndexKeyRange},
@@ -126,6 +128,25 @@ impl IndexEntryKey {
 			index,
 			key,
 		}
+	}
+
+	pub fn storage_of(key: &EncodedKey) -> Option<StorageId> {
+		let mut de = KeyDeserializer::from_bytes(key.as_slice());
+		let kind: KeyTag = de.read_u8().ok()?.try_into().ok()?;
+		if kind != Self::TAG {
+			return None;
+		}
+		StorageId::from_object(de.read_object_id().ok()?)
+	}
+
+	pub fn range_storage_of(range: &EncodedKeyRange) -> Option<StorageId> {
+		let (Bound::Included(end) | Bound::Excluded(end)) = &range.end else {
+			return None;
+		};
+		if KeyTag::of(end)? != Self::TAG {
+			return None;
+		}
+		bound_storage_of(&range.start, Self::TAG)
 	}
 }
 

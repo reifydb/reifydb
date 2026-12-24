@@ -25,6 +25,7 @@ use crate::{
 	key::{
 		KeyRangeCodec,
 		any::TaggedKey,
+		catalog::index::IndexEntryKey,
 		partition::PartitionKey,
 		ringbuffer::RingBufferMetadataKey,
 		row::{
@@ -174,6 +175,7 @@ pub fn storage_key(key: &EncodedKey) -> (EntryKind, Option<StorageKey>) {
 		Some(KeyTag::Partition) => state_entry(
 			PartitionKey::decode(key).and_then(|partition| StorageId::from_object(partition.object)),
 		),
+		Some(KeyTag::IndexEntry) => state_entry(IndexEntryKey::storage_of(key)),
 		_ => (EntryKind::Multi, None),
 	}
 }
@@ -212,6 +214,7 @@ pub fn storage_key_of(key: &TaggedKey) -> (EntryKind, Option<StorageKey>) {
 		}
 		TaggedKey::RingBufferMetadata(metadata) => state_entry(Some(metadata.storage)),
 		TaggedKey::Partition(partition) => state_entry(StorageId::from_object(partition.object)),
+		TaggedKey::IndexEntry(entry) => state_entry(StorageId::from_object(entry.object)),
 		_ => (EntryKind::Multi, None),
 	}
 }
@@ -253,7 +256,9 @@ pub fn classify_range(range: &EncodedKeyRange) -> Option<EntryKind> {
 		return Some(EntryKind::PartitionedSource(storage, EntryLayout::SortedView));
 	}
 
-	let state = RingBufferMetadataKey::range_storage_of(range).or_else(|| PartitionKey::range_storage_of(range));
+	let state = RingBufferMetadataKey::range_storage_of(range)
+		.or_else(|| PartitionKey::range_storage_of(range))
+		.or_else(|| IndexEntryKey::range_storage_of(range));
 	state.is_some().then(|| state_entry(state).0)
 }
 
