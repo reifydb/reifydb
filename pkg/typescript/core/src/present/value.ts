@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import {NONE_VALUE} from '../constant';
+import {ListValue, RecordValue} from '../value';
 
 export interface MissingPresentation {
     text: string;
@@ -94,7 +95,7 @@ export function formatValue(value: unknown): string {
 
     if (typeof value === 'object') {
         const name = typeName(value);
-        if (name !== undefined) return String(value);
+        if (name !== undefined || value instanceof ListValue || value instanceof RecordValue) return String(value);
         const json: unknown = 'toJSON' in value && typeof value.toJSON === 'function' ? value.toJSON() : value;
         return typeof json === 'string' ? json : JSON.stringify(json) ?? String(value);
     }
