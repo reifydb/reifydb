@@ -594,6 +594,26 @@ fn millis(milliseconds: i64) -> Duration {
 }
 
 #[test]
+fn a_flow_passes_its_own_commit_when_the_supervisor_scanned_it_first() {
+	// Without a self drain the flow stays behind its own output until the full wake timer.
+	let h = harness();
+	let v0 = h.engine.current_version().expect("current version");
+	let actor = h.spawn_actor(v0);
+
+	h.te.command("INSERT app::t [{ id: 1 }]");
+	let input = h.engine.current_version().expect("current version");
+	h.await_readable_through(input);
+	h.wake(&actor);
+
+	let output = h.await_version_beyond(input, seconds(10)).expect("the flow must commit its view row");
+	assert_eq!(
+		h.await_position(output, seconds(2)),
+		Some(output),
+		"the flow must pass its own commit with no second wake"
+	);
+}
+
+#[test]
 fn a_wake_that_lands_during_a_commit_is_not_lost() {
 	let h = harness();
 	let v0 = h.engine.current_version().expect("current version");
@@ -1056,7 +1076,8 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 	};
 
 	let v0 = h.engine.current_version().expect("current version");
-	let actor = h.spawn_actor(v0);
+	h.control.store(v0);
+	let actor = h.spawn_actor_with_bounded_control(v0);
 
 	let mut target = v0;
 	for (id, expected_rows) in [(1u64, 1usize), (2, 2), (3, 3)] {
@@ -1066,6 +1087,7 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 		h.te.command(&format!("INSERT app::t [{{ id: {id}, g: 1, v: 5 }}]"));
 		target = h.engine.current_version().expect("current version");
 		h.await_readable_through(target);
+		h.control.store(target);
 		h.wake(&actor);
 		assert_eq!(
 			h.await_view_rows(expected_rows, seconds(10)),
@@ -1083,6 +1105,7 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 	h.te.command("INSERT app::unrelated [{ id: 1 }]");
 	let gap = h.engine.current_version().expect("current version");
 	h.await_readable_through(gap);
+	h.control.store(gap);
 	assert!(gap > target, "the test needs unconsumed safe versions above the settled cursor");
 
 	assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
@@ -1170,12 +1193,13 @@ fn drive_ring_ttl_tick(h: &Harness) -> (FlowActorHandle, CommitVersion) {
 	assert!(h.flow.ticks(), "a ring buffer sink with a row ttl must tick, or on_tick never runs");
 	let substrate = h.substrate.clone();
 	let v0 = h.engine.current_version().expect("current version");
-	h.control.store(CommitVersion(u64::MAX));
+	h.control.store(v0);
 	let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
 
 	h.te.command(r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
 	let target = h.engine.current_version().expect("current version");
 	h.await_readable_through(target);
+	h.control.store(target);
 	h.wake(&actor);
 	assert_eq!(
 		h.await_view_rows(1, seconds(10)),
@@ -1278,12 +1302,13 @@ fn a_tick_evicts_an_expired_row_of_a_ttl_view_sink() {
 	);
 	let substrate = h.substrate.clone();
 	let v0 = h.engine.current_version().expect("current version");
-	h.control.store(CommitVersion(u64::MAX));
+	h.control.store(v0);
 	let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
 
 	h.te.command(r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
 	let target = h.engine.current_version().expect("current version");
 	h.await_readable_through(target);
+	h.control.store(target);
 	h.wake(&actor);
 	assert_eq!(
 		h.await_view_rows(1, seconds(10)),
@@ -1327,12 +1352,13 @@ fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
 			.max()
 	};
 	let v0 = h.engine.current_version().expect("current version");
-	h.control.store(CommitVersion(u64::MAX));
+	h.control.store(v0);
 	let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
 
 	h.te.command(r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
 	let target = h.engine.current_version().expect("current version");
 	h.await_readable_through(target);
+	h.control.store(target);
 	h.wake(&actor);
 	assert_eq!(h.await_view_rows(1, seconds(10)), 1, "precondition: the row must land in the view");
 	assert_eq!(h.await_position(target, seconds(5)), Some(target), "precondition: the wake must settle");
@@ -1368,7 +1394,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	let h = capacity_ring_harness();
 	let substrate = h.substrate.clone();
 	let v0 = h.engine.current_version().expect("current version");
-	h.control.store(CommitVersion(u64::MAX));
+	h.control.store(v0);
 	let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
 
 	h.te.command(
@@ -1377,6 +1403,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	);
 	let filled = h.engine.current_version().expect("current version");
 	h.await_readable_through(filled);
+	h.control.store(filled);
 	h.wake(&actor);
 	assert_eq!(
 		h.await_view_rows(2, seconds(10)),
@@ -1393,6 +1420,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	h.te.command(r#"INSERT app::t [{ id: 3, v: 30, ts: "1970-01-01T00:01:02Z" }]"#);
 	let overflow = h.engine.current_version().expect("current version");
 	h.await_readable_through(overflow);
+	h.control.store(overflow);
 	h.wake(&actor);
 	assert_eq!(
 		h.await_position(overflow, seconds(10)),
@@ -1513,7 +1541,8 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 		 AS { FROM app::t AGGREGATE { total: math::count(id) } BY { g } }",
 	);
 	let v0 = h.engine.current_version().expect("current version");
-	let actor = h.spawn_actor(v0);
+	h.control.store(v0);
+	let actor = h.spawn_actor_with_bounded_control(v0);
 
 	h.te.command(
 		r#"INSERT app::t [{id: 1, g: 1, ts: "1970-01-01T00:00:00Z"},
@@ -1522,6 +1551,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 	);
 	let target = h.engine.current_version().expect("current version");
 	h.await_readable_through(target);
+	h.control.store(target);
 	h.wake(&actor);
 	assert_eq!(h.await_view_rows(2, seconds(10)), 2, "the aggregate must materialize its two groups");
 	assert_eq!(h.await_position(target, seconds(5)), Some(target));
@@ -1629,6 +1659,7 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 	h.te.command(r#"INSERT app::t [{id: 4, g: 3, ts: "1970-01-01T00:03:00Z"}]"#);
 	let after_restart = h.engine.current_version().expect("current version");
 	h.await_readable_through(after_restart);
+	h.control.store(after_restart);
 	h.wake(&actor2);
 
 	assert!(
@@ -1651,12 +1682,14 @@ fn the_ring_sink_metadata_mirror_tracks_the_mvcc_row() {
 		 WITH { capacity: 3 } AS { FROM app::t map { id, v } }",
 	);
 	let v0 = h.engine.current_version().expect("current version");
-	let actor = h.spawn_actor(v0);
+	h.control.store(v0);
+	let actor = h.spawn_actor_with_bounded_control(v0);
 
 	for id in 1..=6u32 {
 		h.te.command(&format!(r#"INSERT app::t [{{ id: {id}, v: {id}, ts: "1970-01-01T00:{id:02}:00Z" }}]"#));
 		let target = h.engine.current_version().expect("current version");
 		h.await_readable_through(target);
+		h.control.store(target);
 		h.wake(&actor);
 		assert_eq!(
 			h.await_position(target, seconds(10)),

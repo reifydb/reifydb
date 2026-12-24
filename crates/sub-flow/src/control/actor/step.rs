@@ -476,7 +476,11 @@ impl FlowActor {
 
 	fn resume_after_commit(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>, more: bool) {
 		state.backlog = more;
-		if more || take(&mut state.drain_after_commit) {
+		let missed = self
+			.flow_tracker
+			.last_commit(self.flow_id)
+			.is_some_and(|commit| commit > state.cursor && commit <= self.control.get());
+		if more || take(&mut state.drain_after_commit) || missed {
 			let _ = ctx.self_ref().send(FlowActorMessage::Drain);
 		}
 	}
