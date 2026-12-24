@@ -167,9 +167,8 @@ impl FlushCoordinator {
 				interlock();
 			}
 		}
-		let durable = match batch.through {
-			Some(through) => Some(through),
-			None if !batch.writes.is_empty() && self.checkpoint().is_some() => *self.applied.lock(),
+		let durable = match self.checkpoint() {
+			Some(_) => batch.through.max(*self.applied.lock()),
 			None => None,
 		};
 		if let Some(through) = durable {
