@@ -292,6 +292,7 @@ impl Database {
 		let target = self.progress().tx().current().unwrap_or(CommitVersion(0));
 
 		let passes = self.reach(target)?;
+		refuse_failed(&store)?;
 		refuse_lagged(&store)?;
 		Ok(CaughtUp {
 			target,
@@ -363,6 +364,13 @@ impl Database {
 			))));
 		}
 		Ok(0)
+	}
+}
+
+fn refuse_failed(store: &EphemeralSubscriptionStore) -> Result<(), ValueError> {
+	match store.active_ephemeral_subscriptions().iter().find_map(|id| store.failure(id)) {
+		None => Ok(()),
+		Some(diagnostic) => Err(ValueError(Box::new(diagnostic))),
 	}
 }
 

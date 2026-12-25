@@ -128,7 +128,8 @@ impl EphemeralSubscriptionWorkerActor {
 		let flow_state = state.flows.get_mut(&flow_id).expect("hydrated flow registered");
 		flow_state.gate = version;
 		let held = flow_state.held.take().unwrap_or_default();
-		self.replay_held(state, flow_id, &base_query, &held);
+		self.replay_held(state, flow_id, &base_query, &held)
+			.inspect_err(|_| self.discard_flow(state, sub_id, flow_id))?;
 		self.delivery.commit_for(sub_id);
 
 		Ok(self.build_outcome(version, hydrate_start, batches))
@@ -159,7 +160,7 @@ impl EphemeralSubscriptionWorkerActor {
 		Ok(())
 	}
 
-	fn discard_flow(
+	pub(crate) fn discard_flow(
 		&self,
 		state: &mut EphemeralSubscriptionWorkerState,
 		sub_id: EphemeralSubscriptionId,

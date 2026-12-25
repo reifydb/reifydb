@@ -7,14 +7,16 @@ use reifydb_flow_async::engine::FlowEngineInner;
 use reifydb_model::{
 	common::CommitVersion,
 	interface::{
-		catalog::flow::{FlowId, OperatorId},
+		catalog::{
+			flow::{FlowId, OperatorId},
+			id::ephemeral_subscription::EphemeralSubscriptionId,
+		},
 		change::{Change, ChangeOrigin},
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{error::TransactionError, multi::transaction::read::MultiReadTransaction};
 use reifydb_value::error::ValueError;
-use tracing::warn;
 
 use super::{EphemeralSubscriptionFlowState, EphemeralSubscriptionWorkerActor, EphemeralSubscriptionWorkerState};
 use crate::transaction::EphemeralTransaction;
@@ -75,7 +77,7 @@ impl EphemeralSubscriptionWorkerActor {
 		flow_id: FlowId,
 		base_query: &MultiReadTransaction,
 		held: &[Change],
-	) {
+	) -> Result<(), ValueError> {
 		let EphemeralSubscriptionWorkerState {
 			flow_engine,
 			flows,
@@ -95,11 +97,12 @@ impl EphemeralSubscriptionWorkerActor {
 					continue;
 				}
 				let Some(flow_state) = flows.get_mut(&flow_id) else {
-					return;
+					return Ok(());
 				};
-				self.evaluate_flow(flow_engine, flow_state, base_query, change, flow_id, operator_id);
+				self.evaluate_flow(flow_engine, flow_state, base_query, change, flow_id, operator_id)?;
 			}
 		}
+		Ok(())
 	}
 
 	fn evaluate_batch(
@@ -108,25 +111,35 @@ impl EphemeralSubscriptionWorkerActor {
 		base_query: &MultiReadTransaction,
 		changes: &[Change],
 	) {
-		let EphemeralSubscriptionWorkerState {
-			flow_engine,
-			flows,
-			..
-		} = state;
-
 		for change in changes {
 			let source_shape = match &change.origin {
 				ChangeOrigin::Object(s) => *s,
 				ChangeOrigin::Flow(_) => continue,
 			};
-			let Some(flow_entries) = flow_engine.flows_for_source_object(source_shape) else {
+			let Some(flow_entries) = state.flow_engine.flows_for_source_object(source_shape) else {
 				continue;
 			};
 			for (flow_id, operator_id) in flow_entries {
+				let EphemeralSubscriptionWorkerState {
+					flow_engine,
+					flows,
+					..
+				} = &mut *state;
 				let Some(flow_state) = flows.get_mut(&flow_id).filter(|fs| fs.held.is_none()) else {
 					continue;
 				};
-				self.evaluate_flow(flow_engine, flow_state, base_query, change, flow_id, operator_id);
+				let evaluated = self.evaluate_flow(
+					flow_engine,
+					flow_state,
+					base_query,
+					change,
+					flow_id,
+					operator_id,
+				);
+				if let Err(error) = evaluated {
+					let sub_id = flow_state.id;
+					self.fail_flow(state, sub_id, flow_id, error);
+				}
 			}
 		}
 	}
@@ -140,9 +153,9 @@ impl EphemeralSubscriptionWorkerActor {
 		change: &Change,
 		flow_id: FlowId,
 		operator_id: OperatorId,
-	) {
+	) -> Result<(), ValueError> {
 		if change.version.commit <= flow_state.gate {
-			return;
+			return Ok(());
 		}
 
 		let keyed = mem::take(&mut flow_state.keyed_state);
@@ -163,16 +176,22 @@ impl EphemeralSubscriptionWorkerActor {
 
 		let flow_change =
 			Change::from_flow(operator_id, change.version, change.diffs.clone(), change.changed_at);
-		match flow_engine.process(&mut txn, vec![flow_change], flow_id) {
-			Ok(()) => {
-				txn.merge_state();
-				flow_state.operator_queues = txn.take_operator_queues();
-			}
-			Err(e) => {
-				warn!(flow_id = flow_id.0, error = %e, "subscription flow change processing failed; change dropped");
-			}
-		}
+		flow_engine.process(&mut txn, vec![flow_change], flow_id)?;
+		txn.merge_state();
+		flow_state.operator_queues = txn.take_operator_queues();
 		flow_state.keyed_state = txn.take_state();
+		Ok(())
+	}
+
+	fn fail_flow(
+		&self,
+		state: &mut EphemeralSubscriptionWorkerState,
+		sub_id: EphemeralSubscriptionId,
+		flow_id: FlowId,
+		error: ValueError,
+	) {
+		self.discard_flow(state, sub_id, flow_id);
+		self.store.fail(&sub_id, *error.0);
 	}
 }
 

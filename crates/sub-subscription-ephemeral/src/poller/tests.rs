@@ -149,6 +149,22 @@ fn poll_all_terminates_an_overrun_ephemeral_subscription_and_stops_tracking_it()
 }
 
 #[test]
+fn poll_all_terminates_a_failed_ephemeral_subscription_once() {
+	// A failure that stays registered would close the subscription again on every poll.
+	let (store, id, poller) = fixture(16, 100);
+	let delivery = RecordingDelivery::with_active(&[id]);
+
+	store.commit_staged(stage(id, &[1]));
+	store.fail(&id, Diagnostic::default());
+	poller.poll_all(&delivery);
+	poller.poll_all(&delivery);
+
+	assert_eq!(delivery.terminated.lock().clone(), vec![id], "a failed subscription must be terminated once");
+	assert!(!store.contains(&id), "a terminated subscription must be unregistered");
+	assert!(delivery.values().is_empty(), "no row may be delivered after a failure");
+}
+
+#[test]
 fn poll_all_unregisters_an_ephemeral_subscription_whose_sink_disconnected() {
 	let (store, id, poller) = fixture(16, 100);
 	let delivery = RecordingDelivery::with_active(&[id]);

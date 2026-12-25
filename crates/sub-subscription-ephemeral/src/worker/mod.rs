@@ -87,6 +87,7 @@ pub enum EphemeralSubscriptionWorkerMessage {
 }
 
 struct EphemeralSubscriptionFlowState {
+	id: EphemeralSubscriptionId,
 	keyed_state: HashMap<EncodedKey, EncodedBytes>,
 	operator_queues: TxnOperatorQueues,
 	gate: CommitVersion,
@@ -97,12 +98,14 @@ struct EphemeralSubscriptionFlowState {
 
 impl EphemeralSubscriptionFlowState {
 	fn new(
+		id: EphemeralSubscriptionId,
 		gate: CommitVersion,
 		identity: IdentityId,
 		hydration_enabled: bool,
 		partitions: BTreeMap<ObjectId, ScanPartitions>,
 	) -> Self {
 		Self {
+			id,
 			keyed_state: HashMap::new(),
 			operator_queues: TxnOperatorQueues::default(),
 			gate,
@@ -266,6 +269,7 @@ impl EphemeralSubscriptionWorkerActor {
 				state.flows.insert(
 					flow_id,
 					EphemeralSubscriptionFlowState::new(
+						ctx.id,
 						gate,
 						ctx.identity,
 						hydration_enabled,

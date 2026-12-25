@@ -56,6 +56,11 @@ impl StoreBackedPoller {
 			if self.store.is_hydrating(sub_id) {
 				continue;
 			}
+			if let Some(diagnostic) = self.store.failure(sub_id) {
+				delivery.terminate(sub_id, diagnostic);
+				self.store.unregister(sub_id);
+				continue;
+			}
 			if let Some(overrun) = self.store.overrun(sub_id) {
 				delivery.terminate(
 					sub_id,

@@ -344,3 +344,27 @@ fn test_ephemeral_subscription_stats() {
 		]
 	);
 }
+
+#[test]
+fn a_failed_ephemeral_subscription_drops_its_queue_and_takes_no_more_batches() {
+	// A row kept after the failure would reach the subscriber as if none were missing.
+	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(16));
+	let id = store.next_id();
+	let other = store.next_id();
+	store.register(id);
+	store.register(other);
+	store.commit_staged(stage(id, &[1]));
+
+	let diagnostic = Diagnostic {
+		code: "FIRST".to_string(),
+		..Default::default()
+	};
+	store.fail(&id, diagnostic);
+	store.commit_staged(stage(id, &[2]));
+	store.commit_staged(stage(other, &[3]));
+
+	assert!(store.drain(&id, Batches::new(10)).is_empty(), "nothing may be delivered after a failure");
+	assert_eq!(store.failure(&id).map(|failure| failure.code).as_deref(), Some("FIRST"));
+	assert!(store.failure(&other).is_none(), "a failure belongs to one subscription");
+	assert_eq!(store.drain(&other, Batches::new(10)).len(), 1, "the other subscription keeps its rows");
+}

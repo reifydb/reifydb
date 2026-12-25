@@ -24,7 +24,7 @@ use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
 	rwlock::{RwLock, RwLockReadGuard},
 };
-use reifydb_value::reifydb_assertions;
+use reifydb_value::{error::Diagnostic, reifydb_assertions};
 use store_capacity::StoreCapacity;
 use tokio::sync::Notify;
 use tracing::instrument;
@@ -33,6 +33,7 @@ struct EphemeralSubscriptionBuffer {
 	queue: VecDeque<StagedBatch>,
 	capacity: usize,
 	overrun: Option<u16>,
+	failed: Option<Diagnostic>,
 }
 
 fn saturating_u16(value: usize) -> u16 {
@@ -120,6 +121,7 @@ impl EphemeralSubscriptionStore {
 				queue: VecDeque::with_capacity(self.capacity_default.capacity()),
 				capacity: self.capacity_default.capacity(),
 				overrun: None,
+				failed: None,
 			},
 		);
 	}
@@ -151,6 +153,18 @@ impl EphemeralSubscriptionStore {
 
 	pub fn overrun(&self, id: &EphemeralSubscriptionId) -> Option<u16> {
 		self.inner.get(id).and_then(|buf| buf.overrun)
+	}
+
+	pub fn fail(&self, id: &EphemeralSubscriptionId, diagnostic: Diagnostic) {
+		if let Some(mut buf) = self.inner.get_mut(id) {
+			buf.queue.clear();
+			buf.failed = Some(diagnostic);
+		}
+		self.notify_wakers();
+	}
+
+	pub fn failure(&self, id: &EphemeralSubscriptionId) -> Option<Diagnostic> {
+		self.inner.get(id).and_then(|buf| buf.failed.clone())
 	}
 
 	pub fn capacity(&self, id: &EphemeralSubscriptionId) -> usize {
@@ -194,6 +208,9 @@ impl EphemeralSubscriptionStore {
 			let Some(mut buf) = self.inner.get_mut(&id) else {
 				continue;
 			};
+			if buf.failed.is_some() {
+				continue;
+			}
 			let staged_count = columns_vec.len();
 			if let Some(overran) = buf.overrun {
 				buf.overrun = Some(overran.saturating_add(saturating_u16(staged_count)));
