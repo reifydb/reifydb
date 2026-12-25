@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{slice, sync::Arc};
+use std::{borrow::Cow, ptr, slice, sync::Arc};
 
 use postcard::from_bytes;
 use reifydb_codec::row::{
@@ -10,7 +10,13 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_core::interface::store::SingleVersionGet;
-use reifydb_flow::{operator::sink::table::TableSink, txn::FlowGet};
+use reifydb_flow::{
+	operator::sink::{
+		SinkRows,
+		table::{TableSink, dictionary::dictionary_encode_view_columns},
+	},
+	txn::FlowGet,
+};
 use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	actors::pending::PendingWrite,
@@ -427,4 +433,86 @@ fn a_non_capturing_transaction_builds_no_emitted_rows() {
 		.apply(&mut txn, &sym_layout(), flow_change(never_interned()))
 		.expect_err("a capturing update must look up its pre rows in the dictionary");
 	assert_eq!(err.code, "FLOW_088", "expected FLOW_088, got {:?}: {}", err.code, err.message);
+}
+
+fn sym_id(id: DictionaryEntryId) -> Value {
+	Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))
+}
+
+fn id_rows(id: Value) -> (RowLayout, Vec<Row>) {
+	let layout = layout_of(&[
+		("v", TypeSpec::bare(ValueType::Float64)),
+		("sym", TypeSpec::bare(id.get_type())),
+		(SystemColumn::RowNumbers.name(), TypeSpec::bare(ValueType::Uint64)),
+		(SystemColumn::Time.name(), TypeSpec::bare(ValueType::DateTime)),
+	]);
+	let rows = rows_of(
+		&layout,
+		vec![vec![
+			("v", Value::float64(1.0)),
+			("sym", id),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::Time.name(), Value::DateTime(DateTime::from_nanos(1_000))),
+		]],
+	);
+	(layout, rows)
+}
+
+#[test]
+fn ids_of_the_right_width_are_not_copied_and_others_are_converted() {
+	// Window views always carry ids, so copying them again would be paid on every row they write.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let view = sym_view_def(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	for (given, borrowed) in [(DictionaryEntryId::U16(3), true), (DictionaryEntryId::U64(3), false)] {
+		let (layout, input) = id_rows(sym_id(given));
+		let rows = SinkRows::of(&input, layout.columns()[..2].iter().map(|column| column.slot).collect());
+
+		let stored = dictionary_encode_view_columns(&mut txn, view.columns(), &rows).unwrap();
+
+		assert_eq!(
+			matches!(stored.value(0, 1), Cow::Borrowed(value) if ptr::eq(value, &input[0].overlay()[1])),
+			borrowed
+		);
+		assert_eq!(*stored.value(0, 1), sym_id(DictionaryEntryId::U16(3)), "the id must take the stored width");
+	}
+}
+
+#[test]
+fn a_reader_in_the_same_flow_gets_rows_that_carry_ids() {
+	// A reader must get the same rows whether the sink borrowed the values or replaced them.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let view = sym_view_def(&dictionary);
+	let mut sink = sym_sink(&dictionary);
+	let (layout, rows) = id_rows(sym_id(DictionaryEntryId::U16(1)));
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	txn.capture_emits();
+
+	sink.apply(&mut txn, &layout, flow_change(Diff::insert(rows))).unwrap();
+
+	let captured = txn.take_emits(view.id());
+	assert_eq!(named_diff(&view, &captured[0]), ("insert", vec![], vec![sym_values(1.0, 1, 1_000)]));
+}
+
+#[test]
+fn an_id_that_names_another_type_gets_the_type_of_the_column() {
+	// Ids compare equal without their type, so a check on the id alone would pass the wrong type to readers.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let view = sym_view_def(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	let id = Value::dictionary_id(DictionaryEntryId::U16(3), TypeSpec::bare(ValueType::Int32));
+	let (layout, input) = id_rows(id);
+	let rows = SinkRows::of(&input, layout.columns()[..2].iter().map(|column| column.slot).collect());
+
+	let stored = dictionary_encode_view_columns(&mut txn, view.columns(), &rows).unwrap();
+
+	let (Value::DictionaryId(_, stored_type), Value::DictionaryId(_, column_type)) =
+		(stored.value(0, 1).into_owned(), sym_id(DictionaryEntryId::U16(3)))
+	else {
+		panic!("the stored value must be an id");
+	};
+	assert_eq!(stored_type, column_type);
 }

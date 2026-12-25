@@ -16,7 +16,7 @@ use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_changed_objects, lift_entry_changes},
 };
-use reifydb_flow::operator::sink::table::dictionary::dictionary_lookup_view_columns;
+use reifydb_flow::operator::sink::{SinkRows, table::dictionary::dictionary_lookup_view_columns};
 use reifydb_flow_async::{
 	engine::{COMPLETENESS_OBJECT, FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	transaction::{
@@ -278,37 +278,37 @@ fn as_dictionary_ids(
 					})
 			})
 			.collect::<Result<Vec<RowSlot>, ValueError>>()?;
-		let values: Vec<Vec<Value>> =
-			rows.iter().map(|row| slots.iter().map(|slot| row.value(*slot)).collect()).collect();
+		let named = SinkRows::of(rows, slots);
 		let ids_already =
 			view.columns().iter().enumerate().filter(|(_, column)| column.dictionary_id.is_some()).all(
 				|(index, _)| {
-					values.iter().all(|row| {
-						matches!(row[index], Value::DictionaryId(..) | Value::None { .. })
+					(0..named.len()).all(|row| {
+						matches!(
+							&*named.value(row, index),
+							Value::DictionaryId(..) | Value::None { .. }
+						)
 					})
 				},
 			);
 		if ids_already {
 			return Ok(rows.to_vec());
 		}
-		let Some(encoded) = dictionary_lookup_view_columns(txn, view.columns(), &values)? else {
-			return Ok(rows.to_vec());
-		};
+		let encoded = dictionary_lookup_view_columns(txn, view.columns(), &named)?;
 		let picks: Vec<Option<usize>> = border
 			.columns()
 			.iter()
 			.map(|column| view.columns().iter().position(|found| found.name == column.name))
 			.collect();
 		Ok(rows.iter()
-			.zip(encoded)
-			.map(|(row, encoded)| {
+			.enumerate()
+			.map(|(row_idx, row)| {
 				Row::new(
 					SmallVec::new(),
 					border.columns()
 						.iter()
 						.zip(&picks)
 						.map(|(column, pick)| match pick {
-							Some(index) => encoded[*index].clone(),
+							Some(index) => encoded.value(row_idx, *index).into_owned(),
 							None => row.value(column.slot),
 						})
 						.collect(),

@@ -91,6 +91,8 @@ pub struct FlowSlice {
 
 	pub read_at: Option<Instant>,
 
+	pub first_source: Option<SourceVersion>,
+
 	pub layers: Vec<(SourceVersion, Pending)>,
 
 	pub owned_queues: Arc<BTreeSet<QueueId>>,
@@ -108,6 +110,7 @@ impl FlowSlice {
 			input_markers: None,
 			flow_id: None,
 			read_at: None,
+			first_source: None,
 			layers: Vec::new(),
 			owned_queues: Arc::default(),
 		}
@@ -288,7 +291,7 @@ impl Committer {
 		if slice.produced_output() {
 			self.materialization.record_output(version);
 		}
-		let first = slice.layers.first().map(|(first, _)| *first);
+		let first = slice.first_source;
 		let output = match slice.layers.len() > 1 {
 			false => CommitOutput::OneSource,
 			true if slice

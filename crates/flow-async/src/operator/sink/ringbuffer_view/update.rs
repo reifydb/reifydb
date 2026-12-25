@@ -82,14 +82,13 @@ impl SinkRingBufferViewOperator {
 				txn,
 				view.columns(),
 				self.partition_layout.indices(),
-				&coerced_pre.values,
+				&coerced_pre,
 			)?;
 		}
-		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
-		let source_post = dict_post.as_deref().unwrap_or(&coerced_post.values);
+		let ids_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post)?;
 		let pre_row_numbers = coerced_pre.row_numbers()?;
 		let post_partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			let post_parts = partition_rows(txn, &self.partition_layout, source_post)?;
+			let post_parts = partition_rows(txn, &self.partition_layout, &ids_post)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -119,7 +118,7 @@ impl SinkRingBufferViewOperator {
 			let row = row.as_ref().map(EncodedRingBufferRow::view);
 			sequences.push(row.map_or(0, |row| row.sequence()));
 		}
-		let encoded = encode_rows(&self.shape, view.columns(), source_post, &coerced_post)?;
+		let encoded = encode_rows(&self.shape, view.columns(), &ids_post)?;
 		let rows: Vec<EncodedBytes> = applied
 			.iter()
 			.zip(sequences)
@@ -144,14 +143,12 @@ impl SinkRingBufferViewOperator {
 		}
 		if !applied.is_empty() {
 			txn.emit(view.id(), applied.len(), |txn| {
-				let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre.values)?;
-				let coerced_pre = coerced_pre.with_values(ids_pre);
-				let coerced_post = coerced_post.with_values(dict_post);
+				let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre)?;
 				let emit = view_layout(view)?;
 				let stored: Vec<RowNumber> = stored_at.iter().map(|&(_, row)| row).collect();
-				let mut pre_rows = coerced_pre.retain(&applied);
+				let mut pre_rows = ids_pre.retain(&applied);
 				pre_rows.set_row_numbers(&stored);
-				let mut post_rows = coerced_post.retain(&applied);
+				let mut post_rows = ids_post.retain(&applied);
 				post_rows.set_row_numbers(&stored);
 				Ok(Diff::update(
 					pre_rows.emitted(view.columns(), &emit),
@@ -189,23 +186,15 @@ impl SinkRingBufferViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_pre = dictionary_lookup_partition_columns(
+		let ids_pre = dictionary_lookup_partition_columns(
 			txn,
 			view.columns(),
 			self.partition_layout.indices(),
-			&coerced_pre.values,
+			&coerced_pre,
 		)?;
-		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
-		let pre_parts = partition_rows(
-			txn,
-			&self.partition_layout,
-			dict_pre.as_deref().unwrap_or(&coerced_pre.values),
-		)?;
-		let post_parts = partition_rows(
-			txn,
-			&self.partition_layout,
-			dict_post.as_deref().unwrap_or(&coerced_post.values),
-		)?;
+		let ids_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post)?;
+		let pre_parts = partition_rows(txn, &self.partition_layout, &ids_pre)?;
+		let post_parts = partition_rows(txn, &self.partition_layout, &ids_post)?;
 		Ok(pre_parts
 			.rows
 			.iter()

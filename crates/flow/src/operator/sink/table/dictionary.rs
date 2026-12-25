@@ -19,7 +19,11 @@ use reifydb_value::{
 	},
 };
 
-use crate::{error::FlowSinkError, operator::source::decode_ids, txn::Intern};
+use crate::{
+	error::FlowSinkError,
+	operator::{sink::SinkRows, source::decode_ids},
+	txn::Intern,
+};
 
 pub(crate) fn column_dictionaries<T: Intern + ?Sized>(
 	txn: &mut T,
@@ -40,25 +44,31 @@ pub(crate) fn column_dictionaries<T: Intern + ?Sized>(
 	Ok(dict_columns)
 }
 
-pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
+pub(crate) fn encode_dictionary_columns<'r, T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
-	values: &[Vec<Value>],
+	rows: &SinkRows<'r>,
 	dict_columns: Vec<(usize, Dictionary)>,
 	intern: bool,
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
-	if dict_columns.is_empty() {
-		return Ok(None);
-	}
-	let mut encoded = values.to_vec();
+) -> Result<SinkRows<'r>, ValueError> {
+	let mut replaced: Vec<(usize, Vec<Value>)> = Vec::new();
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
 		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
 		let mut fresh: Vec<Value> = Vec::new();
-		for row in values {
-			if entry_id(&row[*col_pos], dictionary, decoded)?.is_none() {
-				fresh.push(row[*col_pos].clone());
+		let mut known: Vec<Option<Value>> = Vec::with_capacity(rows.len());
+		let mut changed = false;
+		for row in 0..rows.len() {
+			let value = rows.value(row, *col_pos);
+			let id = entry_id(&value, dictionary, decoded)?;
+			changed |= !is_stored_form(&value, id.as_ref());
+			if id.is_none() {
+				fresh.push(value.into_owned());
 			}
+			known.push(id);
+		}
+		if !changed {
+			continue;
 		}
 		let ids = match (fresh.is_empty(), intern) {
 			(true, _) => Vec::new(),
@@ -73,8 +83,9 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 			);
 		}
 		let mut ids = ids.into_iter();
-		for row in encoded.iter_mut() {
-			row[*col_pos] = match entry_id(&row[*col_pos], dictionary, decoded)? {
+		let mut values = Vec::with_capacity(known.len());
+		for id in known {
+			values.push(match id {
 				Some(id) => id,
 				None => match ids.next() {
 					Some(id) => id.to_value(decoded),
@@ -82,10 +93,11 @@ pub(crate) fn encode_dictionary_columns<T: Intern + ?Sized>(
 						return internal_err!("a dictionary answered fewer ids than values");
 					}
 				},
-			};
+			});
 		}
+		replaced.push((*col_pos, values));
 	}
-	Ok(Some(encoded))
+	Ok(rows.replaced(replaced))
 }
 
 fn found_ids<T: Intern + ?Sized>(
@@ -120,20 +132,29 @@ fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<
 	}
 }
 
+fn is_stored_form(value: &Value, id: Option<&Value>) -> bool {
+	match (value, id) {
+		(Value::DictionaryId(given, given_type), Some(Value::DictionaryId(stored, stored_type))) => {
+			given == stored && given_type == stored_type
+		}
+		(_, id) => id.is_some(),
+	}
+}
+
 pub fn value_sort_runs<T: Intern + ?Sized>(
 	txn: &mut T,
 	sort: &[ViewSortKey],
 	columns: &[Column],
-	values: &[Vec<Value>],
+	rows: &SinkRows<'_>,
 ) -> Result<Vec<SortRun>, ValueError> {
 	if sort.is_empty() {
 		return Ok(Vec::new());
 	}
-	let mut rows: Vec<KeySerializer> = values.iter().map(|_| KeySerializer::new()).collect();
+	let mut runs: Vec<KeySerializer> = (0..rows.len()).map(|_| KeySerializer::new()).collect();
 	for key in sort {
 		let index = key.column.0 as usize;
 		let column = &columns[index];
-		let mut keys: Vec<Value> = values.iter().map(|row| row[index].clone()).collect();
+		let mut keys: Vec<Value> = (0..rows.len()).map(|row| rows.value(row, index).into_owned()).collect();
 		if let Some(id) = column.dictionary_id
 			&& keys.iter().any(|value| matches!(value, Value::DictionaryId(..)))
 		{
@@ -146,43 +167,43 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 			keys = decode_ids(txn, &dictionary, &keys)?;
 		}
 		let key_type = column.constraint.get_type();
-		for (row, value) in rows.iter_mut().zip(keys) {
+		for (run, value) in runs.iter_mut().zip(keys) {
 			extend_value_with_direction(
-				row,
+				run,
 				&value.adopt(&key_type)?,
 				&key_type,
 				key.direction.clone().into(),
 			)?;
 		}
 	}
-	Ok(rows.into_iter().map(|row| SortRun::from_encoded(row.to_encoded_key())).collect())
+	Ok(runs.into_iter().map(|run| SortRun::from_encoded(run.to_encoded_key())).collect())
 }
 
-pub fn dictionary_encode_view_columns<T: Intern + ?Sized>(
+pub fn dictionary_encode_view_columns<'r, T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
-	values: &[Vec<Value>],
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	rows: &SinkRows<'r>,
+) -> Result<SinkRows<'r>, ValueError> {
 	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, true)
+	encode_dictionary_columns(txn, columns, rows, dict_columns, true)
 }
 
-pub fn dictionary_lookup_view_columns<T: Intern + ?Sized>(
+pub fn dictionary_lookup_view_columns<'r, T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
-	values: &[Vec<Value>],
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	rows: &SinkRows<'r>,
+) -> Result<SinkRows<'r>, ValueError> {
 	let dict_columns = column_dictionaries(txn, columns)?;
-	encode_dictionary_columns(txn, columns, values, dict_columns, false)
+	encode_dictionary_columns(txn, columns, rows, dict_columns, false)
 }
 
-pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
+pub fn dictionary_lookup_partition_columns<'r, T: Intern + ?Sized>(
 	txn: &mut T,
 	columns: &[Column],
 	partition_indices: &[usize],
-	values: &[Vec<Value>],
-) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	rows: &SinkRows<'r>,
+) -> Result<SinkRows<'r>, ValueError> {
 	let mut dict_columns = column_dictionaries(txn, columns)?;
 	dict_columns.retain(|(pos, _)| partition_indices.contains(pos));
-	encode_dictionary_columns(txn, columns, values, dict_columns, false)
+	encode_dictionary_columns(txn, columns, rows, dict_columns, false)
 }

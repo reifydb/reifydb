@@ -55,14 +55,13 @@ impl SinkRingBufferViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &coerced.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
+		let stored = dictionary_encode_view_columns(txn, view.columns(), &coerced)?;
 		let row_numbers = coerced.row_numbers()?;
-		let encoded = encode_rows(&self.shape, view.columns(), source, &coerced)?;
+		let encoded = encode_rows(&self.shape, view.columns(), &stored)?;
 
-		let first = RingMetadata::new(&mut *txn, self.storage).reserve(&*self, source.len())?;
-		let mut placed: Vec<Placed> = Vec::with_capacity(source.len());
-		let groups = self.partition_groups(txn, source)?;
+		let first = RingMetadata::new(&mut *txn, self.storage).reserve(&*self, stored.len())?;
+		let mut placed: Vec<Placed> = Vec::with_capacity(stored.len());
+		let groups = self.partition_groups(txn, &stored)?;
 		let kept: Vec<(Option<Partition>, &[usize])> = groups
 			.iter()
 			.map(|(partition, rows)| {
@@ -146,10 +145,9 @@ impl SinkRingBufferViewOperator {
 		}
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
 
-		let coerced = coerced.with_values(dict_encoded);
 		if !fresh.is_empty() {
 			txn.emit(view.id(), fresh.len(), |_| {
-				let mut rows = coerced.retain(&fresh);
+				let mut rows = stored.retain(&fresh);
 				rows.set_row_numbers(&fresh_rows);
 				Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
 			})?;
@@ -164,7 +162,7 @@ impl SinkRingBufferViewOperator {
 				)))
 			})?;
 			txn.emit(view.id(), evicting.len(), |_| {
-				let mut rows = coerced.retain(&evicting);
+				let mut rows = stored.retain(&evicting);
 				rows.set_row_numbers(&evicting_rows);
 				Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
 			})?;

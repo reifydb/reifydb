@@ -40,14 +40,13 @@ impl SinkSeriesViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &rows.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
+		let stored = dictionary_lookup_view_columns(txn, view.columns(), &rows)?;
 		let row_count = rows.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let row_numbers = rows.row_numbers()?;
 		let series_keys = self.series_keys(view, layout, &rows);
 		let partitions = if self.is_partitioned() {
-			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
+			Some(partition_rows(txn, &self.partition_layout, &stored)?.rows)
 		} else {
 			None
 		};
@@ -58,9 +57,8 @@ impl SinkSeriesViewOperator {
 			keys.push(key);
 		}
 		FlowSeriesWriter::new(txn).delete(keys)?;
-		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), rows.len(), |_| {
-			Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
+		txn.emit(view.id(), stored.len(), |_| {
+			Ok(Diff::remove(stored.emitted(view.columns(), &view_layout(view)?)))
 		})?;
 		Ok(())
 	}

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ptr;
+
 use reifydb_codec::row::{
+	layout::LayoutColumn,
 	shape::{RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	table::EncodedTableRow,
+	view::{RowBase, RowHeader},
 };
 use reifydb_model::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 use reifydb_testing::flow::rows::{layout_of, rows_of};
@@ -12,8 +16,9 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	datetime::DateTime,
 	system_columns::SystemColumn,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
+use smallvec::smallvec;
 
 use super::*;
 
@@ -41,7 +46,7 @@ fn rows_with_stamps(stamps: &[SystemColumn], time: i64) -> (RowLayout, Vec<Row>)
 fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Result<Vec<EncodedBytes>, ValueError> {
 	let columns = [target("n", ValueType::Int32)];
 	let sink = sink_rows(&mut None, "ns::v", layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
-	encode_rows(&RegisteredRowShape::new(shape.clone(), RowShapeId(1)), &columns, &sink.values, &sink)
+	encode_rows(&RegisteredRowShape::new(shape.clone(), RowShapeId(1)), &columns, &sink)
 }
 
 #[test]
@@ -108,7 +113,7 @@ fn a_column_of_another_type_is_still_cast_to_the_target() {
 	)
 	.unwrap();
 
-	let n: Vec<Value> = coerced.values.iter().map(|values| values[0].clone()).collect();
+	let n: Vec<Value> = (0..coerced.len()).map(|row| coerced.value(row, 0).into_owned()).collect();
 	assert!(
 		n.iter().all(|value| value.get_type() == ValueType::Int64),
 		"the source must be cast to the target type"
@@ -141,7 +146,7 @@ fn a_typed_none_into_an_any_column_keeps_its_inner_type() {
 		&RuntimeContext::testing(0, 0),
 	)
 	.unwrap();
-	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+	assert_eq!(*coerced.value(0, 0), Value::none_of(ValueType::Int32));
 }
 
 #[test]
@@ -174,7 +179,7 @@ fn a_plain_none_into_a_typed_view_column_takes_its_type() {
 		&RuntimeContext::testing(0, 0),
 	)
 	.unwrap();
-	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+	assert_eq!(*coerced.value(0, 0), Value::none_of(ValueType::Int32));
 }
 
 #[test]
@@ -259,5 +264,116 @@ fn an_optional_view_column_the_query_does_not_produce_is_filled_with_a_typed_non
 		&RuntimeContext::testing(0, 0),
 	)
 	.unwrap();
-	assert_eq!(coerced.values[0][0], Value::none_of(ValueType::Int32));
+	assert_eq!(*coerced.value(0, 0), Value::none_of(ValueType::Int32));
+}
+
+fn is_borrowed_from(rows: &SinkRows<'_>, row: usize, column: usize, input: &Row, index: usize) -> bool {
+	matches!(rows.value(row, column), Cow::Borrowed(value) if ptr::eq(value, &input.overlay()[index]))
+}
+
+fn pool_and_n<'r>(layout: &RowLayout, rows: &'r [Row], n: ValueType) -> SinkRows<'r> {
+	let columns = [target("pool", ValueType::Utf8), target("n", n)];
+	sink_rows(&mut None, "ns::v", layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap()
+}
+
+#[test]
+fn values_that_already_fit_are_read_from_the_input_row() {
+	// Every view row passes here, so a copy per value is paid for each row of each view.
+	let (layout, input) = n_rows_with_an_extra_pool_column();
+	let rows = pool_and_n(&layout, &input, ValueType::Int32);
+
+	for row in 0..2 {
+		assert!(is_borrowed_from(&rows, row, 0, &input[row], 0));
+		assert!(is_borrowed_from(&rows, row, 1, &input[row], 1));
+	}
+}
+
+#[test]
+fn a_cast_column_leaves_its_neighbour_untouched() {
+	// One cast must never make the sink copy the columns that already fit.
+	let (layout, input) = n_rows_with_an_extra_pool_column();
+	let rows = pool_and_n(&layout, &input, ValueType::Int64);
+
+	assert_eq!(*rows.value(1, 1), Value::Int64(8));
+	assert!(is_borrowed_from(&rows, 1, 0, &input[1], 0));
+}
+
+#[test]
+fn replacing_a_column_keeps_the_rows_it_came_from() {
+	// The sort key needs the text after the ids are set, so the first rows must stay as they were.
+	let (layout, input) = n_rows_with_an_extra_pool_column();
+	let text = pool_and_n(&layout, &input, ValueType::Int32);
+	let ids = text.replaced(vec![(0, vec![Value::Uint8(1), Value::Uint8(2)])]);
+
+	assert_eq!(*text.value(1, 0), Value::Utf8("b".to_string()));
+	assert_eq!(*ids.value(1, 0), Value::Uint8(2));
+	assert_eq!(*ids.value(1, 1), Value::Int32(8));
+}
+
+#[test]
+fn picked_rows_keep_their_own_replaced_values() {
+	// Input and replaced columns must be picked alike, otherwise a row gets the value of another row.
+	let (layout, input) = n_rows_with_an_extra_pool_column();
+	let rows = pool_and_n(&layout, &input, ValueType::Int64);
+	let picked = rows.retain(&[1]);
+
+	assert_eq!(picked.len(), 1);
+	assert_eq!(*picked.value(0, 0), Value::Utf8("b".to_string()));
+	assert_eq!(*picked.value(0, 1), Value::Int64(8));
+}
+
+#[test]
+fn a_new_row_number_replaces_the_one_of_the_input() {
+	// A ring buffer stores rows under its own numbers, so a reader must never get the number of the source.
+	let (layout, input) = rows_with_stamps(&[SystemColumn::RowNumbers, SystemColumn::Time], 300);
+	let columns = [target("n", ValueType::Int32)];
+	let mut rows =
+		sink_rows(&mut None, "ns::v", &layout, &input, &columns, &RuntimeContext::testing(0, 0)).unwrap();
+	assert_eq!(rows.row_numbers().unwrap(), vec![RowNumber(1)]);
+
+	rows.set_row_numbers(&[RowNumber(9)]);
+
+	assert_eq!(rows.row_numbers().unwrap(), vec![RowNumber(9)]);
+	assert_eq!(rows.datetime(0, SystemColumn::Time), Some(DateTime::from_nanos(300)));
+}
+
+#[test]
+fn an_added_column_is_stored_next_to_the_input_columns() {
+	// A queue view adds its own column, which must line up with the rows it was built for.
+	let (layout, input) = n_rows_with_an_extra_pool_column();
+	let mut rows = pool_and_n(&layout, &input, ValueType::Int32);
+	rows.push_column(vec![Value::Utf8("insert".to_string()), Value::Utf8("remove".to_string())]);
+
+	assert_eq!(*rows.value(1, 2), Value::Utf8("remove".to_string()));
+	assert_eq!(*rows.value(1, 1), Value::Int32(8));
+}
+
+#[test]
+fn a_row_read_from_storage_is_stored_like_one_from_memory() {
+	// Both must give the same bytes, otherwise a view depends on where its source rows live.
+	let shape = single_field_shape();
+	let (layout, input) = rows_with_stamps(&[SystemColumn::RowNumbers, SystemColumn::Time], 300);
+	let from_memory = encoded(&shape, &layout, &input).unwrap();
+	let base = RowBase::new(from_memory[0].clone(), shape.clone(), RowNumber(1));
+	let stored = [Row::new(smallvec![base], SmallVec::new())];
+	let stored_layout = RowLayout::new(vec![
+		LayoutColumn {
+			name: "n".to_string(),
+			field_type: FieldType::from(ValueType::Int32),
+			slot: RowSlot::Base {
+				base: 0,
+				index: 0,
+			},
+		},
+		LayoutColumn {
+			name: SystemColumn::Time.name().to_string(),
+			field_type: FieldType::from(ValueType::DateTime),
+			slot: RowSlot::Header {
+				base: 0,
+				value: RowHeader::Time,
+			},
+		},
+	]);
+
+	assert_eq!(encoded(&shape, &stored_layout, &stored).unwrap(), from_memory);
 }

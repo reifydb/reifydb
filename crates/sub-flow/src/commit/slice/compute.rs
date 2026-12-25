@@ -148,8 +148,11 @@ impl SliceComputer {
 		let (computed, holds) =
 			self.compute_layers(flow_engine, cursor.flow_id, advance_to, groups.into_values().collect())?;
 		let emitted = computed.iter().any(|(_, emitted)| *emitted);
-		let layers = kept_layers(sources, computed);
-		let combined = Pending::merged(layers.iter().map(|(_, pending)| pending.clone()).collect());
+		let KeptWrites {
+			combined,
+			first_source,
+			layers,
+		} = kept_writes(kept_layers(sources, computed));
 		if !produced_output(&combined, emitted) && !checkpoint_due(advance_to, cursor.durable_cursor, config) {
 			return Ok(SliceStep::Skip {
 				advance_to,
@@ -179,6 +182,7 @@ impl SliceComputer {
 				input_markers,
 				flow_id: Some(cursor.flow_id),
 				read_at,
+				first_source,
 				layers,
 				owned_queues: Arc::default(),
 			},
@@ -223,6 +227,28 @@ impl SliceComputer {
 	}
 }
 
+pub(crate) struct KeptWrites {
+	pub combined: Pending,
+	pub first_source: Option<SourceVersion>,
+	pub layers: Vec<(SourceVersion, Pending)>,
+}
+
+pub(crate) fn kept_writes(mut layers: Vec<(SourceVersion, Pending)>) -> KeptWrites {
+	let first_source = layers.first().map(|(source, _)| *source);
+	if layers.len() < 2 {
+		return KeptWrites {
+			combined: layers.pop().map(|(_, pending)| pending).unwrap_or_default(),
+			first_source,
+			layers,
+		};
+	}
+	KeptWrites {
+		combined: Pending::merged(layers.iter().map(|(_, pending)| pending.clone()).collect()),
+		first_source,
+		layers,
+	}
+}
+
 pub(crate) fn kept_layers(
 	sources: Vec<SourceVersion>,
 	computed: Vec<(Pending, bool)>,
@@ -231,8 +257,14 @@ pub(crate) fn kept_layers(
 	let mut carried: Vec<Pending> = Vec::new();
 	for (source, (pending, emitted)) in sources.into_iter().zip(computed) {
 		if produced_output(&pending, emitted) {
-			carried.push(pending);
-			layers.push((source, Pending::merged(take(&mut carried))));
+			let kept = match carried.is_empty() {
+				true => pending,
+				false => {
+					carried.push(pending);
+					Pending::merged(take(&mut carried))
+				}
+			};
+			layers.push((source, kept));
 		} else {
 			carried.push(pending);
 		}

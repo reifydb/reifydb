@@ -45,16 +45,15 @@ impl SinkSeriesViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &rows.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
-		let row_count = source.len();
+		let stored = dictionary_encode_view_columns(txn, view.columns(), &rows)?;
+		let row_count = stored.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
 		let row_numbers = rows.row_numbers()?;
 		let series_keys = self.series_keys(view, layout, &rows);
-		let encoded = encode_rows(shape, view.columns(), source, &rows)?;
+		let encoded = encode_rows(shape, view.columns(), &stored)?;
 		let series_keys = self.checked_series_keys(&series_keys)?;
-		let partitions = self.resolved_partitions(txn, object_id, source)?;
+		let partitions = self.resolved_partitions(txn, object_id, &stored)?;
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
 			let key = self.row_address(partition.clone(), series_keys[row_idx], row_number.0).encoded();
@@ -65,9 +64,8 @@ impl SinkSeriesViewOperator {
 			encoded_bytes_list.push(encoded);
 		}
 		FlowSeriesWriter::new(txn).append(keys, encoded_bytes_list)?;
-		let rows = rows.with_values(dict_encoded);
-		txn.emit(view.id(), rows.len(), |_| {
-			Ok(Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))
+		txn.emit(view.id(), stored.len(), |_| {
+			Ok(Diff::insert(stored.emitted(view.columns(), &view_layout(view)?)))
 		})?;
 		Ok(())
 	}

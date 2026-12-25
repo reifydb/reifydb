@@ -148,9 +148,7 @@ impl SinkQueueViewOperator {
 			&self.user_columns,
 			&self.runtime_context,
 		)?;
-		for values in items.values.iter_mut() {
-			values.push(Value::Utf8(change.to_string()));
-		}
+		items.push_column(vec![Value::Utf8(change.to_string()); items.len()]);
 		if self.durable {
 			if !layout.columns().iter().any(|column| column.name == SystemColumn::RowNumbers.name()) {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumnInBatch {
@@ -158,15 +156,12 @@ impl SinkQueueViewOperator {
 				}));
 			}
 			let numbers = items.row_numbers()?;
-			for (values, number) in items.values.iter_mut().zip(numbers) {
-				values.push(Value::Uint64(number.0));
-			}
+			items.push_column(numbers.into_iter().map(|number| Value::Uint64(number.0)).collect());
 		}
-		let dict_encoded = dictionary_encode_view_columns(txn, &self.columns, &items.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&items.values);
-		let encoded = encode_rows(&self.shape, &self.columns, source, &items)?;
+		let items = dictionary_encode_view_columns(txn, &self.columns, &items)?;
+		let encoded = encode_rows(&self.shape, &self.columns, &items)?;
 		if !self.partition_layout.indices().is_empty() {
-			let partitions = partition_rows(txn, &self.partition_layout, source)?;
+			let partitions = partition_rows(txn, &self.partition_layout, &items)?;
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -200,7 +195,6 @@ impl SinkQueueViewOperator {
 			.collect::<Result<_, ValueError>>()?;
 		QueueWriter::new(txn, self.storage).insert(numbered)?;
 		txn.pending.admit_queue_items(admitted);
-		let items = items.with_values(dict_encoded);
 		let columns = &self.columns;
 		txn.emit(view.id(), items.len(), |_| Ok(Diff::insert(items.emitted(columns, &view_layout(view)?))))
 	}

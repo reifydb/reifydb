@@ -2412,7 +2412,7 @@ mod kept_layers_carry_source_watermarks {
 	};
 	use reifydb_value::util::cowvec::CowVec;
 
-	use crate::commit::slice::compute::kept_layers;
+	use crate::commit::slice::compute::{kept_layers, kept_writes};
 
 	fn watermark_key(source: u64) -> EncodedKey {
 		OperatorStateKey::encoded(OperatorId(source), GroupId::ROOT, KeyspaceId::SOURCE_WATERMARK, [])
@@ -2499,6 +2499,55 @@ mod kept_layers_carry_source_watermarks {
 			vec![quiet(4, 80_000), quiet(5, 90_000)],
 		);
 		assert!(layers.is_empty());
+	}
+
+	#[test]
+	fn a_slice_of_one_source_keeps_its_writes_once() {
+		// The commit reads only the combined writes of one source, so a second copy is pure cost.
+		let mut only = emitting(Some((4, 90_000))).0;
+		only.classify(output_key(9), true);
+		only.remember(output_key(9), Some(millis(5)));
+		only.forget_at_flush(OperatorId(9), &[GroupId::ROOT]);
+
+		let kept = kept_writes(vec![(SourceVersion(30), only)]);
+
+		assert!(kept.layers.is_empty(), "one source must not keep a second copy of its writes");
+		assert_eq!(kept.first_source, Some(SourceVersion(30)));
+		assert_eq!(kept.combined.len(), 2);
+		assert_eq!(kept.combined.pre_at(&output_key(9)), Some(true), "a lost flag forces a store read");
+		assert_eq!(kept.combined.stored_at(&output_key(9)), Some(Some(&millis(5))));
+		assert_eq!(kept.combined.forgets().len(), 1, "a lost forget leaves dead state behind");
+	}
+
+	#[test]
+	fn a_slice_of_two_sources_keeps_each_layer_and_combines_the_newest() {
+		// Readers see each source apart, so a merged layer would show them a later write too early.
+		let kept = kept_writes(vec![
+			(SourceVersion(30), emitting(Some((4, 80_000))).0),
+			(SourceVersion(31), emitting(Some((4, 90_000))).0),
+		]);
+
+		assert_eq!(versions(&kept.layers), vec![30, 31]);
+		assert_eq!(kept.first_source, Some(SourceVersion(30)), "the oldest source must name the slice");
+		assert_eq!(
+			watermark_in(&kept.layers, 4),
+			vec![(SourceVersion(30), 80_000), (SourceVersion(31), 90_000)]
+		);
+		assert_eq!(
+			watermark_in(&[(SourceVersion(31), kept.combined)], 4),
+			vec![(SourceVersion(31), 90_000)],
+			"the newest write must win"
+		);
+	}
+
+	#[test]
+	fn a_slice_without_layers_names_no_source_and_writes_nothing() {
+		// A made up source would move the position of a slice that wrote nothing.
+		let kept = kept_writes(Vec::new());
+
+		assert!(kept.combined.is_empty());
+		assert!(kept.layers.is_empty());
+		assert_eq!(kept.first_source, None);
 	}
 
 	#[test]

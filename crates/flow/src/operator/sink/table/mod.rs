@@ -19,12 +19,12 @@ use reifydb_model::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
 	operator::sink::{
-		RowWrites, SinkPlan,
+		RowWrites, SinkPlan, SinkRows,
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 	},
 	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern, Resolve},
@@ -152,12 +152,12 @@ impl TableSink {
 	fn resolved_partitions<T: FlowGet + FlowBatch + Resolve>(
 		&mut self,
 		txn: &mut T,
-		source: &[Vec<Value>],
+		stored: &SinkRows<'_>,
 	) -> Result<Option<Vec<Partition>>, ValueError> {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(txn, &self.partition_layout, source)?;
+		let partitions = partition_rows(txn, &self.partition_layout, stored)?;
 		resolve_partitions_flow(
 			txn,
 			ObjectId::from(self.storage),

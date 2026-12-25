@@ -9,7 +9,7 @@ use reifydb_codec::{
 };
 use reifydb_flow::{
 	operator::sink::{
-		RowWrites,
+		RowWrites, SinkRows,
 		partition::{partition_rows, resolve_partitions_flow},
 	},
 	txn::FlowBatch,
@@ -19,10 +19,7 @@ use reifydb_model::{
 	interface::catalog::{ringbuffer::EvictionVisibility, view::View},
 	ring::Ring,
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, partition::Partition},
-};
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
 	operator::sink::{
@@ -75,12 +72,12 @@ impl SinkRingBufferViewOperator {
 	pub(crate) fn partition_groups(
 		&mut self,
 		txn: &mut DeferredTransaction,
-		source: &[Vec<Value>],
+		stored: &SinkRows<'_>,
 	) -> Result<Vec<(Option<Partition>, Vec<usize>)>, ValueError> {
 		if !self.is_partitioned() {
-			return Ok(vec![(None, (0..source.len()).collect())]);
+			return Ok(vec![(None, (0..stored.len()).collect())]);
 		}
-		let parts = partition_rows(txn, &self.partition_layout, source)?;
+		let parts = partition_rows(txn, &self.partition_layout, stored)?;
 		resolve_partitions_flow(txn, self.storage.into(), &parts.distinct, &mut self.verified_partitions)?;
 		let mut groups: Vec<(Option<Partition>, Vec<usize>)> =
 			parts.distinct.iter().map(|partition| (Some(partition.clone()), Vec::new())).collect();

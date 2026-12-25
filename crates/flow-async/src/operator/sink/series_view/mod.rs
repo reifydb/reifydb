@@ -105,12 +105,12 @@ impl SinkSeriesViewOperator {
 	}
 
 	#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-	fn series_keys(&self, view: &View, layout: &RowLayout, rows: &SinkRows) -> Vec<Option<u64>> {
+	fn series_keys(&self, view: &View, layout: &RowLayout, rows: &SinkRows<'_>) -> Vec<Option<u64>> {
 		let key_column = self.key.column();
 		if key_column.is_empty() {
 			return (0..rows.len())
-				.map(|row_idx| match rows.stamp(row_idx, SystemColumn::Time) {
-					Some(Value::DateTime(at)) => self.key.key_to_u64(Value::DateTime(*at)),
+				.map(|row_idx| match rows.datetime(row_idx, SystemColumn::Time) {
+					Some(at) => self.key.key_to_u64(Value::DateTime(at)),
 					_ => None,
 				})
 				.collect();
@@ -125,9 +125,9 @@ impl SinkSeriesViewOperator {
 			);
 		}
 		match view.columns().iter().position(|column| column.name == key_column) {
-			Some(index) => {
-				rows.values.iter().map(|values| self.key.key_to_u64(values[index].clone())).collect()
-			}
+			Some(index) => (0..rows.len())
+				.map(|row_idx| self.key.key_to_u64(rows.value(row_idx, index).into_owned()))
+				.collect(),
 			None => vec![None; rows.len()],
 		}
 	}
@@ -156,12 +156,12 @@ impl SinkSeriesViewOperator {
 		&mut self,
 		txn: &mut DeferredTransaction,
 		object_id: StorageId,
-		source: &[Vec<Value>],
+		stored: &SinkRows<'_>,
 	) -> Result<Option<Vec<Partition>>, ValueError> {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_rows(txn, &self.partition_layout, source)?;
+		let partitions = partition_rows(txn, &self.partition_layout, stored)?;
 		resolve_partitions_flow(txn, object_id.into(), &partitions.distinct, &mut self.verified_partitions)?;
 		Ok(Some(partitions.rows))
 	}

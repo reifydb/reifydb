@@ -48,11 +48,10 @@ impl SinkRingBufferViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &coerced.values)?;
-		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
+		let encoded = dictionary_lookup_view_columns(txn, view.columns(), &coerced)?;
 		let row_numbers = coerced.row_numbers()?;
 		let partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			Some(partition_rows(txn, &self.partition_layout, source)?.rows)
+			Some(partition_rows(txn, &self.partition_layout, &encoded)?.rows)
 		} else {
 			None
 		};
@@ -104,7 +103,7 @@ impl SinkRingBufferViewOperator {
 		if !applied.is_empty() {
 			let (picks, stored): (Vec<usize>, Vec<RowNumber>) = applied.into_iter().unzip();
 			txn.emit(view.id(), picks.len(), |_| {
-				let mut rows = coerced.with_values(dict_encoded).retain(&picks);
+				let mut rows = encoded.retain(&picks);
 				rows.set_row_numbers(&stored);
 				Ok(Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))
 			})?;

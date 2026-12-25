@@ -5,7 +5,10 @@ pub mod partition;
 pub mod table;
 pub mod view;
 
-use std::sync::LazyLock;
+use std::{
+	borrow::Cow,
+	sync::{Arc, LazyLock},
+};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -88,40 +91,73 @@ static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::ne
 static EMPTY_ROUTINES: LazyLock<Routines> = LazyLock::new(Routines::empty);
 
 #[derive(Debug, Clone)]
-pub struct SinkRows {
-	pub values: Vec<Vec<Value>>,
-	stamps: Vec<Vec<Value>>,
+pub struct SinkRows<'r> {
+	rows: Vec<&'r Row>,
+	columns: Vec<SinkColumn>,
+	stamps: Vec<Option<SinkColumn>>,
 }
 
-impl SinkRows {
+#[derive(Debug, Clone)]
+pub enum SinkColumn {
+	Input(RowSlot),
+	Replaced(Arc<[Value]>),
+}
+
+impl<'r> SinkRows<'r> {
+	pub fn of(rows: &'r [Row], slots: Vec<RowSlot>) -> Self {
+		Self {
+			rows: rows.iter().collect(),
+			columns: slots.into_iter().map(SinkColumn::Input).collect(),
+			stamps: vec![None; SystemColumn::ALL.len()],
+		}
+	}
+
 	pub fn len(&self) -> usize {
-		self.values.len()
+		self.rows.len()
 	}
 
 	pub fn is_empty(&self) -> bool {
-		self.values.is_empty()
+		self.rows.is_empty()
 	}
 
-	pub fn stamp(&self, row: usize, column: SystemColumn) -> Option<&Value> {
-		let value = &self.stamps[row][stamp_index(column)];
-		match value {
-			Value::None {
-				..
-			} => None,
-			value => Some(value),
+	pub fn value(&self, row: usize, column: usize) -> Cow<'_, Value> {
+		self.columns[column].value(self.rows[row], row)
+	}
+
+	pub fn replaced(&self, columns: Vec<(usize, Vec<Value>)>) -> SinkRows<'r> {
+		let mut replaced = self.clone();
+		for (column, values) in columns {
+			replaced.columns[column] = SinkColumn::Replaced(values.into());
+		}
+		replaced
+	}
+
+	pub fn push_column(&mut self, values: Vec<Value>) {
+		self.columns.push(SinkColumn::Replaced(values.into()));
+	}
+
+	pub fn retain(&self, picks: &[usize]) -> SinkRows<'r> {
+		SinkRows {
+			rows: picks.iter().map(|&row| self.rows[row]).collect(),
+			columns: self.columns.iter().map(|column| column.retain(picks)).collect(),
+			stamps: self
+				.stamps
+				.iter()
+				.map(|stamp| stamp.as_ref().map(|column| column.retain(picks)))
+				.collect(),
 		}
 	}
 
 	pub fn datetime(&self, row: usize, column: SystemColumn) -> Option<DateTime> {
-		match self.stamp(row, column) {
-			Some(Value::DateTime(at)) => Some(*at),
+		match self.stamp(row, column)?.as_ref() {
+			Value::DateTime(at) => Some(*at),
 			_ => None,
 		}
 	}
 
 	pub fn row_numbers(&self) -> Result<Vec<RowNumber>, ValueError> {
 		(0..self.len())
-			.map(|row_idx| match self.stamp(row_idx, SystemColumn::RowNumbers) {
+			.map(|row_idx| match self.stamp(row_idx, SystemColumn::RowNumbers).as_deref() {
 				Some(Value::Uint64(row)) => Ok(RowNumber(*row)),
 				_ => Err(ValueError::from(FlowSinkError::MissingSystemColumn {
 					column: "row_number",
@@ -132,57 +168,67 @@ impl SinkRows {
 	}
 
 	pub fn set_row_numbers(&mut self, rows: &[RowNumber]) {
-		let index = stamp_index(SystemColumn::RowNumbers);
-		for (stamps, row) in self.stamps.iter_mut().zip(rows) {
-			stamps[index] = Value::Uint64(row.0);
-		}
-	}
-
-	pub fn with_values(self, values: Option<Vec<Vec<Value>>>) -> SinkRows {
-		match values {
-			Some(values) => SinkRows {
-				values,
-				stamps: self.stamps,
-			},
-			None => self,
-		}
-	}
-
-	pub fn retain(&self, picks: &[usize]) -> SinkRows {
-		SinkRows {
-			values: picks.iter().map(|&row| self.values[row].clone()).collect(),
-			stamps: picks.iter().map(|&row| self.stamps[row].clone()).collect(),
-		}
+		self.stamps[stamp_index(SystemColumn::RowNumbers)] =
+			Some(SinkColumn::Replaced(rows.iter().map(|row| Value::Uint64(row.0)).collect()));
 	}
 
 	pub fn emitted(&self, columns: &[CatalogColumn], layout: &RowLayout) -> Vec<Row> {
-		let picks: Vec<(Option<usize>, Option<usize>, ValueType)> = layout
+		let picks: Vec<(Option<&SinkColumn>, ValueType)> = layout
 			.columns()
 			.iter()
 			.map(|column| match SystemColumn::from_name(&column.name) {
-				Some(system) => (None, Some(stamp_index(system)), system.ty()),
+				Some(system) => (self.stamps[stamp_index(system)].as_ref(), system.ty()),
 				None => (
-					columns.iter().position(|found| found.name == column.name),
-					None,
+					columns.iter()
+						.position(|found| found.name == column.name)
+						.map(|index| &self.columns[index]),
 					column.field_type.value_type.clone(),
 				),
 			})
 			.collect();
-		self.values
+		self.rows
 			.iter()
-			.zip(&self.stamps)
-			.map(|(values, stamps)| {
+			.enumerate()
+			.map(|(row_idx, row)| {
 				let overlay = picks
 					.iter()
-					.map(|(user, stamp, value_type)| match (user, stamp) {
-						(Some(index), _) => values[*index].clone(),
-						(None, Some(index)) => stamps[*index].clone(),
-						(None, None) => Value::none_of(value_type.clone()),
+					.map(|(column, value_type)| match column {
+						Some(column) => column.value(row, row_idx).into_owned(),
+						None => Value::none_of(value_type.clone()),
 					})
 					.collect();
 				Row::new(SmallVec::new(), overlay)
 			})
 			.collect()
+	}
+
+	fn stamp(&self, row: usize, column: SystemColumn) -> Option<Cow<'_, Value>> {
+		self.stamps[stamp_index(column)].as_ref().map(|stamp| stamp.value(self.rows[row], row))
+	}
+}
+
+impl SinkColumn {
+	fn value<'a>(&'a self, row: &'a Row, row_idx: usize) -> Cow<'a, Value> {
+		match self {
+			SinkColumn::Input(slot) => slot_value(row, *slot),
+			SinkColumn::Replaced(values) => Cow::Borrowed(&values[row_idx]),
+		}
+	}
+
+	fn retain(&self, picks: &[usize]) -> SinkColumn {
+		match self {
+			SinkColumn::Input(slot) => SinkColumn::Input(*slot),
+			SinkColumn::Replaced(values) => {
+				SinkColumn::Replaced(picks.iter().map(|&row| values[row].clone()).collect())
+			}
+		}
+	}
+}
+
+fn slot_value(row: &Row, slot: RowSlot) -> Cow<'_, Value> {
+	match slot {
+		RowSlot::Overlay(index) => Cow::Borrowed(&row.overlay()[usize::from(index)]),
+		slot => Cow::Owned(row.value(slot)),
 	}
 }
 
@@ -224,14 +270,14 @@ impl SinkPlan {
 	}
 }
 
-pub fn sink_rows(
+pub fn sink_rows<'r>(
 	plan: &mut Option<SinkPlan>,
 	object: &str,
 	layout: &RowLayout,
-	rows: &[Row],
+	rows: &'r [Row],
 	columns: &[CatalogColumn],
 	runtime_context: &RuntimeContext,
-) -> Result<SinkRows, ValueError> {
+) -> Result<SinkRows<'r>, ValueError> {
 	let layout = rows_layout(layout, rows)?;
 	let plan = match plan {
 		Some(plan) if plan.layout == layout => plan,
@@ -251,30 +297,39 @@ pub fn sink_rows(
 		take: None,
 	};
 	let mut ctx = session.with_eval_empty();
-	let mut values = Vec::with_capacity(rows.len());
-	let mut stamped = Vec::with_capacity(rows.len());
-	for row in rows {
-		values.push(columns
-			.iter()
-			.zip(&plan.sources)
-			.map(|(column, slot)| match slot {
-				Some(slot) => coerce_value(&mut ctx, object, row.value(*slot), column),
-				None if !column.constraint.is_optional() => Err(none_not_allowed(object, column)),
-				None => Ok(Value::none_of(column.constraint.get_type())),
-			})
-			.collect::<Result<Vec<_>, ValueError>>()?);
-		stamped.push(SystemColumn::ALL
-			.iter()
-			.zip(&plan.stamps)
-			.map(|(system, slot)| match slot {
-				Some(slot) => row.value(*slot),
-				None => Value::none_of(system.ty()),
-			})
-			.collect());
+	let mut replaced: Vec<Option<Vec<Value>>> = vec![None; columns.len()];
+	for (row_idx, row) in rows.iter().enumerate() {
+		for ((column, slot), values) in columns.iter().zip(&plan.sources).zip(&mut replaced) {
+			let Some(slot) = slot else {
+				if !column.constraint.is_optional() {
+					return Err(none_not_allowed(object, column));
+				}
+				values.get_or_insert_default().push(Value::none_of(column.constraint.get_type()));
+				continue;
+			};
+			let value = slot_value(row, *slot);
+			match (coerce_value(&mut ctx, object, &value, column)?, values) {
+				(None, None) => {}
+				(None, Some(values)) => values.push(value.into_owned()),
+				(Some(coerced), values) => values
+					.get_or_insert_with(|| {
+						rows[..row_idx].iter().map(|row| row.value(*slot)).collect()
+					})
+					.push(coerced),
+			}
+		}
 	}
 	Ok(SinkRows {
-		values,
-		stamps: stamped,
+		rows: rows.iter().collect(),
+		columns: replaced
+			.into_iter()
+			.zip(&plan.sources)
+			.map(|(values, slot)| match (values, slot) {
+				(None, Some(slot)) => SinkColumn::Input(*slot),
+				(values, _) => SinkColumn::Replaced(values.unwrap_or_default().into()),
+			})
+			.collect(),
+		stamps: plan.stamps.iter().map(|slot| slot.map(SinkColumn::Input)).collect(),
 	})
 }
 
@@ -296,22 +351,22 @@ fn none_not_allowed(object: &str, column: &CatalogColumn) -> ValueError {
 fn coerce_value(
 	ctx: &mut EvalContext<'_>,
 	object: &str,
-	value: Value,
+	value: &Value,
 	column: &CatalogColumn,
-) -> Result<Value, ValueError> {
+) -> Result<Option<Value>, ValueError> {
 	if value.is_none() && !column.constraint.is_optional() {
 		return Err(none_not_allowed(object, column));
 	}
 	let target = column.constraint.get_type();
 	let actual = value.get_type();
 	if actual == target {
-		return Ok(value);
+		return Ok(None);
 	}
 	match value {
 		Value::None {
 			inner,
-		} => return cast_none(inner, &target, &|| Fragment::internal(&column.name)),
-		Value::DictionaryId(..) if column.dictionary_id.is_some() => return Ok(value),
+		} => return cast_none(inner.clone(), &target, &|| Fragment::internal(&column.name)).map(Some),
+		Value::DictionaryId(..) if column.dictionary_id.is_some() => return Ok(None),
 		_ => {}
 	}
 	let fragment = Fragment::internal(&column.name);
@@ -324,14 +379,13 @@ fn coerce_value(
 		&fragment,
 	)?;
 	ctx.target = Some(TargetColumn::of_column(None, column));
-	cast_scalar(&*ctx, value, target, &fragment)
+	cast_scalar(&*ctx, value.clone(), target, &fragment).map(Some)
 }
 
 pub fn encode_rows(
 	shape: &RegisteredRowShape,
 	columns: &[CatalogColumn],
-	stored: &[Vec<Value>],
-	rows: &SinkRows,
+	rows: &SinkRows<'_>,
 ) -> Result<Vec<EncodedBytes>, ValueError> {
 	let picks = shape
 		.field_names()
@@ -344,7 +398,6 @@ pub fn encode_rows(
 	let encode = Encode {
 		shape: shape.shape(),
 		picks: &picks,
-		stored,
 		rows,
 	};
 	match shape.family() {
@@ -361,19 +414,16 @@ pub fn encode_rows(
 struct Encode<'a> {
 	shape: &'a RowShape,
 	picks: &'a [usize],
-	stored: &'a [Vec<Value>],
-	rows: &'a SinkRows,
+	rows: &'a SinkRows<'a>,
 }
 
 impl Encode<'_> {
 	fn all<B: SourceRowBuilder>(&self, allocate: impl Fn() -> B) -> Result<Vec<EncodedBytes>, ValueError> {
-		self.stored
-			.iter()
-			.enumerate()
-			.map(|(row_idx, values)| {
+		(0..self.rows.len())
+			.map(|row_idx| {
 				let mut encoded = allocate();
 				for (index, &pick) in self.picks.iter().enumerate() {
-					self.shape.set_value(&mut encoded, index, &values[pick])?;
+					self.shape.set_value(&mut encoded, index, &self.rows.value(row_idx, pick))?;
 				}
 				let time = self.rows.datetime(row_idx, SystemColumn::Time).ok_or_else(|| {
 					ValueError::from(FlowSinkError::MissingSystemColumn {

@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
-	view::Row,
+	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_model::value::rows::typed_column;
 use reifydb_routine_abi::value_call::rows_layout;
@@ -53,6 +53,13 @@ pub fn rows_of_unchecked(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> V
 			Row::new(SmallVec::new(), values)
 		})
 		.collect()
+}
+
+pub fn value_rows(values: Vec<Vec<Value>>) -> (Vec<Row>, Vec<RowSlot>) {
+	let width = values.first().map_or(0, Vec::len);
+	let slots = (0..width).map(|index| RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())).collect();
+	let rows = values.into_iter().map(|values| Row::new(SmallVec::new(), values.into())).collect();
+	(rows, slots)
 }
 
 pub fn sparse_rows_of(layout: &RowLayout, rows: Vec<Vec<(&str, Value)>>) -> Vec<Row> {

@@ -218,7 +218,7 @@ impl Db {
 				&self.executor.services().runtime_context,
 			)
 			.unwrap();
-			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink).unwrap();
+			let encoded = encode_rows(&shape, def.columns(), &sink).unwrap();
 			for (number, bytes) in row_numbers(batch).into_iter().zip(encoded) {
 				txn.set(vec![(RowKey::new(storage, number).into(), bytes)]).unwrap();
 				kept.insert(number);

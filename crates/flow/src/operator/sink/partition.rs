@@ -8,13 +8,10 @@ use reifydb_model::{
 	key::partition::PartitionKey,
 	partition::{BatchPartitions, layout::PartitionLayout, partition_exists_row},
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{Value, partition::Partition},
-};
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
-	operator::source::ResolvedIds,
+	operator::{sink::SinkRows, source::ResolvedIds},
 	txn::{FlowBatch, FlowGet, Resolve},
 };
 
@@ -23,9 +20,12 @@ const VERIFIED_PARTITIONS_CAPACITY: usize = 65_536;
 pub fn partition_rows<T: Resolve + ?Sized>(
 	txn: &mut T,
 	layout: &PartitionLayout,
-	values: &[Vec<Value>],
+	rows: &SinkRows<'_>,
 ) -> Result<BatchPartitions, ValueError> {
-	layout.partitions(&mut ResolvedIds(txn), layout.keys_of(values.iter().map(Vec::as_slice)))
+	let keys = (0..rows.len())
+		.map(|row| layout.indices().iter().map(|&column| rows.value(row, column).into_owned()).collect())
+		.collect();
+	layout.partitions(&mut ResolvedIds(txn), keys)
 }
 
 pub fn resolve_partitions_flow<T: FlowGet + FlowBatch + ?Sized>(

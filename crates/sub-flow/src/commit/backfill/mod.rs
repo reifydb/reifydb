@@ -365,6 +365,7 @@ pub(crate) fn compute_backfill_piece(
 		input_markers: None,
 		flow_id: None,
 		read_at: None,
+		first_source: None,
 		layers: Vec::new(),
 		owned_queues: Arc::default(),
 	};

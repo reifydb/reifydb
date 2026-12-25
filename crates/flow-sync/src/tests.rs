@@ -12,6 +12,7 @@ use reifydb_codec::{
 };
 use reifydb_flow::{
 	operator::sink::{
+		SinkRows,
 		table::{TableSink, dictionary::value_sort_runs},
 		view::{partitioned_key, row_key, sorted_view_key},
 	},
@@ -164,11 +165,13 @@ fn emitted(view: &View, rows: &[Row], column: &str) -> Vec<Value> {
 
 fn sort_runs(txn: &mut TestingTx, view: &View, sort: &[ViewSortKey], rows: &[Row]) -> Result<Vec<SortRun>, ValueError> {
 	// The expected key must come from the sink's own sort encoding, otherwise a key mismatch goes unseen.
-	let columns: Vec<Vec<Value>> =
-		view.columns().iter().map(|column| row_values(&positions_layout(), rows, &column.name)).collect();
-	let values: Vec<Vec<Value>> =
-		(0..rows.len()).map(|row| columns.iter().map(|column| column[row].clone()).collect()).collect();
-	value_sort_runs(txn, sort, view.columns(), &values)
+	let layout = positions_layout();
+	let slots = view
+		.columns()
+		.iter()
+		.map(|column| layout.columns()[layout.position(&column.name).unwrap()].slot)
+		.collect();
+	value_sort_runs(txn, sort, view.columns(), &SinkRows::of(rows, slots))
 }
 
 fn row_numbers(view: &View, rows: &[Row]) -> Vec<RowNumber> {

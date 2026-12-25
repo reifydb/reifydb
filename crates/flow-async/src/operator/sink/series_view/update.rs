@@ -60,20 +60,18 @@ impl SinkSeriesViewOperator {
 			view.columns(),
 			&self.runtime_context,
 		)?;
-		let dict_pre = if self.is_partitioned() {
+		let partitioned_pre = if self.is_partitioned() {
 			dictionary_lookup_partition_columns(
 				txn,
 				view.columns(),
 				self.partition_layout.indices(),
-				&rows_pre.values,
+				&rows_pre,
 			)?
 		} else {
-			None
+			rows_pre.clone()
 		};
-		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &rows_post.values)?;
-		let source_pre = dict_pre.as_deref().unwrap_or(&rows_pre.values);
-		let source_post = dict_post.as_deref().unwrap_or(&rows_post.values);
-		let row_count = source_post.len();
+		let stored_post = dictionary_encode_view_columns(txn, view.columns(), &rows_post)?;
+		let row_count = stored_post.len();
 		let mut pre_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let mut post_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let pre_row_numbers = rows_pre.row_numbers()?;
@@ -83,8 +81,8 @@ impl SinkSeriesViewOperator {
 		let pre_series_keys = self.checked_series_keys(&pre_series_keys)?;
 		let post_series_keys = self.checked_series_keys(&post_series_keys)?;
 		let partitions = if self.is_partitioned() {
-			let pre = partition_rows(txn, &self.partition_layout, source_pre)?;
-			let post = partition_rows(txn, &self.partition_layout, source_post)?;
+			let pre = partition_rows(txn, &self.partition_layout, &partitioned_pre)?;
+			let post = partition_rows(txn, &self.partition_layout, &stored_post)?;
 			resolve_partitions_flow(txn, object_id.into(), &post.distinct, &mut self.verified_partitions)?;
 			Some((pre.rows, post.rows))
 		} else {
@@ -106,7 +104,7 @@ impl SinkSeriesViewOperator {
 			pre_keys.push(pre_key);
 			post_keys.push(post_key);
 		}
-		let encoded = encode_rows(shape, view.columns(), source_post, &rows_post)?;
+		let encoded = encode_rows(shape, view.columns(), &stored_post)?;
 		if self.row_ttl.is_some() {
 			let reads: Vec<(EncodedKey, Option<EncodedKey>)> = pre_keys
 				.iter()
@@ -133,13 +131,11 @@ impl SinkSeriesViewOperator {
 		}
 		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
 		txn.emit(view.id(), rows_post.len(), |txn| {
-			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
-			let rows_pre = rows_pre.with_values(ids_pre);
-			let rows_post = rows_post.with_values(dict_post);
+			let stored_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre)?;
 			let emit = view_layout(view)?;
 			Ok(Diff::update(
-				rows_pre.emitted(view.columns(), &emit),
-				rows_post.emitted(view.columns(), &emit),
+				stored_pre.emitted(view.columns(), &emit),
+				stored_post.emitted(view.columns(), &emit),
 			))
 		})?;
 		Ok(())
