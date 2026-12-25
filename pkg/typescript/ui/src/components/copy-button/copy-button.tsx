@@ -27,7 +27,7 @@ export function CopyButton({ text, className = "", label, what, onCopy }: CopyBu
     <button
       aria-label={label ? undefined : name}
       onClick={handleCopy}
-      className={`inline-flex items-center gap-1.5 px-2 py-1 text-xs text-text-muted
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 py-1 text-xs text-text-muted pointer-fine:min-h-0 pointer-fine:min-w-0
         rounded-sm border border-border-default hover:bg-bg-tertiary hover:text-text-primary ${className}`}
     >
       {copied ? (

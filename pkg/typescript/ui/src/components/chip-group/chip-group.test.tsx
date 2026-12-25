@@ -77,4 +77,10 @@ describe("ChipGroup", () => {
     await userEvent.click(screen.getByText("Alpha"));
     expect(onChange).toHaveBeenCalledWith("a");
   });
+
+  it("is large enough for a finger on a touch screen", () => {
+    // Below 44px a tap lands on the neighbour, and a short label such as 1m is narrower than that.
+    render(<ChipGroup options={[{ value: "1m", label: "1m" }]} value="1m" onChange={() => {}} />);
+    expect(screen.getByRole("button").className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-11", "min-w-11"]));
+  });
 });

@@ -57,4 +57,10 @@ describe("CopyButton", () => {
     await userEvent.click(screen.getByRole("button"));
     expect(onCopy).toHaveBeenCalledOnce();
   });
+
+  it("is large enough for a finger on a touch screen", () => {
+    // Below 44px a tap lands on the neighbour, which in a list means the wrong address is copied.
+    render(<CopyButton text="test" />);
+    expect(screen.getByRole("button").className.split(/\s+/)).toEqual(expect.arrayContaining(["min-h-11", "min-w-11"]));
+  });
 });
