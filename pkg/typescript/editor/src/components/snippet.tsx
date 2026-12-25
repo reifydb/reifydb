@@ -12,7 +12,7 @@ import { ResultSummary } from './results/result-summary';
 import { SplitPane } from './layout/split-pane';
 import type { Executor, ExecutionResult } from '../types';
 import { EDITOR_FONT, RQL_THEME } from '../monaco/themes';
-import { ExpectsError } from '@reifydb/ui';
+import { ExpectsError, useTheme } from '@reifydb/ui';
 
 export interface SnippetProps {
   executor: Executor;
@@ -41,6 +41,7 @@ export function Snippet({
   readonly = false,
   busyDelay = 0,
 }: SnippetProps) {
+  const { resolved } = useTheme();
   const [code, setCode] = useState(initialCode);
   const [result, setResult] = useState<QueryResult | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
@@ -141,7 +142,7 @@ export function Snippet({
   const busyLabel = !showBusy ? undefined : isInitializing ? 'Downloading...' : 'Running...';
 
   const content = (
-    <div ref={containerRef} className={`data-panel rdb-snippet${isFullscreen ? ' rdb-snippet--fullscreen' : ''}${className ? ` ${className}` : ''}`}>
+    <div ref={containerRef} className={`rdb-snippet${isFullscreen ? ' rdb-snippet--fullscreen' : ''}${className ? ` ${className}` : ''}`}>
       <div className="rdb-snippet__header">
         <div className="rdb-snippet__title">
           {title}
@@ -229,7 +230,7 @@ export function Snippet({
           <Editor
             height="100%"
             language="rql"
-            theme={RQL_THEME}
+            theme={RQL_THEME[resolved]}
             value={code}
             beforeMount={handleBeforeMount}
             onMount={handleEditorDidMount}
@@ -264,7 +265,7 @@ export function Snippet({
               <Editor
                 height="100%"
                 language="rql"
-                theme={RQL_THEME}
+                theme={RQL_THEME[resolved]}
                 value={code}
                 onChange={(value) => setCode(value || '')}
                 beforeMount={handleBeforeMount}
@@ -318,7 +319,7 @@ export function Snippet({
             <Editor
               height="100%"
               language="rql"
-              theme={RQL_THEME}
+              theme={RQL_THEME[resolved]}
               value={code}
               onChange={(value) => setCode(value || '')}
               beforeMount={handleBeforeMount}

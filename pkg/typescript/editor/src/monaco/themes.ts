@@ -2,49 +2,89 @@
 // Copyright (c) 2026 ReifyDB
 
 import type { editor } from 'monaco-editor';
+import type { ResolvedTheme } from '@reifydb/ui';
 
-export const RQL_THEME = 'rql';
+export type RqlTokenKind = 'text' | 'punctuation' | 'comment' | 'keyword' | 'function' | 'type' | 'string' | 'number' | 'variable';
+
+type Palette = Record<RqlTokenKind | 'bg' | 'line' | 'selection', string>;
+
+export const RQL_THEME: Record<ResolvedTheme, string> = { day: 'rql-day', night: 'rql-night' };
 
 export const EDITOR_FONT = "'IBM Plex Mono', monospace";
 
-const BACKGROUND = '#232627';
-const LINE = '#292d2e';
-const SELECTION = '#3c4142';
-const TEXT = '#d6d7d3';
-const SECONDARY = '#b7b9b6';
-const MUTED = '#9a9d9b';
-
-const ink = (color: string) => color.slice(1);
-
-export const rqlTheme: editor.IStandaloneThemeData = {
-  base: 'vs-dark',
-  inherit: false,
-  rules: [
-    { token: 'keyword', foreground: ink(TEXT), fontStyle: 'bold' },
-    { token: 'string', foreground: ink(SECONDARY) },
-    { token: 'number', foreground: ink(SECONDARY) },
-    { token: 'constant', foreground: ink(SECONDARY) },
-    { token: 'operator', foreground: ink(SECONDARY) },
-    { token: 'delimiter', foreground: ink(SECONDARY) },
-    { token: 'type', foreground: ink(MUTED) },
-    { token: 'comment', foreground: ink(MUTED), fontStyle: 'italic' },
-  ],
-  colors: {
-    'editor.background': BACKGROUND,
-    'editor.foreground': TEXT,
-    'editor.lineHighlightBackground': LINE,
-    'editor.selectionBackground': SELECTION,
-    'editorCursor.foreground': TEXT,
-    'editorLineNumber.foreground': MUTED,
-    'editorLineNumber.activeForeground': SECONDARY,
-    'editorBracketMatch.background': SELECTION,
-    'editorBracketMatch.border': SELECTION,
-    'editorBracketHighlight.foreground1': SECONDARY,
-    'editorBracketHighlight.foreground2': SECONDARY,
-    'editorBracketHighlight.foreground3': SECONDARY,
-    'editorBracketHighlight.foreground4': SECONDARY,
-    'editorBracketHighlight.foreground5': SECONDARY,
-    'editorBracketHighlight.foreground6': SECONDARY,
-    'editorBracketHighlight.unexpectedBracket.foreground': TEXT,
-  },
+export const TOKEN_KIND: Record<string, RqlTokenKind> = {
+  '': 'text',
+  keyword: 'keyword',
+  function: 'function',
+  type: 'type',
+  string: 'string',
+  number: 'number',
+  constant: 'number',
+  variable: 'variable',
+  'variable.predefined': 'variable',
+  namespace: 'punctuation',
+  operator: 'punctuation',
+  delimiter: 'punctuation',
+  bracket: 'punctuation',
+  comment: 'comment',
 };
+
+const DAY: Palette = {
+  bg: '#fafaf8',
+  line: '#efefec',
+  selection: '#d5dbe2',
+  text: '#1d1f20',
+  punctuation: '#444748',
+  comment: '#5b5e5f',
+  keyword: '#1746b8',
+  function: '#8a1cae',
+  type: '#0c6c9c',
+  string: '#00545a',
+  number: '#a3195f',
+  variable: '#5f50c4',
+};
+
+const NIGHT: Palette = {
+  bg: '#17191a',
+  line: '#202324',
+  selection: '#3c4142',
+  text: '#ecede9',
+  punctuation: '#c4c6c3',
+  comment: '#a6a9a7',
+  keyword: '#abd7fd',
+  function: '#e491fd',
+  type: '#23c5e7',
+  string: '#32f0d1',
+  number: '#feb0d0',
+  variable: '#9babfd',
+};
+
+const FONT_STYLE: Partial<Record<RqlTokenKind, string>> = { keyword: 'bold', comment: 'italic' };
+
+function themeOf(base: 'vs' | 'vs-dark', palette: Palette): editor.IStandaloneThemeData {
+  return {
+    base,
+    inherit: false,
+    rules: Object.entries(TOKEN_KIND).map(([token, kind]) => ({ token, foreground: palette[kind].slice(1), fontStyle: FONT_STYLE[kind] })),
+    colors: {
+      'editor.background': palette.bg,
+      'editor.foreground': palette.text,
+      'editor.lineHighlightBackground': palette.line,
+      'editor.selectionBackground': palette.selection,
+      'editorCursor.foreground': palette.text,
+      'editorLineNumber.foreground': palette.comment,
+      'editorLineNumber.activeForeground': palette.text,
+      'editorBracketMatch.background': palette.selection,
+      'editorBracketMatch.border': palette.selection,
+      'editorBracketHighlight.foreground1': palette.punctuation,
+      'editorBracketHighlight.foreground2': palette.punctuation,
+      'editorBracketHighlight.foreground3': palette.punctuation,
+      'editorBracketHighlight.foreground4': palette.punctuation,
+      'editorBracketHighlight.foreground5': palette.punctuation,
+      'editorBracketHighlight.foreground6': palette.punctuation,
+      'editorBracketHighlight.unexpectedBracket.foreground': palette.text,
+    },
+  };
+}
+
+export const rqlThemes: Record<ResolvedTheme, editor.IStandaloneThemeData> = { day: themeOf('vs', DAY), night: themeOf('vs-dark', NIGHT) };

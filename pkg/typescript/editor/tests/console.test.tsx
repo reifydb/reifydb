@@ -4,9 +4,9 @@
 
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { Console } from '../src/components/console';
-import { RQL_THEME } from '../src/monaco/themes';
+import { useTheme } from '@reifydb/ui';
 import type { ExecutionResult } from '../src/types';
 
 vi.mock('@monaco-editor/react', () => ({
@@ -15,7 +15,11 @@ vi.mock('@monaco-editor/react', () => ({
 
 beforeEach(() => localStorage.clear());
 vi.setConfig({ testTimeout: 3000 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
+});
 
 function show(result: ExecutionResult) {
   const { container } = render(createElement(Console, { executor: { execute: async () => result }, initialCode: 'from t' }));
@@ -26,10 +30,22 @@ const run = () => fireEvent.click(screen.getByRole('button', { name: /^run/i }))
 const rows: ExecutionResult = { success: true, data: [{ id: 1 }, { id: 2 }], executionTime: 12 };
 
 describe('console', () => {
-  it('is a dark panel with the one code theme', () => {
-    // Without the panel class the bars are light by day around dark code.
-    expect(show(rows).classList.contains('data-panel')).toBe(true);
-    expect(screen.getByTestId('code').dataset.theme).toBe(RQL_THEME);
+  it.each([['day', 'rql-day'], ['night', 'rql-night']] as const)('by %s the box and the code follow the page', (theme, code) => {
+    // A box that is forced dark leaves dark bars around light code.
+    document.documentElement.dataset.theme = theme;
+    const box = show(rows);
+    expect(box.closest('.data-panel')).toBeNull();
+    expect(screen.getByTestId('code').dataset.theme).toBe(code);
+  });
+
+  it('switching the page repaints code that is already open', () => {
+    // The editor cannot read css variables, so without a new theme name it keeps the old colours.
+    show(rows);
+    const { result } = renderHook(() => useTheme());
+    act(() => result.current.set('night'));
+    expect(screen.getByTestId('code').dataset.theme).toBe('rql-night');
+    act(() => result.current.set('day'));
+    expect(screen.getByTestId('code').dataset.theme).toBe('rql-day');
   });
 
   it('shows the shortcut inside the Run button only', () => {

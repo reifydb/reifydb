@@ -32,4 +32,13 @@ describe("CodeBlock", () => {
     const { container } = render(<CodeBlock code="test" className="rounded-lg" />);
     expect(container.firstElementChild?.className).toContain("rounded-lg");
   });
+
+  it("follows the page and has an edge of its own", () => {
+    // By day the box is nearly as light as the page, so without a border its edge disappears.
+    const { container } = render(<CodeBlock code="test" />);
+    const box = container.firstElementChild as HTMLElement;
+    expect(box.closest(".data-panel")).toBeNull();
+    expect([...box.classList]).toEqual(expect.arrayContaining(["bg-syntax-bg", "border", "border-border-default"]));
+    expect(container.querySelector("pre")?.className).toContain("!bg-syntax-bg");
+  });
 });

@@ -368,7 +368,7 @@ function ConsoleInner({ executor, code, autoRun, historyKey, connection, transac
   );
 
   return (
-    <div className="data-panel rdb-console">
+    <div className="rdb-console">
       {catalogPlacement === 'sidebar' && (
         <aside className="rdb-console__sidebar">
           <div className="rdb-console__sidebar-title">catalog</div>

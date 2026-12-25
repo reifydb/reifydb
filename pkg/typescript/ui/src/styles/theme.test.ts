@@ -9,6 +9,7 @@ import { describe, it, expect } from "vitest";
 const src = fileURLToPath(new URL("..", import.meta.url));
 const theme = readFileSync(`${src}/styles/theme.css`, "utf8");
 const base = readFileSync(`${src}/styles/base.css`, "utf8");
+const prism = readFileSync(`${src}/styles/prism-theme.css`, "utf8");
 const colors = new Map(
   [...theme.matchAll(/--color-([\w-]+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/g)].map((m) => [m[1], { day: m[2], night: m[3] }]),
 );
@@ -52,6 +53,9 @@ const READABLE: [string, string[]][] = [
   ["on-mark", ["mark"]],
 ];
 
+const SYNTAX_HUES = ["syntax-keyword", "syntax-function", "syntax-type", "syntax-string", "syntax-number", "syntax-variable"];
+const SYNTAX_INKS = [...SYNTAX_HUES, "syntax-text", "syntax-punctuation", "syntax-comment"];
+
 describe("theme colours", () => {
   it("every colour has a day and a night value", () => {
     // A single value would look right in one theme and be unreadable in the other.
@@ -73,6 +77,32 @@ describe("theme colours", () => {
         expect(distance(colors.get(a)![t], colors.get(b)![t]), `${a} and ${b}`).toBeGreaterThan(0.05);
       }
     }
+  });
+
+  it.each(THEMES)("%s: code is readable on its box, on the current line and when selected", (t) => {
+    // Pale code on its own box is what made the first palette unreadable; selected text may go slightly lower.
+    for (const ink of SYNTAX_INKS) {
+      expect(contrast(colors.get(ink)![t], colors.get("syntax-bg")![t]), ink).toBeGreaterThanOrEqual(5);
+      expect(contrast(colors.get(ink)![t], colors.get("syntax-line")![t]), ink).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.get(ink)![t], colors.get("syntax-selection")![t]), ink).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it.each(THEMES)("%s: no two code colours look alike, and none looks like up, down, warning or live", (t) => {
+    // Amber, green and red must keep one meaning, otherwise a word in the code reads as a status.
+    const kept = ["status-success", "status-error", "status-warning", "live", "mark"];
+    for (const [i, a] of SYNTAX_HUES.entries()) {
+      for (const b of SYNTAX_HUES.slice(i + 1)) expect(distance(colors.get(a)![t], colors.get(b)![t]), `${a} and ${b}`).toBeGreaterThan(0.09);
+      for (const b of kept) expect(distance(colors.get(a)![t], colors.get(b)![t]), `${a} and ${b}`).toBeGreaterThan(0.08);
+    }
+  });
+
+  it("read-only code uses the same colours as the editor", () => {
+    // A second colour list drifts, so the same word would look different in the docs and in the editor.
+    const color = (token: string) => [...prism.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, names]) => names.split(",").some((n) => n.trim() === `.token.${token}`)).map(([, , body]) => body.match(/color: var\(--color-([\w-]+)\)/)?.[1]);
+    const expected = { keyword: "syntax-keyword", function: "syntax-function", "class-name": "syntax-type", string: "syntax-string", number: "syntax-number", boolean: "syntax-number", variable: "syntax-variable", punctuation: "syntax-punctuation", operator: "syntax-punctuation", comment: "syntax-comment" };
+    for (const [token, name] of Object.entries(expected)) expect(color(token), token).toEqual([name]);
+    expect(prism).toMatch(/pre\[class\*="language-"\] \{[^}]*color: var\(--color-syntax-text\);/);
   });
 
   it("components and styles only use colours that exist", () => {

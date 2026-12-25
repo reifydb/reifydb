@@ -8,6 +8,7 @@ export default mergeConfig(shared, defineConfig({
     test: {
         globals: true,
         environment: 'node',
+        setupFiles: ['./vitest.setup.ts'],
         testTimeout: 100,
         hookTimeout: 100,
         teardownTimeout: 1000,

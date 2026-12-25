@@ -10,7 +10,8 @@ export { WsExecutor, type WsClient } from './executor/ws-executor';
 export type { Executor, ExecutionResult, HistoryEntry, TransactionType } from './types';
 
 export { rqlLanguageDefinition, rqlLanguageConfiguration } from './monaco/rql-language';
-export { RQL_THEME, rqlTheme } from './monaco/themes';
+export { RQL_THEME, rqlThemes, type RqlTokenKind } from './monaco/themes';
+export { rqlTokens, type RqlToken } from './monaco/rql-tokens';
 export { registerRqlLanguage } from './monaco/register';
 export type { editor } from 'monaco-editor';
 

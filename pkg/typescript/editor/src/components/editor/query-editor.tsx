@@ -4,6 +4,7 @@
 import { useRef } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
+import { useTheme } from '@reifydb/ui';
 import { measureEditorFont, registerRqlLanguage } from '../../monaco/register';
 import { EDITOR_FONT, RQL_THEME } from '../../monaco/themes';
 
@@ -14,6 +15,7 @@ interface QueryEditorProps {
 }
 
 export function QueryEditor({ code, onChange, onRun }: QueryEditorProps) {
+  const { resolved } = useTheme();
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const onRunRef = useRef(onRun);
   onRunRef.current = onRun;
@@ -40,7 +42,7 @@ export function QueryEditor({ code, onChange, onRun }: QueryEditorProps) {
     <Editor
       height="100%"
       language="rql"
-      theme={RQL_THEME}
+      theme={RQL_THEME[resolved]}
       value={code}
       onChange={(value) => onChange(value || '')}
       beforeMount={handleBeforeMount}

@@ -20,6 +20,18 @@
   --color-status-success: light-dark(#1f6540, #7db597);
   --color-status-warning: light-dark(#8f4210, #e59a6b);
   --color-status-error: light-dark(#9c2c27, #ec8f9b);
+  --color-syntax-bg: light-dark(#fafaf8, #17191a);
+  --color-syntax-line: light-dark(#efefec, #202324);
+  --color-syntax-selection: light-dark(#d5dbe2, #3c4142);
+  --color-syntax-text: light-dark(#1d1f20, #ecede9);
+  --color-syntax-punctuation: light-dark(#444748, #c4c6c3);
+  --color-syntax-comment: light-dark(#5b5e5f, #a6a9a7);
+  --color-syntax-keyword: light-dark(#1746b8, #abd7fd);
+  --color-syntax-function: light-dark(#8a1cae, #e491fd);
+  --color-syntax-type: light-dark(#0c6c9c, #23c5e7);
+  --color-syntax-string: light-dark(#00545a, #32f0d1);
+  --color-syntax-number: light-dark(#a3195f, #feb0d0);
+  --color-syntax-variable: light-dark(#5f50c4, #9babfd);
 
   --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.08);
   --shadow-medium: 0 8px 20px -10px rgba(0, 0, 0, 0.25);

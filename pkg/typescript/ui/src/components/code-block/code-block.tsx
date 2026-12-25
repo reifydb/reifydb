@@ -27,13 +27,13 @@ export function CodeBlock({ code, language = "bash", showCopy = true, className 
   }, [code, language]);
 
   return (
-    <div className={`group relative overflow-hidden rounded-sm bg-bg-secondary ${className}`}>
+    <div className={`group relative overflow-hidden rounded-sm border border-border-default bg-syntax-bg ${className}`}>
       {showCopy && (
         <div className="absolute right-2 top-2 opacity-0 group-hover:opacity-100">
           <CopyButton text={code} />
         </div>
       )}
-      <pre className={`language-${language} !bg-bg-secondary !m-0`}>
+      <pre className={`language-${language} !bg-syntax-bg !m-0`}>
         {highlightedHtml != null ? (
           <code className={`language-${language}`} dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
         ) : (
