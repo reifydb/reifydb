@@ -6,6 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
+	engine::ephemeral_subscription::EphemeralSubscriptionServiceRef,
 	model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
@@ -30,6 +31,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
+use reifydb_testing::db::TestDb;
 
 #[derive(Clone)]
 struct RecordingSink {
@@ -126,6 +128,7 @@ struct Fixture {
 	poller: StoreBackedPoller,
 	sink: RecordingSink,
 	id: EphemeralSubscriptionId,
+	_db: TestDb,
 }
 
 fn fixture(warming_cap: Option<usize>) -> Fixture {
@@ -148,13 +151,21 @@ fn fixture(warming_cap: Option<usize>) -> Fixture {
 		Duration::zero(),
 	);
 
-	let poller = StoreBackedPoller::new(store.clone(), 100);
+	let db = TestDb::memory();
+	let service = db
+		.engine()
+		.services()
+		.ioc
+		.resolve::<EphemeralSubscriptionServiceRef>()
+		.expect("the database registers a subscription service");
+	let poller = StoreBackedPoller::new(store.clone(), service, 100);
 	Fixture {
 		store,
 		registry,
 		poller,
 		sink,
 		id,
+		_db: db,
 	}
 }
 

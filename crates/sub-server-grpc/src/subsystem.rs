@@ -25,7 +25,7 @@ use reifydb_runtime::{
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{accept::accept_admitted, state::AppState};
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
+use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tokio::{
 	io::{AsyncRead, AsyncWrite, ReadBuf},
@@ -54,11 +54,10 @@ pub struct GrpcSubsystem {
 	admin_shutdown_complete_rx: Mutex<Option<oneshot::Receiver<Result<(), TonicError>>>>,
 	connection_semaphore: Arc<Semaphore>,
 	handle: Handle,
-	poll_batch_size: usize,
 	registry: Mutex<Option<Arc<EphemeralSubscriptionRegistry>>>,
 	ephemeral_subscription_shutdown_tx: Mutex<Option<watch::Sender<bool>>>,
 	poller_stop_tx: Mutex<Option<watch::Sender<bool>>>,
-	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+	ephemeral_subscription_poller: Option<Arc<StoreBackedPoller>>,
 	durable: Option<DurableSubscriptionConsumers>,
 }
 
@@ -68,8 +67,7 @@ impl GrpcSubsystem {
 		admin_bind_addr: Option<String>,
 		state: AppState,
 		handle: Handle,
-		poll_batch_size: usize,
-		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+		ephemeral_subscription_poller: Option<Arc<StoreBackedPoller>>,
 		durable: Option<DurableSubscriptionConsumers>,
 	) -> Result<Self, ValueError> {
 		let connection_semaphore = Arc::new(Semaphore::new(state.connections_max().connections()));
@@ -86,11 +84,10 @@ impl GrpcSubsystem {
 			admin_shutdown_complete_rx: Mutex::new(None),
 			connection_semaphore,
 			handle,
-			poll_batch_size,
 			registry: Mutex::new(None),
 			ephemeral_subscription_shutdown_tx: Mutex::new(None),
 			poller_stop_tx: Mutex::new(None),
-			ephemeral_subscription_store,
+			ephemeral_subscription_poller,
 			durable,
 		};
 
@@ -143,10 +140,9 @@ impl GrpcSubsystem {
 		registry: Arc<EphemeralSubscriptionRegistry>,
 		poller_stop_rx: watch::Receiver<bool>,
 	) {
-		let Some(ref store) = self.ephemeral_subscription_store else {
+		let Some(poller) = self.ephemeral_subscription_poller.clone() else {
 			return;
 		};
-		let poller = Arc::new(StoreBackedPoller::new(store.clone(), self.poll_batch_size));
 		self.handle.spawn(async move {
 			poller.run_loop(registry, poller_stop_rx).await;
 		});

@@ -3,15 +3,27 @@
 
 use std::{
 	collections::HashMap,
-	sync::atomic::{AtomicBool, Ordering},
+	mem,
+	sync::{
+		atomic::{AtomicBool, Ordering},
+		mpsc,
+	},
+	thread,
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_engine::ephemeral_subscription::{
+	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
+};
+use reifydb_model::flow::dag::FlowDag;
+use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
-	error::Diagnostic,
+	error::{Diagnostic, ValueError},
 	value::{
 		Value,
 		diff_type::DiffType,
+		ephemeral_subscription::hydration_rows::HydrationRows,
+		identity::IdentityId,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -23,6 +35,7 @@ struct RecordingDelivery {
 	active: Mutex<Vec<EphemeralSubscriptionId>>,
 	delivered: Mutex<Vec<(EphemeralSubscriptionId, u8)>>,
 	terminated: Mutex<Vec<EphemeralSubscriptionId>>,
+	ended: Mutex<Vec<EphemeralSubscriptionId>>,
 	disconnected: AtomicBool,
 }
 
@@ -32,6 +45,7 @@ impl RecordingDelivery {
 			active: Mutex::new(ids.to_vec()),
 			delivered: Mutex::new(Vec::new()),
 			terminated: Mutex::new(Vec::new()),
+			ended: Mutex::new(Vec::new()),
 			disconnected: AtomicBool::new(false),
 		}
 	}
@@ -62,6 +76,54 @@ impl EphemeralSubscriptionDelivery for RecordingDelivery {
 
 	fn terminate(&self, subscription: &EphemeralSubscriptionId, _diagnostic: Diagnostic) {
 		self.terminated.lock().push(*subscription);
+		self.ended.lock().push(*subscription);
+	}
+
+	fn take_ended(&self) -> Vec<EphemeralSubscriptionId> {
+		mem::take(&mut *self.ended.lock())
+	}
+}
+
+struct RecordingService {
+	store: Arc<EphemeralSubscriptionStore>,
+	cleaned_up: Mutex<Vec<(EphemeralSubscriptionId, bool)>>,
+}
+
+impl EphemeralSubscriptionService for RecordingService {
+	fn next_id(&self) -> EphemeralSubscriptionId {
+		unreachable!("the poller never subscribes")
+	}
+
+	fn register_ephemeral_subscription(
+		&self,
+		_flow_dag: FlowDag,
+		_hydration_enabled: bool,
+		_ctx: EphemeralSubscriptionContext,
+		_txn: &mut Transaction<'_>,
+	) -> Result<(), ValueError> {
+		unreachable!("the poller never subscribes")
+	}
+
+	fn unregister_ephemeral_subscription(&self, id: &EphemeralSubscriptionId) -> Result<bool, ValueError> {
+		let store = self.store.clone();
+		let (wrote, written) = mpsc::channel();
+		thread::spawn(move || {
+			store.commit_staged(stage(EphemeralSubscriptionId(u64::MAX), &[1]));
+			let _ = wrote.send(());
+		});
+		let writer_was_free = written.recv_timeout(Duration::from_seconds(5).unwrap().to_std()).is_ok();
+		self.cleaned_up.lock().push((*id, writer_was_free));
+		Ok(true)
+	}
+
+	fn hydrate(
+		&self,
+		_sub_id: EphemeralSubscriptionId,
+		_identity: IdentityId,
+		_lease: VersionLeaseGuard,
+		_rows_max: HydrationRows,
+	) -> Result<HydrateOutcome, HydrateError> {
+		unreachable!("the poller never loads rows")
 	}
 }
 
@@ -96,11 +158,23 @@ fn fixture(
 	capacity: usize,
 	batch_size: usize,
 ) -> (Arc<EphemeralSubscriptionStore>, EphemeralSubscriptionId, StoreBackedPoller) {
+	let (store, id, poller, _) = fixture_with_service(capacity, batch_size);
+	(store, id, poller)
+}
+
+fn fixture_with_service(
+	capacity: usize,
+	batch_size: usize,
+) -> (Arc<EphemeralSubscriptionStore>, EphemeralSubscriptionId, StoreBackedPoller, Arc<RecordingService>) {
 	let store = Arc::new(EphemeralSubscriptionStore::new(StoreCapacity::new(capacity)));
 	let id = store.next_id();
 	store.register(id);
-	let poller = StoreBackedPoller::new(store.clone(), batch_size);
-	(store, id, poller)
+	let service = Arc::new(RecordingService {
+		store: store.clone(),
+		cleaned_up: Mutex::new(Vec::new()),
+	});
+	let poller = StoreBackedPoller::new(store.clone(), service.clone(), batch_size);
+	(store, id, poller, service)
 }
 
 #[test]
@@ -189,4 +263,21 @@ fn poll_all_delivers_no_more_than_the_batch_size_per_cycle() {
 
 	poller.poll_all(&delivery);
 	assert_eq!(delivery.values(), vec![1, 2, 3, 4], "the next cycle continues where it left off");
+}
+
+#[test]
+fn poll_all_cleans_up_an_ended_ephemeral_subscription_once_and_after_its_lock_is_released() {
+	// Cleanup waits for a worker, and a worker that commits rows waits for this lock: holding it deadlocks both.
+	let (store, id, poller, service) = fixture_with_service(16, 100);
+	let delivery = RecordingDelivery::with_active(&[id]);
+
+	store.fail(&id, Diagnostic::default());
+	poller.poll_all(&delivery);
+	poller.poll_all(&delivery);
+
+	assert_eq!(
+		service.cleaned_up.lock().clone(),
+		vec![(id, true)],
+		"exactly one cleanup must run, while a worker can still commit rows"
+	);
 }

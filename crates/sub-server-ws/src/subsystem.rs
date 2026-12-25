@@ -24,7 +24,7 @@ use reifydb_sub_server::{
 	state::AppState,
 };
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
+use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
 use reifydb_value::error::ValueError;
 use tokio::{
 	io::{AsyncRead, AsyncWrite},
@@ -68,9 +68,7 @@ pub struct WsSubsystem {
 
 	registry: Arc<EphemeralSubscriptionRegistry>,
 
-	poll_batch_size: usize,
-
-	ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+	ephemeral_subscription_poller: Option<Arc<StoreBackedPoller>>,
 
 	durable: Option<DurableSubscriptionConsumers>,
 }
@@ -81,8 +79,7 @@ impl WsSubsystem {
 		admin_bind_addr: Option<String>,
 		state: AppState,
 		runtime: Handle,
-		poll_batch_size: usize,
-		ephemeral_subscription_store: Option<Arc<EphemeralSubscriptionStore>>,
+		ephemeral_subscription_poller: Option<Arc<StoreBackedPoller>>,
 		durable: Option<DurableSubscriptionConsumers>,
 	) -> Result<Self, ValueError> {
 		let connections_max = state.connections_max();
@@ -101,8 +98,7 @@ impl WsSubsystem {
 			connection_semaphore: Arc::new(Semaphore::new(connections_max.connections())),
 			runtime,
 			registry: Arc::new(EphemeralSubscriptionRegistry::new(clock)),
-			poll_batch_size,
-			ephemeral_subscription_store,
+			ephemeral_subscription_poller,
 			durable,
 		};
 
@@ -152,10 +148,9 @@ impl WsSubsystem {
 
 	#[inline]
 	fn spawn_ephemeral_subscription_poller_if_configured(&self, shutdown_rx: watch::Receiver<bool>) {
-		let Some(ref store) = self.ephemeral_subscription_store else {
+		let Some(poller) = self.ephemeral_subscription_poller.clone() else {
 			return;
 		};
-		let poller = Arc::new(StoreBackedPoller::new(store.clone(), self.poll_batch_size));
 		let registry = self.registry.clone();
 		self.runtime.spawn(async move {
 			poller.run_loop(registry, shutdown_rx).await;

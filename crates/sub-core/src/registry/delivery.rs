@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use reifydb_codec::{
 	frame::Frame,
@@ -71,6 +71,10 @@ impl<S: WireSink> EphemeralSubscriptionDelivery for EphemeralSubscriptionRegistr
 		let mut next_deadline: Option<i64> = None;
 		self.flush_due(now, &mut next_deadline);
 		next_deadline.map(|ms| Duration::from_milliseconds(ms).unwrap())
+	}
+
+	fn take_ended(&self) -> Vec<EphemeralSubscriptionId> {
+		mem::take(&mut *self.ended.lock())
 	}
 
 	fn terminate(&self, ephemeral_subscription_id: &EphemeralSubscriptionId, diagnostic: Diagnostic) {

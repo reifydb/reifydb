@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_auth::service::AuthService;
 use reifydb_core::util::ioc::IocContainer;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},
@@ -16,7 +16,7 @@ use reifydb_sub_server::{
 	state::{AppState, StateConfig},
 };
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::store::EphemeralSubscriptionStore;
+use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
@@ -209,15 +209,21 @@ impl SubsystemFactory for WsSubsystemFactory {
 			clock.clone(),
 			rng.clone(),
 		);
-		let ephemeral_subscription_store = ioc.resolve::<Arc<EphemeralSubscriptionStore>>().ok();
+		let ephemeral_subscription_poller = match ioc.resolve::<Arc<EphemeralSubscriptionStore>>() {
+			Ok(store) => Some(Arc::new(StoreBackedPoller::new(
+				store,
+				ioc.resolve::<EphemeralSubscriptionServiceRef>()?,
+				config.poll_batch_size,
+			))),
+			Err(_) => None,
+		};
 		let durable = ioc.resolve::<DurableSubscriptionConsumers>().ok();
 		let subsystem = WsSubsystem::new(
 			config.bind_addr.clone(),
 			config.admin_bind_addr.clone(),
 			state,
 			handle,
-			config.poll_batch_size,
-			ephemeral_subscription_store,
+			ephemeral_subscription_poller,
 			durable,
 		)?;
 		ioc.register_service(subsystem.acceptor());

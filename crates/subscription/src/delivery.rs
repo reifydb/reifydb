@@ -37,6 +37,10 @@ pub trait EphemeralSubscriptionDelivery: Send + Sync {
 		None
 	}
 
+	fn take_ended(&self) -> Vec<EphemeralSubscriptionId> {
+		Vec::new()
+	}
+
 	fn terminate(&self, _ephemeral_subscription: &EphemeralSubscriptionId, _diagnostic: Diagnostic) {}
 
 	fn register_waker(&self, _waker: Arc<Notify>) {}

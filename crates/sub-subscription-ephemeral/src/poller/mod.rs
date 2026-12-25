@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
 	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
@@ -28,14 +29,20 @@ struct PollScratch {
 
 pub struct StoreBackedPoller {
 	store: Arc<EphemeralSubscriptionStore>,
+	service: EphemeralSubscriptionServiceRef,
 	batch_size: usize,
 	scratch: Mutex<PollScratch>,
 }
 
 impl StoreBackedPoller {
-	pub fn new(store: Arc<EphemeralSubscriptionStore>, batch_size: usize) -> Self {
+	pub fn new(
+		store: Arc<EphemeralSubscriptionStore>,
+		service: EphemeralSubscriptionServiceRef,
+		batch_size: usize,
+	) -> Self {
 		Self {
 			store,
+			service,
 			batch_size,
 			scratch: Mutex::new(PollScratch::default()),
 		}
@@ -44,7 +51,7 @@ impl StoreBackedPoller {
 	#[instrument(name = "ephemeral_subscription::poll", level = "debug", skip_all)]
 	pub fn poll_all(&self, delivery: &dyn EphemeralSubscriptionDelivery) -> Option<Duration> {
 		let mut scratch = self.scratch.lock();
-		let _coord = self.store.begin_poll();
+		let coord = self.store.begin_poll();
 
 		self.reset_active(&mut scratch, delivery);
 
@@ -82,7 +89,18 @@ impl StoreBackedPoller {
 			}
 		}
 
-		delivery.flush()
+		let next_deadline = delivery.flush();
+		drop(coord);
+		self.clean_up_ended(delivery.take_ended());
+		next_deadline
+	}
+
+	fn clean_up_ended(&self, ended: Vec<EphemeralSubscriptionId>) {
+		for id in ended {
+			if let Err(e) = self.service.unregister_ephemeral_subscription(&id) {
+				panic!("closed subscription {} could not be cleaned up: {e}", id.0);
+			}
+		}
 	}
 
 	#[inline]
@@ -128,8 +146,11 @@ impl StoreBackedPoller {
 			}
 			let delivery_ref = delivery.clone();
 			let poller = self.clone();
-			next_deadline =
-				spawn_blocking(move || poller.poll_all(delivery_ref.as_ref())).await.unwrap_or(None);
+			next_deadline = match spawn_blocking(move || poller.poll_all(delivery_ref.as_ref())).await {
+				Ok(next_deadline) => next_deadline,
+				Err(e) if e.is_cancelled() => None,
+				Err(e) => panic!("subscription poll failed: {e}"),
+			};
 		}
 	}
 

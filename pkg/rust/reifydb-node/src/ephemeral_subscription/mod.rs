@@ -62,18 +62,20 @@ pub struct EphemeralSubscriptions {
 
 impl EphemeralSubscriptions {
 	pub fn new(db: &Database) -> Result<Self, ValueError> {
-		let store = db
+		let subsystem = db
 			.subsystem::<EphemeralSubscriptionSubsystem>()
-			.ok_or_else(|| ValueError(Box::new(internal!("the subscription subsystem is not running"))))?
-			.store()
-			.clone();
+			.ok_or_else(|| ValueError(Box::new(internal!("the subscription subsystem is not running"))))?;
 		let (shutdown, _) = watch::channel(false);
 		let host = NodeEphemeralSubscribeHost::new(db)?;
 		Ok(Self {
 			connection_id: Uuid7::generate(host.context().clock(), host.context().rng()),
 			sink: NodeWireSink::new(),
 			registry: Arc::new(EphemeralSubscriptionRegistry::new(db.clock().clone())),
-			poller: Arc::new(StoreBackedPoller::new(store, POLL_BATCH_SIZE)),
+			poller: Arc::new(StoreBackedPoller::new(
+				subsystem.store().clone(),
+				subsystem.service_handle(),
+				POLL_BATCH_SIZE,
+			)),
 			host,
 			shutdown,
 			remote_tasks: Mutex::new(HashMap::new()),

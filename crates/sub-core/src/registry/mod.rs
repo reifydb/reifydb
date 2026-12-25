@@ -169,6 +169,7 @@ pub struct EphemeralSubscriptionRegistry<S: WireSink> {
 	connections: DashMap<ConnectionId, ConnectionState<S>>,
 	clock: Clock,
 	wakers: Mutex<Vec<Arc<Notify>>>,
+	ended: Mutex<Vec<EphemeralSubscriptionId>>,
 }
 
 impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
@@ -178,6 +179,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 			connections: DashMap::new(),
 			clock,
 			wakers: Mutex::new(Vec::new()),
+			ended: Mutex::new(Vec::new()),
 		}
 	}
 
@@ -320,6 +322,9 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		let Some((_, state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id) else {
 			return false;
 		};
+		if !state.remote && !matches!(cause, CloseCause::Requested) {
+			self.ended.lock().push(ephemeral_subscription_id);
+		}
 		let Some(sink) = self.detach(state.connection_id, ephemeral_subscription_id) else {
 			return true;
 		};
