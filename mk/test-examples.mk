@@ -9,7 +9,7 @@ test-examples: build-examples run-examples
 .PHONY: build-examples
 build-examples:
 	@echo "Building examples ($(PROFILE))..."
-	cd pkg/rust/examples && MAKEFLAGS= cargo build --profile $(PROFILE) --bins $(CARGO_OFFLINE)
+	MAKEFLAGS= cargo build --profile $(PROFILE) --workspace --bins $(CARGO_OFFLINE)
 
 .PHONY: run-examples
 run-examples:

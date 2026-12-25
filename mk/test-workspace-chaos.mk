@@ -38,6 +38,8 @@ ITERATIONS = $(strip $(N))
 # rather than appending x to every crate.
 CHAOS_PACKAGES := reifydb-testing reifydb-transaction reifydb-store-multi reifydb-store-operator reifydb-sub-flow
 CHAOS_SELECTED = $(if $(SUITE),reifydb-$(SUITE),$(CHAOS_PACKAGES))
+CHAOS_BUILD = $(if $(SUITE),-p reifydb-$(SUITE) --features chaos,$(WORKSPACE_TEST_SET))
+CHAOS_SCOPE = (none() $(foreach p,$(CHAOS_SELECTED),or package($(p))))
 
 SELECT = (binary(chaos) or test(chaos))$(if $(FILTER), and test($(FILTER)),)
 
@@ -47,8 +49,8 @@ test-workspace-chaos:
 	@echo "   packages: $(CHAOS_SELECTED)"
 	@REIFYDB_ASSERTIONS=1 $(if $(ITERATIONS),ITERATIONS=$(ITERATIONS),) $(if $(SEED),SEED=$(SEED),) \
 		cargo nextest run --cargo-profile gate \
-		$(foreach p,$(CHAOS_SELECTED),-p $(p)) \
-		--features chaos -E '$(SELECT)' \
+		$(CHAOS_BUILD) \
+		-E '$(CHAOS_SCOPE) and $(SELECT)' \
 		--no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE)
 	@$(MAKE) --no-print-directory sweep-auto
 
@@ -56,5 +58,5 @@ list-chaos:
 	@echo "   packages: $(CHAOS_SELECTED)"
 	@REIFYDB_ASSERTIONS=1 $(if $(ITERATIONS),ITERATIONS=$(ITERATIONS),) \
 		cargo nextest list --cargo-profile gate \
-		$(foreach p,$(CHAOS_SELECTED),-p $(p)) \
-		--features chaos -E '$(SELECT)' $(CARGO_OFFLINE)
+		$(CHAOS_BUILD) \
+		-E '$(CHAOS_SCOPE) and $(SELECT)' $(CARGO_OFFLINE)

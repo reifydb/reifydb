@@ -5,6 +5,8 @@
 # Run any example with: make <example-name>
 
 PROFILE ?= gate
+CARGO_TARGET_DIR ?= $(abspath $(CURDIR)/../../../target)
+EXAMPLES_DIR := $(CARGO_TARGET_DIR)/$(PROFILE)
 
 .PHONY: help
 help:
@@ -212,11 +214,11 @@ run-all:
 	echo ""; \
 	for example in $(BASIC_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if cargo run --profile $(PROFILE) --bin $$example; then \
+		if $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$($(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \
@@ -228,11 +230,11 @@ run-all:
 	echo ""; \
 	for example in $(RQL_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if cargo run --profile $(PROFILE) --bin $$example; then \
+		if $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$($(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \
@@ -244,11 +246,11 @@ run-all:
 	echo ""; \
 	for example in $(QUEUE_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
+		if RUST_LOG=info $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$(RUST_LOG=info $(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \
@@ -260,11 +262,11 @@ run-all:
 	echo ""; \
 	for example in $(DURABLE_SUBSCRIPTION_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
+		if RUST_LOG=info $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$(RUST_LOG=info $(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \
@@ -276,11 +278,11 @@ run-all:
 	echo ""; \
 	for example in $(INTERCEPT_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
+		if RUST_LOG=info $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$(RUST_LOG=info $(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \
@@ -292,11 +294,11 @@ run-all:
 	echo ""; \
 	for example in $(EXPORT_EXAMPLES); do \
 		echo "--- Running $$example ---"; \
-		if RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example; then \
+		if RUST_LOG=info $(EXAMPLES_DIR)/$$example; then \
 			true; \
 		else \
 			exit_code=$$?; \
-			output=$$(RUST_LOG=info cargo run --profile $(PROFILE) --bin $$example 2>&1); \
+			output=$$(RUST_LOG=info $(EXAMPLES_DIR)/$$example 2>&1); \
 			panic=$$(echo "$$output" | grep -A2 "panicked at" | head -3 || echo "Unknown error"); \
 			[ $$first_error -eq 0 ] && first_error=$$exit_code; \
 			failed_examples="$$failed_examples $$example"; \

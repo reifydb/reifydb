@@ -5,6 +5,7 @@ SWEEP_DAYS ?= 1
 SWEEP_DIRS := $(CARGO_TARGET_DIR)
 SWEEP_FLAGS :=
 SWEEP_PRUNE := -exec rm -rf {} +
+SWEEP_SESSIONS := rm -rf
 
 .PHONY: sweep sweep-dry sweep-auto sweep-install
 
@@ -22,10 +23,15 @@ sweep:
 			[ -d "$$inc" ] || continue; \
 			find "$$inc" -mindepth 1 -maxdepth 1 -type d -mmin +$$(( $(SWEEP_DAYS) * 1440 )) $(SWEEP_PRUNE); \
 		done; \
+		find "$$dir" -type d -path '*/incremental/*/s-*' -prune ! -name '*-working' -print \
+			| LC_ALL=C sort -r \
+			| awk '{ crate = $$0; sub("/[^/]*$$", "", crate); if (seen[crate]++) print }' \
+			| xargs -r -d '\n' $(SWEEP_SESSIONS); \
 	done
 
 sweep-dry: SWEEP_FLAGS := --dry-run
 sweep-dry: SWEEP_PRUNE := -exec du -sh {} +
+sweep-dry: SWEEP_SESSIONS := du -shc
 sweep-dry: sweep
 
 sweep-auto:

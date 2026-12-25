@@ -60,6 +60,24 @@ column = [
 flow = ["sdk", "engine", "dep:smallvec"]
 db = ["engine", "dep:reifydb", "reifydb/testing"]
 profiler = ["db", "reifydb/sub_metric_profiler"]
+full = [
+    "column",
+    "flow",
+    "profiler",
+    "scenario",
+    "reifydb/server",
+    "dep:reifydb-client",
+    "reifydb-client/dst",
+    "reifydb-client/http",
+    "reifydb-client/ws",
+    "dep:reifydb-rql-evaluate",
+    "reifydb-rql-evaluate/testing",
+    "dep:reifydb-store-commit",
+    "reifydb-store-commit/testing",
+    "dep:reifydb-store-log",
+    "reifydb-store-log/testing",
+    "reifydb-wal/testing",
+]
 
 [dependencies]
 reifydb-codec = { workspace = true }
@@ -74,6 +92,7 @@ uuid = { workspace = true }
 reifydb = { workspace = true, optional = true }
 reifydb-auth = { workspace = true, optional = true }
 reifydb-catalog = { workspace = true, optional = true }
+reifydb-client = { workspace = true, optional = true }
 reifydb-engine = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
@@ -84,9 +103,12 @@ reifydb-macro = { workspace = true, optional = true }
 reifydb-model = { workspace = true }
 reifydb-routine = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
+reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-sdk = { workspace = true, optional = true }
 reifydb-sqlite = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
+reifydb-store-commit = { workspace = true, optional = true }
+reifydb-store-log = { workspace = true, optional = true }
 reifydb-store-multi = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
 reifydb-store-single = { workspace = true, optional = true }
