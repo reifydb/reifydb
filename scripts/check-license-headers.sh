@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 ReifyDB
 #
-# Check that every tracked source file carries the SPDX license header.
+# Check that every tracked source file carries the SPDX license header and the copyright line.
 #
 # Policy: every source file is Apache-2.0.
 #
@@ -14,6 +14,7 @@
 set -e
 
 LICENSE="Apache-2.0"
+COPYRIGHT="Copyright (c) 2026 ReifyDB"
 
 echo "Checking SPDX license headers..."
 echo ""
@@ -27,6 +28,8 @@ violations=$(git ls-files --cached --others --exclude-standard -- '*.rs' '*.ts' 
           echo "MISSING|$f|$LICENSE"
       elif [ "$spdx" != "$LICENSE" ]; then
           echo "WRONG|$f|$spdx|$LICENSE"
+      elif ! head -3 "$f" | grep -qF "$COPYRIGHT"; then
+          echo "COPYRIGHT|$f|$COPYRIGHT"
       fi
     done)
 
@@ -40,6 +43,8 @@ if [ -n "$violations" ]; then
         if [ "$kind" = "MISSING" ]; then
             echo "  📄 $f"
             echo "       missing header, expected: $a"
+        elif [ "$kind" = "COPYRIGHT" ]; then
+            echo "       missing copyright line, expected: $a"
         else
             echo "  📄 $f"
             echo "       has: $a, expected: $b"
@@ -47,11 +52,11 @@ if [ -n "$violations" ]; then
     done
     echo ""
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-    echo "Found $count file(s) with a missing or incorrect SPDX-License-Identifier."
+    echo "Found $count file(s) with a missing or incorrect license header."
     echo ""
     echo "Every source file is Apache-2.0 and must start with:"
     echo "  // SPDX-License-Identifier: Apache-2.0"
-    echo "  // Copyright (c) 2026 ReifyDB"
+    echo "  // $COPYRIGHT"
     echo ""
     echo "For CSS/Makefile/shell files use # or /* */ comments."
     echo "Shell scripts with a shebang: put the header on line 2."
