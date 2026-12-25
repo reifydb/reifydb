@@ -5,6 +5,7 @@ use std::{
 	collections::HashMap,
 	fmt::Display,
 	fs::File,
+	mem::ManuallyDrop,
 	path::{Path, PathBuf},
 };
 
@@ -17,7 +18,7 @@ use object::{
 use crate::error::ExtensionError;
 
 pub struct ExternLoad {
-	libraries: HashMap<PathBuf, Library>,
+	libraries: HashMap<PathBuf, ManuallyDrop<Library>>,
 }
 
 impl ExternLoad {
@@ -39,7 +40,7 @@ impl ExternLoad {
 					))
 				})?
 			};
-			self.libraries.insert(path.to_path_buf(), lib);
+			self.libraries.insert(path.to_path_buf(), ManuallyDrop::new(lib));
 		}
 		Ok(())
 	}
@@ -48,15 +49,18 @@ impl ExternLoad {
 		self.load(path)?;
 		self.libraries
 			.get(path)
+			.map(|library| &**library)
 			.ok_or_else(|| ExtensionError::ExternError(format!("library not loaded: {}", path.display())))
 	}
 
 	pub fn get(&self, path: &Path) -> Option<&Library> {
-		self.libraries.get(path)
+		self.libraries.get(path).map(|library| &**library)
 	}
 
 	pub fn remove(&mut self, path: &Path) {
-		self.libraries.remove(path);
+		if let Some(library) = self.libraries.remove(path) {
+			drop(ManuallyDrop::into_inner(library));
+		}
 	}
 
 	pub fn check_magic(&mut self, path: &Path, symbol_name: &[u8], expected: u32) -> Result<bool, ExtensionError> {
@@ -105,11 +109,5 @@ pub fn exports_symbol(path: &Path, symbol_name: &[u8]) -> Result<bool, Extension
 impl Default for ExternLoad {
 	fn default() -> Self {
 		Self::new()
-	}
-}
-
-impl Drop for ExternLoad {
-	fn drop(&mut self) {
-		self.libraries.clear();
 	}
 }

@@ -5,12 +5,11 @@ use std::{
 	collections::HashMap,
 	fs,
 	path::{Path, PathBuf},
-	sync::{Arc, OnceLock},
+	sync::Arc,
 };
 
 use libloading::Symbol;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
-use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_sdk::{
 	error::SdkError,
 	procedure::extern_c::wire::{
@@ -21,12 +20,6 @@ use reifydb_sdk::{
 
 use super::ExternCProcedure;
 use crate::loader::{extern_c::buffer_to_string, extern_load::ExternLoad};
-
-static GLOBAL_EXTERN_C_PROCEDURE_LOADER: OnceLock<RwLock<ProcedureLoader>> = OnceLock::new();
-
-pub fn extern_c_procedure_loader() -> &'static RwLock<ProcedureLoader> {
-	GLOBAL_EXTERN_C_PROCEDURE_LOADER.get_or_init(|| RwLock::new(ProcedureLoader::new()))
-}
 
 pub fn check_procedure_abi_tag(abi_tag: u32) -> Result<(), SdkError> {
 	if abi_tag != PROCEDURE_ABI_TAG {
@@ -181,8 +174,7 @@ pub fn register_procedures_from_dir(
 	dir: &Path,
 	mut builder: RoutinesConfigurator,
 ) -> Result<RoutinesConfigurator, SdkError> {
-	let loader = extern_c_procedure_loader();
-	let mut loader_guard = loader.write();
+	let mut loader = ProcedureLoader::new();
 
 	let mut names = Vec::new();
 
@@ -195,7 +187,7 @@ pub fn register_procedures_from_dir(
 		let ext = path.extension().and_then(|s| s.to_str());
 
 		if ext == Some("so") || ext == Some("dylib") {
-			match loader_guard.register_procedure(&path) {
+			match loader.register_procedure(&path) {
 				Ok(Some(info)) => {
 					names.push(info.name);
 				}
@@ -212,7 +204,7 @@ pub fn register_procedures_from_dir(
 	}
 
 	for name in names {
-		let proc = loader_guard
+		let proc = loader
 			.create_procedure_by_name(&name, &[])
 			.map_err(|e| SdkError::Other(format!("Failed to instantiate procedure '{}': {}", name, e)))?;
 		builder = builder.register_procedure(Arc::new(proc));
