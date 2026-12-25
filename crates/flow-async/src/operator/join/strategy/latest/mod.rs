@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, slice::from_ref};
+use std::slice::from_ref;
 
-use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
-use reifydb_model::{
-	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff, internal_err,
-	key::operator::state::group::GroupId, row::JoinPick, sort::SortDirection,
-};
-use reifydb_value::{
-	error,
-	error::ValueError,
-	fragment::Fragment,
-	reifydb_assertions,
-	util::hash::Hash128,
-	value::{Value, datetime::TIME_COLUMN_NAME, row_number::RowNumber, system_columns::SystemColumn},
-};
+use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, view::Row};
+use reifydb_flow::pick::BoundPick;
+use reifydb_model::{interface::change::Diff, key::operator::state::group::GroupId, row::JoinPick};
+use reifydb_value::{error::ValueError, reifydb_assertions, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
 
 use super::hash::{
@@ -25,88 +16,14 @@ use super::hash::{
 use crate::operator::{
 	host::HostContext,
 	join::{Identity, operator::JoinOperator, rows::SideRows, store::Store},
-	take::system_slot,
 };
 
-fn system_values(columns: &SideRows, column: SystemColumn) -> Option<Vec<Value>> {
-	let slot = system_slot(columns.layout(), column)?;
-	Some(columns.rows().iter().map(|row| row.value(slot)).collect())
-}
-
-fn full_system_column(columns: &SideRows, name: &str) -> Option<Vec<Value>> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	let column = SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)?;
-	system_values(columns, column).filter(|values| !values.iter().any(|value| matches!(value, Value::None { .. })))
-}
-
-fn ordering_values(columns: &SideRows, pick_column: &Fragment) -> Result<Vec<Value>, ValueError> {
-	let name = pick_column.text();
-	if let Some(column) = columns.layout().user_columns().find(|column| column.name == name) {
-		return Ok(columns.rows().iter().map(|row| row.value(column.slot)).collect());
-	}
-	if let Some(values) = full_system_column(columns, name) {
-		return Ok(values);
-	}
-	if name == TIME_COLUMN_NAME {
-		return internal_err!("a join row reached the latest pick without #time");
-	}
-	Err(error!(join_pick_column_not_found(pick_column.clone(), "the right side")))
-}
-
-fn prefers(ord: Ordering, direction: &SortDirection) -> bool {
-	match direction {
-		SortDirection::Asc => ord == Ordering::Less,
-		SortDirection::Desc => ord == Ordering::Greater,
-	}
-}
-
 pub(crate) fn winner_index(columns: &SideRows, pick: &JoinPick) -> Result<Option<usize>, ValueError> {
-	let rows = columns.num_rows();
-	if rows == 0 {
+	if columns.num_rows() == 0 {
 		return Ok(None);
 	}
-	let ordering: Vec<(Vec<Value>, SortDirection)> = pick
-		.keys
-		.iter()
-		.map(|key| Ok((ordering_values(columns, &key.column)?, key.direction.clone())))
-		.collect::<Result<_, ValueError>>()?;
-	let tail = ordering.last().map(|(_, direction)| direction.clone()).unwrap_or(SortDirection::Desc);
-	let sequences: Vec<u64> = system_values(columns, SystemColumn::Sequence)
-		.unwrap_or_default()
-		.into_iter()
-		.map(|value| match value {
-			Value::Uint64(sequence) => sequence,
-			_ => 0,
-		})
-		.collect();
-	let numbers: Vec<u64> = match sequences.len() == rows {
-		true => sequences,
-		false => columns.row_numbers()?.iter().map(|number| number.value()).collect(),
-	};
-	let mut winner: Option<usize> = None;
-	for idx in 0..rows {
-		if ordering.iter().any(|(values, _)| matches!(values[idx], Value::None { .. })) {
-			continue;
-		}
-		let better = match winner {
-			None => true,
-			Some(best) => {
-				let mut decided = None;
-				for (values, direction) in &ordering {
-					let ord = values[idx].cmp(&values[best]);
-					if ord != Ordering::Equal {
-						decided = Some(prefers(ord, direction));
-						break;
-					}
-				}
-				decided.unwrap_or_else(|| prefers(numbers[idx].cmp(&numbers[best]), &tail))
-			}
-		};
-		if better {
-			winner = Some(idx);
-		}
-	}
-	Ok(winner)
+	let rows: Vec<&Row> = columns.rows().iter().collect();
+	BoundPick::bind(columns.layout(), pick, "the right side")?.winner(&rows)
 }
 
 fn read_slot(

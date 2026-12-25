@@ -5,6 +5,7 @@ use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
+	system_columns::SystemColumn,
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 

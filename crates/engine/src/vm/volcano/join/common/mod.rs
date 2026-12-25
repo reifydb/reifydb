@@ -10,7 +10,7 @@ use reifydb_codec::{
 		view::{OVERLAY_INLINE_CAP, Row, RowBase, RowSlot},
 	},
 };
-use reifydb_flow::time_domain::JoinTime;
+use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{
 	error::diagnostic::operation,
 	internal_error,
@@ -193,6 +193,32 @@ impl JoinCondition {
 		}
 		Ok(all_true)
 	}
+}
+
+pub(crate) fn list_passing(
+	shape: &JoinShape,
+	condition: &mut JoinCondition,
+	left: &Row,
+	right: &[Row],
+	matches: Vec<usize>,
+	statement: &StatementContext,
+) -> Result<Vec<usize>, ValueError> {
+	if condition.is_empty() {
+		return Ok(matches);
+	}
+	let mut passing = Vec::with_capacity(matches.len());
+	for index in matches {
+		let joined = shape.join(left, Some(&right[index]), 0)?;
+		if condition.holds(&joined, statement)? {
+			passing.push(index);
+		}
+	}
+	Ok(passing)
+}
+
+pub(crate) fn pick_match(pick: &BoundPick, right: &[Row], matches: Vec<usize>) -> Result<Vec<usize>, ValueError> {
+	let rows: Vec<&Row> = matches.iter().map(|&index| &right[index]).collect();
+	Ok(pick.winner(&rows)?.map(|winner| matches[winner]).into_iter().collect())
 }
 
 pub(crate) struct JoinKey {

@@ -4,8 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_flow::time_domain::{JoinTime, view_time_domain};
-use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject, internal_err};
+use reifydb_flow::{
+	pick::BoundPick,
+	time_domain::{JoinTime, view_time_domain},
+};
+use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject, internal_err, row::JoinPick};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
@@ -28,6 +31,7 @@ struct JoinPlans {
 	left: Box<QueryPlan>,
 	right: Box<QueryPlan>,
 	alias: Option<Fragment>,
+	pick: Option<JoinPick>,
 }
 
 struct JoinInputs {
@@ -35,6 +39,7 @@ struct JoinInputs {
 	right: Box<dyn QueryNode>,
 	alias: Option<Fragment>,
 	time: JoinTime,
+	pick: Option<BoundPick>,
 }
 
 pub(crate) fn compile_inner_join(
@@ -47,6 +52,7 @@ pub(crate) fn compile_inner_join(
 		left: node.left,
 		right: node.right,
 		alias: node.alias,
+		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
 	let analysis = hash::equi::extract_equi_keys(&node.on);
@@ -66,6 +72,7 @@ pub(crate) fn compile_left_join(
 		left: node.left,
 		right: node.right,
 		alias: node.alias,
+		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
 	let analysis = hash::equi::extract_equi_keys(&node.on);
@@ -86,6 +93,7 @@ pub(crate) fn compile_natural_join(
 		left: node.left,
 		right: node.right,
 		alias: node.alias,
+		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
 	let join = NaturalJoinNode::new(
@@ -96,6 +104,7 @@ pub(crate) fn compile_natural_join(
 		left_name,
 		node.fragment,
 		inputs.time,
+		inputs.pick,
 		context,
 	)?;
 	let join = Box::new(join);
@@ -118,12 +127,21 @@ fn compile_inputs(
 		(false, true) => JoinTime::Right,
 		_ => JoinTime::Newer,
 	};
+	let left = compile_in(*plans.left, rx, context.clone(), mode)?;
+	let right = compile_in(*plans.right, rx, context.clone(), mode)?;
+	let pick = plans.pick.map(|pick| bind_pick(&pick, right.as_ref(), &alias)).transpose()?;
 	Ok(JoinInputs {
-		left: compile_in(*plans.left, rx, context.clone(), mode)?,
-		right: compile_in(*plans.right, rx, context.clone(), mode)?,
+		left,
+		right,
 		alias,
 		time,
+		pick,
 	})
+}
+
+fn bind_pick(pick: &JoinPick, right: &dyn QueryNode, alias: &Option<Fragment>) -> Result<BoundPick, ValueError> {
+	let name = alias.as_ref().map_or("the right input", |alias| alias.text());
+	BoundPick::bind(right.layout(), pick, name)
 }
 
 fn event_only(catalog: &Catalog, rx: &mut Transaction<'_>, plan: &QueryPlan) -> Result<bool, ValueError> {
@@ -211,7 +229,15 @@ fn build_nested_inner(
 	on: Vec<Expression>,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(NestedLoopJoinNode::new_inner(inputs.left, inputs.right, on, inputs.alias, inputs.time, context)?))
+	Ok(Box::new(NestedLoopJoinNode::new_inner(
+		inputs.left,
+		inputs.right,
+		on,
+		inputs.alias,
+		inputs.time,
+		inputs.pick,
+		context,
+	)?))
 }
 
 fn build_hash_inner(
@@ -219,7 +245,15 @@ fn build_hash_inner(
 	analysis: EquiJoinAnalysis,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(HashJoinNode::new_inner(inputs.left, inputs.right, analysis, inputs.alias, inputs.time, context)?))
+	Ok(Box::new(HashJoinNode::new_inner(
+		inputs.left,
+		inputs.right,
+		analysis,
+		inputs.alias,
+		inputs.time,
+		inputs.pick,
+		context,
+	)?))
 }
 
 fn build_nested_left(
@@ -227,7 +261,15 @@ fn build_nested_left(
 	on: Vec<Expression>,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(NestedLoopJoinNode::new_left(inputs.left, inputs.right, on, inputs.alias, inputs.time, context)?))
+	Ok(Box::new(NestedLoopJoinNode::new_left(
+		inputs.left,
+		inputs.right,
+		on,
+		inputs.alias,
+		inputs.time,
+		inputs.pick,
+		context,
+	)?))
 }
 
 fn build_hash_left(
@@ -235,5 +277,13 @@ fn build_hash_left(
 	analysis: EquiJoinAnalysis,
 	context: Arc<QueryContext>,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	Ok(Box::new(HashJoinNode::new_left(inputs.left, inputs.right, analysis, inputs.alias, inputs.time, context)?))
+	Ok(Box::new(HashJoinNode::new_left(
+		inputs.left,
+		inputs.right,
+		analysis,
+		inputs.alias,
+		inputs.time,
+		inputs.pick,
+		context,
+	)?))
 }

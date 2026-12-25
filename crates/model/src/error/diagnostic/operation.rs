@@ -330,6 +330,21 @@ pub fn join_key_type_mismatch(fragment: Fragment, left: ValueType, right: ValueT
 	}
 }
 
+pub fn join_pick_without_time(fragment: Fragment, right: &str) -> Diagnostic {
+	Diagnostic {
+		code: "JOIN_005".to_string(),
+		rql: None,
+		message: format!("JOIN pick orders by time, which {} does not carry", right),
+		column: None,
+		fragment,
+		label: Some("the right side has no time".to_string()),
+		help: Some("Pick by a column instead, such as latest: { total }".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub fn lookup_right_unsupported(fragment: Fragment, right: &str) -> Diagnostic {
 	Diagnostic {
 		code: "LOOKUP_001".to_string(),

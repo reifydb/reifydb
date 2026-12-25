@@ -19,6 +19,7 @@ pub mod context;
 pub mod error;
 #[cfg(feature = "runtime")]
 pub mod operator;
+pub mod pick;
 #[cfg(feature = "runtime")]
 pub mod time_domain;
 pub mod txn;

@@ -10,7 +10,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_flow::time_domain::JoinTime;
+use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
@@ -19,8 +19,8 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, split_bound,
-	user_columns,
+	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, list_passing,
+	pick_match, split_bound, user_columns,
 };
 use crate::vm::volcano::{
 	join::hash::{
@@ -124,6 +124,7 @@ pub(crate) struct HashJoinNode {
 	right: Box<dyn QueryNode>,
 	mode: JoinMode,
 	shape: JoinShape,
+	pick: Option<BoundPick>,
 	keys: Option<(JoinKey, JoinKey)>,
 	unbound: Option<ValueError>,
 	residual: JoinCondition,
@@ -140,9 +141,10 @@ impl HashJoinNode {
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, analysis, alias, time, context, JoinMode::Inner)
+		Self::new(left, right, analysis, alias, time, pick, context, JoinMode::Inner)
 	}
 
 	pub(crate) fn new_left(
@@ -151,9 +153,10 @@ impl HashJoinNode {
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, analysis, alias, time, context, JoinMode::Left)
+		Self::new(left, right, analysis, alias, time, pick, context, JoinMode::Left)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::compile")]
@@ -163,6 +166,7 @@ impl HashJoinNode {
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
@@ -178,6 +182,7 @@ impl HashJoinNode {
 			right,
 			mode,
 			shape,
+			pick,
 			keys,
 			unbound,
 			residual,
@@ -256,6 +261,20 @@ impl HashJoinNode {
 				.as_ref()
 				.ok_or_else(|| internal_error!("hash join pulled again after its bind error"))?;
 			let matches = build.list_matches(left_key.encode(&row)?);
+			let matches = match &self.pick {
+				Some(pick) => {
+					let passing = list_passing(
+						&self.shape,
+						&mut self.residual,
+						&row,
+						&build.rows,
+						matches,
+						&context.statement,
+					)?;
+					pick_match(pick, &build.rows, passing)?
+				}
+				None => matches,
+			};
 			self.probe = Some(Probe {
 				row,
 				matches,

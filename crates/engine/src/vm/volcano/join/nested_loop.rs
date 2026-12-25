@@ -4,14 +4,15 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_flow::time_domain::JoinTime;
+use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use super::common::{JoinCondition, JoinMode, JoinShape};
+use super::common::{JoinCondition, JoinMode, JoinShape, list_passing, pick_match};
 use crate::vm::volcano::query::{Drain, Next, QueryContext, QueryNode, eval_context_from_query};
 
 struct Loaded {
@@ -27,6 +28,7 @@ pub struct NestedLoopJoinNode {
 	right: Box<dyn QueryNode>,
 	mode: JoinMode,
 	shape: JoinShape,
+	pick: Option<BoundPick>,
 	on: JoinCondition,
 	left_rows: Drain,
 	right_rows: Drain,
@@ -41,9 +43,10 @@ impl NestedLoopJoinNode {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, on, alias, time, context, JoinMode::Inner)
+		Self::new(left, right, on, alias, time, pick, context, JoinMode::Inner)
 	}
 
 	pub(crate) fn new_left(
@@ -52,9 +55,10 @@ impl NestedLoopJoinNode {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		Self::new(left, right, on, alias, time, context, JoinMode::Left)
+		Self::new(left, right, on, alias, time, pick, context, JoinMode::Left)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::nested_loop::compile")]
@@ -64,6 +68,7 @@ impl NestedLoopJoinNode {
 		on: Vec<Expression>,
 		alias: Option<Fragment>,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		context: Arc<QueryContext>,
 		mode: JoinMode,
 	) -> Result<Self, ValueError> {
@@ -77,12 +82,34 @@ impl NestedLoopJoinNode {
 			right,
 			mode,
 			shape,
+			pick,
 			on,
 			left_rows: Drain::default(),
 			right_rows: Drain::default(),
 			loaded: None,
 			emitted: 0,
 		})
+	}
+}
+
+impl NestedLoopJoinNode {
+	fn next_picked(&mut self, statement: &StatementContext) -> Result<Next, ValueError> {
+		let (Some(pick), Some(loaded)) = (&self.pick, self.loaded.as_mut()) else {
+			return Ok(Next::Done);
+		};
+		while loaded.left_index < loaded.left.len() {
+			let left = &loaded.left[loaded.left_index];
+			loaded.left_index += 1;
+			let every = (0..loaded.right.len()).collect();
+			let passing = list_passing(&self.shape, &mut self.on, left, &loaded.right, every, statement)?;
+			let picked =
+				pick_match(pick, &loaded.right, passing)?.first().map(|&index| &loaded.right[index]);
+			if picked.is_some() || self.mode == JoinMode::Left {
+				self.emitted += 1;
+				return Ok(Next::Row(self.shape.join(left, picked, self.emitted)?));
+			}
+		}
+		Ok(Next::Done)
 	}
 }
 
@@ -109,6 +136,9 @@ impl QueryNode for NestedLoopJoinNode {
 				right_index: 0,
 				matched: false,
 			});
+		}
+		if self.pick.is_some() {
+			return self.next_picked(&ctx.statement);
 		}
 		let Some(loaded) = self.loaded.as_mut() else {
 			return Ok(Next::Done);

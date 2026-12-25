@@ -22,6 +22,7 @@ use reifydb_rql_syntax::{
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,
+	value::datetime::TIME_COLUMN_NAME,
 };
 
 use crate::{
@@ -143,13 +144,13 @@ fn compile_join_pick(
 		Some(AstOperatorWithValue::Block(columns)) => columns,
 		_ => {
 			return Ok(match bool(entry)? {
-				true => Some(JoinPick::by_time(direction_default)),
+				true => Some(time_pick(entry, direction_default)),
 				false => None,
 			});
 		}
 	};
 	if columns.is_empty() {
-		return Ok(Some(JoinPick::by_time(direction_default)));
+		return Ok(Some(time_pick(entry, direction_default)));
 	}
 
 	let mut keys = Vec::with_capacity(columns.len());
@@ -195,6 +196,15 @@ fn compile_join_pick(
 	Ok(Some(JoinPick {
 		keys,
 	}))
+}
+
+fn time_pick(entry: &AstOperatorWithEntry, direction: SortDirection) -> JoinPick {
+	JoinPick {
+		keys: vec![SortKey {
+			column: entry.key.fragment().with_text(TIME_COLUMN_NAME),
+			direction,
+		}],
+	}
 }
 
 fn direction(token: &AstToken) -> Result<SortDirection, ValueError> {

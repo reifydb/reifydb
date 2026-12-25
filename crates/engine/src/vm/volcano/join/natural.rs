@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{HashMap, HashSet},
+	mem,
 	sync::Arc,
 };
 
@@ -10,14 +11,14 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_flow::time_domain::JoinTime;
+use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{common::JoinType, error::diagnostic::operation, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, split_bound, user_columns,
+	JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, pick_match, split_bound, user_columns,
 };
 use crate::vm::volcano::query::{Drain, Next, QueryContext, QueryNode};
 
@@ -51,6 +52,7 @@ pub struct NaturalJoinNode {
 	right: Box<dyn QueryNode>,
 	mode: JoinMode,
 	shape: JoinShape,
+	pick: Option<BoundPick>,
 	keys: Option<NaturalKeys>,
 	unbound: Option<ValueError>,
 	left_rows: Drain,
@@ -117,6 +119,7 @@ impl NaturalJoinNode {
 		left_name: Option<Fragment>,
 		fragment: Fragment,
 		time: JoinTime,
+		pick: Option<BoundPick>,
 		_context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
 		let mode = join_mode(join_type);
@@ -132,6 +135,7 @@ impl NaturalJoinNode {
 			right,
 			mode,
 			shape,
+			pick,
 			keys,
 			unbound,
 			left_rows: Drain::default(),
@@ -157,6 +161,11 @@ impl NaturalJoinNode {
 		for (index, row) in right.iter().enumerate() {
 			if let Some(key) = keys.right.encode(row)? {
 				table.entry(key).or_default().push(index);
+			}
+		}
+		if let Some(pick) = &self.pick {
+			for matches in table.values_mut() {
+				*matches = pick_match(pick, &right, mem::take(matches))?;
 			}
 		}
 		let matches = match left.first() {
