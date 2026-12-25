@@ -11,8 +11,9 @@ pub mod limit;
 pub mod request;
 
 use std::{
-	collections::HashMap,
+	collections::{BTreeMap, HashMap},
 	future::pending,
+	mem::take,
 	sync::{Arc, OnceLock, atomic::AtomicBool},
 };
 
@@ -49,13 +50,13 @@ pub struct DurableSubscriptionConsumers(Arc<Inner>);
 struct Inner {
 	engine: StandardEngine,
 	connections: Mutex<HashMap<Uuid7, ConnectionConsumers>>,
-	subscriptions: Mutex<HashMap<DurableSubscriptionId, Arc<ConsumerShared>>>,
+	subscriptions: Mutex<BTreeMap<DurableSubscriptionId, Arc<ConsumerShared>>>,
 }
 
 #[derive(Default)]
 struct ConnectionConsumers {
 	next: u64,
-	live: HashMap<DurableConsumerId, Arc<ConsumerShared>>,
+	live: BTreeMap<DurableConsumerId, Arc<ConsumerShared>>,
 }
 
 pub(crate) async fn blocking<T, F>(operation: &'static str, f: F) -> Result<T, ValueError>
@@ -82,7 +83,7 @@ impl DurableSubscriptionConsumers {
 		Self(Arc::new(Inner {
 			engine,
 			connections: Mutex::new(HashMap::new()),
-			subscriptions: Mutex::new(HashMap::new()),
+			subscriptions: Mutex::new(BTreeMap::new()),
 		}))
 	}
 
@@ -206,7 +207,7 @@ impl DurableSubscriptionConsumers {
 			let mut connections = self.0.connections.lock();
 			let mut subscriptions = self.0.subscriptions.lock();
 			connections.clear();
-			subscriptions.drain().map(|(_, shared)| shared).collect()
+			take(&mut *subscriptions).into_values().collect()
 		};
 		for shared in live {
 			shared.close(CloseCause::Disconnected);

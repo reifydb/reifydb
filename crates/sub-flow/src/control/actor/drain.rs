@@ -350,13 +350,14 @@ impl FlowActor {
 		let mut merged = merge(cursor, &tables, &upstream_reads.reads, &scope);
 		merged.more |= bound.is_capped();
 		if merged.target <= cursor || !merged.more {
-			let lagging: Vec<FlowId> = upstream_reads
+			let mut lagging: Vec<FlowId> = upstream_reads
 				.reads
 				.iter()
 				.filter(|(_, upstream)| upstream.position.is_none_or(|position| position < safe))
 				.map(|(producer, _)| *producer)
 				.filter(|producer| state.asked.get(producer).is_none_or(|asked| *asked < safe))
 				.collect();
+			lagging.sort_unstable();
 			for producer in &lagging {
 				state.asked.insert(*producer, safe);
 			}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_engine::transaction::operation::ringbuffer::{release_ring_rows, ringbuffer_key, save_ring};
@@ -101,7 +101,7 @@ impl Evictor {
 			return Ok((0, drained));
 		}
 
-		let mut groups: HashMap<Option<Partition>, Vec<RowNumber>> = HashMap::new();
+		let mut groups: BTreeMap<Option<Partition>, Vec<RowNumber>> = BTreeMap::new();
 		for key in &expired {
 			match key {
 				TaggedKey::PartitionedRow(decoded) => {
