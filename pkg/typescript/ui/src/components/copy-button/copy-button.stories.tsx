@@ -26,6 +26,13 @@ export const WithLabel: Story = {
   },
 };
 
+export const NamedForScreenReaders: Story = {
+  args: {
+    text: "58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2",
+    what: "pool address",
+  },
+};
+
 export const CustomClass: Story = {
   args: {
     text: "custom text",

@@ -41,4 +41,10 @@ describe("CodeBlock", () => {
     expect([...box.classList]).toEqual(expect.arrayContaining(["bg-syntax-bg", "border", "border-border-default"]));
     expect(container.querySelector("pre")?.className).toContain("!bg-syntax-bg");
   });
+
+  it("names its copy button", () => {
+    // Code boxes are everywhere in the docs, so one silent button there is hundreds of silent buttons.
+    render(<CodeBlock code="from users" />);
+    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
+  });
 });

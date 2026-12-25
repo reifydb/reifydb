@@ -7,10 +7,11 @@ export interface CopyButtonProps {
   text: string;
   className?: string;
   label?: string;
+  what?: string;
   onCopy?: () => void;
 }
 
-export function CopyButton({ text, className = "", label, onCopy }: CopyButtonProps) {
+export function CopyButton({ text, className = "", label, what, onCopy }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(async () => {
@@ -20,8 +21,11 @@ export function CopyButton({ text, className = "", label, onCopy }: CopyButtonPr
     onCopy?.();
   }, [text, onCopy]);
 
+  const name = `${copied ? "Copied" : "Copy"}${what ? ` ${what}` : ""}`;
+
   return (
     <button
+      aria-label={label ? undefined : name}
       onClick={handleCopy}
       className={`inline-flex items-center gap-1.5 px-2 py-1 text-xs text-text-muted
         rounded-sm border border-border-default hover:bg-bg-tertiary hover:text-text-primary ${className}`}

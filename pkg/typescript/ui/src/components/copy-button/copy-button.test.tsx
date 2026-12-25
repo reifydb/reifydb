@@ -35,6 +35,22 @@ describe("CopyButton", () => {
     expect(screen.getByText("Copied!")).toBeInTheDocument();
   });
 
+  it.each([[undefined, "Copy", "Copied"], ["pool address", "Copy pool address", "Copied pool address"]])(
+    "says that it copies %s, and that it has",
+    async (what, before, after) => {
+      // Without a name a screen reader only says "button", and never that the copy worked.
+      render(<CopyButton text="test" what={what} />);
+      await userEvent.click(screen.getByRole("button", { name: before }));
+      expect(screen.getByRole("button", { name: after })).toBeInTheDocument();
+    },
+  );
+
+  it("is called what it shows when it has a label", () => {
+    // A spoken name that differs from the visible text breaks voice control, which clicks by what is read.
+    render(<CopyButton text="test" label="Copy" what="API key" />);
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+  });
+
   it("calls onCopy callback", async () => {
     const onCopy = vi.fn();
     render(<CopyButton text="test" onCopy={onCopy} />);
