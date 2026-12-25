@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_rql_compiler::plan::logical::{
-	AppendNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, compile_logical,
+	AppendNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, PlanTarget, compile_logical,
 };
 use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
@@ -63,7 +63,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlLogical {
 
 		let mut walker = LogicalWalker::default();
 		for statement in statements {
-			let plans = compile_logical(ctx.catalog, ctx.tx, statement)?;
+			let plans = compile_logical(ctx.catalog, ctx.tx, statement, PlanTarget::OneShot)?;
 			for plan in plans.iter() {
 				walker.walk(plan, 0, None);
 			}

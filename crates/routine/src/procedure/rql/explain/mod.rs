@@ -13,7 +13,7 @@ use reifydb_routine_abi::{
 use reifydb_rql_compiler::{
 	optimize::optimize_physical,
 	plan::{
-		logical::compile_logical,
+		logical::{PlanTarget, compile_logical},
 		physical::{
 			AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,
 			GateNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode,
@@ -75,7 +75,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 
 		let mut walker = PhysicalWalker::default();
 		for statement in statements {
-			let logical = compile_logical(ctx.catalog, ctx.tx, statement)?;
+			let logical = compile_logical(ctx.catalog, ctx.tx, statement, PlanTarget::OneShot)?;
 			let logical = inject_from_policies(logical, ctx.catalog, ctx.tx)?;
 			if let Some(mut plan) = compile_physical(ctx.catalog, ctx.tx, logical)? {
 				optimize_physical(&mut plan);

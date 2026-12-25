@@ -136,7 +136,7 @@ impl Compiler {
 		let view = ast.view;
 
 		let with = if let Some(as_statement) = ast.as_clause {
-			self.compile(as_statement, tx)?
+			self.compile_flow_body(as_statement, tx)?
 		} else {
 			Vec::new()
 		};

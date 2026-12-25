@@ -54,7 +54,7 @@ impl Compiler {
 			durations.push(duration);
 
 			inject_member(&mut as_clause, &member)?;
-			let as_clause = self.compile(as_clause, tx)?;
+			let as_clause = self.compile_flow_body(as_clause, tx)?;
 
 			let (ttl, ttl_eviction) = match member.settings {
 				Some(settings) => (

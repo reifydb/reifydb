@@ -88,8 +88,15 @@ pub mod time_domain;
 pub mod tree;
 pub mod variable;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanTarget {
+	OneShot,
+	Flow,
+}
+
 pub(crate) struct Compiler {
 	pub catalog: Catalog,
+	pub target: Cell<PlanTarget>,
 	pub remote_target: Cell<Option<Namespace>>,
 }
 
@@ -98,9 +105,11 @@ pub fn compile_logical(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	ast: AstStatement,
+	target: PlanTarget,
 ) -> Result<Vec<LogicalPlan>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
+		target: Cell::new(target),
 		remote_target: Cell::new(None),
 	}
 	.compile(ast, tx)

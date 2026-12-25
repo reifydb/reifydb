@@ -49,7 +49,7 @@ impl Compiler {
 		let done = compile_done(ast.queue.done.as_ref())?;
 		let retry = compile_retry(ast.queue.retry.as_ref())?;
 
-		let as_clause = self.compile(ast.as_clause, tx)?;
+		let as_clause = self.compile_flow_body(ast.as_clause, tx)?;
 
 		Ok(LogicalPlan::CreateDurableSubscription(CreateDurableSubscriptionNode {
 			subscription: ast.subscription,

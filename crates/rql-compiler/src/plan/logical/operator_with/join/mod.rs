@@ -27,7 +27,7 @@ use reifydb_value::{
 use crate::{
 	duration::{DurationBound, compile_duration},
 	plan::logical::{
-		Compiler,
+		Compiler, PlanTarget,
 		operator_with::{bool, entries, exact_or_default, literal, literal_boolean, unknown_key},
 	},
 };
@@ -49,6 +49,7 @@ impl Compiler {
 	pub(crate) fn compile_join_with(
 		with: Option<&AstOperatorWith>,
 		alias: &Fragment,
+		target: PlanTarget,
 	) -> Result<JoinWith, ValueError> {
 		let mut join = JoinWith::default();
 		let mut picked = false;
@@ -81,6 +82,10 @@ impl Compiler {
 				}
 				_ => return Err(unknown_key(entry, JOIN_WITH_KEYS)),
 			}
+		}
+		if target == PlanTarget::OneShot {
+			join.exact = exact.map_or(join.emit == Emit::Off, |(on, _)| on);
+			return Ok(join);
 		}
 		join.exact = exact_or_default(exact, join.emit)?;
 		if let Err(mut err) = join.check_forget() {

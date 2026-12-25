@@ -21,7 +21,7 @@ use tracing::instrument;
 use crate::{
 	expression::ExpressionCompiler,
 	plan::logical::{
-		AssignValue, Compiler, LogicalPlan, MapNode, PipelineNode, ScalarNode, VariableSourceNode,
+		AssignValue, Compiler, LogicalPlan, MapNode, PipelineNode, PlanTarget, ScalarNode, VariableSourceNode,
 		control::AssignNode,
 		create::node::{MigrateNode, RollbackMigrationNode, RunTestsNode},
 		function,
@@ -30,6 +30,17 @@ use crate::{
 };
 
 impl Compiler {
+	pub(crate) fn compile_flow_body(
+		&self,
+		body: AstStatement,
+		tx: &mut Transaction<'_>,
+	) -> Result<Vec<LogicalPlan>, ValueError> {
+		let outer = self.target.replace(PlanTarget::Flow);
+		let compiled = self.compile(body, tx);
+		self.target.set(outer);
+		compiled
+	}
+
 	pub fn compile(&self, ast: AstStatement, tx: &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError> {
 		if ast.is_empty() {
 			return Ok(Vec::new());
@@ -286,6 +297,7 @@ pub(crate) fn find_remote_target<'b>(
 ) -> Result<Option<Namespace>, ValueError> {
 	let compiler = Compiler {
 		catalog: catalog.clone(),
+		target: Cell::new(PlanTarget::OneShot),
 		remote_target: Cell::new(None),
 	};
 	let compiled = compiler.compile(ast, tx);

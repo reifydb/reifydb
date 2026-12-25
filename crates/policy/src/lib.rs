@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
-use reifydb_rql_compiler::plan::logical::{LogicalPlan, compile_logical};
+use reifydb_rql_compiler::plan::logical::{LogicalPlan, PlanTarget, compile_logical};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -63,7 +63,7 @@ pub fn reject_body_scan(
 	};
 	for mut stmt in parse(&source)? {
 		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
-		let plans = compile_logical(catalog, tx, stmt)?;
+		let plans = compile_logical(catalog, tx, stmt, PlanTarget::Flow)?;
 		inject_plans(plans, catalog, tx, walk)?;
 	}
 	Ok(())

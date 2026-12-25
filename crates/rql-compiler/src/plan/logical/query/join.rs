@@ -267,7 +267,7 @@ impl Compiler {
 			} => {
 				let subquery = self.compile_join_subquery(subquery, &alias, tx)?;
 				let on = build_join_expressions(using_clause, &alias)?;
-				let with = Self::compile_join_with(with.as_ref(), &alias)?;
+				let with = Self::compile_join_with(with.as_ref(), &alias, self.target.get())?;
 
 				Ok(LogicalPlan::JoinInner(JoinInnerNode {
 					subquery,
@@ -285,7 +285,7 @@ impl Compiler {
 			} => {
 				let subquery = self.compile_join_subquery(subquery, &alias, tx)?;
 				let on = build_join_expressions(using_clause, &alias)?;
-				let with = Self::compile_join_with(with.as_ref(), &alias)?;
+				let with = Self::compile_join_with(with.as_ref(), &alias, self.target.get())?;
 
 				Ok(LogicalPlan::JoinLeft(JoinLeftNode {
 					subquery,
@@ -303,7 +303,7 @@ impl Compiler {
 				..
 			} => {
 				let subquery = self.compile_natural_join_subquery(subquery, &alias, tx)?;
-				let with = Self::compile_join_with(with.as_ref(), &alias)?;
+				let with = Self::compile_join_with(with.as_ref(), &alias, self.target.get())?;
 
 				Ok(LogicalPlan::JoinNatural(JoinNaturalNode {
 					subquery,

@@ -16,7 +16,7 @@ use reifydb_value::{
 	value::{datetime::TIME_COLUMN_NAME, duration::Duration},
 };
 
-use crate::plan::logical::Compiler;
+use crate::plan::logical::{Compiler, PlanTarget};
 
 fn join_with(source: &str) -> Result<JoinWith, ValueError> {
 	let shared_source: Arc<str> = Arc::from(source);
@@ -39,7 +39,7 @@ fn join_with(source: &str) -> Result<JoinWith, ValueError> {
 		alias,
 		..
 	}) = &**join;
-	Compiler::compile_join_with(with.as_ref(), alias)
+	Compiler::compile_join_with(with.as_ref(), alias, PlanTarget::Flow)
 }
 
 fn join(clause: &str) -> String {

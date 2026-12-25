@@ -8,7 +8,7 @@ use reifydb_model::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
 	resolved::object::ResolvedObject,
 };
-use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, ScanPolicy, compile_logical};
+use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, PlanTarget, ScanPolicy, compile_logical};
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_syntax::{
 	ast::parse,
@@ -116,7 +116,7 @@ fn compile_and_push_from_op(
 ) -> Result<(), ValueError> {
 	let statements = parse(&Arc::from(op.body_source.as_str()))?;
 	for stmt in statements {
-		let logical = compile_logical(catalog, tx, stmt)?;
+		let logical = compile_logical(catalog, tx, stmt, PlanTarget::Flow)?;
 		for logical_step in logical {
 			push_policy_step(result, logical_step);
 		}

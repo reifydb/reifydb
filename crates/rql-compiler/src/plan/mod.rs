@@ -13,7 +13,7 @@ use tracing::instrument;
 use crate::{
 	error::RqlError,
 	plan::{
-		logical::{LogicalPlan, compile_logical},
+		logical::{LogicalPlan, PlanTarget, compile_logical},
 		physical::{Compiler, PhysicalPlan},
 	},
 };
@@ -28,10 +28,11 @@ pub fn plan(
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
 	statement: AstStatement,
+	target: PlanTarget,
 	lifted: &Arc<[Fragment]>,
 	policy: impl Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 ) -> Result<Option<PhysicalPlan>, ValueError> {
-	let logical = compile_logical(catalog, rx, statement)?;
+	let logical = compile_logical(catalog, rx, statement, target)?;
 	let logical = policy(logical, catalog, rx)?;
 	Compiler {
 		catalog: catalog.clone(),

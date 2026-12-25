@@ -61,7 +61,7 @@ use crate::{
 	fingerprint::statement::fingerprint_of,
 	optimize::optimize_physical,
 	plan::{
-		logical::{LogicalPlan, compile::find_remote_target},
+		logical::{LogicalPlan, PlanTarget, compile::find_remote_target},
 		plan,
 		system_columns::{check_flow_system_columns, named_system_columns},
 	},
@@ -315,7 +315,8 @@ impl Compiler {
 	{
 		let is_output = statement.is_output;
 		let (fingerprint, normalized_rql) = fingerprint_of(tokens, &statement);
-		let Some(mut physical) = plan(&self.0.catalog, tx, statement, values, policy)? else {
+		let Some(mut physical) = plan(&self.0.catalog, tx, statement, PlanTarget::OneShot, values, policy)?
+		else {
 			return Ok(None);
 		};
 		optimize_physical(&mut physical);
@@ -402,7 +403,8 @@ impl Compiler {
 	where
 		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
-		let Some(mut physical) = plan(&self.0.catalog, tx, statement, &no_values(), &policy)? else {
+		let Some(mut physical) = plan(&self.0.catalog, tx, statement, PlanTarget::Flow, &no_values(), &policy)?
+		else {
 			return Ok(None);
 		};
 		optimize_physical(&mut physical);
