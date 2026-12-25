@@ -141,6 +141,10 @@ impl MockStore {
 		self.keyspace_count(KeyspaceId::ROLLING_PANE)
 	}
 
+	pub(crate) fn rolling_group_count(&self) -> usize {
+		self.keyspace_count(KeyspaceId::ROLLING_META)
+	}
+
 	pub(crate) fn contains_row_mapping(&self, group: GroupId) -> bool {
 		self.rows.contains_key(&(group, Vec::new()))
 	}

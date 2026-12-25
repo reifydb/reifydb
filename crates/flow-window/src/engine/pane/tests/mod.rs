@@ -17,7 +17,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, duration::Duration},
 };
 
-use super::{EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, RollingEmit, RollingPane};
+use super::{EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, RollingEmit, RollingGroup, RollingPane};
 use crate::{
 	accumulator::{CountedAccumulator, MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
 	coord::ByDateTime,
@@ -26,8 +26,9 @@ use crate::{
 		pane::panes::{Panes, pane_of, pane_range},
 		publish::RowPublisher,
 	},
-	meta::NoKey,
-	state::tests::MockStore,
+	meta::{NoKey, RollingMetaKey, RollingPublished},
+	state::{seal::coord::Coord, tests::MockStore},
+	state_access::get,
 };
 
 #[operator_state]
@@ -755,6 +756,38 @@ fn a_pane_scan_of_a_group_with_no_group_row_still_reads_the_store() {
 	let found: Vec<u64> = view.scan(Bound::Unbounded, Bound::Unbounded).unwrap().into_keys().collect();
 
 	assert_eq!(found, vec![15], "a group with no group row must still find its stored pane");
+}
+
+#[test]
+fn a_zero_row_holds_a_refused_row_no_longer_than_its_pane_and_emits_nothing_for_it() {
+	// Without a queue row of its own a refused row stored in the zero row would stay for ever.
+	let zero = |prior: &i64| -> Result<Option<i64>, ValueError> { Ok(Some(prior * 0)) };
+	let zero: Option<&dyn Fn(&i64) -> Result<Option<i64>, ValueError>> = Some(&zero);
+	let mut engine = tally_engine();
+	let mut store = MockStore::default();
+	tally_insert(&mut engine, &mut store, 1_000, 5, None, zero);
+	assert_eq!(tally_age_out(&mut engine, &mut store, 1_100, zero).len(), 1);
+	for (pre, post) in [(1_090, 1_200), (1_150, 1_300)] {
+		let mut events = PaneEvents::default();
+		events.update(7, (ms(pre), (7, 1)), (ms(post), (7, 1)));
+		let groups = BTreeMap::from([(1, (GroupId::hashed(Hash128(1)), events))]);
+		let publisher = RowPublisher {
+			key: Some(&|_: &u32| Ok(NoKey)),
+			finalize: &|_: &u32, _: ByDateTime, t: &Tally| t.finalize(),
+			on_empty: OnEmpty::Zero,
+			empty: zero.unwrap(),
+		};
+		let cutoff = Some(ms(pre + 10));
+		let applied = engine.apply(&mut store, groups, &[1], cutoff, &Tally::default, &publisher).unwrap();
+		assert_eq!((applied.immutable_drops, applied.emits.len()), (1, 0));
+		assert_eq!(engine.earliest_age_out(&mut store).unwrap(), Some(ms(post).to_order()), "{post}");
+		assert!(tally_age_out(&mut engine, &mut store, post, zero).is_empty(), "{post}");
+		assert_eq!(engine.earliest_age_out(&mut store).unwrap(), None, "{post}");
+		let key = [RollingMetaKey(GroupId::hashed(Hash128(1)))];
+		type Row = RollingGroup<CountedAccumulator<Tally>, RollingPublished<NoKey, i64>, (u64, i64)>;
+		let row = get::<_, Row>(&mut store, &key).unwrap().remove(0).expect("the zero row stays");
+		assert!(row.held.is_empty() && row.published.is_some(), "{post}");
+	}
 }
 
 mod batches;

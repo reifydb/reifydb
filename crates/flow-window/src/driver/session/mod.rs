@@ -21,7 +21,7 @@ use crate::{
 	meta::{EngineMeta, EngineMetaKey, OpenSessionsState, RowIndexKey, SessionKey, SessionMemberKey, WindowMeta},
 	prefetch::Prefetched,
 	span::WindowSpan,
-	state::seal::{coord::Coord, domain::SealDomain, rule::is_sealed},
+	state::seal::{coord::Coord, domain::SealDomain},
 	state_access::get_classified,
 };
 
@@ -249,19 +249,11 @@ struct GroupSessions<C: Coord> {
 	touched: bool,
 }
 
-struct IndexEvent {
-	hash: Hash128,
-	row: RowNumber,
-	session: u64,
-	added: bool,
-}
-
 pub(crate) struct SessionPass<'a, G, C: Coord, X: Contributions> {
 	meta: WindowMeta,
 	identities: &'a HashMap<G, (Hash128, EncodedKey)>,
 	routing: Routing<G, C, X>,
 	groups: HashMap<Hash128, GroupSessions<C>>,
-	events: Vec<IndexEvent>,
 	first_admitted: C,
 	gap: C::Span,
 }
@@ -274,31 +266,20 @@ pub(crate) struct SessionPassed<G, C: Coord, X> {
 	pub bounds: HashMap<(Hash128, u64), (C, C)>,
 }
 
-pub struct Withheld<C> {
-	latest: C,
-	events: u64,
-	rows: HashMap<RowNumber, bool>,
-}
+pub type EngineMetas<G, C> = HashMap<(G, WindowSpan<C>), Option<EngineMeta>>;
 
-pub type WithheldSessions<C> = HashMap<(Hash128, u64), Withheld<C>>;
-
-pub type SealedSessions<G, C> = HashMap<(G, WindowSpan<C>), Withheld<C>>;
-
-pub type GatedMeta<G, C> = HashMap<(G, WindowSpan<C>), Option<EngineMeta>>;
-
-pub fn gate_sessions<G, C, X>(
+pub fn load_engine_metas<G, C, X>(
 	store: &mut dyn StateStore,
-	routed: &mut Routed<G, C, X>,
+	routed: &Routed<G, C, X>,
 	identities: &HashMap<G, (Hash128, EncodedKey)>,
-	first_admitted: C,
-) -> Result<(GatedMeta<G, C>, SealedSessions<G, C>), ValueError>
+) -> Result<EngineMetas<G, C>, ValueError>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	C: Coord + Hash,
 	X: Contributions,
 {
 	let id_of = |group: &G, span: &WindowSpan<C>| GroupId::window(identities[group].0, span.start.to_order());
-	let mut gated = GatedMeta::new();
+	let mut metas = EngineMetas::new();
 	if !routed.buckets.is_empty() {
 		let keys = routed
 			.buckets
@@ -312,31 +293,10 @@ where
 				from_ref(&EngineMetaKey(id_of(group, span))),
 			)?
 			.remove(0);
-			gated.insert((group.clone(), *span), meta);
+			metas.insert((group.clone(), *span), meta);
 		}
 	}
-	let mut sealed = SealedSessions::new();
-	for (key, events) in routed.buckets.iter() {
-		let prior_last = gated[key].as_ref().map(|meta| meta.last_event_time);
-		let batch_last = routed.window_max_coord.get(key).map(|coord| coord.to_order());
-		let Some(last) = prior_last.max(batch_last) else {
-			continue;
-		};
-		let latest = C::from_order(last);
-		if is_sealed(latest, first_admitted) {
-			let withheld = Withheld {
-				latest,
-				events: events.len() as u64,
-				rows: HashMap::new(),
-			};
-			sealed.insert(key.clone(), withheld);
-		}
-	}
-	if !sealed.is_empty() {
-		routed.buckets.retain(|key, _| !sealed.contains_key(key));
-		routed.arrival.retain(|key| !sealed.contains_key(key));
-	}
-	Ok((gated, sealed))
+	Ok(metas)
 }
 
 pub fn tracker_moves<C: SealDomain>(

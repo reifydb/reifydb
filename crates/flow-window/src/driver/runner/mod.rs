@@ -25,8 +25,8 @@ use crate::{
 		rows::{WindowDiff, WindowRows},
 		seal::{close_through, forget_pass, rearming, seal, seal_slice},
 		session::{
-			SessionOp, SessionPass, SessionRows, WithheldSessions, finish::finish_session, forget_trackers,
-			gate_sessions, tracker_hash, tracker_moves,
+			SessionOp, SessionPass, SessionRows, finish::finish_session, forget_trackers,
+			load_engine_metas, tracker_hash, tracker_moves,
 		},
 		store::WindowStore,
 		tumbling::finish_tumbling,
@@ -60,7 +60,6 @@ pub struct WindowRunner<C: SealDomain> {
 	forget_pass_pending: bool,
 	admitted: Option<C>,
 	closed_in_change: HashSet<Hash128>,
-	withheld: WithheldSessions<C>,
 }
 
 impl<C> WindowRunner<C>
@@ -85,7 +84,6 @@ where
 			forget_pass_pending: true,
 			admitted: None,
 			closed_in_change: HashSet::new(),
-			withheld: WithheldSessions::new(),
 		}
 	}
 
@@ -281,7 +279,6 @@ where
 		let place = store.batch_place();
 		if !place.continues {
 			self.closed_in_change.clear();
-			self.withheld.clear();
 		}
 		let SessionRows {
 			ops,
@@ -380,13 +377,8 @@ where
 			true => self.closed_in_change.extend(pass.touched()),
 			false => self.closed_in_change.clear(),
 		}
-		let mut routed = pass.take_routed();
-		pass.reopen(store, &mut routed, &mut self.withheld)?;
-		let (gated, sealed) = gate_sessions(store, &mut routed, &identities, first_admitted)?;
-		pass.withhold(sealed, &mut self.withheld)?;
-		if !place.more {
-			self.sealed_drops.note(pass.withdraw(store, &mut self.withheld)?);
-		}
+		let routed = pass.take_routed();
+		let metas = load_engine_metas(store, &routed, &identities)?;
 		let passed = pass.finish(routed);
 		let mut meta = WindowMeta::new();
 		meta.save_open_sessions(store, passed.saving)?;
@@ -405,7 +397,7 @@ where
 				engine,
 				store,
 				passed.routed,
-				&gated,
+				&metas,
 				&passed.bounds,
 				&identities,
 				gap,

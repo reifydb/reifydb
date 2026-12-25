@@ -16,7 +16,6 @@ use reifydb_value::{error::ValueError, reifydb_assertions};
 use crate::{
 	accumulator::{AccumulatorEvents, Contribution, CountedAccumulator, WindowAccumulator},
 	engine::{
-		daba::DabaQueue,
 		group_hash,
 		pane::{
 			ChangeStart, PaneApplied, PaneEngine, PaneEvents, PaneFold, PaneLines, PaneOp, PanePublisher,
@@ -194,32 +193,13 @@ where
 		if pending.is_some() {
 			return internal_err!("a rolling update pre in group {group_id:?} has no update post");
 		}
-		if panes.is_empty() {
-			if let Some(mut row) = stored {
-				if !place.is_whole() {
-					self.retain_held(group_id, &mut held, row.newest, cutoff, place);
-				}
-				if held_changed {
-					row.held = held;
-					set(store, vec![(RollingMetaKey(group_id), row)])?;
-				}
-			} else if place.more {
-				self.starts.entry(group_id).and_modify(|start| start.held = held);
-			}
-			return Ok(());
-		}
 		let prior_oldest = stored.as_ref().map(|row| row.oldest);
 		let bounds = stored.as_ref().map(|row| (row.oldest, row.newest));
-		let mut row = stored.unwrap_or_else(|| RollingGroup {
-			newest: 0,
-			oldest: 0,
-			crossed: None,
-			running: None,
-			queue: DabaQueue::default(),
-			published: None,
-			held: BTreeMap::new(),
-		});
+		let mut row = stored.unwrap_or_else(|| RollingGroup::holding(BTreeMap::new()));
 		row.held = held;
+		if panes.is_empty() {
+			return self.keep_held(store, group, group_id, row, held_changed, prior_oldest, cutoff, place);
+		}
 		let mut view = Panes::new(store, group_id, bounds);
 		let mut touched = false;
 		for (pane, events) in panes {
@@ -257,15 +237,16 @@ where
 			);
 		}
 		if !touched {
-			if !place.is_whole() {
-				let newest = row.newest;
-				self.retain_held(group_id, &mut row.held, newest, cutoff, place);
-			}
-			if held_changed {
-				let store = view.flush()?;
-				set(store, vec![(RollingMetaKey(group_id), row)])?;
-			}
-			return Ok(());
+			return self.keep_held(
+				view.flush()?,
+				group,
+				group_id,
+				row,
+				held_changed,
+				prior_oldest,
+				cutoff,
+				place,
+			);
 		}
 		self.settle(
 			view,
@@ -279,32 +260,6 @@ where
 			place,
 			applied,
 		)
-	}
-
-	fn retain_held(
-		&mut self,
-		group_id: GroupId,
-		held: &mut BTreeMap<u64, RollingHeld<Contribution<A>>>,
-		newest: u64,
-		cutoff: Option<u64>,
-		place: BatchPlace,
-	) {
-		let lines = self.lines(C::from_order(newest));
-		let admission = self.group_cutoff(newest, cutoff);
-		let admits = |record: &RollingHeld<Contribution<A>>| {
-			PaneLines::admits(Some(&lines), admission, record.seen, true)
-				|| record
-					.held
-					.as_ref()
-					.is_some_and(|(at, _)| PaneLines::admits(Some(&lines), admission, *at, true))
-		};
-		if !place.more {
-			held.retain(|_, record| admits(record));
-			return;
-		}
-		let (kept, left) = take(held).into_iter().partition(|(_, record)| admits(record));
-		*held = kept;
-		self.starts.entry(group_id).and_modify(|start| start.held = left);
 	}
 
 	#[allow(clippy::too_many_arguments)]
@@ -394,7 +349,6 @@ where
 			);
 		}
 		let store = view.flush()?;
-		let hash = group_hash(group)?;
 		row.published = publisher.publish(
 			store,
 			group,
@@ -412,8 +366,14 @@ where
 					if let Some(old) = prior_oldest {
 						DueOperatorQueue::<RollingAgeOut>::remove(
 							store,
-							&[rolling_age_out_key(old, hash)],
+							&[rolling_age_out_key(old, group_hash(group)?)],
 						)?;
+					}
+					if let Some(through) = row.held_through() {
+						if row.published.is_none() {
+							row = RollingGroup::holding(row.held);
+						}
+						return self.park(store, group, group_id, row, None, through);
 					}
 					if row.published.is_some() {
 						return set(store, vec![(RollingMetaKey(group_id), row)]);
@@ -428,20 +388,7 @@ where
 		};
 		row.oldest = oldest;
 		if prior_oldest != Some(oldest) {
-			if let Some(old) = prior_oldest {
-				DueOperatorQueue::<RollingAgeOut>::remove(store, &[rolling_age_out_key(old, hash)])?;
-			}
-			DueOperatorQueue::<RollingAgeOut>::arm(
-				store,
-				vec![(
-					rolling_age_out_key(oldest, hash),
-					RollingIndexEntry {
-						group: group.clone(),
-						group_id,
-					}
-					.encode_state()?,
-				)],
-			)?;
+			self.rearm(store, group, group_id, prior_oldest, oldest)?;
 		}
 		set(store, vec![(RollingMetaKey(group_id), row)])
 	}

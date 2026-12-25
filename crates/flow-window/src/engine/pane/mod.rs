@@ -25,6 +25,7 @@ use crate::{
 
 mod apply;
 mod engine;
+mod held;
 mod panes;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +179,32 @@ pub struct RollingGroup<A, P, X> {
 	pub queue: DabaQueue<A>,
 	pub published: Option<P>,
 	pub held: BTreeMap<u64, RollingHeld<X>>,
+}
+
+impl<A, P, X> RollingGroup<A, P, X> {
+	fn holding(held: BTreeMap<u64, RollingHeld<X>>) -> Self {
+		Self {
+			newest: 0,
+			oldest: 0,
+			crossed: None,
+			running: None,
+			queue: DabaQueue::default(),
+			published: None,
+			held,
+		}
+	}
+
+	fn held_through(&self) -> Option<u64> {
+		let last = |record: &RollingHeld<X>| match &record.held {
+			Some((at, _)) => record.seen.max(*at),
+			None => record.seen,
+		};
+		self.held.values().map(last).max()
+	}
+
+	fn is_parked(&self) -> bool {
+		self.oldest > self.newest
+	}
 }
 
 impl<A: HeapSize, P: HeapSize, X: HeapSize> HeapSize for RollingGroup<A, P, X> {

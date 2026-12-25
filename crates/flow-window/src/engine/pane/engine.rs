@@ -219,6 +219,10 @@ where
 			.remove(0) else {
 				return internal_err!("a rolling age out row names a group with no group row");
 			};
+			if row.is_parked() {
+				self.unpark(store, &entry.group, entry.group_id, row, cutoff.to_order())?;
+				continue;
+			}
 			let view = Panes::new(store, entry.group_id, Some((row.oldest, row.newest)));
 			self.settle(
 				view,

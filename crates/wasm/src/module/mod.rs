@@ -36,12 +36,13 @@ impl fmt::Display for ValueType {
 #[derive(Debug, PartialEq)]
 pub enum Trap {
 	Error(String),
+	Panic(String),
 }
 
 impl fmt::Display for Trap {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Trap::Error(msg) => write!(f, "{}", msg),
+			Trap::Error(msg) | Trap::Panic(msg) => write!(f, "{}", msg),
 		}
 	}
 }

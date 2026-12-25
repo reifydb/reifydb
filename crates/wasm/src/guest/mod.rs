@@ -13,7 +13,10 @@ use wasmtime::{
 
 use crate::{
 	LoadError,
-	guest::message::{Mailbox, Piece},
+	guest::{
+		imports::GuestPanic,
+		message::{Mailbox, Piece},
+	},
 	instructions::Instructions,
 	memory_bytes::MemoryBytes,
 	module::Trap,
@@ -105,7 +108,13 @@ pub struct GuestInstance {
 
 impl GuestInstance {
 	pub fn call(&mut self, host: &mut HostCall<'_>, message: &[u8]) -> Result<Vec<u8>, Trap> {
-		self.exchange(host, message).map_err(|error| Trap::Error(explain(&error, self.limits)))
+		self.exchange(host, message).map_err(|error| {
+			let said = explain(&error, self.limits);
+			match error.is::<GuestPanic>() {
+				true => Trap::Panic(said),
+				false => Trap::Error(said),
+			}
+		})
 	}
 
 	fn exchange(&mut self, host: &mut HostCall<'_>, message: &[u8]) -> Result<Vec<u8>, Error> {

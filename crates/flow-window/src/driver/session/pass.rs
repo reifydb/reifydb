@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{HashMap, HashSet, hash_map::Entry},
+	collections::{HashMap, HashSet},
 	fmt::Debug,
 	hash::Hash,
 	mem::replace,
@@ -17,19 +17,18 @@ use reifydb_model::{
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::{
-	accumulator::{AccumulatorEvents, AccumulatorOp, Contributions},
+	accumulator::{AccumulatorOp, Contributions},
 	driver::{
 		route::{Routed, Routing},
 		session::{
-			GroupSessions, IndexEvent, SealedSessions, SessionPass, SessionPassed, WithheldSessions,
-			earliest_due, load_open_sessions, open_sessions_state, session_span,
+			GroupSessions, SessionPass, SessionPassed, earliest_due, load_open_sessions,
+			open_sessions_state, session_span,
 		},
 	},
 	kind::session::open::{Insertion, Member, OpenSessions, Removal},
 	meta::{SessionMemberKey, WindowMeta},
 	mint::Mint,
-	span::WindowSpan,
-	state::seal::{coord::Coord, rule::is_sealed},
+	state::seal::coord::Coord,
 };
 
 impl<'a, G, C, X> SessionPass<'a, G, C, X>
@@ -45,7 +44,6 @@ where
 			identities,
 			routing: Routing::sessions(gap),
 			groups: HashMap::new(),
-			events: Vec::new(),
 			first_admitted,
 			gap,
 		}
@@ -186,12 +184,6 @@ where
 		};
 		Mint::new(&mut self.meta).record_membership(store, GroupId::hashed(hash), row, target)?;
 		self.meta.store_session_member(store, GroupId::window(hash, target), row, &contribution)?;
-		self.events.push(IndexEvent {
-			hash,
-			row,
-			session: target,
-			added: true,
-		});
 		self.push(AccumulatorOp::Add, group, target, at, &contribution);
 		Ok(true)
 	}
@@ -211,12 +203,6 @@ where
 			let contribution: X::Item =
 				self.meta.load_session_member(store, GroupId::window(hash, session), row)?;
 			self.routing.retract_span(group, session_span(session), &contribution);
-			self.events.push(IndexEvent {
-				hash,
-				row,
-				session,
-				added: false,
-			});
 			self.meta.drop_session_member(store, GroupId::window(hash, session), row)?;
 			if let Removal::Split {
 				kept,
@@ -248,89 +234,6 @@ where
 			self.meta.store_session_member(store, GroupId::window(hash, session), row, &post)?;
 		}
 		Ok(())
-	}
-
-	pub(crate) fn reopen(
-		&mut self,
-		store: &mut dyn StateStore,
-		routed: &mut Routed<G, C, X>,
-		withheld: &mut WithheldSessions<C>,
-	) -> Result<(), ValueError> {
-		if withheld.is_empty() {
-			return Ok(());
-		}
-		let mut gone: HashSet<(G, WindowSpan<C>)> = HashSet::new();
-		for (key, events) in routed.buckets.iter_mut() {
-			let (hash, id) = (self.hash(&key.0)?, key.1.start.to_order());
-			let Entry::Occupied(mut entry) = withheld.entry((hash, id)) else {
-				continue;
-			};
-			let before = entry.get().latest;
-			let latest = routed.window_max_coord.get(key).map_or(before, |now| before.max(*now));
-			routed.window_max_coord.insert(key.clone(), latest);
-			if is_sealed(latest, self.first_admitted) {
-				entry.get_mut().latest = latest;
-				continue;
-			}
-			entry.remove();
-			let session = self
-				.groups
-				.get(&hash)
-				.and_then(|group| group.open.sessions().iter().find(|session| session.id == id));
-			let Some(session) = session else {
-				gone.insert(key.clone());
-				continue;
-			};
-			*events = AccumulatorEvents::new();
-			for member in &session.members {
-				let item: X::Item =
-					self.meta.load_session_member(store, GroupId::window(hash, id), member.row)?;
-				events.push(AccumulatorOp::Add, item);
-			}
-		}
-		routed.buckets.retain(|key, _| !gone.contains(key));
-		routed.arrival.retain(|key| !gone.contains(key));
-		Ok(())
-	}
-
-	pub(crate) fn withhold(
-		&self,
-		sealed: SealedSessions<G, C>,
-		withheld: &mut WithheldSessions<C>,
-	) -> Result<(), ValueError> {
-		for ((group, span), now) in sealed {
-			let key = (self.hash(&group)?, span.start.to_order());
-			match withheld.entry(key) {
-				Entry::Occupied(mut before) => before.get_mut().events += now.events,
-				Entry::Vacant(slot) => {
-					slot.insert(now);
-				}
-			}
-		}
-		if !withheld.is_empty() {
-			for event in &self.events {
-				if let Some(session) = withheld.get_mut(&(event.hash, event.session)) {
-					session.rows.entry(event.row).or_insert(event.added);
-				}
-			}
-		}
-		Ok(())
-	}
-
-	pub(crate) fn withdraw(
-		&mut self,
-		store: &mut dyn StateStore,
-		withheld: &mut WithheldSessions<C>,
-	) -> Result<u64, ValueError> {
-		let mut dropped = 0;
-		for ((hash, id), session) in withheld.drain() {
-			dropped += session.events;
-			for (row, _) in session.rows.into_iter().filter(|(_, added)| *added) {
-				Mint::new(&mut self.meta).withdraw_membership(store, GroupId::hashed(hash), row, id)?;
-				self.meta.drop_session_member(store, GroupId::window(hash, id), row)?;
-			}
-		}
-		Ok(dropped)
 	}
 
 	pub(crate) fn touched(&self) -> impl Iterator<Item = Hash128> + '_ {

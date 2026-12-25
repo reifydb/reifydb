@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{
+	error,
+	fmt::{self, Display, Formatter},
+};
+
 use wasmtime::{Caller, Engine, Error, Extern, Linker};
 
 use crate::guest::{HostState, message::Piece};
 
 const MODULE: &str = "reifydb";
 const PANIC_BYTES_MAX: usize = 65_536;
+
+#[derive(Debug)]
+pub(crate) struct GuestPanic(String);
+
+impl Display for GuestPanic {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.write_str(&self.0)
+	}
+}
+
+impl error::Error for GuestPanic {}
 
 pub(crate) fn linker(engine: &Engine) -> Result<Linker<HostState>, Error> {
 	let mut linker = Linker::new(engine);
@@ -36,8 +52,8 @@ fn panic(mut caller: Caller<'_, HostState>, at: u32, len: u32) -> Result<(), Err
 		let len = usize::try_from(len).ok()?.min(PANIC_BYTES_MAX);
 		memory.data(&caller).get(start..start.checked_add(len)?)
 	});
-	Err(Error::msg(match said {
+	Err(Error::new(GuestPanic(match said {
 		Some(said) => format!("the guest panicked: {}", String::from_utf8_lossy(said)),
 		None => format!("the guest panicked, its message of {len} bytes at {at} lies outside its memory"),
-	}))
+	})))
 }

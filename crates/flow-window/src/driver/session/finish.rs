@@ -22,7 +22,7 @@ use crate::{
 		hooks::{WindowEmits, WindowHooks},
 		publish::publish,
 		route::Routed,
-		session::GatedMeta,
+		session::EngineMetas,
 	},
 	engine::{EmitKind, WindowReindex, tumbling::TumblingEngine},
 	meta::{EngineMeta, EngineMetaKey, SessionKey, SessionState},
@@ -39,7 +39,7 @@ pub fn finish_session<H>(
 	engine: &mut TumblingEngine<H::Group, H::Coord, H::Accumulator>,
 	store: &mut dyn StateStore,
 	routed: Routed<H::Group, H::Coord, <H::Accumulator as WindowAccumulator>::Contributions>,
-	gated: &GatedMeta<H::Group, H::Coord>,
+	metas: &EngineMetas<H::Group, H::Coord>,
 	bounds: &HashMap<(Hash128, u64), (H::Coord, H::Coord)>,
 	identities: &HashMap<H::Group, (Hash128, EncodedKey)>,
 	gap: <H::Coord as Coord>::Span,
@@ -68,7 +68,7 @@ where
 		results.iter().map(|r| (&SessionKey(id_of(&r.group, r.span.start))).into_group_state_key()).collect();
 	let gone = |group: &H::Group, start: u64| !bounds.contains_key(&(identities[group].0, start));
 	let prior_of = |group: &H::Group, span: WindowSpan<H::Coord>| {
-		gated.get(&(group.clone(), span)).cloned().flatten().map(|meta| meta.last_event_time)
+		metas.get(&(group.clone(), span)).cloned().flatten().map(|meta| meta.last_event_time)
 	};
 	let mut prefetched = Prefetched::read(store, keys)?;
 	let mut reindexed = Vec::with_capacity(arrival.len());

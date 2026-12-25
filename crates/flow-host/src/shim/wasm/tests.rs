@@ -255,6 +255,22 @@ fn a_panic_of_the_host_unwinds_through_the_guest() {
 }
 
 #[test]
+fn a_panic_of_the_guest_unwinds_and_a_refusal_of_the_host_stays_an_error() {
+	// The report names the kind after how the call ended, so a panic must not come back as an error.
+	let message = data(0, b"guest fell over");
+	let mut panics = guest(&message, "(call $panic (i32.const 0) (i32.const 15)) (i64.const 0)");
+	let caught = catch_unwind(AssertUnwindSafe(|| panics.call(&mut no_host(), &[])));
+	let payload = caught.expect_err("the panic must reach the caller");
+	let said = payload.downcast_ref::<String>().expect("the panic must carry its text");
+	assert!(said.starts_with("the guest panicked: guest fell over"), "{said}");
+
+	let malformed = "(call $host_call (i32.const 0) (i32.const 0))";
+	let refused = guest("", malformed).call(&mut no_host(), &[]).expect_err("the refusal must fail the call");
+	assert!(refused.to_string().contains("malformed port message"), "{refused}");
+	assert!(guest("", "(unreachable)").call(&mut no_host(), &[]).is_err());
+}
+
+#[test]
 fn a_guest_of_another_abi_is_refused_with_both_tags() {
 	let module = WasmModule::load(&binary(7, "", RELAY)).unwrap();
 	let said = module.guest().err().expect("the tag must be checked").to_string();

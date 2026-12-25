@@ -23,7 +23,7 @@ use crate::{
 		publish::RowPublisher,
 	},
 	meta::{NoKey, RollingPublished},
-	state::tests::MockStore,
+	state::{seal::coord::Coord, tests::MockStore},
 };
 
 #[operator_state]
@@ -399,5 +399,170 @@ fn a_row_held_back_in_a_new_group_stays_held_back_when_the_group_starts_in_the_n
 		rolling.change(&change, batch, Some(100));
 		rolling.change(&[Step::Remove(1, (0, 110, 1))], batch, Some(100));
 		assert_eq!(rolling.seen.0, HashMap::from([(0, vec![(2, 5)])]), "batch {batch}");
+	}
+}
+
+fn age_out<A>(rolling: &mut Rolling<A>, cutoff: u64)
+where
+	A: WindowAccumulator<Contributions = Vec<(u64, i64)>>,
+	RollingPane<CountedAccumulator<A>>: OperatorState,
+	RollingIndexEntry<u32>: OperatorState,
+	RollingGroup<CountedAccumulator<A>, RollingPublished<NoKey, A::Output>, (u64, i64)>: OperatorState + HeapSize,
+	A::Output: Published,
+{
+	let emits = rolling
+		.engine
+		.age_out_due(
+			&mut rolling.store,
+			ms(cutoff),
+			&RowPublisher {
+				key: None,
+				finalize: &|_: &u32, _: ByDateTime, value: &A| value.finalize(),
+				on_empty: OnEmpty::Remove,
+				empty: &|_| Ok(None),
+			},
+		)
+		.unwrap();
+	for emit in emits {
+		match emit.post {
+			Some(post) => rolling.seen.0.insert(emit.group, post.last_value),
+			None => rolling.seen.0.remove(&emit.group),
+		};
+	}
+}
+
+fn late(drop: u64) -> Shape {
+	Shape {
+		size: 5,
+		running: true,
+		lag: 0,
+		drop,
+		immutable: None,
+	}
+}
+
+fn due<A>(rolling: &mut Rolling<A>) -> Option<u64>
+where
+	A: WindowAccumulator<Contributions = Vec<(u64, i64)>>,
+	RollingPane<CountedAccumulator<A>>: OperatorState,
+	RollingIndexEntry<u32>: OperatorState,
+	RollingGroup<CountedAccumulator<A>, RollingPublished<NoKey, A::Output>, (u64, i64)>: OperatorState + HeapSize,
+	A::Output: Published,
+{
+	let earliest = rolling.engine.earliest_age_out(&mut rolling.store).unwrap();
+	earliest.map(|order| (0..10_000).find(|pane| ms(*pane).to_order() == order).unwrap())
+}
+
+#[test]
+fn a_group_of_refused_rows_alone_is_freed_once_the_cutoff_reaches_the_last_of_them() {
+	// Freed earlier the refused row could be taken out of the window, freed never the group row stays for ever.
+	let refused = [Step::Update(1, (0, 90, 1), (0, 110, 1)), Step::Update(2, (0, 91, 2), (0, 113, 2))];
+	for batch in [1, 2] {
+		let mut rolling = Rolling::<Counts>::over(PaneEngine::running(spans(late(10))));
+		rolling.change(&refused, batch, Some(100));
+		assert_eq!((rolling.store.rolling_group_count(), rolling.seen.2), (1, 2), "batch {batch}");
+		for cutoff in [109, 112] {
+			age_out(&mut rolling, cutoff);
+			assert_eq!(rolling.store.rolling_group_count(), 1, "batch {batch} cutoff {cutoff}");
+			assert!(due(&mut rolling).is_some_and(|due| due > cutoff), "batch {batch} cutoff {cutoff}");
+		}
+		age_out(&mut rolling, 113);
+		assert_eq!(rolling.store.rolling_group_count(), 0, "batch {batch}");
+		assert_eq!(due(&mut rolling), None, "batch {batch}");
+		assert!(rolling.seen.0.is_empty(), "batch {batch}");
+	}
+}
+
+#[test]
+fn a_group_that_ages_out_with_a_refused_row_keeps_it_until_the_cutoff_reaches_it() {
+	// The row moved past the whole window, so the group ages out long before its next change can come.
+	for running in [true, false] {
+		let shape = Shape {
+			running,
+			..late(0)
+		};
+		let engine = match running {
+			true => PaneEngine::running(spans(shape)),
+			false => PaneEngine::queue(spans(shape), Merge::of()),
+		};
+		let mut rolling = Rolling::<Bag>::over(engine);
+		rolling.change(&[Step::Insert(1, (0, 100, 1)), Step::Insert(2, (0, 104, 2))], 2, None);
+		rolling.change(&[Step::Update(1, (0, 100, 1), (0, 130, 1))], 1, None);
+		age_out(&mut rolling, 110);
+		assert!(rolling.seen.0.is_empty() && rolling.store.pane_count() == 0, "running {running}");
+		assert_eq!((rolling.store.rolling_group_count(), due(&mut rolling)), (1, Some(130)));
+		rolling.change(&[Step::Insert(3, (0, 130, 3))], 1, Some(110));
+		rolling.change(&[Step::Remove(1, (0, 130, 1))], 1, Some(110));
+		assert_eq!(rolling.seen.0, HashMap::from([(0, vec![(3, 3)])]), "running {running}");
+		age_out(&mut rolling, 130);
+		assert_eq!((rolling.store.rolling_group_count(), due(&mut rolling)), (0, None), "running {running}");
+	}
+}
+
+#[test]
+fn a_group_of_refused_rows_alone_judges_new_rows_like_a_group_that_was_never_seen() {
+	// A newest pane taken from a refused row would seal rows that a fresh group still takes.
+	let refused = Step::Update(1, (0, 90, 1), (0, 140, 1));
+	for drop in [0, 10] {
+		for immutable in [None, Some(3)] {
+			for running in [true, false] {
+				let shape = Shape {
+					running,
+					immutable,
+					..late(drop)
+				};
+				let engine = || match running {
+					true => PaneEngine::running(spans(shape)),
+					false => PaneEngine::queue(spans(shape), Merge::of()),
+				};
+				let mut fresh = Rolling::<Bag>::over(engine());
+				let mut parked = Rolling::<Bag>::over(engine());
+				parked.change(&[refused], 1, Some(100));
+				parked.seen.2 = 0;
+				let rows = [(2, 101), (3, 102), (4, 100), (5, 120), (6, 111), (7, 124), (8, 125)];
+				for (row, pane) in rows {
+					for rolling in [&mut fresh, &mut parked] {
+						rolling.change(&[Step::Insert(row, (0, pane, 1))], 1, Some(100));
+					}
+					assert_eq!(
+						parked.seen, fresh.seen,
+						"drop {drop} running {running} pane {pane}"
+					);
+				}
+				for rolling in [&mut fresh, &mut parked] {
+					age_out(rolling, 119);
+					rolling.change(&[Step::Remove(5, (0, 120, 1))], 1, Some(119));
+				}
+				assert_eq!(parked.seen, fresh.seen, "drop {drop} running {running}");
+			}
+		}
+	}
+}
+
+#[test]
+fn an_update_of_a_refused_row_adds_its_new_value_and_takes_nothing_out() {
+	// Counts panics on a value taken out twice, which is what a forgotten refusal does here.
+	let shape = late(10);
+	for batch in [1, 2] {
+		let mut rolling = Rolling::<Counts>::over(PaneEngine::running(spans(shape)));
+		rolling.change(&[Step::Update(1, (0, 90, 1), (0, 110, 1))], batch, Some(100));
+		rolling.change(&[Step::Insert(2, (0, 110, 5))], batch, Some(100));
+		rolling.change(&[Step::Update(1, (0, 110, 1), (0, 112, 7))], batch, Some(100));
+		assert_eq!(rolling.seen.0, HashMap::from([(0, vec![(1, 7), (2, 5)])]), "batch {batch}");
+		rolling.change(&[Step::Remove(1, (0, 112, 7))], batch, Some(100));
+		assert_eq!(rolling.seen.0, HashMap::from([(0, vec![(2, 5)])]), "batch {batch}");
+	}
+}
+
+#[test]
+fn a_refused_row_of_an_early_batch_outlives_a_change_whose_later_batches_leave_its_group_alone() {
+	// Kept in memory alone it would be cleared with the change, since no later batch writes its group row.
+	let change = [Step::Update(1, (0, 90, 1), (0, 110, 1)), Step::Insert(3, (1, 110, 9))];
+	for batch in [1, 2] {
+		let mut rolling = Rolling::<Counts>::over(PaneEngine::running(spans(late(10))));
+		rolling.change(&change, batch, Some(100));
+		rolling.change(&[Step::Insert(2, (0, 110, 5))], batch, Some(100));
+		rolling.change(&[Step::Remove(1, (0, 110, 1))], batch, Some(100));
+		assert_eq!(rolling.seen.0[&0], vec![(2, 5)], "batch {batch}");
 	}
 }

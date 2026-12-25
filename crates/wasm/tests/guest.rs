@@ -388,3 +388,19 @@ fn an_instance_moves_between_threads() {
 	}
 	assert_eq!(moves(guest(RELAY)).call(&mut |_| Ok(vec![9]), &[]).unwrap(), [9]);
 }
+
+#[test]
+fn only_a_panic_of_the_guest_is_reported_as_a_panic() {
+	// A guest cannot fake the kind with its text, and a refusal or a trap of the machine is no panic.
+	let trap = |body: &str| guest(body).call(&mut |_| Err(Trap::Error("the guest panicked: no".into())), &[1]);
+	assert!(matches!(trap("(call $panic (i32.const 0) (i32.const 9)) (i64.const 0)"), Err(Trap::Panic(_))));
+	assert!(matches!(trap("(call $panic (i32.const -1) (i32.const 9)) (i64.const 0)"), Err(Trap::Panic(_))));
+	for body in [
+		RELAY,
+		"(unreachable)",
+		"(loop $on (br $on)) (i64.const 0)",
+		"(call $call (local.get 0) (local.get 1))",
+	] {
+		assert!(matches!(trap(body), Err(Trap::Error(_))), "{body}");
+	}
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::panic::resume_unwind;
+
 use reifydb_sdk::{
 	error::SdkError,
 	flow::port::{
@@ -50,7 +52,10 @@ impl GuestTransport for WasmGuest {
 		let mut host = |message: &[u8]| {
 			dispatch_host_port(back, message).map_err(|error| Trap::Error(error.to_string()))
 		};
-		self.0.call(&mut host, message).map_err(|trap| SdkError::Other(trap.to_string()))
+		self.0.call(&mut host, message).map_err(|trap| match trap {
+			Trap::Error(text) => SdkError::Other(text),
+			Trap::Panic(text) => resume_unwind(Box::new(text)),
+		})
 	}
 }
 

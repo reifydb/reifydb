@@ -200,3 +200,28 @@ fn sessions_end_the_same_wherever_a_change_is_cut() {
 		}
 	}
 }
+
+#[test]
+fn a_piece_cut_out_of_an_open_session_keeps_its_rows_wherever_the_change_is_cut() {
+	// The piece at 16 is older than any row a new session may start with, but its row was admitted long ago.
+	let rows: Vec<(u64, Side)> = (1..).zip([1_000, 1_008, 1_016, 1_024, 1_032].map(|at| (0, at, 1))).collect();
+	let piece = |start, end, value| (0, event_coord_at_millis(start), event_coord_at_millis(end), value);
+	let apart = [piece(1_000, 1_010, 1), piece(1_016, 1_026, 1), piece(1_032, 1_042, 1)];
+	let cases: [(&[Step], &[Session]); 4] = [
+		(&[], &apart),
+		(&[Step::Retract(3, (0, 1_016, 1))], &[apart[0], apart[2]]),
+		(&[Step::Admit(6, (0, 1_024, 1))], &[apart[0], piece(1_016, 1_042, 3)]),
+		(&[Step::Admit(6, (0, 1_024, 1)), Step::Admit(7, (0, 1_008, 1))], &[piece(1_000, 1_042, 5)]),
+	];
+	for (after, expected) in cases {
+		let steps = [&[Step::Retract(4, rows[3].1), Step::Retract(2, rows[1].1)], after].concat();
+		for batch in [1, 2, 3, usize::MAX] {
+			let mut sessions = Sessions::new(5);
+			let inserts: Vec<Step> = rows.iter().map(|(row, side)| Step::Admit(*row, *side)).collect();
+			sessions.change(&inserts, usize::MAX, 1_000);
+			sessions.change(&steps, batch, 1_045);
+			assert_eq!(sessions.content(), expected, "batch {batch}: {after:?}");
+			assert_eq!(sessions.runner.drops().rows_in_sealed_windows, Some(0), "batch {batch}: {after:?}");
+		}
+	}
+}
