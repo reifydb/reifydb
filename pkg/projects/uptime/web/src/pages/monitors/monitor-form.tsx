@@ -279,10 +279,10 @@ export function MonitorForm({
                       type="button"
                       onClick={() => toggleRegion(region.id)}
                       aria-pressed={selected}
-                      className={`border-2 px-3 py-1.5 font-mono text-xs uppercase tracking-wide transition-colors ${
+                      className={`border px-3 py-1.5 font-mono text-xs uppercase tracking-wide ${
                         selected
-                          ? 'border-primary bg-primary/10 text-primary-dark'
-                          : 'border-border-default bg-bg-secondary text-text-secondary hover:border-primary'
+                          ? 'border-action bg-action text-on-action'
+                          : 'border-border-default bg-bg-secondary text-text-secondary hover:border-action'
                       }`}
                     >
                       {region.label}
@@ -300,7 +300,7 @@ export function MonitorForm({
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              className="accent-primary"
+              className="accent-action"
               checked={state.enabled}
               onChange={(e) => set('enabled', e.target.checked)}
             />

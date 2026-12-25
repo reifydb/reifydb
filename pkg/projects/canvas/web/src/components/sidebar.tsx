@@ -26,7 +26,7 @@ export function Sidebar({
     return (
       <button
         type="button"
-        className="hidden w-8 shrink-0 border-l border-border-light bg-white text-primary-dark md:block"
+        className="hidden w-8 shrink-0 border-l border-border-default bg-bg-secondary text-text-primary md:block"
         title="Show sidebar"
         aria-label="Show sidebar"
         onClick={() => setOpen(true)}
@@ -36,8 +36,8 @@ export function Sidebar({
     )
   }
   return (
-    <aside className="hidden w-[220px] shrink-0 flex-col border-l border-border-light bg-white md:flex" aria-label="Sidebar">
-      <div className="flex justify-center border-b border-border-light py-2">
+    <aside className="hidden w-[220px] shrink-0 flex-col border-l border-border-default bg-bg-secondary md:flex" aria-label="Sidebar">
+      <div className="flex justify-center border-b border-border-default py-2">
         <MinimapPanel
           minimap={minimap}
           view={camera.view}
@@ -46,7 +46,7 @@ export function Sidebar({
           footer={<ZoomControl zoom={camera.view.zoom} onZoomIn={camera.zoomIn} onZoomOut={camera.zoomOut} onReset={camera.reset} />}
         />
       </div>
-      <h2 className="flex items-center justify-between border-b border-border-light px-3 py-2 text-sm font-bold">
+      <h2 className="flex items-center justify-between border-b border-border-default px-3 py-2 text-sm font-bold">
         Activity
       </h2>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -56,7 +56,7 @@ export function Sidebar({
           onSelect={(streak) => camera.centerOn(tileCenter(streak.tx, streak.ty))}
         />
       </div>
-      <button type="button" className="border-t border-border-light px-3 py-2 text-left text-xs text-text-muted" onClick={() => setOpen(false)}>
+      <button type="button" className="border-t border-border-default px-3 py-2 text-left text-xs text-text-muted" onClick={() => setOpen(false)}>
         ⟩ hide sidebar
       </button>
     </aside>

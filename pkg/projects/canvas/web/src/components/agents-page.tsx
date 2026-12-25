@@ -33,7 +33,7 @@ export function AgentsPage({ load, now = Date.now }: { load: () => Promise<Agent
     <div className="min-h-0 flex-1 overflow-y-auto bg-bg-primary">
       <section className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="font-serif text-4xl">Who is painting</h1>
+          <h1 className="font-display text-4xl font-extrabold">Who is painting</h1>
           <button type="button" className="btn btn--quiet" onClick={refresh} disabled={state.status === 'loading'}>
             Refresh
           </button>

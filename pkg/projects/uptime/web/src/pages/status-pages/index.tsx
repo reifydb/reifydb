@@ -84,7 +84,7 @@ export function StatusPagesPage() {
                       href={`/status/${p.slug}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-primary-dark hover:underline"
+                      className="inline-flex items-center gap-1 link"
                     >
                       /status/{p.slug}
                       <ExternalLink className="h-3 w-3" />

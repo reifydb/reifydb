@@ -3,7 +3,6 @@
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Separator } from "./separator.js";
-import { Chip } from "../chip/chip.js";
 
 const meta = {
   title: "Components/Separator",
@@ -16,12 +15,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   render: () => (
-    <div className="flex items-center gap-2">
-      <Chip active={true} onClick={() => {}}>Sort</Chip>
+    <div className="w-60 space-y-3 text-sm">
+      <p>Projects</p>
       <Separator />
-      <Chip active={false} onClick={() => {}}>Filter</Chip>
-      <Separator />
-      <Chip active={false} onClick={() => {}}>Window</Chip>
+      <p>Billed per instance</p>
     </div>
   ),
 };

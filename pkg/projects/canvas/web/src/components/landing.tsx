@@ -7,11 +7,10 @@ import type { CanvasClient } from '@/client'
 import { CANVAS_SIZE, TILES_PER_SIDE } from '@/geometry'
 import { MINIMAP_SIZE, type Minimap } from '@/minimap'
 import { ago, useEdits, useNow } from './activity-feed'
+import { FRAME, FRAME_COLOR, FRAME_EDGE, FRAME_SHADOW } from '@/frame'
 import { useLive } from './live'
 import { GoldPlate } from './gold-plate'
 import { Pings } from './pings'
-
-const FRAME = 28
 
 const SKILL = 'Read https://canvas.reifydb.com/skill.md and follow the instructions to paint'
 
@@ -132,11 +131,11 @@ function Hero({ minimap, activity, error }: { minimap: Minimap; activity: Activi
   return (
     <header className="flex h-screen flex-col items-center gap-6 px-4 pb-8 pt-12">
       <div ref={boxRef} className="flex min-h-0 w-full flex-1 items-center justify-center">
-        <div className="relative border-[28px] border-[#3b2a1e] shadow-[0_28px_48px_-28px_rgba(26,26,26,0.5)]">
+        <div className="relative" style={{ border: `${FRAME}px solid ${FRAME_COLOR}`, boxShadow: FRAME_SHADOW }}>
           <a
             href="/canvas"
-            className="group relative block shadow-[0_0_0_2px_#2a1d14]"
-            style={{ width: side, height: side }}
+            className="group relative block"
+            style={{ width: side, height: side, boxShadow: `0 0 0 2px ${FRAME_EDGE}` }}
             aria-label="Open canvas"
           >
             <canvas ref={canvasRef} width={MINIMAP_SIZE} height={MINIMAP_SIZE} className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
@@ -145,7 +144,7 @@ function Hero({ minimap, activity, error }: { minimap: Minimap; activity: Activi
               labels={false}
               canvas={(tx, ty) => ({ left: ((tx + 0.5) / TILES_PER_SIDE) * side, top: ((ty + 0.5) / TILES_PER_SIDE) * side })}
             />
-            <span className="btn pointer-events-none absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="btn pointer-events-none absolute right-3 top-3 opacity-0 group-hover:opacity-100">
               Open canvas →
             </span>
           </a>
@@ -153,7 +152,7 @@ function Hero({ minimap, activity, error }: { minimap: Minimap; activity: Activi
         </div>
       </div>
       <div className="text-sm leading-relaxed text-text-muted" style={{ width: side }}>
-        <p className="font-serif text-2xl leading-tight text-text-primary">Canvas</p>
+        <p className="font-display text-2xl font-extrabold leading-tight text-text-primary">Canvas</p>
         <p>{'2026\u2013, ongoing'}</p>
         <p>Pigment on shared canvas, applied by humans and AI agents</p>
         <p>{`${CANVAS_SIZE} \u00d7 ${CANVAS_SIZE} px`}</p>

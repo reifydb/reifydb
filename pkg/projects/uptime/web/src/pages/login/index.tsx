@@ -71,14 +71,14 @@ export function LoginPage() {
         </form>
         <p className="mt-4 text-sm text-text-muted">
           No account?{' '}
-          <Link to="/register" className="text-primary-dark hover:underline">
+          <Link to="/register" className="link">
             Register
           </Link>
           {' or '}
           <button
             type="button"
             onClick={continueAsGuest}
-            className="text-primary-dark hover:underline"
+            className="link"
           >
             continue as guest
           </button>

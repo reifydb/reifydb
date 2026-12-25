@@ -1,0 +1,8 @@
+[
+  { "file": "favicon-16x16.png", "drawing": "tab", "size": 16 },
+  { "file": "favicon-32x32.png", "drawing": "tab", "size": 32 },
+  { "file": "favicon-48x48.png", "drawing": "bird", "size": 48 },
+  { "file": "favicon-64x64.png", "drawing": "bird", "size": 64 },
+  { "file": "favicon-128x128.png", "drawing": "hero", "size": 128 },
+  { "file": "favicon.ico", "images": [{ "drawing": "tab", "size": 16 }, { "drawing": "tab", "size": 32 }, { "drawing": "bird", "size": 48 }] }
+]

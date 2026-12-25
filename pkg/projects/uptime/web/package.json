@@ -9,13 +9,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.types.json",
+    "icons": "reifydb-icons --out public/assets --files icons.json",
     "test": "pnpm typecheck && vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@fontsource-variable/source-code-pro": "5.3.2",
-    "@fontsource-variable/source-sans-3": "5.3.2",
-    "@fontsource-variable/stix-two-text": "5.3.1",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
     "@reifydb/auth": "link:../../../typescript/auth",
     "@reifydb/client": "link:../../../typescript/client",
     "@reifydb/core": "link:../../../typescript/core",
@@ -29,6 +29,7 @@
     "react-dom": "19.2.7"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.0.5",
     "@tailwindcss/vite": "4.3.3",
     "@testing-library/jest-dom": "6.10.0",
     "@testing-library/react": "16.3.2",

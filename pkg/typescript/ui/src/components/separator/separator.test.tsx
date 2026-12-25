@@ -16,6 +16,13 @@ describe("Separator", () => {
     expect(container.firstElementChild?.className).toContain("bg-border-default");
   });
 
+  it("is a line across the box it sits in", () => {
+    // Between stacked sections an upright line looks like a stray dash and separates nothing.
+    const { container } = render(<Separator />);
+    expect(container.firstElementChild).toHaveClass("h-px", "w-full");
+    expect(container.firstElementChild?.className).not.toMatch(/\bw-px\b|\bh-5\b/);
+  });
+
   it("applies custom className", () => {
     const { container } = render(<Separator className="h-8" />);
     expect(container.firstElementChild?.className).toContain("h-8");

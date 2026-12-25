@@ -34,7 +34,7 @@ function OverallBanner({ statuses }: { statuses: string[] }) {
   const tone = all_up ? 'bg-status-success/10' : down > 0 ? 'bg-status-error/10' : 'bg-status-warning/10'
   return (
     <div
-      className={`border-2 border-border-default px-4 py-3 font-mono text-sm font-bold text-text-primary shadow-[var(--shadow-hard)] ${tone}`}
+      className={`border border-border-default px-4 py-3 font-mono text-sm font-bold text-text-primary ${tone}`}
     >
       {label}
     </div>
@@ -71,7 +71,7 @@ export function PublicStatusPage() {
         <div className="space-y-6">
           <h1 className="text-2xl">{data.title}</h1>
           <OverallBanner statuses={data.monitors.map((m) => m.status)} />
-          <div className="glass-card divide-y divide-border-light">
+          <div className="glass-card divide-y divide-border-default">
             {data.monitors.map((m, index) => {
               const isOpen = expanded.has(index)
               const upCount = m.regions.filter((r) => r.status === 'up').length
@@ -85,10 +85,10 @@ export function PublicStatusPage() {
                           onClick={() => toggle(index)}
                           aria-label={isOpen ? 'Collapse regions' : 'Expand regions'}
                           aria-expanded={isOpen}
-                          className="text-text-muted transition-colors hover:text-primary-dark"
+                          className="text-text-muted hover:text-text-primary"
                         >
                           <ChevronRight
-                            className={`h-4 w-4 transition-transform duration-150 ${
+                            className={`h-4 w-4 ${
                               isOpen ? 'rotate-90' : ''
                             }`}
                           />
@@ -117,7 +117,7 @@ export function PublicStatusPage() {
                     <span>today</span>
                   </div>
                   {isOpen && m.regions.length > 0 && (
-                    <div className="space-y-4 border-t border-border-light pl-6 pt-4">
+                    <div className="space-y-4 border-t border-border-default pl-6 pt-4">
                       {m.regions.map((r) => (
                         <div key={r.label} className="space-y-1.5">
                           <div className="flex items-center justify-between gap-4">

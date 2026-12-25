@@ -48,10 +48,10 @@ export function ActivityFeed({
   return (
     <ul aria-live="polite">
       {streaks.map((streak) => (
-        <li key={streak.id} className="activity-row border-b border-border-light">
+        <li key={streak.id} className="border-b border-border-default">
           <button
             type="button"
-            className="flex w-full flex-col gap-0.5 border-l-[3px] border-l-[var(--streak)] py-2 pl-2.5 pr-3 text-left text-xs transition-[border-width,padding,background-color] duration-150 hover:border-l-[6px] hover:bg-[color-mix(in_srgb,var(--streak)_8%,transparent)] hover:pl-[7px] focus-visible:border-l-[6px] focus-visible:bg-[color-mix(in_srgb,var(--streak)_8%,transparent)] focus-visible:pl-[7px] focus-visible:outline-none"
+            className="flex w-full flex-col gap-0.5 border-l-[3px] border-l-[var(--streak)] py-2 pl-2.5 pr-3 text-left text-xs hover:border-l-[6px] hover:bg-[color-mix(in_srgb,var(--streak)_8%,transparent)] hover:pl-[7px] focus-visible:border-l-[6px] focus-visible:bg-[color-mix(in_srgb,var(--streak)_8%,transparent)] focus-visible:pl-[7px] focus-visible:outline-none"
             style={{ '--streak': cssColor(streak.color) } as CSSProperties}
             title="Go to this paint"
             onPointerEnter={() => onHover(streak)}
@@ -61,7 +61,7 @@ export function ActivityFeed({
             onClick={() => onSelect(streak)}
           >
             <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate font-semibold text-primary-dark">{streak.name}</span>
+              <span className="truncate font-semibold text-text-primary">{streak.name}</span>
               <span className="shrink-0 tabular-nums">+{streak.px} px</span>
             </span>
             <span className="flex items-baseline justify-between gap-2 font-mono text-text-muted">

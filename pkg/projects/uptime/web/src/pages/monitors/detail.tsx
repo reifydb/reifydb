@@ -105,7 +105,7 @@ export function MonitorDetailPage() {
           <h1 className="text-2xl">{monitor.name}</h1>
           <Badge
             variant="outline"
-            className="border border-border-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase"
+            className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
           >
             {monitor.kind.toUpperCase()}
           </Badge>
@@ -279,10 +279,10 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors ${
+      className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide ${
         active
-          ? 'border-primary bg-primary/10 text-primary-dark'
-          : 'border-border-subtle bg-bg-secondary text-text-muted hover:text-primary-dark'
+          ? 'border-action bg-action text-on-action'
+          : 'border-border-default bg-bg-secondary text-text-muted hover:text-text-primary'
       }`}
     >
       {children}

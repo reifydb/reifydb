@@ -4,9 +4,11 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './app.tsx'
-import '@fontsource/instrument-serif/index.css'
-import '@fontsource-variable/schibsted-grotesk/index.css'
-import '@fontsource-variable/jetbrains-mono/index.css'
+import '@fontsource-variable/archivo/index.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource/ibm-plex-mono/600.css'
+import '@fontsource/ibm-plex-mono/700.css'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

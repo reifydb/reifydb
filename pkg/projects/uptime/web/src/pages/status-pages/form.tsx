@@ -109,7 +109,7 @@ function StatusPageForm({
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-text-secondary">Monitors</span>
-            <div className="border-2 border-border-default divide-y divide-border-light max-h-64 overflow-auto bg-bg-secondary">
+            <div className="border border-border-default divide-y divide-border-default max-h-64 overflow-auto bg-bg-secondary">
               {(monitors ?? []).map((m) => (
                 <label
                   key={m.id}
@@ -117,7 +117,7 @@ function StatusPageForm({
                 >
                   <input
                     type="checkbox"
-                    className="accent-primary"
+                    className="accent-action"
                     checked={selected.has(m.id)}
                     onChange={() => toggle(m.id)}
                   />

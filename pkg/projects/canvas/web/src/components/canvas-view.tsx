@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { resolveColor, useTheme } from '@reifydb/ui'
+import { FRAME, FRAME_COLOR, FRAME_EDGE } from '@/frame'
 import { CANVAS_SIZE, TILE_SIZE, type TileKey, inCanvas, parseTileKey, tilesInRect } from '@/geometry'
 import type { Activity, Streak } from '@/activity'
 import { MINIMAP_SIZE, type Minimap } from '@/minimap'
@@ -21,10 +23,6 @@ const ZOOM_STEP = 1.25
 const OVERVIEW_ZOOM = 0.25
 const MIP_LEVELS = 4
 const EDGE_MARGIN = 64
-const OUTSIDE_COLOR = '#e4e2dc'
-const FRAME = 28
-const FRAME_COLOR = '#3b2a1e'
-const BORDER_COLOR = '#2a1d14'
 
 export interface View {
   zoom: number
@@ -112,6 +110,8 @@ export function CanvasView({ buffer, minimap, camera, activity, pending, layerVi
   const [space, setSpace] = useState(false)
   const [panning, setPanning] = useState(false)
   const [preview, setPreview] = useState<Point[] | null>(null)
+  const { resolved } = useTheme()
+  const outside = useMemo(() => resolveColor('--color-bg-elevated', document.documentElement), [resolved])
 
   useEffect(() => {
     const container = containerRef.current
@@ -140,7 +140,7 @@ export function CanvasView({ buffer, minimap, camera, activity, pending, layerVi
       context.clearRect(0, 0, canvas.width, canvas.height)
       context.imageSmoothingEnabled = false
       const canvasSpan = CANVAS_SIZE * view.zoom
-      context.fillStyle = OUTSIDE_COLOR
+      context.fillStyle = outside
       context.fillRect(0, 0, canvas.width, canvas.height)
       context.fillStyle = FRAME_COLOR
       context.fillRect(view.x - FRAME, view.y - FRAME, canvasSpan + 2 * FRAME, canvasSpan + 2 * FRAME)
@@ -220,7 +220,7 @@ export function CanvasView({ buffer, minimap, camera, activity, pending, layerVi
         }
         context.globalAlpha = 1
       }
-      context.strokeStyle = BORDER_COLOR
+      context.strokeStyle = FRAME_EDGE
       context.lineWidth = 2
       context.strokeRect(view.x - 1, view.y - 1, canvasSpan + 2, canvasSpan + 2)
     }
@@ -240,7 +240,7 @@ export function CanvasView({ buffer, minimap, camera, activity, pending, layerVi
       unsubscribeMinimap()
       if (frame !== 0) cancelAnimationFrame(frame)
     }
-  }, [buffer, minimap, pending, layerVisible, view, size, preview, color, ghost])
+  }, [buffer, minimap, pending, layerVisible, view, size, preview, color, ghost, outside])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

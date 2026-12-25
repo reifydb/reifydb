@@ -22,6 +22,9 @@
     "./base.css": "./src/styles/base.css",
     "./brand/*": "./src/brand/*"
   },
+  "bin": {
+    "reifydb-icons": "./dist/icons-cli.mjs"
+  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -46,16 +49,21 @@
     "prismjs": "^1.30.0"
   },
   "peerDependencies": {
+    "@napi-rs/canvas": "^1.0.5",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0",
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "@napi-rs/canvas": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.0.5",
     "@storybook/addon-docs": "^10.3.3",
     "@storybook/react-vite": "^10.3.3",
     "@tailwindcss/vite": "^4.2.1",

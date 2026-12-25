@@ -55,7 +55,7 @@ export function BottomBar({
               aria-pressed={!layerVisible}
               title={layerVisible ? 'Hide your layer' : 'Show your layer'}
               onClick={() => onLayerVisible(!layerVisible)}
-              className="text-text-secondary outline-none hover:text-primary-dark"
+              className="text-text-secondary outline-none hover:text-text-primary"
             >
               {layerVisible ? <Eye size={14} /> : <EyeOff size={14} />}
             </button>

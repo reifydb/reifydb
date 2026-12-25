@@ -3,7 +3,7 @@
 
 export function GuestBanner({ onSignUp }: { onSignUp: () => void }) {
   return (
-    <div className="w-full shrink-0 border-b border-border-light bg-bg-tertiary">
+    <div className="w-full shrink-0 border-b border-border-default bg-bg-tertiary">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <p className="font-mono text-xs uppercase tracking-[1.4px] text-text-secondary">
           You are browsing as a guest

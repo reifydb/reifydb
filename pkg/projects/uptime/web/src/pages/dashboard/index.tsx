@@ -161,10 +161,10 @@ export function DashboardPage() {
                               onClick={() => toggle(m.id)}
                               aria-label={isOpen ? 'Collapse regions' : 'Expand regions'}
                               aria-expanded={isOpen}
-                              className="text-text-muted transition-colors hover:text-primary-dark"
+                              className="text-text-muted hover:text-text-primary"
                             >
                               <ChevronRight
-                                className={`h-4 w-4 transition-transform duration-150 ${
+                                className={`h-4 w-4 ${
                                   isOpen ? 'rotate-90' : ''
                                 }`}
                               />
@@ -173,7 +173,7 @@ export function DashboardPage() {
                           <Link
                             to="/monitors/$monitorId"
                             params={{ monitorId: m.id }}
-                            className="font-mono font-medium text-primary-dark hover:underline"
+                            className="link font-mono"
                           >
                             {m.name}
                           </Link>
@@ -182,7 +182,7 @@ export function DashboardPage() {
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className="border border-border-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase"
+                          className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
                         >
                           {m.kind.toUpperCase()}
                         </Badge>

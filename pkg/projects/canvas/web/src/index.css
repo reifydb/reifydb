@@ -6,26 +6,10 @@
 @source "../node_modules/@reifydb/ui/dist";
 @source "../../../../typescript/ui/src/components";
 
-@theme {
-  --color-bg-primary: #f6f5f1;
-  --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #ecebe6;
-  --color-bg-elevated: #e4e2dc;
-  --color-text-primary: #1a1a1a;
-  --color-text-secondary: #3d3d3a;
-  --color-text-muted: #6b6b66;
-  --color-primary: #1a1a1a;
-  --color-primary-light: #3d3d3a;
-  --color-primary-dark: #1a1a1a;
-  --color-border-default: #8f8e88;
-  --color-border-light: #1a1a1a1a;
-  --color-border-subtle: #1a1a1a33;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
-}
-
 .card {
-  border: 1px solid var(--color-border-light);
-  background: #ffffff;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
 }
 
 .btn {
@@ -36,11 +20,10 @@
   font-weight: 500;
   letter-spacing: 0.02em;
   padding: 8px 14px;
-  border-radius: 0;
-  color: var(--color-bg-primary);
-  background: var(--color-text-primary);
-  border: 1px solid var(--color-text-primary);
-  transition: background 0.15s, color 0.15s;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-action);
+  background: var(--color-action);
+  border: 1px solid var(--color-action);
   cursor: pointer;
 }
 
@@ -52,7 +35,7 @@
 .btn--quiet {
   color: var(--color-text-primary);
   background: transparent;
-  border-color: var(--color-border-subtle);
+  border-color: var(--color-border-default);
 }
 
 .btn--quiet:hover {
@@ -72,18 +55,8 @@
   text-transform: uppercase;
 }
 
-.activity-row {
-  animation: activity-in 0.4s ease;
-}
-
-@keyframes activity-in {
-  from {
-    transform: translateY(-8px);
-    opacity: 0;
-  }
-}
-
 .tile-highlight {
+  color-scheme: light;
   outline: 2px dashed var(--color-text-primary);
   outline-offset: -1px;
   animation: tile-highlight-pulse 1.2s ease-in-out infinite;
@@ -92,14 +65,15 @@
 @keyframes tile-highlight-pulse {
   0%,
   100% {
-    box-shadow: inset 0 0 0 9999px #1a1a1a14;
+    box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
   }
   50% {
-    box-shadow: inset 0 0 0 9999px #1a1a1a00;
+    box-shadow: inset 0 0 0 9999px transparent;
   }
 }
 
 .ping-dot {
+  color-scheme: light;
   position: absolute;
   width: 10px;
   height: 10px;
@@ -111,7 +85,7 @@
 
 @keyframes ping-pulse {
   0% {
-    box-shadow: 0 0 0 0 #1a1a1a66;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-text-primary) 40%, transparent);
   }
   100% {
     box-shadow: 0 0 0 22px transparent;
@@ -144,33 +118,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile-highlight,
-  .activity-row,
   .ping-dot,
   .ping-card {
     animation: none;
   }
-}
-
-.gold-plate {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  font-family: var(--font-serif);
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #4a3412;
-  text-shadow: 0 1px #f5dc8c;
-  background: linear-gradient(#e8c766, #b8892e);
-  border: 1px solid #6e5018;
-  box-shadow: inset 0 1px #fff3c4, inset 0 -1px #8a6420;
-  transition: filter 0.15s;
-}
-
-.gold-plate:hover {
-  filter: brightness(1.08);
 }
 
 @property --wall-hue {
@@ -186,8 +137,7 @@
 }
 
 .wall {
-  --color-bg-primary: oklch(0.96 min(calc(var(--wall-chroma) * 0.15), 0.025) var(--wall-hue));
-  --color-text-primary: oklch(0.24 min(calc(var(--wall-chroma) * 0.3), 0.05) var(--wall-hue));
-  --color-text-muted: oklch(0.46 min(calc(var(--wall-chroma) * 0.3), 0.05) var(--wall-hue));
-  transition: --wall-hue 1.5s, --wall-chroma 1.5s;
+  --color-bg-primary: light-dark(oklch(0.96 min(calc(var(--wall-chroma) * 0.15), 0.025) var(--wall-hue)), oklch(0.22 min(calc(var(--wall-chroma) * 0.15), 0.025) var(--wall-hue)));
+  --color-text-primary: light-dark(oklch(0.24 min(calc(var(--wall-chroma) * 0.3), 0.05) var(--wall-hue)), oklch(0.88 min(calc(var(--wall-chroma) * 0.1), 0.02) var(--wall-hue)));
+  --color-text-muted: light-dark(oklch(0.46 min(calc(var(--wall-chroma) * 0.3), 0.05) var(--wall-hue)), oklch(0.72 min(calc(var(--wall-chroma) * 0.15), 0.03) var(--wall-hue)));
 }
