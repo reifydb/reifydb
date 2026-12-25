@@ -30,7 +30,7 @@ use reifydb_runtime::{
 };
 use reifydb_store_column::{
 	block::BlockData,
-	bucket::{Bucket, bucket_for, is_closed},
+	bucket::{bucket_for, is_closed},
 	compress::Compressor,
 	store::ColumnStore,
 };
@@ -192,14 +192,17 @@ impl SeriesMaterializationActor {
 				metadata: &metadata,
 			};
 			if !dirty.is_empty() {
-				let mut start = bucket_for(dirty.start, self.bucket_width).start;
-				while start < dirty.end {
-					let bucket = Bucket {
-						start,
-						end: start + self.bucket_width,
-						width: self.bucket_width,
-					};
-					start = start.saturating_add(self.bucket_width);
+				let tags = self.bucket_scan_tags(&mut Transaction::Query(&mut *query_txn), series)?;
+				let mut from = bucket_for(dirty.start, self.bucket_width).start;
+				while let Some(key) = self.next_live_key(
+					&mut Transaction::Query(&mut *query_txn),
+					series,
+					scope.partition,
+					&tags,
+					from..dirty.end,
+				)? {
+					let bucket = bucket_for(key, self.bucket_width);
+					from = bucket.end;
 					if !is_closed(&bucket, series, scope.metadata, now, self.seal_delay) {
 						deferred = true;
 						continue;

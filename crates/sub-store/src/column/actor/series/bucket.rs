@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{HashMap, HashSet},
+	ops::Range,
 	sync::Arc,
 };
 
@@ -20,7 +21,10 @@ use reifydb_model::{
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
 	},
 	internal_error,
-	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	key::{
+		any::TaggedKey,
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	},
 	lifecycle::floor::QueryFloor,
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
@@ -58,6 +62,59 @@ use crate::column::{
 };
 
 impl SeriesMaterializationActor {
+	pub(crate) fn next_live_key(
+		&self,
+		tx: &mut Transaction<'_>,
+		series: &Series,
+		partition: &Partition,
+		tags: &[Option<u8>],
+		keys: Range<u64>,
+	) -> Result<Option<u64>, ValueError> {
+		if keys.is_empty() {
+			return Ok(None);
+		}
+		let storage = StorageId::series(series.id);
+		let tagged = series.tag.is_some();
+		let mut next: Option<u64> = None;
+		for tag in tags {
+			let range = if series.partition_by.is_empty() {
+				SeriesRowKeyRange::scan_range(
+					storage,
+					tagged,
+					*tag,
+					Some(keys.start),
+					Some(keys.end),
+					None,
+				)
+			} else {
+				PartitionedSeriesRowKeyRange::scan_range(
+					storage,
+					partition.clone(),
+					tagged,
+					*tag,
+					Some(keys.start),
+					Some(keys.end),
+					None,
+				)
+			};
+			let Some(oldest) = tx.range_rev(range, RangeScope::All, 1)?.next().transpose()? else {
+				continue;
+			};
+			let key = match oldest.key {
+				TaggedKey::SeriesRow(row) => row.key,
+				TaggedKey::PartitionedSeriesRow(row) => row.key,
+				other => {
+					return Err(internal_error!(
+						"a series row scan yielded a foreign key {:?}",
+						other
+					));
+				}
+			};
+			next = Some(next.map_or(key, |found| found.min(key)));
+		}
+		Ok(next)
+	}
+
 	pub(crate) fn materialize_bucket(
 		&self,
 		series: &Series,
@@ -291,7 +348,11 @@ impl SeriesMaterializationActor {
 	}
 
 	#[inline]
-	fn bucket_scan_tags(&self, tx: &mut Transaction<'_>, series: &Series) -> Result<Vec<Option<u8>>, ValueError> {
+	pub(crate) fn bucket_scan_tags(
+		&self,
+		tx: &mut Transaction<'_>,
+		series: &Series,
+	) -> Result<Vec<Option<u8>>, ValueError> {
 		let Some(sumtype) = series.tag else {
 			return Ok(vec![None]);
 		};

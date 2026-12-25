@@ -148,3 +148,30 @@ fn the_datetime_arm_ignores_metadata_entirely() {
 	let bucket_end = DateTime::from_nanos(1_000_000_000);
 	assert!(!is_closed(&b, &s, &meta, bucket_end, seal_delay));
 }
+
+#[test]
+fn the_last_bucket_ends_at_the_biggest_key() {
+	// An end that wraps puts the bucket below its own start, and every block above it then looks stale.
+	let b = bucket_for(u64::MAX, 10);
+	assert_eq!((b.start, b.end), (18_446_744_073_709_551_610, u64::MAX));
+}
+
+#[test]
+fn a_datetime_bucket_that_ends_past_the_last_datetime_stays_open() {
+	// Such an end has no datetime, so it must read as the far future and never as closed.
+	let meta = SeriesPartitionMetadata::new();
+	for precision in [
+		TimestampPrecision::Second,
+		TimestampPrecision::Millisecond,
+		TimestampPrecision::Microsecond,
+		TimestampPrecision::Nanosecond,
+	] {
+		let s = series_with(SeriesKey::DateTime {
+			column: "ts".into(),
+			precision,
+		});
+		let b = bucket_for(u64::MAX, 10);
+		let year_2025 = DateTime::from_nanos(1_735_689_600_000_000_000);
+		assert!(!is_closed(&b, &s, &meta, year_2025, Duration::zero()));
+	}
+}

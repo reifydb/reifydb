@@ -16,7 +16,7 @@ pub fn bucket_for(key: u64, width: u64) -> Bucket {
 	let start = (key / width) * width;
 	Bucket {
 		start,
-		end: start + width,
+		end: start.saturating_add(width),
 		width,
 	}
 }
@@ -52,7 +52,7 @@ fn to_datetime(key: u64, precision: TimestampPrecision) -> DateTime {
 		TimestampPrecision::Microsecond => (key as u128) * 1_000,
 		TimestampPrecision::Nanosecond => key as u128,
 	};
-	DateTime::from_nanos(i64::try_from(nanos).expect("series key past the datetime range"))
+	i64::try_from(nanos).map_or(DateTime::MAX, DateTime::from_nanos)
 }
 
 #[cfg(test)]
