@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_catalog::{
 	catalog::table::TableColumnToCreate,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},

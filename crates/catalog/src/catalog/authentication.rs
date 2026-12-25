@@ -17,7 +17,7 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 
 impl Catalog {

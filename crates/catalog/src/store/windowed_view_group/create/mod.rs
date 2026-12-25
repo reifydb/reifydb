@@ -14,7 +14,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		sequence::windowed_view_group::next_windowed_view_group_id,
 		windowed_view_group::shape::{serialize_members, windowed_view_group, windowed_view_group_namespace},

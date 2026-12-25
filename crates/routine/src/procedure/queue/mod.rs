@@ -11,7 +11,7 @@ pub mod token;
 
 use reifydb_catalog::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::{id::buffer::QueueId, queue::Queue};
 use reifydb_routine_abi::error::{ArgumentType, QueueError, RoutineError};

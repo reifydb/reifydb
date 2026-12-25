@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::{durable_subscription::DurableSubscriptionToCreate, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 };
 use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_testing::engine::TestEngine;

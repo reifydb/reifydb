@@ -33,7 +33,7 @@ use reifydb_value::{
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
 		definition::{reject_invalid_partition_by, reject_zero_tag},

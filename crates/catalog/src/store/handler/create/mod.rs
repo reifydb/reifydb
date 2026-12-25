@@ -13,7 +13,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::Varia
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		handler::shape::{handler as handler_shape, handler_namespace},
 		sequence::system::SystemSequence,

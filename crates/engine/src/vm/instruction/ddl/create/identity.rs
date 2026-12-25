@@ -3,7 +3,7 @@
 
 use std::{collections::HashSet, sync::LazyLock};
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_core::interface::{catalog::identity::IdentityAttribute, evaluate::TargetColumn};
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,

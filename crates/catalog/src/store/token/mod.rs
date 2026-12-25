@@ -10,7 +10,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use sha2::{Digest, Sha256};
 
 use crate::{
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::token::shape::token,
 };
 

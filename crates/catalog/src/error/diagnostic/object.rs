@@ -3,7 +3,7 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
-use crate::error::CatalogObjectKind;
+use crate::error::kind::CatalogObjectKind;
 
 pub(crate) fn relationship_junction_mismatch(
 	fragment: Fragment,

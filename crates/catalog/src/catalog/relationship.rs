@@ -19,7 +19,7 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::relationship::create::RelationshipToCreate as StoreRelationshipToCreate,
 };
 

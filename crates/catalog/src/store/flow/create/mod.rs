@@ -13,7 +13,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::flow::shape::{flow, flow_namespace},
 };
 

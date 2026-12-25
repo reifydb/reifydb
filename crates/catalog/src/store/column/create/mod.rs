@@ -47,7 +47,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::shape::{column, object_column},
 		sequence::system::SystemSequence,

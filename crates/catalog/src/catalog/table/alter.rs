@@ -15,7 +15,7 @@ use tracing::instrument;
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, table::TableColumnToCreate},
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::column::create::ColumnToCreate,
 };
 

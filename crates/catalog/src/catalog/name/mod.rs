@@ -11,7 +11,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::{
 	CatalogStore,
 	catalog::Catalog,
-	error::{CatalogError, NameKind},
+	error::{CatalogError, kind::NameKind},
 };
 
 #[derive(Debug, Clone, Copy)]

@@ -6,7 +6,61 @@ use std::{
 	fmt::{Display, Formatter},
 };
 
-use crate::error::{CatalogObjectKind, NameKind};
+#[derive(Debug, Clone, PartialEq)]
+pub enum CatalogObjectKind {
+	Namespace,
+	Table,
+	View,
+	Flow,
+	RingBuffer,
+	Queue,
+	Dictionary,
+	Enum,
+	Event,
+	VirtualTable,
+	Handler,
+	Series,
+	Identity,
+	IdentityAttribute,
+	Role,
+	Policy,
+	Migration,
+	Column,
+	Source,
+	Sink,
+	Procedure,
+	TestProcedure,
+	Binding,
+	Relationship,
+	AuthenticationMethod,
+	WindowedViewGroup,
+	DurableSubscription,
+	Token,
+	Credential,
+	Grant,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameKind {
+	Table,
+	RingBuffer,
+	View,
+	Dictionary,
+	Series,
+	Queue,
+	EnumOrEvent,
+	Procedure,
+	Handler,
+	Flow,
+	WindowedViewGroup,
+	DurableSubscription,
+	Sink,
+	Source,
+	Test,
+	Binding,
+	Namespace,
+	VirtualTable,
+}
 
 impl Display for CatalogObjectKind {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {

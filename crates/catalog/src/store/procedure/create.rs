@@ -18,7 +18,7 @@ use serde_json::to_string;
 use crate::{
 	CatalogStore,
 	catalog::procedure::ProcedureToCreate,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		procedure::shape::{
 			RUN_AS_CALLER, RUN_AS_SYSTEM, TRIGGER_CALL, TRIGGER_EVENT, VARIANT_RQL, VARIANT_TEST,

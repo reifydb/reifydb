@@ -10,7 +10,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		policy::shape::{policy, policy_op},
 		sequence::system::SystemSequence,

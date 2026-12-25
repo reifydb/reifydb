@@ -29,7 +29,7 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 	store::ringbuffer::create::{
 		RingBufferColumnToCreate as StoreRingBufferColumnToCreate,
 		RingBufferToCreate as StoreRingBufferToCreate,

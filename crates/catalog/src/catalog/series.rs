@@ -29,7 +29,7 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 	store::series::create::{
 		SeriesColumnToCreate as StoreSeriesColumnToCreate, SeriesToCreate as StoreSeriesToCreate,
 	},

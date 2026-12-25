@@ -31,7 +31,7 @@ use crate::{
 		Catalog,
 		name::{NameAllowed, QualifiedName},
 	},
-	error::NameKind,
+	error::kind::NameKind,
 	store::queue::create::{QueueColumnToCreate as StoreQueueColumnToCreate, QueueToCreate as StoreQueueToCreate},
 	vtable::system::queue_stats::{earliest, partition_stats},
 };

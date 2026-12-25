@@ -8,7 +8,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	cache::CatalogCache,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 
 impl CatalogCache {

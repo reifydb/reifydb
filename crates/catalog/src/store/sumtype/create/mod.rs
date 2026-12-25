@@ -15,7 +15,7 @@ use serde_json::to_string;
 use super::shape::{sumtype as sumtype_shape, sumtype_namespace};
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::sequence::system::SystemSequence,
 };
 

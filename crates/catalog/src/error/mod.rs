@@ -12,64 +12,10 @@ use reifydb_value::{
 	value::{sumtype::SumTypeId, value_type::ValueType},
 };
 
+use crate::error::kind::{CatalogObjectKind, NameKind};
+
 mod diagnostic;
-mod kind;
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum CatalogObjectKind {
-	Namespace,
-	Table,
-	View,
-	Flow,
-	RingBuffer,
-	Queue,
-	Dictionary,
-	Enum,
-	Event,
-	VirtualTable,
-	Handler,
-	Series,
-	Identity,
-	IdentityAttribute,
-	Role,
-	Policy,
-	Migration,
-	Column,
-	Source,
-	Sink,
-	Procedure,
-	TestProcedure,
-	Binding,
-	Relationship,
-	AuthenticationMethod,
-	WindowedViewGroup,
-	DurableSubscription,
-	Token,
-	Credential,
-	Grant,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NameKind {
-	Table,
-	RingBuffer,
-	View,
-	Dictionary,
-	Series,
-	Queue,
-	EnumOrEvent,
-	Procedure,
-	Handler,
-	Flow,
-	WindowedViewGroup,
-	DurableSubscription,
-	Sink,
-	Source,
-	Test,
-	Binding,
-	Namespace,
-	VirtualTable,
-}
+pub mod kind;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {

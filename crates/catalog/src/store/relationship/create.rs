@@ -17,7 +17,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{relationship::shape::relationship as relationship_shape, sequence::system::SystemSequence},
 };
 

@@ -3,7 +3,7 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
-use crate::error::{CatalogObjectKind, NameKind};
+use crate::error::kind::{CatalogObjectKind, NameKind};
 
 pub(crate) fn already_exists(
 	kind: CatalogObjectKind,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_core::interface::catalog::{dictionary::Dictionary, property::ColumnPropertyKind};
 use reifydb_rql_syntax::ast::{
 	ast::column::{AstColumnProperty, AstColumnToCreate},

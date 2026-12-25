@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use reifydb_catalog::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::{
 	interface::catalog::identity::{Identity, IdentityAttribute},

@@ -9,7 +9,10 @@ use reifydb_catalog::{
 		queue::{QueueColumnToCreate, QueueToCreate},
 		view::ViewToCreate,
 	},
-	error::{CatalogError, CatalogObjectKind, NameKind},
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::view::create::ViewStorage,
 };
 use reifydb_core::{

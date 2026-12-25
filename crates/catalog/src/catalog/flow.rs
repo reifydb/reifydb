@@ -26,7 +26,7 @@ use crate::{
 		Catalog,
 		name::{NameAllowed, QualifiedName},
 	},
-	error::NameKind,
+	error::kind::NameKind,
 	store::{flow::create::FlowToCreate as StoreFlowToCreate, sequence::flow as flow_sequence},
 };
 

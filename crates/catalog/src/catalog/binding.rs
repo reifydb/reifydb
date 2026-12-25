@@ -20,7 +20,10 @@ use tracing::instrument;
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::{CatalogError, CatalogObjectKind, NameKind},
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::binding::create::BindingToCreate as StoreBindingToCreate,
 };
 

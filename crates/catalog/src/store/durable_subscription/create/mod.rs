@@ -13,7 +13,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::identity::Iden
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::durable_subscription::shape::{durable_subscription, durable_subscription_namespace},
 };
 

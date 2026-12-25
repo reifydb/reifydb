@@ -29,7 +29,7 @@ use crate::{
 		Catalog,
 		name::{NameAllowed, QualifiedName},
 	},
-	error::NameKind,
+	error::kind::NameKind,
 	store::view::create::{
 		ViewColumnToCreate as StoreViewColumnToCreate, ViewStorage, ViewToCreate as StoreViewToCreate,
 	},

@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::column::list::ColumnInfo,
 };
 use reifydb_core::{

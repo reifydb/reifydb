@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_core::interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod};
 use reifydb_rql_plan::nodes::create::CreateBindingNode;
 use reifydb_rql_syntax::ast::ast::create::AstBindingProtocolKind;

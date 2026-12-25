@@ -37,7 +37,10 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::{CatalogError, CatalogObjectKind, NameKind},
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::{
 		primary_key::create::PrimaryKeyToCreate,
 		table::create::{TableColumnToCreate as StoreTableColumnToCreate, TableToCreate as StoreTableToCreate},

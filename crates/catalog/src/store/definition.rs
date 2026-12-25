@@ -7,7 +7,7 @@ use reifydb_core::{
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 
-use crate::error::{CatalogError, CatalogObjectKind};
+use crate::error::{CatalogError, kind::CatalogObjectKind};
 
 const PARTITION_BY_FIELD: &str = "partition_by";
 

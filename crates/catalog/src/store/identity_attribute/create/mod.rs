@@ -12,7 +12,7 @@ use reifydb_value::{
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{identity_attribute::shape::identity_attribute, sequence::system::SystemSequence},
 };
 

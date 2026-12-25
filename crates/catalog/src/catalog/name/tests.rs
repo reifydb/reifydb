@@ -39,7 +39,7 @@ use crate::{
 		relationship::RelationshipToCreate, series::SeriesToCreate, table::TableToCreate, test::TestToCreate,
 		view::ViewToCreate,
 	},
-	error::NameKind,
+	error::kind::NameKind,
 	store::view::create::ViewStorage,
 	test_utils::{
 		create_flow, create_namespace, create_ringbuffer, create_sink, create_source, create_sumtype,

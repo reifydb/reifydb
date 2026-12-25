@@ -25,7 +25,7 @@ use crate::{
 	CatalogStore,
 	cache::CatalogCache,
 	catalog::{Catalog, name::QualifiedName},
-	error::{CatalogError, NameKind},
+	error::{CatalogError, kind::NameKind},
 };
 
 #[derive(Debug, Clone)]

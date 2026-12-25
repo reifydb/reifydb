@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_catalog::{
 	catalog::{Catalog, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 	vtable::{
 		tables::UserVTableDataFunction,
 		user::{UserVTable, UserVTableColumn, registry::UserVTableEntry},

@@ -17,7 +17,10 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::{CatalogError, CatalogObjectKind, NameKind},
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::namespace::create::NamespaceToCreate as StoreNamespaceToCreate,
 };
 

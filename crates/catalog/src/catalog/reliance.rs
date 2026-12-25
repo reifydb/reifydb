@@ -20,7 +20,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 
 impl Catalog {

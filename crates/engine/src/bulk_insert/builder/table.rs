@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_codec::row::{
 	bytes::EncodedRowBuilder, shape::registered::RegisteredRowShape, table::EncodedTableRowBuilder,

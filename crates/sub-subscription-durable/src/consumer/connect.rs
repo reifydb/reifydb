@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::Catalog,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::{
 	error::diagnostic::durable_subscription::{not_positive, over_limit},

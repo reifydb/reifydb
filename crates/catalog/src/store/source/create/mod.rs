@@ -14,7 +14,7 @@ use serde_json::to_string;
 
 use crate::{
 	CatalogStore,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		sequence::source::next_object_id,
 		source::shape::{source, source_namespace},

@@ -9,7 +9,10 @@ use reifydb_catalog::{
 		view::ViewToCreate,
 		windowed_view_group::WindowedViewGroupToCreate,
 	},
-	error::{CatalogError, CatalogObjectKind, NameKind},
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::row_settings::create::create_row_settings,
 };
 use reifydb_core::{

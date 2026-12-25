@@ -3,7 +3,7 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
-use crate::error::CatalogObjectKind;
+use crate::error::kind::CatalogObjectKind;
 
 pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String, fragment: Fragment) -> Diagnostic {
 	let (code, kind_str, help) = match kind {

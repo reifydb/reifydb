@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_rql_plan::nodes::create::{CreateSumTypeColumn, CreateSumTypeNode, CreateSumTypeVariant};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};

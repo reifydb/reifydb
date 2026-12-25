@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::CatalogObjectKind;
+use reifydb_catalog::error::kind::CatalogObjectKind;
 use reifydb_core::flow::operator::{LookupObject, OperatorDef};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropRingBufferNode;

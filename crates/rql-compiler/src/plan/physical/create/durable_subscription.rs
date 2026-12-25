@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::view::ViewColumnToCreate,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::{
 	namespace::Namespace,

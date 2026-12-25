@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::table::TableColumnToCreate,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateTable};

@@ -16,7 +16,7 @@ use tracing::instrument;
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 	store::handler::create::HandlerToCreate as StoreHandlerToCreate,
 };
 

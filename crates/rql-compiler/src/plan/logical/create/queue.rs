@@ -3,7 +3,7 @@
 
 use reifydb_catalog::{
 	catalog::queue::QueueColumnToCreate,
-	error::{CatalogError, CatalogObjectKind},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::queue::{
 	Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts,

@@ -3,7 +3,7 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
-use crate::error::NameKind;
+use crate::error::kind::NameKind;
 
 pub(crate) fn windowed_view_group_member(view: String, group: String, fragment: Fragment) -> Diagnostic {
 	Diagnostic {

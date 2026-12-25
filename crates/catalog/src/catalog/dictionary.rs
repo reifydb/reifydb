@@ -18,7 +18,7 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::NameKind,
+	error::kind::NameKind,
 	store::dictionary::create::DictionaryToCreate as StoreDictionaryToCreate,
 };
 
