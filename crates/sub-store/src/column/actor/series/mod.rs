@@ -11,7 +11,7 @@ use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
-		id::buffer::SeriesId,
+		id::{buffer::SeriesId, durability::Durability},
 		object::ObjectId,
 		series::{Series, SeriesPartitionMetadata},
 		storage::StorageId,
@@ -136,6 +136,9 @@ impl SeriesMaterializationActor {
 		}
 		state.partitions.clear();
 		for series in series_list {
+			if series.id.durability() == Durability::Volatile {
+				continue;
+			}
 			if let Err(e) = skip_on_conflict(self.materialize_series_buckets(
 				state,
 				&mut query_txn,
