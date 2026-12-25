@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{byte_size::ByteSize, error::Diagnostic, fragment::Fragment};
+use reifydb_value::{byte_size::ByteSize, error::Diagnostic, fragment::Fragment, value::value_type::ValueType};
 
 pub fn memory_limit_exceeded(used: ByteSize, limit: ByteSize) -> Diagnostic {
 	Diagnostic {
@@ -29,6 +29,21 @@ pub fn column_not_found(fragment: Fragment) -> Diagnostic {
 		fragment,
 		label: Some("this column does not exist in the current context".to_string()),
 		help: Some("check for typos or ensure the column is defined in the input".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub fn condition_not_boolean(fragment: Fragment, found: ValueType) -> Diagnostic {
+	Diagnostic {
+		code: "QUERY_018".to_string(),
+		rql: None,
+		message: format!("a condition must be true or false, got {}", found),
+		fragment,
+		label: Some("this is not true or false".to_string()),
+		help: Some("compare it with a value, for example: id == 1".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,

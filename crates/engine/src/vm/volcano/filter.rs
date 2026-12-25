@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_model::interface::resolved::object::ResolvedObject;
+use reifydb_model::{error::diagnostic::query::condition_not_boolean, interface::resolved::object::ResolvedObject};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::Value};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, value::Value};
 use tracing::instrument;
 
 use crate::vm::volcano::{
@@ -18,9 +18,14 @@ use crate::vm::volcano::{
 	udf::UdfEvalNode,
 };
 
+struct Condition {
+	expr: RowExpr,
+	fragment: Fragment,
+}
+
 pub(crate) struct FilterNode {
 	input: Box<dyn QueryNode>,
-	conditions: Vec<RowExpr>,
+	conditions: Vec<Condition>,
 	unbound: Option<ValueError>,
 	context: Arc<QueryContext>,
 	layout: RowLayout,
@@ -55,7 +60,12 @@ impl FilterNode {
 		let bind_ctx = session.with_eval_empty();
 		let (conditions, unbound) = match expressions
 			.iter()
-			.map(|expression| RowExpr::bind(expression, input.layout(), &bind_ctx))
+			.map(|expression| {
+				Ok(Condition {
+					expr: RowExpr::bind(expression, input.layout(), &bind_ctx)?,
+					fragment: expression.full_fragment_owned(),
+				})
+			})
 			.collect::<Result<Vec<_>, ValueError>>()
 		{
 			Ok(conditions) => (conditions, None),
@@ -81,13 +91,18 @@ impl FilterNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::filter::eval")]
 	fn keeps(&self, row: &Row) -> Result<bool, ValueError> {
 		for condition in &self.conditions {
-			match condition.eval(row, &self.context.statement)? {
+			match condition.expr.eval(row, &self.context.statement)? {
 				Value::Bool(true) => {}
 				Value::Bool(false)
 				| Value::None {
 					..
 				} => return Ok(false),
-				_ => panic!("filter expression must evaluate to a boolean column"),
+				other => {
+					return Err(error!(condition_not_boolean(
+						condition.fragment.clone(),
+						other.get_type()
+					)));
+				}
 			}
 		}
 		Ok(true)
