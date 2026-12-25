@@ -3,7 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiffType {
 	Insert = 1,
