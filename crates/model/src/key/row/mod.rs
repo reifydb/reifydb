@@ -25,6 +25,7 @@ use crate::{
 	},
 	metrics::heap::HeapSize,
 };
+pub mod keys;
 pub mod meta;
 pub mod partitioned;
 pub mod sorted;

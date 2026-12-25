@@ -5,9 +5,12 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_model::interface::{
-	catalog::{column::view_layout, object::ObjectId},
-	change::Diff,
+use reifydb_model::{
+	interface::{
+		catalog::{column::view_layout, object::ObjectId},
+		change::Diff,
+	},
+	key::row::keys::RowKeys,
 };
 use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 use tracing::instrument;
@@ -89,15 +92,16 @@ impl TableSink {
 			None
 		};
 		let mut keys: Vec<(EncodedKey, EncodedKey)> = Vec::with_capacity(row_count);
+		let row_keys = RowKeys::new(self.storage);
 		for row_idx in 0..row_count {
 			let (pre_row_number, post_row_number) = (pre_row_numbers[row_idx], post_row_numbers[row_idx]);
 			let (pre_partition, post_partition) = match &partitions {
-				Some((pre, post)) => (Some(pre[row_idx].clone()), Some(post[row_idx].clone())),
+				Some((pre, post)) => (Some(&pre[row_idx]), Some(&post[row_idx])),
 				None => (None, None),
 			};
 			keys.push((
-				self.row_address(pre_partition, pre_row_number).encoded(pre_runs.next()),
-				self.row_address(post_partition, post_row_number).encoded(post_runs.next()),
+				row_keys.key(pre_partition, pre_runs.next().as_ref(), pre_row_number),
+				row_keys.key(post_partition, post_runs.next().as_ref(), post_row_number),
 			));
 		}
 

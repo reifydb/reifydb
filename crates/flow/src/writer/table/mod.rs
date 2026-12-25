@@ -10,7 +10,6 @@ use reifydb_model::{
 	key::{
 		any::TaggedKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
-		sort_run::SortRun,
 	},
 };
 use reifydb_value::{
@@ -19,7 +18,6 @@ use reifydb_value::{
 };
 
 use crate::{
-	operator::sink::view::{partitioned_key, sorted_view_key},
 	txn::{FlowStorageTransaction, StorageTransaction},
 	writer::Written,
 };
@@ -32,10 +30,10 @@ pub struct TableRowAddress {
 }
 
 impl TableRowAddress {
-	pub fn encoded(self, run: Option<SortRun>) -> EncodedKey {
+	pub fn encoded(self) -> EncodedKey {
 		match self.partition {
-			Some(partition) => partitioned_key(self.storage, run, partition, self.row),
-			None => sorted_view_key(self.storage, run, self.row),
+			Some(partition) => PartitionedRowKey::encoded(self.storage, partition, self.row),
+			None => RowKey::encoded(self.storage, self.row),
 		}
 	}
 

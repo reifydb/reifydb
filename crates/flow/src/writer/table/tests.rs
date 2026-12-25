@@ -234,6 +234,6 @@ fn the_address_builds_the_same_key_tagged_and_encoded_for_each_partition_form() 
 			partition,
 			row: RowNumber(3),
 		};
-		assert_eq!(address.clone().tagged().encode().as_slice(), address.encoded(None).as_slice());
+		assert_eq!(address.clone().tagged().encode().as_slice(), address.encoded().as_slice());
 	}
 }

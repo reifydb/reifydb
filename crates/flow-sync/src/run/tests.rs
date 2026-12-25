@@ -7,7 +7,6 @@ use reifydb_codec::row::{
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
-use reifydb_flow::operator::sink::view::row_key;
 use reifydb_model::{
 	common::{TimeDomain, TimeSource},
 	flow::{
@@ -29,6 +28,7 @@ use reifydb_model::{
 		},
 		change::Diff,
 	},
+	key::row::keys::RowKeys,
 	row::row_shape_from_columns,
 };
 use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
@@ -196,7 +196,7 @@ fn run_all(txn: &mut TestingTx) {
 
 fn stored(txn: &TestingTx, view: ViewId, row: u64) -> Option<Value> {
 	let shape = row_shape_from_columns(RowFamily::Table, &columns());
-	txn.rows.get(&row_key(transactional_view(view).storage_id(), RowNumber(row)))
+	txn.rows.get(&RowKeys::new(transactional_view(view).storage_id()).key(None, None, RowNumber(row)))
 		.map(|bytes| shape.get_value(bytes, 0))
 }
 

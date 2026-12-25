@@ -17,10 +17,7 @@ use reifydb_model::{
 	partition::layout::PartitionLayout,
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_value::{
-	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber},
-};
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
 	operator::sink::{
@@ -28,7 +25,6 @@ use crate::{
 		partition::{forget_partition, partition_rows, resolve_partitions_flow},
 	},
 	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern, Resolve},
-	writer::table::TableRowAddress,
 };
 
 mod delete;
@@ -138,15 +134,6 @@ impl TableSink {
 	#[inline]
 	fn is_partitioned(&self) -> bool {
 		!self.partition_layout.indices().is_empty()
-	}
-
-	#[inline]
-	fn row_address(&self, partition: Option<Partition>, row: RowNumber) -> TableRowAddress {
-		TableRowAddress {
-			storage: self.storage,
-			partition,
-			row,
-		}
 	}
 
 	fn resolved_partitions<T: FlowGet + FlowBatch + Resolve>(

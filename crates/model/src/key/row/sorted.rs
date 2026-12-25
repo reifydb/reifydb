@@ -67,10 +67,6 @@ impl SortedViewRowKey {
 		}
 	}
 
-	pub fn encoded(storage: impl Into<StorageId>, run: SortRun, row: RowNumber) -> EncodedKey {
-		Self::new(storage, run, row).encode()
-	}
-
 	pub fn storage_start(storage: impl Into<StorageId>) -> EncodedKey {
 		let mut serializer = KeySerializer::with_capacity(10);
 		serializer.extend_u8(Self::TAG as u8).extend_object_id(storage.into());
@@ -199,15 +195,6 @@ impl PartitionedSortedViewRowKey {
 			run,
 			row: Asc(row),
 		}
-	}
-
-	pub fn encoded(
-		storage: impl Into<StorageId>,
-		partition: Partition,
-		run: SortRun,
-		row: RowNumber,
-	) -> EncodedKey {
-		Self::new(storage, partition, run, row).encode()
 	}
 
 	pub fn storage_start(storage: impl Into<StorageId>) -> EncodedKey {

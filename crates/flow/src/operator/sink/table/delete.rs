@@ -5,7 +5,10 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_model::interface::{catalog::column::view_layout, change::Diff};
+use reifydb_model::{
+	interface::{catalog::column::view_layout, change::Diff},
+	key::row::keys::RowKeys,
+};
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
@@ -52,9 +55,10 @@ impl TableSink {
 		} else {
 			None
 		};
+		let row_keys = RowKeys::new(self.storage);
 		for (row_idx, &row_number) in row_numbers.iter().enumerate().take(row_count) {
-			let partition = partitions.as_ref().map(|rows| rows[row_idx].clone());
-			keys.push(self.row_address(partition, row_number).encoded(runs.next()));
+			let partition = partitions.as_ref().map(|rows| &rows[row_idx]);
+			keys.push(row_keys.key(partition, runs.next().as_ref(), row_number));
 		}
 
 		FlowTableWriter::new(txn).delete(keys)?;

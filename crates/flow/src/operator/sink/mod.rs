@@ -4,7 +4,6 @@
 pub mod encode;
 pub mod partition;
 pub mod table;
-pub mod view;
 
 use std::{
 	borrow::Cow,

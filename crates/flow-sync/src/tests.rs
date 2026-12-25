@@ -14,7 +14,6 @@ use reifydb_flow::{
 	operator::sink::{
 		SinkRows,
 		table::{TableSink, dictionary::value_sort_runs},
-		view::{partitioned_key, row_key, sorted_view_key},
 	},
 	txn::Intern,
 };
@@ -35,7 +34,7 @@ use reifydb_model::{
 		},
 		change::{Change, Diff},
 	},
-	key::{partition::PartitionKey, sort_run::SortRun},
+	key::{partition::PartitionKey, row::keys::RowKeys, sort_run::SortRun},
 	partition::layout::PartitionLayout,
 	row::row_shape_from_columns,
 	sort::SortDirection,
@@ -202,9 +201,10 @@ fn an_insert_stores_each_source_row_under_its_row_key_and_emits_the_insert_once(
 		)
 		.unwrap();
 
+	let row_keys = RowKeys::new(storage);
 	assert_eq!(txn.rows.len(), 2);
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(1))), vec![utf8("sol"), Value::Int64(10)]);
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(2))), vec![utf8("eth"), Value::Int64(20)]);
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(1))), vec![utf8("sol"), Value::Int64(10)]);
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(2))), vec![utf8("eth"), Value::Int64(20)]);
 	assert_eq!(txn.emitted.len(), 1);
 	let (
 		emitted_view,
@@ -232,16 +232,9 @@ fn an_update_moves_the_row_to_its_new_key_and_stores_the_post_rows_time() {
 	let mut sink = sink(&view);
 	let pre = inserted(&[(1, "sol", 10)]);
 	let post = positions(&[(1, "sol", 30)], at_millis(77));
-	let pre_key = sorted_view_key(
-		storage,
-		sort_runs(&mut txn, &view, &by_qty(), &pre).unwrap().into_iter().next(),
-		RowNumber(1),
-	);
-	let post_key = sorted_view_key(
-		storage,
-		sort_runs(&mut txn, &view, &by_qty(), &post).unwrap().into_iter().next(),
-		RowNumber(1),
-	);
+	let row_keys = RowKeys::new(storage);
+	let pre_key = row_keys.key(None, sort_runs(&mut txn, &view, &by_qty(), &pre).unwrap().first(), RowNumber(1));
+	let post_key = row_keys.key(None, sort_runs(&mut txn, &view, &by_qty(), &post).unwrap().first(), RowNumber(1));
 	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::insert(pre.clone())])).unwrap();
 
 	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::update(pre, post)])).unwrap();
@@ -284,9 +277,10 @@ fn a_remove_deletes_only_the_removed_view_row_and_emits_the_remove() {
 
 	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::remove(inserted(&[(1, "sol", 10)]))])).unwrap();
 
+	let row_keys = RowKeys::new(storage);
 	assert_eq!(txn.rows.len(), 1);
-	assert!(!txn.rows.contains_key(&row_key(storage, RowNumber(1))));
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(2))), vec![utf8("eth"), Value::Int64(20)]);
+	assert!(!txn.rows.contains_key(&row_keys.key(None, None, RowNumber(1))));
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(2))), vec![utf8("eth"), Value::Int64(20)]);
 	assert_eq!(txn.emitted.len(), 2);
 	let (
 		emitted_view,
@@ -313,9 +307,9 @@ fn a_sorted_view_stores_rows_under_sort_keys_so_key_order_follows_the_sort_colum
 
 	assert_eq!(txn.rows.len(), 3);
 	for (row_idx, row_number) in [RowNumber(1), RowNumber(2), RowNumber(3)].into_iter().enumerate() {
-		let key = sorted_view_key(
-			storage,
-			sort_runs(&mut txn, &view, &by_qty(), &rows).unwrap().into_iter().nth(row_idx),
+		let key = RowKeys::new(storage).key(
+			None,
+			sort_runs(&mut txn, &view, &by_qty(), &rows).unwrap().get(row_idx),
 			row_number,
 		);
 		assert!(txn.rows.contains_key(&key), "row {} must be stored under its sort key", row_number.0);
@@ -342,11 +336,12 @@ fn a_partitioned_view_stores_rows_under_their_partition_key_and_registers_the_pa
 
 	sink(&view).apply(&mut txn, &positions_layout(), change(vec![Diff::insert(rows.clone())])).unwrap();
 
-	let sol_key = partitioned_key(storage, None, sol.clone(), RowNumber(1));
-	let eth_key = partitioned_key(storage, None, eth.clone(), RowNumber(2));
+	let row_keys = RowKeys::new(storage);
+	let sol_key = row_keys.key(Some(&sol), None, RowNumber(1));
+	let eth_key = row_keys.key(Some(&eth), None, RowNumber(2));
 	assert_eq!(stored(&txn, &view, &sol_key), vec![utf8("sol"), Value::Int64(10)]);
 	assert_eq!(stored(&txn, &view, &eth_key), vec![utf8("eth"), Value::Int64(20)]);
-	assert!(!txn.rows.contains_key(&row_key(storage, RowNumber(1))));
+	assert!(!txn.rows.contains_key(&row_keys.key(None, None, RowNumber(1))));
 	assert!(txn.rows.contains_key(&PartitionKey::encoded(ObjectId::view(VIEW), sol)));
 	assert!(txn.rows.contains_key(&PartitionKey::encoded(ObjectId::view(VIEW), eth)));
 	assert_eq!(txn.rows.len(), 4);
@@ -373,9 +368,10 @@ fn an_update_that_changes_a_rows_partition_moves_the_row_to_the_new_partition() 
 	)
 	.unwrap();
 
-	assert!(!txn.rows.contains_key(&partitioned_key(storage, None, sol, RowNumber(1))));
+	let row_keys = RowKeys::new(storage);
+	assert!(!txn.rows.contains_key(&row_keys.key(Some(&sol), None, RowNumber(1))));
 	assert_eq!(
-		stored(&txn, &view, &partitioned_key(storage, None, eth, RowNumber(1))),
+		stored(&txn, &view, &row_keys.key(Some(&eth), None, RowNumber(1))),
 		vec![utf8("eth"), Value::Int64(10)]
 	);
 	assert_eq!(txn.emitted.len(), 2);
@@ -407,8 +403,9 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id(
 	let eth = txn.intern(&symbols(), &[utf8("eth")]).unwrap()[0];
 	assert_ne!(sol, eth);
 	assert_eq!(txn.dictionary_values[&SYMBOLS], vec![utf8("eth"), utf8("sol")]);
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(1)))[0], sol.to_value(TypeRef::UTF8));
-	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(2)))[0], eth.to_value(TypeRef::UTF8));
+	let row_keys = RowKeys::new(storage);
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(1)))[0], sol.to_value(TypeRef::UTF8));
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(2)))[0], eth.to_value(TypeRef::UTF8));
 	let (
 		_,
 		Diff::Insert {

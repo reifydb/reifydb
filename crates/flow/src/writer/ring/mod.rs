@@ -32,7 +32,7 @@ pub fn ring_row_encoded(storage: StorageId, partition: Option<Partition>, row: R
 		partition,
 		row,
 	}
-	.encoded(None)
+	.encoded()
 }
 
 pub fn ring_row_tagged(storage: StorageId, partition: Option<Partition>, row: RowNumber) -> TaggedKey {
