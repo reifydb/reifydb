@@ -4,6 +4,7 @@
 use std::{
 	cell::RefCell,
 	collections::{BTreeMap, BTreeSet},
+	marker::PhantomData,
 	sync::{
 		Arc,
 		atomic::{AtomicBool, Ordering},
@@ -17,13 +18,17 @@ use reifydb_core::{
 		loader::{CommitLoader, CommitLoaderMessage, CommitLoaderMetrics},
 		queue::{CommitQueue, FlowQueuePosition},
 	},
-	interface::{commit::FlowWal, operator::FlowCheckpoint},
+	interface::{
+		commit::{CommitFloor, CommitLog, FlowWal, Loaded},
+		operator::FlowCheckpoint,
+	},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_model::{
 	commit::position::ReaderPosition,
 	common::{CommitVersion, SourceVersion},
+	default::flow::LOOKUP_TRACKER_ENTRIES_TESTING,
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, OperatorDef},
@@ -43,6 +48,7 @@ use reifydb_runtime::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, SendError},
 		system::{ActorConfig, ActorSpawner, ActorSystem},
+		testing::TestHarness,
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -53,6 +59,7 @@ use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
+	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},
 };
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
@@ -779,4 +786,141 @@ fn a_message_that_was_sent_never_stops_the_process() {
 	// An inverted check would abort on every healthy send.
 	let ctx = supervisor_context(CancellationToken::new());
 	expect_sent_unless_stopping(&ctx, Ok::<(), SendError<()>>(()), || "the evictor is stopped".to_string());
+}
+
+struct Idle<M>(PhantomData<fn(M)>);
+
+impl<M: Send + 'static> Actor for Idle<M> {
+	type State = ();
+	type Message = M;
+
+	fn init(&self, _ctx: &Context<M>) {}
+
+	fn handle(&self, _state: &mut (), _msg: M, _ctx: &Context<M>) -> Directive {
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+fn stopped_actor<M: Send + 'static>() -> ActorRef<M> {
+	let system = ActorSystem::testing(Clock::Real);
+	let handle = system.spawn_flow("stopped", Idle(PhantomData));
+	let actor_ref = handle.actor_ref().clone();
+	system.shutdown();
+	handle.join().unwrap();
+	actor_ref
+}
+
+struct NoCommitLog;
+
+impl CommitLog for NoCommitLog {
+	fn read(&self, _: (CommitVersion, Lsn), _: CommitVersion, _: ByteSize) -> Result<Loaded, ValueError> {
+		unreachable!("the supervisor under test never starts a flow")
+	}
+}
+
+impl CommitFloor for NoCommitLog {
+	fn position(&self) -> Option<Lsn> {
+		None
+	}
+
+	fn advance(&self, _: Lsn) {}
+}
+
+fn supervisor_with_stopped_helpers(t: &TestEngine) -> TestHarness<FlowSupervisor> {
+	// The queue starts at the newest commit, so a supervisor at version 0 is behind it and must ask the loader.
+	let engine = t.inner().clone();
+	let queue = CommitQueue::new(
+		ByteSize::from_bytes(u64::MAX),
+		true,
+		engine.done_until(),
+		LOOKUP_TRACKER_ENTRIES_TESTING as usize,
+		Clock::Real,
+	);
+	let queue_position = queue.position("flow");
+	let substrate = FlowSubstrate::with_dictionary(
+		engine.dictionary_allocators(),
+		engine.operator_state(),
+		engine.write_tracker(),
+	);
+	TestHarness::new(FlowSupervisor::new(FlowSupervisorParams {
+		view_lineage: engine.view_lineage(),
+		engine,
+		committers: Vec::new(),
+		terminal_committers: Vec::new(),
+		queue,
+		queue_position,
+		evictor: stopped_actor(),
+		loader: stopped_actor(),
+		scanner: stopped_actor(),
+		log: Arc::new(NoCommitLog),
+		log_floor: Arc::new(NoCommitLog),
+		control: PullLimit::new(),
+		polled_through: ReaderPosition::default(),
+		tracker: ObjectVersionTracker::new(),
+		flow_tracker: FlowPositionTracker::new(),
+		health: FlowHealthRegistry::new(),
+		custom_operators: CustomOperators::default(),
+		substrate,
+		operator_metrics: OperatorMetricsRegistry::new(),
+		clock: Clock::Real,
+		spawner: t.actor_system().spawner(),
+		pull_batch_bytes: ByteSize::from_bytes(u64::MAX),
+		load_batch_bytes: ByteSize::from_bytes(u64::MAX),
+		checkpoint_lag: 1,
+		checkpoint_max_age: Duration::from_milliseconds(0).unwrap(),
+		output_watermark_persist: Duration::from_seconds(3_600).unwrap(),
+		markers: None,
+	}))
+}
+
+fn engine_with_commits() -> TestEngine {
+	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::t { id: int32 }");
+	t
+}
+
+#[test]
+fn a_shutdown_that_stops_the_evictor_first_never_crashes_the_supervisor() {
+	// Shutdown stops every flow actor at once, so the supervisor may still finish a message after the evictor is
+	// gone; a panic here aborts a process that was only shutting down.
+	let t = engine_with_commits();
+	let mut supervisor = supervisor_with_stopped_helpers(&t);
+	supervisor.cancel();
+	supervisor.send(FlowSupervisorMessage::CheckStalls);
+	assert_eq!(supervisor.process_all(), [Directive::Continue]);
+}
+
+#[test]
+fn a_shutdown_that_stops_the_loader_first_never_crashes_the_supervisor() {
+	let t = engine_with_commits();
+	let mut supervisor = supervisor_with_stopped_helpers(&t);
+	supervisor.cancel();
+	supervisor.send(FlowSupervisorMessage::Wake);
+	assert_eq!(supervisor.process_all(), [Directive::Continue]);
+	assert!(supervisor.state().loading, "the wake must have asked the loader, otherwise this proves nothing");
+}
+
+#[test]
+#[should_panic(expected = "because the evictor is stopped")]
+fn an_evictor_lost_while_running_stops_the_supervisor() {
+	// Without its evictor a running database keeps every commit in memory, so this must never pass quietly.
+	let t = engine_with_commits();
+	let mut supervisor = supervisor_with_stopped_helpers(&t);
+	supervisor.send(FlowSupervisorMessage::CheckStalls);
+	supervisor.process_all();
+}
+
+#[test]
+#[should_panic(expected = "but the commit loader is stopped")]
+fn a_loader_lost_while_running_stops_the_supervisor() {
+	// Without its loader a supervisor that is behind never catches up, so every flow would silently stand still.
+	let t = engine_with_commits();
+	let mut supervisor = supervisor_with_stopped_helpers(&t);
+	supervisor.send(FlowSupervisorMessage::Wake);
+	supervisor.process_all();
 }
