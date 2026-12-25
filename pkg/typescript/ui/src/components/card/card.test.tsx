@@ -15,6 +15,13 @@ describe("Card", () => {
     const { container } = render(<Card className="custom">Content</Card>);
     expect(container.firstElementChild?.className).toContain("custom");
   });
+
+  it.each([undefined, "none", "sm", "md"] as const)("pad %s sets the space inside exactly once", (pad) => {
+    // Two space classes on one box fight, and the larger one wins whatever the page asked for.
+    const { container } = render(<Card pad={pad}>Content</Card>);
+    const spaces = container.firstElementChild!.className.split(" ").filter((name) => /^p[xytrbl]?-/.test(name));
+    expect(spaces.length).toBeLessThanOrEqual(1);
+  });
 });
 
 describe("CardHeader", () => {

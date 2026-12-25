@@ -174,7 +174,7 @@ export function MonitorDetailPage() {
             {monitorRegions.map((mr) => {
               const regionResults = checks.filter((r) => r.region_id === mr.region_id)
               return (
-                <div key={mr.region_id} className="glass-card p-4 space-y-3">
+                <Card key={mr.region_id} pad="sm" className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs uppercase tracking-wide text-text-secondary">
                       {regionLabels[mr.region_id] ?? 'Unknown region'}
@@ -194,7 +194,7 @@ export function MonitorDetailPage() {
                   <p className="font-mono text-[11px] text-text-muted">
                     Last <RelativeTime iso={mr.last_checked_at} />
                   </p>
-                </div>
+                </Card>
               )
             })}
           </div>

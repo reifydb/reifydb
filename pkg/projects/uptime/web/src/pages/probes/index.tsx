@@ -42,7 +42,7 @@ export function ProbesPage() {
       )}
 
       {probes != null && probes.length > 0 && (
-        <div className="glass-card overflow-hidden">
+        <Card pad="none" className="overflow-hidden">
           <Table>
             <TableHead>
               <TableHeader>Probe</TableHeader>
@@ -81,7 +81,7 @@ export function ProbesPage() {
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )

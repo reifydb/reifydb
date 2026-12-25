@@ -139,7 +139,7 @@ export function DashboardPage() {
       )}
 
       {monitors != null && monitors.length > 0 && (
-        <div className="glass-card overflow-hidden">
+        <Card pad="none" className="overflow-hidden">
           <Table>
             <TableHead>
               <TableHeader>Name</TableHeader>
@@ -219,7 +219,7 @@ export function DashboardPage() {
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )

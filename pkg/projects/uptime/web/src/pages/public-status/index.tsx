@@ -71,7 +71,7 @@ export function PublicStatusPage() {
         <div className="space-y-6">
           <SectionHeader size="app" title={data.title} />
           <OverallBanner statuses={data.monitors.map((m) => m.status)} />
-          <div className="glass-card divide-y divide-border-default">
+          <Card pad="none" className="divide-y divide-border-default">
             {data.monitors.map((m, index) => {
               const isOpen = expanded.has(index)
               const upCount = m.regions.filter((r) => r.status === 'up').length
@@ -144,7 +144,7 @@ export function PublicStatusPage() {
                 No monitors on this status page yet.
               </p>
             )}
-          </div>
+          </Card>
         </div>
       )}
     </PublicLayout>

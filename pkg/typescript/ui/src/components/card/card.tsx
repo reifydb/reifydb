@@ -5,19 +5,21 @@ import type { ReactNode } from "react";
 
 export interface CardProps {
   children: ReactNode;
+  pad?: "none" | "sm" | "md";
+  dark?: boolean;
   className?: string;
 }
 
-export function Card({ children, className = "" }: CardProps) {
-  return (
-    <div className={`glass-card p-6 ${className}`}>
-      {children}
-    </div>
-  );
+const pads = { none: "", sm: "p-4", md: "p-6" };
+
+export function Card({ children, pad = "md", dark = false, className = "" }: CardProps): ReactNode {
+  return <div className={`card-modern ${dark ? "data-panel text-text-primary" : ""} ${pads[pad]} ${className}`}>{children}</div>;
 }
 
-export interface CardHeaderProps extends CardProps {
+export interface CardHeaderProps {
+  children: ReactNode;
   right?: ReactNode;
+  className?: string;
 }
 
 export function CardHeader({ children, right, className = "" }: CardHeaderProps) {

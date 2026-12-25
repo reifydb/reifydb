@@ -69,7 +69,7 @@ export function StatusPagesPage() {
       )}
 
       {pages != null && pages.length > 0 && (
-        <div className="glass-card overflow-hidden">
+        <Card pad="none" className="overflow-hidden">
           <Table>
             <TableHead>
               <TableHeader>Title</TableHeader>
@@ -119,7 +119,7 @@ export function StatusPagesPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
     </div>
   )

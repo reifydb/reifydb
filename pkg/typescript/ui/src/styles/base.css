@@ -46,20 +46,13 @@
   }
 }
 
-/* ── Card ─────────────────────────────────────────────────── */
-.card-modern {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-}
-
-/* ── Card utilities ─────────────────────────────────────── */
-.glass-card {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
+@layer components {
+  .card-modern {
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+  }
 }
 
 /* ── Card nested inner ───────────────────────────────────── */
