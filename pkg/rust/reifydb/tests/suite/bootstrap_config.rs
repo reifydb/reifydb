@@ -45,9 +45,6 @@ fn a_startup_config_set_before_a_crash_shapes_the_next_boot() {
 
 		let control = path.join("control");
 		copy_dir(&path.join("db"), &control.join("db"))?;
-		for logged in ["operator.db", "single.db"] {
-			fs::remove_file(control.join("db").join(logged))?;
-		}
 		fs::remove_dir_all(control.join("db").join("wal"))?;
 		// A store saved past the missing log refuses to boot, so only multi.db with the config must stay.
 		for store in ["single.db", "operator.db"] {
