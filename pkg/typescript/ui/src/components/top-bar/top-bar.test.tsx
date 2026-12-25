@@ -44,7 +44,7 @@ describe("TopBar", () => {
   it("holds the theme switch without being asked", () => {
     // Every app needs it; as an option one app would forget it again.
     render(app("/monitors"));
-    expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Switch to/ })).toBeInTheDocument();
   });
 
   it("puts every link of the bar into the phone menu", async () => {

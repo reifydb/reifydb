@@ -29,7 +29,7 @@ describe('uptime brand', () => {
 
   it('a signed-in user can pick night in the top bar, and sign out in the user menu', async () => {
     render(<AppLinks><Navbar /></AppLinks>)
-    await userEvent.click(screen.getByRole('button', { name: 'night' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to night' }))
     expect(document.documentElement.dataset.theme).toBe('night')
     await userEvent.click(screen.getByRole('button', { name: 'alice@example.com' }))
     expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('uptime brand', () => {
     render(<PublicLayout>content</PublicLayout>)
     expect(screen.queryByRole('link', { name: 'reifydb uptime' })).toBeNull()
     expect(screen.getByText('reifydb uptime')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Switch to/ })).toBeInTheDocument()
   })
 
   it('a monitor that is down keeps moving, all others stand still', () => {

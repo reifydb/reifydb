@@ -7,7 +7,6 @@ export type ThemeChoice = "system" | "day" | "night";
 export type ResolvedTheme = "day" | "night";
 
 export interface Theme {
-  choice: ThemeChoice;
   resolved: ResolvedTheme;
   set: (choice: ThemeChoice) => void;
 }
@@ -19,6 +18,10 @@ export const THEME_SCRIPT: string = `(function(){try{var t=localStorage.getItem(
 const NIGHT_QUERY = "(prefers-color-scheme: dark)";
 const listeners = new Set<() => void>();
 
+export function systemTheme(): ResolvedTheme {
+  return window.matchMedia(NIGHT_QUERY).matches ? "night" : "day";
+}
+
 function readChoice(): ThemeChoice {
   const forced = document.documentElement.dataset.theme;
   return forced === "day" || forced === "night" ? forced : "system";
@@ -26,8 +29,7 @@ function readChoice(): ThemeChoice {
 
 function readResolved(): ResolvedTheme {
   const choice = readChoice();
-  if (choice !== "system") return choice;
-  return window.matchMedia(NIGHT_QUERY).matches ? "night" : "day";
+  return choice === "system" ? systemTheme() : choice;
 }
 
 function subscribe(notify: () => void): () => void {
@@ -56,9 +58,8 @@ function setChoice(choice: ThemeChoice) {
 }
 
 export function useTheme(): Theme {
-  const choice = useSyncExternalStore(subscribe, readChoice, () => "system" as const);
   const resolved = useSyncExternalStore(subscribe, readResolved, () => "day" as const);
-  return { choice, resolved, set: setChoice };
+  return { resolved, set: setChoice };
 }
 
 export function resolveColor(name: `--color-${string}`, element: Element): string {

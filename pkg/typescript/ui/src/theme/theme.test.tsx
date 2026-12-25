@@ -74,7 +74,7 @@ describe("useTheme", () => {
   it("a choice changes the page and survives a reload", () => {
     const { result } = renderHook(() => useTheme());
     act(() => result.current.set("night"));
-    expect(result.current).toMatchObject({ choice: "night", resolved: "night" });
+    expect(result.current).toMatchObject({ resolved: "night" });
     expect(root.dataset.theme).toBe("night");
     delete root.dataset.theme;
     expect(firstPaint()).toBe("night");
@@ -83,9 +83,9 @@ describe("useTheme", () => {
   it("system follows the system while the page is open", () => {
     // Charts repaint on resolved, so a missed system change leaves them in the old colours.
     const { result } = renderHook(() => useTheme());
-    expect(result.current).toMatchObject({ choice: "system", resolved: "day" });
+    expect(result.current).toMatchObject({ resolved: "day" });
     act(() => setSystem(true));
-    expect(result.current).toMatchObject({ choice: "system", resolved: "night" });
+    expect(result.current).toMatchObject({ resolved: "night" });
   });
 
   it("a forced choice ignores the system", () => {
@@ -127,8 +127,8 @@ describe("useTheme", () => {
   it("prerendered output is the same for every visitor", () => {
     // Server output that depends on a saved choice breaks hydration for everyone else.
     const Probe = () => {
-      const { choice, resolved } = useTheme();
-      return <p>{`${choice} ${resolved}`}</p>;
+      const { resolved } = useTheme();
+      return <p>{resolved}</p>;
     };
     const before = renderToString(<Probe />);
     localStorage.setItem(THEME_STORAGE_KEY, "night");

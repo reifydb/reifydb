@@ -19,7 +19,7 @@ describe('canvas brand', () => {
 
   it('a painter can pick night in the top bar', async () => {
     render(<BrandBar />)
-    await userEvent.click(screen.getByRole('button', { name: 'night' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to night' }))
     expect(document.documentElement.dataset.theme).toBe('night')
   })
 

@@ -47,7 +47,7 @@ export const Site: Story = {
     // The two heights must hold in a real browser, otherwise the apps drift apart again.
     await expect(canvas.getByRole("banner").getBoundingClientRect().height).toBeCloseTo(65, 0);
     await expect(canvas.queryByRole("button", { name: "Menu" })).toBeNull();
-    await expect(canvas.getByRole("group", { name: "Theme" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^Switch to/ })).toBeVisible();
   },
 };
 
@@ -83,11 +83,11 @@ export const Phone: Story = {
   async play({ canvas }) {
     // Everything but the name and the account moves behind one button, otherwise the bar overflows.
     await expect(canvas.queryByRole("link", { name: "Blog" })).toBeNull();
-    await expect(canvas.queryByRole("group", { name: "Theme" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /^Switch to/ })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Account" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Menu" }));
     const panel = within(canvas.getByRole("region", { name: "Menu" }));
-    await expect(panel.getByRole("group", { name: "Theme" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Switch to/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Get started" })).toBeVisible();
     for (const link of panel.getAllByRole("link")) {
       await expect(link.getBoundingClientRect().height, link.textContent ?? "").toBeGreaterThanOrEqual(44);
