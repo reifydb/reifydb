@@ -136,3 +136,35 @@ pub(crate) fn windowed_view_group_members_differ(member: String, fragment: Fragm
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn windowed_view_group_window_has_slots(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "WINDOW_022".to_string(),
+		rql: None,
+		message: "Windowed view group window must not set slots; each member sets a duration".to_string(),
+		column: None,
+		fragment,
+		label: Some("slots on the window".to_string()),
+		help: Some(
+			"Remove slots from the window, or create a separate view for the window over slots".to_string()
+		),
+		notes: vec!["Members are sized by time only".to_string()],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn windowed_view_group_window_kind_unsupported(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "WINDOW_023".to_string(),
+		rql: None,
+		message: "Windowed view group window must be tumbling or rolling".to_string(),
+		column: None,
+		fragment,
+		label: Some("window kind not supported".to_string()),
+		help: Some("Use a tumbling or rolling window, or create a separate view for each window".to_string()),
+		notes: vec!["Sliding and session windows cannot be shared by the members of a group".to_string()],
+		cause: None,
+		operator_chain: None,
+	}
+}

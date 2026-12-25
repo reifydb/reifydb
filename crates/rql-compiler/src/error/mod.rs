@@ -105,6 +105,16 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
+	#[error("Windowed view group window must not set slots")]
+	WindowedViewGroupWindowHasSlots {
+		fragment: Fragment,
+	},
+
+	#[error("Windowed view group window must be tumbling or rolling")]
+	WindowedViewGroupWindowKindUnsupported {
+		fragment: Fragment,
+	},
+
 	#[error("Windowed view group window must be on the main chain")]
 	WindowedViewGroupWindowNotOnMainChain {
 		fragment: Fragment,

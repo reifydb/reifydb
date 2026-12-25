@@ -21,7 +21,8 @@ use crate::error::{
 			windowed_view_group_duplicate_duration, windowed_view_group_members_differ,
 			windowed_view_group_no_members, windowed_view_group_requires_one_window,
 			windowed_view_group_window_has_duration, windowed_view_group_window_has_immutable,
-			windowed_view_group_window_has_pane, windowed_view_group_window_not_on_main_chain,
+			windowed_view_group_window_has_pane, windowed_view_group_window_has_slots,
+			windowed_view_group_window_kind_unsupported, windowed_view_group_window_not_on_main_chain,
 		},
 		window::{
 			window_immutable_not_smaller_than_drop, window_immutable_not_smaller_than_window,
@@ -101,6 +102,12 @@ impl IntoDiagnostic for RqlError {
 			RqlError::WindowedViewGroupWindowHasPane {
 				fragment,
 			} => windowed_view_group_window_has_pane(fragment),
+			RqlError::WindowedViewGroupWindowHasSlots {
+				fragment,
+			} => windowed_view_group_window_has_slots(fragment),
+			RqlError::WindowedViewGroupWindowKindUnsupported {
+				fragment,
+			} => windowed_view_group_window_kind_unsupported(fragment),
 			RqlError::WindowedViewGroupWindowNotOnMainChain {
 				fragment,
 			} => windowed_view_group_window_not_on_main_chain(fragment),

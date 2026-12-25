@@ -122,14 +122,20 @@ fn inject_member(as_clause: &mut AstStatement, member: &AstWindowedViewGroupMemb
 	let with = match &mut as_clause.nodes[index] {
 		Ast::Apply(apply) => {
 			let with = apply.with.as_mut().expect("a windowed apply carries a with block");
-			if !window_entry_is_tumbling_or_rolling(with) {
-				unimplemented!("windowed view groups support tumbling and rolling windows only");
+			if let Some(entry) = unsupported_window_entry(with) {
+				return Err(RqlError::WindowedViewGroupWindowKindUnsupported {
+					fragment: entry_fragment(entry),
+				}
+				.into());
 			}
 			with
 		}
 		Ast::Window(window) => {
 			if !matches!(window.kind, AstWindowKind::Tumbling | AstWindowKind::Rolling) {
-				unimplemented!("windowed view groups support tumbling and rolling windows only");
+				return Err(RqlError::WindowedViewGroupWindowKindUnsupported {
+					fragment: window.token.to_owned(),
+				}
+				.into());
 			}
 			window.with.get_or_insert_with(|| AstOperatorWith {
 				token: member.token.clone(),
@@ -159,7 +165,12 @@ fn inject_member(as_clause: &mut AstStatement, member: &AstWindowedViewGroupMemb
 				}
 				.into());
 			}
-			Some("slots") => unimplemented!("windowed view groups support time-sized windows only"),
+			Some("slots") => {
+				return Err(RqlError::WindowedViewGroupWindowHasSlots {
+					fragment: entry.key.fragment(),
+				}
+				.into());
+			}
 			_ => {}
 		}
 	}
@@ -185,10 +196,10 @@ fn is_windowed(node: &Ast) -> bool {
 	}
 }
 
-fn window_entry_is_tumbling_or_rolling(with: &AstOperatorWith) -> bool {
-	with.entries.iter().any(|entry| {
+fn unsupported_window_entry(with: &AstOperatorWith) -> Option<&AstOperatorWithEntry> {
+	with.entries.iter().find(|entry| {
 		key_text(entry) == Some("window")
-			&& matches!(&entry.value, Some(AstOperatorWithValue::Word(token)) if {
+			&& !matches!(&entry.value, Some(AstOperatorWithValue::Word(token)) if {
 				let kind = token.fragment.text();
 				kind.eq_ignore_ascii_case("tumbling") || kind.eq_ignore_ascii_case("rolling")
 			})
