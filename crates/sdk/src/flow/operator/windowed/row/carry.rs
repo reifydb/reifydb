@@ -184,11 +184,30 @@ where
 				continue;
 			}
 			let runner = &mut member.runner;
-			if let Some(first_admitted) = member.scope.store(ctx, |store| runner.admit(store, &routed))? {
+			if let Some(first_admitted) = member.scope.store(ctx, |store| runner.admit(store))? {
 				home.seal_member_below(member.state, first_admitted.to_order());
 			}
 			member.routed = Some(routed);
 		}
+		Ok(())
+	}
+
+	fn close_change(
+		member: &mut CarryMember<A>,
+		ctx: &mut impl GuestContext,
+		newest: A::Coord,
+		home: &mut Home<A, Self>,
+	) -> Result<(), SdkError> {
+		let CarryMember {
+			scope,
+			state,
+			engine,
+			runner,
+			..
+		} = member;
+		scope.store(ctx, |store| {
+			home.lend(*state, engine, |engine| runner.close_change(engine, store, newest))
+		})?;
 		Ok(())
 	}
 

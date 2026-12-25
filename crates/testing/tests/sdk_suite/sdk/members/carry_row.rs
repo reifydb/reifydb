@@ -1291,6 +1291,14 @@ fn slot_carry_views_on_the_row_driver_emit_what_the_old_driver_emits_and_start_f
 	assert_pinned("slots", &observed, SLOTS);
 	assert_eq!(compared, 23, "the batches must reach open, update, rollover, late row, remove and seal");
 
+	let jumped = change().insert(slot_row(11, "ETH", 120, 7.0)).build();
+	let fresh = new_single.apply(jumped.clone()).expect("the row driver applies");
+	assert_eq!(carried(&layout, &fresh)[0].2, Some(4.0), "the window open before the jump carries into it");
+	let fresh = new_group.apply_members(jumped).expect("the row driver applies");
+	for (member, fresh) in fresh.iter().enumerate() {
+		assert_eq!(carried(&layout, fresh)[0].2, Some(4.0), "member {member} jumps from an open window");
+	}
+
 	let resumed = change().insert(slot_row(10, "BTC", 120, 7.0)).build();
 	let fresh = new_single.apply(resumed.clone()).expect("the row driver applies");
 	assert_eq!(carried(&layout, &fresh)[0].2, None, "a slot pair paused past window and drop starts fresh");

@@ -402,3 +402,4 @@ fn a_window_folded_by_a_seal_takes_no_further_events() {
 }
 
 mod batches;
+mod slots;

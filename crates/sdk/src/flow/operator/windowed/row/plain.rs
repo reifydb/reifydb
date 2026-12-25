@@ -118,6 +118,15 @@ where
 		Ok(())
 	}
 
+	fn close_change(
+		member: &mut PlainMember<A>,
+		ctx: &mut impl GuestContext,
+		newest: A::Coord,
+		home: &mut Home<A, Self>,
+	) -> Result<(), SdkError> {
+		member.close_change(ctx, newest, home)
+	}
+
 	fn on_timer(
 		member: &mut PlainMember<A>,
 		aggregator: &A,

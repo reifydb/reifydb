@@ -62,6 +62,13 @@ pub trait DriverStage<A: WindowedOperator>: StageMember<A> + Sized {
 		home: &mut Home<A, Self>,
 	) -> Result<(), SdkError>;
 
+	fn close_change(
+		member: &mut Self::Member,
+		ctx: &mut impl GuestContext,
+		newest: A::Coord,
+		home: &mut Home<A, Self>,
+	) -> Result<(), SdkError>;
+
 	fn on_timer(
 		member: &mut Self::Member,
 		aggregator: &A,

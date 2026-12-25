@@ -5,6 +5,7 @@ use reifydb_codec::key::encoded::{EncodedKey, IntoEncodedKey};
 use reifydb_flow_window::{
 	driver::rows::WindowDiff,
 	engine::tumbling::home::{SlotHome, cell::outlives},
+	state::seal::domain::SealDomain,
 };
 use reifydb_model::{
 	common::WindowRequirements, interface::catalog::flow::OperatorId, metrics::heap::OperatorSample,
@@ -81,6 +82,7 @@ where
 			aggregator,
 			members,
 			cells,
+			newest: None,
 		})
 	}
 
@@ -92,6 +94,7 @@ where
 			aggregator,
 			members,
 			cells,
+			..
 		} = self;
 		let mut home = match cells {
 			Some(housing) => {
@@ -113,6 +116,7 @@ where
 			aggregator,
 			members,
 			cells,
+			newest,
 		} = self;
 		let mut extracted = None;
 		let mut home = SlotHome::default();
@@ -124,13 +128,25 @@ where
 			home.preload::<A::Coord>(&mut GuestAsHost(ctx), pairs)?;
 			S::admit(members, ctx, diffs, &mut home)?;
 		}
-		for member in members {
+		for member in members.iter_mut() {
 			let Some((inserts, updates, removes)) =
 				S::apply(member, aggregator, ctx, &change, &mut extracted, &mut home)?
 			else {
 				continue;
 			};
 			Self::emit_batches(ctx, S::scope(member).target(), &inserts, &updates, &removes)?;
+		}
+		if !A::Coord::arms_timer() {
+			let place = ctx.batch_place();
+			let earlier = newest.take().filter(|_| place.continues);
+			*newest = extracted.iter().flatten().filter_map(WindowDiff::newest).max().max(earlier);
+			if !place.more
+				&& let Some(newest) = newest.take()
+			{
+				for member in members {
+					S::close_change(member, ctx, newest, &mut home)?;
+				}
+			}
 		}
 		home.flush::<A::Coord>(&mut GuestAsHost(ctx))?;
 		Ok(())

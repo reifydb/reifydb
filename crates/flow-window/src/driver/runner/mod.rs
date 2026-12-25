@@ -127,25 +127,11 @@ where
 		route_extracted(diffs, self.size, self.slide)
 	}
 
-	fn watermark(store: &mut dyn WindowStore, newest: Option<C>, seal_span: C::SealSpan) -> Result<C, ValueError> {
-		if !C::arms_timer()
-			&& let Some(newest) = newest
-		{
-			C::observe(store, newest, seal_span)?;
-		}
-		C::operator_watermark(store)
-	}
-
-	pub fn admit<G, X>(
-		&mut self,
-		store: &mut dyn WindowStore,
-		routed: &Routed<G, C, X>,
-	) -> Result<Option<C>, ValueError> {
+	pub fn admit(&mut self, store: &mut dyn WindowStore) -> Result<Option<C>, ValueError> {
 		let Some(seal_span) = self.seal_span else {
 			return Ok(None);
 		};
-		let newest = routed.buckets.keys().map(|(_, span)| span.start).max();
-		let operator_watermark = Self::watermark(store, newest, seal_span)?;
+		let operator_watermark = C::operator_watermark(store)?;
 		self.admitted = Some(operator_watermark);
 		Ok(Some(C::first_admitted(operator_watermark, seal_span)))
 	}
@@ -188,10 +174,7 @@ where
 		};
 		let operator_watermark = match self.admitted.take() {
 			Some(operator_watermark) => operator_watermark,
-			None => {
-				let newest = routed.buckets.keys().map(|(_, span)| span.start).max();
-				Self::watermark(store, newest, seal_span)?
-			}
+			None => C::operator_watermark(store)?,
 		};
 		let first_admitted = C::first_admitted(operator_watermark, seal_span);
 		engine.seal_below(first_admitted.to_order());
@@ -208,25 +191,27 @@ where
 		routed.arrival.retain(|window| buckets.contains_key(window));
 		self.sealed_drops.note(dropped);
 		if !C::arms_timer() {
-			let out = finish(engine, store, routed)?;
-			self.close_inline(engine, store, operator_watermark, seal_span)?;
-			return Ok(out);
+			return finish(engine, store, routed);
 		}
 		rearming::<_, C, _>(engine, store, seal_span, |engine, store| finish(engine, store, routed))
 	}
 
-	fn close_inline<G, A, St>(
+	pub fn close_change<G, A, St>(
 		&mut self,
 		engine: &mut TumblingEngine<G, C, A, St>,
 		store: &mut dyn WindowStore,
-		operator_watermark: C,
-		seal_span: C::SealSpan,
+		newest: C,
 	) -> Result<(), ValueError>
 	where
 		G: Clone + Eq + Ord + Hash + Debug + StateCodec,
 		A: WindowAccumulator,
 		St: Stage,
 	{
+		let Some(seal_span) = self.seal_span else {
+			return Ok(());
+		};
+		C::observe(store, newest.floor_to(self.slide.unwrap_or(self.size)), seal_span)?;
+		let operator_watermark = C::operator_watermark(store)?;
 		if close_through(engine, store, operator_watermark, seal_span, usize::MAX, true)? {
 			self.forget_pass_pending = true;
 		}

@@ -89,6 +89,7 @@ where
 	aggregator: A,
 	members: Vec<S::Member>,
 	cells: Option<Housing>,
+	newest: Option<A::Coord>,
 }
 
 struct Housing {

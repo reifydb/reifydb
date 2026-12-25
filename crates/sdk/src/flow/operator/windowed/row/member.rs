@@ -219,6 +219,28 @@ where
 		Ok(Some(<A::Coord as SealDomain>::first_admitted(watermark, seal_span).to_order()))
 	}
 
+	pub(crate) fn close_change(
+		&mut self,
+		ctx: &mut impl GuestContext,
+		newest: A::Coord,
+		home: &mut SlotHome<A::Accumulator>,
+	) -> Result<(), SdkError> {
+		let Self {
+			scope,
+			state,
+			engine,
+			runner: Some(runner),
+			..
+		} = self
+		else {
+			unreachable!("create refuses a rolling window over slots")
+		};
+		scope.store(ctx, |store| {
+			home.lend(*state, engine, |engine| runner.close_change(engine, store, newest))
+		})?;
+		Ok(())
+	}
+
 	pub(crate) fn on_timer(
 		&mut self,
 		aggregator: &A,

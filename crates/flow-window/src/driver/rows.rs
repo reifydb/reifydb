@@ -131,6 +131,21 @@ impl<G, C, X> WindowDiff<G, C, X> {
 		};
 		first.iter().chain(second)
 	}
+
+	pub fn newest(&self) -> Option<C>
+	where
+		C: Copy + Ord,
+	{
+		let (first, second): (&[Option<C>], &[Option<C>]) = match self {
+			WindowDiff::Insert(columns) | WindowDiff::Remove(columns) => (columns.coords(), &[]),
+			WindowDiff::Update {
+				pre,
+				post,
+			} => (pre.coords(), post.coords()),
+			WindowDiff::Retract(_) => (&[], &[]),
+		};
+		first.iter().chain(second).copied().flatten().max()
+	}
 }
 
 pub trait WindowRows {
