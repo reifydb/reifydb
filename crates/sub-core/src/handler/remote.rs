@@ -15,6 +15,8 @@ use reifydb_model::interface::catalog::{
 use reifydb_engine::remote::position::remap;
 use reifydb_rql_syntax::print::map::SourceMap;
 #[cfg(not(reifydb_single_threaded))]
+use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
+#[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::ValueError;
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::reifydb_assertions;
@@ -155,15 +157,21 @@ async fn run_remote_proxy<S: WireSink>(
 		registry_push.push_payload(ephemeral_subscription_id, payload)
 	})
 	.await;
-	end_remote_proxy(proxied);
-	registry.close(ephemeral_subscription_id);
+	end_remote_proxy(&registry, ephemeral_subscription_id, proxied);
 }
 
 #[cfg(not(reifydb_single_threaded))]
-pub(crate) fn end_remote_proxy(result: Result<(), ValueError>) {
+pub(crate) fn end_remote_proxy<S: WireSink>(
+	registry: &EphemeralSubscriptionRegistry<S>,
+	ephemeral_subscription_id: EphemeralSubscriptionId,
+	result: Result<(), ValueError>,
+) {
 	match result {
-		Ok(()) => {}
-		Err(error) if error.0.code == "CONNECTION_LOST" => {}
-		Err(error) => panic!("remote subscription proxy failed: {error}"),
+		Err(error) if error.0.code != "CONNECTION_LOST" => {
+			registry.terminate(&ephemeral_subscription_id, *error.0);
+		}
+		_ => {
+			registry.close(ephemeral_subscription_id);
+		}
 	}
 }
