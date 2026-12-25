@@ -12,6 +12,7 @@ import { ThemeSwitch } from "../theme-switch/index.js";
 export interface TopBarProps {
   size: "site" | "app";
   width?: "full" | "wide" | "narrow";
+  look?: "band" | "page";
   brand: { name: string; href?: string };
   links?: NavEntry[];
   right?: ReactNode;
@@ -26,6 +27,8 @@ const widths = {
   narrow: "[--bar-pad:1rem] sm:[--bar-pad:max(1.5rem,calc((100%-48rem)/2+1.5rem))] lg:[--bar-pad:max(2rem,calc((100%-48rem)/2+2rem))]",
 };
 
+const grounds = { band: "bg-bg-secondary", page: "border-x bg-bg-primary" };
+
 const inPanel = "static! block! h-auto! w-full! overflow-visible! border-r-0! border-b";
 
 const holdsCurrent = (path: string | undefined, entry: NavEntry): boolean =>
@@ -36,7 +39,7 @@ const forPanel = (path: string | undefined, entry: NavEntry): NavEntry =>
     ? { ...entry, open: true, items: entry.items.map((item) => forPanel(path, item)) }
     : { ...entry, current: isCurrent(path, entry, "start") };
 
-export function TopBar({ size, width = "full", brand, links = [], right, account, pages = [], children }: TopBarProps): ReactNode {
+export function TopBar({ size, width = "full", look: ground = "band", brand, links = [], right, account, pages = [], children }: TopBarProps): ReactNode {
   const site = size === "site";
   const path = usePath();
   const id = useId();
@@ -84,7 +87,7 @@ export function TopBar({ size, width = "full", brand, links = [], right, account
     }`;
 
   return (
-    <header ref={header} className={`sticky top-0 z-40 w-full border-b border-border-default bg-bg-secondary *:border-b-0 ${widths[width]}`}>
+    <header ref={header} className={`sticky top-0 z-40 w-full border-b border-border-default *:border-b-0 ${grounds[ground]} ${widths[width]}`}>
       <div className={`flex items-center gap-6 px-[var(--bar-pad)] ${site ? "h-[64px]" : "h-[48px]"}`}>
         {brand.href === undefined ? name : <AppLink href={brand.href} className="flex min-h-11 shrink-0 items-center">{name}</AppLink>}
         <nav aria-label="Main" className="hidden h-full lg:flex">

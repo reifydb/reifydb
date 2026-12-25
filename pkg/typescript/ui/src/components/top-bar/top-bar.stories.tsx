@@ -67,6 +67,19 @@ export const App: Story = {
 
 export const Day: Story = { globals: { theme: "day" } };
 
+export const PageLook: Story = {
+  args: { look: "page" },
+  async play({ canvas }) {
+    // On a framed page a bar in its own colour floats like a slab, so it must take the page's colour and lines.
+    const bar = canvas.getByRole("banner");
+    const style = getComputedStyle(bar);
+    await expect(style.backgroundColor).toBe(getComputedStyle(document.documentElement).backgroundColor);
+    await expect(style.borderLeftColor).toBe(style.borderBottomColor);
+    await expect([style.borderLeftWidth, style.borderRightWidth]).toEqual(["1px", "1px"]);
+    await expect(bar.getBoundingClientRect().height).toBeCloseTo(65, 0);
+  },
+};
+
 export const OpenMenu: Story = {
   async play({ canvas }) {
     // A menu cut off by the bar or placed under the page can never be clicked.
