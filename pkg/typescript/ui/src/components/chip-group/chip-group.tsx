@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import type { ReactNode } from "react";
 import { Chip } from "../chip/chip.js";
 
 export interface ChipGroupOption {
   value: string;
-  label: string;
+  label: ReactNode;
+  disabled?: boolean;
 }
 
 interface ChipGroupBaseProps {
@@ -31,7 +33,7 @@ export function ChipGroup(props: ChipGroupProps) {
   const { options, className = "" } = props;
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
       {options.map((option) => {
         const isActive = props.multiple
           ? props.value.includes(option.value)
@@ -49,7 +51,7 @@ export function ChipGroup(props: ChipGroupProps) {
         };
 
         return (
-          <Chip key={option.value} active={isActive} onClick={handleClick}>
+          <Chip key={option.value} active={isActive} disabled={option.disabled} onClick={handleClick}>
             {option.label}
           </Chip>
         );

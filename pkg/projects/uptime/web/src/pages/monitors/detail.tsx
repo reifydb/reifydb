@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Pause, Pencil, Play, Trash2 } from 'lucide-react'
 import { useDeleteMonitor, useUpdateMonitor } from '@/hooks/use-monitors'
@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   CardContent,
+  ChipGroup,
   EmptyState,
   Loading,
   Table,
@@ -199,20 +200,14 @@ export function MonitorDetailPage() {
           <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="label-uppercase text-xs text-text-muted">Recent checks</h2>
             {monitorRegions.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">
-                <FilterChip active={regionFilter == null} onClick={() => setRegionFilter(null)}>
-                  All regions
-                </FilterChip>
-                {monitorRegions.map((mr) => (
-                  <FilterChip
-                    key={mr.region_id}
-                    active={regionFilter === mr.region_id}
-                    onClick={() => setRegionFilter(mr.region_id)}
-                  >
-                    {regionLabels[mr.region_id] ?? 'Unknown'}
-                  </FilterChip>
-                ))}
-              </div>
+              <ChipGroup
+                options={[
+                  { value: '', label: 'All regions' },
+                  ...monitorRegions.map((mr) => ({ value: mr.region_id, label: regionLabels[mr.region_id] ?? 'Unknown' })),
+                ]}
+                value={regionFilter ?? ''}
+                onChange={(id) => setRegionFilter(id || null)}
+              />
             )}
           </div>
           {probeNamesError != null && (
@@ -262,30 +257,5 @@ export function MonitorDetailPage() {
         </CardContent>
       </Card>
     </div>
-  )
-}
-
-function FilterChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide ${
-        active
-          ? 'border-action bg-action text-on-action'
-          : 'border-border-default bg-bg-secondary text-text-muted hover:text-text-primary'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

@@ -2,7 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 import { useState } from "react";
+import { expect } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Badge } from "../badge/index.js";
 import { ChipGroup } from "./chip-group.js";
 
 const meta = {
@@ -52,5 +54,26 @@ export const Interactive: Story = {
         onChange={setValue}
       />
     );
+  },
+};
+
+export const OnPhone: Story = {
+  globals: { viewport: { value: "phone" } },
+  args: {
+    options: [
+      { value: "typescript", label: "TypeScript" },
+      { value: "rust", label: <>Rust <Badge variant="coming-soon">Coming soon</Badge></> },
+      { value: "python", label: <>Python <Badge variant="coming-soon">Coming soon</Badge></> },
+      { value: "go", label: "Go", disabled: true },
+    ],
+    value: "typescript",
+  },
+  async play({ canvas }) {
+    // Round chips next to square buttons look like another product, so the corners must match.
+    for (const chip of canvas.getAllByRole("button")) {
+      await expect(getComputedStyle(chip).borderRadius).toBe("2px");
+      await expect(getComputedStyle(chip).fontFamily).toContain("Mono");
+      await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    }
   },
 };

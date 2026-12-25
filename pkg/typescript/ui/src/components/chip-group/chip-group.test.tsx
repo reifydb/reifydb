@@ -40,4 +40,41 @@ describe("ChipGroup", () => {
     );
     expect(container.firstElementChild?.className).toContain("gap-4");
   });
+
+  it("tells a screen reader which options are active", () => {
+    // Colour alone must not carry the state, for one choice as well as for several.
+    const pressed = () => screen.getAllByRole("button").map((b) => b.getAttribute("aria-pressed"));
+    const { rerender } = render(<ChipGroup options={options} value="b" onChange={() => {}} />);
+    expect(pressed()).toEqual(["false", "true", "false"]);
+    rerender(<ChipGroup multiple options={options} value={["a", "c"]} onChange={() => {}} />);
+    expect(pressed()).toEqual(["true", "false", "true"]);
+  });
+
+  it("with several choices, a click adds one or takes it away again", async () => {
+    // A click must never drop the other choices, otherwise a monitor loses its regions.
+    const onChange = vi.fn();
+    render(<ChipGroup multiple options={options} value={["a", "b"]} onChange={onChange} />);
+    await userEvent.click(screen.getByText("Gamma"));
+    expect(onChange).toHaveBeenLastCalledWith(["a", "b", "c"]);
+    await userEvent.click(screen.getByText("Alpha"));
+    expect(onChange).toHaveBeenLastCalledWith(["b"]);
+  });
+
+  it("does not submit a form around it", async () => {
+    // A button without a type submits, so picking a region would save a half-filled monitor.
+    const onSubmit = vi.fn((e) => e.preventDefault());
+    render(<form onSubmit={onSubmit}><ChipGroup options={options} value="a" onChange={() => {}} /></form>);
+    await userEvent.click(screen.getByText("Beta"));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("a disabled option cannot be picked", async () => {
+    // Only one of the options may be off; the others must still work.
+    const onChange = vi.fn();
+    render(<ChipGroup options={[options[0], { ...options[1], disabled: true }]} value="b" onChange={onChange} />);
+    await userEvent.click(screen.getByText("Beta"));
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText("Alpha"));
+    expect(onChange).toHaveBeenCalledWith("a");
+  });
 });

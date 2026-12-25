@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Monitor, MonitorInput, MonitorKind } from '@/lib/types'
 import { useRegions } from '@/store/realtime'
-import { Button, Card, CardContent, Input, Select } from '@reifydb/ui'
+import { Button, Card, CardContent, ChipGroup, Input, Select } from '@reifydb/ui'
 
 const TARGET_LABEL: Record<MonitorKind, { label: string; placeholder: string }> = {
   http: { label: 'URL', placeholder: 'https://example.com/health' },
@@ -144,14 +144,6 @@ export function MonitorForm({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setState((prev) => ({ ...prev, [key]: value }))
 
-  const toggleRegion = (id: string) =>
-    setState((prev) => ({
-      ...prev,
-      regions: prev.regions.includes(id)
-        ? prev.regions.filter((r) => r !== id)
-        : [...prev.regions, id],
-    }))
-
   function submit(e: FormEvent) {
     e.preventDefault()
     const problem = validate(state)
@@ -270,26 +262,12 @@ export function MonitorForm({
             {regionCatalog.length === 0 ? (
               <p className="text-xs text-text-muted">No checker regions available yet.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {regionCatalog.map((region) => {
-                  const selected = state.regions.includes(region.id)
-                  return (
-                    <button
-                      key={region.id}
-                      type="button"
-                      onClick={() => toggleRegion(region.id)}
-                      aria-pressed={selected}
-                      className={`border px-3 py-1.5 font-mono text-xs uppercase tracking-wide ${
-                        selected
-                          ? 'border-action bg-action text-on-action'
-                          : 'border-border-default bg-bg-secondary text-text-secondary hover:border-action'
-                      }`}
-                    >
-                      {region.label}
-                    </button>
-                  )
-                })}
-              </div>
+              <ChipGroup
+                multiple
+                options={regionCatalog.map((region) => ({ value: region.id, label: region.label }))}
+                value={state.regions}
+                onChange={(regions) => set('regions', regions)}
+              />
             )}
             <p className="text-xs text-text-muted">
               {state.regions.length} {state.regions.length === 1 ? 'region' : 'regions'} selected · each
