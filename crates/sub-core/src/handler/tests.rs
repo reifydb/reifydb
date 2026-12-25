@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
-use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},

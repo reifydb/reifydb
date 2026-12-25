@@ -9,9 +9,9 @@ use reifydb_codec::frame::Frame;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::actors::server::Operation;
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_model::metrics::execution::ExecutionMetrics;
-#[cfg(not(reifydb_single_threaded))]
 use reifydb_engine::call::call_rql;
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_model::metrics::execution::ExecutionMetrics;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::identity::IdentityId};
 

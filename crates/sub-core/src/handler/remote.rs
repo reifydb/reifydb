@@ -8,11 +8,11 @@ use reifydb_client::{
 	EphemeralSubscriptionConfig as ClientEphemeralSubscriptionConfig, HydrationConfig as ClientHydrationConfig,
 	Linger as ClientLinger, Throttle as ClientThrottle,
 };
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_engine::remote::position::remap;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-#[cfg(not(reifydb_single_threaded))]
-use reifydb_engine::remote::position::remap;
 use reifydb_rql_syntax::print::map::SourceMap;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;

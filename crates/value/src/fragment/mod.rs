@@ -194,7 +194,7 @@ impl Fragment {
 		Fragment::derived(text, self)
 	}
 
-	pub(crate) fn into_statement(self) -> Fragment {
+	pub fn into_statement(self) -> Fragment {
 		match self {
 			Fragment::Derived {
 				text,

@@ -151,6 +151,9 @@ impl PortEncode for Fragment {
 				writer.u8(FRAGMENT_INTERNAL);
 				text.as_ref().encode(writer)
 			}
+			Fragment::Derived {
+				..
+			} => self.clone().into_statement().encode(writer),
 		}
 	}
 }
