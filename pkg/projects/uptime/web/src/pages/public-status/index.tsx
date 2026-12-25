@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api'
 import type { DailyUptime } from '@/lib/types'
 import { RelativeTime } from '@/components/relative-time'
 import { PublicLayout } from '@/components/layout/public-layout'
-import { Card, EmptyState, Loading } from '@reifydb/ui'
+import { Card, EmptyState, Loading, SectionHeader } from '@reifydb/ui'
 import { DailyUptimeBar } from '@/components/status/daily-uptime-bar'
 import { StatusBadge } from '@/components/status/status-badge'
 import { UptimePercent } from '@/components/status/uptime-percent'
@@ -69,7 +69,7 @@ export function PublicStatusPage() {
 
       {data != null && (
         <div className="space-y-6">
-          <h1 className="text-2xl">{data.title}</h1>
+          <SectionHeader size="app" title={data.title} />
           <OverallBanner statuses={data.monitors.map((m) => m.status)} />
           <div className="glass-card divide-y divide-border-default">
             {data.monitors.map((m, index) => {

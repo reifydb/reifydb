@@ -11,7 +11,7 @@ import {
 import { useLiveMonitors } from '@/store/realtime'
 import { errorMessage, rethrowUnrecorded } from '@/lib/errors'
 import type { StatusPage, StatusPageInput } from '@/lib/types'
-import { Button, Card, CardContent, Input, Loading } from '@reifydb/ui'
+import { Button, Card, CardContent, Input, Loading, SectionHeader } from '@reifydb/ui'
 
 function slugify(value: string): string {
   return value
@@ -165,7 +165,7 @@ export function StatusPageNewPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl">New status page</h1>
+      <SectionHeader size="app" title="New status page" />
       <StatusPageForm
         submitting={isPending}
         submitError={error == null ? null : errorMessage(error)}
@@ -194,7 +194,7 @@ export function StatusPageEditPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl">Edit {page.title}</h1>
+      <SectionHeader size="app" title={`Edit ${page.title}`} />
       <StatusPageForm
         page={page}
         submitting={isPending}

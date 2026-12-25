@@ -6,6 +6,7 @@ import { useCreateMonitor } from '@/hooks/use-monitors'
 import { errorMessage, rethrowUnrecorded } from '@/lib/errors'
 import type { MonitorInput } from '@/lib/types'
 import { MonitorForm } from './monitor-form.tsx'
+import { SectionHeader } from '@reifydb/ui'
 
 export function MonitorNewPage() {
   const navigate = useNavigate()
@@ -20,7 +21,7 @@ export function MonitorNewPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl">New monitor</h1>
+      <SectionHeader size="app" title="New monitor" />
       <MonitorForm
         submitting={isPending}
         submitError={error == null ? null : errorMessage(error)}

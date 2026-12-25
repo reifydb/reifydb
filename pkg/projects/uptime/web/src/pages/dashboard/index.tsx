@@ -21,6 +21,7 @@ import {
   Card,
   EmptyState,
   Loading,
+  SectionHeader,
   Table,
   TableBody,
   TableCell,
@@ -105,15 +106,18 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl">Monitors</h1>
-        <Link to="/monitors/new">
-          <Button>
-            <Plus className="h-4 w-4" />
-            New monitor
-          </Button>
-        </Link>
-      </div>
+      <SectionHeader
+        size="app"
+        title="Monitors"
+        badge={
+          <Link to="/monitors/new">
+            <Button>
+              <Plus className="h-4 w-4" />
+              New monitor
+            </Button>
+          </Link>
+        }
+      />
 
       {monitors == null && <Loading />}
 

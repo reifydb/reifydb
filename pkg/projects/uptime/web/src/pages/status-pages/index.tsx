@@ -10,6 +10,7 @@ import {
   Card,
   EmptyState,
   Loading,
+  SectionHeader,
   Table,
   TableBody,
   TableCell,
@@ -29,15 +30,18 @@ export function StatusPagesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl">Status pages</h1>
-        <Link to="/status-pages/new">
-          <Button>
-            <Plus className="h-4 w-4" />
-            New status page
-          </Button>
-        </Link>
-      </div>
+      <SectionHeader
+        size="app"
+        title="Status pages"
+        badge={
+          <Link to="/status-pages/new">
+            <Button>
+              <Plus className="h-4 w-4" />
+              New status page
+            </Button>
+          </Link>
+        }
+      />
 
       {isLoading && <Loading />}
       {error != null && (

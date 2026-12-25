@@ -3,45 +3,51 @@
 
 import type { ReactNode } from "react";
 
-interface SectionBarProps {
-  size?: "bar";
+interface TitleProps {
   title: string;
-  badge?: ReactNode;
-  className?: string;
-}
-
-interface SectionTitleProps {
-  size: "section" | "page";
-  title: string;
-  eyebrow?: string;
   text?: string;
   badge?: ReactNode;
   className?: string;
 }
 
-export type SectionHeaderProps = SectionBarProps | SectionTitleProps;
+interface AppTitleProps extends TitleProps {
+  size: "app";
+  tag?: ReactNode;
+}
 
-export function SectionHeader(props: SectionHeaderProps) {
-  if (props.size === "section" || props.size === "page") {
-    const { size, title, eyebrow, text, badge, className = "" } = props;
-    const page = size === "page";
-    const Heading = page ? "h1" : "h2";
+interface SiteTitleProps extends TitleProps {
+  size: "section" | "page";
+  eyebrow?: string;
+}
+
+export type SectionHeaderProps = AppTitleProps | SiteTitleProps;
+
+export function SectionHeader(props: SectionHeaderProps): ReactNode {
+  const { title, text, badge, className = "" } = props;
+  if (props.size === "app") {
     return (
-      <header className={`flex flex-wrap items-end justify-between gap-4 ${page ? "border-b border-border-default pb-6" : ""} ${className}`}>
+      <header className={`flex flex-wrap items-center justify-between gap-4 ${className}`}>
         <div className="min-w-0">
-          {eyebrow && <p className="mb-2 font-mono text-xs text-text-muted">{eyebrow}</p>}
-          <Heading className={`text-balance text-text-primary ${page ? "text-3xl tracking-[-0.01em] sm:text-4xl" : "text-2xl font-bold tracking-tight"}`}>{title}</Heading>
-          {text && <p className={`max-w-2xl text-text-secondary ${page ? "mt-3 leading-relaxed" : "mt-2 text-sm"}`}>{text}</p>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere text-text-primary">{title}</h1>
+            {props.tag}
+          </div>
+          {text && <p className="mt-1 max-w-2xl text-sm text-text-secondary">{text}</p>}
         </div>
         {badge}
       </header>
     );
   }
-  const { title, badge, className = "" } = props;
+  const page = props.size === "page";
+  const Heading = page ? "h1" : "h2";
   return (
-    <div className={`flex items-center justify-between bg-bg-tertiary px-3 py-2.5 rounded-md ${className}`}>
-      <span className="text-xs font-semibold text-text-secondary">{title}</span>
+    <header className={`flex flex-wrap items-end justify-between gap-4 ${page ? "border-b border-border-default pb-6" : ""} ${className}`}>
+      <div className="min-w-0">
+        {props.eyebrow && <p className="mb-2 font-mono text-xs text-text-muted">{props.eyebrow}</p>}
+        <Heading className={`text-balance text-text-primary ${page ? "text-3xl tracking-[-0.01em] sm:text-4xl" : "text-2xl font-bold tracking-tight"}`}>{title}</Heading>
+        {text && <p className={`max-w-2xl text-text-secondary ${page ? "mt-3 leading-relaxed" : "mt-2 text-sm"}`}>{text}</p>}
+      </div>
       {badge}
-    </div>
+    </header>
   );
 }

@@ -18,6 +18,7 @@ import {
   ChipGroup,
   EmptyState,
   Loading,
+  SectionHeader,
   Table,
   TableBody,
   TableCell,
@@ -101,56 +102,61 @@ export function MonitorDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-2xl">{monitor.name}</h1>
-          <Badge
-            variant="outline"
-            className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
-          >
-            {monitor.kind.toUpperCase()}
-          </Badge>
-          {monitor.enabled ? (
-            <span className="inline-flex items-center gap-2">
-              <StatusBadge status={monitor.status} />
-              {monitorRegions.length > 0 && (
-                <span className="font-mono text-xs text-text-muted">
-                  {upCount}/{monitorRegions.length} regions up
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="text-sm text-text-muted">Paused</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {updateError != null && (
-            <p className="text-sm text-status-error">Failed to update monitor: {errorMessage(updateError)}</p>
-          )}
-          {removeError != null && (
-            <p className="text-sm text-status-error">Failed to delete monitor: {errorMessage(removeError)}</p>
-          )}
-          <Button variant="secondary" size="sm" onClick={toggle_enabled} disabled={updating}>
-            {monitor.enabled ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            {monitor.enabled ? 'Pause' : 'Resume'}
-          </Button>
-          <Link to="/monitors/$monitorId/edit" params={{ monitorId }}>
-            <Button variant="secondary" size="sm">
-              <Pencil className="h-4 w-4" />
-              Edit
+      <SectionHeader
+        size="app"
+        title={monitor.name}
+        tag={
+          <>
+            <Badge
+              variant="outline"
+              className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
+            >
+              {monitor.kind.toUpperCase()}
+            </Badge>
+            {monitor.enabled ? (
+              <span className="inline-flex items-center gap-2">
+                <StatusBadge status={monitor.status} />
+                {monitorRegions.length > 0 && (
+                  <span className="font-mono text-xs text-text-muted">
+                    {upCount}/{monitorRegions.length} regions up
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className="text-sm text-text-muted">Paused</span>
+            )}
+          </>
+        }
+        badge={
+          <div className="flex items-center gap-2">
+            {updateError != null && (
+              <p className="text-sm text-status-error">Failed to update monitor: {errorMessage(updateError)}</p>
+            )}
+            {removeError != null && (
+              <p className="text-sm text-status-error">Failed to delete monitor: {errorMessage(removeError)}</p>
+            )}
+            <Button variant="secondary" size="sm" onClick={toggle_enabled} disabled={updating}>
+              {monitor.enabled ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {monitor.enabled ? 'Pause' : 'Resume'}
             </Button>
-          </Link>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={delete_monitor}
-            disabled={removing}
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete
-          </Button>
-        </div>
-      </div>
+            <Link to="/monitors/$monitorId/edit" params={{ monitorId }}>
+              <Button variant="secondary" size="sm">
+                <Pencil className="h-4 w-4" />
+                Edit
+              </Button>
+            </Link>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={delete_monitor}
+              disabled={removing}
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </Button>
+          </div>
+        }
+      />
 
       <p className="text-sm text-text-muted break-all">{monitor.target}</p>
 

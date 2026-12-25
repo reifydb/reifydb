@@ -8,6 +8,7 @@ import {
   Card,
   EmptyState,
   Loading,
+  SectionHeader,
   Table,
   TableBody,
   TableCell,
@@ -24,9 +25,7 @@ export function ProbesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl">Probes</h1>
-      </div>
+      <SectionHeader size="app" title="Probes" />
 
       {isLoading && <Loading />}
       {error != null && (

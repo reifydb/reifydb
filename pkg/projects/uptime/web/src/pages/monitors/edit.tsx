@@ -6,7 +6,7 @@ import { useUpdateMonitor } from '@/hooks/use-monitors'
 import { useLiveMonitor, useMonitorRegions } from '@/store/realtime'
 import { errorMessage, rethrowUnrecorded } from '@/lib/errors'
 import type { MonitorInput } from '@/lib/types'
-import { Loading } from '@reifydb/ui'
+import { Loading, SectionHeader } from '@reifydb/ui'
 import { MonitorForm } from './monitor-form.tsx'
 
 export function MonitorEditPage() {
@@ -34,7 +34,7 @@ export function MonitorEditPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl">Edit {monitor.name}</h1>
+      <SectionHeader size="app" title={`Edit ${monitor.name}`} />
       <MonitorForm
         monitor={monitor}
         initialRegions={monitorRegions.data.map((mr) => mr.region_id)}
