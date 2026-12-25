@@ -36,7 +36,9 @@ pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item =
 	.filter(|(key, _)| !overrides.iter().any(|(over, _)| over == key))
 	.collect();
 	configs.extend(overrides);
-	TestDb::builder().lifecycle_auto().with_configs(configs).sqlite(SqliteConfig::new(path))
+	let db = TestDb::builder().lifecycle_auto().with_configs(configs).sqlite(SqliteConfig::new(path));
+	settle(&db);
+	db
 }
 
 pub fn one_row_per_tick() -> [(ConfigKey, Value); 2] {
