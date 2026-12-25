@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import type { ReactNode } from "react";
+import { Badge } from "../badge/index.js";
 import { DefaultLockIcon } from "../../internal/default-lock-icon.js";
 
 export type DisabledCardVariant = "coming-soon" | "locked" | "disabled";
@@ -82,9 +83,7 @@ export interface DisabledCardBadgeProps {
 export function DisabledCardBadge({ children, className = "" }: DisabledCardBadgeProps) {
   return (
     <div className={`mt-3 ${className}`}>
-      <span className="inline-flex items-center rounded-full bg-bg-tertiary px-2 py-0.5 font-mono text-[10px] font-semibold text-text-secondary">
-        {children}
-      </span>
+      <Badge variant="coming-soon">{children}</Badge>
     </div>
   );
 }

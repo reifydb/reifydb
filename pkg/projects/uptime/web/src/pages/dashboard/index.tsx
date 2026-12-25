@@ -184,12 +184,7 @@ export function DashboardPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
-                        >
-                          {m.kind.toUpperCase()}
-                        </Badge>
+                        <Badge variant="outline">{m.kind.toUpperCase()}</Badge>
                       </TableCell>
                       <TableCell>
                         {m.enabled ? (

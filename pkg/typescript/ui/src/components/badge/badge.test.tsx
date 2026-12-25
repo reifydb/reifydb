@@ -25,4 +25,17 @@ describe("Badge", () => {
     render(<Badge>Default</Badge>);
     expect(screen.getByText("Default").className).toContain("text-text-primary");
   });
+
+  it("every kind has the same box", () => {
+    // Kinds with a look of their own are how a green pill came to stand beside a bare word.
+    const kinds = ["active", "inactive", "coming-soon", "default", "signal", "success", "danger", "warning", "error", "outline"] as const;
+    const shape = (kind: (typeof kinds)[number]) => {
+      const { container, unmount } = render(<Badge variant={kind}>word</Badge>);
+      const classes = container.firstElementChild!.className.split(/\s+/).filter((name) => /^(rounded|border$|px-|py-|p-|leading-|font-mono|text-\[)/.test(name));
+      unmount();
+      return classes.sort().join(" ");
+    };
+    expect(shape("default")).toContain("border");
+    expect(new Set(kinds.map(shape)).size).toBe(1);
+  });
 });

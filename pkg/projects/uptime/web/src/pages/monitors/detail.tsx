@@ -107,12 +107,7 @@ export function MonitorDetailPage() {
         title={monitor.name}
         tag={
           <>
-            <Badge
-              variant="outline"
-              className="border border-border-default px-1.5 py-0.5 font-mono text-[10px] uppercase"
-            >
-              {monitor.kind.toUpperCase()}
-            </Badge>
+            <Badge variant="outline">{monitor.kind.toUpperCase()}</Badge>
             {monitor.enabled ? (
               <span className="inline-flex items-center gap-2">
                 <StatusBadge status={monitor.status} />
