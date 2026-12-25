@@ -25,4 +25,11 @@ describe("SectionHeader", () => {
     const { container } = render(<SectionHeader title="Section" className="rounded-none" />);
     expect(container.firstElementChild?.className).toContain("rounded-none");
   });
+
+  it.each([["page", 1], ["section", 2]] as const)("size %s is a heading of level %i", (size, level) => {
+    // Screen readers and search engines read the outline; a plain text title is invisible to both.
+    render(<SectionHeader size={size} title="Pricing" eyebrow="plans" text="Pay for what you use." badge={<button>Compare</button>} />);
+    expect(screen.getByRole("heading", { level, name: "Pricing" })).toBeInTheDocument();
+    for (const text of ["plans", "Pay for what you use.", "Compare"]) expect(screen.getByText(text)).toBeInTheDocument();
+  });
 });

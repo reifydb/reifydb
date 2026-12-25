@@ -37,3 +37,12 @@ describe("CardDescription", () => {
     expect(screen.getByText("Description")).toBeInTheDocument();
   });
 });
+
+describe("CardHeader with something on the right", () => {
+  it("keeps the title and the button in one header", () => {
+    // Apps built their own header only because this one had no place for a button.
+    render(<CardHeader right={<button>Edit</button>}><CardTitle>Keys</CardTitle></CardHeader>);
+    const header = screen.getByRole("button", { name: "Edit" }).parentElement!;
+    expect(header).toContainElement(screen.getByRole("heading", { name: "Keys" }));
+  });
+});

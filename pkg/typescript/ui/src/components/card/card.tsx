@@ -16,7 +16,19 @@ export function Card({ children, className = "" }: CardProps) {
   );
 }
 
-export function CardHeader({ children, className = "" }: CardProps) {
+export interface CardHeaderProps extends CardProps {
+  right?: ReactNode;
+}
+
+export function CardHeader({ children, right, className = "" }: CardHeaderProps) {
+  if (right) {
+    return (
+      <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${className}`}>
+        <div className="min-w-0">{children}</div>
+        {right}
+      </div>
+    );
+  }
   return <div className={`mb-4 ${className}`}>{children}</div>;
 }
 

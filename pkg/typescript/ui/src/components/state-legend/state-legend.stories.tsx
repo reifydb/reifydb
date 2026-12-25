@@ -15,12 +15,12 @@ type Story = StoryObj<typeof meta>;
 
 export const AllStates: Story = {
   args: {
-    states: ["insert", "update", "delete"],
+    states: ["change", "delete"],
   },
 };
 
-export const InsertOnly: Story = {
+export const ChangeOnly: Story = {
   args: {
-    states: ["insert"],
+    states: ["change"],
   },
 };

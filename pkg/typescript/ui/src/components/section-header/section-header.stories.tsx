@@ -38,3 +38,7 @@ export const WithLiveBadge: Story = {
     ),
   },
 };
+
+export const SectionTitle: Story = { args: { size: "section", eyebrow: "plans", title: "Pricing", text: "Pay for what you use." } };
+export const PageTitle: Story = { args: { size: "page", title: "Swap to candle", text: "Trades in, one candle per minute out." } };
+export const PageTitleOnPhone: Story = { ...PageTitle, globals: { viewport: { value: "phone" } } };
