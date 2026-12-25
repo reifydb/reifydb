@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod encode;
 pub mod partition;
 pub mod table;
 pub mod view;
@@ -13,15 +14,13 @@ use std::{
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, SourceRowBuilder, read_storage_time},
+		bytes::{SHAPE_HEADER_SIZE, read_storage_time},
 		layout::RowLayout,
-		shape::{RowFamily, RowShape, registered::RegisteredRowShape},
 		view::{Row, RowSlot},
 	},
 };
 use reifydb_model::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
-	internal_error,
 	value::{
 		cast::{cast_none, cast_scalar},
 		write::check_digest_write_type,
@@ -232,6 +231,13 @@ fn slot_value(row: &Row, slot: RowSlot) -> Cow<'_, Value> {
 	}
 }
 
+fn every_value(rows: &[Row], slot: RowSlot, holds: impl Fn(&Value) -> bool) -> bool {
+	match slot {
+		RowSlot::Overlay(index) => rows.iter().all(|row| holds(&row.overlay()[usize::from(index)])),
+		slot => rows.iter().all(|row| holds(&row.value(slot))),
+	}
+}
+
 fn stamp_index(column: SystemColumn) -> usize {
 	SystemColumn::ALL.iter().position(|found| *found == column).unwrap_or(0)
 }
@@ -268,6 +274,38 @@ impl SinkPlan {
 			stamps,
 		}
 	}
+
+	pub fn unfit(&self, columns: &[CatalogColumn], rows: &[Row]) -> Vec<usize> {
+		columns.iter()
+			.zip(&self.sources)
+			.enumerate()
+			.filter(|(_, (column, slot))| {
+				let target = column.constraint.get_type();
+				let optional = column.constraint.is_optional();
+				let ids = column.dictionary_id.is_some();
+				let fits = |value: &Value| match value {
+					Value::None {
+						inner,
+					} => optional && *inner == target,
+					Value::DictionaryId(..) if ids => true,
+					value => value.get_type() == target,
+				};
+				!slot.is_some_and(|slot| match target {
+					ValueType::Float64 => every_value(rows, slot, |value| {
+						matches!(value, Value::Float64(_)) || fits(value)
+					}),
+					ValueType::Uint64 => every_value(rows, slot, |value| {
+						matches!(value, Value::Uint64(_)) || fits(value)
+					}),
+					ValueType::DateTime => every_value(rows, slot, |value| {
+						matches!(value, Value::DateTime(_)) || fits(value)
+					}),
+					_ => every_value(rows, slot, fits),
+				})
+			})
+			.map(|(index, _)| index)
+			.collect()
+	}
 }
 
 pub fn sink_rows<'r>(
@@ -298,9 +336,12 @@ pub fn sink_rows<'r>(
 	};
 	let mut ctx = session.with_eval_empty();
 	let mut replaced: Vec<Option<Vec<Value>>> = vec![None; columns.len()];
+	let unfit = plan.unfit(columns, rows);
 	for (row_idx, row) in rows.iter().enumerate() {
-		for ((column, slot), values) in columns.iter().zip(&plan.sources).zip(&mut replaced) {
-			let Some(slot) = slot else {
+		for &index in &unfit {
+			let column = &columns[index];
+			let values = &mut replaced[index];
+			let Some(slot) = &plan.sources[index] else {
 				if !column.constraint.is_optional() {
 					return Err(none_not_allowed(object, column));
 				}
@@ -380,62 +421,6 @@ fn coerce_value(
 	)?;
 	ctx.target = Some(TargetColumn::of_column(None, column));
 	cast_scalar(&*ctx, value.clone(), target, &fragment).map(Some)
-}
-
-pub fn encode_rows(
-	shape: &RegisteredRowShape,
-	columns: &[CatalogColumn],
-	rows: &SinkRows<'_>,
-) -> Result<Vec<EncodedBytes>, ValueError> {
-	let picks = shape
-		.field_names()
-		.map(|name| {
-			columns.iter()
-				.position(|column| column.name == name)
-				.ok_or_else(|| internal_error!("shape field {} is not a sink column", name))
-		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	let encode = Encode {
-		shape: shape.shape(),
-		picks: &picks,
-		rows,
-	};
-	match shape.family() {
-		RowFamily::Table => encode.all(|| shape.allocate_table()),
-		RowFamily::Series => encode.all(|| shape.allocate_series()),
-		RowFamily::RingBuffer => encode.all(|| shape.allocate_ringbuffer()),
-		RowFamily::Queue => encode.all(|| shape.allocate_queue()),
-		other => Err(ValueError::from(FlowSinkError::NotASourceFamily {
-			family: format!("{:?}", other),
-		})),
-	}
-}
-
-struct Encode<'a> {
-	shape: &'a RowShape,
-	picks: &'a [usize],
-	rows: &'a SinkRows<'a>,
-}
-
-impl Encode<'_> {
-	fn all<B: SourceRowBuilder>(&self, allocate: impl Fn() -> B) -> Result<Vec<EncodedBytes>, ValueError> {
-		(0..self.rows.len())
-			.map(|row_idx| {
-				let mut encoded = allocate();
-				for (index, &pick) in self.picks.iter().enumerate() {
-					self.shape.set_value(&mut encoded, index, &self.rows.value(row_idx, pick))?;
-				}
-				let time = self.rows.datetime(row_idx, SystemColumn::Time).ok_or_else(|| {
-					ValueError::from(FlowSinkError::MissingSystemColumn {
-						column: "time",
-						row_idx,
-					})
-				})?;
-				encoded.set_time(time);
-				Ok(encoded.freeze_bytes())
-			})
-			.collect()
-	}
 }
 
 pub fn stored_presence<T: FlowGet + ?Sized>(

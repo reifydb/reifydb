@@ -3,6 +3,7 @@
 
 mod allocate;
 mod check;
+pub mod field_writer;
 pub mod id;
 pub mod number;
 pub mod registered;

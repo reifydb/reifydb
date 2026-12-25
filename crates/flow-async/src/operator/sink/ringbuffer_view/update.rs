@@ -12,7 +12,8 @@ use reifydb_codec::{
 };
 use reifydb_flow::{
 	operator::sink::{
-		RowWrite, RowWrites, encode_rows,
+		RowWrite, RowWrites,
+		encode::encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
 		table::dictionary::{

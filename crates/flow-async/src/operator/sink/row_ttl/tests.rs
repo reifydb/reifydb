@@ -1323,3 +1323,30 @@ fn a_partitions_mid_second_fire_puts_back_only_its_own_later_rows() {
 	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY), 2);
 	assert_eq!(entries_in(&ttl, &mut txn, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY), 0);
 }
+
+#[test]
+fn one_change_that_mixes_partitions_and_seconds_queues_each_row_under_its_own() {
+	// Rows arrive in no order, so grouping only neighbours would overwrite one batch with the next.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	let mut ttl = partitioned_row_ttl();
+	let mut writes = Vec::new();
+	for (partition, row, time) in [
+		(p2(), 9, T0 + SECOND),
+		(p1(), 4, T0 + SECOND),
+		(p1(), 3, T0 + 1),
+		(p2(), 1, T0),
+		(p1(), 2, T0),
+		(p2(), 8, T0 + 1),
+		(p1(), 5, T0 + SECOND),
+	] {
+		writes.extend(written_in(partition, row, time));
+	}
+	track(&mut ttl, &mut txn, writes);
+
+	assert_eq!(queued_in(&ttl, &mut txn, p1()), vec![(T0 + HOUR, 2), (T0 + SECOND + HOUR, 4)]);
+	assert_eq!(queued_in(&ttl, &mut txn, p2()), vec![(T0 + HOUR, 1), (T0 + SECOND + HOUR, 9)]);
+	assert_eq!(armed_in(&ttl, &mut txn, p1()), Some(T0 + HOUR));
+	fire_in(&mut ttl, &mut txn, p1(), T0 + SECOND + HOUR);
+	assert_eq!(row_removes(&txn).len(), 4, "every row of the partition must be cut, and no neighbour");
+}

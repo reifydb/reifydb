@@ -15,7 +15,7 @@ use reifydb_core::event::EventBus;
 use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
 use reifydb_flow::{
 	backfill::Scan,
-	operator::sink::{encode_rows, sink_rows},
+	operator::sink::{encode::encode_rows, sink_rows},
 };
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},

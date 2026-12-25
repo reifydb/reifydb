@@ -44,16 +44,22 @@ impl RowTtl {
 	pub(crate) fn push(
 		&self,
 		txn: &mut DeferredTransaction,
-		entries: Vec<(Option<Partition>, DateTime, RowNumber, EncodedKey)>,
+		mut entries: Vec<(Option<Partition>, DateTime, RowNumber, EncodedKey)>,
 	) -> Result<(), ValueError> {
-		let mut groups: BTreeMap<(Option<Partition>, DateTime), Vec<(RowNumber, DateTime, EncodedKey)>> =
-			BTreeMap::new();
-		for (partition, due, row, key) in entries {
-			groups.entry((partition, bucket(due))).or_default().push((row, due, key));
-		}
+		entries.sort_by(|(left, left_due, ..), (right, right_due, ..)| {
+			left.cmp(right).then_with(|| bucket(*left_due).cmp(&bucket(*right_due)))
+		});
+		let mut entries = entries.into_iter().peekable();
 		let mut plain: Vec<(RowTtlEntryKey, EncodedPodRow)> = Vec::new();
 		let mut partitioned: Vec<(PartitionedRowTtlEntryKey, EncodedPodRow)> = Vec::new();
-		for ((partition, due), rows) in groups {
+		while let Some((partition, at, row, key)) = entries.next() {
+			let due = bucket(at);
+			let mut rows = vec![(row, at, key)];
+			while let Some((_, at, row, key)) =
+				entries.next_if(|(next, at, ..)| *next == partition && bucket(*at) == due)
+			{
+				rows.push((row, at, key));
+			}
 			for (first_row, batch) in self.merged(txn, &partition, due, Batch::new(rows))? {
 				match &partition {
 					Some(partition) => partitioned.push((

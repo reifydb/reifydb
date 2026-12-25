@@ -251,3 +251,29 @@ fn an_empty_batch_payload_reads_back_as_no_rows() {
 
 	assert!(decoded.into_rows().is_empty());
 }
+
+#[test]
+fn a_shared_key_start_of_any_length_is_stored_once() {
+	// A start counted short stores bytes twice, and one counted long reads back a byte of the wrong key.
+	for shared in 0..=40usize {
+		let start = vec![7u8; shared];
+		let first = [start.as_slice(), &[1]].concat();
+		let second = [start.as_slice(), &[2, 9]].concat();
+		let rows = vec![entry(1, &first), entry(2, &second)];
+
+		assert_eq!(Batch::new(rows.clone()).encode(bucket()).body().len(), 1 + 4 + shared + 1 + 4 + 2);
+		round_trip(rows, bucket());
+	}
+}
+
+#[test]
+fn a_row_repeated_many_times_out_of_order_keeps_its_last_entry() {
+	// A sort that swaps equal rows would keep an older address, and the row would then never expire.
+	let mut rows = Vec::new();
+	for pass in 0..50u8 {
+		rows.push(entry(2, &[pass]));
+		rows.push(entry(1, &[100 + pass]));
+	}
+
+	assert_eq!(rows_of(&Batch::new(rows)), vec![(1, vec![149]), (2, vec![49])]);
+}

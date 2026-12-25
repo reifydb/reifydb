@@ -516,3 +516,30 @@ fn an_id_that_names_another_type_gets_the_type_of_the_column() {
 	};
 	assert_eq!(stored_type, column_type);
 }
+
+#[test]
+fn a_batch_of_stored_ids_text_and_wide_ids_keeps_every_value_in_its_row() {
+	// A first row in stored form must never decide for the batch, otherwise text or a wide id is stored as it is.
+	let engine = TestEngine::new();
+	let dictionary = syms_dictionary(&engine);
+	let view = sym_view_def(&dictionary);
+	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
+	let mut encode = |ids: Vec<Value>| -> Vec<Value> {
+		let given: Vec<(RowLayout, Vec<Row>)> = ids.into_iter().map(id_rows).collect();
+		let slots = given[0].0.columns()[..2].iter().map(|column| column.slot).collect();
+		let input: Vec<Row> = given.into_iter().flat_map(|(_, rows)| rows).collect();
+		let stored =
+			dictionary_encode_view_columns(&mut txn, view.columns(), &SinkRows::of(&input, slots)).unwrap();
+		(0..stored.len()).map(|row| stored.value(row, 1).into_owned()).collect()
+	};
+	let text = encode(vec![Value::Utf8("abc".to_string())]).remove(0);
+	assert!(matches!(text, Value::DictionaryId(DictionaryEntryId::U16(_), _)), "{text:?}");
+
+	let stored = encode(vec![
+		sym_id(DictionaryEntryId::U16(30)),
+		Value::Utf8("abc".to_string()),
+		sym_id(DictionaryEntryId::U64(40)),
+	]);
+
+	assert_eq!(stored, vec![sym_id(DictionaryEntryId::U16(30)), text, sym_id(DictionaryEntryId::U16(40))]);
+}

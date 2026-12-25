@@ -4,8 +4,9 @@
 use std::ptr;
 
 use reifydb_codec::row::{
+	bytes::EncodedBytes,
 	layout::LayoutColumn,
-	shape::{RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
+	shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	table::EncodedTableRow,
 	view::{RowBase, RowHeader},
 };
@@ -15,12 +16,13 @@ use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
 	datetime::DateTime,
+	dictionary::{DictionaryEntryId, DictionaryId},
 	system_columns::SystemColumn,
 	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 };
 use smallvec::smallvec;
 
-use super::*;
+use super::{encode::encode_rows, *};
 
 fn single_field_shape() -> RowShape {
 	RowShape::new(RowFamily::Table, vec![RowShapeField::of("n".to_string(), ValueType::Int32)])
@@ -376,4 +378,94 @@ fn a_row_read_from_storage_is_stored_like_one_from_memory() {
 	]);
 
 	assert_eq!(encoded(&shape, &stored_layout, &stored).unwrap(), from_memory);
+}
+
+fn unfit(columns: &[CatalogColumn], rows: Vec<Vec<Value>>) -> Vec<usize> {
+	let declared: Vec<(&str, TypeSpec)> =
+		columns.iter().map(|column| (column.name.as_str(), TypeSpec::optional(ValueType::Any))).collect();
+	let rows: Vec<Row> = rows.into_iter().map(|values| Row::new(SmallVec::new(), values.into())).collect();
+	SinkPlan::new(layout_of(&declared), columns).unfit(columns, &rows)
+}
+
+#[test]
+fn a_column_whose_values_all_fit_needs_no_change() {
+	// A column named here is copied for every row, although its values could be read in place.
+	let columns = [
+		target("n", ValueType::Int32),
+		optional_target("price", ValueType::Float64),
+		CatalogColumn {
+			dictionary_id: Some(DictionaryId(1)),
+			..target("sym", ValueType::Utf8)
+		},
+	];
+	let id = Value::dictionary_id(DictionaryEntryId::U16(3), TypeSpec::bare(ValueType::Utf8));
+
+	let found = unfit(
+		&columns,
+		vec![
+			vec![Value::Int32(1), Value::none_of(ValueType::Float64), id],
+			vec![Value::Int32(2), Value::float64(2.0), Value::Utf8("a".to_string())],
+		],
+	);
+
+	assert_eq!(found, Vec::<usize>::new());
+}
+
+#[test]
+fn one_value_that_does_not_fit_names_its_column() {
+	// A missed value would be stored under the type of the column and read back as something else.
+	let columns = [target("fits", ValueType::Int32), target("n", ValueType::Int64), target("m", ValueType::Int64)];
+
+	let found = unfit(
+		&columns,
+		vec![
+			vec![Value::Int32(1), Value::Int64(1), Value::Int32(1)],
+			vec![Value::Int32(2), Value::Int32(2), Value::Int64(2)],
+		],
+	);
+
+	assert_eq!(found, vec![1, 2]);
+}
+
+#[test]
+fn a_none_that_must_be_refused_or_retyped_names_its_column() {
+	// A none let through here never reaches the check that refuses it or gives it the column type.
+	let columns = [
+		target("strict", ValueType::Int32),
+		optional_target("retyped", ValueType::Int32),
+		optional_target("fits", ValueType::Int32),
+	];
+
+	let found = unfit(
+		&columns,
+		vec![vec![Value::none_of(ValueType::Int32), Value::none(), Value::none_of(ValueType::Int32)]],
+	);
+
+	assert_eq!(found, vec![0, 1]);
+}
+
+#[test]
+fn a_column_missing_from_the_input_is_named() {
+	// Without it the column has no values and every row of the view reads out of bounds.
+	let columns = [target("n", ValueType::Int32), optional_target("score", ValueType::Int32)];
+	let (layout, rows) = n_rows_with_an_extra_pool_column();
+
+	assert_eq!(SinkPlan::new(layout, &columns).unfit(&columns, &rows), vec![1]);
+}
+
+#[test]
+fn the_first_bad_row_is_reported_whatever_its_column() {
+	// Checking column by column must never report a later row, otherwise the error names the wrong column.
+	let columns = [target("late", ValueType::Int32), target("early", ValueType::Int32)];
+	let spec = TypeSpec::optional(ValueType::Int32);
+	let layout = layout_of(&[("late", spec.clone()), ("early", spec)]);
+	let none = Value::none_of(ValueType::Int32);
+	let rows = [vec![Value::Int32(1), none.clone()], vec![none, Value::Int32(2)]]
+		.map(|values| Row::new(SmallVec::new(), values.into()));
+
+	let err = sink_rows(&mut None, "ns::v", &layout, &rows, &columns, &RuntimeContext::testing(0, 0))
+		.err()
+		.expect("a none must not land in a non-optional view column");
+
+	assert!(err.0.message.contains("ns::v.early"), "{}", err.0.message);
 }

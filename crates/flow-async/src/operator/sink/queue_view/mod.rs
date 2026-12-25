@@ -10,7 +10,8 @@ use reifydb_codec::row::{
 use reifydb_flow::{
 	error::FlowSinkError,
 	operator::sink::{
-		SinkPlan, encode_rows,
+		SinkPlan,
+		encode::encode_rows,
 		partition::{partition_rows, resolve_partitions_flow},
 		sink_rows,
 		table::dictionary::dictionary_encode_view_columns,

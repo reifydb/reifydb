@@ -267,13 +267,7 @@ impl FlowBatch for DeferredTransaction {
 	}
 
 	fn set_absent(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) -> Result<(), ValueError> {
-		let pending = self.pending_mut();
-		for key in &keys {
-			if pending.write_at(key).is_none() {
-				pending.classify(key.clone(), false);
-			}
-		}
-		pending.insert(keys, rows);
+		self.pending_mut().put_absent(keys, rows);
 		Ok(())
 	}
 }

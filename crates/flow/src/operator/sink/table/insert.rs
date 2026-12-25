@@ -11,7 +11,9 @@ use tracing::instrument;
 
 use crate::{
 	operator::sink::{
-		RowWrite, RowWrites, encode_rows, sink_rows,
+		RowWrite, RowWrites,
+		encode::encode_rows,
+		sink_rows,
 		table::{
 			TableSink,
 			dictionary::{dictionary_encode_view_columns, value_sort_runs},

@@ -3,6 +3,7 @@
 
 mod discriminant;
 mod family;
+mod field_writer;
 mod registered;
 mod values;
 

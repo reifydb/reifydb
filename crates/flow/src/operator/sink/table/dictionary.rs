@@ -55,20 +55,18 @@ pub(crate) fn encode_dictionary_columns<'r, T: Intern + ?Sized>(
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
 		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
+		if (0..rows.len()).all(|row| is_stored_form(&rows.value(row, *col_pos), dictionary, decoded)) {
+			continue;
+		}
 		let mut fresh: Vec<Value> = Vec::new();
 		let mut known: Vec<Option<Value>> = Vec::with_capacity(rows.len());
-		let mut changed = false;
 		for row in 0..rows.len() {
 			let value = rows.value(row, *col_pos);
 			let id = entry_id(&value, dictionary, decoded)?;
-			changed |= !is_stored_form(&value, id.as_ref());
 			if id.is_none() {
 				fresh.push(value.into_owned());
 			}
 			known.push(id);
-		}
-		if !changed {
-			continue;
 		}
 		let ids = match (fresh.is_empty(), intern) {
 			(true, _) => Vec::new(),
@@ -132,12 +130,10 @@ fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<
 	}
 }
 
-fn is_stored_form(value: &Value, id: Option<&Value>) -> bool {
-	match (value, id) {
-		(Value::DictionaryId(given, given_type), Some(Value::DictionaryId(stored, stored_type))) => {
-			given == stored && given_type == stored_type
-		}
-		(_, id) => id.is_some(),
+fn is_stored_form(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> bool {
+	match value {
+		Value::DictionaryId(id, given) => id.id_type() == dictionary.id_type && *given == decoded,
+		value => value.is_none(),
 	}
 }
 

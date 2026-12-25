@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, mem};
+use std::mem;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_value::{
@@ -13,25 +13,34 @@ use crate::error::FlowAsyncError;
 
 const STATE: &str = "RowTtlBatch";
 
+const ROW_BYTES: usize = 16;
+
+const WORD: usize = 8;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Batch {
 	rows: Vec<(RowNumber, DateTime, EncodedKey)>,
 }
 
 impl Batch {
-	pub(crate) fn new(rows: Vec<(RowNumber, DateTime, EncodedKey)>) -> Self {
-		let unique: BTreeMap<RowNumber, (DateTime, EncodedKey)> =
-			rows.into_iter().map(|(row, due, key)| (row, (due, key))).collect();
+	pub(crate) fn new(mut rows: Vec<(RowNumber, DateTime, EncodedKey)>) -> Self {
+		rows.sort_by_key(|(row, ..)| *row);
+		rows.dedup_by(|later, kept| {
+			let repeated = later.0 == kept.0;
+			if repeated {
+				mem::swap(later, kept);
+			}
+			repeated
+		});
 		Self {
-			rows: unique.into_iter().map(|(row, (due, key))| (row, due, key)).collect(),
+			rows,
 		}
 	}
 
 	pub(crate) fn merge(&mut self, newer: Batch) {
-		let mut unique: BTreeMap<RowNumber, (DateTime, EncodedKey)> =
-			mem::take(&mut self.rows).into_iter().map(|(row, due, key)| (row, (due, key))).collect();
-		unique.extend(newer.rows.into_iter().map(|(row, due, key)| (row, (due, key))));
-		self.rows = unique.into_iter().map(|(row, (due, key))| (row, due, key)).collect();
+		let mut rows = mem::take(&mut self.rows);
+		rows.extend(newer.rows);
+		*self = Batch::new(rows);
 	}
 
 	pub(crate) fn split(self, cap: usize) -> Vec<Batch> {
@@ -75,13 +84,13 @@ impl Batch {
 	}
 
 	pub(crate) fn encode(&self, bucket: DateTime) -> EncodedPodRow {
-		let mut body = Vec::new();
+		let mut body = Vec::with_capacity(self.rows.len() * ROW_BYTES);
 		write_varint(&mut body, self.rows.len() as u64);
 		let mut previous_row = 0u64;
 		let mut previous_key: &[u8] = &[];
 		for (row, due, key) in &self.rows {
 			let key = key.as_slice();
-			let shared = previous_key.iter().zip(key).take_while(|(a, b)| a == b).count();
+			let shared = shared_len(previous_key, key);
 			write_varint(&mut body, row.0 - previous_row);
 			write_varint(&mut body, due.to_nanos().wrapping_sub(bucket.to_nanos()) as u64);
 			write_varint(&mut body, shared as u64);
@@ -156,6 +165,11 @@ impl<'a> Reader<'a> {
 		self.at = end;
 		Ok(bytes)
 	}
+}
+
+fn shared_len(left: &[u8], right: &[u8]) -> usize {
+	let words = left.chunks_exact(WORD).zip(right.chunks_exact(WORD)).take_while(|(a, b)| a == b).count() * WORD;
+	words + left[words..].iter().zip(&right[words..]).take_while(|(a, b)| a == b).count()
 }
 
 fn write_varint(body: &mut Vec<u8>, mut value: u64) {

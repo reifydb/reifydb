@@ -7,7 +7,7 @@ use reifydb_codec::{
 };
 use reifydb_flow::{
 	operator::sink::{
-		RowWrite, RowWrites, encode_rows, sink_rows, table::dictionary::dictionary_encode_view_columns,
+		RowWrite, RowWrites, encode::encode_rows, sink_rows, table::dictionary::dictionary_encode_view_columns,
 	},
 	txn::Emit,
 	writer::ring::{FlowRingWriter, RingMetadata},

@@ -651,3 +651,88 @@ fn merged_keeps_the_stored_row_of_the_first_layer() {
 	assert_eq!(merged.stored_at(&make_key("k")), Some(Some(&make_value("committed"))));
 	assert_eq!(merged.stored_at(&make_key("other")), Some(None));
 }
+
+#[test]
+fn put_absent_writes_every_row_in_order_and_marks_it_new() {
+	// Without the mark the commit reads an old value for every new view row.
+	let keys = vec![make_key("b"), make_key("a"), make_key("c")];
+	let mut pending = Pending::new();
+	pending.put_absent(keys.clone(), vec![make_value("1"), make_value("2"), make_value("3")]);
+
+	assert_eq!(pending.rows_ordered().map(|(key, _)| key.clone()).collect::<Vec<_>>(), keys);
+	assert_eq!(set_value(&pending, &keys[1]), Some(&make_value("2")));
+	assert!(keys.iter().all(|key| pending.pre_at(key) == Some(false)));
+	assert_eq!(pending.bytes(), 6);
+}
+
+#[test]
+fn put_absent_of_a_repeated_key_keeps_one_new_row_with_the_last_value() {
+	// A second entry for one key would commit the row twice and count its bytes twice.
+	let key = make_key("k");
+	let mut pending = Pending::new();
+	pending.put_absent(vec![key.clone(), key.clone()], vec![make_value("first"), make_value("last!!")]);
+
+	assert_eq!(pending.len(), 1);
+	assert_eq!(set_value(&pending, &key), Some(&make_value("last!!")));
+	assert_eq!(pending.pre_at(&key), Some(false));
+	assert_eq!(pending.bytes(), 7);
+}
+
+#[test]
+fn put_absent_never_marks_a_key_that_was_already_written() {
+	// A removed row that comes back is still in the store, so a mark here would hide its old value.
+	let (own, below) = (make_key("own"), make_key("below"));
+	let mut pending = Pending::new();
+	pending.remove(vec![below.clone()]);
+	pending.push_layer();
+	pending.remove(vec![own.clone()]);
+	pending.put_absent(vec![own.clone(), below.clone()], vec![make_value("1"), make_value("2")]);
+
+	assert_eq!(pending.pre_at(&own), None);
+	assert_eq!(pending.pre_at(&below), None);
+	assert_eq!(set_value(&pending, &own), Some(&make_value("1")));
+	assert_eq!(set_value(&pending, &below), Some(&make_value("2")));
+}
+
+#[test]
+fn a_new_row_stays_new_when_it_is_changed_or_removed_later() {
+	// The store never held the row, whatever the same transaction does to it afterwards.
+	let (changed, removed) = (make_key("changed"), make_key("removed"));
+	let mut pending = Pending::new();
+	pending.put_absent(vec![changed.clone(), removed.clone()], vec![make_value("1"), make_value("2")]);
+	pending.insert(vec![changed.clone()], vec![make_value("3")]);
+	pending.remove(vec![removed.clone()]);
+
+	assert_eq!(pending.pre_at(&changed), Some(false));
+	assert_eq!(pending.pre_at(&removed), Some(false));
+}
+
+#[test]
+fn merged_keeps_a_new_row_mark_only_from_the_first_layer_that_wrote_the_key() {
+	// A lost mark costs a read per row; a mark over an earlier write hides a stored old value.
+	let (new, returned) = (make_key("new"), make_key("returned"));
+	let mut first = Pending::new();
+	first.remove(vec![returned.clone()]);
+	first.put_absent(vec![new.clone()], vec![make_value("1")]);
+	let mut second = Pending::new();
+	second.put_absent(vec![returned.clone()], vec![make_value("2")]);
+	second.insert(vec![new.clone()], vec![make_value("3")]);
+
+	let merged = Pending::merged(vec![first, second]);
+
+	assert_eq!(merged.pre_at(&new), Some(false));
+	assert_eq!(merged.pre_at(&returned), None);
+	assert_eq!(set_value(&merged, &new), Some(&make_value("3")));
+}
+
+#[test]
+fn put_absent_of_a_state_key_keeps_it_with_the_state_and_marks_it_new() {
+	// State and rows commit through different paths, so a state key among the rows is never written.
+	let key = layered_key(0);
+	let mut pending = Pending::new();
+	pending.put_absent(vec![key.clone()], vec![make_value("1")]);
+
+	assert_eq!(pending.state_sorted().map(|(key, _)| key.clone()).collect::<Vec<_>>(), vec![key.clone()]);
+	assert_eq!(pending.rows_ordered().count(), 0);
+	assert_eq!(pending.pre_at(&key), Some(false));
+}

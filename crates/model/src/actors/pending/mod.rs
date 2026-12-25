@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod walk;
+
 use std::{
 	collections::{BTreeMap, btree_map},
 	mem::{replace, take},
 	ops::{Bound, RangeBounds},
-	slice::Iter,
 };
 
 use reifydb_codec::{
@@ -13,6 +14,7 @@ use reifydb_codec::{
 	row::bytes::EncodedBytes,
 };
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};
+use walk::{BelowWrites, Layers, PendingRange, RowsOrdered};
 
 use crate::{
 	delta::RemoveVisibility,
@@ -37,10 +39,17 @@ pub struct PendingQueueItem {
 	pub encoded: EncodedBytes,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct RowEntry {
+	key: EncodedKey,
+	write: PendingWrite,
+	absent: bool,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Pending {
 	state: BTreeMap<EncodedKey, PendingWrite>,
-	entries: Vec<(EncodedKey, PendingWrite)>,
+	entries: Vec<RowEntry>,
 	index: BTreeMap<EncodedKey, usize>,
 	pre: BTreeMap<EncodedKey, bool>,
 	stored: BTreeMap<EncodedKey, Option<EncodedBytes>>,
@@ -96,7 +105,9 @@ impl Pending {
 				.filter(|(key, _)| is_state_key(key) || merged.own_write_at(key).is_none())
 				.collect();
 			merged.put(layer.state.into_iter().collect());
-			merged.put(layer.entries);
+			for entry in layer.entries {
+				merged.put_row(entry.key, entry.write, entry.absent);
+			}
 			for (key, pre) in classified {
 				merged.pre.entry(key).or_insert(pre);
 			}
@@ -137,7 +148,9 @@ impl Pending {
 	}
 
 	pub fn pre_at(&self, key: &EncodedKey) -> Option<bool> {
-		self.pre.get(key).copied()
+		self.pre.get(key)
+			.copied()
+			.or_else(|| self.index.get(key).filter(|slot| self.entries[**slot].absent).map(|_| false))
 	}
 
 	pub fn remember(&mut self, key: EncodedKey, row: Option<EncodedBytes>) {
@@ -150,21 +163,55 @@ impl Pending {
 
 	pub fn put(&mut self, writes: Vec<(EncodedKey, PendingWrite)>) {
 		for (key, write) in writes {
-			self.bytes += key.len() + write_bytes(&write);
 			if is_state_key(&key) {
-				let key_bytes = key.len();
-				if let Some(replaced) = self.state.insert(key, write) {
-					self.bytes -= key_bytes + write_bytes(&replaced);
+				self.put_state(key, write);
+			} else {
+				self.put_row(key, write, false);
+			}
+		}
+	}
+
+	pub fn put_absent(&mut self, keys: Vec<EncodedKey>, rows: Vec<EncodedBytes>) {
+		assert_eq!(keys.len(), rows.len(), "Pending::put_absent keys/rows length mismatch");
+		for (key, row) in keys.into_iter().zip(rows) {
+			let write = PendingWrite::Set(row);
+			if is_state_key(&key) {
+				if self.write_at(&key).is_none() {
+					self.classify(key.clone(), false);
 				}
-				continue;
+				self.put_state(key, write);
+			} else {
+				let absent = !self.below_index.contains_key(&key);
+				self.put_row(key, write, absent);
 			}
-			if let Some(&slot) = self.index.get(&key) {
-				let replaced = replace(&mut self.entries[slot].1, write);
-				self.bytes -= key.len() + write_bytes(&replaced);
-				continue;
+		}
+	}
+
+	fn put_state(&mut self, key: EncodedKey, write: PendingWrite) {
+		let key_bytes = key.len();
+		self.bytes += key_bytes + write_bytes(&write);
+		if let Some(replaced) = self.state.insert(key, write) {
+			self.bytes -= key_bytes + write_bytes(&replaced);
+		}
+	}
+
+	fn put_row(&mut self, key: EncodedKey, write: PendingWrite, absent: bool) {
+		self.bytes += write_bytes(&write);
+		match self.index.entry(key) {
+			btree_map::Entry::Occupied(slot) => {
+				let replaced = replace(&mut self.entries[*slot.get()].write, write);
+				self.bytes -= write_bytes(&replaced);
 			}
-			self.index.insert(key.clone(), self.entries.len());
-			self.entries.push((key, write));
+			btree_map::Entry::Vacant(slot) => {
+				let key = slot.key().clone();
+				self.bytes += key.len();
+				slot.insert(self.entries.len());
+				self.entries.push(RowEntry {
+					key,
+					write,
+					absent,
+				});
+			}
 		}
 	}
 
@@ -195,7 +242,7 @@ impl Pending {
 		if is_state_key(key) {
 			self.state.get(key)
 		} else {
-			self.index.get(key).map(|slot| &self.entries[*slot].1)
+			self.index.get(key).map(|slot| &self.entries[*slot].write)
 		}
 	}
 
@@ -249,7 +296,7 @@ impl Pending {
 		self.layers().all(|layer| {
 			layer.forgets.is_empty()
 				&& layer.state.keys().all(&ignored)
-				&& layer.entries.iter().all(|(key, _)| ignored(key))
+				&& layer.entries.iter().all(|entry| ignored(&entry.key))
 		})
 	}
 
@@ -329,120 +376,6 @@ fn write_bytes(write: &PendingWrite) -> usize {
 		PendingWrite::Remove {
 			..
 		} => 0,
-	}
-}
-
-struct Layers<'pending> {
-	below: Iter<'pending, Pending>,
-	top: Option<&'pending Pending>,
-}
-
-impl<'pending> Iterator for Layers<'pending> {
-	type Item = &'pending Pending;
-
-	fn next(&mut self) -> Option<&'pending Pending> {
-		self.below.next().or_else(|| self.top.take())
-	}
-
-	fn size_hint(&self) -> (usize, Option<usize>) {
-		let count = self.below.len().saturating_add(usize::from(self.top.is_some()));
-		(count, Some(count))
-	}
-}
-
-struct BelowWrites<'pending> {
-	below: &'pending [Pending],
-	keys: btree_map::Range<'pending, EncodedKey, usize>,
-}
-
-impl<'pending> Iterator for BelowWrites<'pending> {
-	type Item = (&'pending EncodedKey, &'pending PendingWrite);
-
-	fn next(&mut self) -> Option<(&'pending EncodedKey, &'pending PendingWrite)> {
-		let below = self.below;
-		self.keys.find_map(|(key, at)| below[*at].own_write_at(key).map(|write| (key, write)))
-	}
-
-	fn size_hint(&self) -> (usize, Option<usize>) {
-		let (_, upper) = self.keys.size_hint();
-		(0, upper)
-	}
-}
-
-impl DoubleEndedIterator for BelowWrites<'_> {
-	fn next_back(&mut self) -> Option<Self::Item> {
-		let below = self.below;
-		self.keys.by_ref().rev().find_map(|(key, at)| below[*at].own_write_at(key).map(|write| (key, write)))
-	}
-}
-
-pub struct RowsOrdered<'pending> {
-	entries: Iter<'pending, (EncodedKey, PendingWrite)>,
-}
-
-impl<'pending> Iterator for RowsOrdered<'pending> {
-	type Item = (&'pending EncodedKey, &'pending PendingWrite);
-
-	fn next(&mut self) -> Option<(&'pending EncodedKey, &'pending PendingWrite)> {
-		self.entries.next().map(|(key, write)| (key, write))
-	}
-
-	fn size_hint(&self) -> (usize, Option<usize>) {
-		self.entries.size_hint()
-	}
-}
-
-impl DoubleEndedIterator for RowsOrdered<'_> {
-	fn next_back(&mut self) -> Option<Self::Item> {
-		self.entries.next_back().map(|(key, write)| (key, write))
-	}
-}
-
-pub struct PendingRange<'pending> {
-	entries: &'pending [(EncodedKey, PendingWrite)],
-	below: Option<btree_map::Range<'pending, EncodedKey, usize>>,
-	state: btree_map::Range<'pending, EncodedKey, PendingWrite>,
-	above: Option<btree_map::Range<'pending, EncodedKey, usize>>,
-}
-
-impl<'pending> Iterator for PendingRange<'pending> {
-	type Item = (&'pending EncodedKey, &'pending PendingWrite);
-
-	fn next(&mut self) -> Option<(&'pending EncodedKey, &'pending PendingWrite)> {
-		let entries = self.entries;
-		let row = |(key, slot): (&'pending EncodedKey, &'pending usize)| (key, &entries[*slot].1);
-		self.below
-			.as_mut()
-			.and_then(Iterator::next)
-			.map(row)
-			.or_else(|| self.state.next())
-			.or_else(|| self.above.as_mut().and_then(Iterator::next).map(row))
-	}
-
-	fn size_hint(&self) -> (usize, Option<usize>) {
-		let (below_lower, below_upper) = self.below.as_ref().map_or((0, Some(0)), Iterator::size_hint);
-		let (state_lower, state_upper) = self.state.size_hint();
-		let (above_lower, above_upper) = self.above.as_ref().map_or((0, Some(0)), Iterator::size_hint);
-		let lower = below_lower.saturating_add(state_lower).saturating_add(above_lower);
-		let upper = below_upper
-			.zip(state_upper)
-			.and_then(|(below, state)| below.checked_add(state))
-			.zip(above_upper)
-			.and_then(|(upper, above)| upper.checked_add(above));
-		(lower, upper)
-	}
-}
-
-impl<'pending> DoubleEndedIterator for PendingRange<'pending> {
-	fn next_back(&mut self) -> Option<Self::Item> {
-		let entries = self.entries;
-		let row = |(key, slot): (&'pending EncodedKey, &'pending usize)| (key, &entries[*slot].1);
-		self.above
-			.as_mut()
-			.and_then(DoubleEndedIterator::next_back)
-			.map(row)
-			.or_else(|| self.state.next_back())
-			.or_else(|| self.below.as_mut().and_then(DoubleEndedIterator::next_back).map(row))
 	}
 }
 
