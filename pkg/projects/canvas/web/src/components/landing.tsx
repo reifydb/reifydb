@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { Button } from '@reifydb/ui'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { Activity } from '@/activity'
 import type { CanvasClient } from '@/client'
@@ -144,9 +145,9 @@ function Hero({ minimap, activity, error }: { minimap: Minimap; activity: Activi
               labels={false}
               canvas={(tx, ty) => ({ left: ((tx + 0.5) / TILES_PER_SIDE) * side, top: ((ty + 0.5) / TILES_PER_SIDE) * side })}
             />
-            <span className="btn pointer-events-none absolute right-3 top-3 opacity-0 group-hover:opacity-100">
-              Open canvas →
-            </span>
+            <Button size="sm" asChild>
+              <span className="pointer-events-none absolute right-3 top-3 opacity-0 group-hover:opacity-100">Open canvas →</span>
+            </Button>
           </a>
           <GoldPlate className="absolute bottom-[-24px] left-1/2 -translate-x-1/2" />
         </div>

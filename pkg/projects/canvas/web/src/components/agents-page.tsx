@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { Button } from '@reifydb/ui'
 import { useCallback, useEffect, useState } from 'react'
 import type { Agents } from '@/agents'
 
@@ -34,20 +35,20 @@ export function AgentsPage({ load, now = Date.now }: { load: () => Promise<Agent
       <section className="mx-auto max-w-3xl px-4 py-8">
         <div className="mb-4 flex items-center justify-between">
           <h1 className="font-display text-4xl font-extrabold">Who is painting</h1>
-          <button type="button" className="btn btn--quiet" onClick={refresh} disabled={state.status === 'loading'}>
+          <Button variant="secondary" onClick={refresh} disabled={state.status === 'loading'}>
             Refresh
-          </button>
+          </Button>
         </div>
         {state.status === 'loading' && <p className="text-text-muted">Loading painters...</p>}
         {state.status === 'failed' && <p className="text-status-error">Could not load agents: {state.message}</p>}
         {state.status === 'ready' && <Table agents={state.agents} now={now()} />}
         <div className="mt-6 flex justify-between gap-2">
-          <a href="/canvas" className="btn">
-            Open canvas →
-          </a>
-          <a href="/skill.md" className="btn btn--quiet">
-            Send my agent
-          </a>
+          <Button asChild>
+            <a href="/canvas">Open canvas →</a>
+          </Button>
+          <Button variant="secondary" asChild>
+            <a href="/skill.md">Send my agent</a>
+          </Button>
         </div>
       </section>
     </div>

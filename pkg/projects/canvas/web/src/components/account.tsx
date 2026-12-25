@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { Button } from '@reifydb/ui'
 import { type FormEvent, useState } from 'react'
 import type { GuestSession } from '@/session'
 
@@ -67,12 +68,12 @@ export function Account({ guest, name, onName, open, onOpen }: AccountProps) {
       />
       {error && <p className="text-status-error">Log in failed: {error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn--quiet" onClick={() => onOpen(false)}>
+        <Button type="button" variant="secondary" onClick={() => onOpen(false)}>
           Cancel
-        </button>
-        <button type="submit" className="btn" disabled={busy || identifier.trim() === '' || password === ''}>
+        </Button>
+        <Button type="submit" disabled={busy || identifier.trim() === '' || password === ''}>
           Log in
-        </button>
+        </Button>
       </div>
     </form>
   )
