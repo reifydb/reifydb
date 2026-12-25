@@ -64,7 +64,7 @@ message EphemeralSubscribedEvent { repeated EphemeralSubscribedItem ephemeral_su
 message EphemeralSubscribedItem { uint32 index = 1; string ephemeral_subscription_id = 2; }
 message ChangeEvent { repeated ChangeEntry entries = 1; }
 message ChangeEntry { string ephemeral_subscription_id = 1; bytes rbcf = 2; }
-message EphemeralSubscriptionClosedEvent { string ephemeral_subscription_id = 1; }
+message EphemeralSubscriptionClosedEvent { string ephemeral_subscription_id = 1; optional string reason = 2; }
 
 message DurableSubscriptionConsumeRequest {
   string subscription = 1;

@@ -21,6 +21,7 @@ use crate::common::{
 
 mod basic;
 mod call_mixed_op;
+mod close_reason;
 mod data_types;
 mod filtered;
 mod integration;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock, atomic::Ordering};
 
 use reifydb_value::error::ValueError;
 use tokio::sync::mpsc;
@@ -23,24 +23,26 @@ impl WsClient {
 		let call_id = self.call_id_counter.fetch_add(1, Ordering::Relaxed);
 		let req_id = generate_request_id();
 		let mut cids = Vec::with_capacity(items.len());
-		let mut receivers = Vec::with_capacity(items.len());
+		let mut handles = Vec::with_capacity(items.len());
 		{
 			let mut active = self.shared.active_subs.lock().await;
 			for item in items {
 				let cid = self.sub_id_counter.fetch_add(1, Ordering::Relaxed);
 				let (sender, receiver) = mpsc::channel::<ChangePayload>(100);
+				let close_reason = Arc::new(OnceLock::new());
 				active.insert(
 					cid,
 					SubEntry {
 						rql: item.rql.to_string(),
 						config: item.config.clone(),
 						sender,
+						close_reason: close_reason.clone(),
 						server_id: None,
 						call_id,
 					},
 				);
 				cids.push(cid);
-				receivers.push(receiver);
+				handles.push((receiver, close_reason));
 			}
 		}
 		self.shared.pending_sub_acks.lock().await.insert(req_id.clone(), cids.clone());
@@ -68,10 +70,11 @@ impl WsClient {
 				if ack.ephemeral_subscriptions.len() == items.len() =>
 			{
 				Ok(cids.into_iter()
-					.zip(receivers)
-					.map(|(cid, change_rx)| WsEphemeralSubscription {
+					.zip(handles)
+					.map(|(cid, (change_rx, close_reason))| WsEphemeralSubscription {
 						ephemeral_subscription_id: cid.to_string(),
 						change_rx,
+						close_reason,
 					})
 					.collect())
 			}

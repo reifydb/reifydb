@@ -33,11 +33,10 @@ use crate::{
 			compute_effective_rows_max, register_local_ephemeral_subscriptions, register_remotes_and_ack,
 			rollback_local_ephemeral_subscriptions, rollback_resolved,
 		},
-		remote::{connect_remote_ephemeral_subscription, spawn_remote_proxies},
+		remote::{ConnectedRemote, connect_remote_ephemeral_subscription, spawn_remote_proxies},
 	},
 	host::{EphemeralSubscribeContext, EphemeralSubscribeHost},
 	registry::{ConnectionId, EphemeralSubscriptionRegistry},
-	remote::RemoteEphemeralSubscription,
 	wire_sink::{EphemeralSubscribedEntry, WireSink},
 };
 
@@ -124,7 +123,7 @@ enum ResolvedEphemeralSubscription {
 	Remote {
 		index: usize,
 		ephemeral_subscription_id: EphemeralSubscriptionId,
-		remote_sub: Box<RemoteEphemeralSubscription>,
+		remote_sub: Box<ConnectedRemote>,
 	},
 }
 
@@ -281,7 +280,7 @@ pub async fn hydrate_ephemeral_subscribe<S: WireSink, E>(
 
 type LocalHydration = (EphemeralSubscriptionId, String, HydrationConfig, Option<Duration>);
 type Resolved = (Vec<ResolvedEphemeralSubscription>, Vec<LocalHydration>, HashMap<EphemeralSubscriptionId, Duration>);
-type AckParts = (Vec<EphemeralSubscribedEntry>, Vec<(EphemeralSubscriptionId, RemoteEphemeralSubscription)>);
+type AckParts = (Vec<EphemeralSubscribedEntry>, Vec<(EphemeralSubscriptionId, ConnectedRemote)>);
 
 #[inline]
 async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>(

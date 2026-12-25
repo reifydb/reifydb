@@ -17,10 +17,12 @@ use crate::cleanup::cleanup_ephemeral_subscription;
 #[cfg(reifydb_single_threaded)]
 use crate::cleanup::cleanup_ephemeral_subscription_sync;
 use crate::{
-	handler::{AckParts, EphemeralSubscribeError, LocalHydration, ResolvedEphemeralSubscription},
+	handler::{
+		AckParts, EphemeralSubscribeError, LocalHydration, ResolvedEphemeralSubscription,
+		remote::ConnectedRemote,
+	},
 	host::EphemeralSubscribeContext,
 	registry::{ConnectionId, EphemeralSubscriptionRegistry},
-	remote::RemoteEphemeralSubscription,
 	wire_sink::{EphemeralSubscribedEntry, WireSink},
 };
 
@@ -88,8 +90,7 @@ pub(crate) fn register_remotes_and_ack<S: WireSink, E>(
 	format: S::Format,
 	resolved: Vec<ResolvedEphemeralSubscription>,
 ) -> Result<AckParts, EphemeralSubscribeError<E>> {
-	let mut remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, RemoteEphemeralSubscription)> =
-		Vec::new();
+	let mut remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, ConnectedRemote)> = Vec::new();
 	let mut ephemeral_subscriptions: Vec<EphemeralSubscribedEntry> = Vec::with_capacity(resolved.len());
 	for subscription in resolved {
 		ephemeral_subscriptions.push(EphemeralSubscribedEntry {

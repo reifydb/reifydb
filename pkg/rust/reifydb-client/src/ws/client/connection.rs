@@ -73,7 +73,10 @@ impl WsClient {
 							read = new_read;
 							fire(&options.on_reconnect);
 						}
-						None => break,
+						None => {
+							Self::end_ephemeral_subscriptions(&shared).await;
+							break;
+						}
 					}
 				}
 			}
@@ -217,7 +220,12 @@ impl WsClient {
 				}
 			}
 			ServerPush::EphemeralSubscriptionClosed(closed) => {
-				Self::close_ephemeral_subscription(shared, &closed.ephemeral_subscription_id).await
+				Self::close_ephemeral_subscription(
+					shared,
+					&closed.ephemeral_subscription_id,
+					closed.reason.map(|carried| carried.value),
+				)
+				.await
 			}
 			ServerPush::DurableSubscriptionRecords(wire) => {
 				Self::route_durable_records(shared, durable_records_from_json(wire)).await
@@ -306,11 +314,16 @@ impl WsClient {
 		}
 	}
 
-	async fn close_ephemeral_subscription(shared: &Shared, server_id: &str) {
+	async fn close_ephemeral_subscription(shared: &Shared, server_id: &str, reason: Option<Diagnostic>) {
 		let Some(cid) = shared.server_to_client_sub.lock().await.remove(server_id) else {
 			return;
 		};
-		shared.active_subs.lock().await.remove(&cid);
+		let Some(entry) = shared.active_subs.lock().await.remove(&cid) else {
+			return;
+		};
+		if let Some(reason) = reason {
+			let _ = entry.close_reason.set(reason);
+		}
 	}
 
 	async fn route_durable_records(shared: &Shared, records: DurableRecords) {
@@ -331,6 +344,13 @@ impl WsClient {
 		};
 		if let Some(reason) = reason {
 			let _ = entry.close_reason.set(reason);
+		}
+	}
+
+	async fn end_ephemeral_subscriptions(shared: &Shared) {
+		for (_, entry) in shared.active_subs.lock().await.drain() {
+			let lost: ValueError = ClientError::ConnectionLost.into();
+			let _ = entry.close_reason.set(*lost.0);
 		}
 	}
 

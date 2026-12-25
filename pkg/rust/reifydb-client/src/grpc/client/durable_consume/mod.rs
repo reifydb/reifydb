@@ -6,10 +6,9 @@ use std::sync::{Arc, OnceLock};
 use reifydb_codec::frame::decode::decode_frames;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	fragment::sources::WithSources,
 	value::{duration::Duration, queue::claim_count::ClaimCount},
 };
-use serde_json::{Value as JsonValue, from_str};
+use serde_json::Value as JsonValue;
 use tokio::{spawn, sync::mpsc};
 use tonic::{Request, codec::Streaming};
 
@@ -17,7 +16,11 @@ use crate::{
 	durable_subscription::{DurableConsumeOptions, DurableMark, DurableRecords},
 	error::ClientError,
 	grpc::{
-		client::{GrpcClient, proto::status_to_error, stream::StreamTask},
+		client::{
+			GrpcClient,
+			proto::{decode_close_reason, status_to_error},
+			stream::StreamTask,
+		},
 		generated::{
 			DurableSubscriptionAcknowledgeRequest, DurableSubscriptionCancelRequest,
 			DurableSubscriptionClosedEvent, DurableSubscriptionConsumeRequest,
@@ -173,13 +176,7 @@ impl DurableStreamReader {
 		let Some(reason) = closed.reason else {
 			return;
 		};
-		let reason =
-			from_str::<WithSources<Diagnostic>>(&reason).map(|carried| carried.value).unwrap_or_else(|e| {
-				let undecodable: ValueError =
-					ClientError::Decode(format!("failed to decode the close reason: {}", e)).into();
-				*undecodable.0
-			});
-		let _ = self.close_reason.set(reason);
+		let _ = self.close_reason.set(decode_close_reason(&reason));
 	}
 }
 

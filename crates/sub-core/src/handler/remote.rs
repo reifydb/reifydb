@@ -17,7 +17,7 @@ use reifydb_rql_syntax::print::map::SourceMap;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_value::error::ValueError;
+use reifydb_value::error::{Diagnostic, ValueError};
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::reifydb_assertions;
 use reifydb_value::value::duration::Duration;
@@ -33,6 +33,31 @@ use crate::{
 };
 
 #[cfg(reifydb_single_threaded)]
+pub(crate) type ConnectedRemote = RemoteEphemeralSubscription;
+
+#[cfg(not(reifydb_single_threaded))]
+pub(crate) struct ConnectedRemote {
+	stream: RemoteEphemeralSubscription,
+	source: RemoteSource,
+}
+
+#[cfg(not(reifydb_single_threaded))]
+pub(crate) struct RemoteSource {
+	map: SourceMap,
+	query: String,
+}
+
+#[cfg(not(reifydb_single_threaded))]
+impl RemoteSource {
+	pub(crate) fn locate(&self, error: ValueError) -> Diagnostic {
+		let mut diagnostic = error.diagnostic();
+		remap(&mut diagnostic, &self.map);
+		diagnostic.with_rql(self.query.clone());
+		diagnostic
+	}
+}
+
+#[cfg(reifydb_single_threaded)]
 #[inline]
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
@@ -46,7 +71,7 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	_throttle: Option<Duration>,
 	_linger: Option<Duration>,
 	_format: S::Format,
-) -> Result<RemoteEphemeralSubscription, EphemeralSubscribeError<E>> {
+) -> Result<ConnectedRemote, EphemeralSubscribeError<E>> {
 	Err(EphemeralSubscribeError::RemoteConnect {
 		index,
 		message: "Remote subscriptions require a threaded runtime".to_string(),
@@ -67,7 +92,7 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	throttle: Option<Duration>,
 	linger: Option<Duration>,
 	format: S::Format,
-) -> Result<RemoteEphemeralSubscription, EphemeralSubscribeError<E>> {
+) -> Result<ConnectedRemote, EphemeralSubscribeError<E>> {
 	let client_format = S::client_wire_format(format);
 	let config = ClientEphemeralSubscriptionConfig {
 		hydration: ClientHydrationConfig {
@@ -77,28 +102,30 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 		throttle: throttle.map(ClientThrottle::new),
 		linger: linger.map(ClientLinger::new),
 	};
-	connect_remote(&address, &body, config, ns_token.as_deref(), client_format)
-		.await
-		.map_err(|e| rejected_or_connect(index, e.into_rejected(), &map, query))
+	let source = RemoteSource {
+		map,
+		query: query.to_string(),
+	};
+	match connect_remote(&address, &body, config, ns_token.as_deref(), client_format).await {
+		Ok(stream) => Ok(ConnectedRemote {
+			stream,
+			source,
+		}),
+		Err(e) => Err(rejected_or_connect(index, e.into_rejected(), &source)),
+	}
 }
 
 #[cfg(not(reifydb_single_threaded))]
 fn rejected_or_connect<E>(
 	index: usize,
 	rejected: Result<ValueError, String>,
-	map: &SourceMap,
-	query: &str,
+	source: &RemoteSource,
 ) -> EphemeralSubscribeError<E> {
 	match rejected {
-		Ok(err) => {
-			let mut diagnostic = err.diagnostic();
-			remap(&mut diagnostic, map);
-			diagnostic.with_rql(query.to_string());
-			EphemeralSubscribeError::RemoteRejected {
-				index,
-				diagnostic: Box::new(diagnostic),
-			}
-		}
+		Ok(err) => EphemeralSubscribeError::RemoteRejected {
+			index,
+			diagnostic: Box::new(source.locate(err)),
+		},
 		Err(message) => EphemeralSubscribeError::RemoteConnect {
 			index,
 			message,
@@ -110,7 +137,7 @@ fn rejected_or_connect<E>(
 #[inline]
 pub(crate) fn spawn_remote_proxies<S: WireSink>(
 	_registry: &Arc<EphemeralSubscriptionRegistry<S>>,
-	remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, RemoteEphemeralSubscription)>,
+	remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, ConnectedRemote)>,
 	_shutdown: &WatchReceiver<bool>,
 ) -> Vec<(EphemeralSubscriptionId, JoinHandle<()>)> {
 	reifydb_assertions! {
@@ -130,15 +157,15 @@ pub(crate) fn spawn_remote_proxies<S: WireSink>(
 #[inline]
 pub(crate) fn spawn_remote_proxies<S: WireSink>(
 	registry: &Arc<EphemeralSubscriptionRegistry<S>>,
-	remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, RemoteEphemeralSubscription)>,
+	remote_ephemeral_subscriptions: Vec<(EphemeralSubscriptionId, ConnectedRemote)>,
 	shutdown: &WatchReceiver<bool>,
 ) -> Vec<(EphemeralSubscriptionId, JoinHandle<()>)> {
 	let mut remote_handles = Vec::with_capacity(remote_ephemeral_subscriptions.len());
-	for (ephemeral_subscription_id, remote_sub) in remote_ephemeral_subscriptions {
+	for (ephemeral_subscription_id, remote) in remote_ephemeral_subscriptions {
 		let registry = Arc::clone(registry);
 		let proxy_shutdown = shutdown.clone();
 		let handle = spawn(async move {
-			run_remote_proxy(registry, ephemeral_subscription_id, remote_sub, proxy_shutdown).await;
+			run_remote_proxy(registry, ephemeral_subscription_id, remote, proxy_shutdown).await;
 		});
 		remote_handles.push((ephemeral_subscription_id, handle));
 	}
@@ -149,14 +176,19 @@ pub(crate) fn spawn_remote_proxies<S: WireSink>(
 async fn run_remote_proxy<S: WireSink>(
 	registry: Arc<EphemeralSubscriptionRegistry<S>>,
 	ephemeral_subscription_id: EphemeralSubscriptionId,
-	remote_sub: RemoteEphemeralSubscription,
+	remote: ConnectedRemote,
 	shutdown: WatchReceiver<bool>,
 ) {
 	let registry_push = Arc::clone(&registry);
-	let proxied = proxy_remote_to_sink(remote_sub, shutdown, move |payload| {
+	let ConnectedRemote {
+		stream,
+		source,
+	} = remote;
+	let proxied = proxy_remote_to_sink(stream, shutdown, move |payload| {
 		registry_push.push_payload(ephemeral_subscription_id, payload)
 	})
-	.await;
+	.await
+	.map_err(|error| ValueError(Box::new(source.locate(error))));
 	end_remote_proxy(&registry, ephemeral_subscription_id, proxied);
 }
 

@@ -15,9 +15,13 @@ use crate::{
 	ReconnectOptions,
 	error::ClientError,
 	grpc::{
-		client::{Route, Routes, attach_token, consume_ephemeral_subscribed, proto::status_to_error},
+		client::{
+			Route, Routes, attach_token, consume_ephemeral_subscribed,
+			proto::{decode_close_reason, status_to_error},
+		},
 		generated::{
-			ChangeEvent, EphemeralSubscribeItem as ProtoEphemeralSubscribeItem, EphemeralSubscriptionEvent,
+			ChangeEvent, EphemeralSubscribeItem as ProtoEphemeralSubscribeItem,
+			EphemeralSubscriptionClosedEvent, EphemeralSubscriptionEvent,
 			EphemeralSubscriptionSubscribeRequest as ProtoEphemeralSubscriptionSubscribeRequest,
 			ephemeral_subscription_event, reify_db_client::ReifyDbClient,
 		},
@@ -52,7 +56,7 @@ impl StreamReader {
 							route_change_event(change, &mut *self.routes.lock().await)
 						}
 						Some(ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(closed)) => {
-							self.routes.lock().await.remove(&closed.ephemeral_subscription_id);
+							close_route(closed, &mut *self.routes.lock().await)
 						}
 						Some(ephemeral_subscription_event::Event::EphemeralSubscribed(_)) | None => {}
 					},
@@ -125,14 +129,22 @@ impl StreamReader {
 	}
 
 	async fn end(&self, error: Option<ValueError>) {
+		let error = error.unwrap_or_else(|| ClientError::ConnectionLost.into());
 		let mut routes = self.routes.lock().await;
 		for server_id in &self.server_ids {
-			if let Some(route) = routes.remove(server_id)
-				&& let Some(error) = &error
-			{
+			if let Some(route) = routes.remove(server_id) {
 				let _ = route.sender.send(Err(ValueError(error.0.clone())));
 			}
 		}
+	}
+}
+
+pub(crate) fn close_route(closed: EphemeralSubscriptionClosedEvent, routes: &mut HashMap<String, Route>) {
+	let Some(route) = routes.remove(&closed.ephemeral_subscription_id) else {
+		return;
+	};
+	if let Some(reason) = closed.reason {
+		let _ = route.sender.send(Err(ValueError(Box::new(decode_close_reason(&reason)))));
 	}
 }
 

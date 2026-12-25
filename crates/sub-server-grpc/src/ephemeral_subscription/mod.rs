@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
 	frame::{Frame, encode::encode_frames, options::EncodeOptions},
@@ -7,7 +8,8 @@ use reifydb_codec::{
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink};
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::error::Diagnostic;
+use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
+use serde_json::to_string as to_json;
 use tokio::sync::mpsc;
 use tonic::Status;
 use tracing::warn;
@@ -108,11 +110,17 @@ impl WireSink for GrpcWireSink {
 	fn send_ephemeral_subscription_closed(
 		&self,
 		ephemeral_subscription_id: EphemeralSubscriptionId,
-		_reason: Option<Diagnostic>,
+		reason: Option<Diagnostic>,
 	) -> DeliveryResult {
 		self.send(ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(
 			EphemeralSubscriptionClosedEvent {
 				ephemeral_subscription_id: ephemeral_subscription_id.to_string(),
+				reason: reason.map(|value| {
+					to_json(&WithSources {
+						value,
+					})
+					.expect("Failed to serialize the close reason")
+				}),
 			},
 		))
 	}

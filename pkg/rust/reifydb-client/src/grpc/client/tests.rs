@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, iter::from_fn, sync::Arc};
 
 use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::{
-	error::ValueError,
+	error::{Diagnostic, ValueError},
+	fragment::sources::WithSources,
 	value::{
 		Value,
 		diff_type::DiffType,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
+use serde_json::to_string;
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::{RawChangePayload, Route, change_from_rbcf};
 use crate::{
 	ChangeKind,
 	grpc::{
-		client::stream::route_change_event,
-		generated::{ChangeEntry, ChangeEvent},
+		client::stream::{close_route, route_change_event},
+		generated::{ChangeEntry, ChangeEvent, EphemeralSubscriptionClosedEvent},
 	},
 };
 
@@ -107,6 +109,61 @@ fn a_change_event_splits_into_one_payload_per_listed_ephemeral_subscription() {
 	assert!(matches!(second_rx.try_recv(), Ok(Ok(RawChangePayload::Empty))));
 	assert!(second_rx.try_recv().is_err(), "handle 2 must receive only its own entry");
 	assert_eq!(routes.len(), 2, "an entry for an unknown id must not create or drop a route");
+}
+
+fn close_with(reason: Option<String>) -> Vec<Option<String>> {
+	// The change is queued first, so a close that overtakes or drops it shows as a missing leading none.
+	let (sender, mut receiver) = unbounded_channel();
+	let mut routes = HashMap::from([(
+		"1".to_string(),
+		Route {
+			handle_id: "1".to_string(),
+			sender,
+		},
+	)]);
+	route_change_event(
+		ChangeEvent {
+			entries: vec![ChangeEntry {
+				ephemeral_subscription_id: "1".to_string(),
+				rbcf: Vec::new(),
+			}],
+		},
+		&mut routes,
+	);
+	close_route(
+		EphemeralSubscriptionClosedEvent {
+			ephemeral_subscription_id: "1".to_string(),
+			reason,
+		},
+		&mut routes,
+	);
+	assert!(routes.is_empty(), "a closed subscription must leave no route behind");
+	from_fn(|| receiver.try_recv().ok()).map(|item| item.err().map(|error| error.0.code)).collect()
+}
+
+#[test]
+fn a_close_hands_over_its_reason_after_the_changes_before_it() {
+	let reason = to_string(&WithSources {
+		value: Diagnostic {
+			code: "NUMBER_007".to_string(),
+			..Default::default()
+		},
+	})
+	.unwrap();
+	assert_eq!(close_with(Some(reason)), [None, Some("NUMBER_007".to_string())]);
+}
+
+#[test]
+fn a_close_without_a_reason_only_ends_the_handle() {
+	assert_eq!(close_with(None), [None]);
+}
+
+#[test]
+fn an_undecodable_close_reason_is_reported_and_never_dropped() {
+	// Dropping it would hide that the server closed the subscription on an error.
+	let received = close_with(Some("not json".to_string()));
+	assert_eq!(received.len(), 2);
+	assert!(received[1].is_some(), "a reason that does not decode must still end the handle with an error");
 }
 
 fn int32_frame(name: &str, value: i32) -> Frame {

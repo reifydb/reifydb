@@ -158,6 +158,8 @@ pub struct ChangeEntry {
 pub struct EphemeralSubscriptionClosedEvent {
     #[prost(string, tag = "1")]
     pub ephemeral_subscription_id: ::prost::alloc::string::String,
+    #[prost(string, optional, tag = "2")]
+    pub reason: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DurableSubscriptionConsumeRequest {

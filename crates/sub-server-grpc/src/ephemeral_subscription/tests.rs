@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
 
 use std::sync::Arc;
 
@@ -19,6 +20,7 @@ use reifydb_value::value::{
 	uuid::Uuid7,
 	value_type::{ValueType, field::FieldType},
 };
+use serde_json::from_str;
 
 use super::*;
 
@@ -149,6 +151,28 @@ async fn closing_a_remote_ephemeral_subscription_sends_its_pending_change_then_t
 		other => panic!("expected EphemeralSubscriptionClosed, got {:?}", other),
 	}
 	assert!(rx.try_recv().is_err(), "nothing may follow the close");
+}
+
+#[tokio::test]
+async fn a_terminated_ephemeral_subscription_is_closed_with_its_reason() {
+	// Leaving the reason out makes a failed query look like an ordinary end to every grpc client.
+	let (registry, connection_id, sink, mut rx) = registry_with_sink();
+	let sub = EphemeralSubscriptionId(9);
+	registry.ephemeral_subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
+
+	registry.terminate(
+		&sub,
+		Diagnostic {
+			code: "NUMBER_007".to_string(),
+			..Default::default()
+		},
+	);
+
+	let ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(closed) = next_event(&mut rx) else {
+		panic!("a terminated subscription must be closed");
+	};
+	let reason: WithSources<Diagnostic> = from_str(&closed.reason.expect("the reason must be sent")).unwrap();
+	assert_eq!(reason.value.code, "NUMBER_007");
 }
 
 #[tokio::test]

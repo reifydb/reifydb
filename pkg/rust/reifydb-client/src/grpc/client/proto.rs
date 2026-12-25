@@ -29,6 +29,14 @@ pub(crate) fn decode_rbcf(bytes: &[u8]) -> Result<Vec<Frame>, ValueError> {
 	decode_frames(bytes).map_err(|e| ClientError::Decode(format!("failed to decode RBCF payload: {}", e)).into())
 }
 
+pub(crate) fn decode_close_reason(reason: &str) -> Diagnostic {
+	serde_json_from_str::<WithSources<Diagnostic>>(reason).map(|carried| carried.value).unwrap_or_else(|e| {
+		let undecodable: ValueError =
+			ClientError::Decode(format!("failed to decode the close reason: {}", e)).into();
+		*undecodable.0
+	})
+}
+
 pub(crate) fn params_to_proto(params: Params) -> Result<Option<ProtoParams>, ValueError> {
 	Ok(match params {
 		Params::None => None,

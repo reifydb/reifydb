@@ -54,6 +54,7 @@ struct SubEntry {
 	rql: String,
 	config: EphemeralSubscriptionConfig,
 	sender: mpsc::Sender<ChangePayload>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
 	server_id: Option<String>,
 	call_id: u64,
 }
@@ -451,6 +452,7 @@ impl Drop for WsClient {
 pub struct WsEphemeralSubscription {
 	ephemeral_subscription_id: String,
 	change_rx: mpsc::Receiver<ChangePayload>,
+	close_reason: Arc<OnceLock<Diagnostic>>,
 }
 
 impl WsEphemeralSubscription {
@@ -460,6 +462,10 @@ impl WsEphemeralSubscription {
 
 	pub async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
 		self.change_rx.recv().await
+	}
+
+	pub fn ephemeral_close_reason(&self) -> Option<&Diagnostic> {
+		self.close_reason.get()
 	}
 }
 

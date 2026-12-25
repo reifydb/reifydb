@@ -85,6 +85,8 @@ pub struct WireChangeEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WireEphemeralSubscriptionClosedPayload {
 	pub ephemeral_subscription_id: String,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub reason: Option<WithSources<Diagnostic>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -16,6 +16,7 @@ use crate::common::{cleanup_server, create_server_instance, start_server_and_get
 
 mod basic;
 mod call_mixed_op;
+mod close_reason;
 mod data_types;
 mod filtered;
 mod integration;

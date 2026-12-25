@@ -5,7 +5,11 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::frame::{Frame, decode::decode_frames};
 pub use reifydb_codec::wire::RawChangePayload;
-use reifydb_value::{error::ValueError, params::Params, value::queue::claim_count::ClaimCount};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	params::Params,
+	value::queue::claim_count::ClaimCount,
+};
 use tokio::{
 	spawn,
 	sync::{Mutex, mpsc},
@@ -359,6 +363,7 @@ impl GrpcClient {
 			.map(|(ephemeral_subscription_id, rx)| GrpcEphemeralSubscription {
 				ephemeral_subscription_id,
 				rx,
+				close_reason: None,
 				_task: task.clone(),
 			})
 			.collect())
@@ -446,6 +451,7 @@ pub(crate) async fn consume_ephemeral_subscribed(
 pub struct GrpcEphemeralSubscription {
 	ephemeral_subscription_id: String,
 	rx: mpsc::UnboundedReceiver<Result<RawChangePayload, ValueError>>,
+	close_reason: Option<Diagnostic>,
 	_task: Arc<StreamTask>,
 }
 
@@ -455,15 +461,22 @@ impl GrpcEphemeralSubscription {
 	}
 
 	pub async fn ephemeral_recv(&mut self) -> Option<GrpcChange> {
-		match self.rx.recv().await? {
-			Ok(RawChangePayload::Rbcf(bytes)) => Some(change_from_rbcf(&bytes)),
-			Ok(RawChangePayload::Empty) => Some(to_grpc_change(Vec::new())),
-			Err(_) => None,
+		match self.ephemeral_recv_raw().await.ok()?? {
+			RawChangePayload::Rbcf(bytes) => Some(change_from_rbcf(&bytes)),
+			RawChangePayload::Empty => Some(to_grpc_change(Vec::new())),
 		}
 	}
 
 	pub async fn ephemeral_recv_raw(&mut self) -> Result<Option<RawChangePayload>, ValueError> {
-		self.rx.recv().await.transpose()
+		let received = self.rx.recv().await.transpose();
+		if let Err(error) = &received {
+			self.close_reason = Some(*error.0.clone());
+		}
+		received
+	}
+
+	pub fn ephemeral_close_reason(&self) -> Option<&Diagnostic> {
+		self.close_reason.as_ref()
 	}
 }
 
