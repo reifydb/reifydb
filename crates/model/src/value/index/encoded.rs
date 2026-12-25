@@ -49,6 +49,17 @@ impl EncodedIndexKey {
 		}
 	}
 
+	pub fn zeroed(len: usize) -> Self {
+		if len <= Self::INLINE_CAP {
+			EncodedIndexKey::Inline {
+				len: len as u8,
+				buf: [0u8; 62],
+			}
+		} else {
+			EncodedIndexKey::Heap(vec![0u8; len])
+		}
+	}
+
 	pub fn from_bytes(bytes: &[u8]) -> Self {
 		Self::new(bytes)
 	}

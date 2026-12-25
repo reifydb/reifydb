@@ -13,7 +13,6 @@ fn test_single_field_int() {
 	assert_eq!(layout.fields[0].offset, 4);
 	assert_eq!(layout.fields[0].value, ValueType::Int32);
 	assert_eq!(layout.fields[0].direction, SortDirection::Asc);
-	assert_eq!(layout.alignment, 4);
 	assert_eq!(layout.total_size, 8);
 }
 
@@ -37,7 +36,7 @@ fn test_multiple_fields_mixed_directions() {
 	assert_eq!(layout.fields[2].value, ValueType::Uint64);
 	assert_eq!(layout.fields[2].direction, SortDirection::Asc);
 
-	assert_eq!(layout.alignment, 8);
+	assert_eq!(layout.total_size, 24);
 }
 
 #[test]

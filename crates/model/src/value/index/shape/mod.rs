@@ -3,7 +3,7 @@
 
 pub mod align;
 
-use std::{alloc, ops::Deref, sync::Arc};
+use std::{ops::Deref, sync::Arc};
 
 use align::Align;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
@@ -46,14 +46,12 @@ pub struct IndexShapeInner {
 	pub fields: Vec<IndexField>,
 	pub total_size: usize,
 	pub bitvec_size: usize,
-	pub alignment: usize,
 }
 
 #[derive(Debug)]
 pub struct IndexField {
 	pub offset: usize,
 	pub size: usize,
-	pub align: usize,
 	pub value: ValueType,
 	pub direction: SortDirection,
 }
@@ -78,7 +76,6 @@ impl IndexShapeInner {
 			fields.push(IndexField {
 				offset,
 				size,
-				align,
 				value: value.clone(),
 				direction: directions[i].clone(),
 			});
@@ -92,21 +89,12 @@ impl IndexShapeInner {
 		IndexShapeInner {
 			fields,
 			total_size,
-			alignment: align_max.bytes(),
 			bitvec_size: bitvec_bytes,
 		}
 	}
 
 	pub fn allocate_key(&self) -> EncodedIndexKey {
-		let layout = alloc::Layout::from_size_align(self.total_size, self.alignment).unwrap();
-		unsafe {
-			let ptr = alloc::alloc_zeroed(layout);
-			if ptr.is_null() {
-				alloc::handle_alloc_error(layout);
-			}
-			let vec = Vec::from_raw_parts(ptr, self.total_size, self.total_size);
-			EncodedIndexKey::new(vec)
-		}
+		EncodedIndexKey::zeroed(self.total_size)
 	}
 
 	pub fn value(&self, index: usize) -> ValueType {
