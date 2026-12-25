@@ -1101,26 +1101,26 @@ fn run_rows(rows: u64, fail_on: Option<usize>) -> (Result<u32, ValueError>, [Vec
 }
 
 #[test]
-fn no_operator_and_no_sink_gets_more_than_a_thousand_rows_in_one_call() {
+fn no_operator_and_no_sink_gets_more_than_ten_thousand_rows_in_one_call() {
 	// Without the limit one large commit decides how much memory a single operator call needs.
-	let (result, calls) = run_rows(2_500, None);
+	let (result, calls) = run_rows(25_000, None);
 	result.unwrap();
-	assert_eq!(calls, [(); 3].map(|_| vec![1_000, 1_000, 500]));
+	assert_eq!(calls, [(); 3].map(|_| vec![10_000, 10_000, 5_000]));
 }
 
 #[test]
-fn a_change_of_a_thousand_rows_is_one_call() {
-	let (result, calls) = run_rows(1_000, None);
+fn a_change_of_ten_thousand_rows_is_one_call() {
+	let (result, calls) = run_rows(10_000, None);
 	result.unwrap();
-	assert_eq!(calls, [(); 3].map(|_| vec![1_000]));
+	assert_eq!(calls, [(); 3].map(|_| vec![10_000]));
 }
 
 #[test]
 fn an_error_in_a_later_batch_fails_the_apply_and_stops_the_flow() {
 	// Rows of the batches before the failure must never reach the next operator.
-	let (result, calls) = run_rows(3_500, Some(2));
+	let (result, calls) = run_rows(35_000, Some(2));
 	let err = result.expect_err("a failed batch must fail the whole apply");
 	assert!(err.to_string().contains("call 2 fails"), "the error must be the operator's own, got: {err}");
-	assert_eq!(calls[1], vec![1_000, 1_000]);
+	assert_eq!(calls[1], vec![10_000, 10_000]);
 	assert!(calls[2].is_empty());
 }
