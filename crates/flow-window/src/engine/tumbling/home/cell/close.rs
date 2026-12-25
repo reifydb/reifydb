@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, mem::take, ops::Bound};
+use std::{mem::take, ops::Bound};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -16,6 +16,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_value::error::ValueError;
+use rustc_hash::FxHashMap;
 
 use crate::{
 	accumulator::{TailShare, WindowAccumulator},
@@ -71,7 +72,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 
 pub(crate) fn fold_sealed_sections<A, St: Stage>(
 	cell: &mut Cell<A, St::Extra, St::Headers>,
-	sealed_below: &HashMap<OperatorId, u64>,
+	sealed_below: &FxHashMap<OperatorId, u64>,
 ) {
 	for section in take(&mut cell.sections) {
 		if sealed_below.get(&section.member).is_none_or(|below| section.start >= *below) {
@@ -84,7 +85,7 @@ pub(crate) fn fold_sealed_sections<A, St: Stage>(
 
 pub(crate) fn is_spent<A, St: Stage>(
 	cell: &mut Cell<A, St::Extra, St::Headers>,
-	sealed_below: &HashMap<OperatorId, u64>,
+	sealed_below: &FxHashMap<OperatorId, u64>,
 ) -> bool {
 	if !cell.sections.is_empty() {
 		return false;

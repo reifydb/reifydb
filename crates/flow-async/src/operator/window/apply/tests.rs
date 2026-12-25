@@ -191,18 +191,17 @@ use std::{collections::HashMap, mem::take};
 use reifydb_codec::row::operator::state::decode;
 use reifydb_flow_window::{
 	accumulator::{AccumulatorEvents, AccumulatorOp},
-	driver::{route::Routed as DriverRouted, session::tracker_key, tumbling::finish_tumbling},
-	engine::WindowReindex,
+	driver::{session::tracker_key, tumbling::finish_tumbling},
+	engine::{
+		WindowReindex,
+		tumbling::{RoutedWindow, RoutedWindows},
+	},
 	span::WindowSpan,
 	state::seal::coord::Coord,
 };
 use reifydb_model::{key::operator::keyspace::timer::TimerWheelKey, state::typed::SuffixBytes};
 
-use crate::operator::aggregation::{
-	accumulator::SlotContributions,
-	core::tests::slot_row,
-	engine::{EngineBuckets, slot_coord},
-};
+use crate::operator::aggregation::{accumulator::SlotContributions, core::tests::slot_row, engine::slot_coord};
 
 fn seal_arm_window() -> WindowOperator {
 	WindowOperator::new(WindowConfig {
@@ -438,12 +437,13 @@ fn a_window_that_nets_to_empty_in_one_batch_is_still_forgotten_once_it_seals() {
 		let mut events = AccumulatorEvents::<SlotContributions>::new();
 		events.push(AccumulatorOp::Add, (slot_coord(start, 1), slot_row(Vec::new())));
 		events.push(AccumulatorOp::Remove, (slot_coord(start, 1), slot_row(Vec::new())));
-		let mut buckets = EngineBuckets::new();
-		buckets.insert((hash, span), events);
-		let routed = DriverRouted {
-			buckets,
-			arrival: vec![(hash, span)],
-			window_max_coord: HashMap::from([((hash, span), start)]),
+		let routed = RoutedWindows {
+			windows: vec![RoutedWindow {
+				group: hash,
+				span,
+				events,
+				latest: Some(start),
+			}],
 		};
 		let mut engines = take(operator.core.tumbling_engines());
 		let mut hooks =

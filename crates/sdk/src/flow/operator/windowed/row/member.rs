@@ -8,13 +8,12 @@ use reifydb_flow_window::{
 	driver::{
 		hooks::WindowEmits,
 		rolling::{RollingRunner, route_rolling},
-		route::Routed,
 		runner::WindowRunner,
 		session::route_session,
 	},
 	engine::{
 		pane::PaneSpans,
-		tumbling::{TumblingEngine, home::SlotHome},
+		tumbling::{RoutedWindows, TumblingEngine, home::SlotHome},
 	},
 	kind::sliding::fits_slide,
 	settings::WindowSettings,
@@ -328,8 +327,8 @@ where
 		else {
 			unreachable!("create builds a runner for every tumbling or sliding window")
 		};
-		let routed: Routed<A::GroupKey, A::Coord, Contributions<A>> = runner.route_extracted(diffs)?;
-		if routed.buckets.is_empty() {
+		let routed: RoutedWindows<A::GroupKey, A::Coord, Contributions<A>> = runner.route_extracted(diffs)?;
+		if routed.windows.is_empty() {
 			return Ok((Vec::new(), Vec::new(), Vec::new()));
 		}
 		let emits = scope.store(ctx, |store| {

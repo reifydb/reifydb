@@ -1,26 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	fmt::Debug,
-	hash::Hash,
-};
+use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_model::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::row_number::RowNumber};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
 	accumulator::WindowAccumulator,
 	engine::{
 		EmitKind, WindowResult, WindowStateKey,
 		tumbling::{
-			ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine,
+			ResolvedSlot, RoutedWindow, TumblingEngine,
 			stage::{Claimed, Fold, FoldBatch, Folded, Stage},
 		},
 	},
-	span::{WindowAnchor, WindowSpan},
+	span::WindowAnchor,
 };
 
 impl<G, S, Accumulator, St> TumblingEngine<G, S, Accumulator, St>
@@ -31,61 +28,33 @@ where
 	G: StateCodec,
 	St: Stage,
 {
-	pub(crate) fn resolve_slots<K>(order: &[(G, WindowSpan<S>)], slot_key: &K) -> SlotResolved<G, S>
-	where
-		K: Fn(&G, S) -> (GroupId, EncodedKey),
-	{
-		let mut resolved: SlotResolved<G, S> = HashMap::with_capacity(order.len());
-		for (group, span) in order {
-			let (id, key) = slot_key(group, span.start);
-			resolved.insert(
-				(group.clone(), *span),
-				ResolvedSlot {
-					group: id,
-					key,
-				},
-			);
-		}
-		resolved
-	}
-
 	pub(crate) fn apply_events<F>(
 		&mut self,
 		store: &mut dyn StateStore,
-		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
-		order: &[(G, WindowSpan<S>)],
-		slot_resolved: &SlotResolved<G, S>,
+		windows: &[RoutedWindow<G, S, Accumulator::Contributions>],
+		resolved: &[ResolvedSlot],
 		fold: &F,
 	) -> Result<Vec<WindowResult<G, S, F::Output>>, ValueError>
 	where
 		F: Fold<G, S, Accumulator, St>,
 	{
-		let mut keys: Vec<WindowStateKey> = Vec::new();
-		let mut slots: HashMap<(G, WindowSpan<S>), usize> = HashMap::new();
-		let mut claimed: HashSet<WindowStateKey> = HashSet::new();
-		for ordered in order {
-			if !buckets.contains_key(ordered) {
-				continue;
-			}
-			let Some(resolved) = slot_resolved.get(ordered) else {
-				continue;
-			};
-			let state_key = WindowStateKey::new(self.family, resolved.group, resolved.key.clone());
-			if !claimed.insert(state_key.clone()) {
+		let mut keys: Vec<WindowStateKey> = Vec::with_capacity(resolved.len());
+		let mut claimed: FxHashSet<(GroupId, &EncodedKey)> = FxHashSet::default();
+		claimed.reserve(resolved.len());
+		for slot in resolved {
+			if !claimed.insert((slot.group, &slot.key)) {
 				return internal_err!(
 					"two windows of one batch resolve to one accumulator slot (group={:?})",
-					resolved.group
+					slot.group
 				);
 			}
-			slots.insert(ordered.clone(), keys.len());
-			keys.push(state_key);
+			keys.push(WindowStateKey::new(self.family, slot.group, slot.key.clone()));
 		}
 		let plan = fold.widen(
 			self,
 			Claimed {
-				order,
-				resolved: slot_resolved,
-				slots: &slots,
+				windows,
+				resolved,
 				keys: &mut keys,
 			},
 		)?;
@@ -103,10 +72,8 @@ where
 			plan,
 			FoldBatch {
 				store: &mut *store,
-				buckets,
-				order,
-				resolved: slot_resolved,
-				slots: &slots,
+				windows,
+				resolved,
 				batch_time,
 			},
 		)?;
@@ -118,7 +85,8 @@ where
 			.filter(|(_, (emit, (_, window)))| !emit.withdraw && window.row.is_none())
 			.map(|(index, _)| index)
 			.collect();
-		let mut assigned: HashMap<usize, (RowNumber, bool)> = HashMap::with_capacity(unnumbered.len());
+		let mut assigned: FxHashMap<usize, (RowNumber, bool)> = FxHashMap::default();
+		assigned.reserve(unnumbered.len());
 		if !unnumbered.is_empty() {
 			let groups: Vec<GroupId> = unnumbered.iter().map(|&index| pending[index].group_id).collect();
 			let surviving = store.get_row_numbers_for_groups(&groups)?;

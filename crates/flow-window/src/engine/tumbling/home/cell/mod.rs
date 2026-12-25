@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{BTreeMap, HashMap, HashSet},
-	mem::take,
-	sync::Arc,
-};
+use std::{collections::BTreeMap, mem::take, sync::Arc};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -19,6 +15,7 @@ use reifydb_model::{
 	state::timer::{StateStore, sweep_order},
 };
 use reifydb_value::{error::ValueError, util::hash::Hash128};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
 	accumulator::{TailShare, WindowAccumulator},
@@ -81,11 +78,11 @@ pub struct Cells<A, St: Stage = NoCarry> {
 	longest: Option<OperatorId>,
 	outlives: Option<Outlives>,
 	seated: Option<OperatorId>,
-	sealed_below: HashMap<OperatorId, u64>,
-	index: HashMap<GroupStateKey, usize>,
+	sealed_below: FxHashMap<OperatorId, u64>,
+	index: FxHashMap<GroupStateKey, usize>,
 	held: Vec<Held<A, St::Extra, St::Headers>>,
 	slots: Vec<Place>,
-	newest: HashMap<usize, u64>,
+	newest: FxHashMap<usize, u64>,
 	rows: Option<TypedBatch<WindowSlot<A, St::Extra>>>,
 	older: Vec<Option<WindowSlot<A, St::Extra>>>,
 	evicted: Vec<(WindowStateKey, WindowSlot<A, St::Extra>)>,
@@ -113,11 +110,11 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			longest,
 			outlives: None,
 			seated: None,
-			sealed_below: HashMap::new(),
-			index: HashMap::new(),
+			sealed_below: FxHashMap::default(),
+			index: FxHashMap::default(),
 			held: Vec::new(),
 			slots: Vec::new(),
-			newest: HashMap::new(),
+			newest: FxHashMap::default(),
 			rows: None,
 			older: Vec::new(),
 			evicted: Vec::new(),
@@ -150,7 +147,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 		A: TailShare<C>,
 	{
 		let mut keys: Vec<GroupStateKey> = Vec::new();
-		let mut asked: HashSet<GroupStateKey> = HashSet::new();
+		let mut asked: FxHashSet<GroupStateKey> = FxHashSet::default();
 		for (pair, slot) in pairs {
 			let key = cell_key(self.family, pair, &slot);
 			if !self.index.contains_key(&key) && asked.insert(key.clone()) {

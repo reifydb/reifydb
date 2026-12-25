@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, HashMap, HashSet},
+	collections::BTreeMap,
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
@@ -31,6 +31,7 @@ use reifydb_value::{
 	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
+use rustc_hash::FxHashSet;
 
 use crate::{
 	accumulator::{AccumulatorEvents, CountedAccumulator, WindowAccumulator},
@@ -53,15 +54,21 @@ mod events;
 pub mod home;
 pub mod stage;
 
-pub type TumblingBuckets<G, S, X> = BTreeMap<(G, WindowSpan<S>), AccumulatorEvents<X>>;
-
-#[derive(Clone)]
-pub(crate) struct ResolvedSlot {
-	group: GroupId,
-	key: EncodedKey,
+pub struct RoutedWindow<G, S, X> {
+	pub group: G,
+	pub span: WindowSpan<S>,
+	pub events: AccumulatorEvents<X>,
+	pub latest: Option<S>,
 }
 
-type SlotResolved<G, S> = HashMap<(G, WindowSpan<S>), ResolvedSlot>;
+pub struct RoutedWindows<G, S, X> {
+	pub windows: Vec<RoutedWindow<G, S, X>>,
+}
+
+pub(crate) struct ResolvedSlot {
+	pub(crate) group: GroupId,
+	pub(crate) key: EncodedKey,
+}
 
 pub(crate) struct PendingEmit<G, S, Output> {
 	group_id: GroupId,
@@ -144,8 +151,8 @@ pub struct TumblingEngine<G, S, Accumulator, St: Stage = NoCarry> {
 	family: KeyspaceFamily,
 	due_batch: usize,
 	dropped_retractions: u64,
-	opened: Vec<(G, WindowSpan<S>)>,
-	carried_in_change: HashSet<Hash128>,
+	opened: Vec<usize>,
+	carried_in_change: FxHashSet<Hash128>,
 	seals: bool,
 	seal_watch: SealWatch,
 	home: SlotHome<Accumulator, St>,
@@ -206,8 +213,7 @@ where
 	pub fn apply<K, NA>(
 		&mut self,
 		store: &mut dyn StateStore,
-		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
-		order: &[(G, WindowSpan<S>)],
+		windows: &[RoutedWindow<G, S, Accumulator::Contributions>],
 		slot_key: K,
 		new_accumulator: NA,
 	) -> Result<Vec<WindowResult<G, S, Accumulator::Output>>, ValueError>
@@ -215,14 +221,13 @@ where
 		K: Fn(&G, S) -> (GroupId, EncodedKey),
 		NA: Fn() -> Accumulator,
 	{
-		self.apply_with(store, buckets, order, slot_key, &PlainFold::new(new_accumulator))
+		self.apply_with(store, windows, slot_key, &PlainFold::new(new_accumulator))
 	}
 
 	pub fn apply_settled<K, NA, SE>(
 		&mut self,
 		store: &mut dyn StateStore,
-		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
-		order: &[(G, WindowSpan<S>)],
+		windows: &[RoutedWindow<G, S, Accumulator::Contributions>],
 		slot_key: K,
 		new_accumulator: NA,
 		settle: SE,
@@ -232,7 +237,7 @@ where
 		NA: Fn() -> Accumulator,
 		SE: Settle<Accumulator>,
 	{
-		self.apply_with(store, buckets, order, slot_key, &PlainFold::settled(new_accumulator, settle))
+		self.apply_with(store, windows, slot_key, &PlainFold::settled(new_accumulator, settle))
 	}
 }
 
@@ -250,7 +255,7 @@ where
 			due_batch: config.due_batch(),
 			dropped_retractions: 0,
 			opened: Vec::new(),
-			carried_in_change: HashSet::new(),
+			carried_in_change: FxHashSet::default(),
 			seals: true,
 			seal_watch: SealWatch::Off,
 			home: SlotHome::default(),
@@ -262,7 +267,7 @@ where
 		self.dropped_retractions
 	}
 
-	pub fn opened(&self) -> &[(G, WindowSpan<S>)] {
+	pub fn opened(&self) -> &[usize] {
 		&self.opened
 	}
 
@@ -326,8 +331,7 @@ where
 	pub fn apply_with<K, F>(
 		&mut self,
 		store: &mut dyn StateStore,
-		buckets: TumblingBuckets<G, S, Accumulator::Contributions>,
-		order: &[(G, WindowSpan<S>)],
+		windows: &[RoutedWindow<G, S, Accumulator::Contributions>],
 		slot_key: K,
 		fold: &F,
 	) -> Result<Vec<WindowResult<G, S, F::Output>>, ValueError>
@@ -335,27 +339,47 @@ where
 		K: Fn(&G, S) -> (GroupId, EncodedKey),
 		F: Fold<G, S, Accumulator, St>,
 	{
+		let resolved: Vec<ResolvedSlot> = windows
+			.iter()
+			.map(|window| {
+				let (group, key) = slot_key(&window.group, window.span.start);
+				ResolvedSlot {
+					group,
+					key,
+				}
+			})
+			.collect();
+		self.apply_resolved(store, windows, &resolved, fold)
+	}
+
+	pub(crate) fn apply_resolved<F>(
+		&mut self,
+		store: &mut dyn StateStore,
+		windows: &[RoutedWindow<G, S, Accumulator::Contributions>],
+		resolved: &[ResolvedSlot],
+		fold: &F,
+	) -> Result<Vec<WindowResult<G, S, F::Output>>, ValueError>
+	where
+		F: Fold<G, S, Accumulator, St>,
+	{
 		self.dropped_retractions = 0;
 		self.opened.clear();
 		if !store.batch_place().continues {
 			self.carried_in_change.clear();
 		}
-		if buckets.is_empty() {
+		if windows.is_empty() {
 			return Ok(Vec::new());
 		}
-		let slot_resolved = Self::resolve_slots(order, &slot_key);
 		reifydb_assertions! {
-			let ordered = slot_resolved.len();
-			let bucketed = buckets.len();
+			let routed = windows.len();
+			let slots = resolved.len();
 			assert!(
-				ordered == bucketed,
-				"the resolution order must name every bucket exactly once; a bucket missing from it \
-				 gets no row number and would be dropped from this batch, while a duplicate silently \
-				 renumbers a window that already published under another row \
-				 (order={ordered}, buckets={bucketed})"
+				routed == slots,
+				"every routed window must have exactly one resolved slot at its own place; a missing one \
+				 folds the events of a window into the state of another (windows={routed}, slots={slots})"
 			);
 		}
-		self.apply_events(store, buckets, order, &slot_resolved, fold)
+		self.apply_events(store, windows, resolved, fold)
 	}
 
 	pub fn seal_due_within(

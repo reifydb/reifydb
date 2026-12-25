@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	fmt::Debug,
-	hash::Hash,
-	slice::from_ref,
-};
+use std::{collections::HashMap, fmt::Debug, hash::Hash, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_model::{
@@ -15,16 +10,18 @@ use reifydb_model::{
 	state::timer::StateStore,
 };
 use reifydb_value::{error::ValueError, util::hash::Hash128};
+use rustc_hash::FxHashMap;
 
 use crate::{
 	accumulator::{Contributions, WindowAccumulator},
 	driver::{
 		hooks::{WindowEmits, WindowHooks},
 		publish::publish,
-		route::Routed,
-		session::EngineMetas,
 	},
-	engine::{EmitKind, WindowReindex, tumbling::TumblingEngine},
+	engine::{
+		EmitKind, WindowReindex,
+		tumbling::{RoutedWindows, TumblingEngine},
+	},
 	meta::{EngineMeta, EngineMetaKey, SessionKey, SessionState},
 	prefetch::Prefetched,
 	span::{WindowAnchor, WindowSpan},
@@ -38,8 +35,8 @@ type Item<H> = <<<H as WindowHooks>::Accumulator as WindowAccumulator>::Contribu
 pub fn finish_session<H>(
 	engine: &mut TumblingEngine<H::Group, H::Coord, H::Accumulator>,
 	store: &mut dyn StateStore,
-	routed: Routed<H::Group, H::Coord, <H::Accumulator as WindowAccumulator>::Contributions>,
-	metas: &EngineMetas<H::Group, H::Coord>,
+	routed: RoutedWindows<H::Group, H::Coord, <H::Accumulator as WindowAccumulator>::Contributions>,
+	metas: &[Option<EngineMeta>],
 	bounds: &HashMap<(Hash128, u64), (H::Coord, H::Coord)>,
 	identities: &HashMap<H::Group, (Hash128, EncodedKey)>,
 	gap: <H::Coord as Coord>::Span,
@@ -51,32 +48,38 @@ where
 	H::Coord: WindowAnchor + Hash,
 	Item<H>: StateCodec,
 {
-	let Routed {
-		buckets,
-		arrival,
-		window_max_coord,
+	let RoutedWindows {
+		windows,
 	} = routed;
 	let id_of = |group: &H::Group, start: H::Coord| GroupId::window(identities[group].0, start.to_order());
 	let results = engine.apply(
 		store,
-		buckets,
-		&arrival,
+		&windows,
 		|group, start| (id_of(group, start), identities[group].1.clone()),
 		|| hooks.new_accumulator(),
 	)?;
 	let keys: Vec<GroupStateKey> =
 		results.iter().map(|r| (&SessionKey(id_of(&r.group, r.span.start))).into_group_state_key()).collect();
 	let gone = |group: &H::Group, start: u64| !bounds.contains_key(&(identities[group].0, start));
-	let prior_of = |group: &H::Group, span: WindowSpan<H::Coord>| {
-		metas.get(&(group.clone(), span)).cloned().flatten().map(|meta| meta.last_event_time)
-	};
+	let places: FxHashMap<(&H::Group, WindowSpan<H::Coord>), usize> =
+		windows.iter().enumerate().map(|(at, window)| ((&window.group, window.span), at)).collect();
+	let prior_of = |at: usize| metas[at].as_ref().map(|meta| meta.last_event_time);
+	let latest_of = |at: usize| windows[at].latest.map(|latest| latest.to_order());
+	let mut published = vec![false; windows.len()];
 	let mut prefetched = Prefetched::read(store, keys)?;
-	let mut reindexed = Vec::with_capacity(arrival.len());
+	let mut reindexed = Vec::with_capacity(windows.len());
 	let mut spans = Vec::with_capacity(results.len());
 	for r in &results {
 		let id = id_of(&r.group, r.span.start);
 		let window_start = r.span.start.to_order();
-		let prior_last = prior_of(&r.group, r.span);
+		let Some(&at) = places.get(&(&r.group, r.span)) else {
+			return internal_err!(
+				"session {window_start} of group {:?} was published but never routed",
+				r.group
+			);
+		};
+		published[at] = true;
+		let prior_last = prior_of(at);
 		match r.kind {
 			EmitKind::Remove => {
 				if gone(&r.group, window_start) {
@@ -90,9 +93,7 @@ where
 				}
 			}
 			EmitKind::Insert | EmitKind::Update => {
-				let batch_max =
-					window_max_coord.get(&(r.group.clone(), r.span)).map(|at| at.to_order());
-				let last_event_time = prior_last.max(batch_max);
+				let last_event_time = prior_last.max(latest_of(at));
 				reindexed.push(WindowReindex {
 					group: &r.group,
 					window_start: r.span.start,
@@ -159,17 +160,15 @@ where
 		};
 		spans.push((span(pre), span(now)));
 	}
-	let published: HashSet<(H::Group, WindowSpan<H::Coord>)> =
-		results.iter().map(|r| (r.group.clone(), r.span)).collect();
-	for (group, span) in arrival.iter().filter(|window| !published.contains(window)) {
-		let id = id_of(group, span.start);
-		let window_start = span.start.to_order();
-		let prior_last = prior_of(group, *span);
-		let batch_max = window_max_coord.get(&(group.clone(), *span)).map(|at| at.to_order());
-		let last_event_time = prior_last.max(batch_max);
+	for (at, window) in windows.iter().enumerate().filter(|(at, _)| !published[*at]) {
+		let group = &window.group;
+		let id = id_of(group, window.span.start);
+		let window_start = window.span.start.to_order();
+		let prior_last = prior_of(at);
+		let last_event_time = prior_last.max(latest_of(at));
 		reindexed.push(WindowReindex {
 			group,
-			window_start: span.start,
+			window_start: window.span.start,
 			id,
 			prior: prior_last,
 			new: match gone(group, window_start) {

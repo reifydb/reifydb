@@ -41,7 +41,7 @@ use crate::{
 		EmitKind, KeyspaceFamily, WindowResult, WindowStateKey,
 		config::WindowEngineConfig,
 		tumbling::{
-			TumblingBuckets, TumblingEngine, WindowSlot,
+			RoutedWindow, TumblingEngine, WindowSlot,
 			home::{
 				SlotHome,
 				cell::{Cell, cell_key, stored::StoredCell},
@@ -285,8 +285,7 @@ pub(crate) type Acc = EntryMapAccumulator<u64, f64>;
 pub(crate) type Out = (f64, Option<f64>);
 pub(crate) type Slot = WindowSlot<Acc, CarrySlot<f64, Out>>;
 pub(crate) type Staged = TumblingEngine<u32, ByDateTime, Acc, Carry<f64, Out>>;
-pub(crate) type Buckets = TumblingBuckets<u32, ByDateTime, Vec<(u64, f64)>>;
-pub(crate) type Arrival = Vec<(u32, WindowSpan<ByDateTime>)>;
+pub(crate) type Windows = Vec<RoutedWindow<u32, ByDateTime, Vec<(u64, f64)>>>;
 pub(crate) type Emitted = (u64, u32, u64, Out, Option<Out>, EmitKind, Option<DateTime>);
 pub(crate) type Event = (AccumulatorOp, u32, u64, u64, f64);
 pub(crate) type Pinned = (u64, u32, u64, Out, Option<Out>, EmitKind);
@@ -527,21 +526,33 @@ pub(crate) fn forward(value: &BTreeMap<u64, f64>, _prev: Option<&f64>) -> Option
 	value.last_key_value().map(|(_, close)| *close).filter(|close| *close >= 0.0)
 }
 
-pub(crate) fn route(events: &[Event]) -> (Buckets, Arrival) {
+pub(crate) fn route(events: &[Event]) -> Windows {
 	route_sized(events, 1)
 }
 
-pub(crate) fn route_sized(events: &[Event], size: u64) -> (Buckets, Arrival) {
-	let mut buckets: Buckets = BTreeMap::new();
-	let mut arrival: Arrival = Vec::new();
+pub(crate) fn route_sized(events: &[Event], size: u64) -> Windows {
+	let mut windows: Windows = Vec::new();
 	for (op, group, window, entry, price) in events {
-		let span = WindowSpan::for_coord(window_at(*window), millis(size * WINDOW));
-		if !buckets.contains_key(&(*group, span)) {
-			arrival.push((*group, span));
+		let coord = window_at(*window);
+		let span = WindowSpan::for_coord(coord, millis(size * WINDOW));
+		let at = match windows.iter().position(|window| window.group == *group && window.span == span) {
+			Some(at) => at,
+			None => {
+				windows.push(RoutedWindow {
+					group: *group,
+					span,
+					events: AccumulatorEvents::new(),
+					latest: None,
+				});
+				windows.len() - 1
+			}
+		};
+		if *op == ADD {
+			windows[at].latest = windows[at].latest.max(Some(coord));
 		}
-		buckets.entry((*group, span)).or_insert_with(AccumulatorEvents::new).push(*op, (*entry, *price));
+		windows[at].events.push(*op, (*entry, *price));
 	}
-	(buckets, arrival)
+	windows
 }
 
 pub(crate) fn emitted(results: Vec<WindowResult<u32, ByDateTime, Out>>) -> Vec<Emitted> {
@@ -857,14 +868,15 @@ fn trade_some(
 			forward,
 			..
 		} = &mut members[*index];
-		let (buckets, arrival) = route_sized(events, *size);
+		let windows = route_sized(events, *size);
 		let stage = CarryFold::new(Acc::default, *build, *forward).immutable(*immutable);
 		let results = home.lend(*state, engine, |engine| {
-			let results = engine.apply_with(store, buckets, &arrival, slot, &stage)?;
+			let results = engine.apply_with(store, &windows, slot, &stage)?;
 			let opened: Vec<(u64, GroupId)> = engine
 				.opened()
 				.iter()
-				.map(|(group, span)| (span.start.to_order(), slot(group, span.start).0))
+				.map(|&at| (windows[at].span.start, windows[at].group))
+				.map(|(start, group)| (start.to_order(), slot(&group, start).0))
 				.collect();
 			engine.index_opened(store, &opened)?;
 			Ok::<_, ValueError>(results)
@@ -1418,9 +1430,9 @@ fn the_plain_home_refuses_a_carry_stage() {
 	// Without this a carry stage on the plain home folds with no chain, so every window starts with no carry.
 	let mut engine = staged();
 	let mut store = Counted::default();
-	let (buckets, arrival) = route(&[(ADD, BTC, 0, 1, 10.0)]);
+	let windows = route(&[(ADD, BTC, 0, 1, 10.0)]);
 	let refused = engine
-		.apply_with(&mut store, buckets, &arrival, slot, &CarryFold::new(Acc::default, build, forward))
+		.apply_with(&mut store, &windows, slot, &CarryFold::new(Acc::default, build, forward))
 		.err()
 		.expect("a carry stage on the plain home must be refused");
 	assert!(

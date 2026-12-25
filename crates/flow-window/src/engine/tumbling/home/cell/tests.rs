@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, slice::from_ref};
+use std::slice::from_ref;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::decode};
 use reifydb_model::{
@@ -21,7 +21,7 @@ use crate::{
 		KeyspaceFamily, WindowStateKey,
 		config::WindowEngineConfig,
 		tumbling::{
-			TumblingBuckets, TumblingEngine, WindowSlot,
+			RoutedWindow, TumblingEngine, WindowSlot,
 			home::{
 				SlotHome,
 				cell::{Cell, cell_key, stored::StoredCell},
@@ -81,9 +81,12 @@ fn home(node: &mut MockStore) -> SlotHome<SumAccumulator> {
 }
 
 fn fold(home: &mut SlotHome<SumAccumulator>, member: &mut Member, start_ms: i64, add: i64) -> Vec<Option<i64>> {
-	let mut buckets: TumblingBuckets<u32, ByDateTime, Vec<i64>> = BTreeMap::new();
-	let span = WindowSpan::new(event_coord_at_millis(start_ms), event_coord_at_millis(start_ms + 1));
-	buckets.insert((PAIR, span), events([(AccumulatorOp::Add, add)]));
+	let window = RoutedWindow {
+		group: PAIR,
+		span: WindowSpan::new(event_coord_at_millis(start_ms), event_coord_at_millis(start_ms + 1)),
+		events: events([(AccumulatorOp::Add, add)]),
+		latest: Some(event_coord_at_millis(start_ms)),
+	};
 	let Member {
 		state,
 		engine,
@@ -91,7 +94,7 @@ fn fold(home: &mut SlotHome<SumAccumulator>, member: &mut Member, start_ms: i64,
 	} = member;
 	home.lend(*state, engine, |engine| {
 		let results = engine
-			.apply(store, buckets, &[(PAIR, span)], slot, SumAccumulator::default)
+			.apply(store, from_ref(&window), slot, SumAccumulator::default)
 			.expect("the member folds its window");
 		if !engine.opened().is_empty() {
 			engine.index_opened(store, &[(order(start_ms), window_id(start_ms))])

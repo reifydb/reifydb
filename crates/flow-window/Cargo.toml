@@ -18,6 +18,7 @@ reifydb-codec = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-value = { workspace = true }
+rustc-hash = { workspace = true }
 serde = { workspace = true }
 tracing = { workspace = true }
 

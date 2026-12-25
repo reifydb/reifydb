@@ -7,7 +7,7 @@ use reifydb_codec::row::view::Row;
 use reifydb_flow_window::{
 	accumulator::{AccumulatorEvents, AccumulatorOp},
 	coord::ByDateTime,
-	engine::tumbling::TumblingBuckets,
+	engine::tumbling::{RoutedWindow, RoutedWindows},
 	span::WindowSpan,
 };
 use reifydb_model::key::operator::state::group::GroupId;
@@ -23,30 +23,22 @@ use super::{
 	core::{Aggregation, SlotRow, slots::BoundInput},
 };
 
-pub(crate) type EngineBuckets = TumblingBuckets<Hash128, ByDateTime, SlotContributions>;
+pub(crate) type EngineWindow = RoutedWindow<Hash128, ByDateTime, SlotContributions>;
 
 pub(crate) type WindowGroups = HashMap<(Hash128, u64), GroupId>;
 
 type WindowKey = (Hash128, WindowSpan<ByDateTime>);
 
-struct RoutedWindow {
-	key: WindowKey,
-	events: AccumulatorEvents<SlotContributions>,
-	latest: Option<ByDateTime>,
-}
-
 #[derive(Default)]
 pub(crate) struct Routing {
 	index: HashMap<WindowKey, usize>,
-	windows: Vec<RoutedWindow>,
+	windows: Vec<EngineWindow>,
 	group_values: HashMap<Hash128, Vec<Value>>,
 }
 
 pub(crate) struct Routed {
-	pub buckets: EngineBuckets,
+	pub routed: RoutedWindows<Hash128, ByDateTime, SlotContributions>,
 	pub group_values: HashMap<Hash128, Vec<Value>>,
-	pub arrival: Vec<WindowKey>,
-	pub window_max_coord: HashMap<WindowKey, ByDateTime>,
 }
 
 impl Routing {
@@ -59,13 +51,13 @@ impl Routing {
 		contribution: (WindowSlotKey, SlotRow),
 		event_coord: ByDateTime,
 	) {
-		let key = (hash, span);
-		let index = match self.index.entry(key) {
+		let index = match self.index.entry((hash, span)) {
 			Entry::Occupied(slot) => *slot.get(),
 			Entry::Vacant(slot) => {
 				self.group_values.entry(hash).or_insert_with(|| gvals.to_vec());
 				self.windows.push(RoutedWindow {
-					key,
+					group: hash,
+					span,
 					events: AccumulatorEvents::new(),
 					latest: None,
 				});
@@ -82,20 +74,12 @@ impl Routing {
 	}
 
 	pub(crate) fn finish(self) -> Routed {
-		let mut routed = Routed {
-			buckets: EngineBuckets::new(),
+		Routed {
+			routed: RoutedWindows {
+				windows: self.windows,
+			},
 			group_values: self.group_values,
-			arrival: Vec::with_capacity(self.windows.len()),
-			window_max_coord: HashMap::with_capacity(self.windows.len()),
-		};
-		for window in self.windows {
-			routed.arrival.push(window.key);
-			if let Some(latest) = window.latest {
-				routed.window_max_coord.insert(window.key, latest);
-			}
-			routed.buckets.insert(window.key, window.events);
 		}
-		routed
 	}
 }
 

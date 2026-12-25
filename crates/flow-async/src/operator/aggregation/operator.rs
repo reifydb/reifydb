@@ -39,7 +39,7 @@ use super::{
 	accumulator::RowAccumulator,
 	core::{Aggregation, EmitRow, slots::BoundInput},
 	engine::{
-		EngineBuckets, Routed, Routing, WindowGroups, distinct_row_runs, group_of, intern_partition_groups,
+		EngineWindow, Routed, Routing, WindowGroups, distinct_row_runs, group_of, intern_partition_groups,
 		route_into_buckets,
 	},
 };
@@ -154,21 +154,19 @@ pub fn apply_aggregate_engine(
 	}
 
 	let Routed {
-		buckets,
+		routed,
 		group_values,
-		arrival,
-		..
 	} = routing.finish();
 
-	let windows: Vec<(Hash128, u64)> = arrival.iter().map(|(hash, span)| (*hash, span.start.to_order())).collect();
-	let groups = intern_partition_groups(&windows);
+	let partitions: Vec<(Hash128, u64)> =
+		routed.windows.iter().map(|window| (window.group, window.span.start.to_order())).collect();
+	let groups = intern_partition_groups(&partitions);
 
 	let diffs = finish_aggregate_engine(
 		core,
 		host,
-		buckets,
+		&routed.windows,
 		&group_values,
-		arrival,
 		&groups,
 		&kinds,
 		change.changed_at,
@@ -180,9 +178,8 @@ pub fn apply_aggregate_engine(
 fn finish_aggregate_engine(
 	core: &mut Aggregation,
 	host: &mut dyn HostContext,
-	buckets: EngineBuckets,
+	windows: &[EngineWindow],
 	group_values: &HashMap<Hash128, Vec<Value>>,
-	arrival: Vec<(Hash128, WindowSpan<ByDateTime>)>,
 	groups: &WindowGroups,
 	kinds: &[SlotKind],
 	changed_at: DateTime,
@@ -196,8 +193,7 @@ fn finish_aggregate_engine(
 	let types = core.slot_types().to_vec();
 	let results = engines[0].apply_settled(
 		host,
-		buckets,
-		&arrival,
+		windows,
 		|hash, window_start| (group_of(groups, *hash, window_start.to_order()), store::empty_key()),
 		|| RowAccumulator::keyed(kinds),
 		|store: &mut dyn StateStore, group: GroupId, acc: &mut RowAccumulator| acc.settle(store, group, &types),

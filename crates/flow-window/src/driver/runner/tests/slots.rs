@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeMap, HashMap};
-
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
@@ -19,10 +17,12 @@ use crate::{
 	coord::{ByU8, SlotSpan},
 	driver::{
 		hooks::{WindowEmits, WindowHooks},
-		route::Routed,
 		runner::WindowRunner,
 	},
-	engine::{config::WindowEngineConfig, tumbling::TumblingEngine},
+	engine::{
+		config::WindowEngineConfig,
+		tumbling::{RoutedWindow, RoutedWindows, TumblingEngine},
+	},
 	span::WindowSpan,
 	state::tests::MockStore,
 };
@@ -82,17 +82,17 @@ impl Slots {
 	}
 
 	fn apply(&mut self, slots: &[u64]) -> usize {
-		let mut routed = Routed {
-			buckets: BTreeMap::new(),
-			arrival: Vec::new(),
-			window_max_coord: HashMap::new(),
+		let routed = RoutedWindows {
+			windows: slots
+				.iter()
+				.map(|slot| RoutedWindow {
+					group: GROUP,
+					span: WindowSpan::for_coord(ByU8(*slot), SlotSpan::of(SIZE)),
+					events: events([(AccumulatorOp::Add, 1)]),
+					latest: Some(ByU8(*slot)),
+				})
+				.collect(),
 		};
-		for slot in slots {
-			let window = (GROUP, WindowSpan::for_coord(ByU8(*slot), SlotSpan::of(SIZE)));
-			routed.buckets.insert(window, events([(AccumulatorOp::Add, 1)]));
-			routed.arrival.push(window);
-			routed.window_max_coord.insert(window, ByU8(*slot));
-		}
 		let mut hooks = Hooks::default();
 		self.runner.apply(&mut self.engine, &mut self.store, routed, &mut hooks).expect("apply");
 		hooks.published

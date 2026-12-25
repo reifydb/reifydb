@@ -1,33 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet, hash_map::Entry},
-	hash::Hash,
-};
+use std::{collections::hash_map::Entry, hash::Hash};
 
 use reifydb_model::internal_err;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
 	accumulator::{AccumulatorEvents, AccumulatorOp, Contributions},
 	driver::rows::{WindowColumns, WindowDiff, WindowRows},
-	engine::tumbling::TumblingBuckets,
+	engine::tumbling::{RoutedWindow, RoutedWindows},
 	span::WindowSpan,
 	state::seal::coord::Coord,
 };
 
-pub struct Routed<G, C, X> {
-	pub buckets: TumblingBuckets<G, C, X>,
-	pub arrival: Vec<(G, WindowSpan<C>)>,
-	pub window_max_coord: HashMap<(G, WindowSpan<C>), C>,
-}
-
 pub(crate) struct Routing<G, C: Coord, X> {
 	size: C::Span,
 	slide: Option<C::Span>,
-	index: HashMap<(G, WindowSpan<C>), usize>,
-	windows: Vec<((G, WindowSpan<C>), AccumulatorEvents<X>, Option<C>)>,
+	index: FxHashMap<(G, WindowSpan<C>), usize>,
+	windows: Vec<RoutedWindow<G, C, X>>,
 }
 
 impl<G, C, X> Routing<G, C, X>
@@ -72,7 +64,7 @@ where
 		Self {
 			size,
 			slide,
-			index: HashMap::new(),
+			index: FxHashMap::default(),
 			windows: Vec::new(),
 		}
 	}
@@ -105,28 +97,27 @@ where
 		span: WindowSpan<C>,
 		contribution: &X::Item,
 	) {
-		let (_, events, latest) = self.window(group, span);
+		let window = self.window(group, span);
 		if op == AccumulatorOp::Add {
-			*latest = Some(latest.map_or(coord, |latest| latest.max(coord)));
+			window.latest = window.latest.max(Some(coord));
 		}
-		events.push(op, contribution.clone());
+		window.events.push(op, contribution.clone());
 	}
 
 	pub(crate) fn retract_span(&mut self, group: &G, span: WindowSpan<C>, contribution: &X::Item) {
-		let (_, events, _) = self.window(group, span);
-		events.push(AccumulatorOp::Remove, contribution.clone());
+		self.window(group, span).events.push(AccumulatorOp::Remove, contribution.clone());
 	}
 
-	fn window(
-		&mut self,
-		group: &G,
-		span: WindowSpan<C>,
-	) -> &mut ((G, WindowSpan<C>), AccumulatorEvents<X>, Option<C>) {
-		let key = (group.clone(), span);
-		let at = match self.index.entry(key.clone()) {
+	fn window(&mut self, group: &G, span: WindowSpan<C>) -> &mut RoutedWindow<G, C, X> {
+		let at = match self.index.entry((group.clone(), span)) {
 			Entry::Occupied(slot) => *slot.get(),
 			Entry::Vacant(slot) => {
-				self.windows.push((key, AccumulatorEvents::new(), None));
+				self.windows.push(RoutedWindow {
+					group: group.clone(),
+					span,
+					events: AccumulatorEvents::new(),
+					latest: None,
+				});
 				*slot.insert(self.windows.len() - 1)
 			}
 		};
@@ -164,7 +155,7 @@ where
 				),
 			}
 		};
-		let mut seen: HashSet<RowNumber> = HashSet::new();
+		let mut seen: FxHashSet<RowNumber> = FxHashSet::default();
 		let mut run_pre: Vec<usize> = Vec::new();
 		let mut run_post: Vec<usize> = Vec::new();
 		let (mut p, mut q) = (0, 0);
@@ -217,27 +208,17 @@ where
 		Ok(())
 	}
 
-	pub(crate) fn finish(self) -> Routed<G, C, X> {
-		let mut routed = Routed {
-			buckets: TumblingBuckets::new(),
-			arrival: Vec::with_capacity(self.windows.len()),
-			window_max_coord: HashMap::with_capacity(self.windows.len()),
-		};
-		for (key, events, latest) in self.windows {
-			routed.arrival.push(key.clone());
-			if let Some(latest) = latest {
-				routed.window_max_coord.insert(key.clone(), latest);
-			}
-			routed.buckets.insert(key, events);
+	pub(crate) fn finish(self) -> RoutedWindows<G, C, X> {
+		RoutedWindows {
+			windows: self.windows,
 		}
-		routed
 	}
 }
 
 pub fn route_tumbling<R, X>(
 	rows: &mut R,
 	size: <R::Coord as Coord>::Span,
-) -> Result<Routed<R::Group, R::Coord, X>, ValueError>
+) -> Result<RoutedWindows<R::Group, R::Coord, X>, ValueError>
 where
 	R: WindowRows,
 	X: Contributions<Item = R::Contribution>,
@@ -251,7 +232,7 @@ pub fn route_sliding<R, X>(
 	rows: &mut R,
 	size: <R::Coord as Coord>::Span,
 	slide: <R::Coord as Coord>::Span,
-) -> Result<Routed<R::Group, R::Coord, X>, ValueError>
+) -> Result<RoutedWindows<R::Group, R::Coord, X>, ValueError>
 where
 	R: WindowRows,
 	X: Contributions<Item = R::Contribution>,
@@ -265,7 +246,7 @@ fn route<R, X>(
 	rows: &mut R,
 	size: <R::Coord as Coord>::Span,
 	slide: Option<<R::Coord as Coord>::Span>,
-) -> Result<Routed<R::Group, R::Coord, X>, ValueError>
+) -> Result<RoutedWindows<R::Group, R::Coord, X>, ValueError>
 where
 	R: WindowRows,
 	X: Contributions<Item = R::Contribution>,
@@ -283,7 +264,7 @@ pub fn route_extracted<G, C, X>(
 	diffs: &[WindowDiff<G, C, X::Item>],
 	size: C::Span,
 	slide: Option<C::Span>,
-) -> Result<Routed<G, C, X>, ValueError>
+) -> Result<RoutedWindows<G, C, X>, ValueError>
 where
 	G: Clone + Ord + Hash,
 	C: Coord + Hash,
@@ -295,3 +276,6 @@ where
 	}
 	Ok(routing.finish())
 }
+
+#[cfg(test)]
+mod tests;

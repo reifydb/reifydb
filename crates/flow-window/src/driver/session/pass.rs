@@ -19,12 +19,13 @@ use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::R
 use crate::{
 	accumulator::{AccumulatorOp, Contributions},
 	driver::{
-		route::{Routed, Routing},
+		route::Routing,
 		session::{
 			GroupSessions, SessionPass, SessionPassed, earliest_due, load_open_sessions,
 			open_sessions_state, session_span,
 		},
 	},
+	engine::tumbling::RoutedWindows,
 	kind::session::open::{Insertion, Member, OpenSessions, Removal},
 	meta::{SessionMemberKey, WindowMeta},
 	mint::Mint,
@@ -240,11 +241,11 @@ where
 		self.groups.iter().filter(|(_, group)| group.touched).map(|(hash, _)| *hash)
 	}
 
-	pub(crate) fn take_routed(&mut self) -> Routed<G, C, X> {
+	pub(crate) fn take_routed(&mut self) -> RoutedWindows<G, C, X> {
 		replace(&mut self.routing, Routing::sessions(self.gap)).finish()
 	}
 
-	pub(crate) fn finish(self, routed: Routed<G, C, X>) -> SessionPassed<G, C, X> {
+	pub(crate) fn finish(self, routed: RoutedWindows<G, C, X>) -> SessionPassed<G, C, X> {
 		let mut passed = SessionPassed {
 			routed,
 			moves: Vec::with_capacity(self.groups.len()),

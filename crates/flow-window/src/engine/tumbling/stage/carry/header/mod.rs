@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, fmt::Debug};
+use std::fmt::Debug;
 
 use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_macro::operator_state;
 use reifydb_model::{interface::catalog::flow::OperatorId, metrics::heap::HeapSize};
+use rustc_hash::FxHashMap;
 
 use crate::engine::tumbling::stage::{
 	Stage,
@@ -63,7 +64,7 @@ where
 		header.immutable_carry = extra.carry_out.clone();
 	}
 
-	fn trim(headers: &mut Vec<Header<C>>, sealed_below: &HashMap<OperatorId, u64>) {
+	fn trim(headers: &mut Vec<Header<C>>, sealed_below: &FxHashMap<OperatorId, u64>) {
 		for header in headers {
 			if let Some(below) = sealed_below.get(&header.member) {
 				header.starts.retain(|start| start >= below);

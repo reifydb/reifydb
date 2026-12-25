@@ -4,7 +4,10 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_model::interface::{catalog::flow::OperatorId, change::BatchPlace};
+use reifydb_model::{
+	interface::{catalog::flow::OperatorId, change::BatchPlace},
+	key::operator::state::group::GroupId,
+};
 use reifydb_value::{
 	error::ValueError,
 	factory::time::{at_millis, millis},
@@ -23,8 +26,10 @@ use crate::{
 	},
 	engine::config::WindowEngineConfig,
 	factory::coord::event_coord_at_millis,
+	meta::{EngineMeta, EngineMetaKey},
 	span::WindowSpan,
-	state::tests::MockStore,
+	state::{seal::coord::Coord, tests::MockStore},
+	state_access::get_classified,
 };
 
 const GAP: u64 = 10;
@@ -177,6 +182,25 @@ fn history(seed: u64) -> Vec<(Vec<Step>, i64)> {
 		(steps, watermark)
 	})
 	.collect()
+}
+
+#[test]
+fn a_session_after_one_that_published_nothing_keeps_its_own_event_time() {
+	// Results skip the empty session, so reading times by result position stores the time of the wrong session.
+	let mut sessions = Sessions::new(25);
+	let empty = (0, 1_000, 5);
+	sessions.change(
+		&[Step::Admit(1, empty), Step::Retract(1, empty), Step::Admit(2, (1, 1_100, 7))],
+		usize::MAX,
+		1_000,
+	);
+
+	let start = event_coord_at_millis(1_100);
+	let key = EngineMetaKey(GroupId::window(sessions.view.group_identity(&1).0, start.to_order()));
+	let stored: Vec<Option<EngineMeta>> = get_classified(&mut sessions.store, &[key]).unwrap();
+
+	assert_eq!(sessions.content(), vec![(1, start, event_coord_at_millis(1_110), 7)]);
+	assert_eq!(stored[0].as_ref().map(|meta| meta.last_event_time), Some(start.to_order()));
 }
 
 #[test]

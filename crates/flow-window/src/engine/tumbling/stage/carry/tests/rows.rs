@@ -75,6 +75,39 @@ fn last_output_survives_lru_eviction() {
 }
 
 #[test]
+fn a_batch_emits_its_own_windows_in_arrival_order_and_the_rewritten_later_ones_after_them() {
+	// Without this the emit order follows the group order of the carry walk, so two runs write different rows.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	let open: Vec<_> =
+		[BTC, ETH].into_iter().flat_map(|pair| (0..3).map(move |at| (ADD, pair, at, 1, 1.0))).collect();
+	trade(&mut node, &mut members, &open);
+
+	let results =
+		trade(&mut node, &mut members, &[(ADD, ETH, 1, 2, 5.0), (ADD, BTC, 1, 2, 5.0), (ADD, ETH, 0, 2, 5.0)]);
+
+	let emitted: Vec<(u32, u64)> = results[0].iter().map(|row| (row.1, row.2)).collect();
+	assert_eq!(emitted, vec![(ETH, 1), (BTC, 1), (ETH, 0), (BTC, 2), (ETH, 2)]);
+}
+
+#[test]
+fn a_carry_batch_names_the_place_of_each_window_that_had_no_row() {
+	// Without the right place another window is listed for sealing, so the new one keeps its state forever.
+	let mut node = Counted::default();
+	let mut members = [carried(TICK, 1)];
+	trade(&mut node, &mut members, &[(ADD, BTC, 0, 1, 1.0)]);
+	assert_eq!(members[0].engine.opened(), &[0], "precondition: the first window is new");
+
+	trade(&mut node, &mut members, &[(ADD, BTC, 0, 2, 2.0), (ADD, ETH, 0, 1, 3.0), (ADD, BTC, 1, 1, 4.0)]);
+
+	assert_eq!(
+		members[0].engine.opened(),
+		&[1, 2],
+		"only the two windows with no row may be named, each by its own place in the batch"
+	);
+}
+
+#[test]
 fn row_numbers_follow_the_arrival_order_across_groups_not_the_group_order() {
 	// Without this row numbers follow the group order, so a replay numbers the same rows differently.
 	let mut node = Counted::default();

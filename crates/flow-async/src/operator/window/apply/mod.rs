@@ -6,7 +6,8 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::aggregate::SlotKind;
 use reifydb_flow_window::{
 	coord::ByDateTime,
-	driver::{route::Routed, seal::forget_pass, session::route_session, store::WindowStore},
+	driver::{seal::forget_pass, session::route_session, store::WindowStore},
+	engine::tumbling::RoutedWindows,
 	state::seal::ledger::FiredAt,
 	timer::Timer,
 };
@@ -48,7 +49,7 @@ pub(crate) fn fold_tumbling(
 	operator: &mut WindowOperator,
 	index: usize,
 	store: &mut dyn WindowStore,
-	routed: Routed<Hash128, ByDateTime, SlotContributions>,
+	routed: RoutedWindows<Hash128, ByDateTime, SlotContributions>,
 	group_values: &HashMap<Hash128, Vec<Value>>,
 	kinds: &[SlotKind],
 	changed_at: DateTime,

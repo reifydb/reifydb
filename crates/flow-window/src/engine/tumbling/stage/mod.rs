@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, fmt::Debug, hash::Hash};
+use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId, key::operator::state::group::GroupId, metrics::heap::HeapSize,
 	state::timer::StateStore,
 };
-use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
+use reifydb_value::{error::ValueError, value::datetime::DateTime};
+use rustc_hash::FxHashMap;
 
 use crate::{
 	accumulator::{CountedAccumulator, WindowAccumulator},
 	engine::{
 		WindowStateKey,
 		tumbling::{
-			PendingEmit, ResolvedSlot, SlotResolved, TumblingBuckets, TumblingEngine, WindowSlot,
-			stage::carry::chain::Chain,
+			PendingEmit, ResolvedSlot, RoutedWindow, TumblingEngine, WindowSlot, stage::carry::chain::Chain,
 		},
 	},
-	span::{WindowAnchor, WindowSpan},
+	span::WindowAnchor,
 };
 
 pub mod carry;
@@ -39,7 +39,7 @@ pub trait Stage: 'static {
 
 	fn fold_sealed(headers: &mut Self::Headers, member: OperatorId, start: u64, extra: &Self::Extra);
 
-	fn trim(headers: &mut Self::Headers, sealed_below: &HashMap<OperatorId, u64>);
+	fn trim(headers: &mut Self::Headers, sealed_below: &FxHashMap<OperatorId, u64>);
 
 	fn lists_any(headers: &Self::Headers) -> bool;
 }
@@ -65,26 +65,23 @@ impl Stage for NoCarry {
 
 	fn fold_sealed(_headers: &mut (), _member: OperatorId, _start: u64, _extra: &()) {}
 
-	fn trim(_headers: &mut (), _sealed_below: &HashMap<OperatorId, u64>) {}
+	fn trim(_headers: &mut (), _sealed_below: &FxHashMap<OperatorId, u64>) {}
 
 	fn lists_any(_headers: &()) -> bool {
 		false
 	}
 }
 
-pub struct Claimed<'a, G, S> {
-	pub(crate) order: &'a [(G, WindowSpan<S>)],
-	pub(crate) resolved: &'a SlotResolved<G, S>,
-	pub(crate) slots: &'a HashMap<(G, WindowSpan<S>), usize>,
+pub struct Claimed<'a, G, S, X> {
+	pub(crate) windows: &'a [RoutedWindow<G, S, X>],
+	pub(crate) resolved: &'a [ResolvedSlot],
 	pub(crate) keys: &'a mut Vec<WindowStateKey>,
 }
 
 pub struct FoldBatch<'a, G, S, A: WindowAccumulator> {
 	pub(crate) store: &'a mut dyn StateStore,
-	pub(crate) buckets: TumblingBuckets<G, S, A::Contributions>,
-	pub(crate) order: &'a [(G, WindowSpan<S>)],
-	pub(crate) resolved: &'a SlotResolved<G, S>,
-	pub(crate) slots: &'a HashMap<(G, WindowSpan<S>), usize>,
+	pub(crate) windows: &'a [RoutedWindow<G, S, A::Contributions>],
+	pub(crate) resolved: &'a [ResolvedSlot],
 	pub(crate) batch_time: DateTime,
 }
 
@@ -101,7 +98,7 @@ pub trait Fold<G, S, A: WindowAccumulator, St: Stage> {
 	fn widen(
 		&self,
 		engine: &mut TumblingEngine<G, S, A, St>,
-		claimed: Claimed<'_, G, S>,
+		claimed: Claimed<'_, G, S, A::Contributions>,
 	) -> Result<Self::Plan, ValueError>;
 
 	fn fold(
@@ -167,7 +164,11 @@ where
 	type Output = A::Output;
 	type Plan = ();
 
-	fn widen(&self, _engine: &mut TumblingEngine<G, S, A>, _claimed: Claimed<'_, G, S>) -> Result<(), ValueError> {
+	fn widen(
+		&self,
+		_engine: &mut TumblingEngine<G, S, A>,
+		_claimed: Claimed<'_, G, S, A::Contributions>,
+	) -> Result<(), ValueError> {
 		Ok(())
 	}
 
@@ -179,39 +180,21 @@ where
 	) -> Result<Folded<G, S, A, (), A::Output>, ValueError> {
 		let FoldBatch {
 			store,
-			mut buckets,
-			order,
+			windows,
 			resolved,
-			slots,
 			batch_time,
 		} = batch;
-		let mut pending: Vec<PendingEmit<G, S, A::Output>> = Vec::new();
-		let mut held: Vec<(usize, WindowSlot<A>)> = Vec::new();
+		let mut pending: Vec<PendingEmit<G, S, A::Output>> = Vec::with_capacity(windows.len());
+		let mut held: Vec<(usize, WindowSlot<A>)> = Vec::with_capacity(windows.len());
 
-		for ordered in order {
-			let Some(events) = buckets.remove(ordered) else {
-				continue;
-			};
-			let (group, span) = ordered.clone();
-
-			let Some(ResolvedSlot {
-				group: id,
-				..
-			}) = resolved.get(&(group.clone(), span)).cloned()
-			else {
-				continue;
-			};
-			let Some(&slot) = slots.get(&(group.clone(), span)) else {
-				continue;
-			};
-
+		for (slot, (routed, resolved)) in windows.iter().zip(resolved).enumerate() {
 			let mut window = match engine.home.load(slot)? {
 				Some(window) => window,
 				None => {
-					engine.opened.push((group.clone(), span));
+					engine.opened.push(slot);
 					WindowSlot {
 						row: None,
-						first_time: span.start.as_time().unwrap_or(batch_time),
+						first_time: routed.span.start.as_time().unwrap_or(batch_time),
 						acc: CountedAccumulator::new((self.new_accumulator)()),
 						extra: (),
 					}
@@ -224,17 +207,17 @@ where
 				window.acc.finalize()
 			};
 
-			engine.dropped_retractions += window.acc.apply(&events).dropped;
-			self.settle.settle(&mut *store, id, window.acc.inner_mut())?;
+			engine.dropped_retractions += window.acc.apply(&routed.events).dropped;
+			self.settle.settle(&mut *store, resolved.group, window.acc.inner_mut())?;
 
 			let value = window.acc.finalize();
 
 			match value {
 				Some(value) => {
 					pending.push(PendingEmit {
-						group_id: id,
-						group,
-						span,
+						group_id: resolved.group,
+						group: routed.group.clone(),
+						span: routed.span,
 						value,
 						prior,
 						withdraw: false,
@@ -244,9 +227,9 @@ where
 				None => match prior.clone() {
 					Some(p) => {
 						pending.push(PendingEmit {
-							group_id: id,
-							group,
-							span,
+							group_id: resolved.group,
+							group: routed.group.clone(),
+							span: routed.span,
 							value: p,
 							prior,
 							withdraw: true,
@@ -258,14 +241,6 @@ where
 					}
 				},
 			}
-		}
-		reifydb_assertions! {
-			assert!(
-				buckets.is_empty(),
-				"the resolution order must drain every bucket; a leftover bucket's events were \
-				 silently dropped and its window never gets a row number (leftovers={})",
-				buckets.len()
-			);
 		}
 		Ok(Folded {
 			pending,

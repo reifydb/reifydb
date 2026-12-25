@@ -32,10 +32,7 @@ fn the_runner_reports_sealed_and_refused_drops_under_their_own_reasons() {
 	);
 }
 
-use std::{
-	collections::{BTreeMap, HashMap},
-	ops::Bound,
-};
+use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::{
@@ -56,11 +53,8 @@ use crate::{
 		AccumulatorOp,
 		tests::{SumAccumulator, events},
 	},
-	driver::{
-		hooks::{WindowEmits, WindowHooks},
-		route::Routed,
-	},
-	engine::tumbling::{TumblingBuckets, TumblingEngine},
+	driver::hooks::{WindowEmits, WindowHooks},
+	engine::tumbling::{RoutedWindow, RoutedWindows, TumblingEngine},
 	factory::coord::event_coord_at_millis,
 	span::WindowSpan,
 	state::{
@@ -162,16 +156,40 @@ fn feed(
 ) -> usize {
 	let ws = event_coord_at_millis(i64::try_from(start).expect("test window offset fits in i64"));
 	let span = WindowSpan::for_coord(ws, millis(WINDOW));
-	let mut buckets: TumblingBuckets<u32, ByDateTime, Vec<i64>> = BTreeMap::new();
-	buckets.insert((group, span), events([(AccumulatorOp::Add, 1)]));
-	let routed = Routed {
-		buckets,
-		arrival: vec![(group, span)],
-		window_max_coord: HashMap::from([((group, span), ws)]),
+	let routed = RoutedWindows {
+		windows: vec![RoutedWindow {
+			group,
+			span,
+			events: events([(AccumulatorOp::Add, 1)]),
+			latest: Some(ws),
+		}],
 	};
 	let mut hooks = SumHooks::default();
 	runner.apply(engine, store, routed, &mut hooks).expect("apply");
 	hooks.published
+}
+
+#[test]
+fn a_new_window_without_a_routed_event_time_is_refused() {
+	// Without this a window opened by removals alone is indexed at a time no row ever had.
+	let mut store = MockStore::recording_timers();
+	let (mut runner, mut engine) = pair(256);
+	let window = |group: u32, latest| RoutedWindow {
+		group,
+		span: WindowSpan::for_coord(event_coord_at_millis(0), millis(WINDOW)),
+		events: events([(AccumulatorOp::Add, 1)]),
+		latest,
+	};
+	let routed = RoutedWindows {
+		windows: vec![window(1, Some(event_coord_at_millis(0))), window(2, None)],
+	};
+
+	let refused = runner
+		.apply(&mut engine, &mut store, routed, &mut SumHooks::default())
+		.expect_err("a new window with no event time must be refused");
+
+	let message = format!("{refused:?}");
+	assert!(message.contains("of group 2 has neither a stored nor a routed event time"), "{message}");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, fmt::Debug, hash::Hash, slice::from_ref};
+use std::{collections::HashMap, fmt::Debug, hash::Hash};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::{
@@ -14,9 +14,10 @@ use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::R
 use crate::{
 	accumulator::Contributions,
 	driver::{
-		route::{Routed, Routing},
+		route::Routing,
 		rows::{WindowColumns, WindowDiff, WindowRows},
 	},
+	engine::tumbling::RoutedWindows,
 	kind::session::open::{Member, OpenSession, OpenSessions},
 	meta::{EngineMeta, EngineMetaKey, OpenSessionsState, RowIndexKey, SessionKey, SessionMemberKey, WindowMeta},
 	prefetch::Prefetched,
@@ -259,44 +260,34 @@ pub(crate) struct SessionPass<'a, G, C: Coord, X: Contributions> {
 }
 
 pub(crate) struct SessionPassed<G, C: Coord, X> {
-	pub routed: Routed<G, C, X>,
+	pub routed: RoutedWindows<G, C, X>,
 	pub moves: Vec<(Hash128, Option<u64>, Option<u64>)>,
 	pub saving: Vec<(GroupId, OpenSessionsState)>,
 	pub emptied: Vec<GroupId>,
 	pub bounds: HashMap<(Hash128, u64), (C, C)>,
 }
 
-pub type EngineMetas<G, C> = HashMap<(G, WindowSpan<C>), Option<EngineMeta>>;
-
 pub fn load_engine_metas<G, C, X>(
 	store: &mut dyn StateStore,
-	routed: &Routed<G, C, X>,
+	routed: &RoutedWindows<G, C, X>,
 	identities: &HashMap<G, (Hash128, EncodedKey)>,
-) -> Result<EngineMetas<G, C>, ValueError>
+) -> Result<Vec<Option<EngineMeta>>, ValueError>
 where
 	G: Clone + Eq + Ord + Hash + Debug,
 	C: Coord + Hash,
 	X: Contributions,
 {
-	let id_of = |group: &G, span: &WindowSpan<C>| GroupId::window(identities[group].0, span.start.to_order());
-	let mut metas = EngineMetas::new();
-	if !routed.buckets.is_empty() {
-		let keys = routed
-			.buckets
-			.keys()
-			.map(|(group, span)| (&EngineMetaKey(id_of(group, span))).into_group_state_key())
-			.collect();
-		let mut prefetched = Prefetched::read(store, keys)?;
-		for (group, span) in routed.buckets.keys() {
-			let meta = get_classified::<_, EngineMeta>(
-				&mut prefetched,
-				from_ref(&EngineMetaKey(id_of(group, span))),
-			)?
-			.remove(0);
-			metas.insert((group.clone(), *span), meta);
-		}
+	if routed.windows.is_empty() {
+		return Ok(Vec::new());
 	}
-	Ok(metas)
+	let ids: Vec<EngineMetaKey> = routed
+		.windows
+		.iter()
+		.map(|window| EngineMetaKey(GroupId::window(identities[&window.group].0, window.span.start.to_order())))
+		.collect();
+	let keys = ids.iter().map(|id| id.into_group_state_key()).collect();
+	let mut prefetched = Prefetched::read(store, keys)?;
+	get_classified(&mut prefetched, &ids)
 }
 
 pub fn tracker_moves<C: SealDomain>(

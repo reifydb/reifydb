@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, BTreeSet, HashMap},
+	collections::{BTreeMap, BTreeSet},
 	fmt::Debug,
 	hash::Hash,
 	marker::PhantomData,
@@ -96,37 +96,32 @@ where
 	fn widen(
 		&self,
 		engine: &mut TumblingEngine<G, S, A, Carry<C, O>>,
-		claimed: Claimed<'_, G, S>,
+		claimed: Claimed<'_, G, S, A::Contributions>,
 	) -> Result<Self::Plan, ValueError> {
 		let Claimed {
-			order,
+			windows,
 			resolved,
-			slots,
 			keys,
 		} = claimed;
 		let mut plan: BTreeMap<G, PairPlan<S, C>> = BTreeMap::new();
-		let mut claims: Vec<Option<(usize, u64)>> = vec![None; order.len()];
-		for (index, ordered) in order.iter().enumerate() {
-			let (Some(&slot), Some(resolved)) = (slots.get(ordered), resolved.get(ordered)) else {
-				continue;
-			};
-			let (group, span) = ordered;
+		let mut claims: Vec<Option<(usize, u64)>> = Vec::with_capacity(windows.len());
+		for (slot, (window, resolved)) in windows.iter().zip(resolved).enumerate() {
 			let Some(start) = resolved.group.window_id() else {
 				return internal_err!(
 					"a carry window of group {:?} resolved to slot group {}, which names no window",
-					group,
+					window.group,
 					resolved.group
 				);
 			};
 			let pair = resolved.group.partition();
-			let pair_plan = match plan.get_mut(group) {
+			let pair_plan = match plan.get_mut(&window.group) {
 				Some(known) => known,
 				None => {
 					let (held, chain) = engine.home.chain(pair, &resolved.key)?;
-					plan.entry(group.clone()).or_insert(PairPlan {
+					plan.entry(window.group.clone()).or_insert(PairPlan {
 						pair,
 						key: resolved.key.clone(),
-						size: span.duration(),
+						size: window.span.duration(),
 						chain,
 						slots: Vec::new(),
 						before: None,
@@ -137,7 +132,7 @@ where
 				}
 			};
 			put_slot(&mut pair_plan.slots, start, slot);
-			claims[index] = Some((slot, start));
+			claims.push(Some((slot, start)));
 		}
 		for pair_plan in plan.values_mut() {
 			let (Some(&(earliest, _)), Some(&(newest, _))) =
@@ -202,10 +197,8 @@ where
 	) -> Result<Folded<G, S, A, CarrySlot<C, O>, O>, ValueError> {
 		let FoldBatch {
 			store,
-			mut buckets,
-			order,
+			windows,
 			resolved: _,
-			slots,
 			batch_time,
 		} = batch;
 		let CarryPlan {
@@ -228,22 +221,15 @@ where
 				}
 			}
 		}
+		let own = windows.len();
 		let mut touched: Vec<Option<WindowSlot<A, CarrySlot<C, O>>>> = Vec::new();
-		touched.resize_with(slots.len(), || None);
-		let mut rank_of: Vec<usize> = vec![usize::MAX; slots.len()];
+		touched.resize_with(own, || None);
 		let mut walks = 0usize;
-		for (index, ordered) in order.iter().enumerate() {
-			let Some(events) = buckets.remove(ordered) else {
-				continue;
-			};
+		for (index, routed) in windows.iter().enumerate() {
 			let Some(&Some((slot, start))) = claims.get(index) else {
 				continue;
 			};
-			if slot >= rank_of.len() {
-				rank_of.resize(slot + 1, usize::MAX);
-			}
-			rank_of[slot] = index;
-			let (group, span) = ordered;
+			let group = &routed.group;
 			let Some(pair_plan) = plan.get_mut(group) else {
 				continue;
 			};
@@ -257,7 +243,7 @@ where
 				(Some(window), Ok(_)) => window,
 				(None, Err(_)) => WindowSlot {
 					row: None,
-					first_time: span.start.as_time().unwrap_or(batch_time),
+					first_time: routed.span.start.as_time().unwrap_or(batch_time),
 					acc: CountedAccumulator::new((self.new_accumulator)()),
 					extra: CarrySlot::default(),
 				},
@@ -273,7 +259,7 @@ where
 					);
 				}
 			};
-			let applied = window.acc.apply(&events);
+			let applied = window.acc.apply(&routed.events);
 			engine.dropped_retractions += applied.dropped;
 			if !applied.touched {
 				continue;
@@ -286,15 +272,12 @@ where
 				}
 			}
 			if let Err(at) = listed {
-				engine.opened.push((group.clone(), *span));
+				engine.opened.push(index);
 				chain.starts.insert(at, start);
 				pair_plan.added.push(start);
 			}
 			if chain.high_water.is_none_or(|high_water| start > high_water) {
 				chain.high_water = Some(start);
-			}
-			if slot >= touched.len() {
-				touched.resize_with(slot + 1, || None);
 			}
 			touched[slot] = Some(window);
 		}
@@ -462,21 +445,7 @@ where
 			engine.home.set_chain(held, chain)?;
 		}
 
-		let mut rank: Option<HashMap<&(G, WindowSpan<S>), usize>> = None;
-		walked.sort_by_cached_key(|(emit, (slot, _))| {
-			if let Some(&index) = rank_of.get(*slot)
-				&& let Some((group, span)) = order.get(index)
-				&& *group == emit.group && *span == emit.span
-			{
-				return index;
-			}
-			rank.get_or_insert_with(|| {
-				order.iter().enumerate().map(|(index, window)| (window, index)).collect()
-			})
-			.get(&(emit.group.clone(), emit.span))
-			.copied()
-			.unwrap_or(usize::MAX)
-		});
+		walked.sort_by_key(|(_, (slot, _))| (*slot).min(own));
 		let (pending, held) = walked.into_iter().unzip();
 		Ok(Folded {
 			pending,

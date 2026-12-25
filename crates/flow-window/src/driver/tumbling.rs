@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, fmt::Debug, hash::Hash};
+use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_model::{internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
@@ -12,12 +12,11 @@ use crate::{
 	driver::{
 		hooks::{WindowEmits, WindowHooks},
 		publish::publish,
-		route::Routed,
 	},
 	engine::{
 		EmitKind,
 		tumbling::{
-			TumblingEngine,
+			ResolvedSlot, RoutedWindows, TumblingEngine,
 			stage::{Fold, PlainFold, Stage},
 		},
 	},
@@ -29,7 +28,7 @@ type Contributions<H> = <<H as WindowHooks>::Accumulator as WindowAccumulator>::
 pub fn finish_tumbling<H>(
 	engine: &mut TumblingEngine<H::Group, H::Coord, H::Accumulator>,
 	store: &mut dyn StateStore,
-	routed: Routed<H::Group, H::Coord, Contributions<H>>,
+	routed: RoutedWindows<H::Group, H::Coord, Contributions<H>>,
 	hooks: &mut H,
 ) -> Result<H::Out, ValueError>
 where
@@ -54,7 +53,7 @@ where
 pub fn finish_staged<G, C, A, St, F, Row>(
 	engine: &mut TumblingEngine<G, C, A, St>,
 	store: &mut dyn StateStore,
-	routed: Routed<G, C, A::Contributions>,
+	routed: RoutedWindows<G, C, A::Contributions>,
 	identity: impl Fn(&G) -> (Hash128, EncodedKey),
 	fold: &F,
 	row: impl Fn(&G, WindowSpan<C>, &F::Output) -> Option<Row>,
@@ -66,44 +65,33 @@ where
 	St: Stage,
 	F: Fold<G, C, A, St>,
 {
-	let Routed {
-		buckets,
-		arrival,
-		window_max_coord,
+	let RoutedWindows {
+		windows,
 	} = routed;
-	let mut identities: HashMap<G, (Hash128, EncodedKey)> = HashMap::new();
-	for (group, _) in &arrival {
-		if !identities.contains_key(group) {
-			identities.insert(group.clone(), identity(group));
-		}
-	}
-	let id_of = |group: &G, start: C| -> (GroupId, &EncodedKey) {
-		let (hash, key) = &identities[group];
-		(GroupId::window(*hash, start.to_order()), key)
-	};
+	let resolved: Vec<ResolvedSlot> = windows
+		.iter()
+		.map(|window| {
+			let (hash, key) = identity(&window.group);
+			ResolvedSlot {
+				group: GroupId::window(hash, window.span.start.to_order()),
+				key,
+			}
+		})
+		.collect();
 
-	let results = engine.apply_with(
-		store,
-		buckets,
-		&arrival,
-		|group, start| {
-			let (id, key) = id_of(group, start);
-			(id, key.clone())
-		},
-		fold,
-	)?;
+	let results = engine.apply_resolved(store, &windows, &resolved, fold)?;
 
-	let opened = engine.opened().to_vec();
-	let mut entries = Vec::with_capacity(opened.len());
-	for window in &opened {
-		let (group, span) = window;
-		let window_start = span.start.to_order();
-		if !window_max_coord.contains_key(window) {
+	let mut entries = Vec::with_capacity(engine.opened().len());
+	for &at in engine.opened() {
+		let window = &windows[at];
+		let window_start = window.span.start.to_order();
+		if window.latest.is_none() {
 			return internal_err!(
-				"window {window_start} of group {group:?} has neither a stored nor a routed event time"
+				"window {window_start} of group {:?} has neither a stored nor a routed event time",
+				window.group
 			);
 		}
-		entries.push((window_start, id_of(group, span.start).0));
+		entries.push((window_start, resolved[at].group));
 	}
 	engine.index_opened(store, &entries)?;
 

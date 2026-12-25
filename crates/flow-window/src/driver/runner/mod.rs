@@ -21,7 +21,7 @@ use crate::{
 	accumulator::{Contributions, WindowAccumulator},
 	driver::{
 		hooks::WindowHooks,
-		route::{Routed, route_extracted, route_sliding, route_tumbling},
+		route::{route_extracted, route_sliding, route_tumbling},
 		rows::{WindowDiff, WindowRows},
 		seal::{close_through, forget_pass, rearming, seal, seal_slice},
 		session::{
@@ -34,7 +34,7 @@ use crate::{
 	drops::DropCounter,
 	engine::{
 		config::WindowEngineConfig,
-		tumbling::{TumblingEngine, stage::Stage},
+		tumbling::{RoutedWindows, TumblingEngine, stage::Stage},
 	},
 	meta::{RowIndexKey, WindowMeta},
 	prefetch::Prefetched,
@@ -107,7 +107,7 @@ where
 		}
 	}
 
-	pub fn route<R, X>(&self, rows: &mut R) -> Result<Routed<R::Group, C, X>, ValueError>
+	pub fn route<R, X>(&self, rows: &mut R) -> Result<RoutedWindows<R::Group, C, X>, ValueError>
 	where
 		R: WindowRows<Coord = C>,
 		X: Contributions<Item = R::Contribution>,
@@ -119,7 +119,10 @@ where
 		}
 	}
 
-	pub fn route_extracted<G, X>(&self, diffs: &[WindowDiff<G, C, X::Item>]) -> Result<Routed<G, C, X>, ValueError>
+	pub fn route_extracted<G, X>(
+		&self,
+		diffs: &[WindowDiff<G, C, X::Item>],
+	) -> Result<RoutedWindows<G, C, X>, ValueError>
 	where
 		G: Clone + Ord + Hash,
 		X: Contributions,
@@ -140,7 +143,7 @@ where
 		&mut self,
 		engine: &mut TumblingEngine<H::Group, C, H::Accumulator>,
 		store: &mut dyn WindowStore,
-		routed: Routed<H::Group, C, HookContributions<H>>,
+		routed: RoutedWindows<H::Group, C, HookContributions<H>>,
 		hooks: &mut H,
 	) -> Result<H::Out, ValueError>
 	where
@@ -156,11 +159,11 @@ where
 		&mut self,
 		engine: &mut TumblingEngine<G, C, A, St>,
 		store: &mut dyn WindowStore,
-		mut routed: Routed<G, C, A::Contributions>,
+		mut routed: RoutedWindows<G, C, A::Contributions>,
 		finish: impl FnOnce(
 			&mut TumblingEngine<G, C, A, St>,
 			&mut dyn WindowStore,
-			Routed<G, C, A::Contributions>,
+			RoutedWindows<G, C, A::Contributions>,
 		) -> Result<T, ValueError>,
 	) -> Result<T, ValueError>
 	where
@@ -179,16 +182,14 @@ where
 		let first_admitted = C::first_admitted(operator_watermark, seal_span);
 		engine.seal_below(first_admitted.to_order());
 		let mut dropped = 0u64;
-		routed.buckets.retain(|(_, span), events| {
-			if is_sealed(span.start, first_admitted) {
-				dropped += events.len() as u64;
+		routed.windows.retain(|window| {
+			if is_sealed(window.span.start, first_admitted) {
+				dropped += window.events.len() as u64;
 				false
 			} else {
 				true
 			}
 		});
-		let buckets = &routed.buckets;
-		routed.arrival.retain(|window| buckets.contains_key(window));
 		self.sealed_drops.note(dropped);
 		if !C::arms_timer() {
 			return finish(engine, store, routed);
@@ -371,9 +372,9 @@ where
 		store.rearm_timers(TimerKind::Seal, &tracker_moves::<C>(seal_span, passed.moves))?;
 		let gone: Vec<GroupId> = passed
 			.routed
-			.arrival
+			.windows
 			.iter()
-			.map(|(group, span)| (identities[group].0, span.start.to_order()))
+			.map(|window| (identities[&window.group].0, window.span.start.to_order()))
 			.filter(|window| !passed.bounds.contains_key(window))
 			.map(|(hash, start)| GroupId::window(hash, start))
 			.collect();

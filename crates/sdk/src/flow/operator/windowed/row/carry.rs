@@ -5,9 +5,9 @@ use std::fmt::Debug;
 
 use reifydb_codec::{key::encoded::IntoEncodedKey, row::operator::state::StateCodec};
 use reifydb_flow_window::{
-	driver::{route::Routed, runner::WindowRunner, tumbling::finish_staged},
+	driver::{runner::WindowRunner, tumbling::finish_staged},
 	engine::tumbling::{
-		TumblingEngine,
+		RoutedWindows, TumblingEngine,
 		stage::carry::{Carry as CarryStage, CarryFold},
 	},
 	settings::WindowSettings,
@@ -67,7 +67,7 @@ where
 	seal_span: Option<SealSpan<A>>,
 	immutable: Option<Span<A>>,
 	settings: WindowSettings<A::Coord>,
-	routed: Option<Routed<A::GroupKey, A::Coord, Contributions<A>>>,
+	routed: Option<RoutedWindows<A::GroupKey, A::Coord, Contributions<A>>>,
 }
 
 impl<A> StageMember<A> for Carry
@@ -179,7 +179,7 @@ where
 	) -> Result<(), SdkError> {
 		for member in members {
 			let routed = member.runner.route_extracted(diffs)?;
-			if routed.buckets.is_empty() && ctx.batch_place().is_whole() {
+			if routed.windows.is_empty() && ctx.batch_place().is_whole() {
 				member.routed = None;
 				continue;
 			}

@@ -18,14 +18,14 @@ use reifydb_value::{error::ValueError, util::hash::Hash128, value::datetime::Dat
 
 use crate::{
 	accumulator::{
-		AccumulatorOp,
+		AccumulatorEvents, AccumulatorOp,
 		tests::{SumAccumulator, events},
 	},
 	coord::{ByDateTime, ByU8},
 	engine::{
 		EmitKind, WindowReindex, WindowResult,
 		config::WindowEngineConfig,
-		tumbling::{TumblingBuckets, TumblingEngine, TumblingIndexEntry},
+		tumbling::{RoutedWindow, TumblingEngine, TumblingIndexEntry},
 	},
 	factory::coord::event_coord_at_millis,
 	span::{WindowAnchor, WindowSpan},
@@ -37,6 +37,8 @@ use crate::{
 };
 
 const SEAL_BUDGET: usize = 256;
+
+type TumblingBuckets<G, S, X> = BTreeMap<(G, WindowSpan<S>), AccumulatorEvents<X>>;
 
 fn test_config() -> WindowEngineConfig {
 	WindowEngineConfig::builder().build()
@@ -50,10 +52,24 @@ fn slot_key(group: &u32, window_start: ByDateTime) -> (GroupId, EncodedKey) {
 	(GroupId::of(&row_key(group, window_start)), EncodedKey::new(Vec::new()))
 }
 
-fn order_of<Contribution>(
-	buckets: &TumblingBuckets<u32, ByDateTime, Contribution>,
-) -> Vec<(u32, WindowSpan<ByDateTime>)> {
-	buckets.keys().cloned().collect()
+fn windows_of<S, X>(buckets: TumblingBuckets<u32, S, X>) -> Vec<RoutedWindow<u32, S, X>> {
+	buckets.into_iter()
+		.map(|((group, span), events)| RoutedWindow {
+			group,
+			span,
+			events,
+			latest: None,
+		})
+		.collect()
+}
+
+fn added(group: u32, window_start: i64, contribution: i64) -> RoutedWindow<u32, ByDateTime, Vec<i64>> {
+	RoutedWindow {
+		group,
+		span: WindowSpan::new(event_coord_at_millis(window_start), event_coord_at_millis(window_start + 1)),
+		events: events([(AccumulatorOp::Add, contribution)]),
+		latest: Some(event_coord_at_millis(window_start)),
+	}
 }
 
 fn apply_sums(
@@ -61,8 +77,7 @@ fn apply_sums(
 	store: &mut MockStore,
 	buckets: TumblingBuckets<u32, ByDateTime, Vec<i64>>,
 ) -> Result<Vec<WindowResult<u32, ByDateTime, i64>>, ValueError> {
-	let order = order_of(&buckets);
-	engine.apply(store, buckets, &order, slot_key, SumAccumulator::default)
+	engine.apply(store, &windows_of(buckets), slot_key, SumAccumulator::default)
 }
 
 fn seed_window(store: &mut MockStore, window_start: i64, contribution: i64) -> WindowResult<u32, ByDateTime, i64> {
@@ -85,8 +100,7 @@ fn apply_group_scoped(
 	store: &mut MockStore,
 	buckets: TumblingBuckets<u32, ByDateTime, Vec<i64>>,
 ) -> Vec<WindowResult<u32, ByDateTime, i64>> {
-	let order = order_of(&buckets);
-	engine.apply(store, buckets, &order, group_slot, SumAccumulator::default).expect("apply")
+	engine.apply(store, &windows_of(buckets), group_slot, SumAccumulator::default).expect("apply")
 }
 
 fn one_bucket(group: u32, window_start: i64, contribution: i64) -> TumblingBuckets<u32, ByDateTime, Vec<i64>> {
@@ -96,6 +110,68 @@ fn one_bucket(group: u32, window_start: i64, contribution: i64) -> TumblingBucke
 		events([(AccumulatorOp::Add, contribution)]),
 	);
 	buckets
+}
+
+#[test]
+fn row_numbers_and_results_follow_the_order_the_windows_arrived_in() {
+	// Without this a replay that sorts its windows gives the same rows other numbers.
+	let mut store = MockStore::default();
+	let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+
+	let results = engine
+		.apply(
+			&mut store,
+			&[added(3, 100, 1), added(1, 200, 2), added(3, 0, 3), added(2, 0, 4)],
+			group_slot,
+			SumAccumulator::default,
+		)
+		.expect("apply");
+
+	let first = results[0].row_number.0;
+	let seen: Vec<(u32, i64, u64)> =
+		results.iter().map(|result| (result.group, result.value, result.row_number.0 - first)).collect();
+	assert_eq!(seen, vec![(3, 1, 0), (1, 2, 1), (3, 3, 2), (2, 4, 3)]);
+}
+
+#[test]
+fn a_window_listed_twice_in_one_batch_is_refused() {
+	// Without this both entries load the same stored value and the second write drops the events of the first.
+	let mut store = MockStore::default();
+	let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+
+	let refused = engine
+		.apply(
+			&mut store,
+			&[added(1, 0, 5), added(2, 0, 6), added(1, 0, 7)],
+			group_slot,
+			SumAccumulator::default,
+		)
+		.err()
+		.expect("a repeated window must be refused");
+
+	assert!(
+		format!("{refused:?}").contains("two windows of one batch resolve to one accumulator slot"),
+		"the refusal must name the shared slot: {refused:?}"
+	);
+}
+
+#[test]
+fn opened_names_the_place_in_the_batch_of_each_window_that_had_no_row() {
+	// A wrong place here puts another window in the seal index, so the new one never seals.
+	let mut store = MockStore::default();
+	let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+	engine.apply(&mut store, &[added(1, 0, 1)], group_slot, SumAccumulator::default).expect("apply");
+	assert_eq!(engine.opened(), &[0], "precondition: a first window opens");
+
+	engine.apply(
+		&mut store,
+		&[added(2, 0, 1), added(1, 0, 1), added(3, 0, 1)],
+		group_slot,
+		SumAccumulator::default,
+	)
+	.expect("apply");
+
+	assert_eq!(engine.opened(), &[0, 2], "the stored window in the middle was not opened by this batch");
 }
 
 #[test]
@@ -191,12 +267,11 @@ fn apply_row_window(
 	let mut engine = TumblingEngine::<u32, ByU8, SumAccumulator>::new(test_config());
 	let mut buckets: TumblingBuckets<u32, ByU8, Vec<i64>> = BTreeMap::new();
 	buckets.insert((1u32, WindowSpan::new(ByU8(0), ByU8(1))), events([event]));
-	let order: Vec<(u32, WindowSpan<ByU8>)> = buckets.keys().cloned().collect();
 	let row_slot = |group: &u32, start: ByU8| {
 		let key = EncodedKey::builder().u32(*group).u64(start.0).build();
 		(GroupId::of(&key), EncodedKey::new(Vec::new()))
 	};
-	let mut results = engine.apply(store, buckets, &order, row_slot, SumAccumulator::default).expect("apply");
+	let mut results = engine.apply(store, &windows_of(buckets), row_slot, SumAccumulator::default).expect("apply");
 	results.pop().expect("one window")
 }
 
