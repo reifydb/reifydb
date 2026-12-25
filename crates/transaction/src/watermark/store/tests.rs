@@ -3,7 +3,10 @@
 
 use reifydb_model::{
 	interface::catalog::{
-		id::object::{TableId, ViewId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 	},
 	key::{event_time_watermark::EventTimeWatermarkKey, output_watermark::OutputWatermarkKey},
@@ -23,6 +26,21 @@ fn saved(single: &SingleTransaction) -> Vec<(ObjectId, Stamp)> {
 	let mut read = hydrate::<OutputWatermarkKey, Stamp>(&system_ctx(), &single.read_store()).unwrap();
 	read.sort_by_key(|(_, stamp)| stamp.0);
 	read
+}
+
+fn objects_on_disk(single: &SingleTransaction) -> Vec<ObjectId> {
+	// Reads the raw keys, otherwise a watermark that hydrate skips would look like one never saved.
+	SingleVersionRange::range_batch(
+		&single.read_store(),
+		&system_ctx(),
+		EventTimeWatermarkKey::range(),
+		HYDRATE_BATCH,
+	)
+	.unwrap()
+	.items
+	.iter()
+	.map(|row| EventTimeWatermarkKey::object(&row.key).unwrap())
+	.collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,4 +211,35 @@ fn a_watermark_removed_while_a_sweep_is_in_flight_is_deleted_by_the_next_one() {
 
 	assert!(saved(&single).is_empty(), "the removed watermark came back: {:?}", saved(&single));
 	assert_eq!(map.get(OBJECT), None);
+}
+
+#[test]
+fn a_sweep_never_saves_the_watermark_of_a_volatile_object() {
+	// A saved watermark outlives the rows of a volatile object, and a restart then expires new rows against it.
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	let persistent = ObjectId::table(TableId::persistent(7));
+	map.advance(ObjectId::Table(TableId::volatile(1)), Stamp(9_000));
+	map.advance(ObjectId::Series(SeriesId::volatile(2)), Stamp(9_000));
+	map.advance(ObjectId::RingBuffer(RingBufferId::volatile(3)), Stamp(9_000));
+	map.advance(persistent, Stamp(9_000));
+
+	sweep::<EventTimeWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert_eq!(objects_on_disk(&single), vec![persistent]);
+}
+
+#[test]
+fn a_dropped_volatile_object_takes_a_watermark_an_older_version_saved_with_it() {
+	// A sweep that skips volatile objects on removal too would leave the dead id on disk forever.
+	let single = SingleTransaction::testing();
+	let map = WatermarkMap::<Stamp>::default();
+	let volatile = ObjectId::Table(TableId::volatile(1));
+	persist::<EventTimeWatermarkKey, _>(&system_ctx(), &single, &[(volatile, Stamp(9_000))]).unwrap();
+	assert_eq!(objects_on_disk(&single), vec![volatile], "precondition: the older version saved it");
+
+	map.remove(volatile);
+	sweep::<EventTimeWatermarkKey, _>(&system_ctx(), &single, &map).unwrap();
+
+	assert!(objects_on_disk(&single).is_empty());
 }

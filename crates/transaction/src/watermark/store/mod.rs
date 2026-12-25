@@ -5,7 +5,7 @@ use std::{ops::Bound, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::SingleVersionRange;
-use reifydb_model::interface::catalog::object::ObjectId;
+use reifydb_model::interface::catalog::{id::durability::Durability, object::ObjectId, storage::StorageId};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_single::SingleStore;
 use reifydb_value::{error::ValueError, util::hex::encode as hex_encode};
@@ -14,6 +14,10 @@ use super::{WatermarkKey, WatermarkValue, map::WatermarkMap};
 use crate::{error::TransactionError, single::SingleTransaction};
 
 const HYDRATE_BATCH: u64 = 1024;
+
+fn outlives_restart(object: ObjectId) -> bool {
+	StorageId::from_object(object).is_none_or(|storage| storage.durability() == Durability::Persistent)
+}
 
 pub fn persist<K: WatermarkKey, V: WatermarkValue>(
 	ctx: &Arc<TransactionContext>,
@@ -45,6 +49,9 @@ pub fn hydrate<K: WatermarkKey, V: WatermarkValue>(
 			let object = K::object(&row.key).ok_or_else(|| TransactionError::WatermarkKeyUndecodable {
 				key: hex_encode(row.key.as_bytes()),
 			})?;
+			if !outlives_restart(object) {
+				continue;
+			}
 			out.push((object, V::decode(EncodedPodRow::view(&row.bytes).body())?));
 		}
 		match batch.items.last() {
@@ -61,9 +68,10 @@ pub fn sweep<K: WatermarkKey, V: WatermarkValue>(
 	single: &SingleTransaction,
 	map: &WatermarkMap<V>,
 ) -> Result<(), ValueError> {
-	let Some((generation, entries, removed)) = map.unpersisted() else {
+	let Some((generation, mut entries, removed)) = map.unpersisted() else {
 		return Ok(());
 	};
+	entries.retain(|(object, _)| outlives_restart(*object));
 	let Some(first) = entries.first().map(|(object, _)| *object).or_else(|| removed.first().copied()) else {
 		map.mark_persisted(generation, &removed);
 		return Ok(());
