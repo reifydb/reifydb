@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::{
+	encoding::LeBytes,
 	reifydb_assertions,
 	value::{constraint::Constraint, dictionary::DictionaryEntryId, value_type::ValueType},
 };
@@ -37,20 +38,15 @@ impl RowShape {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
 			_ => ValueType::Uint32,
 		};
-		// SAFETY: row.len() >= total_static_size() puts the slot at field.offset inside the row and it is at
-		// least as wide as the id type read; the unsigned targets have no invalid bit patterns.
-		unsafe {
-			let ptr = row.as_ptr().add(field.offset as usize);
-			let raw: u128 = match id_type {
-				ValueType::Uint8 => ptr.read_unaligned() as u128,
-				ValueType::Uint16 => (ptr as *const u16).read_unaligned() as u128,
-				ValueType::Uint32 => (ptr as *const u32).read_unaligned() as u128,
-				ValueType::Uint64 => (ptr as *const u64).read_unaligned() as u128,
-				ValueType::Uint128 => (ptr as *const u128).read_unaligned(),
-				_ => (ptr as *const u32).read_unaligned() as u128,
-			};
-			DictionaryEntryId::from_u128(raw, id_type).unwrap()
-		}
+		let slot = &row[field.offset as usize..];
+		let raw: u128 = match id_type {
+			ValueType::Uint8 => u8::read_le(slot) as u128,
+			ValueType::Uint16 => u16::read_le(slot) as u128,
+			ValueType::Uint64 => u64::read_le(slot) as u128,
+			ValueType::Uint128 => u128::read_le(slot),
+			_ => u32::read_le(slot) as u128,
+		};
+		DictionaryEntryId::from_u128(raw, id_type).unwrap()
 	}
 
 	pub fn try_get_dictionary_id(&self, row: &[u8], index: usize) -> Option<DictionaryEntryId> {
