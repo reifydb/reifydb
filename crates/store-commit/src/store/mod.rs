@@ -245,7 +245,7 @@ impl<R: Read> CommitStore<R> {
 				.into_iter()
 				.filter_map(|kind| Some((kind, self.0.entries.get(&kind)?.rows.stats().oldest?)))
 				.collect();
-		kinds.sort_by_key(|(_, oldest)| *oldest);
+		kinds.sort_unstable_by_key(|(kind, oldest)| (*oldest, *kind));
 		kinds.into_iter().map(|(kind, _)| kind).collect()
 	}
 
