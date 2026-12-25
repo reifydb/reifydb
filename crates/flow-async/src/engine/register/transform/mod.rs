@@ -8,8 +8,9 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::{
-		append::AppendOperator, extend::ExtendOperator, filter::FilterOperator, first_input, map::MapOperator,
-		sort::SortOperator, source::expand_enum_groups,
+		append::AppendOperator, check_conditions, check_expressions, extend::ExtendOperator,
+		filter::FilterOperator, first_input, layout_context, map::MapOperator, sort::SortOperator,
+		source::expand_enum_groups,
 	},
 };
 use reifydb_model::{
@@ -18,6 +19,7 @@ use reifydb_model::{
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
 };
 use reifydb_rql_expression::Expression;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{config::ExtensionParams, error::ValueError};
 
@@ -43,13 +45,21 @@ impl FlowEngineInner {
 	#[inline]
 	pub(crate) fn add_filter(
 		&mut self,
+		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
 		operator_id: OperatorId,
 		inputs: &[OperatorId],
 		conditions: Vec<Expression>,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
+		let input = first_input(inputs)?;
+		let parent_layout = self.parent_layout(flow_id, input)?;
+		let typing = self.decoded_parent_layout(txn, flow_id, input)?;
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_conditions(typing.as_ref(), &conditions, &typing_ctx)?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(FilterOperator::new(
@@ -77,6 +87,11 @@ impl FlowEngineInner {
 		let input = first_input(inputs)?;
 		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
 		let input_layout = self.parent_layout(flow_id, input)?;
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_conditions(parent_layout.as_ref(), &conditions, &typing_ctx)?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(
@@ -173,22 +188,19 @@ impl FlowEngineInner {
 		let expressions = expand_enum_groups(parent_layout.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
-		self.operators.insert(
-			(flow_id, operator_id),
-			Box::new(
-				ExtendOperator::new(
-					parent_layout,
-					operator_id,
-					expressions,
-					self.routines.clone(),
-					self.runtime_context.clone(),
-					Arc::clone(ctx),
-				)?
-				.with_decoded_layout(decoded_layout)
-				.with_input_system(input_system)
-				.with_input_layout(input_layout),
-			),
-		);
+		let operator = ExtendOperator::new(
+			parent_layout,
+			operator_id,
+			expressions,
+			self.routines.clone(),
+			self.runtime_context.clone(),
+			Arc::clone(ctx),
+		)?
+		.with_decoded_layout(decoded_layout)
+		.with_input_system(input_system)
+		.with_input_layout(input_layout);
+		operator.check_names()?;
+		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
 	}
 
@@ -241,6 +253,11 @@ impl FlowEngineInner {
 		let expressions = expand_enum_groups(parent_user_layout.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_expressions(parent_layout.as_ref(), &expressions, &typing_ctx)?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(

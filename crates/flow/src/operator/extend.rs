@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
+	error::diagnostic::query::extend_duplicate_column,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -13,9 +14,10 @@ use reifydb_model::{
 };
 use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_rql_evaluate::expression::context::EvalContext;
-use reifydb_rql_expression::Expression;
+use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
+	error,
 	error::ValueError,
 	value::{system_columns::SystemColumn, value_type::field::FieldType},
 };
@@ -79,6 +81,26 @@ impl ExtendOperator {
 	pub fn with_input_system(mut self, input_system: Vec<SystemColumn>) -> Self {
 		self.input_system = input_system;
 		self
+	}
+
+	pub fn check_names(&self) -> Result<(), ValueError> {
+		let Some(parent) = self.parent_layout.as_ref() else {
+			return Ok(());
+		};
+		let typing = typing_layout(self.decoded_layout.as_ref(), Some(parent), &self.input_system)?;
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
+		let mut names: Vec<String> = parent.columns().iter().map(|column| column.name.clone()).collect();
+		for expression in self.expressions.expressions() {
+			let (name, _) = layout_column(Some(parent), typing.as_ref(), expression, &ctx)?;
+			if names.contains(&name) {
+				return Err(error!(extend_duplicate_column(display_label(expression), &name)));
+			}
+			names.push(name);
+		}
+		Ok(())
 	}
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

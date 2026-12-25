@@ -284,7 +284,7 @@ impl FlowEngineInner {
 			}
 			OperatorDef::Filter {
 				conditions,
-			} => self.add_filter(flow_id, operator_id, &inputs, conditions, ctx)?,
+			} => self.add_filter(txn, flow_id, operator_id, &inputs, conditions, ctx)?,
 			OperatorDef::Gate {
 				conditions,
 			} => self.add_gate(txn, flow_id, operator_id, &inputs, conditions, ctx)?,

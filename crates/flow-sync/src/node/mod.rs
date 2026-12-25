@@ -43,6 +43,14 @@ impl Node {
 		}
 	}
 
+	pub fn check(&self) -> Result<(), ValueError> {
+		match self {
+			Node::Filter(filter) => filter.check(),
+			Node::Extend(extend) => extend.check_names(),
+			_ => Ok(()),
+		}
+	}
+
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		match self {
 			Node::Source(source) => source.output_layout(),

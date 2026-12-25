@@ -23,7 +23,11 @@ use tracing::instrument;
 
 use crate::{
 	context::FlowContext,
-	operator::dictionary::{BoundExpressions, BoundLiterals},
+	operator::{
+		check_conditions,
+		dictionary::{BoundExpressions, BoundLiterals},
+		layout_context, typing_layout,
+	},
 	txn::Find,
 };
 
@@ -53,6 +57,18 @@ impl FilterOperator {
 			runtime_context,
 			ctx,
 		})
+	}
+
+	pub fn check(&self) -> Result<(), ValueError> {
+		let Some(parent) = self.parent_layout.as_ref() else {
+			return Ok(());
+		};
+		let typing = typing_layout(None, Some(&parent.user_layout()?), &parent.system_columns())?;
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
+		check_conditions(typing.as_ref(), self.conditions.expressions(), &ctx)
 	}
 
 	#[instrument(name = "flow::operator::filter::evaluate", level = "trace", skip_all, fields(rows = rows.len()))]

@@ -5,13 +5,15 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
 };
-use reifydb_model::interface::catalog::flow::OperatorId;
+use reifydb_model::{error::diagnostic::query::condition_not_boolean, interface::catalog::flow::OperatorId};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
+	error,
 	error::ValueError,
-	value::{Value, system_columns::SystemColumn},
+	value::{Value, system_columns::SystemColumn, value_type::ValueType},
 };
 use smallvec::SmallVec;
 
@@ -45,6 +47,37 @@ pub fn layout_context<'a>(
 		target: None,
 		take: None,
 	}
+}
+
+pub fn check_expressions(
+	typing: Option<&RowLayout>,
+	expressions: &[Expression],
+	ctx: &EvalContext,
+) -> Result<(), ValueError> {
+	let Some(typing) = typing else {
+		return Ok(());
+	};
+	for expression in expressions {
+		RowExpr::bind(expression, typing, ctx)?.field_type()?;
+	}
+	Ok(())
+}
+
+pub fn check_conditions(
+	typing: Option<&RowLayout>,
+	conditions: &[Expression],
+	ctx: &EvalContext,
+) -> Result<(), ValueError> {
+	let Some(typing) = typing else {
+		return Ok(());
+	};
+	for condition in conditions {
+		let found = RowExpr::bind(condition, typing, ctx)?.field_type()?.value_type;
+		if !matches!(found, ValueType::Bool | ValueType::Any) {
+			return Err(error!(condition_not_boolean(condition.full_fragment_owned(), found)));
+		}
+	}
+	Ok(())
 }
 
 pub(crate) fn parent_input_layout(

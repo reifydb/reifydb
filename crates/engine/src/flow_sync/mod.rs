@@ -106,6 +106,9 @@ pub(crate) fn backfill_transactional_view(
 	let flow = view_flow(&services.catalog, &mut tx, view)?;
 	let reading = tx.reborrow();
 	let nodes = build_flow(services, reading, &flow)?;
+	for (_, node) in &nodes {
+		node.check()?;
+	}
 	let mut backfill = ViewBackfill {
 		services,
 		flow: &flow,
