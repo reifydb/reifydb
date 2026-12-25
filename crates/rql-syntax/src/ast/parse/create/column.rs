@@ -14,7 +14,7 @@ use crate::{
 			create::AstCreate,
 		},
 		identifier::{MaybeQualifiedDictionaryIdentifier, MaybeQualifiedTableIdentifier},
-		parse::Parser,
+		parse::{Parser, create::unexpected_option},
 	},
 	print::precedence::Precedence,
 	token::{
@@ -50,7 +50,8 @@ impl Parser {
 					self.consume_keyword(Keyword::Desc)?;
 					AstSortDirection::Desc
 				} else {
-					AstSortDirection::Desc
+					let token = self.current()?;
+					return Err(unexpected_option(&self.tokens, &token, "'asc' or 'desc'"));
 				}
 			} else {
 				AstSortDirection::Desc
@@ -70,6 +71,9 @@ impl Parser {
 			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
+
+			let token = self.current()?;
+			return Err(unexpected_option(&self.tokens, &token, "',' or '}'"));
 		}
 
 		self.consume_operator(Operator::CloseCurly)?;
