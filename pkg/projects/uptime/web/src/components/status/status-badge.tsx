@@ -20,7 +20,7 @@ export function StatusBadge({
 }) {
   return (
     <span className={`inline-flex items-center gap-2 font-mono text-sm ${className}`}>
-      <StatusDot status={status} />
+      <StatusDot status={status} silent />
       {LABELS[status]}
     </span>
   )

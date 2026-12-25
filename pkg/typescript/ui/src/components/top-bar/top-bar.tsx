@@ -11,13 +11,20 @@ import { ThemeSwitch } from "../theme-switch/index.js";
 
 export interface TopBarProps {
   size: "site" | "app";
-  brand: { name: string; href: string };
+  width?: "full" | "wide" | "narrow";
+  brand: { name: string; href?: string };
   links?: NavEntry[];
   right?: ReactNode;
   account?: ReactNode;
   pages?: NavEntry[];
   children?: ReactNode;
 }
+
+const widths = {
+  full: "[--bar-pad:1rem]",
+  wide: "[--bar-pad:1rem] sm:[--bar-pad:1.5rem] lg:[--bar-pad:max(2rem,calc((100%-80rem)/2+2rem))]",
+  narrow: "[--bar-pad:1rem] sm:[--bar-pad:max(1.5rem,calc((100%-48rem)/2+1.5rem))] lg:[--bar-pad:max(2rem,calc((100%-48rem)/2+2rem))]",
+};
 
 const inPanel = "static! block! h-auto! w-full! overflow-visible! border-r-0! border-b";
 
@@ -29,7 +36,7 @@ const forPanel = (path: string | undefined, entry: NavEntry): NavEntry =>
     ? { ...entry, open: true, items: entry.items.map((item) => forPanel(path, item)) }
     : { ...entry, current: isCurrent(path, entry, "start") };
 
-export function TopBar({ size, brand, links = [], right, account, pages = [], children }: TopBarProps): ReactNode {
+export function TopBar({ size, width = "full", brand, links = [], right, account, pages = [], children }: TopBarProps): ReactNode {
   const site = size === "site";
   const path = usePath();
   const id = useId();
@@ -65,6 +72,8 @@ export function TopBar({ size, brand, links = [], right, account, pages = [], ch
     return () => document.removeEventListener("keydown", escape);
   }, [open]);
 
+  const name = <Brand name={brand.name} className={`shrink-0 ${site ? "" : "text-sm"}`} />;
+
   const closeAfterLink = (event: MouseEvent) => {
     if ((event.target as Element).closest("a")) setOpen(false);
   };
@@ -75,9 +84,9 @@ export function TopBar({ size, brand, links = [], right, account, pages = [], ch
     }`;
 
   return (
-    <header ref={header} className="sticky top-0 z-40 w-full *:border-b-0 border-b border-border-default bg-bg-secondary">
-      <div className={`flex items-center gap-6 px-4 ${site ? "h-[64px]" : "h-[48px]"}`}>
-        <AppLink href={brand.href} className="flex shrink-0"><Brand name={brand.name} className={site ? "" : "text-sm"} /></AppLink>
+    <header ref={header} className={`sticky top-0 z-40 w-full border-b border-border-default bg-bg-secondary *:border-b-0 ${widths[width]}`}>
+      <div className={`flex items-center gap-6 px-[var(--bar-pad)] ${site ? "h-[64px]" : "h-[48px]"}`}>
+        {brand.href === undefined ? name : <AppLink href={brand.href} className="flex min-h-11 shrink-0 items-center">{name}</AppLink>}
         <nav aria-label="Main" className="hidden h-full lg:flex">
           {links.map((entry) => {
             const current = holdsCurrent(path, entry);

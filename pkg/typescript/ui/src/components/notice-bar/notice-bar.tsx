@@ -12,12 +12,12 @@ export interface NoticeBarProps {
 
 export function NoticeBar({ title, action, children, className = "" }: NoticeBarProps): ReactNode {
   return (
-    <div role="status" className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-default bg-bg-tertiary px-4 py-2 text-sm text-text-primary ${className}`}>
-      <p className="min-w-0 flex-1 max-sm:basis-full">
+    <div role="status" className={`flex items-center gap-4 border-b border-border-default bg-bg-tertiary px-[var(--bar-pad,1rem)] py-2 text-sm text-text-primary ${className}`}>
+      <p className="min-w-0 flex-1">
         <b className="font-semibold">{title}</b>
-        {children && <span className="text-text-secondary"> {children}</span>}
+        {children && <span className="text-text-secondary max-sm:hidden"> {children}</span>}
       </p>
-      {action}
+      {action && <div className="max-w-[65%] shrink-0">{action}</div>}
     </div>
   );
 }

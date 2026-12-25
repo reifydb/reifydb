@@ -7,6 +7,7 @@ import { Loading } from '@reifydb/ui'
 import { MeProvider } from '@/hooks/use-me'
 import { useSessionStore } from '@/hooks/use-session-store'
 import { GuestBanner } from './guest-banner.tsx'
+import { AppLinks } from '@/components/app-links'
 import { Navbar } from './navbar.tsx'
 
 export function AppLayout() {
@@ -15,9 +16,12 @@ export function AppLayout() {
   return (
     <MeProvider store={store}>
       <div className="min-h-screen bg-bg-primary">
-        <Navbar />
-        <GuestBanner />
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <AppLinks>
+          <Navbar>
+            <GuestBanner />
+          </Navbar>
+        </AppLinks>
+        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           {store == null ? (
             <Loading />
           ) : (

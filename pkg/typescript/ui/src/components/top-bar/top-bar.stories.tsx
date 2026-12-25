@@ -6,6 +6,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { withRouter } from "../../../.storybook/router.js";
 import { Badge } from "../badge/index.js";
 import { Button } from "../button/index.js";
+import { Container } from "../container/index.js";
 import type { NavEntry } from "../link/index.js";
 import { Menu, MenuItem } from "../menu/index.js";
 import { NoticeBar } from "../notice-bar/index.js";
@@ -123,3 +124,24 @@ export const WithNoticeAndSidebar: Story = {
     await expect(list.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
   },
 };
+
+const linesUp = (width: "wide" | "narrow", viewport: string): Story => ({
+  globals: { viewport: { value: viewport } },
+  args: { width, children: <NoticeBar title="Guest mode" /> },
+  render: (args) => (
+    <>
+      <TopBar {...args} />
+      <Container width={width}><p>Page</p></Container>
+    </>
+  ),
+  async play({ canvas }) {
+    // The bar computes its own edges, so a change of the page container would silently push them apart.
+    const page = canvas.getByText("Page").getBoundingClientRect().left;
+    await expect(canvas.getByRole("link", { name: "reifydb" }).getBoundingClientRect().left).toBeCloseTo(page, 0);
+    await expect(canvas.getByText("Guest mode").getBoundingClientRect().left).toBeCloseTo(page, 0);
+  },
+});
+
+export const WideLinesUp = linesUp("wide", "wide");
+export const WideLinesUpOnPhone = linesUp("wide", "phone");
+export const NarrowLinesUp = linesUp("narrow", "desktop");

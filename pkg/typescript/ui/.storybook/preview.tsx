@@ -16,6 +16,7 @@ const preview: Preview = {
     viewport: {
       options: {
         phone: { name: "Phone", styles: { width: "360px", height: "740px" } },
+        wide: { name: "Wide", styles: { width: "1920px", height: "900px" } },
         desktop: { name: "Desktop", styles: { width: "1280px", height: "800px" } },
       },
     },

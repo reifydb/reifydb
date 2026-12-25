@@ -22,4 +22,9 @@ describe('canvas brand', () => {
     await userEvent.click(screen.getByRole('button', { name: 'night' }))
     expect(document.documentElement.dataset.theme).toBe('night')
   })
+
+  it('the bar names the part of the app it is on', () => {
+    render(<BrandBar tag="AGENTS" />)
+    expect(screen.getByText('AGENTS')).toBeInTheDocument()
+  })
 })

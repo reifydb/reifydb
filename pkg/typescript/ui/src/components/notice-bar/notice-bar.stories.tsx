@@ -36,9 +36,23 @@ export const TitleOnly: Story = { args: { children: undefined, action: undefined
 
 export const Phone: Story = {
   globals: { viewport: { value: "phone" } },
+  args: { title: "Guest mode", children: "You are exploring with a temporary key.", action: <Button size="sm">Register</Button> },
   async play({ canvas }) {
-    // On a phone the button must go below the text, otherwise the text is squeezed to one word a line.
-    const text = canvas.getByText("You are working as a guest.").getBoundingClientRect();
-    await expect(canvas.getByRole("button").getBoundingClientRect().top).toBeGreaterThanOrEqual(text.bottom);
+    // The bar sticks to the top of every page, so a second line takes that space all the time.
+    await expect(canvas.getByRole("status").getBoundingClientRect().height).toBeLessThanOrEqual(60);
+    await expect(canvas.getByText("You are exploring with a temporary key.")).not.toBeVisible();
+    await expect(canvas.getByRole("button")).toBeVisible();
+  },
+};
+
+export const LongTitleOnPhone: Story = {
+  globals: { viewport: { value: "phone" } },
+  args: { title: "Guest session: connect a wallet to keep it." },
+  async play({ canvas }) {
+    // A long title must wrap beside the button, otherwise the button is pushed out of the screen.
+    const text = canvas.getByText("Guest session: connect a wallet to keep it.").getBoundingClientRect();
+    const button = canvas.getByRole("button").getBoundingClientRect();
+    await expect(button.left).toBeGreaterThanOrEqual(text.right);
+    await expect(button.right).toBeLessThanOrEqual(window.innerWidth);
   },
 };

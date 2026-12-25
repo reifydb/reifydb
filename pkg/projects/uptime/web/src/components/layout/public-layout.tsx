@@ -1,22 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { type ReactNode } from 'react'
-import { Brand, ThemeSwitch } from '@reifydb/ui'
+import type { ReactNode } from 'react'
+import { TopBar } from '@reifydb/ui'
 
-export function PublicLayout({ children }: { children: ReactNode }) {
+export function PublicLayout({ children }: { children: ReactNode }): ReactNode {
   return (
     <div className="min-h-screen bg-bg-primary">
-      <header className="border-b border-border-default bg-bg-primary">
-        <div className="mx-auto flex h-[60px] max-w-3xl items-center justify-between px-4">
-          <Brand name="reifydb uptime" className="text-sm" />
-          <ThemeSwitch />
-        </div>
-      </header>
-      <main className="max-w-3xl mx-auto px-4 py-8">{children}</main>
-      <footer className="max-w-3xl mx-auto px-4 py-6 font-mono text-xs text-text-muted">
-        Powered by ReifyDB
-      </footer>
+      <TopBar size="app" width="narrow" brand={{ name: 'reifydb uptime' }} />
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+      <footer className="mx-auto max-w-3xl px-4 py-6 font-mono text-xs text-text-muted sm:px-6 lg:px-8">Powered by ReifyDB</footer>
     </div>
   )
 }

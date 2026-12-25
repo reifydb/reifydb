@@ -1,26 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import type { ReactNode } from 'react'
+import { StatusDot as SharedDot, type StatusTone } from '@reifydb/ui'
 import type { MonitorStatus } from '@/lib/types'
 
-const COLORS: Record<MonitorStatus, string> = {
-  up: 'bg-status-success',
-  down: 'bg-status-error animate-pulse',
-  degraded: 'bg-status-warning',
-  unknown: 'bg-text-muted',
+const TONES: Record<MonitorStatus, StatusTone> = {
+  up: 'success',
+  down: 'danger',
+  degraded: 'warning',
+  unknown: 'idle',
 }
 
-export function StatusDot({
-  status,
-  className = '',
-}: {
+interface StatusDotProps {
   status: MonitorStatus
-  className?: string
-}) {
-  return (
-    <span
-      title={status}
-      className={`inline-block h-2.5 w-2.5 rounded-full ${COLORS[status]} ${className}`}
-    />
-  )
+  silent?: boolean
+}
+
+export function StatusDot({ status, silent = false }: StatusDotProps): ReactNode {
+  return <SharedDot tone={TONES[status]} label={silent ? undefined : status} pulse={status === 'down'} />
 }

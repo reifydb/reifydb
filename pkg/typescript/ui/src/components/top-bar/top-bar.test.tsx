@@ -27,6 +27,13 @@ describe("TopBar", () => {
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "reifydb uptime" })).toHaveAttribute("href", "/monitors");
   });
 
+  it("shows a name without a link where there is no home to go to", () => {
+    // Visitors of a public status page have no account, so a link would lead them to a login.
+    render(app("/monitors", { brand: { name: "reifydb uptime" }, links: [] }));
+    expect(screen.getByText("reifydb uptime")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("marks exactly one link as the current page, also on the pages below it", () => {
     render(app("/monitors/42"));
     const nav = screen.getByRole("navigation", { name: "Main" });

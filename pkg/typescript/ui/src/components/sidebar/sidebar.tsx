@@ -11,7 +11,7 @@ export interface SidebarProps {
   className?: string;
 }
 
-const row = "flex w-full border-l-2 px-3 py-1.5 text-left font-mono text-[13px] max-lg:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action";
+const row = "flex w-full border-l-2 px-3 py-1.5 text-left font-mono text-[13px] min-h-11 lg:pointer-fine:min-h-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action";
 const indents = ["pl-3", "pl-7", "pl-11", "pl-15"];
 const keyOf = (above: string, entry: NavEntry) => `${above}/${entry.label}`;
 
