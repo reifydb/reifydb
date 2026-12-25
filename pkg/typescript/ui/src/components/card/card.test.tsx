@@ -53,3 +53,23 @@ describe("CardHeader with something on the right", () => {
     expect(header).toContainElement(screen.getByRole("heading", { name: "Keys" }));
   });
 });
+
+describe("CardHeader looks", () => {
+  it.each([undefined, "right"])("line and inset set their own space, with %s on the right", (right) => {
+    // A box without space inside must get it from the header, otherwise the title touches the edge.
+    const classes = (look?: "plain" | "line" | "inset") =>
+      render(<CardHeader look={look} right={right}>Title</CardHeader>).container.firstElementChild!.className.split(/\s+/);
+    expect(classes()).toContain("mb-4");
+    expect(classes()).not.toContain("px-6");
+    expect(classes("line")).toEqual(expect.arrayContaining(["border-b", "px-6"]));
+    expect(classes("inset")).toContain("px-6");
+    expect(classes("inset")).not.toContain("border-b");
+    expect([...classes("line"), ...classes("inset")]).not.toContain("mb-4");
+  });
+
+  it("the title has one size", () => {
+    // Pages that set their own size on the title are how five looks came to be.
+    render(<CardTitle>Keys</CardTitle>);
+    expect(screen.getByRole("heading").className.split(/\s+/)).toContain("text-base");
+  });
+});

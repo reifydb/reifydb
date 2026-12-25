@@ -19,23 +19,30 @@ export function Card({ children, pad = "md", dark = false, className = "" }: Car
 export interface CardHeaderProps {
   children: ReactNode;
   right?: ReactNode;
+  look?: "plain" | "line" | "inset";
   className?: string;
 }
 
-export function CardHeader({ children, right, className = "" }: CardHeaderProps) {
+const looks = {
+  plain: "mb-4",
+  line: "border-b border-border-default px-6 py-4",
+  inset: "px-6 pb-2 pt-6",
+};
+
+export function CardHeader({ children, right, look = "plain", className = "" }: CardHeaderProps) {
   if (right) {
     return (
-      <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${className}`}>
+      <div className={`${looks[look]} flex flex-wrap items-center justify-between gap-3 ${className}`}>
         <div className="min-w-0">{children}</div>
         {right}
       </div>
     );
   }
-  return <div className={`mb-4 ${className}`}>{children}</div>;
+  return <div className={`${looks[look]} ${className}`}>{children}</div>;
 }
 
 export function CardTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h3 className={`text-sm font-medium text-text-primary ${className}`}>{children}</h3>;
+  return <h3 className={`font-display text-base font-semibold text-text-primary ${className}`}>{children}</h3>;
 }
 
 export function CardDescription({ children, className = "" }: { children: ReactNode; className?: string }) {

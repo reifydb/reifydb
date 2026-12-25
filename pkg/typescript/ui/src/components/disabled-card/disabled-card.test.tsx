@@ -100,3 +100,11 @@ describe("DisabledCard composition", () => {
     expect(screen.getByText("Coming Soon")).toBeInTheDocument();
   });
 });
+
+describe("DisabledCard space inside", () => {
+  it.each([[undefined, ["p-4"]], ["sm", ["p-4"]], ["none", []]] as const)("pad %s sets it at most once", (pad, want) => {
+    // Two space classes on one box fight, and the larger one wins whatever the page asked for.
+    const { container } = render(<DisabledCard pad={pad}>Content</DisabledCard>);
+    expect(container.firstElementChild!.className.split(/\s+/).filter((name) => /^p-\d/.test(name))).toEqual(want);
+  });
+});

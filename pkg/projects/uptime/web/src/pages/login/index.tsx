@@ -40,7 +40,7 @@ export function LoginPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Sign in</CardTitle>
+        <CardTitle>Sign in</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">

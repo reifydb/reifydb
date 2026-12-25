@@ -54,7 +54,7 @@ export function RegisterPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Create account</CardTitle>
+        <CardTitle>Create account</CardTitle>
       </CardHeader>
       <CardContent>
         {me?.guest === true && (

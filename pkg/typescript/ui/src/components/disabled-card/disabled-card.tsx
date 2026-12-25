@@ -14,15 +14,18 @@ const variantStyles: Record<DisabledCardVariant, string> = {
 
 export interface DisabledCardProps {
   variant?: DisabledCardVariant;
+  pad?: "none" | "sm";
   children: ReactNode;
   className?: string;
 }
 
-export function DisabledCard({ variant = "coming-soon", children, className = "" }: DisabledCardProps) {
+const pads = { none: "", sm: "p-4" };
+
+export function DisabledCard({ variant = "coming-soon", pad = "sm", children, className = "" }: DisabledCardProps) {
   return (
     <div
       data-variant={variant}
-      className={`card-modern border-dotted p-4 cursor-default ${variantStyles[variant]} ${className}`}
+      className={`card-modern border-dotted ${pads[pad]} cursor-default ${variantStyles[variant]} ${className}`}
     >
       {children}
     </div>

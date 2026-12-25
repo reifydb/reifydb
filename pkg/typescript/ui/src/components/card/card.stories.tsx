@@ -32,6 +32,38 @@ export const WithHeader: Story = {
   ),
 };
 
+export const HeaderLooks: Story = {
+  args: { children: "" },
+  render: () => (
+    <>
+      <Card><CardHeader><CardTitle>Plain</CardTitle></CardHeader></Card>
+      <Card pad="none"><CardHeader look="line"><CardTitle>Line</CardTitle></CardHeader></Card>
+      <Card pad="none"><CardHeader look="inset"><CardTitle>Inset</CardTitle></CardHeader></Card>
+    </>
+  ),
+  async play({ canvas }) {
+    // Titles that start at different spots make a page of boxes look crooked.
+    const titles = ["Plain", "Line", "Inset"].map((name) => canvas.getByRole("heading", { name }));
+    await expect(new Set(titles.map((title) => title.getBoundingClientRect().left)).size).toBe(1);
+    await expect(titles.map((title) => getComputedStyle(title).fontSize)).toEqual(["16px", "16px", "16px"]);
+    await expect(titles.map((title) => getComputedStyle(title.parentElement!).borderBottomWidth)).toEqual(["0px", "1px", "0px"]);
+  },
+};
+
+export const LongHeader: Story = {
+  args: { children: "" },
+  render: () => (
+    <Card pad="none" className="max-w-60">
+      <CardHeader look="line" right={<span>last five minutes</span>}><CardTitle>Recent high fee transactions</CardTitle></CardHeader>
+    </Card>
+  ),
+  async play({ canvas }) {
+    // On a phone the right side must drop below the title, otherwise it is pushed out of the box.
+    const title = canvas.getByRole("heading").getBoundingClientRect();
+    await expect(canvas.getByText("last five minutes").getBoundingClientRect().top).toBeGreaterThanOrEqual(title.bottom);
+  },
+};
+
 export const CustomClassName: Story = {
   args: {
     children: "Custom styled card",
