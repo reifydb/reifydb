@@ -27,7 +27,7 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_partition_by, reject_invalid_time},
+		definition::{reject_invalid_partition_by, reject_invalid_time, reject_zero_capacity},
 		ringbuffer::shape::{ringbuffer, ringbuffer_namespace},
 		sequence::system::SystemSequence,
 	},
@@ -89,6 +89,7 @@ impl CatalogStore {
 
 	fn validate_ringbuffer(to_create: &RingBufferToCreate) -> Result<(), ValueError> {
 		reject_invalid_partition_by(CatalogObjectKind::RingBuffer, &to_create.name, &to_create.partition_by)?;
+		reject_zero_capacity(CatalogObjectKind::RingBuffer, &to_create.name, to_create.capacity)?;
 		reject_invalid_time(CatalogObjectKind::RingBuffer, &to_create.name, &to_create.time)
 	}
 

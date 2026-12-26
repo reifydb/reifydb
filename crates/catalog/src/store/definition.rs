@@ -59,6 +59,13 @@ pub(crate) fn reject_invalid_time(
 	Ok(())
 }
 
+pub(crate) fn reject_zero_capacity(kind: CatalogObjectKind, name: &Fragment, capacity: u64) -> Result<(), ValueError> {
+	if capacity == 0 {
+		return Err(invalid(kind, name, "capacity", "must not be 0").into());
+	}
+	Ok(())
+}
+
 pub(crate) fn reject_zero_tag(
 	kind: CatalogObjectKind,
 	name: &Fragment,

@@ -36,7 +36,7 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_partition_by, reject_zero_tag},
+		definition::{reject_invalid_partition_by, reject_zero_capacity, reject_zero_tag},
 		sequence::system::SystemSequence,
 		view::shape::{encode_view_sort, view, view_namespace, view_queue, view_ringbuffer},
 	},
@@ -180,6 +180,13 @@ impl CatalogStore {
 		} = &to_create.storage
 		{
 			reject_zero_tag(CatalogObjectKind::View, &to_create.name, *tag)?;
+		}
+		if let ViewStorage::RingBuffer {
+			capacity,
+			..
+		} = &to_create.storage
+		{
+			reject_zero_capacity(CatalogObjectKind::View, &to_create.name, *capacity)?;
 		}
 		Ok(())
 	}
