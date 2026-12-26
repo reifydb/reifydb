@@ -222,7 +222,7 @@ impl Ast {
 				} => token,
 			},
 			Ast::Lookup(node) => &node.token,
-			Ast::Nop => unreachable!(),
+			Ast::Nop => &Fragment::None,
 			Ast::Variable(node) => &node.token,
 			Ast::Sort(node) => &node.token,
 			Ast::SubQuery(node) => &node.token,

@@ -142,6 +142,7 @@ fn parse_with_block(parser: &mut Parser) -> Result<Vec<(Fragment, Fragment)>, Va
 fn extract_text_literal(node: &Ast) -> Result<Fragment, ValueError> {
 	match node {
 		Ast::Literal(AstLiteral::Text(text)) => Ok(text.fragment.clone()),
+		Ast::Nop => Err(AstError::UnexpectedEof.into()),
 		other => Err(AstError::UnexpectedToken {
 			expected: "string literal".to_string(),
 			fragment: other.token().to_owned(),

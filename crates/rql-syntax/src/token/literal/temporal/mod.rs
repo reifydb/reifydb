@@ -11,6 +11,7 @@ pub fn scan_temporal(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 		return None;
 	}
 
+	let state = cursor.save_state();
 	let start_pos = cursor.pos();
 	let start_line = cursor.line();
 	let start_column = cursor.column();
@@ -22,6 +23,7 @@ pub fn scan_temporal(cursor: &mut Cursor<'_>) -> Option<Token<TokenKind>> {
 	});
 
 	if content.is_empty() {
+		cursor.restore_state(state);
 		return None;
 	}
 
