@@ -7,7 +7,7 @@ use crate::{
 	ast::{
 		ast::{
 			Ast,
-			query::{AstLiteral, AstTake, AstTakeValue},
+			query::{AstFrom, AstLiteral, AstTake, AstTakeValue},
 		},
 		parse::Parser,
 	},
@@ -54,9 +54,13 @@ impl Parser {
 					take: AstTakeValue::Literal(take_value as usize),
 				})
 			}
-			Ast::Variable(var) => Ok(AstTake {
+			Ast::Variable(variable)
+			| Ast::From(AstFrom::Variable {
+				variable,
+				..
+			}) => Ok(AstTake {
 				token: self.tokens.fragment(&token),
-				take: AstTakeValue::Variable(var.token),
+				take: AstTakeValue::Variable(variable.token),
 			}),
 			_ => Err(unexpected.into()),
 		}
