@@ -3,6 +3,7 @@
 
 use std::{collections::HashMap, mem, sync::Arc};
 
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
 	error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::procedure::Procedure,
@@ -322,7 +323,20 @@ impl Vm {
 		};
 		let native_count = dispatch.fire_native_handlers(services, &self.symbols, tx, self.identity)?;
 		let total_fired = dispatch.procedures.len() + native_count;
-		let fired = result_rows(&["handlers_fired"], vec![vec![Value::Uint8(total_fired as u8)]])?;
+		let Ok(total_fired) = u8::try_from(total_fired) else {
+			return Err(CatalogError::InvalidDefinition {
+				kind: CatalogObjectKind::Event,
+				name: dispatch.event.clone(),
+				field: "handlers",
+				reason: format!(
+					"of variant `{}` must be at most 255, got {}",
+					dispatch.variant, total_fired
+				),
+				fragment: Fragment::None,
+			}
+			.into());
+		};
+		let fired = result_rows(&["handlers_fired"], vec![vec![Value::Uint8(total_fired)]])?;
 		let CallKind::Dispatch(dispatch) = self.pop_body_frame()? else {
 			return Err(internal_error!("VM dispatch frame missing"));
 		};
