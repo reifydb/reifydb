@@ -11,8 +11,8 @@ use reifydb_macro::operator_state;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
-	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
-	state::timer::{StateStore, sweep_order},
+	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
+	state::timer::StateStore,
 };
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -31,7 +31,7 @@ use crate::{
 			stage::{NoCarry, Stage},
 		},
 	},
-	state::seal::{coord::Coord, domain::SealDomain},
+	state::seal::coord::Coord,
 	state_access::{TypedBatch, batch, set},
 };
 
@@ -390,33 +390,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 			.map(|window| GroupId::hashed(window.partition())));
 	}
 
-	fn load_due<C: Coord>(&mut self, store: &mut dyn StateStore) -> Result<(), ValueError>
-	where
-		A: TailShare<C>,
-	{
-		if self.due.is_empty() {
-			return Ok(());
-		}
-		let keyspace = self.family.keyspace(KeyspaceId::WINDOW_CELL, KeyspaceId::GUEST_WINDOW_CELL);
-		let swept = store.group_sweep(&sweep_order(&self.due), usize::MAX, KeyspaceMask::of([keyspace]))?;
-		if !swept.complete {
-			return internal_err!(
-				"an unbounded sweep of {} sealed pairs stopped short, so the cells left behind would \
-				 never be deleted",
-				self.due.len()
-			);
-		}
-		self.due.clear();
-		for (key, row) in swept.rows {
-			if !self.index.contains_key(&key) {
-				let cell = decode::<StoredCell<A, St::Extra, St::Headers>>(&row)?.into_cell::<C>();
-				self.hold(key, cell, true);
-			}
-		}
-		Ok(())
-	}
-
-	pub(crate) fn flush<C: SealDomain>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
+	pub(crate) fn flush<C: Coord>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
 	where
 		A: TailShare<C>,
 	{
@@ -426,10 +400,7 @@ impl<A: WindowAccumulator, St: Stage> Cells<A, St> {
 				self.seated
 			);
 		}
-		match C::arms_timer() {
-			true => self.queue_due(store)?,
-			false => self.load_due::<C>(store)?,
-		}
+		self.queue_due(store)?;
 		let mut sets = Vec::new();
 		let mut removes = Vec::new();
 		for mut held in self.held.drain(..) {

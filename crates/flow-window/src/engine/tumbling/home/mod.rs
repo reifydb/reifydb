@@ -196,7 +196,7 @@ impl<A: WindowAccumulator, St: Stage> SlotHome<A, St> {
 		}
 	}
 
-	pub fn flush<C: SealDomain>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
+	pub fn flush<C: Coord>(&mut self, store: &mut dyn WindowStore) -> Result<(), ValueError>
 	where
 		A: TailShare<C>,
 	{

@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 };
 use reifydb_flow_window::{
 	coord::ByU8, driver::seal_rows_per_fire::SealRowsPerFire, engine::tumbling::home::cell::stored::StoredCell,
-	settings::WindowSettings, span::WindowSpan,
+	settings::WindowSettings, span::WindowSpan, state::cell_close::CELL_SCAN_PAIRS,
 };
 use reifydb_model::{
 	common::{WindowKind, WindowSize},
@@ -55,6 +55,8 @@ const UNEVEN: [u64; 2] = [120_000, 300_000];
 const SLOT_SIZES: [u64; 2] = [10, 30];
 const SLOT_DROP: u64 = 2;
 const SLICED_PAIRS: usize = SealRowsPerFire::MAX.rows() * 3 + 1;
+const STOPPED_PAIRS: usize = CELL_SCAN_PAIRS + 44;
+const CELLS_CLOSED: i64 = 1;
 
 type InProcessProbe = InProcessOperatorHarness<RowDriver<Probe>>;
 
@@ -593,6 +595,7 @@ fn a_cell_group_over_slot_windows_equals_its_single_views_and_deletes_the_cell_o
 			assert_eq!(emitted.diffs, alone.diffs, "batch {at}, member {member}");
 			compared += alone.diffs.len();
 		}
+		group.advance_flow_watermark(DateTime::from_nanos(CELLS_CLOSED)).expect("the close timer fires");
 		match at {
 			0..=5 => assert_eq!(slot_cells(&group), 2, "batch {at}: both pairs hold an open window"),
 			_ => assert_eq!(
@@ -603,6 +606,61 @@ fn a_cell_group_over_slot_windows_equals_its_single_views_and_deletes_the_cell_o
 		}
 	}
 	assert_eq!(compared, 15, "the batches must reach open, update, late row, both seals and rollover");
+}
+
+#[test]
+fn a_commit_that_closes_slot_windows_reads_no_cell_to_delete_it() {
+	// Fails when the row that closes the windows also reads their cells: one commit waits for every stopped pair.
+	let members = SLOT_SIZES
+		.into_iter()
+		.zip(STATES)
+		.map(|(size, state)| MemberWith {
+			state,
+			window: slots(size),
+			immutable: None,
+		})
+		.collect();
+	let mut group: InProcessOperatorHarness<RowDriver<SlotProbe>> = InProcessOperatorHarnessBuilder::new()
+		.with_node_id(NODE)
+		.with_input_layout(operator_layout(slot_fields()).expect("the layout builds"))
+		.with(ApplyWith {
+			windows: Windows::Members(members),
+			drop: Some(WithSpan::Slots(SLOT_DROP)),
+			forget: None,
+		})
+		.counting()
+		.build()
+		.expect("the slot probe driver mounts");
+	let mut stopping = TestChangeBuilder::new();
+	for pair in 0..STOPPED_PAIRS {
+		stopping = stopping.insert(slot_row(pair as u64 + 1, &format!("PAIR{pair}"), 3, 1.0));
+	}
+	group.apply_members(stopping.build()).expect("the pairs open their windows");
+	assert_eq!(slot_cells(&group), STOPPED_PAIRS, "precondition: every pair holds a cell");
+
+	group.clear_calls();
+	let closing = TestChangeBuilder::new().insert(slot_row(9_999, "LIVE", 70, 1.0)).build();
+	group.apply_members(closing).expect("the row closes the windows of every other pair");
+
+	let swept: Vec<usize> = group
+		.calls()
+		.windows(2)
+		.filter(|calls| calls[1] == ("group_sweep_limit", usize::MAX) && calls[0].1 > 1)
+		.map(|calls| calls[0].1)
+		.collect();
+	assert_eq!(swept, Vec::<usize>::new(), "no sweep without a limit may read the cells of many pairs");
+	assert_eq!(slot_cells(&group), STOPPED_PAIRS + 1, "no cell may go before its scan looked inside");
+	assert_eq!(
+		group.operator_queue_len(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE),
+		STOPPED_PAIRS,
+		"every stopped pair must wait in the queue"
+	);
+
+	group.advance_flow_watermark(DateTime::from_nanos(CELLS_CLOSED)).expect("the close timer fires");
+
+	assert_eq!(group.cell_closes(), 2, "more pairs than one scan takes must need a second close");
+	assert_eq!(slot_cells(&group), 1, "only the pair with an open window keeps its cell");
+	assert_eq!(group.operator_queue_len(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE), 0, "no pair may stay queued");
 }
 
 #[test]
