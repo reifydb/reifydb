@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::{
 	error::diagnostic::catalog::table_not_found,
 	interface::resolved::{
@@ -28,10 +29,19 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = alter.sequence.namespace.iter().map(|n| n.text()).collect();
 
-		let namespace = self
-			.catalog
-			.find_namespace_by_segments(rx, &ns_segments)?
-			.unwrap_or_else(|| panic!("Namespace '{}' not found", ns_segments.join("::")));
+		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
+			let ns_fragment = match alter.sequence.namespace.first() {
+				Some(first) => first.with_text(ns_segments.join("::")),
+				None => Fragment::internal("default"),
+			};
+			return Err(CatalogError::NotFound {
+				kind: CatalogObjectKind::Namespace,
+				namespace: ns_segments.join("::"),
+				name: String::new(),
+				fragment: ns_fragment,
+			}
+			.into());
+		};
 
 		let table_name = alter.sequence.name.text();
 		let Some(table) = self.catalog.find_table_by_name(rx, namespace.id(), table_name)? else {
