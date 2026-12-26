@@ -309,3 +309,19 @@ pub(crate) fn partition_column_type_unsupported(column: String, ty: ValueType, f
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn column_rename_in_use(column: String, dependents: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_155".to_string(),
+		rql: None,
+		message: format!("cannot rename column `{}` because it is read by: {}", column, dependents),
+		fragment,
+		label: Some("column is in use".to_string()),
+		help: Some("drop the objects that read the column first, and create them again with the new name"
+			.to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

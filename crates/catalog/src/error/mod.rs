@@ -262,6 +262,13 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("cannot rename column `{column}` because it is read by {dependents}")]
+	ColumnRenameInUse {
+		column: String,
+		dependents: String,
+		fragment: Fragment,
+	},
+
 	#[error(
 		"cannot drop {kind} procedure `{name}`: in-process/extern-C/extern-wasm procedures are managed by the runtime registry, not DDL"
 	)]
