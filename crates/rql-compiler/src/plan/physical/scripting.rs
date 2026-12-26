@@ -11,9 +11,12 @@ use reifydb_rql_plan::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
-use crate::plan::{
-	logical,
-	physical::{AppendPhysicalNode, AppendPhysicalSource, Compiler, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{AppendPhysicalNode, AppendPhysicalSource, Compiler, PhysicalPlan},
+	},
 };
 
 #[derive(Debug)]
@@ -274,7 +277,13 @@ impl Compiler {
 		rx: &mut Transaction<'_>,
 		for_node: logical::control::ForNode,
 	) -> Result<PhysicalPlan, ValueError> {
-		let iterable = self.compile(rx, for_node.iterable)?.expect("For iterable must produce a plan");
+		let Some(iterable) = self.compile(rx, for_node.iterable)? else {
+			return Err(RqlError::MissingInput {
+				operator: "for",
+				fragment: Fragment::internal("for"),
+			}
+			.into());
+		};
 		let mut body = Vec::new();
 		for statement_plans in for_node.body {
 			if let Some(physical_plan) = self.compile(rx, statement_plans)? {
