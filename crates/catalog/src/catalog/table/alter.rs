@@ -86,6 +86,7 @@ impl Catalog {
 				.into());
 			}
 			CatalogStore::rename_column(txn, ObjectId::Table(table_id), column.id, new_name)?;
+			CatalogStore::rename_declared_column(txn, pre, old_name, new_name)?;
 			Ok(())
 		})
 	}
