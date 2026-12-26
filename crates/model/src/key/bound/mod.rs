@@ -66,13 +66,20 @@ impl TaggedKeyBound {
 		if self.sorts_after_its_extensions() {
 			match out.iter().rposition(|byte| *byte != 0xff) {
 				Some(last) => {
-					out.truncate(last + 1);
+					match last > 0 && self.holds_only_fixed_width_numbers() {
+						true => out[last + 1..].fill(0),
+						false => out.truncate(last + 1),
+					}
 					out[last] += 1;
 				}
 				None => out.clear(),
 			}
 		}
 		EncodedKey::new(out)
+	}
+
+	fn holds_only_fixed_width_numbers(&self) -> bool {
+		self.bound_fields().iter().all(Field::is_fixed_width_number)
 	}
 
 	fn bound_fields(&self) -> SmallVec<[Field<'_>; 6]> {

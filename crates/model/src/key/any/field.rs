@@ -58,6 +58,10 @@ impl Field<'_> {
 		}
 	}
 
+	pub fn is_fixed_width_number(&self) -> bool {
+		matches!(self, Field::UAsc(width, _) | Field::UDesc(width, _) if !matches!(width, Width::Varint))
+	}
+
 	pub fn encode(&self, out: &mut Vec<u8>) {
 		match self {
 			Field::UAsc(width, value) => {
