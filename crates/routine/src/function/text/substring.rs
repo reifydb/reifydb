@@ -54,7 +54,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 		let chars_len = chars.len();
 
 		let start_idx = if start_pos < 0 {
-			chars_len.saturating_sub((-start_pos) as usize)
+			chars_len.saturating_sub(start_pos.unsigned_abs() as usize)
 		} else {
 			start_pos as usize
 		};
