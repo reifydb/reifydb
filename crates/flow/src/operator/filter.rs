@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
+	error::diagnostic::query::condition_not_boolean,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -16,6 +17,7 @@ use reifydb_rql_evaluate::expression::context::EvalContext;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
+	error,
 	error::ValueError,
 	value::{Value, value_type::ValueType},
 };
@@ -101,15 +103,22 @@ impl FilterOperator {
 		let bound = self.conditions.rows(txn, literals, rows)?;
 
 		let mut mask = vec![true; rows.len()];
-		for condition in self.conditions.exprs(literals) {
+		for (condition, expression) in self.conditions.exprs(literals).iter().zip(self.conditions.expressions())
+		{
 			for (row, mask_val) in bound.iter().zip(mask.iter_mut()) {
 				if *mask_val {
 					match condition.eval(row, statement)? {
 						Value::Bool(true) => {}
-						Value::Bool(false) => *mask_val = false,
-						Value::None {
-							inner: ValueType::Bool,
+						Value::Bool(false)
+						| Value::None {
+							inner: ValueType::Bool | ValueType::Any,
 						} => *mask_val = false,
+						Value::Any(_) => {
+							return Err(error!(condition_not_boolean(
+								expression.full_fragment_owned(),
+								ValueType::Any
+							)));
+						}
 						result => {
 							return internal_err!(
 								"Filter condition did not evaluate to boolean, got: {:?}",
