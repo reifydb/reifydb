@@ -16,6 +16,12 @@ pub enum EvaluateError {
 		fragment: Fragment,
 	},
 
+	#[error("function `{name}` is defined in the query and cannot be called here")]
+	UserFunctionNotCallable {
+		name: String,
+		fragment: Fragment,
+	},
+
 	#[error("Variable '{name}' is not defined")]
 	VariableNotFound {
 		name: String,
@@ -53,6 +59,27 @@ impl IntoDiagnostic for EvaluateError {
 				fragment,
 				label: Some("unknown function".to_string()),
 				help: Some("Check the function name and available functions".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+			EvaluateError::UserFunctionNotCallable {
+				name,
+				fragment,
+			} => Diagnostic {
+				code: "CALLABLE_006".to_string(),
+				rql: None,
+				message: format!(
+					"function `{}` is defined in the query and cannot be called here",
+					name
+				),
+				column: None,
+				fragment,
+				label: Some("call is not supported in this place".to_string()),
+				help: Some(format!(
+					"call `{}` in a MAP, EXTEND, PATCH or FILTER, or store its result with LET first",
+					name
+				)),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

@@ -145,11 +145,13 @@ impl Binder<'_, '_> {
 
 	pub(crate) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {
 		let name = call.func.0.text();
-		assert!(
-			self.ctx.symbols.get_function(name).is_none(),
-			"UDF '{}' should have been hoisted to UdfEvalNode",
-			name
-		);
+		if self.ctx.symbols.get_function(name).is_some() {
+			return Err(EvaluateError::UserFunctionNotCallable {
+				name: name.to_string(),
+				fragment: call.func.0.clone(),
+			}
+			.into());
+		}
 		let function = self.ctx.routines.get_scalar_function(name).ok_or_else(|| -> ValueError {
 			EvaluateError::UnknownFunction {
 				name: name.to_string(),
