@@ -138,9 +138,33 @@ pub enum ServerLogoutResponse {
 	Error(String),
 }
 
+pub struct Unclaimed<T> {
+	held: Option<(T, Box<dyn FnOnce(T) + Send>)>,
+}
+
+impl<T> Unclaimed<T> {
+	pub fn new(value: T, give_back: impl FnOnce(T) + Send + 'static) -> Self {
+		Self {
+			held: Some((value, Box::new(give_back))),
+		}
+	}
+
+	pub fn claim(mut self) -> T {
+		self.held.take().expect("an unclaimed value is held until it is claimed or dropped").0
+	}
+}
+
+impl<T> Drop for Unclaimed<T> {
+	fn drop(&mut self) {
+		if let Some((value, give_back)) = self.held.take() {
+			give_back(value);
+		}
+	}
+}
+
 pub enum ServerEphemeralSubscribeResponse {
 	EphemeralSubscribed {
-		outcome: EphemeralSubscribeOutcome,
+		outcome: Unclaimed<EphemeralSubscribeOutcome>,
 		duration: Duration,
 	},
 

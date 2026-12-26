@@ -10,7 +10,7 @@ mod host {
 
 	use reifydb_codec::frame::Frame;
 	use reifydb_core::actors::server::{
-		ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, build_server_message,
+		ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, Unclaimed, build_server_message,
 	};
 	use reifydb_model::{
 		interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
@@ -54,7 +54,7 @@ mod host {
 		let response = send_ephemeral_subscribe_message(state, &ctx, options).await?;
 		let (outcome, metrics) = finalize_ephemeral_subscribe_metrics(response, start)?;
 		run_post_execute(state, &ctx, &metrics, 0).await;
-		Ok(outcome)
+		Ok(outcome.claim())
 	}
 
 	#[inline]
@@ -154,7 +154,7 @@ mod host {
 	fn finalize_ephemeral_subscribe_metrics(
 		response: ServerEphemeralSubscribeResponse,
 		start: Instant,
-	) -> Result<(EphemeralSubscribeOutcome, ExecutionMetrics), ExecuteError> {
+	) -> Result<(Unclaimed<EphemeralSubscribeOutcome>, ExecutionMetrics), ExecuteError> {
 		let wall_duration = start.elapsed();
 		let (outcome, compute_duration) = match response {
 			ServerEphemeralSubscribeResponse::EphemeralSubscribed {

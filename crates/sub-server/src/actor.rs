@@ -9,12 +9,16 @@ use reifydb_auth::{
 };
 use reifydb_core::actors::server::{
 	ServerAuthError, ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
-	ServerResponse,
+	ServerResponse, Unclaimed,
 };
 use reifydb_engine::{call::call_rql, engine::StandardEngine};
 use reifydb_model::{
 	execution::ExecutionResult,
-	interface::catalog::{ephemeral_subscription::EphemeralSubscribeOptions, procedure::Procedure},
+	interface::catalog::{
+		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+		id::ephemeral_subscription::EphemeralSubscriptionId,
+		procedure::Procedure,
+	},
 };
 use reifydb_runtime::{
 	actor::{
@@ -25,11 +29,14 @@ use reifydb_runtime::{
 	},
 	context::{clock::Clock, stop::StopSignal},
 };
+use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
 };
+#[cfg(not(reifydb_single_threaded))]
+use tokio::runtime::Handle;
 use tracing::error;
 
 pub struct ServerActor {
@@ -139,10 +146,22 @@ impl ServerActor {
 				rql,
 			}),
 			Ok(outcome) => reply.send(ServerEphemeralSubscribeResponse::EphemeralSubscribed {
-				outcome,
+				outcome: self.unclaimed(outcome),
 				duration: Duration::from_std(t.elapsed()),
 			}),
 		}
+	}
+
+	fn unclaimed(&self, outcome: EphemeralSubscribeOutcome) -> Unclaimed<EphemeralSubscribeOutcome> {
+		let engine = self.engine.clone();
+		Unclaimed::new(outcome, move |outcome| {
+			if let EphemeralSubscribeOutcome::Local {
+				id,
+			} = outcome
+			{
+				unregister_unclaimed(engine, id);
+			}
+		})
 	}
 
 	#[inline]
@@ -200,6 +219,19 @@ impl ServerActor {
 			}
 		}
 	}
+}
+
+fn unregister_unclaimed(engine: StandardEngine, id: EphemeralSubscriptionId) {
+	let unregister = move || {
+		cleanup_ephemeral_subscription_sync(&engine, id)
+			.expect("a subscription that nobody claimed must be unregistered")
+	};
+	#[cfg(not(reifydb_single_threaded))]
+	if let Ok(handle) = Handle::try_current() {
+		handle.spawn_blocking(unregister);
+		return;
+	}
+	unregister()
 }
 
 impl Actor for ServerActor {
