@@ -41,7 +41,7 @@ pub enum AlterTableAction {
 		new_name: Fragment,
 	},
 	DropPartition {
-		values: Vec<(String, String)>,
+		values: Vec<(Fragment, String)>,
 		remove_registry: bool,
 	},
 }
@@ -110,7 +110,7 @@ impl Compiler {
 						}
 						.into());
 					};
-					values.push((kv.key.text().to_string(), text.value().to_string()));
+					values.push((kv.key.token.clone(), text.value().to_string()));
 				}
 				AlterTableAction::DropPartition {
 					values,

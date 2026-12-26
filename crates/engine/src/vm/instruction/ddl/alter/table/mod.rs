@@ -69,6 +69,7 @@ pub(crate) fn execute_alter_table(
 		services,
 		namespace,
 		name,
+		fragment: &plan.table,
 		table: &table,
 	};
 	let outcome = alteration.apply(txn, plan.action)?;
@@ -106,6 +107,7 @@ struct TableAlteration<'a> {
 	services: &'a Services,
 	namespace: &'a str,
 	name: &'a str,
+	fragment: &'a Fragment,
 	table: &'a Table,
 }
 
@@ -205,7 +207,7 @@ impl TableAlteration<'_> {
 	fn drop_partition(
 		&self,
 		transaction: &mut AdminTransaction,
-		values: &[(String, String)],
+		values: &[(Fragment, String)],
 	) -> Result<Outcome, ValueError> {
 		let partition = self.resolve_partition(transaction, values)?;
 		let dropped = self.remove_partition_rows(transaction, partition.clone())?;
@@ -217,7 +219,7 @@ impl TableAlteration<'_> {
 	fn truncate_partition(
 		&self,
 		transaction: &mut AdminTransaction,
-		values: &[(String, String)],
+		values: &[(Fragment, String)],
 	) -> Result<Outcome, ValueError> {
 		let partition = self.resolve_partition(transaction, values)?;
 		let dropped = self.remove_partition_rows(transaction, partition)?;
@@ -228,17 +230,16 @@ impl TableAlteration<'_> {
 	fn resolve_partition(
 		&self,
 		transaction: &mut AdminTransaction,
-		values: &[(String, String)],
+		values: &[(Fragment, String)],
 	) -> Result<Option<Partition>, ValueError> {
 		let table = self.table;
-		if table.partition_by.is_empty() {
-			return Err(internal_error!("table {} is not partitioned", self.name));
-		}
 		let bound = BoundPartition {
 			services: self.services,
+			namespace: self.namespace,
 			table,
 			values,
 		};
+		bound.refuse_other_columns(self.fragment)?;
 		let mut part_values = Vec::with_capacity(table.partition_by.len());
 		let mut interned = true;
 		for declared in &table.partition_by {

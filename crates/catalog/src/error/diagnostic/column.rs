@@ -251,3 +251,61 @@ pub(crate) fn required_column_on_rows(
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn table_not_partitioned(namespace: String, table: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_152".to_string(),
+		rql: None,
+		message: format!("table `{}::{}` is not partitioned", namespace, table),
+		fragment,
+		label: Some("this table has no partitions".to_string()),
+		help: Some("create the table with `with { partition: { by: { column } } }` or delete the rows with a filter".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn partition_columns_mismatch(
+	namespace: String,
+	table: String,
+	columns: Vec<String>,
+	fragment: Fragment,
+) -> Diagnostic {
+	Diagnostic {
+		code: "CA_153".to_string(),
+		rql: None,
+		message: format!(
+			"a partition of table `{}::{}` is named by `{}`",
+			namespace,
+			table,
+			columns.join("`, `")
+		),
+		fragment,
+		label: Some("partition columns do not match".to_string()),
+		help: Some("give every partition column exactly one value and no other column".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn partition_column_type_unsupported(column: String, ty: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_154".to_string(),
+		rql: None,
+		message: format!("a partition cannot be named by column `{}` of type `{}`", column, ty),
+		fragment,
+		label: Some("unsupported partition column type".to_string()),
+		help: Some(
+			"only partitions by utf8 columns can be dropped or truncated; delete the rows with a filter"
+				.to_string(),
+		),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

@@ -148,6 +148,28 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("table `{namespace}::{table}` is not partitioned")]
+	TableNotPartitioned {
+		namespace: String,
+		table: String,
+		fragment: Fragment,
+	},
+
+	#[error("table `{namespace}::{table}` is partitioned by other columns")]
+	PartitionColumnsMismatch {
+		namespace: String,
+		table: String,
+		columns: Vec<String>,
+		fragment: Fragment,
+	},
+
+	#[error("a partition of column `{column}` of type `{ty}` cannot be named")]
+	PartitionColumnTypeUnsupported {
+		column: String,
+		ty: ValueType,
+		fragment: Fragment,
+	},
+
 	#[error("column `{column}` of type `{ty}` cannot use a dictionary")]
 	DictionaryColumnUnsupported {
 		column: String,

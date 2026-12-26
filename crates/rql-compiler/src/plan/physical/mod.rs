@@ -252,7 +252,7 @@ pub enum AlterTableAction {
 		new_name: Fragment,
 	},
 	DropPartition {
-		values: Vec<(String, String)>,
+		values: Vec<(Fragment, String)>,
 		remove_registry: bool,
 	},
 }

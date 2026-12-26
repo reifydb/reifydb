@@ -19,8 +19,9 @@ use crate::error::{
 			auto_increment_invalid_type, column_already_exists, column_not_found,
 			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
 			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
-			dictionary_value_type_optional, primary_key_column_not_found, primary_key_empty,
-			required_column_on_rows,
+			dictionary_value_type_optional, partition_column_type_unsupported, partition_columns_mismatch,
+			primary_key_column_not_found, primary_key_empty, required_column_on_rows,
+			table_not_partitioned,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -146,6 +147,22 @@ impl IntoDiagnostic for CatalogError {
 				ty,
 				fragment,
 			} => required_column_on_rows(namespace, table, column, ty, fragment),
+			CatalogError::TableNotPartitioned {
+				namespace,
+				table,
+				fragment,
+			} => table_not_partitioned(namespace, table, fragment),
+			CatalogError::PartitionColumnsMismatch {
+				namespace,
+				table,
+				columns,
+				fragment,
+			} => partition_columns_mismatch(namespace, table, columns, fragment),
+			CatalogError::PartitionColumnTypeUnsupported {
+				column,
+				ty,
+				fragment,
+			} => partition_column_type_unsupported(column, ty, fragment),
 			CatalogError::DictionaryColumnUnsupported {
 				column,
 				ty,

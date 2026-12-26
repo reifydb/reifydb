@@ -3,6 +3,7 @@
 
 use std::slice;
 
+use reifydb_catalog::error::CatalogError;
 use reifydb_model::{
 	interface::catalog::{
 		partition::{PartitionColumn, PartitionMode},
@@ -13,6 +14,7 @@ use reifydb_model::{
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
 		value_type::{ValueType, interned::TypeRef},
@@ -23,31 +25,69 @@ use crate::{transaction::operation::dictionary::DictionaryOperations, vm::servic
 
 pub(crate) struct BoundPartition<'a> {
 	pub(crate) services: &'a Services,
+	pub(crate) namespace: &'a str,
 	pub(crate) table: &'a Table,
-	pub(crate) values: &'a [(String, String)],
+	pub(crate) values: &'a [(Fragment, String)],
 }
 
 impl BoundPartition<'_> {
+	pub(crate) fn refuse_other_columns(&self, target: &Fragment) -> Result<(), ValueError> {
+		let declared = &self.table.partition_by;
+		if declared.is_empty() {
+			return Err(CatalogError::TableNotPartitioned {
+				namespace: self.namespace.to_string(),
+				table: self.table.name.clone(),
+				fragment: target.clone(),
+			}
+			.into());
+		}
+		let mut missing: Vec<&str> = declared.iter().map(|column| column.name.as_str()).collect();
+		for (bound, _) in self.values {
+			let Some(index) = missing.iter().position(|name| *name == bound.text()) else {
+				return Err(self.columns_mismatch(bound));
+			};
+			missing.remove(index);
+		}
+		match missing.is_empty() {
+			true => Ok(()),
+			false => Err(self.columns_mismatch(target)),
+		}
+	}
+
+	fn columns_mismatch(&self, fragment: &Fragment) -> ValueError {
+		CatalogError::PartitionColumnsMismatch {
+			namespace: self.namespace.to_string(),
+			table: self.table.name.clone(),
+			columns: self.table.partition_by.iter().map(|column| column.name.clone()).collect(),
+			fragment: fragment.clone(),
+		}
+		.into()
+	}
+
 	pub(crate) fn resolve_column(
 		&self,
 		transaction: &mut AdminTransaction,
 		declared: &PartitionColumn,
 	) -> Result<Option<Value>, ValueError> {
 		let name = declared.name.as_str();
-		let Some((_, text)) = self.values.iter().find(|(bound, _)| bound == name) else {
+		let Some((bound, text)) = self.values.iter().find(|(bound, _)| bound.text() == name) else {
 			return Err(internal_error!("DROP PARTITION must bind partition column {}", name));
 		};
-		let column = self.table.columns.iter().find(|column| column.name == name);
-		let is_utf8 = column.map(|column| column.constraint.get_type()) == Some(ValueType::Utf8);
-		if !is_utf8 {
-			return Err(internal_error!(
-				"DROP PARTITION currently supports only Utf8 partition columns (column {})",
-				name
-			));
+		let Some(column) = self.table.columns.iter().find(|column| column.name == name) else {
+			return Err(internal_error!("partition column {} is not a column of its table", name));
+		};
+		let ty = column.constraint.get_type();
+		if ty != ValueType::Utf8 {
+			return Err(CatalogError::PartitionColumnTypeUnsupported {
+				column: name.to_string(),
+				ty,
+				fragment: bound.clone(),
+			}
+			.into());
 		}
 		let value = Value::Utf8(text.clone());
 		let keyed_by_id = declared.mode == PartitionMode::Stored;
-		let Some(dictionary_id) = column.and_then(|column| column.dictionary_id).filter(|_| keyed_by_id) else {
+		let Some(dictionary_id) = column.dictionary_id.filter(|_| keyed_by_id) else {
 			return Ok(Some(value));
 		};
 		let dictionary = self
