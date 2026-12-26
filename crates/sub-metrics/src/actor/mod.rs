@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{mem, sync::Arc};
+use std::{collections::VecDeque, mem, sync::Arc};
 
-use reifydb_core::{actors::metrics::MetricsMessage, event::metric::RequestExecutedEvent};
+use reifydb_catalog::bootstrap::metric::REQUEST_HISTORY_CAPACITY;
+use reifydb_core::actors::metrics::MetricsMessage;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_runtime::{
@@ -13,7 +14,10 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 };
-use reifydb_value::value::{datetime::DateTime, duration::Duration};
+use reifydb_value::{
+	params::Params,
+	value::{datetime::DateTime, duration::Duration},
+};
 
 use crate::{accumulator::StatementMetricsAccumulator, domains::epoch::EpochGauge};
 
@@ -72,14 +76,15 @@ impl MetricsFlushActor {
 }
 
 pub struct MetricsFlushActorState {
-	pending: Vec<RequestExecutedEvent>,
+	pending: VecDeque<Params>,
 }
 
 impl MetricsFlushActor {
 	#[inline]
 	fn flush(&self, state: &mut MetricsFlushActorState) {
 		let pending = mem::take(&mut state.pending);
-		self.drain_request_history(pending).expect("metrics flush must append system::metric::request_history");
+		self.drain_request_history(pending.into())
+			.expect("metrics flush must append system::metric::request_history");
 		self.drain_statement_metrics().expect("metrics flush must append system::metric::statement_stats");
 	}
 
@@ -90,6 +95,13 @@ impl MetricsFlushActor {
 	}
 }
 
+fn keep_newest(pending: &mut VecDeque<Params>, row: Params) {
+	if pending.len() == REQUEST_HISTORY_CAPACITY as usize {
+		pending.pop_front();
+	}
+	pending.push_back(row);
+}
+
 impl Actor for MetricsFlushActor {
 	type Message = MetricsMessage;
 	type State = MetricsFlushActorState;
@@ -98,14 +110,16 @@ impl Actor for MetricsFlushActor {
 		ctx.schedule_once(self.effective_interval(), || MetricsMessage::Tick(DateTime::from_nanos(0)));
 
 		MetricsFlushActorState {
-			pending: Vec::new(),
+			pending: VecDeque::new(),
 		}
 	}
 
 	fn handle(&self, state: &mut Self::State, msg: Self::Message, ctx: &Context<Self::Message>) -> Directive {
 		match msg {
 			MetricsMessage::Tick(_) => self.handle_tick(state, ctx),
-			MetricsMessage::RequestExecuted(event) => state.pending.push(event),
+			MetricsMessage::RequestExecuted(event) => {
+				keep_newest(&mut state.pending, history::request_history_row(&event))
+			}
 			MetricsMessage::VersionEpochSampled(event) => {
 				if let Some(gauge) = &self.epoch_gauge {
 					gauge.record(*event.durable_samples(), *event.pruned());

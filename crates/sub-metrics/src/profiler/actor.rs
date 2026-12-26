@@ -26,7 +26,7 @@ use reifydb_value::{
 };
 
 use super::{accumulator::ProfilerAccumulator, instruments::ProfilerInstruments, publish::spans_columns};
-use crate::framework::{current::CurrentCache, snapshot_rows, spec::MetricsDomain};
+use crate::framework::{current::CurrentCache, snapshot_rows, spec::MetricsDomain, split_for_commit};
 
 #[allow(dead_code)]
 const _ASSERT_EXTRAS: usize = Extras::MAX.count();
@@ -155,12 +155,14 @@ fn append_spans_snapshot(engine: &StandardEngine, layout: &RowLayout, rows: &[Ro
 	let Some(path) = MetricsDomain::ProfilerSpans.snapshots_path() else {
 		return Ok(());
 	};
-	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-	builder.series(path).rows(snapshot_rows(layout, rows)).done();
-	builder.execute().map_err(|mut e| {
-		e.0.notes.push(format!("appending the {path} snapshot"));
-		e
-	})?;
+	for batch in split_for_commit(engine, snapshot_rows(layout, rows)) {
+		let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+		builder.series(path).rows(batch).done();
+		builder.execute().map_err(|mut e| {
+			e.0.notes.push(format!("appending the {path} snapshot"));
+			e
+		})?;
+	}
 	Ok(())
 }
 

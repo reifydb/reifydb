@@ -8,6 +8,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::fingerprint::{RequestFingerprint, StatementFingerprint};
 
+pub const NORMALIZED_RQL_BYTES_MAX: usize = 4 * 1024;
+
+pub fn cut_normalized_rql(text: &str) -> &str {
+	&text[..text.floor_char_boundary(NORMALIZED_RQL_BYTES_MAX)]
+}
+
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionMetrics {
 	pub fingerprint: RequestFingerprint,

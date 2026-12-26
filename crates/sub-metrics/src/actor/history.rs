@@ -3,11 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::bootstrap::metric::REQUEST_HISTORY_CAPACITY;
 use reifydb_core::event::metric::{Request, RequestExecutedEvent};
 use reifydb_model::{
 	fingerprint::{RequestFingerprint, StatementFingerprint},
-	metrics::execution::StatementMetrics,
+	metrics::execution::{NORMALIZED_RQL_BYTES_MAX, StatementMetrics, cut_normalized_rql},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -15,19 +14,16 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, identity::IdentityId},
 };
 
-use crate::{actor::MetricsFlushActor, statement::StatementMetricsAggregate};
+use crate::{actor::MetricsFlushActor, framework::split_for_commit, statement::StatementMetricsAggregate};
 
 impl MetricsFlushActor {
-	pub(crate) fn drain_request_history(&self, pending: Vec<RequestExecutedEvent>) -> Result<(), ValueError> {
+	pub(crate) fn drain_request_history(&self, rows: Vec<Params>) -> Result<(), ValueError> {
 		let Some((engine, _)) = &self.drain else {
 			return Ok(());
 		};
-		if pending.is_empty() {
-			return Ok(());
-		}
-		for chunk in pending.chunks(REQUEST_HISTORY_CAPACITY as usize) {
+		for batch in split_for_commit(engine, rows) {
 			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-			builder.ringbuffer("system::metric::request_history").rows(request_history_rows(chunk)).done();
+			builder.ringbuffer("system::metric::request_history").rows(batch).done();
 			builder.execute()?;
 		}
 		Ok(())
@@ -38,15 +34,11 @@ impl MetricsFlushActor {
 			return Ok(());
 		};
 		let snapshot = self.accumulator.snapshot();
-		if snapshot.is_empty() {
-			return Ok(());
+		for batch in split_for_commit(engine, statement_metrics_rows(clock.now(), &snapshot)) {
+			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+			builder.ringbuffer("system::metric::statement_stats").rows(batch).done();
+			builder.execute()?;
 		}
-		let now = clock.now();
-		let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-		builder.ringbuffer("system::metric::statement_stats")
-			.rows(statement_metrics_rows(now, &snapshot))
-			.done();
-		builder.execute()?;
 		Ok(())
 	}
 }
@@ -68,31 +60,32 @@ fn request_parts(request: &Request) -> (&'static str, &RequestFingerprint, &[Sta
 	}
 }
 
-fn request_history_rows(pending: &[RequestExecutedEvent]) -> Vec<Params> {
-	pending.iter()
-		.map(|event| {
-			let (operation, fingerprint, statements) = request_parts(event.request());
-			named([
-				("ts", Value::DateTime(*event.timestamp())),
-				("operation", Value::Utf8(operation.to_string())),
-				("fingerprint", Value::Utf8(fingerprint.to_hex())),
-				("total", Value::Duration(*event.total())),
-				("compute", Value::Duration(*event.compute())),
-				("success", Value::Bool(*event.success())),
-				("statement_count", Value::Uint64(statements.len() as u64)),
-				(
-					"normalized_rql",
-					Value::Utf8(
-						statements
-							.iter()
-							.map(|s| s.normalized_rql.as_ref())
-							.collect::<Vec<&str>>()
-							.join("; "),
-					),
-				),
-			])
-		})
-		.collect()
+pub(super) fn request_history_row(event: &RequestExecutedEvent) -> Params {
+	let (operation, fingerprint, statements) = request_parts(event.request());
+	named([
+		("ts", Value::DateTime(*event.timestamp())),
+		("operation", Value::Utf8(operation.to_string())),
+		("fingerprint", Value::Utf8(fingerprint.to_hex())),
+		("total", Value::Duration(*event.total())),
+		("compute", Value::Duration(*event.compute())),
+		("success", Value::Bool(*event.success())),
+		("statement_count", Value::Uint64(statements.len() as u64)),
+		("normalized_rql", Value::Utf8(joined_text(statements))),
+	])
+}
+
+fn joined_text(statements: &[StatementMetrics]) -> String {
+	let mut text = String::new();
+	for (index, statement) in statements.iter().enumerate() {
+		if text.len() >= NORMALIZED_RQL_BYTES_MAX {
+			break;
+		}
+		if index > 0 {
+			text.push_str("; ");
+		}
+		text.push_str(&statement.normalized_rql);
+	}
+	cut_normalized_rql(&text).to_string()
 }
 
 fn statement_metrics_rows(

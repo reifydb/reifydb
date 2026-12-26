@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_model::fingerprint::StatementFingerprint;
+use reifydb_model::{
+	fingerprint::StatementFingerprint,
+	metrics::execution::{NORMALIZED_RQL_BYTES_MAX, cut_normalized_rql},
+};
 use reifydb_rql_syntax::{
 	ast::{ast::AstStatement, parse_tokens},
 	token::{
@@ -48,6 +51,9 @@ fn normalized_text(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Arc
 	let mut text = String::new();
 	let mut after_joiner = true;
 	for token in once_per_run(tokens, part) {
+		if text.len() >= NORMALIZED_RQL_BYTES_MAX {
+			break;
+		}
 		let is_joiner = token.is_operator(Operator::DoubleColon) || token.is_operator(Operator::Dot);
 		if !after_joiner && !is_joiner {
 			text.push(' ');
@@ -55,9 +61,10 @@ fn normalized_text(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Arc
 		if matches!(token.kind, TokenKind::Literal(_)) {
 			text.push('?');
 		} else {
-			text.push_str(&tokens.source()[token.span.outer_start as usize..token.span.outer_end as usize]);
+			let source = &tokens.source()[token.span.outer_start as usize..token.span.outer_end as usize];
+			text.push_str(cut_normalized_rql(source));
 		}
 		after_joiner = is_joiner;
 	}
-	Arc::from(text)
+	Arc::from(cut_normalized_rql(&text))
 }

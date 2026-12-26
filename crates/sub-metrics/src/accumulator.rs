@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use dashmap::DashMap;
-use reifydb_model::fingerprint::StatementFingerprint;
+use reifydb_model::{fingerprint::StatementFingerprint, metrics::execution::cut_normalized_rql};
 use reifydb_value::value::duration::Duration;
 
 use crate::statement::StatementMetricsAggregate;
@@ -42,7 +42,10 @@ impl StatementMetricsAccumulator {
 
 		let stats =
 			self.map.entry(fingerprint)
-				.or_insert_with(|| Arc::new(StatementMetricsAggregate::new(normalized_rql.to_owned())))
+				.or_insert_with(|| {
+					let text = cut_normalized_rql(normalized_rql).to_owned();
+					Arc::new(StatementMetricsAggregate::new(text))
+				})
 				.clone();
 
 		stats.record(duration, compute, rows, success);
