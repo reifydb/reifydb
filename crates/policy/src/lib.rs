@@ -10,6 +10,7 @@ pub mod cache;
 pub mod enforce;
 pub mod error;
 pub mod evaluate;
+pub mod visible;
 
 mod read;
 mod walk;

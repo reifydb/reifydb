@@ -23,6 +23,17 @@ pub enum FieldSource {
 	Namespace(Vec<PlanField>),
 	Read(usize),
 	Column(String),
+	TypeName(String),
+	Introspection(MetaField),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MetaField {
+	pub key: String,
+	pub name: String,
+	pub type_name: Option<String>,
+	pub include_deprecated: bool,
+	pub fields: Vec<MetaField>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -96,7 +96,12 @@ fn policy_target_type_for_scan(source: &ResolvedObject) -> PolicyTargetType {
 }
 
 #[inline]
-fn policy_matches_scan(policy: &Policy, target_type: PolicyTargetType, target_ns: &str, target_obj: &str) -> bool {
+pub(crate) fn policy_matches_scan(
+	policy: &Policy,
+	target_type: PolicyTargetType,
+	target_ns: &str,
+	target_obj: &str,
+) -> bool {
 	policy.enabled
 		&& policy.target_type == target_type
 		&& scope_matches(policy, target_ns, target_obj)
@@ -104,7 +109,7 @@ fn policy_matches_scan(policy: &Policy, target_type: PolicyTargetType, target_ns
 }
 
 #[inline]
-fn is_from_op_with_body(op: &PolicyOperation) -> bool {
+pub(crate) fn is_from_op_with_body(op: &PolicyOperation) -> bool {
 	DataOp::parse(&op.operation) == Some(DataOp::From) && !op.body_source.is_empty()
 }
 

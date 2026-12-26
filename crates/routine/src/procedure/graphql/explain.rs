@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::{collections::HashMap, sync::LazyLock};
 
 use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{
@@ -11,11 +11,12 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 };
 use reifydb_rql_graphql::{
-	compiler::compiler::{
-		Compiler,
-		plan::{KEYS_PARAM, ReadPlan},
-	},
+	compiler::compiler::plan::{KEYS_PARAM, ReadPlan},
+	document::{Definition, Document},
 	parse::parse_document,
+	plan_query,
+	schema::{Schema, catalog::Visibility},
+	values::RequestError,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -100,12 +101,24 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			procedure: Fragment::internal("graphql::explain"),
 			reason: format!("{e}"),
 		})?;
-		let plan = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &document).map_err(|e| {
+		let visibility = match ctx.identity.is_privileged() {
+			true => Visibility::Everything,
+			false => Visibility::WithReadPolicy,
+		};
+		let schema = Schema::from_catalog(ctx.catalog, ctx.tx, visibility)?;
+		let plan = plan_query(&schema, &document, None, &HashMap::new()).map_err(|e| {
 			RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("graphql::explain"),
 				reason: format!("{e}"),
 			}
 		})?;
+
+		if let Some(error) = missing_variable(&document) {
+			return Err(RoutineError::ProcedureExecutionFailed {
+				procedure: Fragment::internal("graphql::explain"),
+				reason: format!("{error}"),
+			});
+		}
 
 		let rows = explain_rows(&plan);
 
@@ -120,6 +133,18 @@ impl Procedure for GraphqlExplain {
 	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(explain_columns())
 	}
+}
+
+fn missing_variable(document: &Document) -> Option<RequestError> {
+	let operations = document.definitions.iter().filter_map(|definition| match definition {
+		Definition::Operation(operation) => Some(&operation.node.variable_definitions),
+		_ => None,
+	});
+	let without_value = operations.flatten().find(|variable| variable.node.value_by_default.is_none())?;
+	Some(RequestError::MissingVariable {
+		name: without_value.node.name.node.0.clone(),
+		pos: without_value.pos,
+	})
 }
 
 fn explain_columns() -> Vec<(String, TypeSpec)> {

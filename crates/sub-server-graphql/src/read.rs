@@ -7,12 +7,15 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_rql_graphql::compiler::compiler::plan::{
-	FieldSource, JunctionRead, KEYS_PARAM, ParentLink, PlanField, Read, ReadPlan,
+use reifydb_rql_graphql::{
+	compiler::compiler::plan::{FieldSource, JunctionRead, KEYS_PARAM, ParentLink, PlanField, Read, ReadPlan},
+	schema::Schema,
 };
 use reifydb_transaction::transaction::query::QueryTransaction;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 use thiserror::Error;
+
+use crate::introspection::introspect;
 
 #[derive(Debug, PartialEq)]
 pub struct Node {
@@ -42,7 +45,7 @@ pub enum ReadError {
 	},
 }
 
-pub fn read(tx: &mut QueryTransaction, plan: &ReadPlan) -> Result<Node, ReadError> {
+pub fn read(tx: &mut QueryTransaction, schema: &Schema, plan: &ReadPlan) -> Result<Node, ReadError> {
 	let mut results: Vec<ReadRows> = Vec::with_capacity(plan.reads.len());
 	for read in &plan.reads {
 		let rows = match &read.link {
@@ -51,7 +54,7 @@ pub fn read(tx: &mut QueryTransaction, plan: &ReadPlan) -> Result<Node, ReadErro
 		};
 		results.push(rows);
 	}
-	Ok(build_top(plan, &results, &plan.fields))
+	Ok(build_top(schema, plan, &results, &plan.fields))
 }
 
 struct ReadRows {
@@ -210,11 +213,13 @@ fn join_key(value: &Value) -> Value {
 	}
 }
 
-fn build_top(plan: &ReadPlan, results: &[ReadRows], fields: &[PlanField]) -> Node {
+fn build_top(schema: &Schema, plan: &ReadPlan, results: &[ReadRows], fields: &[PlanField]) -> Node {
 	let build = |field: &PlanField| {
 		let answer = match &field.source {
-			FieldSource::Namespace(fields) => Answer::Namespace(build_top(plan, results, fields)),
+			FieldSource::Namespace(fields) => Answer::Namespace(build_top(schema, plan, results, fields)),
 			FieldSource::Read(read) => Answer::Many(build_rows(plan, results, *read, &results[*read].used)),
+			FieldSource::TypeName(name) => Answer::Value(Value::Utf8(name.clone())),
+			FieldSource::Introspection(field) => introspect(schema, field),
 			FieldSource::Column(column) => unreachable!("column {column} outside of a read"),
 		};
 		(field.key.clone(), answer)
@@ -234,7 +239,10 @@ fn build_row(plan: &ReadPlan, results: &[ReadRows], read: usize, row: usize) -> 
 		let answer = match &field.source {
 			FieldSource::Column(column) => Answer::Value(table.value(row, column).clone()),
 			FieldSource::Read(child) => build_children(plan, results, *child, table, row),
-			FieldSource::Namespace(_) => unreachable!("namespace {} inside of a read", field.key),
+			FieldSource::TypeName(name) => Answer::Value(Value::Utf8(name.clone())),
+			FieldSource::Namespace(_) | FieldSource::Introspection(_) => {
+				unreachable!("'{}' inside of a read", field.key)
+			}
 		};
 		(field.key.clone(), answer)
 	};

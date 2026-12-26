@@ -155,6 +155,7 @@ fn seeded_open_builtins_are_callable_on_a_fresh_database() {
 	// A missing or misnamed seed policy shows up here and nowhere else.
 	let (t, alice) = bootstrapped();
 	t.admin("CREATE TABLE gq { id: int32 }");
+	t.admin("CREATE TABLE POLICY gq_read ON default::gq { from: { filter { true } } }");
 
 	for rql in [
 		"CALL rql::tokenize('FROM system::namespaces')",

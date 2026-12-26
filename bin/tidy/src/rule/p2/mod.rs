@@ -4,7 +4,7 @@
 use crate::rule::{SourceFile, position::Line};
 
 const BANNED: [&str; 2] = ["null", "nil"];
-const FREE_CRATES: [&str; 36] = [
+const FREE_CRATES: [&str; 37] = [
 	"crates/allocator/",
 	"crates/allocator-jemalloc/",
 	"crates/benches/",
@@ -30,6 +30,7 @@ const FREE_CRATES: [&str; 36] = [
 	"crates/store-multi/",
 	"crates/store-operator/",
 	"crates/store-single/",
+	"crates/sub-server-graphql/",
 	"crates/testing/",
 	"crates/testing-chaos/",
 	"crates/testing-flow/",
