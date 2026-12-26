@@ -9,23 +9,29 @@ use reifydb_rql_plan::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::compiler::{CompileOperator, FlowCompiler};
+use crate::{
+	compiler::{CompileOperator, FlowCompiler},
+	error::FlowGraphError,
+};
 
 pub(crate) struct TakeCompiler {
 	pub input: Box<QueryPlan>,
 	pub limit: usize,
 }
 
-impl From<TakeNode> for TakeCompiler {
-	fn from(node: TakeNode) -> Self {
-		let limit = match node.take {
-			TakeLimit::Literal(n) => n,
-			TakeLimit::Variable(_) => unreachable!(),
+impl TryFrom<TakeNode> for TakeCompiler {
+	type Error = FlowGraphError;
+
+	fn try_from(node: TakeNode) -> Result<Self, FlowGraphError> {
+		let TakeLimit::Literal(limit) = node.take else {
+			return Err(FlowGraphError::UnsupportedNode {
+				kind: "take with a variable",
+			});
 		};
-		Self {
+		Ok(Self {
 			input: node.input,
 			limit,
-		}
+		})
 	}
 }
 

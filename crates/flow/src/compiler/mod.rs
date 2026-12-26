@@ -303,7 +303,7 @@ impl FlowCompiler {
 			QueryPlan::Apply(apply) => ApplyCompiler::from(apply).compile(self, txn),
 			QueryPlan::Aggregate(aggregate) => AggregateCompiler::from(aggregate).compile(self, txn),
 			QueryPlan::Distinct(distinct) => DistinctCompiler::from(distinct).compile(self, txn),
-			QueryPlan::Take(take) => TakeCompiler::from(take).compile(self, txn),
+			QueryPlan::Take(take) => TakeCompiler::try_from(take)?.compile(self, txn),
 			QueryPlan::Sort(sort) => SortCompiler::from(sort).compile(self, txn),
 			QueryPlan::JoinInner(join) => JoinCompiler::from(join).compile(self, txn),
 			QueryPlan::JoinLeft(join) => JoinCompiler::from(join).compile(self, txn),
@@ -324,15 +324,17 @@ impl FlowCompiler {
 			}
 			.into()),
 			QueryPlan::Window(window) => WindowCompiler::from(window).compile(self, txn),
-			QueryPlan::Variable(_) => {
-				panic!("Variable references are not supported in flow graphs");
+			QueryPlan::Variable(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "variable",
 			}
+			.into()),
 			QueryPlan::ReturningScan(_) | QueryPlan::Returning(_) => {
 				panic!("Returning plans are not supported in flow graphs");
 			}
-			QueryPlan::Environment(_) => {
-				panic!("Environment operations are not supported in flow graphs");
+			QueryPlan::Environment(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "environment",
 			}
+			.into()),
 			QueryPlan::PartitionParameterScan(node) => self.compile_plan(txn, *node.scan),
 			QueryPlan::SeriesParameterScan(node) => self.compile_plan(txn, *node.scan),
 			QueryPlan::RowPointLookup(node) if node.has_variable_key() => {
@@ -357,8 +359,16 @@ impl FlowCompiler {
 			.into()),
 			QueryPlan::SeriesScan(series_scan) => SeriesScanCompiler::from(series_scan).compile(self, txn),
 			QueryPlan::RemoteScan(_) => Err(ValueError(Box::new(flow_remote_source_unsupported()))),
-			plan @ (QueryPlan::RunTests(_) | QueryPlan::CallFunction(_) | QueryPlan::PendingAccess(_)) => {
-				panic!("{} is not supported in flow graphs", plan.name());
+			QueryPlan::RunTests(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "run tests",
+			}
+			.into()),
+			QueryPlan::CallFunction(_) => Err(FlowGraphError::UnsupportedNode {
+				kind: "function call",
+			}
+			.into()),
+			QueryPlan::PendingAccess(_) => {
+				panic!("a pending access path reached a flow before the copy step chose it")
 			}
 			QueryPlan::SharedInput => match self.shared_input {
 				Some(operator_id) => Ok(operator_id),
