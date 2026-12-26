@@ -8,7 +8,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	event::transaction::PostCommitEvent,
 	interface::{operator::OperatorSection, store::MultiVersionGet},
-	wal::CommitRecord,
+	wal::{CommitRecord, encoded::EncodedCommit},
 };
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
@@ -182,7 +182,7 @@ impl MultiWriteTransaction {
 				&mut buf,
 			);
 			check_record_size(&self.oracle.wal, &buf)?;
-			Some(buf)
+			Some(EncodedCommit::pack(buf))
 		};
 		Ok(Prepared {
 			snapshot_keys,

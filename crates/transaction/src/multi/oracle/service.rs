@@ -8,7 +8,7 @@ use reifydb_core::{
 		operator::OperatorSection,
 		store::{MultiVersionCommit, MultiVersionGetPrevious},
 	},
-	wal::CommitRecord,
+	wal::{CommitRecord, encoded::EncodedCommit},
 };
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
@@ -188,12 +188,12 @@ where
 		};
 		let encoded = match buf {
 			Some(mut buf) => {
-				CommitRecord::stamp(&mut buf, commit_version, source);
+				buf.stamp(commit_version, source);
 				buf
 			}
 			None if self.wal.mode() == WalMode::Off => {
 				self.resolve_unknown_pres(deltas, commit_version)?;
-				Vec::new()
+				EncodedCommit::pack(Vec::new())
 			}
 			None => {
 				self.resolve_unknown_pres(deltas, commit_version)?;
@@ -209,7 +209,7 @@ where
 					&mut encoded,
 				);
 				check_record_size(&self.wal, &encoded)?;
-				encoded
+				EncodedCommit::pack(encoded)
 			}
 		};
 		self.query.register_in_flight(commit_version);
@@ -224,7 +224,7 @@ where
 			);
 		}
 		let at = self.clock.now();
-		let lsn = self.wal.append_encoded(at, CommitRecord::KIND, encoded).unwrap_or_else(|err| {
+		let lsn = self.wal.append_encoded(at, encoded.kind(), encoded.into_bytes()).unwrap_or_else(|err| {
 			panic!("commit {} failed to append to the commit log: {err}", commit_version.0)
 		});
 		let installed = match install {

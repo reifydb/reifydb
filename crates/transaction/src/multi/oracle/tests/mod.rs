@@ -14,7 +14,7 @@ use std::{
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	interface::{operator::OperatorSection, store::MultiVersionGet},
-	wal::{CommitRecord, WalRecord},
+	wal::{CommitRecord, WalRecord, encoded::EncodedCommit},
 };
 use reifydb_model::{
 	default,
@@ -659,7 +659,7 @@ fn an_unchecked_commit_marks_the_oracle_and_a_flow_commit_does_not() {
 	);
 }
 
-fn deferred_flow_record(deltas: &CowVec<Delta>) -> Vec<u8> {
+fn deferred_flow_record(deltas: &CowVec<Delta>) -> EncodedCommit {
 	let refs: Vec<&Delta> = deltas.iter().collect();
 	let mut buf = Vec::new();
 	CommitRecord::encode_refs(
@@ -670,7 +670,7 @@ fn deferred_flow_record(deltas: &CowVec<Delta>) -> Vec<u8> {
 		&[],
 		&mut buf,
 	);
-	buf
+	EncodedCommit::pack(buf)
 }
 
 #[test]

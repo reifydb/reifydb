@@ -12,6 +12,7 @@ use cleanup::cleanup_old_windows;
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
+use reifydb_core::wal::encoded::EncodedCommit;
 #[cfg(reifydb_assertions)]
 use reifydb_model::delta::SetPre;
 use reifydb_model::{
@@ -131,7 +132,7 @@ pub(crate) type BeforeVisible = Box<dyn FnOnce(CommitVersion) + Send + Sync>;
 
 pub(crate) struct Prepared {
 	pub(crate) snapshot_keys: Vec<TaggedKey>,
-	pub(crate) buf: Option<Vec<u8>>,
+	pub(crate) buf: Option<EncodedCommit>,
 	pub(crate) install: Option<TierBatch>,
 	pub(crate) before_visible: Option<BeforeVisible>,
 }
@@ -403,7 +404,7 @@ where
 	pub(crate) fn commit_deferred_flow(
 		&self,
 		mut deltas: CowVec<Delta>,
-		encoded: Option<Vec<u8>>,
+		encoded: Option<EncodedCommit>,
 		source: Option<SourceVersion>,
 	) -> Result<(CommitVersion, Lsn, DateTime, CowVec<Delta>), ValueError> {
 		reifydb_assertions! {
