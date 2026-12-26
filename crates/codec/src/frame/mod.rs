@@ -198,7 +198,7 @@ fn centered(width: usize, content: &str) -> String {
 	let pad = width - content.width();
 	let l = pad / 2;
 	let r = pad - l;
-	format!(" {:l$}{}{:r$} ", "", content, "")
+	format!(" {}{}{} ", " ".repeat(l), content, " ".repeat(r))
 }
 
 impl Display for Frame {
