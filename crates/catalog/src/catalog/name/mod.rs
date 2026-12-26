@@ -14,6 +14,8 @@ use crate::{
 	error::{CatalogError, kind::NameKind},
 };
 
+mod hook;
+
 #[derive(Debug, Clone, Copy)]
 pub struct QualifiedName<'a> {
 	pub namespace: NamespaceId,
@@ -58,7 +60,7 @@ impl Catalog {
 		}
 		let text = name.text();
 		let Some(existing) = self.find_name_holder(txn, namespace, text, creating, allowed)? else {
-			return Ok(());
+			return self.reject_hook_mismatch(txn, target, creating, allowed);
 		};
 		let parent = self.get_namespace(txn, namespace)?;
 		Err(CatalogError::NameTaken {

@@ -38,7 +38,10 @@ pub mod windowed_view_group;
 
 #[cfg(reifydb_assertions)]
 use std::collections::BTreeSet;
-use std::{ops, sync::Arc};
+use std::{
+	ops,
+	sync::{Arc, OnceLock},
+};
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
@@ -94,6 +97,7 @@ use reifydb_model::{
 	row::RowSettings,
 };
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_transaction::interceptor::target::HookTarget;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -147,6 +151,8 @@ pub struct CatalogCache(Arc<CatalogCacheInner>);
 
 #[derive(Debug)]
 pub struct CatalogCacheInner {
+	pub(crate) hook_targets: OnceLock<Vec<HookTarget>>,
+
 	pub(crate) bindings: SkipMap<BindingId, MultiVersionBinding>,
 
 	pub(crate) bindings_by_procedure: SkipMap<ProcedureId, ProcedureBindings>,
@@ -307,6 +313,10 @@ impl Default for CatalogCache {
 }
 
 impl CatalogCache {
+	pub fn set_hook_targets(&self, targets: Vec<HookTarget>) {
+		self.hook_targets.set(targets).expect("the hook targets are set once, when the database opens");
+	}
+
 	pub fn new() -> Self {
 		Self::with_row_sequences(RowSequenceBlocks::new())
 	}
@@ -316,6 +326,7 @@ impl CatalogCache {
 		let namespaces_by_name = SkipMap::new();
 
 		let inner = CatalogCacheInner {
+			hook_targets: OnceLock::new(),
 			bindings: SkipMap::new(),
 			bindings_by_procedure: SkipMap::new(),
 			bindings_by_name: SkipMap::new(),

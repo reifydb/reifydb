@@ -344,6 +344,14 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("hook for {hook} `{path}` can never run: it is a {actual}")]
+	HookKindMismatch {
+		hook: NameKind,
+		path: String,
+		actual: NameKind,
+		fragment: Fragment,
+	},
+
 	#[error("cannot drop windowed view group `{group}`: its namespace `{namespace}` still holds {holds} `{name}`")]
 	WindowedViewGroupNamespaceNotEmpty {
 		group: String,

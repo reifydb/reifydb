@@ -66,9 +66,10 @@ use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsyste
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_sub_task::factory::{TaskConfig, TaskSubsystemFactory};
 use reifydb_transaction::{
-	TransactionVersion, multi::transaction::MultiTransaction, single::SingleTransaction, wal::CommitLogMetrics,
+	TransactionVersion, multi::transaction::MultiTransaction, single::SingleTransaction, transaction::Transaction,
+	wal::CommitLogMetrics,
 };
-use reifydb_value::{byte_size::ByteSize, error::ValueError};
+use reifydb_value::{byte_size::ByteSize, error::ValueError, value::identity::IdentityId};
 use reifydb_wal::sync::WalMode;
 
 #[cfg(not(reifydb_single_threaded))]
@@ -239,6 +240,7 @@ impl DatabaseBuilder {
 			Arc::new(registry)
 		};
 
+		let hook_targets = self.interceptors.targets().to_vec();
 		let engine = StandardEngine::new(
 			multi.clone(),
 			single.clone(),
@@ -283,6 +285,11 @@ impl DatabaseBuilder {
 			&self.bootstrap_configs,
 			&runtime_context,
 		)?;
+
+		let mut hook_check = engine.begin_query(IdentityId::system())?;
+		engine.catalog().check_hook_targets(&mut Transaction::Query(&mut hook_check), &hook_targets)?;
+		drop(hook_check);
+		catalog.set_hook_targets(hook_targets);
 
 		let bootloader = Bootloader::new(engine.clone());
 		bootloader.load()?;

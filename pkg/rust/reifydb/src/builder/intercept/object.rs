@@ -20,6 +20,7 @@ use reifydb_transaction::interceptor::{
 	},
 	ringbuffer::{RingBufferPostCreateContext, RingBufferPreDeleteContext},
 	table::{TablePostCreateContext, TablePostUpdateContext, TablePreDeleteContext, TablePreUpdateContext},
+	target::HookKind,
 	view::{ViewPostCreateContext, ViewPreDeleteContext},
 };
 use reifydb_value::error::ValueError;
@@ -102,32 +103,32 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 	}
 
 	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::TableRow, spec, &mut self.builder);
 		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::Table, spec, &mut self.builder);
 		TableInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBufferRow, spec, &mut self.builder);
 		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBuffer, spec, &mut self.builder);
 		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::View, spec, &mut self.builder);
 		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		let filter = accept(NamespaceFilter::parse(spec), HookKind::Namespace, spec, &mut self.builder);
 		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
@@ -177,32 +178,32 @@ impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
 	}
 
 	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::TableRow, spec, &mut self.builder);
 		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::Table, spec, &mut self.builder);
 		TableInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBufferRow, spec, &mut self.builder);
 		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBuffer, spec, &mut self.builder);
 		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::View, spec, &mut self.builder);
 		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		let filter = accept(NamespaceFilter::parse(spec), HookKind::Namespace, spec, &mut self.builder);
 		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
@@ -252,32 +253,32 @@ impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
 	}
 
 	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::TableRow, spec, &mut self.builder);
 		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::Table, spec, &mut self.builder);
 		TableInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBufferRow, spec, &mut self.builder);
 		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBuffer, spec, &mut self.builder);
 		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::View, spec, &mut self.builder);
 		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		let filter = accept(NamespaceFilter::parse(spec), HookKind::Namespace, spec, &mut self.builder);
 		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
@@ -359,32 +360,32 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 	}
 
 	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::TableRow, spec, &mut self.builder);
 		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::Table, spec, &mut self.builder);
 		TableInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBufferRow, spec, &mut self.builder);
 		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::RingBuffer, spec, &mut self.builder);
 		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
-		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		let filter = accept(ObjectFilter::parse(spec), HookKind::View, spec, &mut self.builder);
 		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		let filter = accept(NamespaceFilter::parse(spec), HookKind::Namespace, spec, &mut self.builder);
 		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 

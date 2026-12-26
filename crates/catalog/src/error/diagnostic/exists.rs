@@ -185,3 +185,18 @@ pub(crate) fn name_taken(existing: NameKind, namespace: String, name: String, fr
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn hook_kind_mismatch(hook: NameKind, path: String, actual: NameKind, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_152".to_string(),
+		rql: None,
+		message: format!("hook for {hook} `{path}` can never run: it is a {actual}"),
+		fragment,
+		label: Some(format!("hooked as a {hook}")),
+		help: Some(format!("register the hook for a {actual}, or use a different name")),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

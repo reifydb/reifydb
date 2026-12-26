@@ -28,7 +28,7 @@ use crate::error::{
 			invalid_binding_config, series_encoding_config_corrupt, sink_config_corrupt,
 			sink_config_encode, source_config_corrupt, source_config_encode, sum_type_corrupt,
 		},
-		exists::{already_exists, name_taken, queue_owned_by_view},
+		exists::{already_exists, hook_kind_mismatch, name_taken, queue_owned_by_view},
 		identity::{
 			authentication_method_host_secret_missing, authentication_method_in_use,
 			authentication_method_not_declared, authentication_method_properties,
@@ -300,6 +300,12 @@ impl IntoDiagnostic for CatalogError {
 				help,
 				fragment,
 			} => queue_owned_by_view(name, operation, help, fragment),
+			CatalogError::HookKindMismatch {
+				hook,
+				path,
+				actual,
+				fragment,
+			} => hook_kind_mismatch(hook, path, actual, fragment),
 			CatalogError::NameTaken {
 				existing,
 				namespace,

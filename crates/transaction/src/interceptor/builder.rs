@@ -3,11 +3,12 @@
 
 use reifydb_value::error::ValueError;
 
-use super::{factory::InterceptorFactory, interceptors::Interceptors};
+use super::{factory::InterceptorFactory, interceptors::Interceptors, target::HookTarget};
 
 pub struct InterceptorBuilder {
 	factory: InterceptorFactory,
 	rejected: Option<ValueError>,
+	targets: Vec<HookTarget>,
 }
 
 impl Default for InterceptorBuilder {
@@ -21,6 +22,7 @@ impl InterceptorBuilder {
 		Self {
 			factory: InterceptorFactory::default(),
 			rejected: None,
+			targets: Vec::new(),
 		}
 	}
 	pub fn add_factory<F>(mut self, factory: F) -> Self
@@ -29,6 +31,14 @@ impl InterceptorBuilder {
 	{
 		self.factory.add(Box::new(factory));
 		self
+	}
+
+	pub fn expect(&mut self, target: HookTarget) {
+		self.targets.push(target);
+	}
+
+	pub fn targets(&self) -> &[HookTarget] {
+		&self.targets
 	}
 
 	pub fn reject(&mut self, error: ValueError) {

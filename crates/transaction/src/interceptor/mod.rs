@@ -22,6 +22,7 @@ pub mod series;
 pub mod series_row;
 pub mod table;
 pub mod table_row;
+pub mod target;
 pub mod transaction;
 pub mod view;
 
