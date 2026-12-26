@@ -110,6 +110,10 @@ impl FlowPositionTracker {
 		self.inner.read().tick_outputs.get(&flow_id).copied()
 	}
 
+	pub fn track_ticks(&self, flow_id: FlowId) {
+		self.inner.write().ticks.entry(flow_id).or_insert(0);
+	}
+
 	pub fn record_tick(&self, flow_id: FlowId) {
 		*self.inner.write().ticks.entry(flow_id).or_insert(0) += 1;
 	}

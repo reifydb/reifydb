@@ -57,6 +57,9 @@ impl Actor for FlowActor {
 			}
 		};
 
+		if self.ticks_enabled && !poisoned {
+			self.flow_tracker.track_ticks(self.flow_id);
+		}
 		self.publish_position(self.initial_cursor);
 
 		ctx.schedule_once(self.tick_interval(), || FlowActorMessage::Tick);

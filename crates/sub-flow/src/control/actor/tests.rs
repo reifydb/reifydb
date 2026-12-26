@@ -2930,6 +2930,50 @@ fn a_tick_commit_that_lands_clears_the_strike() {
 }
 
 #[test]
+fn a_flow_that_ticks_is_listed_before_its_first_tick() {
+	// A tick wait takes its targets from this list, so a flow missing from it is never waited for.
+	let (_te, _health, actor) = quiet_actor();
+	let tracker = actor.flow_tracker.clone();
+	let _harness = TestHarness::new(actor);
+
+	assert_eq!(tracker.ticks(), vec![(FLOW, 0)], "a started flow must be listed with no completed tick");
+}
+
+#[test]
+fn a_flow_that_never_ticks_is_not_listed() {
+	// Its count never moves, so a listed one would make every tick wait time out.
+	let (_te, _health, mut actor) = quiet_actor();
+	actor.ticks_enabled = false;
+	let tracker = actor.flow_tracker.clone();
+	let _harness = TestHarness::new(actor);
+
+	assert_eq!(tracker.ticks(), vec![], "a flow without ticking operators must stay off the list");
+}
+
+#[test]
+fn a_flow_poisoned_at_start_is_not_listed_for_ticks() {
+	// A poisoned flow never ticks, so a listed one would make every tick wait time out.
+	let (_te, _health, actor) =
+		actor_with(false, "no_such_operator", |engine| idle(engine, "tick-failures-committer"));
+	let tracker = actor.flow_tracker.clone();
+	let harness = TestHarness::new(actor);
+
+	assert!(harness.state().poisoned, "precondition: an unknown operator must poison the flow at start");
+	assert_eq!(tracker.ticks(), vec![], "a flow poisoned at start must stay off the list");
+}
+
+#[test]
+fn a_flow_that_starts_again_keeps_its_completed_ticks() {
+	// A wait compares against the count it saw, so a reset to zero would stall it.
+	let (_te, _health, actor) = quiet_actor();
+	let tracker = actor.flow_tracker.clone();
+	tracker.record_tick(FLOW);
+	let _harness = TestHarness::new(actor);
+
+	assert_eq!(tracker.ticks(), vec![(FLOW, 1)], "a start must not reset the completed ticks");
+}
+
+#[test]
 fn a_tick_commit_that_lands_counts_a_completed_tick() {
 	let (_te, _health, actor) = quiet_actor();
 	let tracker = actor.flow_tracker.clone();
