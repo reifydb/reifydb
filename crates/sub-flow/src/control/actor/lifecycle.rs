@@ -7,10 +7,11 @@ use std::{
 	sync::{Arc, atomic::AtomicBool},
 };
 
-use reifydb_core::actors::flow::FlowActorMessage;
+use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry};
+use reifydb_engine::lift::entry_changed_objects;
 use reifydb_flow_async::{engine::FlowEngineInner, transaction::LookupContext};
 use reifydb_model::{
-	common::CommitVersion,
+	common::{CommitVersion, SourceVersion},
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		flow::FlowId,
@@ -71,6 +72,29 @@ impl FlowActor {
 	pub(crate) fn publish_position(&self, cursor: CommitVersion) {
 		for flow_id in self.unit_ids() {
 			self.flow_tracker.update(flow_id, cursor);
+		}
+	}
+
+	pub(crate) fn first_source_of(&self, producer: FlowId, entry: &CommitEntry) -> SourceVersion {
+		let source = entry.version.source;
+		if self.has_lookup {
+			return source;
+		}
+		let folded = self.flow_tracker.folded_from(producer, source).unwrap_or(source);
+		folded.min(entry.first_source())
+	}
+
+	pub(crate) fn record_fold(&self, state: &FlowActorState, items: &[Arc<CommitEntry>], last: SourceVersion) {
+		let first = items
+			.iter()
+			.filter(|entry| entry.version.source.0 > state.cursor.0)
+			.filter(|entry| {
+				entry_changed_objects(entry).iter().any(|object| state.source_objects.contains(object))
+			})
+			.map(|entry| entry.first_source())
+			.min();
+		if let Some(first) = first.filter(|first| *first < last) {
+			self.flow_tracker.record_fold(self.unit_ids(), first, last);
 		}
 	}
 

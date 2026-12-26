@@ -11,7 +11,7 @@ use std::{
 };
 
 use clear::{clear_views, query_batch_size};
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
 use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
@@ -187,18 +187,30 @@ fn source_object(node: &FlowNode) -> Option<ObjectId> {
 	}
 }
 
+pub(crate) enum UpstreamWrite {
+	Before(CommitVersion),
+	Straddles(SourceVersion),
+}
+
 pub(crate) fn upstream_write_after(
 	read: &StreamRead,
 	from: CommitVersion,
 	views: &FxHashSet<ObjectId>,
 	version: CommitVersion,
-) -> Option<CommitVersion> {
-	read.items
+	first_source: impl Fn(&CommitEntry) -> SourceVersion,
+) -> Option<UpstreamWrite> {
+	let entry = read
+		.items
 		.iter()
 		.filter(|entry| entry.version.commit > from && entry.version.source.0 > version.0)
-		.find(|entry| entry_changed_objects(entry).iter().any(|object| views.contains(object)))
-		.map(|entry| CommitVersion(entry.version.commit.0 - 1))
+		.find(|entry| entry_changed_objects(entry).iter().any(|object| views.contains(object)))?;
+	let source = entry.version.source;
+	Some(match first_source(entry).0 <= version.0 {
+		true => UpstreamWrite::Straddles(source),
+		false => UpstreamWrite::Before(CommitVersion(entry.version.commit.0 - 1)),
+	})
 }
+
 pub(crate) struct BackfillProgress {
 	reads: VecDeque<(CommitVersion, Vec<ObjectId>)>,
 	open: Option<OpenRead>,

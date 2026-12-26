@@ -23,8 +23,8 @@ use tracing::{instrument, warn};
 use crate::{
 	commit::{
 		backfill::{
-			BackfillProgress, Snapshot, UpstreamCut, backfill_reads, compute_backfill_piece, piece_budget,
-			upstream_write_after,
+			BackfillProgress, Snapshot, UpstreamCut, UpstreamWrite, backfill_reads, compute_backfill_piece,
+			piece_budget, upstream_write_after,
 		},
 		committer::FlowSlice,
 		merge::{ReadStream, StepScope, StreamRead, UpstreamRead, UpstreamReads, merge},
@@ -212,34 +212,59 @@ impl FlowActor {
 		upstreams: &FlowUpstreams,
 		snapshot: &mut Snapshot,
 	) -> bool {
-		let version = snapshot.version;
-		for (producer, views) in upstreams {
-			let mut cut = snapshot.cuts.get(producer).copied().unwrap_or(UpstreamCut {
-				read_to: version,
-				at: None,
-			});
-			while cut.at.is_none() && cut.read_to < safe {
-				let from = cut.read_to;
-				let Some(read) = self.read_range(state, ctx, from, safe) else {
-					snapshot.cuts.insert(*producer, cut);
-					return false;
-				};
-				cut.at = upstream_write_after(&read, from, views, version);
-				cut.read_to = read.read_to;
-				if !read.more || read.read_to <= from {
-					break;
+		'settle: loop {
+			let version = snapshot.version;
+			for (producer, views) in upstreams {
+				let mut cut = snapshot.cuts.get(producer).copied().unwrap_or(UpstreamCut {
+					read_to: version,
+					at: None,
+				});
+				while cut.at.is_none() && cut.read_to < safe {
+					let from = cut.read_to;
+					let Some(read) = self.read_range(state, ctx, from, safe) else {
+						snapshot.cuts.insert(*producer, cut);
+						return false;
+					};
+					match upstream_write_after(&read, from, views, version, |entry| {
+						self.first_source_of(*producer, entry)
+					}) {
+						Some(UpstreamWrite::Before(before)) => cut.at = Some(before),
+						Some(UpstreamWrite::Straddles(source)) => {
+							self.move_snapshot(snapshot, CommitVersion(source.0));
+							continue 'settle;
+						}
+						None => {}
+					}
+					cut.read_to = read.read_to;
+					if !read.more || read.read_to <= from {
+						break;
+					}
 				}
+				if cut.at.is_none()
+					&& self.flow_tracker
+						.upstream_complete_through(*producer, cut.read_to)
+						.is_some_and(|position| position >= version)
+				{
+					cut.at = Some(cut.read_to);
+				}
+				snapshot.cuts.insert(*producer, cut);
 			}
-			if cut.at.is_none()
-				&& self.flow_tracker
-					.upstream_complete_through(*producer, cut.read_to)
-					.is_some_and(|position| position >= version)
-			{
-				cut.at = Some(cut.read_to);
-			}
-			snapshot.cuts.insert(*producer, cut);
+			return upstreams
+				.keys()
+				.all(|producer| snapshot.cuts.get(producer).is_some_and(|cut| cut.at.is_some()));
 		}
-		upstreams.keys().all(|producer| snapshot.cuts.get(producer).is_some_and(|cut| cut.at.is_some()))
+	}
+
+	fn move_snapshot(&self, snapshot: &mut Snapshot, version: CommitVersion) {
+		snapshot.lease = match self.engine.acquire_version_lease(version) {
+			Ok(lease) => lease,
+			Err(e) => panic!(
+				"flow {} could not move its create snapshot from {} to {}: {e}",
+				self.flow_id.0, snapshot.version.0, version.0
+			),
+		};
+		snapshot.version = version;
+		snapshot.cuts.clear();
 	}
 
 	#[instrument(name = "flow::actor::drain_merged", level = "trace", skip_all)]

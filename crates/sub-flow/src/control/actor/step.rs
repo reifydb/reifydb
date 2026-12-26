@@ -28,6 +28,7 @@ use crate::{
 		slice::{SliceCursor, SliceStep},
 	},
 	control::actor::{CommitWait, FlowActor, FlowActorState, Split, Strike},
+	progress::tracker::FoldShape,
 };
 
 impl FlowActor {
@@ -41,7 +42,8 @@ impl FlowActor {
 		let lsn = state.read_lsn(advance_to);
 		let computer = self.lookup_computer(state);
 		state.flow_engine.scan_expired_rows(!state.backfilling);
-		catch_unwind(AssertUnwindSafe(|| {
+		let fold_shape = self.flow_tracker.fold_shape(self.flow_id);
+		let step = catch_unwind(AssertUnwindSafe(|| {
 			computer.compute_pulled(
 				&mut state.flow_engine,
 				items,
@@ -53,7 +55,7 @@ impl FlowActor {
 					lsn,
 					released: state.released,
 					durable_cursor: state.durable_cursor,
-					fold_shape: self.flow_tracker.fold_shape(self.flow_id),
+					fold_shape,
 				},
 				advance_to,
 				more,
@@ -61,7 +63,16 @@ impl FlowActor {
 				&mut state.hold_cache,
 			)
 		}))
-		.unwrap_or_else(|payload| Err(ValueError(Box::new(flow_step_panicked(describe_payload(&payload))))))
+		.unwrap_or_else(|payload| Err(ValueError(Box::new(flow_step_panicked(describe_payload(&payload))))));
+		if let Ok(SliceStep::Commit {
+			slice,
+			..
+		}) = &step && fold_shape == FoldShape::Collapsed
+			&& let Some(last) = slice.source
+		{
+			self.record_fold(state, items, last);
+		}
+		step
 	}
 
 	pub(crate) fn apply_step(

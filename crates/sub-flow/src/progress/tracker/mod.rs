@@ -236,6 +236,11 @@ pub struct FlowPositionTracker {
 	inner: Arc<RwLock<FlowProgress>>,
 }
 
+struct Fold {
+	first: SourceVersion,
+	last: SourceVersion,
+}
+
 #[derive(Default)]
 struct FlowProgress {
 	positions: HashMap<FlowId, CommitVersion>,
@@ -252,9 +257,21 @@ struct FlowProgress {
 	units: HashMap<FlowId, FlowId>,
 	ticks: HashMap<FlowId, u64>,
 	fold_shapes: HashMap<FlowId, FoldShape>,
+	folds: HashMap<FlowId, VecDeque<Fold>>,
 }
 
 impl FlowProgress {
+	fn record_fold(&mut self, flow_id: FlowId, first: SourceVersion, last: SourceVersion) {
+		let folds = self.folds.entry(flow_id).or_default();
+		folds.push_back(Fold {
+			first,
+			last,
+		});
+		if folds.len() > COMPLETION_HISTORY {
+			folds.pop_front();
+		}
+	}
+
 	fn advance_position(&mut self, flow_id: FlowId, version: CommitVersion) -> bool {
 		match self.positions.get_mut(&flow_id) {
 			Some(current) if version <= *current => false,

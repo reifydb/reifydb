@@ -208,6 +208,18 @@ impl FlowPositionTracker {
 		self.inner.read().fold_shapes.get(&flow_id).copied().unwrap_or(FoldShape::PerSource)
 	}
 
+	pub fn record_fold(&self, flows: impl IntoIterator<Item = FlowId>, first: SourceVersion, last: SourceVersion) {
+		let mut progress = self.inner.write();
+		for flow_id in flows {
+			progress.record_fold(flow_id, first, last);
+		}
+	}
+
+	pub fn folded_from(&self, flow_id: FlowId, last: SourceVersion) -> Option<SourceVersion> {
+		let progress = self.inner.read();
+		progress.folds.get(&flow_id)?.iter().rev().find(|fold| fold.last == last).map(|fold| fold.first)
+	}
+
 	pub fn set_unit(&self, flow_id: FlowId, head: FlowId) {
 		self.inner.write().units.insert(flow_id, head);
 	}
@@ -289,6 +301,7 @@ impl FlowPositionTracker {
 		progress.units.remove(&flow_id);
 		progress.ticks.remove(&flow_id);
 		progress.fold_shapes.remove(&flow_id);
+		progress.folds.remove(&flow_id);
 	}
 
 	pub fn all(&self) -> HashMap<FlowId, CommitVersion> {
