@@ -138,7 +138,7 @@ impl SeriesScanNode {
 		let def = series.def();
 		let system_columns = series_system_columns(def);
 		let stored = bind_stored_rows(def, &system_columns)?;
-		let exhausted = matches!((key_range_start, key_range_end), (Some(start), Some(end)) if start >= end);
+		let exhausted = key_range_end.is_some_and(|end| key_range_start.unwrap_or(0) >= end);
 		let ready = VecDeque::new();
 
 		let node = Self {
