@@ -27,6 +27,9 @@ impl Parser {
 		};
 
 		let expr = self.parse_node(precedence)?;
+		if matches!(expr, Ast::Nop) {
+			return Err(AstError::UnexpectedEof.into());
+		}
 
 		if matches!(operator, AstPrefixOperator::Negate(_))
 			&& let Ast::Literal(AstLiteral::Number(literal)) = &expr
