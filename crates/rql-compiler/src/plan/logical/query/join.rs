@@ -28,8 +28,8 @@ use crate::{
 	expression::join::JoinConditionCompiler,
 	plan::logical::{
 		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
-		RemoteScanNode, ScanPolicy, operator_with::join::print::join_with_ast, resolver,
-		resolver::ResolvedSource, syntax,
+		RemoteScanNode, ScanPolicy, operator_with::join::print::join_with_ast, query::from::refuse_index,
+		resolver, resolver::ResolvedSource, syntax,
 	},
 };
 
@@ -352,8 +352,10 @@ impl Compiler {
 		let source_plan = match first {
 			Ast::From(AstFrom::Source {
 				source,
+				index_name,
 				..
 			}) => {
+				refuse_index(index_name)?;
 				let mut unresolved =
 					UnresolvedObjectIdentifier::new(source.namespace.clone(), source.name);
 				unresolved = unresolved.with_alias(alias.clone());

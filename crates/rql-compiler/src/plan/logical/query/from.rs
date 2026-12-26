@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::error::diagnostic::query;
+use reifydb_model::error::diagnostic::{catalog::index_not_supported, query};
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
 use reifydb_rql_syntax::{
 	ast::{
@@ -25,14 +25,25 @@ use crate::{
 	},
 };
 
+pub(crate) fn refuse_index(index_name: Option<Fragment>) -> Result<(), ValueError> {
+	match index_name {
+		None => Ok(()),
+		Some(fragment) => Err(error!(Diagnostic {
+			fragment,
+			..index_not_supported()
+		})),
+	}
+}
+
 impl Compiler {
 	pub(crate) fn compile_from(&self, ast: AstFrom, tx: &mut Transaction<'_>) -> Result<LogicalPlan, ValueError> {
 		match ast {
 			AstFrom::Source {
 				token,
 				source,
-				..
+				index_name,
 			} => {
+				refuse_index(index_name)?;
 				let resolved_source = resolver::resolve_unresolved_source(&self.catalog, tx, &source)?;
 				match resolved_source {
 					ResolvedSource::Remote {
