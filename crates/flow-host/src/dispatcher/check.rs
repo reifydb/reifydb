@@ -4,6 +4,7 @@
 use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_flow_async::operator::host::HostContext;
 use reifydb_model::{
 	common::OperatorClass,
 	error::CoreError,
@@ -105,6 +106,13 @@ pub(crate) fn guest_timer(class: OperatorClass, kind: TimerKind) -> Result<(), V
 		}
 		.into()),
 		_ => Ok(()),
+	}
+}
+
+pub(crate) fn cells_queued(host: &mut dyn HostContext) -> Result<(), ValueError> {
+	match host.operator_queue_first(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE, Bound::Unbounded)? {
+		Some(_) => Ok(()),
+		None => internal_err!("a CellClose timer needs a queued cell, push to the cell close queue first"),
 	}
 }
 

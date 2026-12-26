@@ -189,6 +189,12 @@ const REFUSED: &[Refused] = &[
 		WINDOWED,
 	),
 	(
+		"arm of a cell close with no queued cell",
+		OperatorClass::Windowed,
+		|host| host.arm_timer(at(1), TimerKind::CellClose, &name("")),
+		"needs a queued cell",
+	),
+	(
 		"disarm of a cell close",
 		OperatorClass::Managed,
 		|host| host.disarm_timer(at(1), TimerKind::CellClose, &name("")),
@@ -713,6 +719,8 @@ fn a_windowed_guest_arms_a_cell_close() {
 	for wire in WIRES {
 		let mut fixture = Fixture::new();
 		fixture.answered(wire, OperatorClass::Windowed, |host| {
+			let close = EncodedKey::new(group(1).as_bytes().map(|byte| !byte));
+			host.operator_queue_push(KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE, vec![(close, pod(0))])?;
 			host.arm_timer(at(1), TimerKind::CellClose, &name(""))
 		});
 		let armed = TimerWheel::earliest(OPERATOR, &mut fixture.txn).unwrap();

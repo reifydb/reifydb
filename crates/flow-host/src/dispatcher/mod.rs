@@ -39,8 +39,8 @@ use reifydb_value::{
 
 use crate::{
 	dispatcher::check::{
-		batched_timers, class_framed, class_keyspace, guest_timer, is_empty_range, no_root, queue_keys,
-		queue_width, row_number_keys, windowed,
+		batched_timers, cells_queued, class_framed, class_keyspace, guest_timer, is_empty_range, no_root,
+		queue_keys, queue_width, row_number_keys, windowed,
 	},
 	emit::EmitCheck,
 };
@@ -271,6 +271,9 @@ impl HostPort for HostDispatcher<'_> {
 	fn arm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), SdkError> {
 		self.answer(|this| {
 			guest_timer(this.class, kind)?;
+			if kind == TimerKind::CellClose {
+				cells_queued(this.host)?;
+			}
 			this.host.arm_timer(due, kind, key)
 		})
 	}
