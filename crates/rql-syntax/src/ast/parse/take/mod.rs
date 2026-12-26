@@ -26,34 +26,39 @@ impl Parser {
 			self.advance()?;
 		}
 
+		let count = self.current()?;
 		let take = self.parse_node(Precedence::None)?;
 
 		if has_braces {
 			self.consume_operator(Operator::CloseCurly)?;
 		}
 
+		let unexpected = AstError::UnexpectedToken {
+			expected: "a whole number or a variable".to_string(),
+			fragment: self.tokens.fragment(&count),
+		};
+
 		match take {
-			Ast::Literal(literal) => match literal {
-				AstLiteral::Number(number) => {
-					let take_value: i64 = number.fragment.text().parse().unwrap();
-					if take_value < 0 {
-						return Err(AstError::TakeNegativeValue {
-							fragment: number.fragment.to_owned(),
-						}
-						.into());
+			Ast::Literal(AstLiteral::Number(number)) => {
+				let Ok(take_value) = number.fragment.text().parse::<i64>() else {
+					return Err(unexpected.into());
+				};
+				if take_value < 0 {
+					return Err(AstError::TakeNegativeValue {
+						fragment: number.fragment.to_owned(),
 					}
-					Ok(AstTake {
-						token: self.tokens.fragment(&token),
-						take: AstTakeValue::Literal(take_value as usize),
-					})
+					.into());
 				}
-				_ => unimplemented!(),
-			},
+				Ok(AstTake {
+					token: self.tokens.fragment(&token),
+					take: AstTakeValue::Literal(take_value as usize),
+				})
+			}
 			Ast::Variable(var) => Ok(AstTake {
 				token: self.tokens.fragment(&token),
 				take: AstTakeValue::Variable(var.token),
 			}),
-			_ => unimplemented!(),
+			_ => Err(unexpected.into()),
 		}
 	}
 }
