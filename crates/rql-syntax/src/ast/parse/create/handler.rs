@@ -13,6 +13,7 @@ use crate::{
 		identifier::{MaybeQualifiedSumTypeIdentifier, MaybeQualifiedTableIdentifier},
 		parse::Parser,
 	},
+	diagnostic::AstError,
 	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
@@ -81,6 +82,14 @@ impl Parser {
 		self.consume_keyword(Keyword::On)?;
 
 		let mut event_segments = self.parse_double_colon_separated_identifiers()?;
+
+		if event_segments.len() < 2 {
+			return Err(AstError::UnexpectedToken {
+				expected: "qualified event type (e.g. EventType::Variant)".to_string(),
+				fragment: self.tokens.fragment(&token),
+			}
+			.into());
+		}
 
 		let on_variant = event_segments.pop().unwrap().into_fragment();
 
@@ -166,14 +175,7 @@ impl Parser {
 		let mut depth = 1u32;
 		while depth > 0 {
 			if self.is_eof() {
-				let fragment = self.tokens.fragment(&self.tokens.as_slice()[body_start_pos]);
-				return Err(ValueError::from(TypeError::Ast {
-					kind: AstErrorKind::UnexpectedToken {
-						expected: "closing '}'".to_string(),
-					},
-					message: "Unexpected end of input while parsing migration body".to_string(),
-					fragment,
-				}));
+				return Err(AstError::UnexpectedEof.into());
 			}
 			match self.current()?.kind {
 				TokenKind::Operator(Operator::OpenCurly) => {
@@ -210,15 +212,7 @@ impl Parser {
 			let mut depth = 1u32;
 			while depth > 0 {
 				if self.is_eof() {
-					let fragment = self.tokens.fragment(&self.tokens.as_slice()[rb_start_pos]);
-					return Err(ValueError::from(TypeError::Ast {
-						kind: AstErrorKind::UnexpectedToken {
-							expected: "closing '}'".to_string(),
-						},
-						message: "Unexpected end of input while parsing rollback body"
-							.to_string(),
-						fragment,
-					}));
+					return Err(AstError::UnexpectedEof.into());
 				}
 				match self.current()?.kind {
 					TokenKind::Operator(Operator::OpenCurly) => {
