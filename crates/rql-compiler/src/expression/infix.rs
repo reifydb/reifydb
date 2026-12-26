@@ -84,7 +84,13 @@ impl ExpressionCompiler {
 				let func_name = match left {
 					Expression::Column(ColumnExpression(column)) => column.name,
 					Expression::Variable(var) => var.fragment,
-					_ => panic!("unexpected left-hand side in call expression"),
+					_ => {
+						return Err(AstError::UnexpectedToken {
+							expected: "function name".to_string(),
+							fragment: ast.token,
+						}
+						.into());
+					}
 				};
 				let Expression::Tuple(tuple) = right else {
 					panic!()
@@ -287,7 +293,13 @@ impl ExpressionCompiler {
 				let left = Self::compile(*ast.left)?;
 				let namespace = match &left {
 					Expression::Column(ColumnExpression(col)) => col.name.clone(),
-					other => unimplemented!("unsupported namespace expression: {other:?}"),
+					_ => {
+						return Err(AstError::UnexpectedToken {
+							expected: "namespace name".to_string(),
+							fragment: ast.token,
+						}
+						.into());
+					}
 				};
 
 				let right_ast = *ast.right;
@@ -297,6 +309,9 @@ impl ExpressionCompiler {
 			InfixOperator::AccessTable(token) => {
 				let left = Self::compile(*ast.left)?;
 				let right_ast = *ast.right;
+				if matches!(right_ast, Ast::Nop) {
+					return Err(AstError::UnexpectedEof.into());
+				}
 				let field_name = right_ast.token().to_owned();
 				let fragment = token.to_owned();
 				Ok(Expression::FieldAccess(FieldAccessExpression {
@@ -313,15 +328,10 @@ impl ExpressionCompiler {
 		right_ast: Ast,
 		full_fragment: Fragment,
 	) -> Result<Expression, ValueError> {
-		fn identifier_or_keyword_name(ast: &Ast) -> Option<String> {
-			Some(ast.token().text().to_string())
-		}
-
 		match right_ast {
+			Ast::Nop => Err(AstError::UnexpectedEof.into()),
 			Ast::Infix(infix) if matches!(infix.operator, InfixOperator::Call(_)) => {
-				let func_name = identifier_or_keyword_name(&infix.left)
-					.expect("namespace function name must be extractable");
-				let full_name = format!("{}::{}", namespace, func_name);
+				let full_name = format!("{}::{}", namespace, infix.left.token().text());
 
 				let right = Self::compile(*infix.right)?;
 				let Expression::Tuple(tuple) = right else {
@@ -363,34 +373,18 @@ impl ExpressionCompiler {
 				}))
 			}
 			other => {
-				if let Some(name) = identifier_or_keyword_name(&other) {
-					let full_name = format!("{}::{}", namespace, name);
-					Ok(Expression::Column(ColumnExpression(ColumnIdentifier {
-						object: ColumnObject::Qualified {
-							namespace: Fragment::Internal {
-								text: Arc::from("_context"),
-							},
-							name: Fragment::Internal {
-								text: Arc::from("_context"),
-							},
+				let full_name = format!("{}::{}", namespace, other.token().text());
+				Ok(Expression::Column(ColumnExpression(ColumnIdentifier {
+					object: ColumnObject::Qualified {
+						namespace: Fragment::Internal {
+							text: Arc::from("_context"),
 						},
-						name: Fragment::derived(&full_name, namespace),
-					})))
-				} else {
-					let compiled = Self::compile(other)?;
-					match compiled {
-						Expression::Column(ColumnExpression(col)) => {
-							let full_name = format!("{}::{}", namespace, col.name.text());
-							Ok(Expression::Column(ColumnExpression(ColumnIdentifier {
-								object: col.object,
-								name: Fragment::derived(&full_name, namespace),
-							})))
-						}
-						other => unimplemented!(
-							"unsupported namespace right-hand side: {other:?}"
-						),
-					}
-				}
+						name: Fragment::Internal {
+							text: Arc::from("_context"),
+						},
+					},
+					name: Fragment::derived(&full_name, namespace),
+				})))
 			}
 		}
 	}
