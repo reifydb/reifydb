@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::{
-	ringbuffer::RingBufferColumnToCreate, sumtype::SumTypeToCreate, table::TableColumnToCreate,
+use reifydb_catalog::{
+	catalog::{ringbuffer::RingBufferColumnToCreate, sumtype::SumTypeToCreate, table::TableColumnToCreate},
+	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_model::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_plan::nodes::create::CreateSumTypeNode;
+use reifydb_rql_plan::nodes::create::{CreateSumTypeNode, CreateSumTypeVariant};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -118,6 +119,40 @@ pub(crate) fn expand_sumtype_columns<C: SumTypeExpandable>(
 	Ok(expanded)
 }
 
+pub(crate) fn number_variants(
+	kind: CatalogObjectKind,
+	name: &Fragment,
+	variants: &[CreateSumTypeVariant],
+) -> Result<Vec<Variant>, ValueError> {
+	let mut numbered = Vec::with_capacity(variants.len());
+	for (position, variant) in variants.iter().enumerate() {
+		let Ok(tag) = u8::try_from(position) else {
+			return Err(CatalogError::InvalidDefinition {
+				kind,
+				name: name.text().to_string(),
+				field: "variants",
+				reason: format!("must be at most 256, got {}", variants.len()),
+				fragment: name.clone(),
+			}
+			.into());
+		};
+		let fields = variant
+			.columns
+			.iter()
+			.map(|column| Field {
+				name: column.name.to_lowercase(),
+				field_type: column.column_type.clone(),
+			})
+			.collect();
+		numbered.push(Variant {
+			tag,
+			name: variant.name.to_lowercase(),
+			fields,
+		});
+	}
+	Ok(numbered)
+}
+
 pub(crate) fn create_sumtype(
 	services: &Services,
 	txn: &mut AdminTransaction,
@@ -140,21 +175,7 @@ pub(crate) fn create_sumtype(
 		);
 	}
 
-	let mut variants = Vec::with_capacity(plan.variants.len());
-	for (tag, variant) in plan.variants.iter().enumerate() {
-		let mut fields = Vec::with_capacity(variant.columns.len());
-		for col in &variant.columns {
-			fields.push(Field {
-				name: col.name.to_lowercase(),
-				field_type: col.column_type.clone(),
-			});
-		}
-		variants.push(Variant {
-			tag: tag as u8,
-			name: variant.name.to_lowercase(),
-			fields,
-		});
-	}
+	let variants = number_variants(CatalogObjectKind::Enum, &plan.name, &plan.variants)?;
 
 	let result = services.catalog.create_sumtype(
 		txn,
