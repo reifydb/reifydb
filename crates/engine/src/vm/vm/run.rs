@@ -65,7 +65,7 @@ impl Vm {
 		let outcome = self.run_frames(services, tx, base, result);
 		match &outcome {
 			Ok(Outcome::Paused(_)) => return outcome,
-			Ok(Outcome::Done) => {}
+			Ok(Outcome::Done) => self.emitted.append(&mut self.frames[base].emitted),
 			Err(error) => self.unwind_call_frames(tx, base + 1, error),
 		}
 		self.frames.truncate(base);
@@ -172,6 +172,7 @@ impl Vm {
 		let statement = tx.context().statement;
 		let depth = self.frames.len();
 		while self.ip < instructions.len() {
+			self.symbols.memory().check()?;
 			if let Some(work) = self.suspended.take() {
 				if let Some(wait) = self.continue_suspended(services, tx, work, result)? {
 					return Ok(Step::Paused(wait));

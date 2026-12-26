@@ -31,7 +31,7 @@ use crate::vm::{
 	services::Services,
 	volcano::{
 		compile::compile_analyzed,
-		query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, query_budget},
+		query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, held_memory, query_budget},
 	},
 };
 
@@ -55,7 +55,7 @@ impl<'s> Analyzer<'s> {
 		params: Params,
 		recorder: &Recorder,
 	) -> Result<Vec<ReportRow>, ValueError> {
-		let mut symbols = SymbolTable::new();
+		let mut symbols = SymbolTable::limited(held_memory(self.services));
 		populate_symbols(&mut symbols, &params)?;
 		populate_identity(&mut symbols, &self.services.catalog, tx)?;
 		let context = Arc::new(QueryContext {

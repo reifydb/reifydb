@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use reifydb_value::byte_size::ByteSize;
 
+#[derive(Debug)]
 pub struct MemoryBudget {
 	used: AtomicU64,
 	limit: AtomicU64,

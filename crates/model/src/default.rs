@@ -15,6 +15,8 @@ pub mod query {
 
 	pub const MEMORY_LIMIT: ByteSize = ByteSize::from_gib(1);
 	pub const MEMORY_LIMIT_TESTING: ByteSize = ByteSize::from_mib(1);
+
+	pub const HELD_MEMORY_LIMIT_MIN: ByteSize = ByteSize::from_mib(512);
 }
 
 pub mod lifecycle {

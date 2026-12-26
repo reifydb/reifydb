@@ -363,7 +363,7 @@ fn same_value(a: &Value, b: &Value) -> bool {
 	}
 }
 
-fn value_heap_size(value: &Value) -> usize {
+pub fn value_heap_size(value: &Value) -> usize {
 	match value {
 		Value::Utf8(text) => text.len(),
 		Value::Blob(blob) => blob.len(),

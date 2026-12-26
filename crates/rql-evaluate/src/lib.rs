@@ -8,5 +8,6 @@
 
 pub mod error;
 pub mod expression;
+pub mod memory;
 pub mod stack;
 pub mod tree;

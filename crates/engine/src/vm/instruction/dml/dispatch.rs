@@ -270,6 +270,7 @@ impl Vm {
 				body,
 				kind: CallKind::Dispatch(dispatch),
 				result,
+				emitted,
 				..
 			}) = self.frames.last_mut()
 			else {
@@ -285,6 +286,7 @@ impl Vm {
 				let _ = self.symbols.exit_scope();
 				self.emitted_scalar = None;
 				result.clear();
+				emitted.clear();
 				dispatch.finish_handler(tx);
 			}
 			let Some(procedure) = dispatch.procedures.get(dispatch.next_handler) else {

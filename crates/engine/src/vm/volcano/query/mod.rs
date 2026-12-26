@@ -5,6 +5,7 @@ use std::{mem, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
+	default,
 	error::diagnostic::query,
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
@@ -13,7 +14,7 @@ use reifydb_model::{
 	internal_error,
 	util::budget::MemoryBudget,
 };
-use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable};
+use reifydb_rql_evaluate::{expression::context::EvalContext, memory::HeldMemory, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_assertions)]
@@ -28,6 +29,11 @@ use crate::vm::{analyze::NodeStats, services::Services, volcano::returning::Retu
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
 	let limit = services.catalog.get_config_uint64(ConfigKey::QueryBytes);
 	Arc::new(MemoryBudget::new(ByteSize::from_bytes(limit)))
+}
+
+pub fn held_memory(services: &Services) -> HeldMemory {
+	let limit = ByteSize::from_bytes(services.catalog.get_config_uint64(ConfigKey::QueryBytes));
+	HeldMemory::limited(limit.max(default::query::HELD_MEMORY_LIMIT_MIN))
 }
 
 pub(crate) fn charge_query_memory_bytes(

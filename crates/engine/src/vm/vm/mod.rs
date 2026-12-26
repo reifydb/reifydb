@@ -10,6 +10,7 @@ use std::sync::{Arc, LazyLock};
 use reifydb_model::internal_error;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
+	memory::Held,
 	stack::{SymbolTable, Variable},
 };
 use reifydb_runtime::context::statement::StatementContext;
@@ -35,6 +36,7 @@ pub struct Vm {
 	pub(crate) frames: Vec<CallFrame>,
 	pub(crate) iteration_count: usize,
 	pub(crate) stack: Stack,
+	pub(crate) emitted: Vec<Held>,
 	pub symbols: SymbolTable,
 	pub control_flow: ControlFlow,
 	pub(crate) dispatch_depth: u8,
@@ -62,7 +64,8 @@ impl Vm {
 			ip: 0,
 			frames: Vec::new(),
 			iteration_count: 0,
-			stack: Stack::new(),
+			stack: Stack::new(symbols.memory().clone()),
+			emitted: Vec::new(),
 			symbols,
 			control_flow: ControlFlow::Normal,
 			dispatch_depth: 0,

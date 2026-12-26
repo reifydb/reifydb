@@ -14,7 +14,7 @@ use reifydb_rql_compiler::{
 	compiler::{Compiled, IncrementalCompilation, constrain_policy},
 	fingerprint::request::fingerprint_request,
 };
-use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_evaluate::{memory::Held, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -34,6 +34,7 @@ use crate::vm::{
 pub(crate) struct Emitted {
 	frames: Vec<Frame>,
 	named_system_columns: Vec<Vec<SystemColumn>>,
+	held: Vec<Held>,
 }
 
 impl Emitted {
@@ -42,6 +43,7 @@ impl Emitted {
 		Self {
 			named_system_columns: vec![SystemColumn::ALL.to_vec(); frames.len()],
 			frames,
+			held: Vec::new(),
 		}
 	}
 
@@ -233,7 +235,7 @@ impl UnitCursor {
 		}))
 	}
 
-	fn record(&mut self, active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
+	fn record(&mut self, mut active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
 		self.symbols = Some(active.vm.symbols);
 		let compiled = active.unit.compiled();
 		let run_result = run_result.map_err(|mut error| {
@@ -257,6 +259,7 @@ impl UnitCursor {
 		if compiled.is_output {
 			self.saw_output = true;
 			self.output.append(&mut self.result, &compiled.named_system_columns);
+			self.output.held.append(&mut active.vm.emitted);
 		}
 		self.last = Some(active.unit);
 		Ok(())

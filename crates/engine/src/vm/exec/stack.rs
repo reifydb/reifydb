@@ -11,7 +11,11 @@ use reifydb_codec::{
 	nesting_depth::NestingDepth,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_rql_evaluate::{stack::Variable, tree::row::overlay_row};
+use reifydb_rql_evaluate::{
+	memory::Held,
+	stack::{Variable, rows_heap_size},
+	tree::row::overlay_row,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -155,9 +159,18 @@ impl Vm {
 	) -> Result<(), ValueError> {
 		let (layout, rows) = named_enums(layout, rows, services, tx)?;
 		let frame = Frame::new(&layout, rows)?;
+		let held = self.symbols.memory().hold(frame_heap_size(&frame));
+		self.emitted_by_top_frame().push(held);
 		result.push(frame);
 		self.emitted_scalar = None;
 		Ok(())
+	}
+
+	fn emitted_by_top_frame(&mut self) -> &mut Vec<Held> {
+		match self.frames.last_mut() {
+			Some(frame) => &mut frame.emitted,
+			None => &mut self.emitted,
+		}
 	}
 
 	pub(crate) fn register_enums(
@@ -227,6 +240,10 @@ impl Vm {
 
 fn record_value(fields: &[String], values: Vec<Value>) -> Value {
 	Value::record_literal(fields.iter().cloned().zip(values).collect())
+}
+
+fn frame_heap_size(frame: &Frame) -> usize {
+	size_of::<Frame>() + size_of_val(frame.layout.columns()) + rows_heap_size(&frame.rows)
 }
 
 fn single_column_layout(column: &str, field_type: &FieldType) -> Result<RowLayout, ValueError> {

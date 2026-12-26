@@ -3,7 +3,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, value_heap_size},
+};
 use reifydb_model::{internal, internal_error};
 use reifydb_rql_plan::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
@@ -28,7 +31,12 @@ use reifydb_value::{
 	},
 };
 
-use crate::{error::EvaluateError, expression::context::EvalContext, stack::infer::Infer};
+use crate::{
+	error::EvaluateError,
+	expression::context::EvalContext,
+	memory::{Held, HeldMemory},
+	stack::infer::Infer,
+};
 
 mod infer;
 
@@ -184,6 +192,24 @@ impl Variable {
 		}
 	}
 
+	pub fn heap_size(&self) -> usize {
+		match self {
+			Variable::Scalar {
+				value,
+				..
+			} => value_heap_size(value),
+			Variable::Rows {
+				rows,
+				..
+			}
+			| Variable::ForIterator {
+				rows,
+				..
+			} => rows_heap_size(rows),
+			Variable::Closure(closure) => closure.captured.values().map(Variable::heap_size).sum(),
+		}
+	}
+
 	pub fn as_rows(&self) -> Option<(&Arc<RowLayout>, &Arc<Vec<Row>>)> {
 		match self {
 			Variable::Rows {
@@ -193,6 +219,10 @@ impl Variable {
 			_ => None,
 		}
 	}
+}
+
+pub fn rows_heap_size(rows: &[Row]) -> usize {
+	rows.iter().map(Row::charge_size).sum()
 }
 
 pub(crate) fn own_type(value: &Value) -> FieldType {
@@ -205,6 +235,7 @@ pub(crate) fn own_type(value: &Value) -> FieldType {
 #[derive(Debug, Clone)]
 pub struct SymbolTable {
 	inner: Arc<SymbolTableInner>,
+	memory: HeldMemory,
 }
 
 #[derive(Debug, Clone)]
@@ -247,10 +278,15 @@ struct Scope {
 struct VariableBinding {
 	variable: Variable,
 	mutable: bool,
+	_held: Held,
 }
 
 impl SymbolTable {
 	pub fn new() -> Self {
+		Self::limited(HeldMemory::default())
+	}
+
+	pub fn limited(memory: HeldMemory) -> Self {
 		let global_scope = Scope {
 			variables: HashMap::new(),
 		};
@@ -261,7 +297,12 @@ impl SymbolTable {
 				functions: HashMap::new(),
 				enums: HashMap::new(),
 			}),
+			memory,
 		}
+	}
+
+	pub fn memory(&self) -> &HeldMemory {
+		&self.memory
 	}
 
 	pub fn enter_scope(&mut self) {
@@ -294,6 +335,7 @@ impl SymbolTable {
 	}
 
 	pub fn reassign(&mut self, name: String, variable: Variable) -> Result<(), ValueError> {
+		let held = self.memory.hold(variable.heap_size());
 		let inner = Arc::make_mut(&mut self.inner);
 
 		for scope in inner.scopes.iter_mut().rev() {
@@ -310,6 +352,7 @@ impl SymbolTable {
 					VariableBinding {
 						variable,
 						mutable,
+						_held: held,
 					},
 				);
 				return Ok(());
@@ -328,6 +371,7 @@ impl SymbolTable {
 		variable: Variable,
 		mutable: bool,
 	) -> Result<(), ValueError> {
+		let held = self.memory.hold(variable.heap_size());
 		let inner = Arc::make_mut(&mut self.inner);
 		let current_scope = inner.scopes.last_mut().unwrap();
 
@@ -336,9 +380,22 @@ impl SymbolTable {
 			VariableBinding {
 				variable,
 				mutable,
+				_held: held,
 			},
 		);
 		Ok(())
+	}
+
+	pub fn advance_iterator(&mut self, name: &str) {
+		let scopes = &mut Arc::make_mut(&mut self.inner).scopes;
+		let binding = scopes.iter_mut().rev().find_map(|scope| scope.variables.get_mut(name));
+		if let Some(Variable::ForIterator {
+			index,
+			..
+		}) = binding.map(|binding| &mut binding.variable)
+		{
+			*index += 1;
+		}
 	}
 
 	pub fn get(&self, name: &str) -> Option<&Variable> {

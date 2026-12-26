@@ -33,6 +33,7 @@ use crate::{
 			units::{UnitCursor, unexecuted_result},
 		},
 		services::{EngineConfig, Services},
+		volcano::query::held_memory,
 	},
 };
 #[cfg(not(reifydb_single_threaded))]
@@ -95,7 +96,7 @@ impl RqlExecutor for Executor {
 impl Executor {
 	#[instrument(name = "executor::setup_symbols", level = "trace", skip_all)]
 	fn setup_symbols(&self, params: &Params, tx: &mut Transaction<'_>) -> Result<SymbolTable, ValueError> {
-		let mut symbols = SymbolTable::new();
+		let mut symbols = SymbolTable::limited(held_memory(&self.0));
 		populate_symbols(&mut symbols, params)?;
 		populate_identity(&mut symbols, &self.catalog, tx)?;
 		Ok(symbols)

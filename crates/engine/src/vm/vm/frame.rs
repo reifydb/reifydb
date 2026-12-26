@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::frame::Frame;
 use reifydb_model::internal_error;
 use reifydb_rql_compiler::compiler::Compiled;
-use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_evaluate::{memory::Held, stack::Variable};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
@@ -29,6 +29,7 @@ pub(crate) struct CallFrame {
 	pub(crate) return_ip: usize,
 	pub(crate) kind: CallKind,
 	pub(crate) result: Vec<Frame>,
+	pub(crate) emitted: Vec<Held>,
 	pub(crate) scope_depth: usize,
 	pub(crate) params_hidden: bool,
 	pub(crate) emitted_scalar: Option<(Variable, String)>,
@@ -74,6 +75,7 @@ impl Vm {
 			return_ip: self.ip,
 			kind: CallKind::Base,
 			result: Vec::new(),
+			emitted: Vec::new(),
 			scope_depth: self.symbols.scope_depth(),
 			params_hidden: self.params_hidden,
 			emitted_scalar: None,
@@ -92,6 +94,7 @@ impl Vm {
 			return_ip: self.ip,
 			kind,
 			result: Vec::new(),
+			emitted: Vec::new(),
 			scope_depth: self.symbols.scope_depth(),
 			params_hidden: self.params_hidden,
 			emitted_scalar: self.emitted_scalar.take(),

@@ -107,14 +107,7 @@ impl Vm {
 		};
 		self.symbols.set(clean_name.to_string(), variable, true)?;
 
-		self.symbols.reassign(
-			iter_key,
-			Variable::ForIterator {
-				layout,
-				rows,
-				index: index + 1,
-			},
-		)?;
+		self.symbols.advance_iterator(&iter_key);
 		Ok(false)
 	}
 }
