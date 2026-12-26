@@ -35,6 +35,9 @@ sweep-dry: SWEEP_SESSIONS := du -shc
 sweep-dry: sweep
 
 sweep-auto:
-	@[ -n "$(SWEEP_SKIP)" ] && exit 0; cargo sweep --help >/dev/null 2>&1 \
-		&& $(MAKE) --no-print-directory sweep \
-		|| echo "⏭️  Skipping sweep (cargo-sweep not installed; run: make sweep-install)"
+	@if [ -n "$(SWEEP_SKIP)" ]; then exit 0; fi; \
+	if ! cargo sweep --help >/dev/null 2>&1; then \
+		echo "⏭️  Skipping sweep (cargo-sweep not installed; run: make sweep-install)"; \
+		exit 0; \
+	fi; \
+	$(MAKE) --no-print-directory sweep
