@@ -10,9 +10,12 @@ use reifydb_rql_syntax::ast::identifier::MaybeQualifiedDeferredViewIdentifier;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, CreateDeferredWindowedViewGroupNode, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{Compiler, CreateDeferredWindowedViewGroupNode, PhysicalPlan},
+	},
 };
 
 #[derive(Debug)]
@@ -42,7 +45,13 @@ impl Compiler {
 			} else {
 				Some(self.resolve_view_namespace(rx, &member.view)?)
 			};
-			let as_clause = self.compile(rx, member.as_clause)?.unwrap();
+			let Some(as_clause) = self.compile(rx, member.as_clause)? else {
+				return Err(RqlError::MissingInput {
+					operator: "create deferred windowed view group",
+					fragment: Fragment::internal("create deferred windowed view group"),
+				}
+				.into());
+			};
 			members.push(WindowedViewGroupMember {
 				namespace: member_namespace,
 				view: member.view.name.to_owned(),
