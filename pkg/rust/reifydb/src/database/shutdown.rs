@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
 #[cfg(all(feature = "sub_flow", not(reifydb_single_threaded)))]
 use std::thread::sleep;
+use std::{mem, sync::Arc};
 
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
@@ -34,9 +34,11 @@ impl Database {
 
 		info!("Stopping system");
 
+		let mut errors = ShutdownErrors::new("database");
+		self.run_stop_hooks(&mut errors);
+
 		self.engine.set_shutting_down();
 
-		let mut errors = ShutdownErrors::new("database");
 		if drain {
 			self.drain_ephemeral_subscriptions(Duration::from_seconds(10).unwrap());
 		}
@@ -52,6 +54,13 @@ impl Database {
 		errors.step("engine", self.engine.shutdown());
 		self.mark_stopped();
 		errors.finish()
+	}
+
+	fn run_stop_hooks(&self, errors: &mut ShutdownErrors) {
+		let hooks = mem::take(&mut *self.stop_hooks.lock());
+		for hook in hooks.into_iter().rev() {
+			errors.step("stop hook", hook());
+		}
 	}
 
 	fn flush_stores(&self, errors: &mut ShutdownErrors) {

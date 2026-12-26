@@ -22,6 +22,7 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	pool::Pools,
 	shutdown::Shutdown,
+	sync::mutex::Mutex,
 };
 use reifydb_sub_api::subsystem::HealthStatus;
 #[cfg(feature = "sub_flow")]
@@ -53,6 +54,8 @@ mod durable_consume;
 mod ephemeral_subscribe;
 mod shutdown;
 
+type StopHook = Box<dyn FnOnce() -> Result<(), ValueError> + Send>;
+
 pub struct Database {
 	engine: StandardEngine,
 	auth_service: AuthService,
@@ -64,6 +67,7 @@ pub struct Database {
 	running: bool,
 	fast_shutdown: bool,
 	owned_runtime: Option<Runtime>,
+	stop_hooks: Mutex<Vec<StopHook>>,
 }
 
 impl Database {
@@ -116,6 +120,7 @@ impl Database {
 			running: true,
 			fast_shutdown: false,
 			owned_runtime: Some(owned_runtime),
+			stop_hooks: Mutex::new(Vec::new()),
 		}
 	}
 
@@ -173,6 +178,14 @@ impl Database {
 
 	pub fn subsystem_count(&self) -> usize {
 		self.subsystems.subsystem_count()
+	}
+
+	pub fn on_stop<F>(&self, hook: F)
+	where
+		F: FnOnce() -> Result<(), ValueError> + Send + 'static,
+	{
+		assert!(self.running, "a stop hook was added to a stopped database");
+		self.stop_hooks.lock().push(Box::new(hook));
 	}
 
 	#[instrument(name = "api::database::stop", level = "info", skip(self))]
