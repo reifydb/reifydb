@@ -25,6 +25,7 @@ use crate::{
 	tree::{
 		Call, Construct, Kind, Node,
 		bind::{Binder, bool_field, constant_of, operator::is_enum, typed_field},
+		eval::Run,
 	},
 };
 
@@ -181,10 +182,14 @@ impl Binder<'_, '_> {
 		let declared = function.return_type_of(&types);
 		let field = routine_field(display_label(expression).text(), &declared);
 		let empty = Row::new(Default::default(), Default::default());
+		let run = Run {
+			statement: self.ctx.statement,
+			memory: self.ctx.symbols.memory(),
+		};
 		let mut constants = Vec::with_capacity(args.len());
 		for arg in &args {
 			constants.push(match &arg.kind {
-				Kind::Constant(_) => Some(arg.eval(&empty, self.ctx.statement)?),
+				Kind::Constant(_) => Some(arg.eval(&empty, &run)?),
 				_ => None,
 			});
 		}

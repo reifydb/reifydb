@@ -26,6 +26,7 @@ use crate::{
 		compare::{compare_widened, decimal_unscaled, widen_value},
 		compile::{enforce_value_constraint, is_truthy, list_contains, wrap_cast_error},
 	},
+	memory::HeldMemory,
 	tree::{
 		Call, Compare, Kind, Logic, Members, Node, Tree,
 		cell::{Shape, conforms, refit},
@@ -36,9 +37,18 @@ use crate::{
 	},
 };
 
+pub(crate) struct Run<'a> {
+	pub(crate) statement: &'a StatementContext,
+	pub(crate) memory: &'a HeldMemory,
+}
+
 impl Tree {
 	pub fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
-		self.root.eval(row, statement)
+		let run = Run {
+			statement,
+			memory: &self.memory,
+		};
+		self.root.eval(row, &run)
 	}
 }
 
@@ -106,8 +116,8 @@ fn field_not_found(field: &str) -> ValueError {
 }
 
 impl Node {
-	pub(crate) fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
-		Ok(match (&self.shape, self.compute(row, statement)?) {
+	pub(crate) fn eval(&self, row: &Row, run: &Run<'_>) -> Result<Value, ValueError> {
+		Ok(match (&self.shape, self.compute(row, run)?) {
 			(
 				_,
 				Value::None {
@@ -126,7 +136,7 @@ impl Node {
 		}
 	}
 
-	fn compute(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
+	fn compute(&self, row: &Row, run: &Run<'_>) -> Result<Value, ValueError> {
 		match &self.kind {
 			Kind::Slot(slot) => Ok(row.value(*slot)),
 			Kind::Constant(value) => Ok(value.clone()),
@@ -138,8 +148,9 @@ impl Node {
 				arith,
 				fragment,
 			} => {
-				let left_value = left.eval(row, statement)?;
-				let right_value = right.eval(row, statement)?;
+				let left_value = left.eval(row, run)?;
+				let _held = run.memory.hold_operand(&left_value)?;
+				let right_value = right.eval(row, run)?;
 				how.eval(arith, *op, (&left_value, &left.shape), (&right_value, &right.shape), fragment)
 			}
 			Kind::Prefix {
@@ -147,7 +158,7 @@ impl Node {
 				inner,
 				fragment,
 			} => {
-				let value = inner.eval(row, statement)?;
+				let value = inner.eval(row, run)?;
 				conforms(&inner.shape, &value)?;
 				prefix_value(operator, &value, &inner.shape, fragment)?.ok_or_else(|| {
 					internal_error!(
@@ -156,7 +167,7 @@ impl Node {
 					)
 				})
 			}
-			Kind::Not(inner) => Ok(match truth(&inner.eval(row, statement)?)? {
+			Kind::Not(inner) => Ok(match truth(&inner.eval(row, run)?)? {
 				Some(value) => Value::Bool(!value),
 				None => self.bool_none(),
 			}),
@@ -166,11 +177,11 @@ impl Node {
 				right,
 			} => {
 				let decides = matches!(op, Logic::Or);
-				let left = truth(&left.eval(row, statement)?)?;
+				let left = truth(&left.eval(row, run)?)?;
 				if left == Some(decides) {
 					return Ok(Value::Bool(decides));
 				}
-				let right = truth(&right.eval(row, statement)?)?;
+				let right = truth(&right.eval(row, run)?)?;
 				Ok(match (left, right) {
 					(_, Some(right)) if right == decides => Value::Bool(decides),
 					(Some(_), Some(_)) => Value::Bool(!decides),
@@ -181,8 +192,8 @@ impl Node {
 				left,
 				right,
 			} => {
-				let left = truth(&left.eval(row, statement)?)?;
-				let right = truth(&right.eval(row, statement)?)?;
+				let left = truth(&left.eval(row, run)?)?;
+				let right = truth(&right.eval(row, run)?)?;
 				Ok(match (left, right) {
 					(Some(left), Some(right)) => Value::Bool(left ^ right),
 					_ => self.bool_none(),
@@ -194,8 +205,9 @@ impl Node {
 				left,
 				right,
 			} => {
-				let left_value = left.eval(row, statement)?;
-				let right_value = right.eval(row, statement)?;
+				let left_value = left.eval(row, run)?;
+				let _held = run.memory.hold_operand(&left_value)?;
+				let right_value = right.eval(row, run)?;
 				if is_none(&left_value) || is_none(&right_value) {
 					return Ok(self.bool_none());
 				}
@@ -235,9 +247,11 @@ impl Node {
 				upper,
 				targets: (lower_target, upper_target),
 			} => {
-				let evaluated = refit(value.eval(row, statement)?, &value.shape)?;
-				let low = refit(lower.eval(row, statement)?, &lower.shape)?;
-				let high = refit(upper.eval(row, statement)?, &upper.shape)?;
+				let evaluated = refit(value.eval(row, run)?, &value.shape)?;
+				let _held = run.memory.hold_operand(&evaluated)?;
+				let low = refit(lower.eval(row, run)?, &lower.shape)?;
+				let _held_low = run.memory.hold_operand(&low)?;
+				let high = refit(upper.eval(row, run)?, &upper.shape)?;
 				let ge = bound(&BinaryOp::GreaterThanEqual, &evaluated, low, lower_target)?;
 				let le = bound(&BinaryOp::LessThanEqual, &evaluated, high, upper_target)?;
 				Ok(match (ge, le) {
@@ -253,7 +267,7 @@ impl Node {
 				target,
 				fragment,
 			} => {
-				let value = inner.eval(row, statement)?;
+				let value = inner.eval(row, run)?;
 				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to) {
 					true => value,
 					false => {
@@ -271,18 +285,18 @@ impl Node {
 			Kind::Widen {
 				inner,
 				target,
-			} => widen_value(inner.eval(row, statement)?, target),
+			} => widen_value(inner.eval(row, run)?, target),
 			Kind::If {
 				arms,
 				otherwise,
 			} => {
 				for (condition, branch) in arms {
-					if is_truthy(&condition.eval(row, statement)?) {
-						return branch.eval(row, statement);
+					if is_truthy(&condition.eval(row, run)?) {
+						return branch.eval(row, run);
 					}
 				}
 				match otherwise {
-					Some(branch) => branch.eval(row, statement),
+					Some(branch) => branch.eval(row, run),
 					None => Ok(self.none.clone()),
 				}
 			}
@@ -292,7 +306,7 @@ impl Node {
 			} => {
 				let mut found = Some(false);
 				for test in tests {
-					match truth(&test.eval(row, statement)?)? {
+					match truth(&test.eval(row, run)?)? {
 						Some(true) => {
 							found = Some(true);
 							break;
@@ -314,14 +328,15 @@ impl Node {
 			} => {
 				let found = match members {
 					Members::Never => None,
-					Members::EnumText(items) => enum_text(&value.eval(row, statement)?)
-						.map(|text| items.contains(&text)),
+					Members::EnumText(items) => {
+						enum_text(&value.eval(row, run)?).map(|text| items.contains(&text))
+					}
 					Members::Target {
 						precision,
 						scale,
 						items,
 					} => {
-						let evaluated = value.eval(row, statement)?;
+						let evaluated = value.eval(row, run)?;
 						match is_none(&evaluated) {
 							true => None,
 							false => {
@@ -338,7 +353,7 @@ impl Node {
 						target,
 						items,
 					} => {
-						let evaluated = value.eval(row, statement)?;
+						let evaluated = value.eval(row, run)?;
 						match is_none(&evaluated) {
 							true => None,
 							false => {
@@ -367,10 +382,11 @@ impl Node {
 				value,
 				items,
 			} => {
-				let list = value.eval(row, statement)?;
+				let list = value.eval(row, run)?;
+				let _held = run.memory.hold_operand(&list)?;
 				let mut contained = true;
 				for item in items {
-					let element = refit(item.eval(row, statement)?, &item.shape)?;
+					let element = refit(item.eval(row, run)?, &item.shape)?;
 					contained &= list_contains(&list, &element);
 				}
 				Ok(Value::Bool(contained))
@@ -380,16 +396,14 @@ impl Node {
 				items,
 				built,
 			} => {
-				let mut values = Vec::with_capacity(items.len());
-				for item in items {
-					values.push(item.eval(row, statement)?);
-				}
+				let evaluated = items.iter().map(|item| item.eval(row, run));
+				let values = run.memory.collect(items.len(), evaluated)?;
 				NestingDepth::check(&values)?;
 				Ok(shape.value(values, *built))
 			}
 			Kind::Projection(columns) => {
 				for column in columns {
-					column.eval(row, statement)?;
+					column.eval(row, run)?;
 				}
 				Err(expected_single_column(columns.len()))
 			}
@@ -397,7 +411,7 @@ impl Node {
 				object,
 				field,
 			} => {
-				object.eval(row, statement)?;
+				object.eval(row, run)?;
 				Err(field_not_found(field))
 			}
 			Kind::IsVariant {
@@ -413,22 +427,20 @@ impl Node {
 					other.get_type()
 				)),
 			},
-			Kind::Call(call) => call.eval(row, statement),
+			Kind::Call(call) => call.eval(row, run),
 		}
 	}
 }
 
 impl Call {
-	fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
-		let mut values = Vec::with_capacity(self.args.len());
-		for arg in &self.args {
-			values.push(arg.eval(row, statement)?);
-		}
+	fn eval(&self, row: &Row, run: &Run<'_>) -> Result<Value, ValueError> {
+		let evaluated = self.args.iter().map(|arg| arg.eval(row, run));
+		let values = run.memory.collect(self.args.len(), evaluated)?;
 		let mut function_ctx = FunctionContext {
 			fragment: self.fragment.clone(),
 			identity: self.identity,
 			runtime_context: &self.runtime_context,
-			statement,
+			statement: run.statement,
 			input_types: &self.input_types,
 		};
 		Ok(call_value(

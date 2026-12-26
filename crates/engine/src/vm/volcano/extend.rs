@@ -210,8 +210,11 @@ impl ExtendNode {
 	fn extend_row(&self, kept: Row) -> Result<Row, ValueError> {
 		let mut current = kept;
 		current.reserve_overlay(self.projections.len());
+		let mut growing = self.context.symbols.memory().growing();
+		growing.add_row(&current)?;
 		for projection in &self.projections {
 			let value = projection.eval(&current, &self.context, false)?;
+			growing.add(&value)?;
 			current.push_overlay(value);
 		}
 		Ok(current)
@@ -307,11 +310,8 @@ impl QueryNode for ExtendWithoutInputNode {
 			return Ok(Next::Done);
 		}
 		self.done = true;
-		let values = self
-			.exprs
-			.iter()
-			.map(|expr| expr.eval(&self.source, &self.context.statement))
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let evaluated = self.exprs.iter().map(|expr| expr.eval(&self.source, &self.context.statement));
+		let values = self.context.symbols.memory().collect(self.exprs.len(), evaluated)?;
 		Ok(Next::Row(overlay_row(values)))
 	}
 

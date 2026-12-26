@@ -18,7 +18,10 @@ use reifydb_rql_expression::{
 };
 use reifydb_value::fragment::Fragment;
 
-use crate::stack::{Callable, SymbolTable};
+use crate::{
+	memory::Held,
+	stack::{Callable, SymbolTable, Variable},
+};
 
 pub struct ExtractedUdf {
 	pub callable: Callable,
@@ -26,6 +29,7 @@ pub struct ExtractedUdf {
 	pub result_column: Fragment,
 	pub name: String,
 	pub fragment: Fragment,
+	_held: Held,
 }
 
 pub fn extract_udf_calls(
@@ -53,12 +57,16 @@ fn rewrite_expr(
 			let rewritten_args = rw_vec(&call.args, symbols, counter, extracted);
 			let function_name = call.func.0.text();
 
-			if let Some(callable) = symbols.resolve_callable(function_name) {
+			if symbols.memory().check().is_ok()
+				&& let Some(callable) = symbols.resolve_callable(function_name)
+			{
+				let captured = callable.captured.values().map(Variable::heap_size).sum();
 				let col_name = Fragment::internal(format!("__udf_{}", counter));
 				*counter += 1;
 
 				extracted.push(ExtractedUdf {
 					callable,
+					_held: symbols.memory().hold(captured),
 					arg_expressions: rewritten_args,
 					result_column: col_name.clone(),
 					name: function_name.to_string(),

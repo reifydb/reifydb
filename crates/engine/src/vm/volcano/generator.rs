@@ -160,10 +160,12 @@ fn refuse_unknown(function_name: &Fragment) -> Result<GeneratorNode, ValueError>
 fn eval_params(expressions: &[Expression], context: &QueryContext) -> Result<Vec<(TypeSpec, Value)>, ValueError> {
 	let session = eval_context_from_query(context);
 	let evaluation_ctx = session.with_eval_empty();
+	let mut growing = context.symbols.memory().growing();
 	expressions
 		.iter()
 		.map(|expression| {
 			let (field_type, value) = eval_constant(expression, &evaluation_ctx)?;
+			growing.add(&value)?;
 			Ok((
 				TypeSpec {
 					value_type: field_type.value_type,

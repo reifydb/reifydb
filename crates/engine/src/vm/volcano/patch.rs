@@ -201,8 +201,12 @@ impl QueryNode for PatchNode {
 			return Ok(Next::Done);
 		};
 		let mut values = Vec::with_capacity(self.projections.len());
+		let mut growing = self.context.symbols.memory().growing();
+		growing.add_row(&row)?;
 		for projection in &self.projections {
-			values.push(projection.eval(&row, &self.context, true)?);
+			let value = projection.eval(&row, &self.context, true)?;
+			growing.add(&value)?;
+			values.push(value);
 		}
 		let mut row = kept_row(row, self.kept)?;
 		row.extend_overlay(values);

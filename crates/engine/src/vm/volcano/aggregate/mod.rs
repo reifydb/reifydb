@@ -256,7 +256,8 @@ impl AggregateNode {
 	}
 
 	fn eval_inputs(&self, row: &Row, context: &QueryContext) -> Result<Vec<Value>, ValueError> {
-		self.inputs.iter().map(|expression| expression.eval(row, &context.statement)).collect()
+		let evaluated = self.inputs.iter().map(|expression| expression.eval(row, &context.statement));
+		context.symbols.memory().collect(self.inputs.len(), evaluated)
 	}
 
 	fn update_slots(&mut self, group: GroupId, row: &Row, values: &[Value]) -> Result<(), ValueError> {
@@ -294,19 +295,23 @@ impl AggregateNode {
 		context: &QueryContext,
 	) -> Result<Vec<Row>, ValueError> {
 		let mut rows = Vec::with_capacity(groups.len());
+		let mut growing = context.symbols.memory().growing();
 		for group in 0..groups.len() {
 			let key_values = groups
 				.key_values(GroupId(group as u32))
 				.ok_or_else(|| internal_error!("group {} has no key values", group))?;
 			let slot_row = overlay_row(slot_values.iter().map(|values| values[group].clone()));
-			let values = self
-				.outputs
-				.iter()
-				.map(|output| match output {
-					Output::Group(index) => Ok(key_values[*index].clone()),
-					Output::Computed(expression) => expression.eval(&slot_row, &context.statement),
-				})
-				.collect::<Result<Vec<_>, ValueError>>()?;
+			let mut values = Vec::with_capacity(self.outputs.len());
+			for output in &self.outputs {
+				let value = match output {
+					Output::Group(index) => key_values[*index].clone(),
+					Output::Computed(expression) => {
+						expression.eval(&slot_row, &context.statement)?
+					}
+				};
+				growing.add(&value)?;
+				values.push(value);
+			}
 			rows.push(overlay_row(values));
 		}
 		Ok(rows)

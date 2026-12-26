@@ -349,10 +349,9 @@ impl QueryNode for MapNode {
 		let Some(row) = pull!(self.input.next(rx, ctx)) else {
 			return Ok(Next::Done);
 		};
-		let mut values = Vec::with_capacity(self.projections.len() + self.system.len());
-		for projection in &self.projections {
-			values.push(projection.eval(&row, &self.context, false)?);
-		}
+		let capacity = self.projections.len() + self.system.len();
+		let evaluated = self.projections.iter().map(|projection| projection.eval(&row, &self.context, false));
+		let mut values = self.context.symbols.memory().collect(capacity, evaluated)?;
 		values.extend(self.system.iter().map(|slot| row.value(*slot)));
 		Ok(Next::Row(overlay_row(values)))
 	}
@@ -412,11 +411,8 @@ impl QueryNode for MapWithoutInputNode {
 			return Ok(Next::Done);
 		}
 		self.done = true;
-		let values = self
-			.exprs
-			.iter()
-			.map(|expr| expr.eval(&self.source, &self.context.statement))
-			.collect::<Result<Vec<_>, ValueError>>()?;
+		let evaluated = self.exprs.iter().map(|expr| expr.eval(&self.source, &self.context.statement));
+		let values = self.context.symbols.memory().collect(self.exprs.len(), evaluated)?;
 		Ok(Next::Row(overlay_row(values)))
 	}
 

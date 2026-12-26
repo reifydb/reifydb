@@ -17,7 +17,7 @@ use reifydb_model::{
 		rows::{typed_column, typed_rows},
 	},
 };
-use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::eval_constant};
+use reifydb_rql_evaluate::{expression::context::EvalContext, memory::GrowingRow, tree::row::eval_constant};
 use reifydb_rql_expression::AliasExpression;
 use reifydb_value::{
 	error::ValueError,
@@ -105,6 +105,7 @@ struct SourceColumns<'a> {
 	series_tag: Option<&'a SumType>,
 	rows: Vec<HashMap<String, &'a AliasExpression>>,
 	columns: Vec<NamedColumn>,
+	growing: GrowingRow<'a>,
 }
 
 impl SourceColumns<'_> {
@@ -115,6 +116,7 @@ impl SourceColumns<'_> {
 			self.series_tag,
 			&self.rows,
 			column_name,
+			&mut self.growing,
 		)?;
 		self.columns.push((column_name.text().to_string(), field_type, values));
 		Ok(())
@@ -174,6 +176,7 @@ impl InlineRows {
 		session: &EvalContext<'_>,
 		rows_data: &[HashMap<String, &AliasExpression>],
 		column_name: &str,
+		growing: &mut GrowingRow<'_>,
 	) -> Result<EvaluatedColumnValues, ValueError> {
 		let mut all_values = Vec::new();
 		let mut first_value_type: Option<ValueType> = None;
@@ -187,6 +190,7 @@ impl InlineRows {
 				if first_value_type.is_none() && !matches!(value, Value::None { .. }) {
 					first_value_type = Some(evaluated_type.clone());
 				}
+				growing.add(&value)?;
 				all_values.push((value, evaluated_type, alias_expr.expression.full_fragment_owned()));
 			} else {
 				all_values.push((Value::none(), ValueType::Any, Fragment::none()));
@@ -327,9 +331,10 @@ impl InlineRows {
 		let session = eval_context_from_query(ctx);
 
 		let mut columns = Vec::new();
+		let mut growing = ctx.symbols.memory().growing();
 
 		for column_name in all_columns {
-			Self::infer_column(&session, &rows_data, column_name, &mut columns)?;
+			Self::infer_column(&session, &rows_data, column_name, &mut columns, &mut growing)?;
 		}
 
 		typed_rows(columns)
@@ -340,8 +345,10 @@ impl InlineRows {
 		rows_data: &[HashMap<String, &AliasExpression>],
 		column_name: String,
 		columns: &mut Vec<NamedColumn>,
+		growing: &mut GrowingRow<'_>,
 	) -> Result<(), ValueError> {
-		let (all_values, first_value_type) = Self::eval_column_values(session, rows_data, &column_name)?;
+		let (all_values, first_value_type) =
+			Self::eval_column_values(session, rows_data, &column_name, growing)?;
 
 		let (field_type, values) =
 			Self::materialize_inferred_column(session, &all_values, first_value_type, &column_name)?;
@@ -364,6 +371,7 @@ impl InlineRows {
 			series_tag,
 			rows,
 			columns,
+			growing: ctx.symbols.memory().growing(),
 		};
 
 		for column_name in headers {
@@ -396,6 +404,7 @@ impl InlineRows {
 		series_tag: Option<&SumType>,
 		rows_data: &[HashMap<String, &AliasExpression>],
 		column_name: &Fragment,
+		growing: &mut GrowingRow<'_>,
 	) -> Result<TypedColumn, ValueError> {
 		let table_column = source.columns().iter().find(|col| col.name == column_name.text());
 		let column_type = table_column.map_or(TypeSpec::bare(ValueType::Uint8), |tc| TypeSpec {
@@ -412,7 +421,9 @@ impl InlineRows {
 				});
 
 				if table_column.is_some() {
-					column_data.push(evaluate_for_write(&alias_expr.expression, &eval_ctx)?);
+					let value = evaluate_for_write(&alias_expr.expression, &eval_ctx)?;
+					growing.add(&value)?;
+					column_data.push(value);
 				} else {
 					let (_, value) = eval_constant(&alias_expr.expression, &eval_ctx)?;
 					if matches!(value, Value::None { .. }) {

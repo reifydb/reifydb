@@ -85,7 +85,7 @@ impl UdfEvalNode {
 		rx: &mut Transaction<'_>,
 		mode: Mode<'_>,
 	) -> Result<(Box<dyn QueryNode>, Vec<Expression>, Vec<String>), ValueError> {
-		let (rewritten, udf_calls) = extract_calls(expressions, context);
+		let (rewritten, udf_calls) = extract_calls(expressions, context)?;
 		if udf_calls.is_empty() {
 			return keep_unwrapped(input, expressions);
 		}
@@ -114,8 +114,11 @@ impl UdfEvalNode {
 
 	fn eval_arguments(&self, call: &BoundUdfCall, current: &Row) -> Result<Vec<(Value, FieldType)>, ValueError> {
 		let mut values = Vec::with_capacity(call.args.len());
+		let mut growing = self.context.symbols.memory().growing();
 		for arg in &call.args {
-			values.push((arg.eval(current, &self.context.statement)?, arg.field_type()?));
+			let value = arg.eval(current, &self.context.statement)?;
+			growing.add(&value)?;
+			values.push((value, arg.field_type()?));
 		}
 		Ok(values)
 	}
@@ -126,13 +129,20 @@ impl UdfEvalNode {
 		mut values: Vec<Value>,
 		first: usize,
 	) -> Result<Next, ValueError> {
+		let context = Arc::clone(&self.context);
+		let mut growing = context.symbols.memory().growing();
+		values.iter().try_for_each(|value| growing.add(value))?;
 		for index in first..self.calls.len() {
 			let call = &self.calls[index];
 			let current = copy_row(&values);
 			let mut run = self.start_call(call, &current)?;
 			match run.start(rx, &self.context, &call.udf)? {
 				Outcome::Paused(wait) => return Ok(self.pause(values, index, run, wait)),
-				Outcome::Done => values.push(self.finish_call(call, run)?),
+				Outcome::Done => {
+					let value = self.finish_call(call, run)?;
+					growing.add(&value)?;
+					values.push(value);
+				}
 			}
 		}
 		Ok(Next::Row(overlay_row(values)))
@@ -231,7 +241,10 @@ fn keep_unwrapped(input: Box<dyn QueryNode>, expressions: &[Expression]) -> Resu
 	Ok((input, expressions.to_vec(), Vec::new()))
 }
 
-fn extract_calls(expressions: &[Expression], context: &QueryContext) -> (Vec<Expression>, Vec<ExtractedUdf>) {
+fn extract_calls(
+	expressions: &[Expression],
+	context: &QueryContext,
+) -> Result<(Vec<Expression>, Vec<ExtractedUdf>), ValueError> {
 	let mut counter = 0;
 	let mut udf_calls = Vec::new();
 	let mut rewritten = Vec::with_capacity(expressions.len());
@@ -252,7 +265,8 @@ fn extract_calls(expressions: &[Expression], context: &QueryContext) -> (Vec<Exp
 		rewritten.push(named);
 		udf_calls.extend(udfs);
 	}
-	(rewritten, udf_calls)
+	context.symbols.memory().check()?;
+	Ok((rewritten, udf_calls))
 }
 
 fn cast_arguments(
@@ -309,7 +323,7 @@ pub(crate) fn evaluate_udfs_no_input(
 	ctx: &QueryContext,
 	rx: &mut Transaction<'_>,
 ) -> Result<Option<(Vec<Expression>, RowLayout, Row)>, ValueError> {
-	let (rewritten, udf_calls) = extract_calls(expressions, ctx);
+	let (rewritten, udf_calls) = extract_calls(expressions, ctx)?;
 	if udf_calls.is_empty() {
 		return Ok(None);
 	}

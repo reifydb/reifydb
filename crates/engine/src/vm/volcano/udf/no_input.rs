@@ -4,6 +4,7 @@
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_rql_evaluate::{
 	expression::udf_extract::ExtractedUdf,
+	memory::GrowingRow,
 	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_rql_expression::Expression;
@@ -37,6 +38,7 @@ pub(crate) struct NoInputCalls<'a, 'r, 'tx> {
 	rx: &'r mut Transaction<'tx>,
 	columns: Vec<(String, FieldType)>,
 	values: Vec<Value>,
+	growing: GrowingRow<'a>,
 	spliced: Vec<(String, Expression)>,
 }
 
@@ -53,6 +55,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 			rx,
 			columns: Vec::with_capacity(count),
 			values: Vec::with_capacity(count),
+			growing: context.symbols.memory().growing(),
 			spliced: Vec::new(),
 		}
 	}
@@ -149,9 +152,11 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		let session = eval_context_from_query(self.context);
 		let eval_context = session.with_eval_empty();
 		let mut values = Vec::with_capacity(args.len());
+		let mut growing = self.context.symbols.memory().growing();
 		for (parameter, arg) in udf.callable.parameters.iter().zip(args) {
 			let value = arg.eval(&overlay_row(Vec::new()), &self.context.statement)?;
 			let field_type = arg.field_type()?;
+			growing.add(&value)?;
 			values.push(cast_value_to_parameter_type(&eval_context, parameter, value, &field_type)?);
 		}
 		Ok(values)
@@ -166,6 +171,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		let session = eval_context_from_query(self.context);
 		let eval_context = session.with_eval_empty();
 		let value = declared_return_value(&eval_context, value, return_type, &udf.name, &udf.fragment)?;
+		self.growing.add(&value)?;
 		self.values.push(value);
 		self.columns.push((udf.result_column.text().to_string(), constraint_field_type(return_type)));
 		Ok(())

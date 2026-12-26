@@ -40,6 +40,7 @@ use reifydb_value::{
 
 use crate::{
 	expression::context::EvalContext,
+	memory::{Held, HeldMemory},
 	tree::{bind::bind, cell::Shape, eval::arith::Arith},
 };
 
@@ -132,6 +133,8 @@ impl Layout {
 pub struct Tree {
 	pub(crate) root: Node,
 	pub(crate) reads: Vec<usize>,
+	pub(crate) memory: HeldMemory,
+	pub(crate) _held: Vec<Held>,
 }
 
 impl Tree {

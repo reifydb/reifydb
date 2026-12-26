@@ -6,7 +6,7 @@ mod call;
 mod member;
 mod operator;
 
-use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
+use reifydb_codec::row::view::{RowOverlayIndex, RowSlot, value_heap_size};
 use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_expression::{
 	Expression,
@@ -31,6 +31,7 @@ use crate::{
 		constant::constant_value,
 		context::EvalContext,
 	},
+	memory::Held,
 	stack::{Variable, is_untyped_scalar},
 	tree::{Construct, Kind, Layout, Logic, Node, Tree, cell::Shape},
 };
@@ -40,11 +41,14 @@ pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) 
 		ctx,
 		layout,
 		reads: Vec::new(),
+		held: Vec::new(),
 	};
 	let root = binder.node(expression)?;
 	Ok(Tree {
 		root,
 		reads: binder.reads,
+		memory: ctx.symbols.memory().clone(),
+		_held: binder.held,
 	})
 }
 
@@ -52,6 +56,7 @@ struct Binder<'c, 'a> {
 	ctx: &'c EvalContext<'a>,
 	layout: &'c Layout,
 	reads: Vec<usize>,
+	held: Vec<Held>,
 }
 
 impl Node {
@@ -147,6 +152,14 @@ fn none_bool(name: &str) -> Result<Node, ValueError> {
 }
 
 impl Binder<'_, '_> {
+	fn hold(&mut self, value: &Value) -> Result<(), ValueError> {
+		let bytes = value_heap_size(value);
+		if bytes > 0 {
+			self.held.push(self.ctx.symbols.memory().hold(bytes));
+		}
+		self.ctx.symbols.memory().check()
+	}
+
 	fn slot(&mut self, index: usize) -> Result<RowSlot, ValueError> {
 		let position = match self.reads.iter().position(|read| *read == index) {
 			Some(position) => position,
@@ -238,6 +251,7 @@ impl Binder<'_, '_> {
 				Expression::Variable(variable) => {
 					let (value, field_type) =
 						variable_field_scalar(self.ctx, variable, access.field.text())?;
+					self.hold(&value)?;
 					Ok(scalar_constant(access.field.text(), value, &field_type)?)
 				}
 				_ => self.field_access(expression, access),
@@ -276,6 +290,7 @@ impl Binder<'_, '_> {
 			return self.read(index, field);
 		}
 		if let Some((value, field_type)) = self.ctx.symbols.get(name).and_then(Variable::as_scalar) {
+			self.hold(value)?;
 			return scalar_constant(name, value.clone(), field_type);
 		}
 		Err(error!(column_not_found(column.0.name.clone())))
@@ -297,6 +312,7 @@ impl Binder<'_, '_> {
 
 	fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {
 		let (value, field_type) = variable_scalar(self.ctx, variable)?;
+		self.hold(&value)?;
 		scalar_constant(variable.name(), value, &field_type)
 	}
 
