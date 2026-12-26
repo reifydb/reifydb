@@ -20,7 +20,9 @@ pub struct ExternCProcedureContext {
 }
 
 impl ExternCProcedureContext {
-	pub fn new(ctx: *mut ExternCContextRaw) -> Self {
+	/// # Safety
+	/// `ctx` must point to a valid `ExternCContextRaw` for as long as the returned context is used.
+	pub unsafe fn new(ctx: *mut ExternCContextRaw) -> Self {
 		assert!(!ctx.is_null(), "ExternCContextRaw pointer must not be null");
 		Self {
 			ctx,
@@ -42,8 +44,8 @@ pub(crate) fn raw_procedure_query(
 
 	let mut output = ExternCBuffer::empty();
 
-	// SAFETY: ExternCProcedureContext::new asserts ctx.ctx is non-null and the host keeps the ExternCContextRaw
-	// valid for the whole procedure call; query and params_bytes outlive the callback. The host leaves output
+	// SAFETY: ExternCProcedureContext::new requires ctx.ctx to point to a valid ExternCContextRaw for as long as
+	// the context is used; query and params_bytes outlive the callback. The host leaves output
 	// either empty or pointing at a live host allocation of output.len bytes, which is read only before the free
 	// and freed once, with the size it was allocated with.
 	let (result, decoded) = unsafe {

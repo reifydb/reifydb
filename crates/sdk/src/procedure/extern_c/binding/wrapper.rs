@@ -34,16 +34,13 @@ impl<T: ExternCProcedure> ProcedureWrapper<T> {
 			procedure,
 		}
 	}
-
-	pub fn from_ptr(ptr: *mut c_void) -> &'static mut Self {
-		unsafe { &mut *(ptr as *mut Self) }
-	}
 }
 
 /// # Safety
 ///
-/// - `instance` must be a valid pointer to a `ProcedureWrapper<T>`.
+/// - `instance` must be a valid pointer to a `ProcedureWrapper<T>` that nothing else uses during the call.
 /// - `ctx` must point to a valid `ExternCContextRaw` for the duration of the call.
+/// - `params_ptr` must be null or readable for `params_len` bytes for the duration of the call.
 pub unsafe extern "C" fn extern_c_procedure_call<T: ExternCProcedure>(
 	instance: *mut c_void,
 	ctx: *mut ExternCContextRaw,
@@ -51,7 +48,9 @@ pub unsafe extern "C" fn extern_c_procedure_call<T: ExternCProcedure>(
 	params_len: usize,
 ) -> i32 {
 	let result = catch_unwind(AssertUnwindSafe(|| {
-		let wrapper = ProcedureWrapper::<T>::from_ptr(instance);
+		// SAFETY: the caller guarantees instance is a live ProcedureWrapper<T> that nothing else uses during
+		// this call.
+		let wrapper = unsafe { &mut *instance.cast::<ProcedureWrapper<T>>() };
 
 		let params: Params = if params_ptr.is_null() || params_len == 0 {
 			Params::None
@@ -68,7 +67,8 @@ pub unsafe extern "C" fn extern_c_procedure_call<T: ExternCProcedure>(
 			}
 		};
 
-		let mut pctx = ExternCProcedureContext::new(ctx);
+		// SAFETY: the caller guarantees ctx is a valid ExternCContextRaw for the duration of this call.
+		let mut pctx = unsafe { ExternCProcedureContext::new(ctx) };
 
 		match wrapper.procedure.call(&mut pctx, params).and_then(|(shape, rows)| emit_rows(ctx, &shape, &rows))
 		{
