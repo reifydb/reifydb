@@ -194,8 +194,10 @@ pub(crate) fn narrow_series(
 	}
 
 	let reads_all_partitions = partitioned && partition.is_none();
-	let pushable = extract_series_predicate(condition, def.key.column()).filter(|predicate| {
+	let pushable = extract_series_predicate(condition, def).filter(|predicate| {
+		let is_other_tag = |tag| predicate.variant_tag.is_some_and(|other| other != tag);
 		!reads_all_partitions
+			&& !access.variant_tag.is_some_and(is_other_tag)
 			&& (def.tag.is_none()
 				|| predicate.variant_tag.is_some()
 				|| (predicate.key_start.is_none() && predicate.key_end.is_none()))
@@ -211,8 +213,8 @@ pub(crate) fn narrow_series(
 	access.partition = partition.or(access.partition);
 	access.remaining = match pushable {
 		Some(predicate) => {
-			access.key_range_start = predicate.key_start.or(access.key_range_start);
-			access.key_range_end = predicate.key_end.or(access.key_range_end);
+			access.key_range_start = predicate.key_start.max(access.key_range_start);
+			access.key_range_end = [predicate.key_end, access.key_range_end].into_iter().flatten().min();
 			access.variant_tag = predicate.variant_tag.or(access.variant_tag);
 			predicate.remaining
 		}

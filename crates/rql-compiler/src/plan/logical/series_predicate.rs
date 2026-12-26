@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_model::interface::catalog::series::Series;
 use reifydb_rql_expression::{
 	Expression,
 	constant::ConstantExpression,
@@ -25,14 +26,14 @@ impl SeriesPredicate {
 	}
 }
 
-pub fn extract_series_predicate(condition: &Expression, key_column_name: &str) -> Option<SeriesPredicate> {
+pub fn extract_series_predicate(condition: &Expression, series: &Series) -> Option<SeriesPredicate> {
 	let mut conjuncts = Vec::new();
 	flatten_and(condition, &mut conjuncts);
 
 	let mut result = SeriesPredicate::default();
 
 	for expr in conjuncts {
-		if !try_extract_one(expr, &mut result, key_column_name) {
+		if !try_extract_one(expr, &mut result, series.key.column(), series.tag.is_some()) {
 			result.remaining.push(expr.clone());
 		}
 	}
@@ -123,7 +124,7 @@ pub(crate) fn flatten_and<'a>(expr: &'a Expression, out: &mut Vec<&'a Expression
 	}
 }
 
-fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_name: &str) -> bool {
+fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_name: &str, has_tag: bool) -> bool {
 	match expr {
 		Expression::GreaterThanEqual(gte) => {
 			if let Some(val) = try_key_const(&gte.left, &gte.right, key_column_name) {
@@ -131,8 +132,10 @@ fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_n
 				return true;
 			}
 
-			if let Some(val) = try_key_const(&gte.right, &gte.left, key_column_name) {
-				result.key_end = Some(merge_min(result.key_end, val));
+			if let Some(val) = try_key_const(&gte.right, &gte.left, key_column_name)
+				&& let Some(end) = val.checked_add(1)
+			{
+				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
 			}
 			false
@@ -196,16 +199,16 @@ fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_n
 			false
 		}
 
-		Expression::Equal(eq) => {
-			if let Some(val) = try_tag_eq(&eq.left, &eq.right) {
-				result.variant_tag = Some(val);
-				return true;
+		Expression::Equal(eq) if has_tag => {
+			let Some(val) = try_tag_eq(&eq.left, &eq.right).or_else(|| try_tag_eq(&eq.right, &eq.left))
+			else {
+				return false;
+			};
+			if result.variant_tag.is_some_and(|tag| tag != val) {
+				return false;
 			}
-			if let Some(val) = try_tag_eq(&eq.right, &eq.left) {
-				result.variant_tag = Some(val);
-				return true;
-			}
-			false
+			result.variant_tag = Some(val);
+			true
 		}
 		_ => false,
 	}
