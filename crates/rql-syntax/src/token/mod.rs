@@ -141,6 +141,9 @@ pub fn tokenize(source: Arc<str>) -> Result<Tokens<TokenKind>, ValueError> {
 		match token {
 			Some(tok) => tokens.push(tok),
 			None => {
+				if cursor.peek() == Some('@') {
+					cursor.consume();
+				}
 				let ch = cursor.peek().unwrap_or('?');
 				let message = format!(
 					"Unexpected character '{}' at line {}, column {}",
