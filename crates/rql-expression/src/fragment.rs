@@ -8,7 +8,7 @@ use reifydb_value::{
 		boolean::parse::parse_bool,
 		decimal::parse::parse_decimal,
 		number::parse::{parse_primitive_int, parse_primitive_uint},
-		temporal::parse::duration::parse_duration,
+		temporal::parse::{duration::parse_duration, parse_temporal},
 	},
 };
 
@@ -152,7 +152,7 @@ impl ConstantExpression {
 			} => Value::Utf8(fragment.text().to_string()),
 			ConstantExpression::Temporal {
 				fragment,
-			} => Value::Utf8(fragment.text().to_string()),
+			} => parse_temporal(fragment.clone())?,
 			ConstantExpression::Duration {
 				fragment,
 			} => Value::Duration(parse_duration(fragment.clone())?),
