@@ -43,8 +43,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeSubtract {
 		match (&args[0], &args[1]) {
 			(Value::Time(time), Value::Duration(dur)) => {
 				let time_nanos = time.to_nanos_since_midnight() as i64;
-				let dur_nanos = dur.get_nanos() + dur.get_days() as i64 * NANOS_PER_DAY;
-				let result_nanos = (time_nanos - dur_nanos).rem_euclid(NANOS_PER_DAY);
+				let result_nanos = (time_nanos - dur.get_nanos()).rem_euclid(NANOS_PER_DAY);
 				Ok(Value::Time(
 					Time::from_nanos_since_midnight(result_nanos as u64).unwrap_or_default(),
 				))

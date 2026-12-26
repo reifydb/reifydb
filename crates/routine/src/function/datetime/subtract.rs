@@ -47,9 +47,9 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeSubtract {
 				let mut month = date.month() as i32;
 				let mut day = date.day();
 
-				let total_months = month - dur.get_months();
-				year += (total_months - 1).div_euclid(12);
-				month = (total_months - 1).rem_euclid(12) + 1;
+				let total_months = month as i64 - dur.get_months() as i64;
+				year += (total_months - 1).div_euclid(12) as i32;
+				month = (total_months - 1).rem_euclid(12) as i32 + 1;
 
 				let day_max = MonthDays::new(days_in_month(year, month as u32));
 				if day > day_max.days() {

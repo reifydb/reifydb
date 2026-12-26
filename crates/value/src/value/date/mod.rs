@@ -52,9 +52,9 @@ impl Date {
 		}
 
 		let (y, m) = if month <= 2 {
-			(year - 1, month as i32 + 9)
+			(year as i64 - 1, month as i64 + 9)
 		} else {
-			(year, month as i32 - 3)
+			(year as i64, month as i64 - 3)
 		};
 
 		let era = if y >= 0 {
@@ -63,15 +63,15 @@ impl Date {
 			y - 399
 		} / 400;
 		let yoe = y - era * 400;
-		let doy = (153 * m + 2) / 5 + day as i32 - 1;
+		let doy = (153 * m + 2) / 5 + day as i64 - 1;
 		let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
 		let days = era * 146097 + doe - 719468;
 
-		Some(days)
+		i32::try_from(days).ok()
 	}
 
 	fn days_since_epoch_to_ymd(days: i32) -> (i32, u32, u32) {
-		let days_since_ce = days + 719468;
+		let days_since_ce = days as i64 + 719468;
 
 		let era = if days_since_ce >= 0 {
 			days_since_ce
@@ -95,7 +95,7 @@ impl Date {
 			y
 		};
 
-		(year, m as u32, d as u32)
+		(year as i32, m as u32, d as u32)
 	}
 }
 

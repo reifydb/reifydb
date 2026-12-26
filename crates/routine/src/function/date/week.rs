@@ -36,7 +36,7 @@ fn iso_week_number(date: &Date) -> Result<i32, RoutineError> {
 
 	let dow = ((days % 7 + 3) % 7 + 7) % 7 + 1;
 
-	let thursday = days + (4 - dow);
+	let thursday = days.saturating_add(4 - dow);
 
 	let thursday_ymd = {
 		let d = Date::from_days_since_epoch(thursday).ok_or_else(|| RoutineError::FunctionExecutionFailed {

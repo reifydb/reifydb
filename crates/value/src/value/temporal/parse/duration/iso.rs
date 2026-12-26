@@ -90,18 +90,22 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 					char_index,
 				)?;
 
-				let years: i32 = current_number.parse().map_err(|_| {
-					let start = char_index - current_number.len();
-					let number_frag = fragment.sub_fragment(start, current_number.len());
-					ValueError::from(TypeError::Temporal {
-						kind: TemporalKind::InvalidDurationComponentValue {
-							unit: 'Y',
-						},
-						message: format!("invalid year value '{}'", number_frag.text()),
-						fragment: number_frag,
-					})
-				})?;
-				months += years * 12;
+				months = current_number
+					.parse::<i32>()
+					.ok()
+					.and_then(|years| years.checked_mul(12))
+					.and_then(|years| months.checked_add(years))
+					.ok_or_else(|| {
+						let start = char_index - current_number.len();
+						let number_frag = fragment.sub_fragment(start, current_number.len());
+						ValueError::from(TypeError::Temporal {
+							kind: TemporalKind::InvalidDurationComponentValue {
+								unit: 'Y',
+							},
+							message: format!("invalid year value '{}'", number_frag.text()),
+							fragment: number_frag,
+						})
+					})?;
 				current_number.clear();
 				char_index += 1;
 			}
@@ -150,7 +154,7 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 					)?;
 				}
 
-				let value: i64 = current_number.parse().map_err(|_| {
+				let invalid_value = || {
 					let start = char_index - current_number.len();
 					let number_frag = fragment.sub_fragment(start, current_number.len());
 					ValueError::from(TypeError::Temporal {
@@ -160,11 +164,18 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 						message: format!("invalid month/minute value '{}'", number_frag.text()),
 						fragment: number_frag,
 					})
-				})?;
+				};
+				let value = current_number.parse::<i64>().ok();
 				if in_time_part {
-					nanos += value * 60 * 1_000_000_000;
+					nanos = value
+						.and_then(|minutes| minutes.checked_mul(60_000_000_000))
+						.and_then(|minutes| nanos.checked_add(minutes))
+						.ok_or_else(invalid_value)?;
 				} else {
-					months += value as i32;
+					months = value
+						.and_then(|value| i32::try_from(value).ok())
+						.and_then(|value| months.checked_add(value))
+						.ok_or_else(invalid_value)?;
 				}
 				current_number.clear();
 				char_index += 1;
@@ -215,18 +226,22 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 					char_index,
 				)?;
 
-				let weeks: i32 = current_number.parse().map_err(|_| {
-					let start = char_index - current_number.len();
-					let number_frag = fragment.sub_fragment(start, current_number.len());
-					ValueError::from(TypeError::Temporal {
-						kind: TemporalKind::InvalidDurationComponentValue {
-							unit: 'W',
-						},
-						message: format!("invalid week value '{}'", number_frag.text()),
-						fragment: number_frag,
-					})
-				})?;
-				days += weeks * 7;
+				days = current_number
+					.parse::<i32>()
+					.ok()
+					.and_then(|weeks| weeks.checked_mul(7))
+					.and_then(|weeks| days.checked_add(weeks))
+					.ok_or_else(|| {
+						let start = char_index - current_number.len();
+						let number_frag = fragment.sub_fragment(start, current_number.len());
+						ValueError::from(TypeError::Temporal {
+							kind: TemporalKind::InvalidDurationComponentValue {
+								unit: 'W',
+							},
+							message: format!("invalid week value '{}'", number_frag.text()),
+							fragment: number_frag,
+						})
+					})?;
 				current_number.clear();
 				char_index += 1;
 			}
@@ -276,18 +291,21 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 					char_index,
 				)?;
 
-				let day_value: i32 = current_number.parse().map_err(|_| {
-					let start = char_index - current_number.len();
-					let number_frag = fragment.sub_fragment(start, current_number.len());
-					ValueError::from(TypeError::Temporal {
-						kind: TemporalKind::InvalidDurationComponentValue {
-							unit: 'D',
-						},
-						message: format!("invalid day value '{}'", number_frag.text()),
-						fragment: number_frag,
-					})
-				})?;
-				days += day_value;
+				days = current_number
+					.parse::<i32>()
+					.ok()
+					.and_then(|value| days.checked_add(value))
+					.ok_or_else(|| {
+						let start = char_index - current_number.len();
+						let number_frag = fragment.sub_fragment(start, current_number.len());
+						ValueError::from(TypeError::Temporal {
+							kind: TemporalKind::InvalidDurationComponentValue {
+								unit: 'D',
+							},
+							message: format!("invalid day value '{}'", number_frag.text()),
+							fragment: number_frag,
+						})
+					})?;
 				current_number.clear();
 				char_index += 1;
 			}
@@ -340,18 +358,22 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 					char_index,
 				)?;
 
-				let hours: i64 = current_number.parse().map_err(|_| {
-					let start = char_index - current_number.len();
-					let number_frag = fragment.sub_fragment(start, current_number.len());
-					ValueError::from(TypeError::Temporal {
-						kind: TemporalKind::InvalidDurationComponentValue {
-							unit: 'H',
-						},
-						message: format!("invalid hour value '{}'", number_frag.text()),
-						fragment: number_frag,
-					})
-				})?;
-				nanos += hours * 60 * 60 * 1_000_000_000;
+				nanos = current_number
+					.parse::<i64>()
+					.ok()
+					.and_then(|hours| hours.checked_mul(3_600_000_000_000))
+					.and_then(|hours| nanos.checked_add(hours))
+					.ok_or_else(|| {
+						let start = char_index - current_number.len();
+						let number_frag = fragment.sub_fragment(start, current_number.len());
+						ValueError::from(TypeError::Temporal {
+							kind: TemporalKind::InvalidDurationComponentValue {
+								unit: 'H',
+							},
+							message: format!("invalid hour value '{}'", number_frag.text()),
+							fragment: number_frag,
+						})
+					})?;
 				current_number.clear();
 				char_index += 1;
 			}
@@ -391,37 +413,48 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 				)?;
 
 				if current_number.contains('.') {
-					let seconds_float: f64 = current_number.parse().map_err(|_| {
-						let start = char_index - current_number.len();
-						let number_frag = fragment.sub_fragment(start, current_number.len());
-						ValueError::from(TypeError::Temporal {
-							kind: TemporalKind::InvalidDurationComponentValue {
-								unit: 'S',
-							},
-							message: format!(
-								"invalid second value '{}'",
-								number_frag.text()
-							),
-							fragment: number_frag,
-						})
-					})?;
-					nanos += (seconds_float * 1_000_000_000.0) as i64;
+					nanos = current_number
+						.parse::<f64>()
+						.ok()
+						.map(|seconds| seconds * 1_000_000_000.0)
+						.filter(|seconds| *seconds < i64::MAX as f64)
+						.and_then(|seconds| nanos.checked_add(seconds as i64))
+						.ok_or_else(|| {
+							let start = char_index - current_number.len();
+							let number_frag =
+								fragment.sub_fragment(start, current_number.len());
+							ValueError::from(TypeError::Temporal {
+								kind: TemporalKind::InvalidDurationComponentValue {
+									unit: 'S',
+								},
+								message: format!(
+									"invalid second value '{}'",
+									number_frag.text()
+								),
+								fragment: number_frag,
+							})
+						})?;
 				} else {
-					let seconds: i64 = current_number.parse().map_err(|_| {
-						let start = char_index - current_number.len();
-						let number_frag = fragment.sub_fragment(start, current_number.len());
-						ValueError::from(TypeError::Temporal {
-							kind: TemporalKind::InvalidDurationComponentValue {
-								unit: 'S',
-							},
-							message: format!(
-								"invalid second value '{}'",
-								number_frag.text()
-							),
-							fragment: number_frag,
-						})
-					})?;
-					nanos += seconds * 1_000_000_000;
+					nanos = current_number
+						.parse::<i64>()
+						.ok()
+						.and_then(|seconds| seconds.checked_mul(1_000_000_000))
+						.and_then(|seconds| nanos.checked_add(seconds))
+						.ok_or_else(|| {
+							let start = char_index - current_number.len();
+							let number_frag =
+								fragment.sub_fragment(start, current_number.len());
+							ValueError::from(TypeError::Temporal {
+								kind: TemporalKind::InvalidDurationComponentValue {
+									unit: 'S',
+								},
+								message: format!(
+									"invalid second value '{}'",
+									number_frag.text()
+								),
+								fragment: number_frag,
+							})
+						})?;
 				}
 
 				current_number.clear();

@@ -226,10 +226,12 @@ fn parse_duration(s: &str) -> Result<Duration, String> {
 		}
 	}
 
-	let total_months =
-		i32::try_from(years * 12 + months).map_err(|_| format!("duration months out of range in '{s}'"))?;
+	let total_months = i32::try_from(years as i128 * 12 + months as i128)
+		.map_err(|_| format!("duration months out of range in '{s}'"))?;
 	let total_days = i32::try_from(days).map_err(|_| format!("duration days out of range in '{s}'"))?;
-	let nanos = (hours * 3600 + minutes * 60 + seconds) * 1_000_000_000 + fraction_nanos;
+	let total_seconds = hours as i128 * 3600 + minutes as i128 * 60 + seconds as i128;
+	let nanos = i64::try_from(total_seconds * 1_000_000_000 + fraction_nanos as i128)
+		.map_err(|_| format!("duration time out of range in '{s}'"))?;
 	Duration::new(total_months, total_days, nanos).map_err(|e| e.to_string())
 }
 

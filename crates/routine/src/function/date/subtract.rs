@@ -44,9 +44,9 @@ impl<'a> Routine<FunctionContext<'a>> for DateSubtract {
 				let mut month = date.month() as i32;
 				let mut day = date.day();
 
-				let total_months = month - dur.get_months();
-				year += (total_months - 1).div_euclid(12);
-				month = (total_months - 1).rem_euclid(12) + 1;
+				let total_months = month as i64 - dur.get_months() as i64;
+				year += (total_months - 1).div_euclid(12) as i32;
+				month = (total_months - 1).rem_euclid(12) as i32 + 1;
 
 				let day_max = MonthDays::new(days_in_month(year, month as u32));
 				if day > day_max.days() {
@@ -54,10 +54,9 @@ impl<'a> Routine<FunctionContext<'a>> for DateSubtract {
 				}
 
 				let shifted = Date::new(year, month as u32, day).and_then(|base| {
-					let total_days = base.to_days_since_epoch()
-						- dur.get_days() - (dur.get_nanos() / 86_400_000_000_000)
-						as i32;
-					Date::from_days_since_epoch(total_days)
+					let total_days = base.to_days_since_epoch() as i64
+						- dur.get_days() as i64 - dur.get_nanos() / 86_400_000_000_000;
+					i32::try_from(total_days).ok().and_then(Date::from_days_since_epoch)
 				});
 				Ok(Value::Date(shifted.unwrap_or_default()))
 			}

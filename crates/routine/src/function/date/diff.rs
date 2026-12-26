@@ -40,7 +40,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateDiff {
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match (&args[0], &args[1]) {
 			(Value::Date(d1), Value::Date(d2)) => {
-				let diff_days = (d1.to_days_since_epoch() - d2.to_days_since_epoch()) as i64;
+				let diff_days = d1.to_days_since_epoch() as i64 - d2.to_days_since_epoch() as i64;
 				Ok(Value::Duration(Duration::from_days(diff_days)?))
 			}
 			(Value::Date(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
