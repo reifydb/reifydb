@@ -55,10 +55,10 @@ pub fn check_enum(
 }
 
 pub fn declared_sumtype_id(source: &ResolvedObject, col_name: &str) -> Option<SumTypeId> {
-	match source {
-		ResolvedObject::Dictionary(_) => return None,
-		ResolvedObject::Series(series) if col_name == "tag" => return series.def().tag,
-		_ => {}
+	if let ResolvedObject::Series(series) = source
+		&& col_name == "tag"
+	{
+		return series.def().tag;
 	}
 	let tag_col_name = format!("{}_tag", col_name);
 	let tag_col = source.columns().iter().find(|c| c.name == tag_col_name)?;

@@ -84,7 +84,7 @@ impl ResolvedObject {
 			ResolvedObject::DeferredView(v) => v.columns(),
 			ResolvedObject::TransactionalView(v) => v.columns(),
 			ResolvedObject::RingBuffer(r) => r.columns(),
-			ResolvedObject::Dictionary(_d) => unreachable!(),
+			ResolvedObject::Dictionary(_) => &[],
 			ResolvedObject::Series(s) => s.columns(),
 			ResolvedObject::Queue(q) => q.columns(),
 		}
