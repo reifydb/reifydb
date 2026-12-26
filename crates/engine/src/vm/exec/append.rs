@@ -44,7 +44,7 @@ impl Vm {
 		let incoming_targets = widened_types(&incoming.0, &existing.0);
 		let widened_existing = self.widened(existing, existing_targets, statement)?;
 		let widened_incoming = self.widened(incoming, incoming_targets, statement)?;
-		let appended = appended(widened_existing, widened_incoming)?;
+		let appended = appended(widened_existing, widened_incoming, target)?;
 		self.reassign_rows(name, appended)
 	}
 
@@ -153,7 +153,7 @@ fn widened_type(column: &LayoutColumn, other: &RowLayout) -> Option<FieldType> {
 	})
 }
 
-fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, ValueError> {
+fn unified_type(lead: &LayoutColumn, part: &LayoutColumn, target: &Fragment) -> Result<FieldType, ValueError> {
 	if lead.field_type == part.field_type {
 		return Ok(lead.field_type.clone());
 	}
@@ -163,12 +163,7 @@ fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, V
 		(false, true) => lead_type.clone(),
 		_ if lead_type == part_type => lead_type.clone(),
 		_ => {
-			return Err(internal_error!(
-				"APPEND column {} joins {:?} and {:?}",
-				lead.name,
-				lead.field_type,
-				part.field_type
-			));
+			return refuse_column_type(lead, part, target);
 		}
 	};
 	let optional = lead.field_type.optional || part.field_type.optional;
@@ -181,6 +176,24 @@ fn unified_type(lead: &LayoutColumn, part: &LayoutColumn) -> Result<FieldType, V
 		sumtype,
 		..FieldType::from(inner)
 	})
+}
+
+fn refuse_column_type(lead: &LayoutColumn, part: &LayoutColumn, target: &Fragment) -> Result<FieldType, ValueError> {
+	let name = strip_dollar_prefix(target.text());
+	let existing = format!("{}: {}", lead.name, lead.field_type.value_type);
+	let incoming = format!("{}: {}", part.name, part.field_type.value_type);
+	Err(TypeError::Runtime {
+		kind: RuntimeErrorKind::AppendColumnMismatch {
+			name: name.to_string(),
+			existing: vec![existing.clone()],
+			incoming: vec![incoming.clone()],
+			fragment: target.clone(),
+		},
+		message: format!(
+			"Cannot APPEND to '${name}': existing column [{existing}] does not match incoming column [{incoming}]."
+		),
+	}
+	.into())
 }
 
 fn check_user_columns(
@@ -234,7 +247,7 @@ fn widened_layout(layout: &RowLayout, targets: Vec<Option<FieldType>>) -> Result
 	)
 }
 
-fn appended(existing: RowSet, incoming: RowSet) -> Result<RowSet, ValueError> {
+fn appended(existing: RowSet, incoming: RowSet, target: &Fragment) -> Result<RowSet, ValueError> {
 	if incoming.1.is_empty() {
 		return Ok(existing);
 	}
@@ -243,7 +256,7 @@ fn appended(existing: RowSet, incoming: RowSet) -> Result<RowSet, ValueError> {
 	}
 	check_column_names(&existing.0, &incoming.0)?;
 	if existing.0 != incoming.0 {
-		return unified(&existing, &incoming);
+		return unified(&existing, &incoming, target);
 	}
 	let joined = joined(existing, &incoming.1);
 	Ok(joined)
@@ -271,21 +284,21 @@ fn check_column_names(existing: &RowLayout, incoming: &RowLayout) -> Result<(), 
 	Ok(())
 }
 
-fn unified(existing: &RowSet, incoming: &RowSet) -> Result<RowSet, ValueError> {
-	let layout = unified_layout(&existing.0, &incoming.0)?;
+fn unified(existing: &RowSet, incoming: &RowSet, target: &Fragment) -> Result<RowSet, ValueError> {
+	let layout = unified_layout(&existing.0, &incoming.0, target)?;
 	let rows = adopted_rows(&layout, existing, incoming)?;
 	let layout = Arc::new(layout);
 	let rows = Arc::new(rows);
 	Ok((layout, rows))
 }
 
-fn unified_layout(existing: &RowLayout, incoming: &RowLayout) -> Result<RowLayout, ValueError> {
+fn unified_layout(existing: &RowLayout, incoming: &RowLayout, target: &Fragment) -> Result<RowLayout, ValueError> {
 	let mut fields = Vec::new();
 	let parts = incoming.columns();
 	let leads = existing.columns();
 	let leads = leads.iter();
 	for (lead, part) in leads.zip(parts) {
-		add_unified_field(&mut fields, lead, part)?;
+		add_unified_field(&mut fields, lead, part, target)?;
 	}
 	RowLayout::overlay(fields)
 }
@@ -294,9 +307,10 @@ fn add_unified_field(
 	fields: &mut Vec<(String, FieldType)>,
 	lead: &LayoutColumn,
 	part: &LayoutColumn,
+	target: &Fragment,
 ) -> Result<(), ValueError> {
 	let name = lead.name.clone();
-	let unified = unified_type(lead, part)?;
+	let unified = unified_type(lead, part, target)?;
 	fields.push((name, unified));
 	Ok(())
 }
