@@ -61,11 +61,13 @@ impl LazyFragment for ExpressionFragment<'_> {
 			Expression::Div(expr) => expr.full_fragment_owned(),
 			Expression::Rem(expr) => expr.full_fragment_owned(),
 
+			Expression::Tuple(expr) if expr.expressions.is_empty() => expr.fragment.clone(),
 			Expression::Tuple(expr) => {
 				let fragments =
 					expr.expressions.iter().map(|e| e.full_fragment_owned()).collect::<Vec<_>>();
 				Fragment::merge_all(fragments)
 			}
+			Expression::List(expr) if expr.expressions.items().is_empty() => expr.fragment.clone(),
 			Expression::List(expr) => {
 				let fragments = expr
 					.expressions
