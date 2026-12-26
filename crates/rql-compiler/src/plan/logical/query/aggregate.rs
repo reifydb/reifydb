@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_model::error::diagnostic::query::empty_aggregate;
 use reifydb_rql_expression::syntax::to_syntax;
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, query::AstAggregate},
 	print::error::PrintError,
 };
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
 	expression::ExpressionCompiler,
@@ -15,6 +16,9 @@ use crate::{
 
 impl Compiler {
 	pub(crate) fn compile_aggregate(&self, ast: AstAggregate) -> Result<LogicalPlan, ValueError> {
+		if ast.by.is_empty() && ast.map.is_empty() {
+			return_error!(empty_aggregate(ast.token.to_owned()));
+		}
 		let by =
 			ast.by.into_iter()
 				.map(ExpressionCompiler::compile_projection)

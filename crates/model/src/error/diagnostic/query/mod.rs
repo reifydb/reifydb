@@ -123,6 +123,22 @@ pub fn system_column_reserved(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub fn empty_aggregate(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "QUERY_014".to_string(),
+		rql: None,
+		message: "AGGREGATE needs at least one field".to_string(),
+		fragment,
+		label: Some("AGGREGATE with no fields would return rows with no columns".to_string()),
+		help: Some("list a field to compute or to group by, e.g. AGGREGATE { n: math::count(x) } BY { }"
+			.to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub fn empty_map(fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 		code: "QUERY_014".to_string(),
