@@ -8,7 +8,7 @@ use reifydb_value::fragment::{Fragment, StatementColumn};
 use super::Printer;
 use crate::{
 	ast::ast::{
-		AstCast, AstInline,
+		Ast, AstCast, AstInline,
 		column::{AstType, AstTypeParameter},
 		control::{AstBlock, AstIf},
 		expression::{AstBetween, AstInfix, AstPrefix, AstPrefixOperator, InfixOperator},
@@ -95,12 +95,12 @@ impl Printer<'_> {
 
 	fn ty(&mut self, ty: &AstType) -> Result<(), PrintError> {
 		match ty {
-			AstType::Named(name) => self.out.push_str(name.text()),
+			AstType::Named(name) => self.word(name.text())?,
 			AstType::Parameterized {
 				name,
 				params,
 			} => {
-				self.out.push_str(name.text());
+				self.word(name.text())?;
 				self.out.push('(');
 				for (i, param) in params.iter().enumerate() {
 					if i > 0 {
@@ -122,9 +122,9 @@ impl Printer<'_> {
 				namespace,
 				name,
 			} => {
-				self.out.push_str(namespace.text());
+				self.word(namespace.text())?;
 				self.out.push_str("::");
-				self.out.push_str(name.text());
+				self.word(name.text())?;
 			}
 		}
 		Ok(())
@@ -260,10 +260,13 @@ impl Printer<'_> {
 	fn access(&mut self, infix: &AstInfix, separator: &str) -> Result<(), PrintError> {
 		let bare_keyword = self.starts_call_argument(&infix.left);
 		self.node(&infix.left, Precedence::Primary, Side::Left)?;
-		if bare_keyword {
+		if bare_keyword || ends_in_temporal(&infix.left) {
 			self.out.push(' ');
 		}
 		self.out.push_str(separator);
+		if matches!(*infix.right, Ast::Literal(AstLiteral::Number(_) | AstLiteral::Duration(_))) {
+			self.out.push(' ');
+		}
 		self.node(&infix.right, Precedence::Primary, Side::Right)
 	}
 
@@ -279,6 +282,18 @@ impl Printer<'_> {
 			p.out.push_str(keyword);
 			p.node(&infix.right, Precedence::Comparison, Side::Right)
 		})
+	}
+}
+
+fn ends_in_temporal(node: &Ast) -> bool {
+	match node {
+		Ast::Literal(AstLiteral::Temporal(_)) => true,
+		Ast::Infix(AstInfix {
+			operator: InfixOperator::AccessNamespace(_) | InfixOperator::AccessTable(_),
+			right,
+			..
+		}) => ends_in_temporal(right),
+		_ => false,
 	}
 }
 

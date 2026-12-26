@@ -12,6 +12,7 @@ use crate::{
 		},
 	},
 	print::{Side, error::PrintError, precedence::Precedence},
+	token::token::TokenKind,
 };
 
 impl Printer<'_> {
@@ -206,7 +207,10 @@ impl Printer<'_> {
 				self.out.push_str(": ");
 				match value {
 					AstOperatorWithValue::Literal(token) => self.token(token)?,
-					AstOperatorWithValue::Word(token) => self.out.push_str(token.fragment.text()),
+					AstOperatorWithValue::Word(token) => match token.kind {
+						TokenKind::Keyword(_) => self.out.push_str(token.fragment.text()),
+						_ => self.name(token.fragment.text())?,
+					},
 					AstOperatorWithValue::Block(entries) => self.with_entries(entries)?,
 				}
 			}

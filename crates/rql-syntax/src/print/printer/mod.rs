@@ -20,7 +20,10 @@ use crate::{
 	print::{
 		Side, error::PrintError, map::SourceMap, needs_parens, precedence::Precedence, quote_ident, quote_text,
 	},
-	token::identifier::{is_identifier_char, is_identifier_start},
+	token::{
+		identifier::{is_identifier_char, is_identifier_start},
+		keyword::is_keyword,
+	},
 };
 
 pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
@@ -353,6 +356,14 @@ impl Printer<'_> {
 		Ok(())
 	}
 
+	fn word(&mut self, word: &str) -> Result<(), PrintError> {
+		if is_keyword(word) {
+			self.out.push_str(word);
+			return Ok(());
+		}
+		self.name(word)
+	}
+
 	fn text(&mut self, text: &str) -> Result<(), PrintError> {
 		match quote_text(text) {
 			Ok(quoted) => self.out.push_str(&quoted),
@@ -388,10 +399,11 @@ impl Printer<'_> {
 			}
 			self.out.push_str("::");
 			let mut chars = segment.chars();
-			if chars.next().is_some_and(is_identifier_start) && chars.all(is_identifier_char) {
+			let plain = chars.next().is_some_and(is_identifier_start) && chars.all(is_identifier_char);
+			if self.label && plain {
 				self.out.push_str(segment);
 			} else {
-				self.name(segment)?;
+				self.word(segment)?;
 			}
 		}
 		Ok(())
