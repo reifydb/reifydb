@@ -3,6 +3,7 @@
 
 use reifydb_codec::{frame::decode::decode_frames, json::from::frames_from_envelope};
 use reifydb_value::{error::ValueError, fragment::sources::WithSources};
+use serde::Deserialize;
 use serde_json::{Value, from_str};
 
 use crate::{
@@ -24,7 +25,11 @@ pub(crate) fn ephemeral_subscriptions_to_wire(items: &[EphemeralSubscribeItem<'_
 }
 
 pub(crate) fn request_id_of(text: &str) -> Option<String> {
-	from_str::<Value>(text).ok()?.get("id")?.as_str().map(str::to_string)
+	#[derive(Deserialize)]
+	struct Identified {
+		id: String,
+	}
+	from_str::<Identified>(text).ok().map(|identified| identified.id)
 }
 
 pub(crate) fn parse_rbcf_change_envelope(data: &[u8]) -> Option<Vec<ChangePayload>> {

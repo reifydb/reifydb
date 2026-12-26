@@ -131,18 +131,22 @@ impl WsClient {
 	) -> Flow {
 		match msg {
 			Ok(Message::Text(text)) => {
-				if let Ok(response) = from_str::<Response>(&text) {
-					Self::handle_response(response, shared).await;
-				} else if let Ok(push) = from_str::<ServerPush>(&text) {
-					Self::handle_push(push, shared).await;
-				} else if let Some(id) = request_id_of(&text) {
-					Self::fail_pending(
-						shared,
-						id,
-						"server sent a text reply that is neither a response nor a push"
-							.to_string(),
-					)
-					.await;
+				match from_str::<Response>(&text) {
+					Ok(response) => Self::handle_response(response, shared).await,
+					Err(unreadable) => {
+						if let Ok(push) = from_str::<ServerPush>(&text) {
+							Self::handle_push(push, shared).await;
+						} else if let Some(id) = request_id_of(&text) {
+							Self::fail_pending(
+								shared,
+								id,
+								format!(
+									"server sent a text reply the client cannot read: {unreadable}"
+								),
+							)
+							.await;
+						}
+					}
 				}
 				Flow::Continue
 			}
