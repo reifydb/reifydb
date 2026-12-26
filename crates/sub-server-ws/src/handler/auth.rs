@@ -81,7 +81,7 @@ async fn authenticate(request_id: &str, auth: AuthRequest, conn: &mut Connection
 				"AUTH_METHOD_NOT_ENABLED",
 				&method_not_enabled_reason(&method),
 			))),
-			Ok(ServerAuthResponse::Error(reason)) => {
+			Ok(ServerAuthResponse::Refused(reason) | ServerAuthResponse::Error(reason)) => {
 				Some(WsResponse::Text(build_error(request_id, "AUTH_ERROR", &reason)))
 			}
 			Err(_) => Some(WsResponse::Text(build_error(request_id, "INTERNAL_ERROR", "actor stopped"))),

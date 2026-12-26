@@ -277,6 +277,10 @@ impl IntoDiagnostic for AuthError {
 	}
 }
 
+pub fn is_caller_mistake(error: &ValueError) -> bool {
+	matches!(error.0.code.as_str(), "AU_001" | "AU_005" | "AU_010" | "AU_011" | "AU_012" | "AU_018")
+}
+
 impl From<AuthError> for ValueError {
 	fn from(err: AuthError) -> Self {
 		ValueError(Box::new(err.into_diagnostic()))

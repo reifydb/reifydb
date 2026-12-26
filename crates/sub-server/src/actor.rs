@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use reifydb_auth::service::{AuthResponse, AuthService};
+use reifydb_auth::{
+	error::is_caller_mistake,
+	service::{AuthResponse, AuthService},
+};
 use reifydb_core::actors::server::{
 	ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage, ServerResponse,
 };
@@ -174,6 +177,9 @@ impl ServerActor {
 			}) => reply.send(ServerAuthResponse::MethodNotEnabled {
 				method,
 			}),
+			Err(e) if is_caller_mistake(&e) => {
+				reply.send(ServerAuthResponse::Refused(e.diagnostic().message))
+			}
 			Err(e) => reply.send(ServerAuthResponse::Error(e.to_string())),
 		}
 	}

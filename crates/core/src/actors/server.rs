@@ -109,6 +109,8 @@ pub enum ServerAuthResponse {
 		method: String,
 	},
 
+	Refused(String),
+
 	Error(String),
 }
 
