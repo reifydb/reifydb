@@ -263,7 +263,7 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 		},
 		LogicalPlan::Patch(node) => QueryTree::Patch {
 			node,
-			input: optional(),
+			input: Some(optional().ok_or_else(|| missing_input("patch"))?),
 		},
 		LogicalPlan::Apply(node) => QueryTree::Apply {
 			node,
