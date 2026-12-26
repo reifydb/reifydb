@@ -21,12 +21,16 @@ mod deserialize;
 mod merge;
 pub mod sources;
 const INTERN_CAP: usize = 4096;
+const INTERN_TEXT_BYTES_MAX: usize = 256;
 
 thread_local! {
 	static INTERN: RefCell<HashMap<Arc<str>, ()>> = RefCell::new(HashMap::new());
 }
 
 fn intern(text: &str) -> Arc<str> {
+	if text.len() > INTERN_TEXT_BYTES_MAX {
+		return Arc::from(text);
+	}
 	INTERN.with(|table| {
 		let mut guard = table.borrow_mut();
 		if let Some((existing, _)) = guard.get_key_value(text) {

@@ -25,6 +25,8 @@ pub struct CacheFootprint {
 	pub payload: usize,
 }
 
+pub type WeightFn<K, V> = fn(&K, &V) -> usize;
+
 pub type FootprintFn<K, V> = fn(&K, &V) -> CacheFootprint;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,6 +60,13 @@ where
 		assert!(capacity > 0, "LRU cache capacity must be greater than 0");
 		Self {
 			inner: LruImpl::measured(capacity, footprint),
+		}
+	}
+
+	pub fn weighted(capacity: usize, budget: ByteSize, weight: WeightFn<K, V>) -> Self {
+		assert!(capacity > 0, "LRU cache capacity must be greater than 0");
+		Self {
+			inner: LruImpl::weighted(capacity, budget, weight),
 		}
 	}
 

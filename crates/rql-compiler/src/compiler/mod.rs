@@ -51,7 +51,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, util::hash::xxh3_128,
 
 use crate::{
 	compiler::{
-		cache::{CachedPlan, ExactKey, ExactPlan, PlanCache, PlanClass, ShapeGuard, ShapeKey},
+		cache::{CachedPlan, ExactKey, ExactPlan, PlanCache, PlanClass, ShapeGuard, ShapeKey, plan_bytes},
 		instantiate::{Copy, collapse, instantiate, structural_literals, template_values},
 		instruction::compile_instructions,
 		materialize::materialize_query_plan_with,
@@ -124,7 +124,7 @@ impl Compiler {
 		Self(Arc::new(CompilerInner {
 			catalog,
 			routines,
-			plans: PlanCache::new(CompileCapacity::DEFAULT.entries()),
+			plans: PlanCache::new(CompileCapacity::DEFAULT.entries(), CompileCapacity::BYTES),
 			stamp,
 			hits: AtomicU64::new(0),
 			misses: AtomicU64::new(0),
@@ -389,6 +389,7 @@ impl Compiler {
 				ExactPlan {
 					stamp: tx.version(),
 					units: Arc::clone(units),
+					bytes: plan_bytes(body, tokens.as_slice().len()),
 				},
 			);
 		}

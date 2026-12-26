@@ -17,7 +17,7 @@ use moka::{
 use reifydb_value::{byte_size::ByteSize, count::Count};
 use xxhash_rust::xxh3::Xxh3Builder;
 
-use crate::cache::sync::{CacheMemory, FootprintFn};
+use crate::cache::sync::{CacheMemory, FootprintFn, WeightFn};
 
 pub const MOKA_LRU_ENTRY_OVERHEAD: usize = 215;
 
@@ -36,6 +36,7 @@ where
 	cache: Cache<K, V, Xxh3Builder>,
 	capacity: usize,
 	metrics: Option<Arc<Metrics<K, V>>>,
+	weight: Option<(u64, WeightFn<K, V>)>,
 }
 
 impl<K, V> HostLru<K, V>
@@ -51,6 +52,7 @@ where
 			cache,
 			capacity,
 			metrics: None,
+			weight: None,
 		}
 	}
 
@@ -75,6 +77,23 @@ where
 			cache,
 			capacity,
 			metrics: Some(metrics),
+			weight: None,
+		}
+	}
+
+	pub fn weighted(capacity: usize, budget: ByteSize, weight: WeightFn<K, V>) -> Self {
+		let least = budget.as_bytes() / capacity as u64;
+		let cache = CacheBuilder::new(budget.as_bytes())
+			.eviction_policy(EvictionPolicy::lru())
+			.weigher(move |key: &K, value: &V| {
+				u32::try_from((weight(key, value) as u64).max(least)).unwrap_or(u32::MAX)
+			})
+			.build_with_hasher(Xxh3Builder::new());
+		Self {
+			cache,
+			capacity,
+			metrics: None,
+			weight: Some((budget.as_bytes(), weight)),
 		}
 	}
 
@@ -99,6 +118,11 @@ where
 	}
 
 	pub fn put(&self, key: K, value: V) -> Option<V> {
+		if let Some((budget, weight)) = self.weight
+			&& weight(&key, &value) as u64 > budget
+		{
+			return self.remove(&key);
+		}
 		let old = self.cache.get(&key);
 		if let Some(metrics) = &self.metrics {
 			let footprint = (metrics.footprint)(&key, &value);
@@ -107,6 +131,9 @@ where
 			metrics.payload.fetch_add(footprint.payload as u64, Ordering::Relaxed);
 		}
 		self.cache.insert(key, value);
+		if self.weight.is_some() {
+			self.cache.run_pending_tasks();
+		}
 		old
 	}
 

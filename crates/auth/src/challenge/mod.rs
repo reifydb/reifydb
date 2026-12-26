@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration as StdDuration};
 
 use reifydb_runtime::{
 	context::{
@@ -12,6 +12,8 @@ use reifydb_runtime::{
 };
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 use uuid::Builder;
+
+const SWEEP_AT_MIN: usize = 1024;
 
 struct ChallengeEntry {
 	pub caller: IdentityId,
@@ -30,15 +32,28 @@ pub struct ChallengeInfo {
 	pub pending_public_key: Option<String>,
 }
 
+#[derive(Default)]
+struct Challenges {
+	by_id: HashMap<String, ChallengeEntry>,
+	sweep_at: usize,
+}
+
+impl Challenges {
+	fn drop_expired(&mut self, ttl: StdDuration) {
+		self.by_id.retain(|_, entry| entry.created_at.elapsed() <= ttl);
+		self.sweep_at = (self.by_id.len() * 2).max(SWEEP_AT_MIN);
+	}
+}
+
 pub struct ChallengeStore {
-	entries: RwLock<HashMap<String, ChallengeEntry>>,
+	entries: RwLock<Challenges>,
 	ttl: Duration,
 }
 
 impl ChallengeStore {
 	pub fn new(ttl: Duration) -> Self {
 		Self {
-			entries: RwLock::new(HashMap::new()),
+			entries: RwLock::new(Challenges::default()),
 			ttl,
 		}
 	}
@@ -66,13 +81,16 @@ impl ChallengeStore {
 			created_at: clock.instant(),
 		};
 		let mut entries = self.entries.write();
-		entries.insert(challenge_id.clone(), entry);
+		if entries.by_id.len() >= entries.sweep_at {
+			entries.drop_expired(self.ttl.to_std());
+		}
+		entries.by_id.insert(challenge_id.clone(), entry);
 		challenge_id
 	}
 
 	pub fn consume(&self, challenge_id: &str) -> Option<ChallengeInfo> {
 		let mut entries = self.entries.write();
-		let entry = entries.remove(challenge_id)?;
+		let entry = entries.by_id.remove(challenge_id)?;
 
 		if entry.created_at.elapsed() > self.ttl.to_std() {
 			return None;
@@ -88,9 +106,7 @@ impl ChallengeStore {
 	}
 
 	pub fn cleanup_expired(&self) {
-		let ttl = self.ttl.to_std();
-		let mut entries = self.entries.write();
-		entries.retain(|_, e| e.created_at.elapsed() <= ttl);
+		self.entries.write().drop_expired(self.ttl.to_std());
 	}
 }
 

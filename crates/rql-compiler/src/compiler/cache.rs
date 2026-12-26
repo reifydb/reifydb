@@ -8,12 +8,16 @@ use reifydb_model::common::CommitVersion;
 use reifydb_rql_syntax::token::masked::{ChunkLex, ShapeHash};
 use reifydb_runtime::cache::sync::SyncLru;
 use reifydb_value::{
+	byte_size::ByteSize,
 	fragment::Fragment,
 	util::hash::{Hash128, xxh3_128},
 	value::identity::IdentityId,
 };
 
 use crate::compiler::{Compiled, position::ShapeSpans};
+
+const PLAN_BYTES: usize = 4096;
+const TOKEN_BYTES: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum PlanClass {
@@ -106,6 +110,19 @@ pub(crate) struct CachedPlan {
 pub(crate) struct ExactPlan {
 	pub stamp: CommitVersion,
 	pub units: Arc<Vec<Compiled>>,
+	pub bytes: usize,
+}
+
+pub(crate) fn plan_bytes(source: &str, tokens: usize) -> usize {
+	PLAN_BYTES + source.len() + tokens * TOKEN_BYTES
+}
+
+fn cached_plan_bytes(_: &PlanKey, plan: &Arc<CachedPlan>) -> usize {
+	plan_bytes(&plan.source, plan.spans.spans.len())
+}
+
+fn exact_plan_bytes(_: &ExactKey, plan: &ExactPlan) -> usize {
+	plan.bytes
 }
 
 pub(crate) struct PlanCache {
@@ -115,11 +132,12 @@ pub(crate) struct PlanCache {
 }
 
 impl PlanCache {
-	pub(crate) fn new(capacity: usize) -> Self {
+	pub(crate) fn new(capacity: usize, budget: ByteSize) -> Self {
+		let half = ByteSize::from_bytes(budget.as_bytes() / 2);
 		Self {
 			guards: SyncLru::new(capacity),
-			plans: SyncLru::new(capacity),
-			exact: SyncLru::new(capacity),
+			plans: SyncLru::weighted(capacity, half, cached_plan_bytes),
+			exact: SyncLru::weighted(capacity, half, exact_plan_bytes),
 		}
 	}
 
