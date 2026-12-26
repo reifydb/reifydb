@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
-	error::diagnostic::query::column_not_found,
+	error::diagnostic::query::{column_not_found, memory_limit_exceeded},
 	interface::{catalog::sumtype::SumType, evaluate::TargetColumn, resolved::object::ResolvedObject},
 	internal_error,
 	value::{
@@ -20,6 +20,7 @@ use reifydb_model::{
 use reifydb_rql_evaluate::{expression::context::EvalContext, memory::GrowingRow, tree::row::eval_constant};
 use reifydb_rql_expression::AliasExpression;
 use reifydb_value::{
+	byte_size::ByteSize,
 	error::{ValueError, diagnostic::query::too_many_columns},
 	fragment::Fragment,
 	return_error,
@@ -329,6 +330,10 @@ impl InlineRows {
 		let all_columns = Self::collect_column_names(&self.rows);
 		if all_columns.len() > ColumnCount::MAX.columns() {
 			return_error!(too_many_columns(Fragment::None));
+		}
+		let cells = ByteSize::from_bytes((all_columns.len() * self.rows.len() * size_of::<Value>()) as u64);
+		if cells > ctx.memory.limit() {
+			return_error!(memory_limit_exceeded(cells, ctx.memory.limit()));
 		}
 		let rows_data = Self::build_row_maps(&self.rows);
 
