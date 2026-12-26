@@ -31,6 +31,10 @@ impl Signal {
 }
 
 impl TimerWake for Signal {
+	fn is_cancelled(&self) -> bool {
+		false
+	}
+
 	fn wake(&self) {
 		let _guard = self.notified.lock();
 		self.condvar.notify_all();

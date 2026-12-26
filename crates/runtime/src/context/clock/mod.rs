@@ -26,6 +26,8 @@ impl ClockNow for Clock {
 
 pub trait TimerWake: Debug + Send + Sync {
 	fn wake(&self);
+
+	fn is_cancelled(&self) -> bool;
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

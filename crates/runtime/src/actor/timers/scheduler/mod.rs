@@ -116,8 +116,12 @@ impl fmt::Debug for MockOnce {
 }
 
 impl TimerWake for MockOnce {
+	fn is_cancelled(&self) -> bool {
+		self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled()
+	}
+
 	fn wake(&self) {
-		if self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled() {
+		if self.is_cancelled() {
 			return;
 		}
 		if let Some(callback) = self.callback.lock().take() {
@@ -142,8 +146,12 @@ impl fmt::Debug for MockRepeat {
 }
 
 impl TimerWake for MockRepeat {
+	fn is_cancelled(&self) -> bool {
+		self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled()
+	}
+
 	fn wake(&self) {
-		if self.cancelled.load(Ordering::SeqCst) || self.scope.is_cancelled() {
+		if self.is_cancelled() {
 			return;
 		}
 		if (self.callback)() == Repeat::Cancel {
@@ -284,6 +292,10 @@ impl SchedulerHandle {
 	}
 
 	pub fn shutdown(&self) {
+		if let Clock::Mock(clock) = &self.clock {
+			self.scope.cancel();
+			clock.drop_cancelled_timers();
+		}
 		let Some(handle) = self.join_handle.lock().take() else {
 			let _ = self.command_tx.send(SchedulerCommand::Purge);
 			return;

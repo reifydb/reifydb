@@ -138,6 +138,14 @@ impl MockClock {
 		self.inner.timers.lock().retain(|entry| entry.id != timer.0);
 	}
 
+	pub(crate) fn drop_cancelled_timers(&self) {
+		let cancelled: Vec<Timer> = {
+			let mut timers = self.inner.timers.lock();
+			timers.extract_if(.., |entry| entry.wake.is_cancelled()).collect()
+		};
+		drop(cancelled);
+	}
+
 	fn fire_due(&self, now_nanos: u64) {
 		while self.fire_due_once(now_nanos) {}
 	}
