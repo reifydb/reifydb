@@ -203,7 +203,7 @@ impl Compiler {
 		let iterable = match ast.iterable {
 			AstLetValue::Expression(expr) => {
 				let iterable_stmt = AstStatement {
-					nodes: vec![*expr],
+					nodes: vec![without_brackets(*expr)],
 					has_pipes: false,
 					is_output: false,
 					rql: Fragment::None,
@@ -331,5 +331,14 @@ impl Compiler {
 			arguments,
 			is_procedure_call: true,
 		}))
+	}
+}
+
+fn without_brackets(mut node: Ast) -> Ast {
+	loop {
+		node = match node {
+			Ast::Tuple(mut tuple) if tuple.nodes.len() == 1 => tuple.nodes.remove(0),
+			other => return other,
+		};
 	}
 }
