@@ -30,6 +30,17 @@ impl Catalog {
 				&column.name.with_text(&pre.name),
 				pre.columns.len(),
 			)?;
+			for (position, existing) in pre.columns.iter().enumerate() {
+				if usize::from(*existing.index) != position {
+					let position = column_index(CatalogObjectKind::Table, &column.name, position)?;
+					CatalogStore::move_column(
+						txn,
+						ObjectId::Table(table_id),
+						existing.id,
+						position,
+					)?;
+				}
+			}
 			CatalogStore::create_column(
 				txn,
 				table_id,
