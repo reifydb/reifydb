@@ -4,7 +4,7 @@
 pub(crate) mod arith;
 mod compare;
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::{nesting_depth::NestingDepth, row::view::Row};
 use reifydb_model::{
 	internal_error,
 	value::cast::{cast_scalar, convert::TargetConvert},
@@ -384,6 +384,7 @@ impl Node {
 				for item in items {
 					values.push(item.eval(row, statement)?);
 				}
+				NestingDepth::check(&values)?;
 				Ok(shape.value(values, *built))
 			}
 			Kind::Projection(columns) => {

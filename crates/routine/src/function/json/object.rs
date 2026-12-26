@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::nesting_depth::NestingDepth;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -63,6 +64,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 			}
 		}
 
+		NestingDepth::check(args)?;
 		Ok(Value::Any(Box::new(Value::record_literal(fields))))
 	}
 }

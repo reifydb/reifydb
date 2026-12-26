@@ -8,6 +8,7 @@ use reifydb_codec::{
 		Frame,
 		enum_names::{EnumVariants, name_enums},
 	},
+	nesting_depth::NestingDepth,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_rql_evaluate::{stack::Variable, tree::row::overlay_row};
@@ -50,6 +51,7 @@ impl Vm {
 			values.push(value);
 		}
 		values.reverse();
+		NestingDepth::check(&values)?;
 		Ok(values)
 	}
 

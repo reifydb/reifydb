@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::nesting_depth::NestingDepth;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -34,6 +35,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonArray {
 	}
 
 	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		NestingDepth::check(args)?;
 		Ok(Value::Any(Box::new(Value::list_literal(args.to_vec()))))
 	}
 }
