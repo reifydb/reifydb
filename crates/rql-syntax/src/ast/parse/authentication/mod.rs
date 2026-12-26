@@ -10,6 +10,7 @@ use reifydb_value::{
 use crate::{
 	ast::{
 		ast::{
+			Ast,
 			alter::AstAlter,
 			create::AstCreate,
 			drop::AstDrop,
@@ -22,6 +23,7 @@ use crate::{
 		},
 		parse::Parser,
 	},
+	diagnostic::AstError,
 	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
@@ -58,11 +60,17 @@ impl Parser {
 		let user_token = self.consume_identifier()?;
 		let entries = self.parse_body_entries()?;
 
-		let method = entries
-			.iter()
-			.find(|e| e.key.text() == "method")
-			.map(|e| e.value.as_identifier().token.clone())
-			.unwrap_or(Fragment::None);
+		let method = match entries.iter().find(|e| e.key.text() == METHOD).map(|e| &e.value) {
+			Some(Ast::Identifier(method)) => method.token.clone(),
+			Some(other) => {
+				return Err(AstError::UnexpectedToken {
+					expected: "the name of an authentication method".to_string(),
+					fragment: other.token().clone(),
+				}
+				.into());
+			}
+			None => Fragment::None,
+		};
 
 		Ok(AstDrop::Authentication(AstDropAuthentication {
 			token: self.tokens.fragment(&token),
