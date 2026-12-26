@@ -67,7 +67,7 @@ impl TopKNode {
 			keys,
 			unbound,
 			limit,
-			ranked: BinaryHeap::with_capacity(limit),
+			ranked: BinaryHeap::new(),
 			charged: 0,
 			total: 0,
 			arrival: 0,
