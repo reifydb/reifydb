@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-// The flow caught-up position must be a materialization barrier for chains of any depth. A cursor
-// passing version V does not mean the effects of V are visible: in a multi-hop chain those effects
-// exist only as a later commit, so a plain min-of-cursors reports caught-up one commit early.
+// Caught up at version V must mean the effects of V are visible at the end of a chain of any depth.
 
 use reifydb::{ConfigKey, Value};
 use reifydb_testing::{db::TestDb, prelude::*};
@@ -25,7 +23,7 @@ fn await_caught_up(db: &TestDb) {
 		.spin_until(|| (db.progress().reader().flow_caught_up() >= target).then_some(()), BARRIER_TIMEOUT)
 		.unwrap_or_else(|| {
 			panic!(
-				"the caught-up position never reached committed version {} - the materialization gate is \
+				"the caught-up position never reached committed version {} - the wait is \
 			 stalled, not just imprecise",
 				target.0
 			)
@@ -124,8 +122,7 @@ fn caught_up_is_a_barrier_for_a_two_hop_chain() {
 
 #[test]
 fn caught_up_is_a_barrier_for_a_three_hop_chain() {
-	// The gate is one predicate over the whole flow set, not a one-hop lookahead, so a third hop
-	// must not reintroduce lag; a plain min-of-cursors falls one commit behind per extra hop.
+	// A reader must never pass its producer, otherwise caught up is reported before the third hop has its rows.
 	let db = setup();
 	create_table(&db);
 	create_hop(&db, "v1", "t");

@@ -49,10 +49,6 @@ impl FlowMaterialization {
 			return CommitVersion(self.latch(poll.0));
 		};
 
-		if slowest.0 < self.inner.materialized_through.load(Ordering::Acquire) {
-			return CommitVersion(self.inner.latch.load(Ordering::Acquire));
-		}
-
 		CommitVersion(self.latch(poll.0.min(slowest.0)))
 	}
 

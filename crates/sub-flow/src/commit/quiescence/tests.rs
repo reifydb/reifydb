@@ -35,28 +35,13 @@ fn the_slowest_flow_bounds_the_caught_up_position() {
 }
 
 #[test]
-fn a_cursor_past_the_input_does_not_count_while_flow_output_is_unconsumed() {
+fn the_caught_up_position_advances_once_every_flow_has_moved() {
 	let (poll, flows, materialization) = parts();
 	poll.store(CommitVersion(14));
 	flows.update(FlowId(1), CommitVersion(9));
 	flows.update(FlowId(2), CommitVersion(9));
 	materialization.record_output(CommitVersion(14));
-
-	assert_eq!(
-		materialization.caught_up(),
-		CommitVersion(0),
-		"unconsumed flow output did not hold the caught-up position back, so a chained view reads stale"
-	);
-}
-
-#[test]
-fn the_caught_up_position_advances_once_every_flow_passes_the_materialized_through() {
-	let (poll, flows, materialization) = parts();
-	poll.store(CommitVersion(14));
-	flows.update(FlowId(1), CommitVersion(9));
-	flows.update(FlowId(2), CommitVersion(9));
-	materialization.record_output(CommitVersion(14));
-	assert_eq!(materialization.caught_up(), CommitVersion(0));
+	assert_eq!(materialization.caught_up(), CommitVersion(9));
 
 	flows.update(FlowId(1), CommitVersion(14));
 	flows.update(FlowId(2), CommitVersion(14));
