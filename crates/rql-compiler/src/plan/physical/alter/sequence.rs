@@ -49,12 +49,15 @@ impl Compiler {
 		};
 
 		let column_name = alter.column.name.text();
-		let column = table
-			.columns
-			.iter()
-			.find(|c| c.name == column_name)
-			.unwrap_or_else(|| panic!("Column '{}' not found in table '{}'", column_name, table_name))
-			.clone();
+		let Some(column) = table.columns.iter().find(|c| c.name == column_name).cloned() else {
+			return Err(CatalogError::NotFound {
+				kind: CatalogObjectKind::Column,
+				namespace: namespace.name().to_string(),
+				name: column_name.to_string(),
+				fragment: alter.column.name.to_owned(),
+			}
+			.into());
+		};
 
 		let namespace_fragment = Fragment::internal(namespace.name());
 		let resolved_namespace = ResolvedNamespace::new(namespace_fragment, namespace.clone());
