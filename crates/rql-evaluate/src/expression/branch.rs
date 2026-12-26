@@ -39,10 +39,12 @@ impl BranchLayout {
 		fragment: &Fragment,
 	) -> Result<(), ValueError> {
 		let incoming: Vec<(&str, ValueType, bool)> = columns.into_iter().collect();
-		let mut disagrees = incoming.len() != self.types.len();
+		let mut types = self.types.clone();
+		let mut open = self.open.clone();
+		let mut disagrees = incoming.len() != types.len();
 		if !disagrees {
 			for ((slot, open), (_, ty, fits_any)) in
-				self.types.iter_mut().zip(self.open.iter_mut()).zip(incoming.iter())
+				types.iter_mut().zip(open.iter_mut()).zip(incoming.iter())
 			{
 				if *fits_any {
 					continue;
@@ -78,6 +80,8 @@ impl BranchLayout {
 			}
 			.into());
 		}
+		self.types = types;
+		self.open = open;
 		Ok(())
 	}
 }

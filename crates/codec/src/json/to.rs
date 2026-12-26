@@ -43,10 +43,12 @@ pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 			let field_types = types.fields();
 			JsonValue::Object(
 				fields.iter()
-					.map(|(name, item)| {
+					.enumerate()
+					.map(|(index, (name, item))| {
 						let field_ty = field_types
-							.iter()
-							.find(|(n, _)| n == name)
+							.get(index)
+							.filter(|(n, _)| n == name)
+							.or_else(|| field_types.iter().find(|(n, _)| n == name))
 							.map(|(_, t)| t)
 							.unwrap_or_else(|| {
 								panic!("record field {name} is not in its own type")

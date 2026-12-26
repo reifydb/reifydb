@@ -121,7 +121,7 @@ impl Binder<'_, '_> {
 		let mut nullable = false;
 		let mut tests = Vec::with_capacity(items.len());
 		for item in items {
-			let equal = self.compare(name, (&e.value, item), e.fragment.clone(), BinaryOp::Equal)?;
+			let equal = self.compare(name, (&e.value, item), &e.fragment, BinaryOp::Equal)?;
 			nullable |= equal.is_nullable();
 			tests.push(equal);
 		}

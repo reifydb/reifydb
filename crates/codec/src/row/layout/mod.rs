@@ -59,6 +59,10 @@ impl RowLayout {
 		&self.columns
 	}
 
+	pub fn insert(&mut self, index: usize, column: LayoutColumn) {
+		self.columns.insert(index, column);
+	}
+
 	pub fn is_empty(&self) -> bool {
 		self.columns.is_empty()
 	}

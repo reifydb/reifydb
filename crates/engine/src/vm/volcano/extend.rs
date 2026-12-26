@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
@@ -65,10 +65,10 @@ impl ExtendNode {
 }
 
 struct ExtendBinder<'a> {
-	input: &'a RowLayout,
 	context: &'a QueryContext,
 	kept: usize,
-	visible: Vec<LayoutColumn>,
+	readable: RowLayout,
+	visible_count: usize,
 	input_count: usize,
 	binder: ProjectionBinder,
 }
@@ -81,16 +81,17 @@ struct BoundExtend {
 }
 
 impl<'a> ExtendBinder<'a> {
-	fn new(input: &'a RowLayout, context: &'a QueryContext) -> Self {
+	fn new(input: &RowLayout, context: &'a QueryContext) -> Self {
 		let kept = overlay_len(input);
-		let visible = list_user_columns(input);
-		let input_count = visible.len();
+		let mut readable = list_user_columns(input);
+		let input_count = readable.len();
+		readable.extend(input.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
 		let binder = ProjectionBinder::default();
 		Self {
-			input,
 			context,
 			kept,
-			visible,
+			readable: RowLayout::new(readable),
+			visible_count: input_count,
 			input_count,
 			binder,
 		}
@@ -111,12 +112,13 @@ impl<'a> ExtendBinder<'a> {
 			field_type,
 			slot,
 		};
-		self.visible.push(column);
+		self.readable.insert(self.visible_count, column);
+		self.visible_count += 1;
 		Ok(())
 	}
 
 	fn next_slot(&self) -> Result<RowSlot, ValueError> {
-		let index = self.kept + self.visible.len() - self.input_count;
+		let index = self.kept + self.visible_count - self.input_count;
 		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(index)?))
 	}
 
@@ -124,14 +126,7 @@ impl<'a> ExtendBinder<'a> {
 		if self.binder.unbound.is_some() {
 			return unbound_column(expression);
 		}
-		let readable = RowLayout::new(
-			self.visible
-				.iter()
-				.chain(self.input.columns().iter().filter(|column| column.name.starts_with('#')))
-				.cloned()
-				.collect(),
-		);
-		self.binder.bind(expression, &readable, self.context)
+		self.binder.bind(expression, &self.readable, self.context)
 	}
 
 	fn refuse_duplicates(&mut self, expressions: &[Expression], written: &[Fragment]) {
@@ -146,7 +141,7 @@ impl<'a> ExtendBinder<'a> {
 
 	fn list_input_names(&self) -> Vec<Fragment> {
 		let mut names = Vec::with_capacity(self.input_count);
-		for column in &self.visible[..self.input_count] {
+		for column in &self.readable.columns()[..self.input_count] {
 			names.push(Fragment::internal(&column.name));
 			let enumeration =
 				column.name.strip_suffix("_tag").filter(|_| column.field_type.sumtype.is_some());
@@ -156,11 +151,14 @@ impl<'a> ExtendBinder<'a> {
 	}
 
 	fn finish(self, udf_names: &[String]) -> BoundExtend {
-		let mut columns = self.visible;
-		let added = columns.split_off(self.input_count);
-		columns.retain(|column| !udf_names.contains(&column.name));
-		columns.extend(added);
-		columns.extend(self.input.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
+		let columns = self
+			.readable
+			.columns()
+			.iter()
+			.enumerate()
+			.filter(|(index, column)| *index >= self.input_count || !udf_names.contains(&column.name))
+			.map(|(_, column)| column.clone())
+			.collect();
 		BoundExtend {
 			projections: self.binder.projections,
 			kept: self.kept,
@@ -325,8 +323,9 @@ impl QueryNode for ExtendWithoutInputNode {
 }
 
 fn find_duplicate_column(existing: &[Fragment], added: &[Fragment], written: &[Fragment]) -> Option<ValueError> {
+	let mut seen: HashSet<&str> = existing.iter().map(Fragment::text).collect();
 	for (index, name) in added.iter().enumerate() {
-		if existing.iter().chain(&added[..index]).any(|other| other.text() == name.text()) {
+		if !seen.insert(name.text()) {
 			return Some(error!(extend_duplicate_column(written[index].clone(), name.text())));
 		}
 	}

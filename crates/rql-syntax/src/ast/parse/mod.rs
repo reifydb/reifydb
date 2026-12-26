@@ -59,7 +59,7 @@ pub mod tuple;
 pub mod update;
 pub mod window;
 
-use std::{mem, sync::Arc};
+use std::{collections::HashSet, mem, sync::Arc};
 
 use parse_depth::ParseDepth;
 use reifydb_value::{
@@ -121,7 +121,7 @@ pub(crate) fn is_block_terminated(node: &Ast) -> bool {
 }
 
 pub(crate) fn reject_duplicate_aliases(nodes: &[Ast]) -> Result<(), ValueError> {
-	let mut seen: Vec<&str> = Vec::with_capacity(nodes.len());
+	let mut seen: HashSet<&str> = HashSet::with_capacity(nodes.len());
 	for node in nodes {
 		let Ast::Infix(AstInfix {
 			operator: InfixOperator::As(_),
@@ -133,10 +133,9 @@ pub(crate) fn reject_duplicate_aliases(nodes: &[Ast]) -> Result<(), ValueError> 
 		};
 		let fragment = right.token();
 		let name = fragment.text().trim_matches('"');
-		if seen.contains(&name) {
+		if !seen.insert(name) {
 			return_error!(duplicate_field(fragment.to_owned(), fragment.text()));
 		}
-		seen.push(name);
 	}
 	Ok(())
 }

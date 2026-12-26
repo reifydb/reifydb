@@ -37,7 +37,7 @@ pub fn parse_expression(rql: &str) -> Result<Vec<Expression>, ValueError> {
 	Ok(result)
 }
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_rql_expression::{
 	Expression,
@@ -317,9 +317,10 @@ impl ExpressionCompiler {
 				let fragment = inline.token.to_owned();
 				let mut fields: Vec<(Fragment, Expression)> =
 					Vec::with_capacity(inline.keyed_values.len());
+				let mut seen = HashSet::with_capacity(inline.keyed_values.len());
 				for kv in inline.keyed_values {
 					let name = kv.key.token.to_owned();
-					if fields.iter().any(|(earlier, _)| earlier.text() == name.text()) {
+					if !seen.insert(name.clone()) {
 						let text = name.text().to_string();
 						return err!(duplicate_field(name, &text));
 					}

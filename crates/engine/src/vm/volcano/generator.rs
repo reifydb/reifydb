@@ -113,7 +113,8 @@ fn type_generator(
 fn resolve_types(expressions: &[Expression], context: &QueryContext) -> Result<Vec<TypeSpec>, ValueError> {
 	let session = eval_context_from_query(context);
 	let eval_context = session.with_eval_empty();
-	let empty = Layout::of(&RowLayout::empty());
+	let empty = RowLayout::empty();
+	let empty = Layout::of(&empty);
 	expressions
 		.iter()
 		.map(|expression| {

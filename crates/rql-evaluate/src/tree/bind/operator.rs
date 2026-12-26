@@ -10,7 +10,7 @@ use reifydb_rql_expression::{
 };
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
-	fragment::Fragment,
+	fragment::{Fragment, LazyFragment},
 	value::{
 		Value,
 		decimal::arith::ArithOp,
@@ -202,7 +202,7 @@ impl Binder<'_, '_> {
 		&mut self,
 		name: &str,
 		(left, right): (&Expression, &Expression),
-		fragment: Fragment,
+		fragment: impl LazyFragment,
 		op: BinaryOp,
 	) -> Result<Node, ValueError> {
 		let left = self.node(left)?;
@@ -220,7 +220,7 @@ impl Binder<'_, '_> {
 		let equality = matches!(op, BinaryOp::Equal | BinaryOp::NotEqual);
 		let how = if is_enum(&left_type) || is_enum(&right_type) {
 			if !equality || !enum_comparable(&left_type, &right_type) {
-				return Err(not_applicable(op, left_type, right_type, fragment).into());
+				return Err(not_applicable(op, left_type, right_type, fragment.fragment()).into());
 			}
 			Compare::EnumText
 		} else {
@@ -229,7 +229,7 @@ impl Binder<'_, '_> {
 				(&right.field.1, &right_type),
 				equality,
 			) else {
-				return Err(not_applicable(op, left_type, right_type, fragment).into());
+				return Err(not_applicable(op, left_type, right_type, fragment.fragment()).into());
 			};
 			match left_type == target && right_type == target {
 				true => Compare::Direct,

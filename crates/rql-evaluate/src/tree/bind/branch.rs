@@ -72,17 +72,11 @@ fn branch_layout(
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	let entries =
 		|index: usize| described[index].iter().map(|(name, ty, untyped)| (name.as_str(), ty.clone(), *untyped));
-	let build = |accepted: &[usize]| -> Result<BranchLayout, ValueError> {
-		let mut layout = BranchLayout::new(entries(accepted[0]));
-		for &index in &accepted[1..] {
-			layout.admit(entries(index), fragment)?;
-		}
-		Ok(layout)
-	};
+	let mut layout = BranchLayout::new(entries(0));
 	let mut accepted = vec![0];
 	let mut mismatches = vec![None; described.len()];
 	for index in 1..described.len() {
-		match build(&accepted)?.admit(entries(index), fragment) {
+		match layout.admit(entries(index), fragment) {
 			Ok(()) => accepted.push(index),
 			Err(error) => mismatches[index] = Some(*error.0),
 		}
@@ -90,7 +84,7 @@ fn branch_layout(
 	if accepted.iter().all(|&index| described[index].iter().all(|(_, _, untyped)| *untyped)) {
 		return Ok((None, mismatches));
 	}
-	Ok((Some(build(&accepted)?.types()[0].clone()), mismatches))
+	Ok((Some(layout.types()[0].clone()), mismatches))
 }
 
 impl Binder<'_, '_> {

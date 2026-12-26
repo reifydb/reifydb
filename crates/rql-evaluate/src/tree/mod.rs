@@ -10,7 +10,10 @@ pub mod typed;
 use std::{collections::HashSet, sync::Arc};
 
 use ethnum::I256;
-use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::RowSlot,
+};
 use reifydb_model::{
 	error::diagnostic::query::column_not_found, interface::evaluate::TargetColumn,
 	value::arith::context::ArithContext,
@@ -44,43 +47,44 @@ use crate::{
 	tree::{bind::bind, cell::Shape, eval::arith::Arith},
 };
 
-pub struct Layout {
-	columns: Vec<(String, FieldType)>,
-	untyped: Vec<bool>,
+pub enum Layout<'a> {
+	Row(&'a [LayoutColumn]),
+	Operands(Vec<(String, FieldType, bool)>),
 }
 
-impl Layout {
-	pub fn of(layout: &RowLayout) -> Self {
-		Self::of_columns(
-			layout.columns()
-				.iter()
-				.map(|column| (column.name.clone(), column.field_type.clone()))
-				.collect(),
-		)
-	}
-
-	pub(crate) fn of_columns(columns: Vec<(String, FieldType)>) -> Self {
-		Self {
-			untyped: columns.iter().map(|(_, field_type)| field_type.none_only).collect(),
-			columns,
-		}
+impl<'a> Layout<'a> {
+	pub fn of(layout: &'a RowLayout) -> Self {
+		Layout::Row(layout.columns())
 	}
 
 	pub fn of_operands(operands: Vec<(String, FieldType, bool)>) -> Self {
-		let (columns, untyped) =
-			operands.into_iter().map(|(name, field_type, untyped)| ((name, field_type), untyped)).unzip();
-		Self {
-			columns,
-			untyped,
-		}
+		Layout::Operands(operands)
 	}
 
 	pub(crate) fn is_untyped(&self, index: usize) -> bool {
-		self.untyped.get(index).copied().unwrap_or(false)
+		match self {
+			Layout::Row(columns) => columns.get(index).is_some_and(|column| column.field_type.none_only),
+			Layout::Operands(columns) => columns.get(index).is_some_and(|(_, _, untyped)| *untyped),
+		}
+	}
+
+	fn column(&self, index: usize) -> (&str, &FieldType) {
+		match self {
+			Layout::Row(columns) => (&columns[index].name, &columns[index].field_type),
+			Layout::Operands(columns) => (&columns[index].0, &columns[index].1),
+		}
+	}
+
+	fn position(&self, is_wanted: impl Fn(&str) -> bool) -> Option<usize> {
+		match self {
+			Layout::Row(columns) => columns.iter().position(|column| is_wanted(&column.name)),
+			Layout::Operands(columns) => columns.iter().position(|(name, _, _)| is_wanted(name)),
+		}
 	}
 
 	pub(crate) fn field(&self, index: usize) -> (String, FieldType) {
-		self.columns[index].clone()
+		let (name, field_type) = self.column(index);
+		(name.to_string(), field_type.clone())
 	}
 
 	pub fn resolve(&self, name: &str) -> Option<usize> {
@@ -94,7 +98,7 @@ impl Layout {
 	}
 
 	pub(crate) fn is_sumtype_tag(&self, index: usize) -> bool {
-		is_sumtype_tag_type(&self.columns[index].1)
+		is_sumtype_tag_type(self.column(index).1)
 	}
 
 	pub(crate) fn access(&self, expr: &AccessObjectExpression) -> Result<usize, ValueError> {
@@ -108,25 +112,20 @@ impl Layout {
 		let column = expr.column.name.text();
 		let qualified_name = format!("{}.{}", source.text(), column);
 		let qualified = matches!(&expr.column.object, ColumnObject::Qualified { .. });
-		self.columns
-			.iter()
-			.position(|(name, _)| {
-				!name.starts_with('#')
-					&& (*name == qualified_name
-						|| (qualified && name == column && !name.contains('.')))
-			})
-			.ok_or_else(|| {
-				error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name)))
-			})
+		self.position(|name| {
+			!name.starts_with('#')
+				&& (name == qualified_name || (qualified && name == column && !name.contains('.')))
+		})
+		.ok_or_else(|| error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name))))
 	}
 
 	fn index_of(&self, name: &str) -> Option<usize> {
-		self.columns.iter().position(|(column, _)| column == name)
+		self.position(|column| column == name)
 	}
 
 	fn sumtype_tag_index(&self, name: &str) -> Option<usize> {
 		let tag = format!("{name}_tag");
-		self.columns.iter().position(|(column, _)| *column == tag).filter(|index| self.is_sumtype_tag(*index))
+		self.position(|column| column == tag).filter(|index| self.is_sumtype_tag(*index))
 	}
 }
 
@@ -292,3 +291,6 @@ pub(crate) enum Construct {
 	List,
 	Record(Vec<String>),
 }
+
+#[cfg(test)]
+mod tests;

@@ -156,7 +156,7 @@ fn operand_layout(names: &[String], operands: &[FieldType]) -> Result<RowLayout,
 	RowLayout::overlay(names.iter().cloned().zip(operands.iter().cloned()))
 }
 
-fn resolved_layout(layout: &RowLayout, untyped: &[bool]) -> Layout {
+fn resolved_layout(layout: &RowLayout, untyped: &[bool]) -> Layout<'static> {
 	Layout::of_operands(
 		layout.columns()
 			.iter()

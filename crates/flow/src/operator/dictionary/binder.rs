@@ -18,7 +18,7 @@ use reifydb_value::{
 };
 
 pub(crate) struct Binder<'a> {
-	pub(crate) columns: &'a Layout,
+	pub(crate) columns: &'a Layout<'a>,
 	pub(crate) dictionary_columns: &'a HashMap<usize, DictionaryId>,
 	pub(crate) ids: Vec<usize>,
 	pub(crate) literals: Vec<(usize, Value)>,

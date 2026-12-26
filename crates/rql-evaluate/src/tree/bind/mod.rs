@@ -54,7 +54,7 @@ pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) 
 
 struct Binder<'c, 'a> {
 	ctx: &'c EvalContext<'a>,
-	layout: &'c Layout,
+	layout: &'c Layout<'c>,
 	reads: Vec<usize>,
 	held: Vec<Held>,
 }
@@ -195,37 +195,37 @@ impl Binder<'_, '_> {
 			Expression::Equal(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::Equal,
 			),
 			Expression::NotEqual(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::NotEqual,
 			),
 			Expression::LessThan(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::LessThan,
 			),
 			Expression::LessThanEqual(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::LessThanEqual,
 			),
 			Expression::GreaterThan(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::GreaterThan,
 			),
 			Expression::GreaterThanEqual(e) => self.compare(
 				display_label(expression).text(),
 				(&e.left, &e.right),
-				e.full_fragment_owned(),
+				|| e.full_fragment_owned(),
 				BinaryOp::GreaterThanEqual,
 			),
 			Expression::Between(e) => self.between(expression, e),
