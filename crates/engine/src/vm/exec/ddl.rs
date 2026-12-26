@@ -190,7 +190,7 @@ impl Vm {
 				self.exec_ddl(services, tx, |s, t| create_policy(s, t, n.clone()))?
 			}
 			Instruction::CreateAuthentication(n) => {
-				self.exec_ddl(services, tx, |s, t| create_authentication(s, t, n.clone()))?
+				self.exec_ddl(services, tx, |s, t| create_authentication(s, t, n.clone(), params))?
 			}
 			Instruction::Grant(n) => self.exec_ddl(services, tx, |s, t| grant(s, t, n.clone()))?,
 			Instruction::Revoke(n) => self.exec_ddl(services, tx, |s, t| revoke(s, t, n.clone()))?,

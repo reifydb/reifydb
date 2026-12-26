@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections;
-
 use reifydb_catalog::error::CatalogError;
 use reifydb_model::error::diagnostic::catalog::namespace_not_found;
 use reifydb_rql_plan::nodes;
@@ -136,14 +134,12 @@ impl Compiler {
 		node: logical::security::CreateAuthenticationNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let mut method_str = String::new();
-		let mut config = collections::HashMap::new();
-		for entry in &node.entries {
-			let key = entry.key.text().to_string();
-			let value = entry.value.value().to_string();
-			if key == "method" {
-				method_str = value;
+		let mut config = Vec::with_capacity(node.entries.len());
+		for entry in node.entries {
+			if entry.key.text() == "method" {
+				method_str = entry.value.value().to_string();
 			} else {
-				config.insert(key, value);
+				config.push((entry.key.to_owned(), ExpressionCompiler::compile(entry.value)?));
 			}
 		}
 		return Ok(PhysicalPlan::CreateAuthentication(nodes::security::CreateAuthenticationNode {

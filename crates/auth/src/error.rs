@@ -52,6 +52,12 @@ pub enum AuthError {
 
 	#[error("guest identities have no credentials")]
 	GuestHasNoCredentials,
+
+	#[error("credential `{name}` expects a value, found none")]
+	CredentialValueNone {
+		name: String,
+		fragment: Fragment,
+	},
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -246,6 +252,22 @@ impl IntoDiagnostic for AuthError {
 				fragment: Fragment::None,
 				label: Some("credential not allowed".to_string()),
 				help: Some("a guest gets its session from authenticate(\"guest\")".to_string()),
+				column: None,
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			AuthError::CredentialValueNone {
+				name,
+				fragment,
+			} => Diagnostic {
+				code: "AU_020".to_string(),
+				rql: None,
+				message: format!("credential `{}` expects a value, found none", name),
+				fragment,
+				label: Some("none for a credential".to_string()),
+				help: Some("provide a text value or bind a parameter".to_string()),
 				column: None,
 				notes: vec![],
 				cause: None,

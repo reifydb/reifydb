@@ -74,7 +74,7 @@ pub struct DropRoleNode {
 pub struct CreateAuthenticationNode {
 	pub user: Fragment,
 	pub method: Fragment,
-	pub config: collections::HashMap<String, String>,
+	pub config: Vec<(Fragment, Expression)>,
 }
 
 #[derive(Debug, Clone)]

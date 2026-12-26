@@ -9,13 +9,18 @@ use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
 };
+use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::security::{CreateIdentityNode, IdentityAttributeAssignment};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, identity::IdentityId, value_type::type_spec::TypeSpec},
+	value::{
+		Value,
+		identity::IdentityId,
+		value_type::{ValueType, type_spec::TypeSpec},
+	},
 };
 
 use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};
@@ -140,26 +145,14 @@ fn evaluate_attribute_value(
 	identity: IdentityId,
 	statement: &StatementContext,
 ) -> Result<Value, ValueError> {
-	static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
-
-	let base = EvalContext {
+	let value = evaluate_body_value(
+		services,
+		attribute.value_type.clone(),
+		&assignment.value,
 		params,
-		symbols: &EMPTY_SYMBOL_TABLE,
-		routines: &services.routines,
-		runtime_context: &services.runtime_context,
-		statement,
 		identity,
-		target: None,
-		take: None,
-	};
-	let mut eval_ctx = base.with_eval_empty();
-	eval_ctx.target = Some(TargetColumn::Partial {
-		source_name: None,
-		column_name: None,
-		column_type: TypeSpec::bare(attribute.value_type.clone()),
-		properties: vec![],
-	});
-	let value = evaluate_for_write(&assignment.value, &eval_ctx)?;
+		statement,
+	)?;
 	if value.is_none() {
 		return Err(CatalogError::IdentityAttributeValueNone {
 			name: assignment.name.text().to_string(),
@@ -178,4 +171,34 @@ fn evaluate_attribute_value(
 		.into());
 	}
 	Ok(value)
+}
+
+pub(crate) fn evaluate_body_value(
+	services: &Services,
+	target: ValueType,
+	value: &Expression,
+	params: &Params,
+	identity: IdentityId,
+	statement: &StatementContext,
+) -> Result<Value, ValueError> {
+	static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
+
+	let base = EvalContext {
+		params,
+		symbols: &EMPTY_SYMBOL_TABLE,
+		routines: &services.routines,
+		runtime_context: &services.runtime_context,
+		statement,
+		identity,
+		target: None,
+		take: None,
+	};
+	let mut eval_ctx = base.with_eval_empty();
+	eval_ctx.target = Some(TargetColumn::Partial {
+		source_name: None,
+		column_name: None,
+		column_type: TypeSpec::bare(target),
+		properties: vec![],
+	});
+	evaluate_for_write(value, &eval_ctx)
 }
