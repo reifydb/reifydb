@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod call;
 mod expr;
 mod step;
 
@@ -28,6 +29,7 @@ pub fn print(statement: &AstStatement) -> Result<String, PrintError> {
 		label: false,
 		spans: None,
 		lifted: None,
+		call_argument: None,
 	};
 	printer.statement(statement)?;
 	Ok(printer.out)
@@ -55,6 +57,7 @@ fn mapped(statement: &AstStatement, lifted: Option<&[Fragment]>) -> Result<(Stri
 		label: false,
 		spans: Some(Vec::new()),
 		lifted,
+		call_argument: None,
 	};
 	printer.statement(statement)?;
 	let spans = printer.spans.unwrap_or_default();
@@ -72,6 +75,7 @@ fn plain(node: &Ast, lifted: Option<&[Fragment]>) -> Result<String, PrintError> 
 		label: false,
 		spans: None,
 		lifted,
+		call_argument: None,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -83,6 +87,7 @@ pub fn print_label(node: &Ast) -> Result<String, PrintError> {
 		label: true,
 		spans: None,
 		lifted: None,
+		call_argument: None,
 	};
 	printer.node(node, Precedence::None, Side::Left)?;
 	Ok(printer.out)
@@ -93,6 +98,7 @@ struct Printer<'a> {
 	label: bool,
 	spans: Option<Vec<(Range<u32>, Fragment)>>,
 	lifted: Option<&'a [Fragment]>,
+	call_argument: Option<usize>,
 }
 
 impl Printer<'_> {
@@ -155,7 +161,7 @@ impl Printer<'_> {
 			Ast::Call(call) => {
 				self.out.push_str("call ");
 				self.function_name(&call.function)?;
-				self.delimited("(", &call.arguments.nodes, ")")
+				self.call_arguments("(", &call.arguments.nodes, ")")
 			}
 			Ast::CallFunction(call) => {
 				self.function_name(&call.function)?;
@@ -187,6 +193,10 @@ impl Printer<'_> {
 				construct: "for",
 			}),
 			Ast::From(from) => self.from(from),
+			Ast::Identifier(identifier) if self.starts_call_argument(node) => {
+				self.out.push_str(identifier.token.text());
+				Ok(())
+			}
 			Ast::Identifier(identifier) => self.name(identifier.token.text()),
 			Ast::If(if_node) => self.if_node(if_node),
 			Ast::Infix(infix) => self.infix(infix, parent, side),
@@ -227,6 +237,9 @@ impl Printer<'_> {
 			Ast::Skip(_) => Err(PrintError::Unsupported {
 				construct: "skip",
 			}),
+			Ast::List(list) if self.call_argument == Some(self.out.len()) => {
+				self.call_arguments("[", &list.nodes, "]")
+			}
 			Ast::List(list) => self.delimited("[", &list.nodes, "]"),
 			Ast::Literal(literal) => self.literal(literal),
 			Ast::Nop => Err(PrintError::Unsupported {

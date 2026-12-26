@@ -258,7 +258,11 @@ impl Printer<'_> {
 	}
 
 	fn access(&mut self, infix: &AstInfix, separator: &str) -> Result<(), PrintError> {
+		let bare_keyword = self.starts_call_argument(&infix.left);
 		self.node(&infix.left, Precedence::Primary, Side::Left)?;
+		if bare_keyword {
+			self.out.push(' ');
+		}
 		self.out.push_str(separator);
 		self.node(&infix.right, Precedence::Primary, Side::Right)
 	}
