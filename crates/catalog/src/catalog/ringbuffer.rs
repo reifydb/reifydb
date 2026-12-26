@@ -287,7 +287,8 @@ impl Catalog {
 			NameKind::RingBuffer,
 		)?;
 		let ringbuffer = CatalogStore::create_ringbuffer(txn, to_create.into())?;
-		txn.track_ringbuffer_created(ringbuffer.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), ringbuffer.namespace)?;
+		txn.track_ringbuffer_created(namespace.name(), ringbuffer.clone())?;
 
 		Ok(ringbuffer)
 	}
@@ -301,7 +302,8 @@ impl Catalog {
 	) -> Result<RingBuffer, ValueError> {
 		let ringbuffer =
 			CatalogStore::create_ringbuffer_with_id(txn, ringbuffer_id, to_create.into(), column_ids)?;
-		txn.track_ringbuffer_created(ringbuffer.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), ringbuffer.namespace)?;
+		txn.track_ringbuffer_created(namespace.name(), ringbuffer.clone())?;
 
 		Ok(ringbuffer)
 	}
@@ -309,7 +311,8 @@ impl Catalog {
 	#[instrument(name = "catalog::ringbuffer::drop", level = "info", skip(self, txn))]
 	pub fn drop_ringbuffer(&self, txn: &mut AdminTransaction, ringbuffer: RingBuffer) -> Result<(), ValueError> {
 		CatalogStore::drop_ringbuffer(txn, ringbuffer.id)?;
-		txn.track_ringbuffer_deleted(ringbuffer)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), ringbuffer.namespace)?;
+		txn.track_ringbuffer_deleted(namespace.name(), ringbuffer)?;
 		Ok(())
 	}
 

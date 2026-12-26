@@ -14,11 +14,13 @@ use crate::{
 		entry::{Change, OperationType},
 		history::History,
 	},
+	interceptor::view::{ViewPostCreateContext, ViewPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackViewChangeOperations for AdminTransaction {
-	fn track_view_created(&mut self, view: View) -> Result<(), ValueError> {
+	fn track_view_created(&mut self, namespace: &str, view: View) -> Result<(), ValueError> {
+		self.interceptors.view_post_create.execute(ViewPostCreateContext::new(namespace, &view))?;
 		let change = Change {
 			pre: None,
 			post: Some(view),
@@ -28,7 +30,8 @@ impl CatalogTrackViewChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_view_deleted(&mut self, view: View) -> Result<(), ValueError> {
+	fn track_view_deleted(&mut self, namespace: &str, view: View) -> Result<(), ValueError> {
+		self.interceptors.view_pre_delete.execute(ViewPreDeleteContext::new(namespace, &view))?;
 		let change = Change {
 			pre: Some(view),
 			post: None,

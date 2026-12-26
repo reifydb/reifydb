@@ -4,38 +4,33 @@
 use std::{mem, sync::Arc};
 
 use reifydb_transaction::interceptor::{
-	filter::InterceptFilter,
+	filter::{NamespaceFilter, ObjectFilter},
 	filtered::{
 		FilteredNamespacePostCreateInterceptor, FilteredNamespacePostUpdateInterceptor,
 		FilteredNamespacePreDeleteInterceptor, FilteredNamespacePreUpdateInterceptor,
-		FilteredRingBufferPostCreateInterceptor, FilteredRingBufferPostUpdateInterceptor,
-		FilteredRingBufferPreDeleteInterceptor, FilteredRingBufferPreUpdateInterceptor,
+		FilteredRingBufferPostCreateInterceptor, FilteredRingBufferPreDeleteInterceptor,
 		FilteredTablePostCreateInterceptor, FilteredTablePostUpdateInterceptor,
 		FilteredTablePreDeleteInterceptor, FilteredTablePreUpdateInterceptor,
-		FilteredViewPostCreateInterceptor, FilteredViewPostUpdateInterceptor, FilteredViewPreDeleteInterceptor,
-		FilteredViewPreUpdateInterceptor,
+		FilteredViewPostCreateInterceptor, FilteredViewPreDeleteInterceptor,
 	},
 	interceptors::Interceptors,
 	namespace::{
 		NamespacePostCreateContext, NamespacePostUpdateContext, NamespacePreDeleteContext,
 		NamespacePreUpdateContext,
 	},
-	ringbuffer::{
-		RingBufferPostCreateContext, RingBufferPostUpdateContext, RingBufferPreDeleteContext,
-		RingBufferPreUpdateContext,
-	},
+	ringbuffer::{RingBufferPostCreateContext, RingBufferPreDeleteContext},
 	table::{TablePostCreateContext, TablePostUpdateContext, TablePreDeleteContext, TablePreUpdateContext},
-	view::{ViewPostCreateContext, ViewPostUpdateContext, ViewPreDeleteContext, ViewPreUpdateContext},
+	view::{ViewPostCreateContext, ViewPreDeleteContext},
 };
 use reifydb_value::error::ValueError;
 
 use crate::builder::intercept::{
 	NamespaceInterceptBuilder, RingBufferInterceptBuilder, RingBufferRowInterceptBuilder, TableInterceptBuilder,
-	TableRowInterceptBuilder, ViewInterceptBuilder, WithInterceptorBuilder,
+	TableRowInterceptBuilder, ViewInterceptBuilder, WithInterceptorBuilder, accept,
 };
 
 impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
-	pub fn new(builder: B, filter: InterceptFilter) -> Self {
+	pub fn new(builder: B, filter: Option<ObjectFilter>) -> Self {
 		Self {
 			builder,
 			filter,
@@ -46,7 +41,9 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 	where
 		F: Fn(&mut TablePostCreateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -60,7 +57,9 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 	where
 		F: Fn(&mut TablePreUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -74,7 +73,9 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 	where
 		F: Fn(&mut TablePostUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -88,7 +89,9 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 	where
 		F: Fn(&mut TablePreDeleteContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -98,28 +101,34 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 		self
 	}
 
-	pub fn table_row(self, spec: &str) -> TableRowInterceptBuilder<B> {
-		TableRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn table(self, spec: &str) -> TableInterceptBuilder<B> {
-		TableInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer_row(self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		RingBufferRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer(self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		RingBufferInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn view(self, spec: &str) -> ViewInterceptBuilder<B> {
-		ViewInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn namespace(self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		NamespaceInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
+		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn done(self) -> B {
@@ -128,7 +137,7 @@ impl<B: WithInterceptorBuilder> TableInterceptBuilder<B> {
 }
 
 impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
-	pub fn new(builder: B, filter: InterceptFilter) -> Self {
+	pub fn new(builder: B, filter: Option<ObjectFilter>) -> Self {
 		Self {
 			builder,
 			filter,
@@ -139,7 +148,9 @@ impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
 	where
 		F: Fn(&mut ViewPostCreateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -149,39 +160,13 @@ impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
 		self
 	}
 
-	pub fn pre_update<F>(mut self, f: F) -> Self
-	where
-		F: Fn(&mut ViewPreUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
-	{
-		let filter = self.filter.clone();
-		let builder = self.builder.interceptor_builder_mut();
-		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
-			interceptors
-				.view_pre_update
-				.add(Arc::new(FilteredViewPreUpdateInterceptor::new(filter.clone(), f.clone())));
-		});
-		self
-	}
-
-	pub fn post_update<F>(mut self, f: F) -> Self
-	where
-		F: Fn(&mut ViewPostUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
-	{
-		let filter = self.filter.clone();
-		let builder = self.builder.interceptor_builder_mut();
-		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
-			interceptors
-				.view_post_update
-				.add(Arc::new(FilteredViewPostUpdateInterceptor::new(filter.clone(), f.clone())));
-		});
-		self
-	}
-
 	pub fn pre_delete<F>(mut self, f: F) -> Self
 	where
 		F: Fn(&mut ViewPreDeleteContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -191,28 +176,34 @@ impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
 		self
 	}
 
-	pub fn table_row(self, spec: &str) -> TableRowInterceptBuilder<B> {
-		TableRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn table(self, spec: &str) -> TableInterceptBuilder<B> {
-		TableInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer_row(self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		RingBufferRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer(self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		RingBufferInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn view(self, spec: &str) -> ViewInterceptBuilder<B> {
-		ViewInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn namespace(self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		NamespaceInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
+		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn done(self) -> B {
@@ -221,7 +212,7 @@ impl<B: WithInterceptorBuilder> ViewInterceptBuilder<B> {
 }
 
 impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
-	pub fn new(builder: B, filter: InterceptFilter) -> Self {
+	pub fn new(builder: B, filter: Option<ObjectFilter>) -> Self {
 		Self {
 			builder,
 			filter,
@@ -232,7 +223,9 @@ impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
 	where
 		F: Fn(&mut RingBufferPostCreateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -242,39 +235,13 @@ impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
 		self
 	}
 
-	pub fn pre_update<F>(mut self, f: F) -> Self
-	where
-		F: Fn(&mut RingBufferPreUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
-	{
-		let filter = self.filter.clone();
-		let builder = self.builder.interceptor_builder_mut();
-		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
-			interceptors
-				.ringbuffer_pre_update
-				.add(Arc::new(FilteredRingBufferPreUpdateInterceptor::new(filter.clone(), f.clone())));
-		});
-		self
-	}
-
-	pub fn post_update<F>(mut self, f: F) -> Self
-	where
-		F: Fn(&mut RingBufferPostUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
-	{
-		let filter = self.filter.clone();
-		let builder = self.builder.interceptor_builder_mut();
-		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
-			interceptors
-				.ringbuffer_post_update
-				.add(Arc::new(FilteredRingBufferPostUpdateInterceptor::new(filter.clone(), f.clone())));
-		});
-		self
-	}
-
 	pub fn pre_delete<F>(mut self, f: F) -> Self
 	where
 		F: Fn(&mut RingBufferPreDeleteContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -284,28 +251,34 @@ impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
 		self
 	}
 
-	pub fn table_row(self, spec: &str) -> TableRowInterceptBuilder<B> {
-		TableRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn table(self, spec: &str) -> TableInterceptBuilder<B> {
-		TableInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer_row(self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		RingBufferRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer(self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		RingBufferInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn view(self, spec: &str) -> ViewInterceptBuilder<B> {
-		ViewInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn namespace(self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		NamespaceInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
+		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn done(self) -> B {
@@ -314,7 +287,7 @@ impl<B: WithInterceptorBuilder> RingBufferInterceptBuilder<B> {
 }
 
 impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
-	pub fn new(builder: B, filter: InterceptFilter) -> Self {
+	pub fn new(builder: B, filter: Option<NamespaceFilter>) -> Self {
 		Self {
 			builder,
 			filter,
@@ -325,7 +298,9 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 	where
 		F: Fn(&mut NamespacePostCreateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -339,7 +314,9 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 	where
 		F: Fn(&mut NamespacePreUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -353,7 +330,9 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 	where
 		F: Fn(&mut NamespacePostUpdateContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -367,7 +346,9 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 	where
 		F: Fn(&mut NamespacePreDeleteContext) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
 	{
-		let filter = self.filter.clone();
+		let Some(filter) = self.filter.clone() else {
+			return self;
+		};
 		let builder = self.builder.interceptor_builder_mut();
 		*builder = mem::take(builder).add_factory(move |interceptors: &mut Interceptors| {
 			interceptors
@@ -377,28 +358,34 @@ impl<B: WithInterceptorBuilder> NamespaceInterceptBuilder<B> {
 		self
 	}
 
-	pub fn table_row(self, spec: &str) -> TableRowInterceptBuilder<B> {
-		TableRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table_row(mut self, spec: &str) -> TableRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn table(self, spec: &str) -> TableInterceptBuilder<B> {
-		TableInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn table(mut self, spec: &str) -> TableInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		TableInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer_row(self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
-		RingBufferRowInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer_row(mut self, spec: &str) -> RingBufferRowInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferRowInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn ringbuffer(self, spec: &str) -> RingBufferInterceptBuilder<B> {
-		RingBufferInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn ringbuffer(mut self, spec: &str) -> RingBufferInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		RingBufferInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn view(self, spec: &str) -> ViewInterceptBuilder<B> {
-		ViewInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn view(mut self, spec: &str) -> ViewInterceptBuilder<B> {
+		let filter = accept(ObjectFilter::parse(spec), &mut self.builder);
+		ViewInterceptBuilder::new(self.builder, filter)
 	}
 
-	pub fn namespace(self, spec: &str) -> NamespaceInterceptBuilder<B> {
-		NamespaceInterceptBuilder::new(self.builder, InterceptFilter::parse(spec))
+	pub fn namespace(mut self, spec: &str) -> NamespaceInterceptBuilder<B> {
+		let filter = accept(NamespaceFilter::parse(spec), &mut self.builder);
+		NamespaceInterceptBuilder::new(self.builder, filter)
 	}
 
 	pub fn done(self) -> B {

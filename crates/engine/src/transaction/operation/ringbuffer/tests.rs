@@ -107,7 +107,7 @@ fn evicted_delete_hooks_fire_with_the_evicted_row_before_insert_hooks() {
 	};
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer().columns);
 	let written = txn
-		.write_ringbuffer(&ringbuffer(), &shape, &[], &ids, &[row(5), row(6)], &[Some(victim), None])
+		.write_ringbuffer("test", &ringbuffer(), &shape, &[], &ids, &[row(5), row(6)], &[Some(victim), None])
 		.unwrap();
 	assert_eq!(written, vec![row(5), row(6)]);
 	assert_eq!(
@@ -131,7 +131,7 @@ fn an_insert_without_evictions_fires_no_delete_hook() {
 	let mut txn = create_test_admin_transaction();
 	let log = hooked(&mut txn);
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer().columns);
-	txn.write_ringbuffer(&ringbuffer(), &shape, &[], &[RowNumber(1)], &[row(5)], &[None]).unwrap();
+	txn.write_ringbuffer("test", &ringbuffer(), &shape, &[], &[RowNumber(1)], &[row(5)], &[None]).unwrap();
 	assert_eq!(*log.lock().unwrap(), vec!["pre_insert".to_string(), "post_insert [5]".to_string()]);
 }
 
@@ -144,7 +144,8 @@ fn an_insert_removes_the_evicted_row_with_its_pre_and_writes_fresh_rows_absent()
 		bytes: row(3),
 	};
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer().columns);
-	txn.write_ringbuffer(&ringbuffer(), &shape, &[], &ids, &[row(5), row(6)], &[Some(victim), None]).unwrap();
+	txn.write_ringbuffer("test", &ringbuffer(), &shape, &[], &ids, &[row(5), row(6)], &[Some(victim), None])
+		.unwrap();
 	let pres: Vec<SetPre> = ids
 		.iter()
 		.map(|&id| match pending(&txn, &ringbuffer_key(&ringbuffer(), None, id)) {
@@ -169,7 +170,7 @@ fn an_insert_removes_the_evicted_row_with_its_pre_and_writes_fresh_rows_absent()
 fn an_update_hands_the_callers_pre_to_its_hook_and_to_the_store() {
 	let mut txn = create_test_admin_transaction();
 	let log = hooked(&mut txn);
-	let stored = txn.update_ringbuffer(&ringbuffer(), &[], &[RowNumber(1)], &[row(7)], &[row(4)]).unwrap();
+	let stored = txn.update_ringbuffer("test", &ringbuffer(), &[], &[RowNumber(1)], &[row(7)], &[row(4)]).unwrap();
 	assert_eq!(stored, vec![row(7)]);
 	assert_eq!(*log.lock().unwrap(), vec!["pre_update".to_string(), "post_update [7] [4]".to_string()]);
 	let key = ringbuffer_key(&ringbuffer(), None, RowNumber(1));
@@ -183,7 +184,7 @@ fn an_update_hands_the_callers_pre_to_its_hook_and_to_the_store() {
 fn a_remove_hands_the_displayed_pre_to_the_store_and_the_post_delete_hook() {
 	let mut txn = create_test_admin_transaction();
 	let log = hooked(&mut txn);
-	txn.remove_from_ringbuffer(&ringbuffer(), &[], &[RowNumber(1)], &[row(4)]).unwrap();
+	txn.remove_from_ringbuffer("test", &ringbuffer(), &[], &[RowNumber(1)], &[row(4)]).unwrap();
 	assert_eq!(*log.lock().unwrap(), vec!["pre_delete [RowNumber(1)]".to_string(), "post_delete [4]".to_string()]);
 	let key = ringbuffer_key(&ringbuffer(), None, RowNumber(1));
 	assert!(matches!(

@@ -1,82 +1,59 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[derive(Debug, Clone)]
-pub struct InterceptFilter {
-	pub namespace: Option<String>,
+use reifydb_value::error::ValueError;
 
-	pub name: Option<String>,
+use crate::error::TransactionError;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObjectFilter {
+	namespace: String,
+	name: String,
 }
 
-impl InterceptFilter {
-	pub fn all() -> Self {
-		Self {
-			namespace: None,
-			name: None,
-		}
-	}
-
-	pub fn exact(namespace: impl Into<String>, name: impl Into<String>) -> Self {
-		Self {
-			namespace: Some(namespace.into()),
-			name: Some(name.into()),
-		}
-	}
-
-	pub fn namespace(namespace: impl Into<String>) -> Self {
-		Self {
-			namespace: Some(namespace.into()),
-			name: None,
-		}
-	}
-
-	pub fn name(name: impl Into<String>) -> Self {
-		Self {
-			namespace: None,
-			name: Some(name.into()),
-		}
-	}
-
-	pub fn parse(spec: &str) -> Self {
-		let spec = spec.trim();
-
-		if spec == "*" {
-			return Self::all();
-		}
-
-		if let Some((ns, name)) = spec.split_once('.') {
-			let namespace = if ns == "*" {
-				None
-			} else {
-				Some(ns.to_string())
-			};
-			let name = if name == "*" {
-				None
-			} else {
-				Some(name.to_string())
-			};
-			Self {
-				namespace,
-				name,
-			}
-		} else {
-			Self {
-				namespace: Some(spec.to_string()),
-				name: None,
-			}
+impl ObjectFilter {
+	pub fn parse(spec: &str) -> Result<Self, ValueError> {
+		match spec.rsplit_once("::") {
+			Some((namespace, name)) if is_full_name(spec) => Ok(Self {
+				namespace: namespace.to_string(),
+				name: name.to_string(),
+			}),
+			_ => Err(invalid_name(spec)),
 		}
 	}
 
 	pub fn matches(&self, namespace: &str, name: &str) -> bool {
-		let ns_matches = self.namespace.as_ref().is_none_or(|ns| ns == namespace);
-		let name_matches = self.name.as_ref().is_none_or(|n| n == name);
-		ns_matches && name_matches
-	}
-
-	pub fn is_all(&self) -> bool {
-		self.namespace.is_none() && self.name.is_none()
+		self.namespace == namespace && self.name == name
 	}
 }
 
-#[cfg(test)]
-pub mod tests;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamespaceFilter {
+	path: String,
+}
+
+impl NamespaceFilter {
+	pub fn parse(spec: &str) -> Result<Self, ValueError> {
+		if !is_full_name(spec) {
+			return Err(invalid_name(spec));
+		}
+		Ok(Self {
+			path: spec.to_string(),
+		})
+	}
+
+	pub fn matches(&self, path: &str) -> bool {
+		self.path == path
+	}
+}
+
+fn is_full_name(spec: &str) -> bool {
+	spec.split("::").all(|part| !part.is_empty() && part.trim() == part && !part.contains(['*', ':']))
+}
+
+fn invalid_name(spec: &str) -> ValueError {
+	TransactionError::HookNameInvalid {
+		name: spec.to_string(),
+	}
+	.into()
+}

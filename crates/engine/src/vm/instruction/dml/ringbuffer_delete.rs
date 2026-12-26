@@ -253,7 +253,13 @@ fn delete_ringbuffer_rows(
 			.unzip();
 		let doomed_partitions: Vec<Partition> =
 			partition.map(|partition| vec![partition; doomed.len()]).unwrap_or_default();
-		txn.remove_from_ringbuffer(ringbuffer, &doomed_partitions, &doomed, &doomed_rows)?;
+		txn.remove_from_ringbuffer(
+			target.namespace.name(),
+			ringbuffer,
+			&doomed_partitions,
+			&doomed,
+			&doomed_rows,
+		)?;
 		deleted_count += doomed.len() as u64;
 		if has_returning {
 			returned_rows.extend(doomed.into_iter().zip(doomed_rows));

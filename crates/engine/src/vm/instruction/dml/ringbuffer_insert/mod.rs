@@ -198,6 +198,7 @@ fn drive_ringbuffer_insert(
 	let inserted_count = insert_ringbuffer_chunks(
 		&services.catalog,
 		txn,
+		target_data.namespace.name(),
 		target_data.ringbuffer,
 		shape,
 		&rows,
@@ -314,6 +315,7 @@ impl InsertInput<'_> {
 pub(crate) fn insert_ringbuffer_chunks(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
+	namespace: &str,
 	ringbuffer: &RingBuffer,
 	shape: &RegisteredRowShape,
 	rows: &[EncodedBytes],
@@ -366,7 +368,8 @@ pub(crate) fn insert_ringbuffer_chunks(
 		}
 
 		let chunk_partitions = partitions.get(start..end).unwrap_or_default();
-		let stored = txn.write_ringbuffer(ringbuffer, shape, chunk_partitions, &ids, &stamped, &evicted)?;
+		let stored =
+			txn.write_ringbuffer(namespace, ringbuffer, shape, chunk_partitions, &ids, &stamped, &evicted)?;
 		if let Some(returned) = returned.as_mut() {
 			returned.extend(ids.iter().copied().zip(stored));
 		}

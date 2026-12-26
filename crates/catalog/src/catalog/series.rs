@@ -277,7 +277,8 @@ impl Catalog {
 			txn.mark_read(&SumTypeKey::new(tag).into())?;
 		}
 		let series = CatalogStore::create_series(txn, to_create.into())?;
-		txn.track_series_created(series.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), series.namespace)?;
+		txn.track_series_created(namespace.name(), series.clone())?;
 
 		Ok(series)
 	}
@@ -290,7 +291,8 @@ impl Catalog {
 		column_ids: &[ColumnId],
 	) -> Result<Series, ValueError> {
 		let series = CatalogStore::create_series_with_id(txn, series_id, to_create.into(), column_ids)?;
-		txn.track_series_created(series.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), series.namespace)?;
+		txn.track_series_created(namespace.name(), series.clone())?;
 
 		Ok(series)
 	}
@@ -302,7 +304,8 @@ impl Catalog {
 			self.drop_column_block(txn, block.id)?;
 		}
 		CatalogStore::drop_series(txn, series.id)?;
-		txn.track_series_deleted(series)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), series.namespace)?;
+		txn.track_series_deleted(namespace.name(), series)?;
 		Ok(())
 	}
 

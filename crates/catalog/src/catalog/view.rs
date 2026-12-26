@@ -288,7 +288,8 @@ impl Catalog {
 			},
 		)?;
 		let view = CatalogStore::create_deferred_view(txn, to_create.into())?;
-		txn.track_view_created(view.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), view.namespace())?;
+		txn.track_view_created(namespace.name(), view.clone())?;
 
 		Ok(view)
 	}
@@ -324,7 +325,8 @@ impl Catalog {
 			},
 		)?;
 		let view = CatalogStore::create_transactional_view(txn, to_create.into())?;
-		txn.track_view_created(view.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), view.namespace())?;
+		txn.track_view_created(namespace.name(), view.clone())?;
 
 		Ok(view)
 	}
@@ -341,7 +343,8 @@ impl Catalog {
 		if let Some(queue) = owned_queue {
 			txn.track_queue_deleted(queue)?;
 		}
-		txn.track_view_deleted(view)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), view.namespace())?;
+		txn.track_view_deleted(namespace.name(), view)?;
 		Ok(())
 	}
 

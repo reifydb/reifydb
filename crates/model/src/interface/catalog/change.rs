@@ -43,11 +43,11 @@ pub trait CatalogTrackConfigChangeOperations {
 }
 
 pub trait CatalogTrackTableChangeOperations {
-	fn track_table_created(&mut self, table: Table) -> Result<(), ValueError>;
+	fn track_table_created(&mut self, namespace: &str, table: Table) -> Result<(), ValueError>;
 
-	fn track_table_updated(&mut self, pre: Table, post: Table) -> Result<(), ValueError>;
+	fn track_table_updated(&mut self, namespace: &str, pre: Table, post: Table) -> Result<(), ValueError>;
 
-	fn track_table_deleted(&mut self, table: Table) -> Result<(), ValueError>;
+	fn track_table_deleted(&mut self, namespace: &str, table: Table) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackRelationshipChangeOperations {
@@ -58,6 +58,8 @@ pub trait CatalogTrackRelationshipChangeOperations {
 
 pub trait CatalogTrackNamespaceChangeOperations {
 	fn track_namespace_created(&mut self, namespace: Namespace) -> Result<(), ValueError>;
+
+	fn track_namespace_updated(&mut self, pre: Namespace, post: Namespace) -> Result<(), ValueError>;
 
 	fn track_namespace_deleted(&mut self, namespace: Namespace) -> Result<(), ValueError>;
 }
@@ -77,15 +79,15 @@ pub trait CatalogTrackPrimaryKeyChangeOperations {
 }
 
 pub trait CatalogTrackViewChangeOperations {
-	fn track_view_created(&mut self, view: View) -> Result<(), ValueError>;
+	fn track_view_created(&mut self, namespace: &str, view: View) -> Result<(), ValueError>;
 
-	fn track_view_deleted(&mut self, view: View) -> Result<(), ValueError>;
+	fn track_view_deleted(&mut self, namespace: &str, view: View) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackDictionaryChangeOperations {
-	fn track_dictionary_created(&mut self, dictionary: Dictionary) -> Result<(), ValueError>;
+	fn track_dictionary_created(&mut self, namespace: &str, dictionary: Dictionary) -> Result<(), ValueError>;
 
-	fn track_dictionary_deleted(&mut self, dictionary: Dictionary) -> Result<(), ValueError>;
+	fn track_dictionary_deleted(&mut self, namespace: &str, dictionary: Dictionary) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackColumnBlockChangeOperations {
@@ -95,17 +97,17 @@ pub trait CatalogTrackColumnBlockChangeOperations {
 }
 
 pub trait CatalogTrackSeriesChangeOperations {
-	fn track_series_created(&mut self, series: Series) -> Result<(), ValueError>;
+	fn track_series_created(&mut self, namespace: &str, series: Series) -> Result<(), ValueError>;
 
-	fn track_series_updated(&mut self, pre: Series, post: Series) -> Result<(), ValueError>;
+	fn track_series_updated(&mut self, namespace: &str, pre: Series, post: Series) -> Result<(), ValueError>;
 
-	fn track_series_deleted(&mut self, series: Series) -> Result<(), ValueError>;
+	fn track_series_deleted(&mut self, namespace: &str, series: Series) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackRingBufferChangeOperations {
-	fn track_ringbuffer_created(&mut self, ringbuffer: RingBuffer) -> Result<(), ValueError>;
+	fn track_ringbuffer_created(&mut self, namespace: &str, ringbuffer: RingBuffer) -> Result<(), ValueError>;
 
-	fn track_ringbuffer_deleted(&mut self, ringbuffer: RingBuffer) -> Result<(), ValueError>;
+	fn track_ringbuffer_deleted(&mut self, namespace: &str, ringbuffer: RingBuffer) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackQueueChangeOperations {

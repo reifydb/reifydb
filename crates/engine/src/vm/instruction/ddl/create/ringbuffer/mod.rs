@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::{catalog::ringbuffer::RingBufferToCreate, store::row_settings::create::create_row_settings};
-use reifydb_model::{
-	interface::catalog::{change::CatalogTrackRingBufferChangeOperations, storage::StorageId},
-	row::RowSettings,
-};
+use reifydb_model::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -62,8 +59,6 @@ pub(crate) fn create_ringbuffer(
 		)?;
 		services.catalog.create_ttl_eviction(txn, StorageId::RingBuffer(id), plan.ttl_eviction)?;
 	}
-
-	txn.track_ringbuffer_created(result)?;
 
 	result_rows(
 		&["id", "namespace", "ringbuffer", "created"],

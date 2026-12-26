@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::series::Series;
+use reifydb_model::interface::catalog::{id::buffer::SeriesId, series::Series};
 use reifydb_value::error::ValueError;
 
 use crate::interceptor::chain::InterceptorChain;
 
 pub struct SeriesPostCreateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: SeriesId,
 	pub post: &'a Series,
 }
 
 impl<'a> SeriesPostCreateContext<'a> {
-	pub fn new(post: &'a Series) -> Self {
+	pub fn new(namespace: &'a str, post: &'a Series) -> Self {
 		Self {
+			namespace,
+			name: &post.name,
+			id: post.id,
 			post,
 		}
 	}
@@ -77,12 +83,18 @@ where
 }
 
 pub struct SeriesPreUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: SeriesId,
 	pub pre: &'a Series,
 }
 
 impl<'a> SeriesPreUpdateContext<'a> {
-	pub fn new(pre: &'a Series) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Series) -> Self {
 		Self {
+			namespace,
+			name: &pre.name,
+			id: pre.id,
 			pre,
 		}
 	}
@@ -147,13 +159,19 @@ where
 }
 
 pub struct SeriesPostUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: SeriesId,
 	pub pre: &'a Series,
 	pub post: &'a Series,
 }
 
 impl<'a> SeriesPostUpdateContext<'a> {
-	pub fn new(pre: &'a Series, post: &'a Series) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Series, post: &'a Series) -> Self {
 		Self {
+			namespace,
+			name: &post.name,
+			id: post.id,
 			pre,
 			post,
 		}
@@ -219,12 +237,18 @@ where
 }
 
 pub struct SeriesPreDeleteContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: SeriesId,
 	pub pre: &'a Series,
 }
 
 impl<'a> SeriesPreDeleteContext<'a> {
-	pub fn new(pre: &'a Series) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Series) -> Self {
 		Self {
+			namespace,
+			name: &pre.name,
+			id: pre.id,
 			pre,
 		}
 	}

@@ -93,10 +93,17 @@ impl TableDml for AdminTransaction {
 }
 
 pub trait TableOperations {
-	fn insert_table(&mut self, table: &Table, shape: &RowShape, insert: TableInsert<'_>) -> Result<(), ValueError>;
+	fn insert_table(
+		&mut self,
+		namespace: &str,
+		table: &Table,
+		shape: &RowShape,
+		insert: TableInsert<'_>,
+	) -> Result<(), ValueError>;
 
 	fn update_table(
 		&mut self,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		partitions: &[Partition],
@@ -108,6 +115,7 @@ pub trait TableOperations {
 
 	fn remove_from_table(
 		&mut self,
+		namespace: &str,
 		catalog: &Catalog,
 		table: &Table,
 		ids: &[RowNumber],
@@ -117,12 +125,19 @@ pub trait TableOperations {
 }
 
 impl TableOperations for CommandTransaction {
-	fn insert_table(&mut self, table: &Table, shape: &RowShape, insert: TableInsert<'_>) -> Result<(), ValueError> {
-		insert_rows(self, table, shape, insert)
+	fn insert_table(
+		&mut self,
+		namespace: &str,
+		table: &Table,
+		shape: &RowShape,
+		insert: TableInsert<'_>,
+	) -> Result<(), ValueError> {
+		insert_rows(self, namespace, table, shape, insert)
 	}
 
 	fn update_table(
 		&mut self,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		partitions: &[Partition],
@@ -135,13 +150,14 @@ impl TableOperations for CommandTransaction {
 			catalog,
 			table,
 		};
-		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
+		update_rows(self, namespace, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
 			shapes.load(&mut Transaction::Command(txn), shape_id)
 		})
 	}
 
 	fn remove_from_table(
 		&mut self,
+		namespace: &str,
 		catalog: &Catalog,
 		table: &Table,
 		ids: &[RowNumber],
@@ -152,19 +168,26 @@ impl TableOperations for CommandTransaction {
 			catalog,
 			table,
 		};
-		remove_rows(self, table, ids, partitions, displayed, |txn, shape_id| {
+		remove_rows(self, namespace, table, ids, partitions, displayed, |txn, shape_id| {
 			shapes.load(&mut Transaction::Command(txn), shape_id)
 		})
 	}
 }
 
 impl TableOperations for AdminTransaction {
-	fn insert_table(&mut self, table: &Table, shape: &RowShape, insert: TableInsert<'_>) -> Result<(), ValueError> {
-		insert_rows(self, table, shape, insert)
+	fn insert_table(
+		&mut self,
+		namespace: &str,
+		table: &Table,
+		shape: &RowShape,
+		insert: TableInsert<'_>,
+	) -> Result<(), ValueError> {
+		insert_rows(self, namespace, table, shape, insert)
 	}
 
 	fn update_table(
 		&mut self,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		partitions: &[Partition],
@@ -177,13 +200,14 @@ impl TableOperations for AdminTransaction {
 			catalog,
 			table,
 		};
-		update_rows(self, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
+		update_rows(self, namespace, table, ids, partitions, rows, key_columns, pres, |txn, shape_id| {
 			shapes.load(&mut Transaction::Admin(txn), shape_id)
 		})
 	}
 
 	fn remove_from_table(
 		&mut self,
+		namespace: &str,
 		catalog: &Catalog,
 		table: &Table,
 		ids: &[RowNumber],
@@ -194,24 +218,31 @@ impl TableOperations for AdminTransaction {
 			catalog,
 			table,
 		};
-		remove_rows(self, table, ids, partitions, displayed, |txn, shape_id| {
+		remove_rows(self, namespace, table, ids, partitions, displayed, |txn, shape_id| {
 			shapes.load(&mut Transaction::Admin(txn), shape_id)
 		})
 	}
 }
 
 impl TableOperations for Transaction<'_> {
-	fn insert_table(&mut self, table: &Table, shape: &RowShape, insert: TableInsert<'_>) -> Result<(), ValueError> {
+	fn insert_table(
+		&mut self,
+		namespace: &str,
+		table: &Table,
+		shape: &RowShape,
+		insert: TableInsert<'_>,
+	) -> Result<(), ValueError> {
 		match self {
-			Transaction::Command(txn) => txn.insert_table(table, shape, insert),
-			Transaction::Admin(txn) => txn.insert_table(table, shape, insert),
-			Transaction::Test(t) => t.inner.insert_table(table, shape, insert),
+			Transaction::Command(txn) => txn.insert_table(namespace, table, shape, insert),
+			Transaction::Admin(txn) => txn.insert_table(namespace, table, shape, insert),
+			Transaction::Test(t) => t.inner.insert_table(namespace, table, shape, insert),
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
 	}
 
 	fn update_table(
 		&mut self,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		partitions: &[Partition],
@@ -222,20 +253,28 @@ impl TableOperations for Transaction<'_> {
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 		match self {
 			Transaction::Command(txn) => {
-				txn.update_table(table, ids, partitions, rows, key_columns, pres, catalog)
+				txn.update_table(namespace, table, ids, partitions, rows, key_columns, pres, catalog)
 			}
 			Transaction::Admin(txn) => {
-				txn.update_table(table, ids, partitions, rows, key_columns, pres, catalog)
+				txn.update_table(namespace, table, ids, partitions, rows, key_columns, pres, catalog)
 			}
-			Transaction::Test(t) => {
-				t.inner.update_table(table, ids, partitions, rows, key_columns, pres, catalog)
-			}
+			Transaction::Test(t) => t.inner.update_table(
+				namespace,
+				table,
+				ids,
+				partitions,
+				rows,
+				key_columns,
+				pres,
+				catalog,
+			),
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
 	}
 
 	fn remove_from_table(
 		&mut self,
+		namespace: &str,
 		catalog: &Catalog,
 		table: &Table,
 		ids: &[RowNumber],
@@ -243,9 +282,15 @@ impl TableOperations for Transaction<'_> {
 		displayed: &[EncodedBytes],
 	) -> Result<Vec<(RowNumber, EncodedBytes)>, ValueError> {
 		match self {
-			Transaction::Command(txn) => txn.remove_from_table(catalog, table, ids, partitions, displayed),
-			Transaction::Admin(txn) => txn.remove_from_table(catalog, table, ids, partitions, displayed),
-			Transaction::Test(t) => t.inner.remove_from_table(catalog, table, ids, partitions, displayed),
+			Transaction::Command(txn) => {
+				txn.remove_from_table(namespace, catalog, table, ids, partitions, displayed)
+			}
+			Transaction::Admin(txn) => {
+				txn.remove_from_table(namespace, catalog, table, ids, partitions, displayed)
+			}
+			Transaction::Test(t) => {
+				t.inner.remove_from_table(namespace, catalog, table, ids, partitions, displayed)
+			}
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
 	}

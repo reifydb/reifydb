@@ -269,6 +269,7 @@ impl TableAlteration<'_> {
 		self.unindex_rows(transaction, &scanned.rows)?;
 		let partitions = vec![partition; scanned.ids.len()];
 		transaction.remove_from_table(
+			self.namespace,
 			&self.services.catalog,
 			self.table,
 			&scanned.ids,

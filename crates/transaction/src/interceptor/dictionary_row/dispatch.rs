@@ -9,11 +9,7 @@ use reifydb_value::{
 
 use crate::interceptor::{
 	WithInterceptors,
-	dictionary_row::{
-		DictionaryRowInterceptor, DictionaryRowPostDeleteContext, DictionaryRowPostInsertContext,
-		DictionaryRowPostUpdateContext, DictionaryRowPreDeleteContext, DictionaryRowPreInsertContext,
-		DictionaryRowPreUpdateContext,
-	},
+	dictionary_row::{DictionaryRowInterceptor, DictionaryRowPostInsertContext, DictionaryRowPreInsertContext},
 };
 
 impl DictionaryRowInterceptor {
@@ -34,45 +30,5 @@ impl DictionaryRowInterceptor {
 	) -> Result<(), ValueError> {
 		let ctx = DictionaryRowPostInsertContext::new(dictionary, ids, values);
 		txn.dictionary_row_post_insert_interceptors().execute(ctx)
-	}
-
-	pub fn pre_update(
-		txn: &mut impl WithInterceptors,
-		dictionary: &Dictionary,
-		ids: &[DictionaryEntryId],
-		values: &mut [Value],
-	) -> Result<(), ValueError> {
-		let ctx = DictionaryRowPreUpdateContext::new(dictionary, ids, values);
-		txn.dictionary_row_pre_update_interceptors().execute(ctx)
-	}
-
-	pub fn post_update(
-		txn: &mut impl WithInterceptors,
-		dictionary: &Dictionary,
-		ids: &[DictionaryEntryId],
-		posts: &[Value],
-		pres: &[Value],
-	) -> Result<(), ValueError> {
-		let ctx = DictionaryRowPostUpdateContext::new(dictionary, ids, posts, pres);
-		txn.dictionary_row_post_update_interceptors().execute(ctx)
-	}
-
-	pub fn pre_delete(
-		txn: &mut impl WithInterceptors,
-		dictionary: &Dictionary,
-		ids: &[DictionaryEntryId],
-	) -> Result<(), ValueError> {
-		let ctx = DictionaryRowPreDeleteContext::new(dictionary, ids);
-		txn.dictionary_row_pre_delete_interceptors().execute(ctx)
-	}
-
-	pub fn post_delete(
-		txn: &mut impl WithInterceptors,
-		dictionary: &Dictionary,
-		ids: &[DictionaryEntryId],
-		values: &[Value],
-	) -> Result<(), ValueError> {
-		let ctx = DictionaryRowPostDeleteContext::new(dictionary, ids, values);
-		txn.dictionary_row_post_delete_interceptors().execute(ctx)
 	}
 }

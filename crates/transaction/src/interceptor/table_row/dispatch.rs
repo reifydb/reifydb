@@ -16,57 +16,67 @@ use crate::interceptor::{
 impl TableRowInterceptor {
 	pub fn pre_insert(
 		txn: &mut impl WithInterceptors,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		rows: &mut [EncodedTableRowBuilder],
 	) -> Result<(), ValueError> {
-		let ctx = TableRowPreInsertContext::new(table, ids, rows);
+		let ctx = TableRowPreInsertContext::new(namespace, table, ids, rows);
 		txn.table_row_pre_insert_interceptors().execute(ctx)
 	}
 
 	pub fn post_insert(
 		txn: &mut impl WithInterceptors,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		bytes_slice: &[EncodedBytes],
 	) -> Result<(), ValueError> {
-		let ctx = TableRowPostInsertContext::new(table, ids, bytes_slice);
+		let ctx = TableRowPostInsertContext::new(namespace, table, ids, bytes_slice);
 		txn.table_row_post_insert_interceptors().execute(ctx)
 	}
 
 	pub fn pre_update(
 		txn: &mut impl WithInterceptors,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		rows: &mut [EncodedTableRowBuilder],
 	) -> Result<(), ValueError> {
-		let ctx = TableRowPreUpdateContext::new(table, ids, rows);
+		let ctx = TableRowPreUpdateContext::new(namespace, table, ids, rows);
 		txn.table_row_pre_update_interceptors().execute(ctx)
 	}
 
 	pub fn post_update(
 		txn: &mut impl WithInterceptors,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		posts: &[EncodedBytes],
 		pres: &[EncodedBytes],
 	) -> Result<(), ValueError> {
-		let ctx = TableRowPostUpdateContext::new(table, ids, posts, pres);
+		let ctx = TableRowPostUpdateContext::new(namespace, table, ids, posts, pres);
 		txn.table_row_post_update_interceptors().execute(ctx)
 	}
 
-	pub fn pre_delete(txn: &mut impl WithInterceptors, table: &Table, ids: &[RowNumber]) -> Result<(), ValueError> {
-		let ctx = TableRowPreDeleteContext::new(table, ids);
+	pub fn pre_delete(
+		txn: &mut impl WithInterceptors,
+		namespace: &str,
+		table: &Table,
+		ids: &[RowNumber],
+	) -> Result<(), ValueError> {
+		let ctx = TableRowPreDeleteContext::new(namespace, table, ids);
 		txn.table_row_pre_delete_interceptors().execute(ctx)
 	}
 
 	pub fn post_delete(
 		txn: &mut impl WithInterceptors,
+		namespace: &str,
 		table: &Table,
 		ids: &[RowNumber],
 		deleted: &[EncodedBytes],
 	) -> Result<(), ValueError> {
-		let ctx = TableRowPostDeleteContext::new(table, ids, deleted);
+		let ctx = TableRowPostDeleteContext::new(namespace, table, ids, deleted);
 		txn.table_row_post_delete_interceptors().execute(ctx)
 	}
 }

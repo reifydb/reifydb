@@ -50,7 +50,7 @@ pub(crate) fn create_column_property(
 				columns: updated_columns,
 				..pre_table.clone()
 			};
-			txn.track_table_updated(pre_table, post_table)?;
+			txn.track_table_updated(plan.namespace.name(), pre_table, post_table)?;
 		}
 
 		result_rows(
@@ -87,7 +87,7 @@ pub(crate) fn create_column_property(
 
 		if !plan.properties.is_empty() {
 			let post_series = services.catalog.get_series(&mut Transaction::Admin(txn), series.id)?;
-			txn.track_series_updated(pre_series, post_series)?;
+			txn.track_series_updated(plan.namespace.name(), pre_series, post_series)?;
 		}
 
 		result_rows(

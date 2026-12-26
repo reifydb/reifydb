@@ -14,11 +14,15 @@ use crate::{
 		entry::{Change, OperationType},
 		history::History,
 	},
+	interceptor::table::{
+		TablePostCreateContext, TablePostUpdateContext, TablePreDeleteContext, TablePreUpdateContext,
+	},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackTableChangeOperations for AdminTransaction {
-	fn track_table_created(&mut self, table: Table) -> Result<(), ValueError> {
+	fn track_table_created(&mut self, namespace: &str, table: Table) -> Result<(), ValueError> {
+		self.interceptors.table_post_create.execute(TablePostCreateContext::new(namespace, &table))?;
 		let change = Change {
 			pre: None,
 			post: Some(table),
@@ -28,7 +32,9 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_table_updated(&mut self, pre: Table, post: Table) -> Result<(), ValueError> {
+	fn track_table_updated(&mut self, namespace: &str, pre: Table, post: Table) -> Result<(), ValueError> {
+		self.interceptors.table_pre_update.execute(TablePreUpdateContext::new(namespace, &pre))?;
+		self.interceptors.table_post_update.execute(TablePostUpdateContext::new(namespace, &pre, &post))?;
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
@@ -38,7 +44,8 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_table_deleted(&mut self, table: Table) -> Result<(), ValueError> {
+	fn track_table_deleted(&mut self, namespace: &str, table: Table) -> Result<(), ValueError> {
+		self.interceptors.table_pre_delete.execute(TablePreDeleteContext::new(namespace, &table))?;
 		let change = Change {
 			pre: Some(table),
 			post: None,

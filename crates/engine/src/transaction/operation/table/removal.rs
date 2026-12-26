@@ -27,6 +27,7 @@ use crate::transaction::operation::{
 };
 
 pub(crate) struct TableRemoval<'a> {
+	pub(crate) namespace: &'a str,
 	pub(crate) table: &'a Table,
 	pub(crate) ids: &'a [RowNumber],
 	pub(crate) partitions: &'a [Partition],
@@ -40,9 +41,9 @@ impl TableRemoval<'_> {
 	{
 		let keys = rows::row_keys(self.table, self.ids, self.partitions);
 		let removed = transaction.get_committed_or(&keys, self.displayed)?;
-		TableRowInterceptor::pre_delete(transaction, self.table, self.ids)?;
+		TableRowInterceptor::pre_delete(transaction, self.namespace, self.table, self.ids)?;
 		let replaced = delete_rows(transaction, keys, removed)?;
-		TableRowInterceptor::post_delete(transaction, self.table, self.ids, &replaced)
+		TableRowInterceptor::post_delete(transaction, self.namespace, self.table, self.ids, &replaced)
 	}
 
 	pub(crate) fn track_remove_diff<T, S>(&self, transaction: &mut T, mut stored_shape: S) -> Result<(), ValueError>

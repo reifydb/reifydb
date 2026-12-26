@@ -5,15 +5,8 @@ use reifydb_transaction::interceptor::{
 	WithInterceptors,
 	authentication::{AuthenticationPostCreateInterceptor, AuthenticationPreDeleteInterceptor},
 	chain::InterceptorChain as Chain,
-	dictionary::{
-		DictionaryPostCreateInterceptor, DictionaryPostUpdateInterceptor, DictionaryPreDeleteInterceptor,
-		DictionaryPreUpdateInterceptor,
-	},
-	dictionary_row::{
-		DictionaryRowPostDeleteInterceptor, DictionaryRowPostInsertInterceptor,
-		DictionaryRowPostUpdateInterceptor, DictionaryRowPreDeleteInterceptor,
-		DictionaryRowPreInsertInterceptor, DictionaryRowPreUpdateInterceptor,
-	},
+	dictionary::{DictionaryPostCreateInterceptor, DictionaryPreDeleteInterceptor},
+	dictionary_row::{DictionaryRowPostInsertInterceptor, DictionaryRowPreInsertInterceptor},
 	granted_role::{GrantedRolePostCreateInterceptor, GrantedRolePreDeleteInterceptor},
 	identity::{IdentityPostCreateInterceptor, IdentityPreDeleteInterceptor},
 	identity_attribute::{IdentityAttributePostCreateInterceptor, IdentityAttributePreDeleteInterceptor},
@@ -24,10 +17,7 @@ use reifydb_transaction::interceptor::{
 		NamespacePostCreateInterceptor, NamespacePostUpdateInterceptor, NamespacePreDeleteInterceptor,
 		NamespacePreUpdateInterceptor,
 	},
-	ringbuffer::{
-		RingBufferPostCreateInterceptor, RingBufferPostUpdateInterceptor, RingBufferPreDeleteInterceptor,
-		RingBufferPreUpdateInterceptor,
-	},
+	ringbuffer::{RingBufferPostCreateInterceptor, RingBufferPreDeleteInterceptor},
 	ringbuffer_row::{
 		RingBufferRowPostDeleteInterceptor, RingBufferRowPostInsertInterceptor,
 		RingBufferRowPostUpdateInterceptor, RingBufferRowPreDeleteInterceptor,
@@ -51,10 +41,7 @@ use reifydb_transaction::interceptor::{
 		TableRowPreDeleteInterceptor, TableRowPreInsertInterceptor, TableRowPreUpdateInterceptor,
 	},
 	transaction::PostCommitInterceptor,
-	view::{
-		ViewPostCreateInterceptor, ViewPostUpdateInterceptor, ViewPreDeleteInterceptor,
-		ViewPreUpdateInterceptor,
-	},
+	view::{ViewPostCreateInterceptor, ViewPreDeleteInterceptor},
 };
 
 use crate::transaction::deferred::DeferredTransaction;
@@ -119,20 +106,12 @@ impl WithInterceptors for DeferredTransaction {
 	interceptor_method!(table_pre_delete_interceptors, table_pre_delete, TablePreDeleteInterceptor);
 
 	interceptor_method!(view_post_create_interceptors, view_post_create, ViewPostCreateInterceptor);
-	interceptor_method!(view_pre_update_interceptors, view_pre_update, ViewPreUpdateInterceptor);
-	interceptor_method!(view_post_update_interceptors, view_post_update, ViewPostUpdateInterceptor);
 	interceptor_method!(view_pre_delete_interceptors, view_pre_delete, ViewPreDeleteInterceptor);
 
 	interceptor_method!(
 		ringbuffer_post_create_interceptors,
 		ringbuffer_post_create,
 		RingBufferPostCreateInterceptor
-	);
-	interceptor_method!(ringbuffer_pre_update_interceptors, ringbuffer_pre_update, RingBufferPreUpdateInterceptor);
-	interceptor_method!(
-		ringbuffer_post_update_interceptors,
-		ringbuffer_post_update,
-		RingBufferPostUpdateInterceptor
 	);
 	interceptor_method!(ringbuffer_pre_delete_interceptors, ringbuffer_pre_delete, RingBufferPreDeleteInterceptor);
 
@@ -146,37 +125,11 @@ impl WithInterceptors for DeferredTransaction {
 		dictionary_row_post_insert,
 		DictionaryRowPostInsertInterceptor
 	);
-	interceptor_method!(
-		dictionary_row_pre_update_interceptors,
-		dictionary_row_pre_update,
-		DictionaryRowPreUpdateInterceptor
-	);
-	interceptor_method!(
-		dictionary_row_post_update_interceptors,
-		dictionary_row_post_update,
-		DictionaryRowPostUpdateInterceptor
-	);
-	interceptor_method!(
-		dictionary_row_pre_delete_interceptors,
-		dictionary_row_pre_delete,
-		DictionaryRowPreDeleteInterceptor
-	);
-	interceptor_method!(
-		dictionary_row_post_delete_interceptors,
-		dictionary_row_post_delete,
-		DictionaryRowPostDeleteInterceptor
-	);
 
 	interceptor_method!(
 		dictionary_post_create_interceptors,
 		dictionary_post_create,
 		DictionaryPostCreateInterceptor
-	);
-	interceptor_method!(dictionary_pre_update_interceptors, dictionary_pre_update, DictionaryPreUpdateInterceptor);
-	interceptor_method!(
-		dictionary_post_update_interceptors,
-		dictionary_post_update,
-		DictionaryPostUpdateInterceptor
 	);
 	interceptor_method!(dictionary_pre_delete_interceptors, dictionary_pre_delete, DictionaryPreDeleteInterceptor);
 

@@ -248,14 +248,16 @@ impl Catalog {
 			NameKind::Dictionary,
 		)?;
 		let dictionary = CatalogStore::create_dictionary(txn, to_create.into())?;
-		txn.track_dictionary_created(dictionary.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), dictionary.namespace)?;
+		txn.track_dictionary_created(namespace.name(), dictionary.clone())?;
 		Ok(dictionary)
 	}
 
 	#[instrument(name = "catalog::dictionary::drop", level = "info", skip(self, txn))]
 	pub fn drop_dictionary(&self, txn: &mut AdminTransaction, dictionary: Dictionary) -> Result<(), ValueError> {
 		CatalogStore::drop_dictionary(txn, dictionary.id)?;
-		txn.track_dictionary_deleted(dictionary)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), dictionary.namespace)?;
+		txn.track_dictionary_deleted(namespace.name(), dictionary)?;
 		Ok(())
 	}
 

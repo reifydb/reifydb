@@ -107,7 +107,8 @@ impl Catalog {
 			CatalogStore::set_table_row_shape(txn, table_id, shape.id())?;
 		}
 		let post = CatalogStore::get_table(&mut Transaction::Admin(&mut *txn), table_id)?;
-		txn.track_table_updated(pre, post.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), pre.namespace)?;
+		txn.track_table_updated(namespace.name(), pre, post.clone())?;
 		Ok(post)
 	}
 }

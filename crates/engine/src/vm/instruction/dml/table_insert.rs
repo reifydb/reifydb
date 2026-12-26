@@ -147,8 +147,15 @@ impl TableInsertWrite {
 		};
 		let mut encoded = insert.encode(txn)?;
 		let violation = Violation::At(fragment);
-		let row_numbers =
-			write_table_rows(&services.catalog, txn, &self.table, &self.shape, &mut encoded, &violation)?;
+		let row_numbers = write_table_rows(
+			&services.catalog,
+			txn,
+			self.namespace.name(),
+			&self.table,
+			&self.shape,
+			&mut encoded,
+			&violation,
+		)?;
 		let total_rows = encoded.rows.len();
 		if total_rows == 0 {
 			return insert_table_result(&target_data, 0);
@@ -202,6 +209,7 @@ pub(crate) fn table_batch_partitions(
 pub(crate) fn write_table_rows(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
+	namespace: &str,
 	table: &Table,
 	shape: &RegisteredRowShape,
 	encoded: &mut EncodedTableRows,
@@ -230,6 +238,7 @@ pub(crate) fn write_table_rows(
 		None => (Vec::new(), Vec::new()),
 	};
 	txn.insert_table(
+		namespace,
 		table,
 		shape,
 		TableInsert {

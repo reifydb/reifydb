@@ -130,6 +130,7 @@ impl Compared {
 
 struct CompletenessTable<'a> {
 	catalog: &'a Catalog,
+	namespace: String,
 	table: Table,
 	primary_key: PrimaryKey,
 	shape: RegisteredRowShape,
@@ -150,8 +151,10 @@ impl<'a> CompletenessTable<'a> {
 		let key_columns = encoder.key_columns();
 		let through = column_index(&table, ColumnId::SOURCE_COMPLETENESS_COMPLETE_THROUGH)?;
 		let object_column = column_index(&table, ColumnId::SOURCE_COMPLETENESS_OBJECT_ID)?;
+		let namespace = catalog.get_namespace(tx, table.namespace)?.name().to_string();
 		let source = Self {
 			catalog,
+			namespace,
 			table,
 			primary_key,
 			shape,
@@ -294,6 +297,7 @@ impl<'a> CompletenessTable<'a> {
 		}
 		let ids = self.catalog.next_row_number_batch(tx, self.table.id, inserts.rows.len() as u64)?;
 		tx.insert_table(
+			&self.namespace,
 			&self.table,
 			&self.shape,
 			TableInsert {
@@ -316,6 +320,7 @@ impl<'a> CompletenessTable<'a> {
 			return Ok(());
 		}
 		tx.update_table(
+			&self.namespace,
 			&self.table,
 			&compared.update_ids,
 			&[],

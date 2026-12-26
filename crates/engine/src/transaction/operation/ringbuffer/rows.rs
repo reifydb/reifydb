@@ -39,6 +39,7 @@ use crate::{
 };
 
 struct RingWrite<'a> {
+	namespace: &'a str,
 	ringbuffer: &'a RingBuffer,
 	shape: &'a RowShape,
 	partitions: &'a [Partition],
@@ -68,8 +69,8 @@ impl RingWrite<'_> {
 		if ids.is_empty() {
 			return Ok(());
 		}
-		run_pre_delete(transaction, self.ringbuffer, &ids)?;
-		run_post_delete(transaction, self.ringbuffer, &ids, &rows)
+		run_pre_delete(transaction, self.namespace, self.ringbuffer, &ids)?;
+		run_post_delete(transaction, self.namespace, self.ringbuffer, &ids, &rows)
 	}
 
 	fn evicted_rows(&self) -> (Vec<RowNumber>, Vec<EncodedBytes>) {
@@ -87,7 +88,7 @@ impl RingWrite<'_> {
 		let stored = stored_partitions(self.ringbuffer, self.shape, rows)?;
 		let mut builders: Vec<_> =
 			rows.iter().map(|bytes| EncodedRingBufferRow::from(bytes.clone()).thaw()).collect();
-		RingBufferRowInterceptor::pre_insert(transaction, self.ringbuffer, &mut builders)?;
+		RingBufferRowInterceptor::pre_insert(transaction, self.namespace, self.ringbuffer, &mut builders)?;
 		let written: Vec<EncodedBytes> = builders.into_iter().map(|builder| builder.freeze_bytes()).collect();
 		if stored_partitions(self.ringbuffer, self.shape, &written)? != stored {
 			return Err(PartitionError::PartitionColumnChangedByHook {
@@ -145,7 +146,7 @@ impl RingWrite<'_> {
 		if hooks.is_empty() {
 			return Ok(());
 		}
-		RingBufferRowInterceptor::post_insert(transaction, self.ringbuffer, self.ids, written)
+		RingBufferRowInterceptor::post_insert(transaction, self.namespace, self.ringbuffer, self.ids, written)
 	}
 
 	fn track<T>(&self, transaction: &mut T, written: &[EncodedBytes])
@@ -189,6 +190,7 @@ impl RingWrite<'_> {
 }
 
 struct RingUpdate<'a> {
+	namespace: &'a str,
 	ringbuffer: &'a RingBuffer,
 	shape: &'a RowShape,
 	partitions: &'a [Partition],
@@ -219,7 +221,13 @@ impl RingUpdate<'_> {
 		let stored = stored_partitions(self.ringbuffer, self.shape, rows)?;
 		let mut builders: Vec<_> =
 			rows.iter().map(|bytes| EncodedRingBufferRow::from(bytes.clone()).thaw()).collect();
-		RingBufferRowInterceptor::pre_update(transaction, self.ringbuffer, self.ids, &mut builders)?;
+		RingBufferRowInterceptor::pre_update(
+			transaction,
+			self.namespace,
+			self.ringbuffer,
+			self.ids,
+			&mut builders,
+		)?;
 		let posts: Vec<EncodedBytes> = builders.into_iter().map(|builder| builder.freeze_bytes()).collect();
 		if stored_partitions(self.ringbuffer, self.shape, &posts)? != stored {
 			return Err(PartitionError::ImmutablePartitionColumn {
@@ -257,7 +265,14 @@ impl RingUpdate<'_> {
 		if hooks.is_empty() {
 			return Ok(());
 		}
-		RingBufferRowInterceptor::post_update(transaction, self.ringbuffer, self.ids, posts, self.pres)
+		RingBufferRowInterceptor::post_update(
+			transaction,
+			self.namespace,
+			self.ringbuffer,
+			self.ids,
+			posts,
+			self.pres,
+		)
 	}
 
 	fn track<T>(&self, transaction: &mut T, posts: &[EncodedBytes])
@@ -288,6 +303,7 @@ impl RingUpdate<'_> {
 }
 
 struct RingRemoval<'a> {
+	namespace: &'a str,
 	ringbuffer: &'a RingBuffer,
 	partitions: &'a [Partition],
 	ids: &'a [RowNumber],
@@ -301,9 +317,9 @@ impl RingRemoval<'_> {
 	{
 		let keys = self.keys();
 		let removed = transaction.get_committed_or(&keys, self.displayed)?;
-		run_pre_delete(transaction, self.ringbuffer, self.ids)?;
+		run_pre_delete(transaction, self.namespace, self.ringbuffer, self.ids)?;
 		let removed = delete_rows(transaction, keys, removed)?;
-		run_post_delete(transaction, self.ringbuffer, self.ids, &removed)?;
+		run_post_delete(transaction, self.namespace, self.ringbuffer, self.ids, &removed)?;
 		self.track(transaction, &removed);
 		Ok(())
 	}
@@ -342,6 +358,7 @@ impl RingRemoval<'_> {
 
 pub(crate) fn write_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	ringbuffer: &RingBuffer,
 	shape: &RowShape,
 	partitions: &[Partition],
@@ -356,6 +373,7 @@ pub(crate) fn write_rows<T: TableDml>(
 	}
 
 	let write = RingWrite {
+		namespace,
 		ringbuffer,
 		shape,
 		partitions,
@@ -369,6 +387,7 @@ pub(crate) fn write_rows<T: TableDml>(
 
 pub(crate) fn update_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	ringbuffer: &RingBuffer,
 	partitions: &[Partition],
 	ids: &[RowNumber],
@@ -380,6 +399,7 @@ pub(crate) fn update_rows<T: TableDml>(
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns);
 
 	let update = RingUpdate {
+		namespace,
 		ringbuffer,
 		shape: &shape,
 		partitions,
@@ -400,6 +420,7 @@ fn track_event_time<T: TableDml>(txn: &mut T, ringbuffer: &RingBuffer, shape: &R
 
 pub(crate) fn remove_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	ringbuffer: &RingBuffer,
 	partitions: &[Partition],
 	ids: &[RowNumber],
@@ -410,6 +431,7 @@ pub(crate) fn remove_rows<T: TableDml>(
 		return Ok(());
 	}
 	let removal = RingRemoval {
+		namespace,
 		ringbuffer,
 		partitions,
 		ids,
@@ -418,7 +440,12 @@ pub(crate) fn remove_rows<T: TableDml>(
 	removal.remove(txn)
 }
 
-fn run_pre_delete<T>(transaction: &mut T, ringbuffer: &RingBuffer, ids: &[RowNumber]) -> Result<(), ValueError>
+fn run_pre_delete<T>(
+	transaction: &mut T,
+	namespace: &str,
+	ringbuffer: &RingBuffer,
+	ids: &[RowNumber],
+) -> Result<(), ValueError>
 where
 	T: TableDml,
 {
@@ -426,11 +453,12 @@ where
 	if hooks.is_empty() {
 		return Ok(());
 	}
-	RingBufferRowInterceptor::pre_delete(transaction, ringbuffer, ids)
+	RingBufferRowInterceptor::pre_delete(transaction, namespace, ringbuffer, ids)
 }
 
 fn run_post_delete<T>(
 	transaction: &mut T,
+	namespace: &str,
 	ringbuffer: &RingBuffer,
 	ids: &[RowNumber],
 	removed: &[EncodedBytes],
@@ -442,7 +470,7 @@ where
 	if hooks.is_empty() {
 		return Ok(());
 	}
-	RingBufferRowInterceptor::post_delete(transaction, ringbuffer, ids, removed)
+	RingBufferRowInterceptor::post_delete(transaction, namespace, ringbuffer, ids, removed)
 }
 
 fn delete_rows<T>(

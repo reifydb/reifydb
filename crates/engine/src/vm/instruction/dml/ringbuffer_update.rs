@@ -201,6 +201,7 @@ impl UpdateInput<'_> {
 		self.enforce_new_policies(transaction, &compiled, &stored, &rows)?;
 		let partitions = stored.list_partitions();
 		let posts = transaction.update_ringbuffer(
+			self.target.namespace.name(),
 			self.target.ringbuffer,
 			&partitions,
 			&stored.row_numbers,

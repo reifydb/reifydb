@@ -339,7 +339,8 @@ impl Catalog {
 		table: Table,
 		pk_columns: Option<Vec<String>>,
 	) -> Result<Table, ValueError> {
-		txn.track_table_created(table.clone())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), table.namespace)?;
+		txn.track_table_created(namespace.name(), table.clone())?;
 
 		let Some(pk_columns) = pk_columns else {
 			return Ok(table);
@@ -358,7 +359,8 @@ impl Catalog {
 	#[instrument(name = "catalog::table::drop", level = "info", skip(self, txn))]
 	pub fn drop_table(&self, txn: &mut AdminTransaction, table: Table) -> Result<(), ValueError> {
 		CatalogStore::drop_table(txn, table.id)?;
-		txn.track_table_deleted(table)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), table.namespace)?;
+		txn.track_table_deleted(namespace.name(), table)?;
 		Ok(())
 	}
 

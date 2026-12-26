@@ -46,6 +46,7 @@ struct HookedCells {
 }
 
 struct TableRows<'a> {
+	namespace: &'a str,
 	table: &'a Table,
 	shape: &'a RowShape,
 	ids: &'a [RowNumber],
@@ -67,7 +68,7 @@ impl TableRows<'_> {
 			return Ok(None);
 		}
 		let cells = self.hooked_cells(rows)?;
-		TableRowInterceptor::pre_insert(transaction, self.table, self.ids, rows)?;
+		TableRowInterceptor::pre_insert(transaction, self.namespace, self.table, self.ids, rows)?;
 		Ok(Some(cells))
 	}
 
@@ -179,7 +180,7 @@ impl TableRows<'_> {
 		let posts = freeze_rows(rows);
 		self.refuse_update_hook(rows, &posts, keys)?;
 		let posts = self.store_updated(transaction, posts, pres)?;
-		TableRowInterceptor::post_update(transaction, self.table, self.ids, &posts, pres)?;
+		TableRowInterceptor::post_update(transaction, self.namespace, self.table, self.ids, &posts, pres)?;
 		Ok(posts)
 	}
 
@@ -196,7 +197,7 @@ impl TableRows<'_> {
 			return Ok(None);
 		}
 		let cells = self.hooked_cells(rows)?;
-		TableRowInterceptor::pre_update(transaction, self.table, self.ids, rows)?;
+		TableRowInterceptor::pre_update(transaction, self.namespace, self.table, self.ids, rows)?;
 		Ok(Some(cells))
 	}
 
@@ -273,6 +274,7 @@ struct RowVersions<'a> {
 
 pub(crate) fn insert_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	table: &Table,
 	shape: &RowShape,
 	insert: TableInsert<'_>,
@@ -298,6 +300,7 @@ pub(crate) fn insert_rows<T: TableDml>(
 	}
 
 	let target = TableRows {
+		namespace,
 		table,
 		shape,
 		ids,
@@ -309,7 +312,7 @@ pub(crate) fn insert_rows<T: TableDml>(
 	target.refuse_insert_hook(rows, &frozen, keys)?;
 	let frozen = target.store_inserted(txn, frozen, index)?;
 
-	TableRowInterceptor::post_insert(txn, table, ids, &frozen)?;
+	TableRowInterceptor::post_insert(txn, namespace, table, ids, &frozen)?;
 	target.track_inserted_rows(txn, &frozen);
 	track_event_time(txn, table, shape, &frozen);
 	target.track_insert_diff(txn, &frozen);
@@ -392,6 +395,7 @@ where
 
 pub(crate) fn update_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	table: &Table,
 	ids: &[RowNumber],
 	partitions: &[Partition],
@@ -408,6 +412,7 @@ pub(crate) fn update_rows<T: TableDml>(
 
 	let shape = row_shape_from_columns(RowFamily::Table, &table.columns);
 	let target = TableRows {
+		namespace,
 		table,
 		shape: &shape,
 		ids,
@@ -427,6 +432,7 @@ pub(crate) fn update_rows<T: TableDml>(
 
 pub(crate) fn remove_rows<T: TableDml>(
 	txn: &mut T,
+	namespace: &str,
 	table: &Table,
 	ids: &[RowNumber],
 	partitions: &[Partition],
@@ -439,6 +445,7 @@ pub(crate) fn remove_rows<T: TableDml>(
 	}
 
 	let removal = TableRemoval {
+		namespace,
 		table,
 		ids,
 		partitions,

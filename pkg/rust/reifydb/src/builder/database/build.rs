@@ -243,7 +243,7 @@ impl DatabaseBuilder {
 			multi.clone(),
 			single.clone(),
 			eventbus.clone(),
-			self.interceptors.build(),
+			self.interceptors.build()?,
 			Catalog::new(catalog.clone()),
 			EngineConfig {
 				runtime_context: runtime_context.clone(),

@@ -6,15 +6,8 @@ use crate::{
 		WithInterceptors,
 		authentication::{AuthenticationPostCreateInterceptor, AuthenticationPreDeleteInterceptor},
 		chain::InterceptorChain as Chain,
-		dictionary::{
-			DictionaryPostCreateInterceptor, DictionaryPostUpdateInterceptor,
-			DictionaryPreDeleteInterceptor, DictionaryPreUpdateInterceptor,
-		},
-		dictionary_row::{
-			DictionaryRowPostDeleteInterceptor, DictionaryRowPostInsertInterceptor,
-			DictionaryRowPostUpdateInterceptor, DictionaryRowPreDeleteInterceptor,
-			DictionaryRowPreInsertInterceptor, DictionaryRowPreUpdateInterceptor,
-		},
+		dictionary::{DictionaryPostCreateInterceptor, DictionaryPreDeleteInterceptor},
+		dictionary_row::{DictionaryRowPostInsertInterceptor, DictionaryRowPreInsertInterceptor},
 		granted_role::{GrantedRolePostCreateInterceptor, GrantedRolePreDeleteInterceptor},
 		identity::{IdentityPostCreateInterceptor, IdentityPreDeleteInterceptor},
 		identity_attribute::{IdentityAttributePostCreateInterceptor, IdentityAttributePreDeleteInterceptor},
@@ -25,10 +18,7 @@ use crate::{
 			NamespacePostCreateInterceptor, NamespacePostUpdateInterceptor, NamespacePreDeleteInterceptor,
 			NamespacePreUpdateInterceptor,
 		},
-		ringbuffer::{
-			RingBufferPostCreateInterceptor, RingBufferPostUpdateInterceptor,
-			RingBufferPreDeleteInterceptor, RingBufferPreUpdateInterceptor,
-		},
+		ringbuffer::{RingBufferPostCreateInterceptor, RingBufferPreDeleteInterceptor},
 		ringbuffer_row::{
 			RingBufferRowPostDeleteInterceptor, RingBufferRowPostInsertInterceptor,
 			RingBufferRowPostUpdateInterceptor, RingBufferRowPreDeleteInterceptor,
@@ -52,10 +42,7 @@ use crate::{
 			TableRowPreDeleteInterceptor, TableRowPreInsertInterceptor, TableRowPreUpdateInterceptor,
 		},
 		transaction::PostCommitInterceptor,
-		view::{
-			ViewPostCreateInterceptor, ViewPostUpdateInterceptor, ViewPreDeleteInterceptor,
-			ViewPreUpdateInterceptor,
-		},
+		view::{ViewPostCreateInterceptor, ViewPreDeleteInterceptor},
 	},
 	transaction::Transaction,
 };
@@ -144,20 +131,10 @@ impl WithInterceptors for Transaction<'_> {
 	delegate_interceptor!(table_post_update_interceptors, &mut Chain<dyn TablePostUpdateInterceptor + Send + Sync>);
 	delegate_interceptor!(table_pre_delete_interceptors, &mut Chain<dyn TablePreDeleteInterceptor + Send + Sync>);
 	delegate_interceptor!(view_post_create_interceptors, &mut Chain<dyn ViewPostCreateInterceptor + Send + Sync>);
-	delegate_interceptor!(view_pre_update_interceptors, &mut Chain<dyn ViewPreUpdateInterceptor + Send + Sync>);
-	delegate_interceptor!(view_post_update_interceptors, &mut Chain<dyn ViewPostUpdateInterceptor + Send + Sync>);
 	delegate_interceptor!(view_pre_delete_interceptors, &mut Chain<dyn ViewPreDeleteInterceptor + Send + Sync>);
 	delegate_interceptor!(
 		ringbuffer_post_create_interceptors,
 		&mut Chain<dyn RingBufferPostCreateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		ringbuffer_pre_update_interceptors,
-		&mut Chain<dyn RingBufferPreUpdateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		ringbuffer_post_update_interceptors,
-		&mut Chain<dyn RingBufferPostUpdateInterceptor + Send + Sync>
 	);
 	delegate_interceptor!(
 		ringbuffer_pre_delete_interceptors,
@@ -172,32 +149,8 @@ impl WithInterceptors for Transaction<'_> {
 		&mut Chain<dyn DictionaryRowPostInsertInterceptor + Send + Sync>
 	);
 	delegate_interceptor!(
-		dictionary_row_pre_update_interceptors,
-		&mut Chain<dyn DictionaryRowPreUpdateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		dictionary_row_post_update_interceptors,
-		&mut Chain<dyn DictionaryRowPostUpdateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		dictionary_row_pre_delete_interceptors,
-		&mut Chain<dyn DictionaryRowPreDeleteInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		dictionary_row_post_delete_interceptors,
-		&mut Chain<dyn DictionaryRowPostDeleteInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
 		dictionary_post_create_interceptors,
 		&mut Chain<dyn DictionaryPostCreateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		dictionary_pre_update_interceptors,
-		&mut Chain<dyn DictionaryPreUpdateInterceptor + Send + Sync>
-	);
-	delegate_interceptor!(
-		dictionary_post_update_interceptors,
-		&mut Chain<dyn DictionaryPostUpdateInterceptor + Send + Sync>
 	);
 	delegate_interceptor!(
 		dictionary_pre_delete_interceptors,

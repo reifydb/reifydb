@@ -142,6 +142,7 @@ pub fn save_ring(
 pub trait RingBufferOperations {
 	fn write_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		shape: &RowShape,
 		partitions: &[Partition],
@@ -152,6 +153,7 @@ pub trait RingBufferOperations {
 
 	fn update_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
@@ -161,6 +163,7 @@ pub trait RingBufferOperations {
 
 	fn remove_from_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
@@ -171,6 +174,7 @@ pub trait RingBufferOperations {
 impl RingBufferOperations for CommandTransaction {
 	fn write_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		shape: &RowShape,
 		partitions: &[Partition],
@@ -178,34 +182,37 @@ impl RingBufferOperations for CommandTransaction {
 		rows: &[EncodedBytes],
 		evicted: &[Option<Evicted>],
 	) -> Result<Vec<EncodedBytes>, ValueError> {
-		write_rows(self, ringbuffer, shape, partitions, ids, rows, evicted)
+		write_rows(self, namespace, ringbuffer, shape, partitions, ids, rows, evicted)
 	}
 
 	fn update_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
 		rows: &[EncodedBytes],
 		pres: &[EncodedBytes],
 	) -> Result<Vec<EncodedBytes>, ValueError> {
-		update_rows(self, ringbuffer, partitions, ids, rows, pres)
+		update_rows(self, namespace, ringbuffer, partitions, ids, rows, pres)
 	}
 
 	fn remove_from_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
 		displayed: &[EncodedBytes],
 	) -> Result<(), ValueError> {
-		remove_rows(self, ringbuffer, partitions, ids, displayed)
+		remove_rows(self, namespace, ringbuffer, partitions, ids, displayed)
 	}
 }
 
 impl RingBufferOperations for AdminTransaction {
 	fn write_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		shape: &RowShape,
 		partitions: &[Partition],
@@ -213,34 +220,37 @@ impl RingBufferOperations for AdminTransaction {
 		rows: &[EncodedBytes],
 		evicted: &[Option<Evicted>],
 	) -> Result<Vec<EncodedBytes>, ValueError> {
-		write_rows(self, ringbuffer, shape, partitions, ids, rows, evicted)
+		write_rows(self, namespace, ringbuffer, shape, partitions, ids, rows, evicted)
 	}
 
 	fn update_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
 		rows: &[EncodedBytes],
 		pres: &[EncodedBytes],
 	) -> Result<Vec<EncodedBytes>, ValueError> {
-		update_rows(self, ringbuffer, partitions, ids, rows, pres)
+		update_rows(self, namespace, ringbuffer, partitions, ids, rows, pres)
 	}
 
 	fn remove_from_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
 		displayed: &[EncodedBytes],
 	) -> Result<(), ValueError> {
-		remove_rows(self, ringbuffer, partitions, ids, displayed)
+		remove_rows(self, namespace, ringbuffer, partitions, ids, displayed)
 	}
 }
 
 impl RingBufferOperations for Transaction<'_> {
 	fn write_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		shape: &RowShape,
 		partitions: &[Partition],
@@ -250,13 +260,13 @@ impl RingBufferOperations for Transaction<'_> {
 	) -> Result<Vec<EncodedBytes>, ValueError> {
 		match self {
 			Transaction::Command(txn) => {
-				txn.write_ringbuffer(ringbuffer, shape, partitions, ids, rows, evicted)
+				txn.write_ringbuffer(namespace, ringbuffer, shape, partitions, ids, rows, evicted)
 			}
 			Transaction::Admin(txn) => {
-				txn.write_ringbuffer(ringbuffer, shape, partitions, ids, rows, evicted)
+				txn.write_ringbuffer(namespace, ringbuffer, shape, partitions, ids, rows, evicted)
 			}
 			Transaction::Test(t) => {
-				t.inner.write_ringbuffer(ringbuffer, shape, partitions, ids, rows, evicted)
+				t.inner.write_ringbuffer(namespace, ringbuffer, shape, partitions, ids, rows, evicted)
 			}
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
@@ -264,6 +274,7 @@ impl RingBufferOperations for Transaction<'_> {
 
 	fn update_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
@@ -271,24 +282,37 @@ impl RingBufferOperations for Transaction<'_> {
 		pres: &[EncodedBytes],
 	) -> Result<Vec<EncodedBytes>, ValueError> {
 		match self {
-			Transaction::Command(txn) => txn.update_ringbuffer(ringbuffer, partitions, ids, rows, pres),
-			Transaction::Admin(txn) => txn.update_ringbuffer(ringbuffer, partitions, ids, rows, pres),
-			Transaction::Test(t) => t.inner.update_ringbuffer(ringbuffer, partitions, ids, rows, pres),
+			Transaction::Command(txn) => {
+				txn.update_ringbuffer(namespace, ringbuffer, partitions, ids, rows, pres)
+			}
+			Transaction::Admin(txn) => {
+				txn.update_ringbuffer(namespace, ringbuffer, partitions, ids, rows, pres)
+			}
+			Transaction::Test(t) => {
+				t.inner.update_ringbuffer(namespace, ringbuffer, partitions, ids, rows, pres)
+			}
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
 	}
 
 	fn remove_from_ringbuffer(
 		&mut self,
+		namespace: &str,
 		ringbuffer: &RingBuffer,
 		partitions: &[Partition],
 		ids: &[RowNumber],
 		displayed: &[EncodedBytes],
 	) -> Result<(), ValueError> {
 		match self {
-			Transaction::Command(txn) => txn.remove_from_ringbuffer(ringbuffer, partitions, ids, displayed),
-			Transaction::Admin(txn) => txn.remove_from_ringbuffer(ringbuffer, partitions, ids, displayed),
-			Transaction::Test(t) => t.inner.remove_from_ringbuffer(ringbuffer, partitions, ids, displayed),
+			Transaction::Command(txn) => {
+				txn.remove_from_ringbuffer(namespace, ringbuffer, partitions, ids, displayed)
+			}
+			Transaction::Admin(txn) => {
+				txn.remove_from_ringbuffer(namespace, ringbuffer, partitions, ids, displayed)
+			}
+			Transaction::Test(t) => {
+				t.inner.remove_from_ringbuffer(namespace, ringbuffer, partitions, ids, displayed)
+			}
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 		}
 	}

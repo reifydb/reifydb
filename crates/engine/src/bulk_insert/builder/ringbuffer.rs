@@ -134,6 +134,7 @@ fn insert_ringbuffer_encoded(
 	let inserted = insert_ringbuffer_chunks(
 		catalog,
 		&mut Transaction::Command(txn),
+		namespace.name(),
 		ringbuffer,
 		shape,
 		&entries,
@@ -218,6 +219,7 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	let inserted = insert_ringbuffer_chunks(
 		catalog,
 		&mut Transaction::Command(txn),
+		namespace.name(),
 		ringbuffer,
 		shape,
 		&entries,

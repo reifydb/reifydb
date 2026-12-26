@@ -2,21 +2,39 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRowBuilder};
-use reifydb_model::interface::catalog::ringbuffer::RingBuffer;
+use reifydb_model::interface::catalog::{id::buffer::RingBufferId, ringbuffer::RingBuffer};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
-use crate::interceptor::chain::InterceptorChain;
+use crate::interceptor::{
+	chain::InterceptorChain,
+	ringbuffer_row::closure::{
+		ClosureRingBufferRowPostDeleteInterceptor, ClosureRingBufferRowPostInsertInterceptor,
+		ClosureRingBufferRowPostUpdateInterceptor, ClosureRingBufferRowPreDeleteInterceptor,
+		ClosureRingBufferRowPreInsertInterceptor, ClosureRingBufferRowPreUpdateInterceptor,
+	},
+};
 
+pub mod closure;
 pub(crate) mod dispatch;
 
 pub struct RingBufferRowPreInsertContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub rows: &'a mut [EncodedRingBufferRowBuilder],
 }
 
 impl<'a> RingBufferRowPreInsertContext<'a> {
-	pub fn new(ringbuffer: &'a RingBuffer, rows: &'a mut [EncodedRingBufferRowBuilder]) -> Self {
+	pub fn new(
+		namespace: &'a str,
+		ringbuffer: &'a RingBuffer,
+		rows: &'a mut [EncodedRingBufferRowBuilder],
+	) -> Self {
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			rows,
 		}
@@ -38,44 +56,6 @@ impl InterceptorChain<dyn RingBufferRowPreInsertInterceptor + Send + Sync> {
 	}
 }
 
-pub struct ClosureRingBufferRowPreInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPreInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPreInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPreInsertInterceptor for ClosureRingBufferRowPreInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
-	}
-}
-
 pub fn ringbuffer_row_pre_insert<F>(f: F) -> ClosureRingBufferRowPreInsertInterceptor<F>
 where
 	F: for<'a> Fn(&mut RingBufferRowPreInsertContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
@@ -84,15 +64,26 @@ where
 }
 
 pub struct RingBufferRowPostInsertContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub ids: &'a [RowNumber],
 	pub rows: &'a [EncodedBytes],
 }
 
 impl<'a> RingBufferRowPostInsertContext<'a> {
-	pub fn new(ringbuffer: &'a RingBuffer, ids: &'a [RowNumber], rows: &'a [EncodedBytes]) -> Self {
+	pub fn new(
+		namespace: &'a str,
+		ringbuffer: &'a RingBuffer,
+		ids: &'a [RowNumber],
+		rows: &'a [EncodedBytes],
+	) -> Self {
 		assert_eq!(ids.len(), rows.len(), "ids/rows length mismatch");
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			ids,
 			rows,
@@ -113,44 +104,6 @@ impl InterceptorChain<dyn RingBufferRowPostInsertInterceptor + Send + Sync> {
 	}
 }
 
-pub struct ClosureRingBufferRowPostInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPostInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPostInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPostInsertInterceptor for ClosureRingBufferRowPostInsertInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
-	}
-}
-
 pub fn ringbuffer_row_post_insert<F>(f: F) -> ClosureRingBufferRowPostInsertInterceptor<F>
 where
 	F: for<'a> Fn(&mut RingBufferRowPostInsertContext<'a>) -> Result<(), ValueError>
@@ -163,6 +116,9 @@ where
 }
 
 pub struct RingBufferRowPreUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub ids: &'a [RowNumber],
 	pub rows: &'a mut [EncodedRingBufferRowBuilder],
@@ -170,12 +126,16 @@ pub struct RingBufferRowPreUpdateContext<'a> {
 
 impl<'a> RingBufferRowPreUpdateContext<'a> {
 	pub fn new(
+		namespace: &'a str,
 		ringbuffer: &'a RingBuffer,
 		ids: &'a [RowNumber],
 		rows: &'a mut [EncodedRingBufferRowBuilder],
 	) -> Self {
 		assert_eq!(ids.len(), rows.len(), "ids/rows length mismatch");
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			ids,
 			rows,
@@ -198,44 +158,6 @@ impl InterceptorChain<dyn RingBufferRowPreUpdateInterceptor + Send + Sync> {
 	}
 }
 
-pub struct ClosureRingBufferRowPreUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPreUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPreUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPreUpdateInterceptor for ClosureRingBufferRowPreUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
-	}
-}
-
 pub fn ringbuffer_row_pre_update<F>(f: F) -> ClosureRingBufferRowPreUpdateInterceptor<F>
 where
 	F: for<'a> Fn(&mut RingBufferRowPreUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
@@ -244,6 +166,9 @@ where
 }
 
 pub struct RingBufferRowPostUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub ids: &'a [RowNumber],
 	pub posts: &'a [EncodedBytes],
@@ -252,6 +177,7 @@ pub struct RingBufferRowPostUpdateContext<'a> {
 
 impl<'a> RingBufferRowPostUpdateContext<'a> {
 	pub fn new(
+		namespace: &'a str,
 		ringbuffer: &'a RingBuffer,
 		ids: &'a [RowNumber],
 		posts: &'a [EncodedBytes],
@@ -260,6 +186,9 @@ impl<'a> RingBufferRowPostUpdateContext<'a> {
 		assert_eq!(ids.len(), posts.len(), "ids/posts length mismatch");
 		assert_eq!(ids.len(), pres.len(), "ids/pres length mismatch");
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			ids,
 			posts,
@@ -281,44 +210,6 @@ impl InterceptorChain<dyn RingBufferRowPostUpdateInterceptor + Send + Sync> {
 	}
 }
 
-pub struct ClosureRingBufferRowPostUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPostUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPostUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPostUpdateInterceptor for ClosureRingBufferRowPostUpdateInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
-	}
-}
-
 pub fn ringbuffer_row_post_update<F>(f: F) -> ClosureRingBufferRowPostUpdateInterceptor<F>
 where
 	F: for<'a> Fn(&mut RingBufferRowPostUpdateContext<'a>) -> Result<(), ValueError>
@@ -331,13 +222,19 @@ where
 }
 
 pub struct RingBufferRowPreDeleteContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub ids: &'a [RowNumber],
 }
 
 impl<'a> RingBufferRowPreDeleteContext<'a> {
-	pub fn new(ringbuffer: &'a RingBuffer, ids: &'a [RowNumber]) -> Self {
+	pub fn new(namespace: &'a str, ringbuffer: &'a RingBuffer, ids: &'a [RowNumber]) -> Self {
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			ids,
 		}
@@ -357,44 +254,6 @@ impl InterceptorChain<dyn RingBufferRowPreDeleteInterceptor + Send + Sync> {
 	}
 }
 
-pub struct ClosureRingBufferRowPreDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPreDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPreDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPreDeleteInterceptor for ClosureRingBufferRowPreDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
-	}
-}
-
 pub fn ringbuffer_row_pre_delete<F>(f: F) -> ClosureRingBufferRowPreDeleteInterceptor<F>
 where
 	F: for<'a> Fn(&mut RingBufferRowPreDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone + 'static,
@@ -403,15 +262,26 @@ where
 }
 
 pub struct RingBufferRowPostDeleteContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: RingBufferId,
 	pub ringbuffer: &'a RingBuffer,
 	pub ids: &'a [RowNumber],
 	pub deleted_rows: &'a [EncodedBytes],
 }
 
 impl<'a> RingBufferRowPostDeleteContext<'a> {
-	pub fn new(ringbuffer: &'a RingBuffer, ids: &'a [RowNumber], deleted_rows: &'a [EncodedBytes]) -> Self {
+	pub fn new(
+		namespace: &'a str,
+		ringbuffer: &'a RingBuffer,
+		ids: &'a [RowNumber],
+		deleted_rows: &'a [EncodedBytes],
+	) -> Self {
 		assert_eq!(ids.len(), deleted_rows.len(), "ids/deleted_rows length mismatch");
 		Self {
+			namespace,
+			name: &ringbuffer.name,
+			id: ringbuffer.id,
 			ringbuffer,
 			ids,
 			deleted_rows,
@@ -429,44 +299,6 @@ impl InterceptorChain<dyn RingBufferRowPostDeleteInterceptor + Send + Sync> {
 			interceptor.intercept(&mut ctx)?;
 		}
 		Ok(())
-	}
-}
-
-pub struct ClosureRingBufferRowPostDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	closure: F,
-}
-
-impl<F> ClosureRingBufferRowPostDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	pub fn new(closure: F) -> Self {
-		Self {
-			closure,
-		}
-	}
-}
-
-impl<F> Clone for ClosureRingBufferRowPostDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-{
-	fn clone(&self) -> Self {
-		Self {
-			closure: self.closure.clone(),
-		}
-	}
-}
-
-impl<F> RingBufferRowPostDeleteInterceptor for ClosureRingBufferRowPostDeleteInterceptor<F>
-where
-	F: for<'a> Fn(&mut RingBufferRowPostDeleteContext<'a>) -> Result<(), ValueError> + Send + Sync,
-{
-	fn intercept<'a>(&self, ctx: &mut RingBufferRowPostDeleteContext<'a>) -> Result<(), ValueError> {
-		(self.closure)(ctx)
 	}
 }
 

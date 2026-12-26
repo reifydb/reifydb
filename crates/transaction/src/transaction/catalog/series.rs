@@ -14,11 +14,15 @@ use crate::{
 		entry::{Change, OperationType},
 		history::History,
 	},
+	interceptor::series::{
+		SeriesPostCreateContext, SeriesPostUpdateContext, SeriesPreDeleteContext, SeriesPreUpdateContext,
+	},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackSeriesChangeOperations for AdminTransaction {
-	fn track_series_created(&mut self, series: Series) -> Result<(), ValueError> {
+	fn track_series_created(&mut self, namespace: &str, series: Series) -> Result<(), ValueError> {
+		self.interceptors.series_post_create.execute(SeriesPostCreateContext::new(namespace, &series))?;
 		let change = Change {
 			pre: None,
 			post: Some(series),
@@ -28,7 +32,9 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_series_updated(&mut self, pre: Series, post: Series) -> Result<(), ValueError> {
+	fn track_series_updated(&mut self, namespace: &str, pre: Series, post: Series) -> Result<(), ValueError> {
+		self.interceptors.series_pre_update.execute(SeriesPreUpdateContext::new(namespace, &pre))?;
+		self.interceptors.series_post_update.execute(SeriesPostUpdateContext::new(namespace, &pre, &post))?;
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
@@ -38,7 +44,8 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_series_deleted(&mut self, series: Series) -> Result<(), ValueError> {
+	fn track_series_deleted(&mut self, namespace: &str, series: Series) -> Result<(), ValueError> {
+		self.interceptors.series_pre_delete.execute(SeriesPreDeleteContext::new(namespace, &series))?;
 		let change = Change {
 			pre: Some(series),
 			post: None,

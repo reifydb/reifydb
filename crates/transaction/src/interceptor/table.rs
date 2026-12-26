@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::table::Table;
+use reifydb_model::interface::catalog::{id::object::TableId, table::Table};
 use reifydb_value::error::ValueError;
 
 use crate::interceptor::chain::InterceptorChain;
 
 pub struct TablePostCreateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: TableId,
 	pub post: &'a Table,
 }
 
 impl<'a> TablePostCreateContext<'a> {
-	pub fn new(post: &'a Table) -> Self {
+	pub fn new(namespace: &'a str, post: &'a Table) -> Self {
 		Self {
+			namespace,
+			name: &post.name,
+			id: post.id,
 			post,
 		}
 	}
@@ -77,12 +83,18 @@ where
 }
 
 pub struct TablePreUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: TableId,
 	pub pre: &'a Table,
 }
 
 impl<'a> TablePreUpdateContext<'a> {
-	pub fn new(pre: &'a Table) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Table) -> Self {
 		Self {
+			namespace,
+			name: &pre.name,
+			id: pre.id,
 			pre,
 		}
 	}
@@ -147,13 +159,19 @@ where
 }
 
 pub struct TablePostUpdateContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: TableId,
 	pub pre: &'a Table,
 	pub post: &'a Table,
 }
 
 impl<'a> TablePostUpdateContext<'a> {
-	pub fn new(pre: &'a Table, post: &'a Table) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Table, post: &'a Table) -> Self {
 		Self {
+			namespace,
+			name: &post.name,
+			id: post.id,
 			pre,
 			post,
 		}
@@ -219,12 +237,18 @@ where
 }
 
 pub struct TablePreDeleteContext<'a> {
+	pub namespace: &'a str,
+	pub name: &'a str,
+	pub id: TableId,
 	pub pre: &'a Table,
 }
 
 impl<'a> TablePreDeleteContext<'a> {
-	pub fn new(pre: &'a Table) -> Self {
+	pub fn new(namespace: &'a str, pre: &'a Table) -> Self {
 		Self {
+			namespace,
+			name: &pre.name,
+			id: pre.id,
 			pre,
 		}
 	}

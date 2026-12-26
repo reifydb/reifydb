@@ -12,11 +12,15 @@ use crate::{
 		entry::{Change, OperationType},
 		history::History,
 	},
+	interceptor::dictionary::{DictionaryPostCreateContext, DictionaryPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackDictionaryChangeOperations for AdminTransaction {
-	fn track_dictionary_created(&mut self, dictionary: Dictionary) -> Result<(), ValueError> {
+	fn track_dictionary_created(&mut self, namespace: &str, dictionary: Dictionary) -> Result<(), ValueError> {
+		self.interceptors
+			.dictionary_post_create
+			.execute(DictionaryPostCreateContext::new(namespace, &dictionary))?;
 		let change = Change {
 			pre: None,
 			post: Some(dictionary),
@@ -26,7 +30,10 @@ impl CatalogTrackDictionaryChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_dictionary_deleted(&mut self, dictionary: Dictionary) -> Result<(), ValueError> {
+	fn track_dictionary_deleted(&mut self, namespace: &str, dictionary: Dictionary) -> Result<(), ValueError> {
+		self.interceptors
+			.dictionary_pre_delete
+			.execute(DictionaryPreDeleteContext::new(namespace, &dictionary))?;
 		let change = Change {
 			pre: Some(dictionary),
 			post: None,

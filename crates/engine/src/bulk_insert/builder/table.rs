@@ -196,6 +196,7 @@ impl TableInsert<'_> {
 		write_table_rows(
 			self.writer.catalog,
 			&mut Transaction::Command(transaction),
+			self.namespace.name(),
 			self.table,
 			self.shape,
 			encoded,

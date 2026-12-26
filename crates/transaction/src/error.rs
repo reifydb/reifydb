@@ -99,6 +99,11 @@ pub enum TransactionError {
 		actual: usize,
 	},
 
+	#[error("Hook name '{name}' is not valid")]
+	HookNameInvalid {
+		name: String,
+	},
+
 	#[error(transparent)]
 	Dictionary(#[from] DictionaryError),
 }
@@ -402,6 +407,21 @@ impl IntoDiagnostic for TransactionError {
 				fragment: Fragment::None,
 				label: None,
 				help: Some("The stored watermark rows are corrupt; restore the single store".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			TransactionError::HookNameInvalid {
+				name,
+			} => Diagnostic {
+				code: "TXN_029".to_string(),
+				rql: None,
+				message: format!("Hook name '{}' is not valid", name),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Write the full name, for example prod::users".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

@@ -4,44 +4,21 @@
 use reifydb_value::error::ValueError;
 
 use super::{
-	dictionary::{
-		DictionaryPostCreateContext, DictionaryPostCreateInterceptor, DictionaryPostUpdateContext,
-		DictionaryPostUpdateInterceptor, DictionaryPreDeleteContext, DictionaryPreDeleteInterceptor,
-		DictionaryPreUpdateContext, DictionaryPreUpdateInterceptor,
-	},
-	dictionary_row::{
-		DictionaryRowPostDeleteContext, DictionaryRowPostDeleteInterceptor, DictionaryRowPostInsertContext,
-		DictionaryRowPostInsertInterceptor, DictionaryRowPostUpdateContext, DictionaryRowPostUpdateInterceptor,
-		DictionaryRowPreDeleteContext, DictionaryRowPreDeleteInterceptor, DictionaryRowPreInsertContext,
-		DictionaryRowPreInsertInterceptor, DictionaryRowPreUpdateContext, DictionaryRowPreUpdateInterceptor,
-	},
-	filter::InterceptFilter,
+	filter::{NamespaceFilter, ObjectFilter},
 	namespace::{
 		NamespacePostCreateContext, NamespacePostCreateInterceptor, NamespacePostUpdateContext,
 		NamespacePostUpdateInterceptor, NamespacePreDeleteContext, NamespacePreDeleteInterceptor,
 		NamespacePreUpdateContext, NamespacePreUpdateInterceptor,
 	},
 	ringbuffer::{
-		RingBufferPostCreateContext, RingBufferPostCreateInterceptor, RingBufferPostUpdateContext,
-		RingBufferPostUpdateInterceptor, RingBufferPreDeleteContext, RingBufferPreDeleteInterceptor,
-		RingBufferPreUpdateContext, RingBufferPreUpdateInterceptor,
+		RingBufferPostCreateContext, RingBufferPostCreateInterceptor, RingBufferPreDeleteContext,
+		RingBufferPreDeleteInterceptor,
 	},
 	ringbuffer_row::{
 		RingBufferRowPostDeleteContext, RingBufferRowPostDeleteInterceptor, RingBufferRowPostInsertContext,
 		RingBufferRowPostInsertInterceptor, RingBufferRowPostUpdateContext, RingBufferRowPostUpdateInterceptor,
 		RingBufferRowPreDeleteContext, RingBufferRowPreDeleteInterceptor, RingBufferRowPreInsertContext,
 		RingBufferRowPreInsertInterceptor, RingBufferRowPreUpdateContext, RingBufferRowPreUpdateInterceptor,
-	},
-	series::{
-		SeriesPostCreateContext, SeriesPostCreateInterceptor, SeriesPostUpdateContext,
-		SeriesPostUpdateInterceptor, SeriesPreDeleteContext, SeriesPreDeleteInterceptor,
-		SeriesPreUpdateContext, SeriesPreUpdateInterceptor,
-	},
-	series_row::{
-		SeriesRowPostDeleteContext, SeriesRowPostDeleteInterceptor, SeriesRowPostInsertContext,
-		SeriesRowPostInsertInterceptor, SeriesRowPostUpdateContext, SeriesRowPostUpdateInterceptor,
-		SeriesRowPreDeleteContext, SeriesRowPreDeleteInterceptor, SeriesRowPreInsertContext,
-		SeriesRowPreInsertInterceptor, SeriesRowPreUpdateContext, SeriesRowPreUpdateInterceptor,
 	},
 	table::{
 		TablePostCreateContext, TablePostCreateInterceptor, TablePostUpdateContext, TablePostUpdateInterceptor,
@@ -53,10 +30,7 @@ use super::{
 		TableRowPreDeleteContext, TableRowPreDeleteInterceptor, TableRowPreInsertContext,
 		TableRowPreInsertInterceptor, TableRowPreUpdateContext, TableRowPreUpdateInterceptor,
 	},
-	view::{
-		ViewPostCreateContext, ViewPostCreateInterceptor, ViewPostUpdateContext, ViewPostUpdateInterceptor,
-		ViewPreDeleteContext, ViewPreDeleteInterceptor, ViewPreUpdateContext, ViewPreUpdateInterceptor,
-	},
+	view::{ViewPostCreateContext, ViewPostCreateInterceptor, ViewPreDeleteContext, ViewPreDeleteInterceptor},
 };
 
 macro_rules! define_filtered_interceptor {
@@ -64,13 +38,14 @@ macro_rules! define_filtered_interceptor {
 		$wrapper_name:ident,
 		$trait_name:ident,
 		$context_type:ident,
-		$entity_field:ident
+		$filter_type:ident,
+		|$ctx:ident, $filter:ident| $matches:expr
 	) => {
 		pub struct $wrapper_name<F>
 		where
 			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
 		{
-			filter: InterceptFilter,
+			filter: $filter_type,
 			handler: F,
 		}
 
@@ -78,7 +53,7 @@ macro_rules! define_filtered_interceptor {
 		where
 			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
 		{
-			pub fn new(filter: InterceptFilter, handler: F) -> Self {
+			pub fn new(filter: $filter_type, handler: F) -> Self {
 				Self {
 					filter,
 					handler,
@@ -102,67 +77,10 @@ macro_rules! define_filtered_interceptor {
 		where
 			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
 		{
-			fn intercept<'a>(&self, ctx: &mut $context_type<'a>) -> Result<(), ValueError> {
-				let entity_name = ctx.$entity_field.name();
-				let name_matches =
-					self.filter.name.as_ref().map_or(true, |n| n.as_str() == entity_name);
-				if name_matches {
-					(self.handler)(ctx)
-				} else {
-					Ok(())
-				}
-			}
-		}
-	};
-	(
-		$wrapper_name:ident,
-		$trait_name:ident,
-		$context_type:ident,
-		$entity_field:ident,
-		$name_method:ident
-	) => {
-		pub struct $wrapper_name<F>
-		where
-			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
-		{
-			filter: InterceptFilter,
-			handler: F,
-		}
-
-		impl<F> $wrapper_name<F>
-		where
-			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
-		{
-			pub fn new(filter: InterceptFilter, handler: F) -> Self {
-				Self {
-					filter,
-					handler,
-				}
-			}
-		}
-
-		impl<F> Clone for $wrapper_name<F>
-		where
-			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync + Clone,
-		{
-			fn clone(&self) -> Self {
-				Self {
-					filter: self.filter.clone(),
-					handler: self.handler.clone(),
-				}
-			}
-		}
-
-		impl<F> $trait_name for $wrapper_name<F>
-		where
-			F: for<'a> Fn(&mut $context_type<'a>) -> Result<(), ValueError> + Send + Sync,
-		{
-			fn intercept<'a>(&self, ctx: &mut $context_type<'a>) -> Result<(), ValueError> {
-				let entity_name = ctx.$entity_field.$name_method();
-				let name_matches =
-					self.filter.name.as_ref().map_or(true, |n| n.as_str() == entity_name);
-				if name_matches {
-					(self.handler)(ctx)
+			fn intercept<'a>(&self, $ctx: &mut $context_type<'a>) -> Result<(), ValueError> {
+				let $filter = &self.filter;
+				if $matches {
+					(self.handler)($ctx)
 				} else {
 					Ok(())
 				}
@@ -175,308 +93,190 @@ define_filtered_interceptor!(
 	FilteredTableRowPreInsertInterceptor,
 	TableRowPreInsertInterceptor,
 	TableRowPreInsertContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredTableRowPostInsertInterceptor,
 	TableRowPostInsertInterceptor,
 	TableRowPostInsertContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredTableRowPreUpdateInterceptor,
 	TableRowPreUpdateInterceptor,
 	TableRowPreUpdateContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredTableRowPostUpdateInterceptor,
 	TableRowPostUpdateInterceptor,
 	TableRowPostUpdateContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredTableRowPreDeleteInterceptor,
 	TableRowPreDeleteInterceptor,
 	TableRowPreDeleteContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredTableRowPostDeleteInterceptor,
 	TableRowPostDeleteInterceptor,
 	TableRowPostDeleteContext,
-	table
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPreInsertInterceptor,
 	RingBufferRowPreInsertInterceptor,
 	RingBufferRowPreInsertContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPostInsertInterceptor,
 	RingBufferRowPostInsertInterceptor,
 	RingBufferRowPostInsertContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPreUpdateInterceptor,
 	RingBufferRowPreUpdateInterceptor,
 	RingBufferRowPreUpdateContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPostUpdateInterceptor,
 	RingBufferRowPostUpdateInterceptor,
 	RingBufferRowPostUpdateContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPreDeleteInterceptor,
 	RingBufferRowPreDeleteInterceptor,
 	RingBufferRowPreDeleteContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferRowPostDeleteInterceptor,
 	RingBufferRowPostDeleteInterceptor,
 	RingBufferRowPostDeleteContext,
-	ringbuffer
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
-define_filtered_interceptor!(FilteredViewPostCreateInterceptor, ViewPostCreateInterceptor, ViewPostCreateContext, post);
+define_filtered_interceptor!(
+	FilteredViewPostCreateInterceptor,
+	ViewPostCreateInterceptor,
+	ViewPostCreateContext,
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
+);
 
-define_filtered_interceptor!(FilteredViewPreUpdateInterceptor, ViewPreUpdateInterceptor, ViewPreUpdateContext, pre);
-
-define_filtered_interceptor!(FilteredViewPostUpdateInterceptor, ViewPostUpdateInterceptor, ViewPostUpdateContext, pre);
-
-define_filtered_interceptor!(FilteredViewPreDeleteInterceptor, ViewPreDeleteInterceptor, ViewPreDeleteContext, pre);
+define_filtered_interceptor!(
+	FilteredViewPreDeleteInterceptor,
+	ViewPreDeleteInterceptor,
+	ViewPreDeleteContext,
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
+);
 
 define_filtered_interceptor!(
 	FilteredTablePostCreateInterceptor,
 	TablePostCreateInterceptor,
 	TablePostCreateContext,
-	post
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
-define_filtered_interceptor!(FilteredTablePreUpdateInterceptor, TablePreUpdateInterceptor, TablePreUpdateContext, pre);
+define_filtered_interceptor!(
+	FilteredTablePreUpdateInterceptor,
+	TablePreUpdateInterceptor,
+	TablePreUpdateContext,
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
+);
 
 define_filtered_interceptor!(
 	FilteredTablePostUpdateInterceptor,
 	TablePostUpdateInterceptor,
 	TablePostUpdateContext,
-	pre
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
-define_filtered_interceptor!(FilteredTablePreDeleteInterceptor, TablePreDeleteInterceptor, TablePreDeleteContext, pre);
+define_filtered_interceptor!(
+	FilteredTablePreDeleteInterceptor,
+	TablePreDeleteInterceptor,
+	TablePreDeleteContext,
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
+);
 
 define_filtered_interceptor!(
 	FilteredRingBufferPostCreateInterceptor,
 	RingBufferPostCreateInterceptor,
 	RingBufferPostCreateContext,
-	post
-);
-
-define_filtered_interceptor!(
-	FilteredRingBufferPreUpdateInterceptor,
-	RingBufferPreUpdateInterceptor,
-	RingBufferPreUpdateContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredRingBufferPostUpdateInterceptor,
-	RingBufferPostUpdateInterceptor,
-	RingBufferPostUpdateContext,
-	pre
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredRingBufferPreDeleteInterceptor,
 	RingBufferPreDeleteInterceptor,
 	RingBufferPreDeleteContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPreInsertInterceptor,
-	SeriesRowPreInsertInterceptor,
-	SeriesRowPreInsertContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPostInsertInterceptor,
-	SeriesRowPostInsertInterceptor,
-	SeriesRowPostInsertContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPreUpdateInterceptor,
-	SeriesRowPreUpdateInterceptor,
-	SeriesRowPreUpdateContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPostUpdateInterceptor,
-	SeriesRowPostUpdateInterceptor,
-	SeriesRowPostUpdateContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPreDeleteInterceptor,
-	SeriesRowPreDeleteInterceptor,
-	SeriesRowPreDeleteContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesRowPostDeleteInterceptor,
-	SeriesRowPostDeleteInterceptor,
-	SeriesRowPostDeleteContext,
-	series
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesPostCreateInterceptor,
-	SeriesPostCreateInterceptor,
-	SeriesPostCreateContext,
-	post
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesPreUpdateInterceptor,
-	SeriesPreUpdateInterceptor,
-	SeriesPreUpdateContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesPostUpdateInterceptor,
-	SeriesPostUpdateInterceptor,
-	SeriesPostUpdateContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredSeriesPreDeleteInterceptor,
-	SeriesPreDeleteInterceptor,
-	SeriesPreDeleteContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPreInsertInterceptor,
-	DictionaryRowPreInsertInterceptor,
-	DictionaryRowPreInsertContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPostInsertInterceptor,
-	DictionaryRowPostInsertInterceptor,
-	DictionaryRowPostInsertContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPreUpdateInterceptor,
-	DictionaryRowPreUpdateInterceptor,
-	DictionaryRowPreUpdateContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPostUpdateInterceptor,
-	DictionaryRowPostUpdateInterceptor,
-	DictionaryRowPostUpdateContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPreDeleteInterceptor,
-	DictionaryRowPreDeleteInterceptor,
-	DictionaryRowPreDeleteContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryRowPostDeleteInterceptor,
-	DictionaryRowPostDeleteInterceptor,
-	DictionaryRowPostDeleteContext,
-	dictionary
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryPostCreateInterceptor,
-	DictionaryPostCreateInterceptor,
-	DictionaryPostCreateContext,
-	post
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryPreUpdateInterceptor,
-	DictionaryPreUpdateInterceptor,
-	DictionaryPreUpdateContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryPostUpdateInterceptor,
-	DictionaryPostUpdateInterceptor,
-	DictionaryPostUpdateContext,
-	pre
-);
-
-define_filtered_interceptor!(
-	FilteredDictionaryPreDeleteInterceptor,
-	DictionaryPreDeleteInterceptor,
-	DictionaryPreDeleteContext,
-	pre
+	ObjectFilter,
+	|ctx, filter| filter.matches(ctx.namespace, ctx.name)
 );
 
 define_filtered_interceptor!(
 	FilteredNamespacePostCreateInterceptor,
 	NamespacePostCreateInterceptor,
 	NamespacePostCreateContext,
-	post,
-	name
+	NamespaceFilter,
+	|ctx, filter| filter.matches(ctx.post.name())
 );
 
 define_filtered_interceptor!(
 	FilteredNamespacePreUpdateInterceptor,
 	NamespacePreUpdateInterceptor,
 	NamespacePreUpdateContext,
-	pre,
-	name
+	NamespaceFilter,
+	|ctx, filter| filter.matches(ctx.pre.name())
 );
 
 define_filtered_interceptor!(
 	FilteredNamespacePostUpdateInterceptor,
 	NamespacePostUpdateInterceptor,
 	NamespacePostUpdateContext,
-	pre,
-	name
+	NamespaceFilter,
+	|ctx, filter| filter.matches(ctx.pre.name())
 );
 
 define_filtered_interceptor!(
 	FilteredNamespacePreDeleteInterceptor,
 	NamespacePreDeleteInterceptor,
 	NamespacePreDeleteContext,
-	pre,
-	name
+	NamespaceFilter,
+	|ctx, filter| filter.matches(ctx.pre.name())
 );

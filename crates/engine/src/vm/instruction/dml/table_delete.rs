@@ -202,6 +202,7 @@ impl TableDelete<'_> {
 		let stored = self.read_stored_rows(transaction, row_numbers, &partitions)?;
 		self.unindex_rows(transaction, &primary_key, &stored.bytes)?;
 		let removed = transaction.remove_from_table(
+			self.target.namespace.name(),
 			catalog,
 			table,
 			&stored.ids,

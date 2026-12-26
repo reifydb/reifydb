@@ -398,6 +398,7 @@ fn run_table_update(
 	rotation.write(txn)?;
 	let key_columns = encoder.as_ref().map(PrimaryKeyEncoder::key_columns).unwrap_or_default();
 	let stored = txn.update_table(
+		target.namespace.name(),
 		target.table,
 		&row_numbers,
 		&partitions_out,

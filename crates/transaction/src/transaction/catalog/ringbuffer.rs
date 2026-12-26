@@ -14,11 +14,15 @@ use crate::{
 		entry::{Change, OperationType},
 		history::History,
 	},
+	interceptor::ringbuffer::{RingBufferPostCreateContext, RingBufferPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
 
 impl CatalogTrackRingBufferChangeOperations for AdminTransaction {
-	fn track_ringbuffer_created(&mut self, ringbuffer: RingBuffer) -> Result<(), ValueError> {
+	fn track_ringbuffer_created(&mut self, namespace: &str, ringbuffer: RingBuffer) -> Result<(), ValueError> {
+		self.interceptors
+			.ringbuffer_post_create
+			.execute(RingBufferPostCreateContext::new(namespace, &ringbuffer))?;
 		let change = Change {
 			pre: None,
 			post: Some(ringbuffer),
@@ -28,7 +32,10 @@ impl CatalogTrackRingBufferChangeOperations for AdminTransaction {
 		Ok(())
 	}
 
-	fn track_ringbuffer_deleted(&mut self, ringbuffer: RingBuffer) -> Result<(), ValueError> {
+	fn track_ringbuffer_deleted(&mut self, namespace: &str, ringbuffer: RingBuffer) -> Result<(), ValueError> {
+		self.interceptors
+			.ringbuffer_pre_delete
+			.execute(RingBufferPreDeleteContext::new(namespace, &ringbuffer))?;
 		let change = Change {
 			pre: Some(ringbuffer),
 			post: None,
