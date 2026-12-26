@@ -164,7 +164,7 @@ pub fn parse_time(fragment: Fragment) -> Result<Time, ValueError> {
 		let padded_fraction = if fraction_str.len() < 9 {
 			format!("{:0<9}", fraction_str)
 		} else {
-			fraction_str[..9].to_string()
+			fraction_str.chars().take(9).collect()
 		};
 
 		let nanosecond = padded_fraction.parse::<u32>().map_err(|_| {

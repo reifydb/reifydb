@@ -461,7 +461,7 @@ pub(crate) fn parse_iso_duration(fragment: Fragment) -> Result<Duration, ValueEr
 				char_index += 1;
 			}
 			_ => {
-				let char_frag = fragment.sub_fragment(char_index, 1);
+				let char_frag = fragment.sub_fragment(char_index, c.len_utf8());
 				return Err(TypeError::Temporal {
 					kind: TemporalKind::InvalidDurationCharacter,
 					message: format!("invalid character in duration '{}'", char_frag.text()),

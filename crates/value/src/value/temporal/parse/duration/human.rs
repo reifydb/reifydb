@@ -89,7 +89,8 @@ pub(crate) fn parse_human_duration(fragment: Fragment) -> Result<Duration, Value
 			nanos = add(nanos, 1_000_000_000)?;
 			(6u8, 1)
 		} else {
-			let char_frag = fragment.sub_fragment(pos, 1);
+			let char_frag =
+				fragment.sub_fragment(pos, input[pos..].chars().next().map_or(0, char::len_utf8));
 			return Err(TypeError::Temporal {
 				kind: TemporalKind::InvalidDurationCharacter,
 				message: format!("invalid character in duration '{}'", char_frag.text()),
