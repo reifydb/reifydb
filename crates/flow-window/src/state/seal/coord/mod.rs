@@ -43,7 +43,7 @@ impl Coord for ByDateTime {
 	}
 
 	fn add_span(self, span: Duration) -> Self {
-		Self(self.0 + span)
+		Self(self.0.saturating_add(span))
 	}
 
 	fn checked_add_span(self, span: Duration) -> Option<Self> {
@@ -51,11 +51,11 @@ impl Coord for ByDateTime {
 	}
 
 	fn floor_to(self, span: Duration) -> Self {
-		Self(self.0 - (self.0 % span))
+		Self(self.0.saturating_sub(self.0 % span))
 	}
 
 	fn span_since(self, earlier: Self) -> Duration {
-		self.0 - earlier.0
+		self.0.saturating_duration_since(earlier.0)
 	}
 
 	fn to_order(self) -> u64 {

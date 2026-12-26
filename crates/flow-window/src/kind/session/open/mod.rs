@@ -46,11 +46,12 @@ impl<S: Coord> OpenSession<S> {
 }
 
 fn mint<S: Coord>(start: S, taken: &[OpenSession<S>]) -> u64 {
-	let mut id = start.to_order();
-	while taken.iter().any(|session| session.id == id) {
-		id += 1;
-	}
-	id
+	let first = start.to_order();
+	let is_free = |id: &u64| taken.iter().all(|session| session.id != *id);
+	(first..u64::MAX)
+		.find(is_free)
+		.or_else(|| (0..first).rev().find(is_free))
+		.expect("the open sessions of a group cannot take every id")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
