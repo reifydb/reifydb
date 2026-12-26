@@ -29,6 +29,7 @@ impl ConfigKey {
 			ConfigKey::MultiFlushInterval,
 			ConfigKey::MultiFlushSliceBytes,
 			ConfigKey::MultiWalAutocheckpoint,
+			ConfigKey::MultiBufferBytes,
 			ConfigKey::OperatorBufferBytes,
 			ConfigKey::OperatorBufferFlushEvery,
 			ConfigKey::OperatorWalAutocheckpoint,
@@ -119,6 +120,7 @@ impl ConfigKey {
 			ConfigKey::MultiWalAutocheckpoint => {
 				Value::Uint64(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES)
 			}
+			ConfigKey::MultiBufferBytes => Value::Uint64(default::store::MULTI_BUFFER_BYTES.as_bytes()),
 			ConfigKey::OperatorBufferBytes => {
 				Value::Uint64(default::store::OPERATOR_BUFFER_BYTES.as_bytes())
 			}
@@ -232,6 +234,9 @@ impl ConfigKey {
 			}
 			ConfigKey::MultiWalAutocheckpoint => {
 				Value::Uint64(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING)
+			}
+			ConfigKey::MultiBufferBytes => {
+				Value::Uint64(default::store::MULTI_BUFFER_BYTES_TESTING.as_bytes())
 			}
 			ConfigKey::OperatorBufferBytes => {
 				Value::Uint64(default::store::OPERATOR_BUFFER_BYTES_TESTING.as_bytes())

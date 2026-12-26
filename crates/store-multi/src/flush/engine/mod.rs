@@ -134,6 +134,14 @@ impl FlushEngine {
 		}
 	}
 
+	pub fn buffered_bytes(&self) -> ByteSize {
+		self.commit
+			.table_tallies()
+			.into_iter()
+			.filter(|(kind, _)| !matches!(kind, EntryKind::VolatileState(_)))
+			.fold(ByteSize::ZERO, |total, (_, tallies)| total.saturating_add(tallies.resident_bytes))
+	}
+
 	fn buffered_entries(&self) -> u64 {
 		self.commit.list_all_entry_kinds().iter().map(|kind| self.commit.resident_entries(*kind)).sum()
 	}

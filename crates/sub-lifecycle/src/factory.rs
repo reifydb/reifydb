@@ -31,11 +31,13 @@ use reifydb_runtime::{
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use reifydb_value::byte_size::ByteSize;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::info;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::store::flush::PersistentFlushTask;
+use crate::store::{flush::PersistentFlushTask, pressure::FlushPressureTask};
 use crate::{
 	actor::{LifecycleActor, LifecycleMessage},
 	expire::{
@@ -177,6 +179,9 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 
 		if let Some(flush) = persistent_flush(&store, &config, &plane, &engine) {
 			registry.register(flush);
+			if let Some(pressure) = flush_pressure(&store, &config, &plane) {
+				registry.register(pressure);
+			}
 		} else {
 			coverage.absent(LifecycleClass::PersistentFlush, NO_FLUSH_ENGINE);
 			let checkpoint = store
@@ -270,6 +275,26 @@ fn persistent_flush(
 		),
 		plane.clone(),
 	)))
+}
+
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+fn flush_pressure(
+	store: &StandardMultiStore,
+	config: &Arc<dyn GetConfig>,
+	plane: &LifecyclePlane,
+) -> Option<Box<dyn LifecycleTask>> {
+	let limit = ByteSize::from_bytes(config.get_config_uint64(ConfigKey::MultiBufferBytes));
+	let task = FlushPressureTask::new(store.flush_engine()?, config.clone(), limit);
+	Some(Box::new(Measured::new(task, plane.clone())))
+}
+
+#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
+fn flush_pressure(
+	_store: &StandardMultiStore,
+	_config: &Arc<dyn GetConfig>,
+	_plane: &LifecyclePlane,
+) -> Option<Box<dyn LifecycleTask>> {
+	None
 }
 
 #[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]

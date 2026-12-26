@@ -86,6 +86,11 @@ impl ConfigKey {
 				 I/O; lower values keep the WAL small at the cost of more frequent checkpoints. Read once \
 				 at boot; changing it requires a restart."
 			}
+			ConfigKey::MultiBufferBytes => {
+				"How many bytes the in-memory commit buffer may grow since its last flush before the multi \
+				 store flushes early, without waiting for MULTI_FLUSH_INTERVAL. Read once at boot; changing it \
+				 requires a restart."
+			}
 			ConfigKey::OperatorBufferBytes => {
 				"Byte ceiling on unwritten operator state. A flush is triggered once the operator write \
 				 buffer holds more than this, which bounds both how much memory buffered state may hold \

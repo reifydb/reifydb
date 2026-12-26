@@ -152,6 +152,11 @@ impl ConfigKey {
 				}
 				_ => Ok(()),
 			},
+			ConfigKey::MultiBufferBytes => match value {
+				Value::Uint64(n) if *n > 0 => Ok(()),
+				Value::Uint64(_) => Err("MULTI_BUFFER_BYTES must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::OperatorBufferBytes => match value {
 				Value::Uint64(n) if *n > 0 => Ok(()),
 				Value::Uint64(_) => Err("OPERATOR_BUFFER_BYTES must be greater than zero".to_string()),

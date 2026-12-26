@@ -72,7 +72,7 @@ pub mod store {
 	pub const MULTI_RANGE_BUFFER_SHARDS: u16 = 16;
 	pub const MULTI_RANGE_BUFFER_SHARDS_TESTING: u16 = 2;
 
-	pub const MULTI_FLUSH_INTERVAL: Duration = Duration::from_seconds_const(60);
+	pub const MULTI_FLUSH_INTERVAL: Duration = Duration::from_seconds_const(600);
 	pub const MULTI_FLUSH_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
 
 	pub const COMMIT_MERGE_INTERVAL: Duration = Duration::from_seconds_const(1);
@@ -80,6 +80,9 @@ pub mod store {
 
 	pub const MULTI_FLUSH_BUDGET: ByteSize = ByteSize::from_mib(4);
 	pub const MULTI_FLUSH_BUDGET_TESTING: ByteSize = ByteSize::from_kib(16);
+
+	pub const MULTI_BUFFER_BYTES: ByteSize = ByteSize::from_mib(512);
+	pub const MULTI_BUFFER_BYTES_TESTING: ByteSize = ByteSize::from_mib(128);
 
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES: u64 = 50_000;
 	pub const MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING: u64 = 64;
