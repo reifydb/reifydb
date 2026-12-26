@@ -89,9 +89,12 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for InspectEphemeralSubscriptio
 
 		let ephemeral_subscription_id = EphemeralSubscriptionId(ephemeral_subscription_id_value);
 
-		let inspector =
-			ctx.ioc.resolve::<EphemeralSubscriptionInspectorRef>()
-				.expect("EphemeralSubscriptionInspector not registered in IoC");
+		let Some(inspector) = ctx.ioc.try_resolve::<EphemeralSubscriptionInspectorRef>() else {
+			return Err(RoutineError::ProcedureExecutionFailed {
+				procedure: Fragment::internal("subscription::ephemeral::inspect"),
+				reason: "subscriptions are not available on this engine".to_string(),
+			});
+		};
 
 		match inspector.inspect(ephemeral_subscription_id)? {
 			Some((layout, rows)) => Ok(inspected_output(&layout, rows)),
