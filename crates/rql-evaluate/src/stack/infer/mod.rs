@@ -182,10 +182,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 				value_type: field.field_type.value_type,
 				optional: field.field_type.optional,
 			}),
-			true => Err(internal_error!(
-				"{}: the body returns none on every path, so it has no type",
-				OPERATOR
-			)),
+			true => Err(self.typer.untyped_result()),
 		}
 	}
 

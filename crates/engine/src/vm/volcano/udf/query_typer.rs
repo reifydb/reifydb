@@ -216,6 +216,10 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 		self.typing.refuse(&format!("the statement {kind}"))
 	}
 
+	fn untyped_result(&self) -> ValueError {
+		self.typing.refuse("none as its only result")
+	}
+
 	fn subject(&self) -> Fragment {
 		self.typing.fragment.clone()
 	}

@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_model::internal;
+use reifydb_model::{internal, internal_error};
 use reifydb_rql_plan::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
 	nodes::FunctionParameter,
@@ -64,6 +64,10 @@ pub trait BodyTyper {
 	fn procedure(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError>;
 
 	fn statement(&mut self, instruction: &Instruction) -> ValueError;
+
+	fn untyped_result(&self) -> ValueError {
+		internal_error!("the body returns none on every path, so it has no type")
+	}
 
 	fn subject(&self) -> Fragment {
 		Fragment::internal("udf_infer")
