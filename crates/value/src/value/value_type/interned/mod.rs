@@ -260,8 +260,8 @@ pub(crate) mod name_wire {
 
 #[repr(C)]
 pub struct TypeTableHooks {
-	pub intern: extern "C" fn(*const u8, usize) -> u32,
-	pub get: extern "C" fn(u32) -> *const TypeEntry,
+	intern: extern "C" fn(*const u8, usize) -> u32,
+	get: extern "C" fn(u32) -> *const TypeEntry,
 }
 
 static HOST_TABLE: TypeTable = TypeTable::new();
