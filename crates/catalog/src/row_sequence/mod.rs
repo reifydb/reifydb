@@ -35,6 +35,8 @@ pub type Refill = Box<dyn FnOnce(StorageId, u64) -> Result<(), ValueError> + Sen
 #[derive(Debug, Default)]
 pub struct RowSequenceBlocks {
 	blocks: SkipMap<StorageId, Arc<Slot>>,
+	#[cfg_attr(any(target_arch = "wasm32", reifydb_dst), allow(dead_code))]
+	refills_on_demand: bool,
 }
 
 #[derive(Debug, Default)]
@@ -62,6 +64,13 @@ struct Block {
 }
 
 impl RowSequenceBlocks {
+	pub fn without_threads() -> Self {
+		Self {
+			refills_on_demand: true,
+			..Self::default()
+		}
+	}
+
 	pub fn new() -> Self {
 		Self::default()
 	}
@@ -103,7 +112,9 @@ impl RowSequenceBlocks {
 		}
 		block.next = last;
 		#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
-		refill_ahead(store, storage, &slot, &mut block);
+		if !self.refills_on_demand {
+			refill_ahead(store, storage, &slot, &mut block);
+		}
 		Ok(first)
 	}
 

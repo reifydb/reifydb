@@ -308,6 +308,10 @@ impl Default for CatalogCache {
 
 impl CatalogCache {
 	pub fn new() -> Self {
+		Self::with_row_sequences(RowSequenceBlocks::new())
+	}
+
+	fn with_row_sequences(row_sequences: RowSequenceBlocks) -> Self {
 		let namespaces = SkipMap::new();
 		let namespaces_by_name = SkipMap::new();
 
@@ -383,11 +387,15 @@ impl CatalogCache {
 			row_shapes: SkipMap::new(),
 			column_blocks: SkipMap::new(),
 			column_blocks_for_series: SkipMap::new(),
-			row_sequences: RowSequenceBlocks::new(),
+			row_sequences,
 			write_lock: Mutex::new(()),
 		};
 
 		Self(Arc::new(inner))
+	}
+
+	pub fn without_threads() -> Self {
+		Self::with_row_sequences(RowSequenceBlocks::without_threads())
 	}
 
 	pub fn row_sequences(&self) -> &RowSequenceBlocks {
