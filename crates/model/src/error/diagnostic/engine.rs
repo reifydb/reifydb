@@ -49,6 +49,21 @@ pub fn read_only_rejection(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub fn command_session_required(message: &str) -> Diagnostic {
+	Diagnostic {
+		code: "ENG_010".to_string(),
+		rql: None,
+		message: message.to_string(),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("run this statement in a command or admin session".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub fn admin_session_required(message: &str) -> Diagnostic {
 	Diagnostic {
 		code: "ENG_009".to_string(),

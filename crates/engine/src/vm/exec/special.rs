@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_model::internal_error;
+use reifydb_model::{error::diagnostic::engine::command_session_required, internal_error};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::Variable;
@@ -13,6 +13,7 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
 	params::Params,
+	return_error,
 	value::{Value, value_type::ValueType},
 };
 
@@ -57,7 +58,7 @@ impl Vm {
 		params: &Params,
 	) -> Result<(), ValueError> {
 		if matches!(tx, Transaction::Query(_)) {
-			return Err(internal_error!("DISPATCH requires a command or admin transaction"));
+			return_error!(command_session_required("DISPATCH cannot run in a query"));
 		}
 		self.check_call_depth()?;
 		let previous = Arc::clone(tx.context());

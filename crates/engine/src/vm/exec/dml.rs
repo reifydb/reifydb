@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_model::internal_error;
+use reifydb_model::{error::diagnostic::engine::command_session_required, internal_error};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
+use reifydb_value::{error::ValueError, params::Params, return_error, value::identity::IdentityId};
 
 use crate::{
 	flow_sync::{load_flow_diff_need, sync_transactional_views},
@@ -35,7 +35,7 @@ use crate::{
 
 fn reject_query_txn(tx: &Transaction<'_>) -> Result<(), ValueError> {
 	if matches!(tx, Transaction::Query(_)) {
-		return Err(internal_error!("Mutation operations cannot be executed in a query transaction"));
+		return_error!(command_session_required("Write operations cannot run in a query"));
 	}
 	Ok(())
 }
