@@ -185,8 +185,7 @@ impl Parser {
 			let params_end_pos = self.token_index;
 
 			let start = self.tokens.as_slice()[params_start_pos].span.outer_start as usize;
-			let end = self.tokens.as_slice()[params_end_pos - 1].span.outer_start as usize
-				+ self.tokens.text(&self.tokens.as_slice()[params_end_pos - 1]).len();
+			let end = self.tokens.as_slice()[params_end_pos - 1].span.outer_end as usize;
 			Some(self.tokens.source()[start..end].to_string())
 		} else {
 			None

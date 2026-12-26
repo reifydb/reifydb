@@ -76,8 +76,7 @@ impl Parser {
 			let body_end_pos = self.token_index;
 			let body_source = if body_start_pos < body_end_pos {
 				let start = self.tokens.as_slice()[body_start_pos].span.outer_start as usize;
-				let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_start as usize
-					+ self.tokens.text(&self.tokens.as_slice()[body_end_pos - 1]).len();
+				let end = self.tokens.as_slice()[body_end_pos - 1].span.outer_end as usize;
 				self.tokens.source()[start..end].trim().to_string()
 			} else {
 				String::new()
