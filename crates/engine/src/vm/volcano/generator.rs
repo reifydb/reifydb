@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{sync::Arc, vec::IntoIter};
+use std::{iter, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_routine_abi::{GeneratedRows, Generator, Procedure, context::GeneratorContext};
 use reifydb_rql_evaluate::tree::{Layout, Tree, row::eval_constant};
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
@@ -32,7 +32,7 @@ use crate::{
 
 pub(crate) struct GeneratorNode {
 	layout: RowLayout,
-	rows: IntoIter<Row>,
+	rows: GeneratedRows,
 }
 
 impl GeneratorNode {
@@ -59,7 +59,7 @@ impl GeneratorNode {
 	pub(crate) fn layout_only(layout: RowLayout) -> Self {
 		Self {
 			layout,
-			rows: Vec::new().into_iter(),
+			rows: Box::new(iter::empty()),
 		}
 	}
 
@@ -189,7 +189,6 @@ fn run_generator(
 	let rows = execute_generator(&generator, function_name, (&argument_types, &values), context)?;
 	let output = generator.output(function_name, &argument_types);
 	let layout = output_layout(output)?;
-	let rows = rows.into_iter();
 	let node = GeneratorNode {
 		layout,
 		rows,
@@ -206,7 +205,7 @@ fn execute_generator(
 	function_name: &Fragment,
 	arguments: (&[TypeSpec], &[Value]),
 	context: &QueryContext,
-) -> Result<Vec<Row>, ValueError> {
+) -> Result<GeneratedRows, ValueError> {
 	let (argument_types, values) = arguments;
 	let mut generator_context = GeneratorContext {
 		fragment: function_name.clone(),
@@ -215,7 +214,7 @@ fn execute_generator(
 		statement: &context.statement,
 		input_types: argument_types,
 	};
-	Ok(generator.execute(&mut generator_context, values)?)
+	Ok(generator.stream(&mut generator_context, values)?)
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::procedure")]
@@ -242,7 +241,7 @@ fn invoke_procedure(
 	)?;
 	Ok(GeneratorNode {
 		layout,
-		rows: rows.into_iter(),
+		rows: Box::new(rows.into_iter()),
 	})
 }
 

@@ -2,7 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_routine_abi::{Arity, Generator, Routine, RoutineInfo, context::GeneratorContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Arity, GeneratedRows, Generator, Routine, RoutineInfo, context::GeneratorContext, error::RoutineError,
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -39,10 +41,7 @@ impl<'a> Routine<GeneratorContext<'a>> for GenerateSeries {
 	}
 
 	fn execute(&self, ctx: &mut GeneratorContext<'a>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
-		let start_value = generate_bound(ctx, &args[0], "start")?;
-		let end_value = generate_bound(ctx, &args[1], "end")?;
-
-		Ok(rows(start_value, end_value))
+		Ok(self.stream(ctx, args)?.collect())
 	}
 }
 
@@ -97,13 +96,20 @@ fn narrow(value: &Value) -> Option<Result<i32, String>> {
 	Some(narrowed)
 }
 
-fn rows(start: i32, end: i32) -> Vec<Row> {
-	(start..=end).map(|value| Row::new(Default::default(), [Value::Int32(value)].into_iter().collect())).collect()
+fn series_row(value: i32) -> Row {
+	Row::new(Default::default(), [Value::Int32(value)].into_iter().collect())
 }
 
 impl Generator for GenerateSeries {
 	fn arity(&self) -> Arity {
 		Arity::Exact(2)
+	}
+
+	fn stream(&self, ctx: &mut GeneratorContext<'_>, args: &[Value]) -> Result<GeneratedRows, RoutineError> {
+		let start_value = generate_bound(ctx, &args[0], "start")?;
+		let end_value = generate_bound(ctx, &args[1], "end")?;
+
+		Ok(Box::new((start_value..=end_value).map(series_row)))
 	}
 
 	fn output(&self, _call: &Fragment, _input_types: &[TypeSpec]) -> Vec<(String, TypeSpec)> {

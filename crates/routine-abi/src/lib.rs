@@ -18,6 +18,7 @@ use std::{any::Any, sync::Arc};
 
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
+use reifydb_codec::row::view::Row;
 use reifydb_model::value::group::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
@@ -195,8 +196,19 @@ pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {
 	fn output(&self) -> Option<Vec<(String, TypeSpec)>>;
 }
 
+pub type GeneratedRows = Box<dyn Iterator<Item = Row> + Send + Sync>;
+
 pub trait Generator: for<'a> Routine<context::GeneratorContext<'a>> {
 	fn arity(&self) -> Arity;
+
+	fn stream(
+		&self,
+		ctx: &mut context::GeneratorContext<'_>,
+		args: &[Value],
+	) -> Result<GeneratedRows, RoutineError> {
+		let rows = self.execute(ctx, args)?;
+		Ok(Box::new(rows.into_iter()))
+	}
 
 	fn output(&self, call: &Fragment, input_types: &[TypeSpec]) -> Vec<(String, TypeSpec)>;
 }
