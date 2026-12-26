@@ -26,7 +26,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::procedure::{named_columns, overlay_row};
+use crate::procedure::{named_columns, overlay_row, rql::check_source};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("graphql::explain"));
 
@@ -90,6 +90,10 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			}
 		};
 
+		check_source(&query).map_err(|reason| RoutineError::ProcedureExecutionFailed {
+			procedure: Fragment::internal("graphql::explain"),
+			reason,
+		})?;
 		let source: Arc<str> = Arc::from(query.as_str());
 		let tokens = Lexer::new(&source).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal("graphql::explain"),

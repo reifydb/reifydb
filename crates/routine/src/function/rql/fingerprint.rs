@@ -12,6 +12,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::procedure::rql::check_source;
+
 pub struct RqlFingerprint {
 	info: RoutineInfo,
 }
@@ -42,6 +44,10 @@ impl<'a> Routine<FunctionContext<'a>> for RqlFingerprint {
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match &args[0] {
 			Value::Utf8(query) => {
+				check_source(query).map_err(|reason| RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason,
+				})?;
 				let source: Arc<str> = Arc::from(query.as_str());
 				let statements = statement_fingerprints(&source).map_err(|e| {
 					RoutineError::FunctionExecutionFailed {

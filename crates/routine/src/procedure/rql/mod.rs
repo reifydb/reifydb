@@ -14,10 +14,25 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
+const SOURCE_BYTES_MAX: usize = 256 * 1024;
+
+pub(crate) fn check_source(source: &str) -> Result<(), String> {
+	match source.len() <= SOURCE_BYTES_MAX {
+		true => Ok(()),
+		false => Err(format!("the source is larger than {SOURCE_BYTES_MAX} bytes")),
+	}
+}
+
 fn extract_query(params: &Params, procedure: &'static str) -> Result<String, RoutineError> {
 	match params {
 		Params::Ordinal(args) if args.len() == 1 => match &args[0] {
-			Value::Utf8(s) => Ok(s.as_str().to_string()),
+			Value::Utf8(source) => {
+				check_source(source).map_err(|reason| RoutineError::ProcedureExecutionFailed {
+					procedure: Fragment::internal(procedure),
+					reason,
+				})?;
+				Ok(source.as_str().to_string())
+			}
 			other => Err(RoutineError::ProcedureInvalidArgumentType {
 				procedure: Fragment::internal(procedure),
 				argument_index: 0,

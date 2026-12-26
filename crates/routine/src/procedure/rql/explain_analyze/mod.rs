@@ -19,6 +19,8 @@ use reifydb_value::{
 	},
 };
 
+use crate::procedure::rql::check_source;
+
 const PROCEDURE: &str = "rql::explain_analyze";
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new(PROCEDURE));
@@ -86,5 +88,9 @@ fn query_and_params(params: &Params) -> Result<(String, Params), RoutineError> {
 			actual: ArgumentType::of(first),
 		});
 	};
+	check_source(query).map_err(|reason| RoutineError::ProcedureExecutionFailed {
+		procedure: Fragment::internal(PROCEDURE),
+		reason,
+	})?;
 	Ok((query.clone(), Params::Ordinal(Arc::new(rest.to_vec()))))
 }
