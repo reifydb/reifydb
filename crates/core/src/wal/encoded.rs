@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::Read;
 
 use reifydb_model::common::{CommitVersion, SourceVersion};
 use reifydb_wal::error::WalError;
+#[cfg(not(target_arch = "wasm32"))]
 use zstd::{bulk::compress, stream::read::Decoder};
 
 use crate::wal::CommitRecord;
 
+#[cfg(not(target_arch = "wasm32"))]
 const STAMP_BYTES: usize = 16;
+#[cfg(not(target_arch = "wasm32"))]
 const SIZE_BYTES: usize = 4;
+#[cfg(not(target_arch = "wasm32"))]
 const LEVEL: i32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,23 +28,12 @@ impl EncodedCommit {
 	pub const PACKED_KIND: u32 = 3;
 
 	pub fn pack(plain: Vec<u8>) -> Self {
-		if let Some((stamp, body)) = plain.split_at_checked(STAMP_BYTES) {
-			let size = u32::try_from(body.len()).unwrap_or_else(|_| {
-				panic!("commit record body of {} bytes does not fit in u32", body.len())
-			});
-			let packed = compress(body, LEVEL).unwrap_or_else(|err| {
-				panic!("commit record of {size} bytes failed to compress: {err}")
-			});
-			if STAMP_BYTES + SIZE_BYTES + packed.len() < plain.len() {
-				let mut bytes = Vec::with_capacity(STAMP_BYTES + SIZE_BYTES + packed.len());
-				bytes.extend_from_slice(stamp);
-				bytes.extend_from_slice(&size.to_le_bytes());
-				bytes.extend_from_slice(&packed);
-				return Self {
-					kind: Self::PACKED_KIND,
-					bytes,
-				};
-			}
+		#[cfg(not(target_arch = "wasm32"))]
+		if let Some(bytes) = pack_smaller(&plain) {
+			return Self {
+				kind: Self::PACKED_KIND,
+				bytes,
+			};
 		}
 		Self {
 			kind: CommitRecord::KIND,
@@ -63,6 +57,12 @@ impl EncodedCommit {
 		self.bytes
 	}
 
+	#[cfg(target_arch = "wasm32")]
+	pub(crate) fn unpack(_packed: &[u8]) -> Result<Vec<u8>, WalError> {
+		Err(WalError::Body("packed commit record: this build cannot unpack it".to_string()))
+	}
+
+	#[cfg(not(target_arch = "wasm32"))]
 	pub(crate) fn unpack(packed: &[u8]) -> Result<Vec<u8>, WalError> {
 		let refuse = |reason: String| WalError::Body(format!("packed commit record: {reason}"));
 		let (stamp, rest) = packed
@@ -81,4 +81,21 @@ impl EncodedCommit {
 		}
 		Ok(plain)
 	}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn pack_smaller(plain: &[u8]) -> Option<Vec<u8>> {
+	let (stamp, body) = plain.split_at_checked(STAMP_BYTES)?;
+	let size = u32::try_from(body.len())
+		.unwrap_or_else(|_| panic!("commit record body of {} bytes does not fit in u32", body.len()));
+	let packed = compress(body, LEVEL)
+		.unwrap_or_else(|err| panic!("commit record of {size} bytes failed to compress: {err}"));
+	if STAMP_BYTES + SIZE_BYTES + packed.len() >= plain.len() {
+		return None;
+	}
+	let mut bytes = Vec::with_capacity(STAMP_BYTES + SIZE_BYTES + packed.len());
+	bytes.extend_from_slice(stamp);
+	bytes.extend_from_slice(&size.to_le_bytes());
+	bytes.extend_from_slice(&packed);
+	Some(bytes)
 }
