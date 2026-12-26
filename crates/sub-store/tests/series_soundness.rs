@@ -7,6 +7,7 @@ use std::{
 	path::Path,
 	sync::atomic::{AtomicBool, AtomicU64, Ordering},
 	thread,
+	time::Instant,
 };
 
 use reifydb::Frame;
@@ -562,6 +563,9 @@ fn rows_written_while_their_bucket_seals_are_read_exactly_once_by_every_scan() {
 	let engine = db.engine().clone();
 	let stop = AtomicBool::new(false);
 	let committed: Vec<AtomicU64> = (0..3).map(|_| AtomicU64::new(0)).collect();
+	let scans = AtomicU64::new(0);
+	let started = Instant::now();
+	let limit = Duration::from_seconds(5).unwrap().to_std();
 	let ids_of = |frames: &[Frame]| -> Vec<u64> {
 		rows(frames)
 			.iter()
@@ -576,10 +580,19 @@ fn rows_written_while_their_bucket_seals_are_read_exactly_once_by_every_scan() {
 			.map(|writer| {
 				let engine = engine.clone();
 				let committed = &committed;
+				let scans = &scans;
 				scope.spawn(move || {
 					let mut rng = Lcg(writer + 1);
 					let mut done = Vec::new();
 					for n in 0..150u64 {
+						// Without this wait a starved reader never scans; the limit must
+						// release it if the reader died.
+						while n % 25 == 0
+							&& scans.load(Ordering::SeqCst) <= n / 25 && started.elapsed()
+							< limit
+						{
+							thread::yield_now();
+						}
 						let id = writer * 1000 + n;
 						let front = 10 + n * 2;
 						let k = match rng.next(3) {
@@ -616,7 +629,6 @@ fn rows_written_while_their_bucket_seals_are_read_exactly_once_by_every_scan() {
 			}
 		});
 		let reader = scope.spawn(|| {
-			let mut scans = 0;
 			while !stop.load(Ordering::SeqCst) {
 				let before: Vec<u64> =
 					committed.iter().map(|count| count.load(Ordering::SeqCst)).collect();
@@ -633,9 +645,9 @@ fn rows_written_while_their_bucket_seals_are_read_exactly_once_by_every_scan() {
 						"a scan missed a committed row of writer {writer}: {own} of {count}"
 					);
 				}
-				scans += 1;
+				scans.fetch_add(1, Ordering::SeqCst);
 			}
-			scans
+			scans.load(Ordering::SeqCst)
 		});
 		let written = writers.into_iter().map(|writer| writer.join().expect("writer")).collect();
 		stop.store(true, Ordering::SeqCst);
