@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
-
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -50,8 +48,7 @@ impl Parser {
 
 	fn parse_operator_with_block(&mut self, level: Level) -> Result<Vec<AstOperatorWithEntry>, ValueError> {
 		self.consume_operator(Operator::OpenCurly)?;
-		let mut entries = Vec::new();
-		let mut seen = HashSet::new();
+		let mut entries: Vec<AstOperatorWithEntry> = Vec::new();
 
 		loop {
 			self.skip_new_line()?;
@@ -61,10 +58,9 @@ impl Parser {
 
 			let start = self.current()?;
 			let key = self.parse_operator_with_key()?;
-			let text = self.source_since(&start);
-			if !seen.insert(text.clone()) {
+			if entries.iter().any(|entry| entry.key == key) {
 				return Err(AstError::OperatorWithDuplicateKey {
-					key: text.to_string(),
+					key: self.source_since(&start).to_string(),
 					fragment: key.fragment(),
 				}
 				.into());
