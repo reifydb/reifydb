@@ -35,6 +35,13 @@ pub(crate) fn drop_namespace(
 	};
 
 	let def = services.catalog.get_namespace(&mut Transaction::Admin(txn), namespace_id)?;
+	if namespace_id.is_system() {
+		return Err(CatalogError::SystemNamespaceReserved {
+			namespace: def.name().to_string(),
+			fragment: plan.namespace_name.clone(),
+		}
+		.into());
+	}
 
 	let all_namespaces = services.catalog.list_namespaces_all(&mut Transaction::Admin(txn))?;
 	let mut descendant_ids: HashSet<_> = HashSet::new();
