@@ -108,6 +108,32 @@ where
 		Some(spans)
 	}
 
+	pub fn clamped_for_coord(coord: C, span: C::Span) -> Self {
+		let start = match coord.floor_to(span) {
+			start if start == C::MAX => start.saturating_sub_span(span),
+			start => start,
+		};
+		Self {
+			start,
+			end: start.add_span(span),
+		}
+	}
+
+	pub fn clamped_covering(coord: C, size: C::Span, slide: C::Span) -> Vec<Self> {
+		let mut spans = Vec::new();
+		let mut next = Some(coord.saturating_sub_span(size).floor_to(slide));
+		while let Some(start) = next.filter(|start| *start <= coord && *start < C::MAX) {
+			if start.checked_add_span(size).is_none_or(|end| coord < end) {
+				spans.push(Self {
+					start,
+					end: start.add_span(size),
+				});
+			}
+			next = start.checked_add_span(slide);
+		}
+		spans
+	}
+
 	#[inline]
 	pub fn new(start: C, end: C) -> Self {
 		assert!(start < end, "WindowSpan::new: start ({start:?}) must be < end ({end:?})");
