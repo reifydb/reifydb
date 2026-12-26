@@ -40,7 +40,7 @@ fn constraint_blob(type_constraint: &TypeConstraint) -> Blob {
 }
 
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
+	column::{Column, ColumnIndex, shown_name},
 	id::column::ColumnId,
 };
 use reifydb_value::error::ValueError;
@@ -156,14 +156,17 @@ impl CatalogStore {
 		object: ObjectId,
 		column_to_create: &ColumnToCreate,
 	) -> Result<(), ValueError> {
-		if let Some(column) =
-			Self::find_column_by_name(&mut Transaction::Admin(&mut *txn), object, &column_to_create.column)?
-		{
+		let existing = Self::list_columns(&mut Transaction::Admin(&mut *txn), object)?;
+		let name = shown_name(&column_to_create.column, &column_to_create.constraint);
+		let is_taken = existing
+			.iter()
+			.any(|column| column.is_shown_as(name) || column.is_shown_as(&column_to_create.column));
+		if is_taken {
 			return Err(CatalogError::ColumnAlreadyExists {
 				kind: CatalogObjectKind::Table,
 				namespace: column_to_create.namespace_name.clone(),
 				name: column_to_create.object_name.clone(),
-				column: column.name,
+				column: name.to_string(),
 				fragment: Fragment::None,
 			}
 			.into());

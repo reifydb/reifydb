@@ -35,6 +35,19 @@ pub struct Column {
 	pub dictionary_id: Option<DictionaryId>,
 }
 
+impl Column {
+	pub fn is_shown_as(&self, name: &str) -> bool {
+		self.name == name || shown_name(&self.name, &self.constraint) == name
+	}
+}
+
+pub fn shown_name<'a>(name: &'a str, constraint: &TypeConstraint) -> &'a str {
+	match constraint.constraint() {
+		Some(Constraint::SumType(_)) => name.strip_suffix("_tag").unwrap_or(name),
+		_ => name,
+	}
+}
+
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash, Serialize, Deserialize)]
 pub struct ColumnIndex(pub u8);

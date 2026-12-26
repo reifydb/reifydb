@@ -75,7 +75,7 @@ impl Catalog {
 	) -> Result<Table, ValueError> {
 		self.alter_table_with_tracking(txn, table_id, |txn, pre| {
 			let column = find_column_or_error(pre, old_name, namespace_name)?;
-			if pre.columns.iter().any(|existing| existing.name == new_name) {
+			if pre.columns.iter().any(|existing| existing.is_shown_as(new_name)) {
 				return Err(CatalogError::ColumnAlreadyExists {
 					kind: CatalogObjectKind::Table,
 					namespace: namespace_name.to_string(),
