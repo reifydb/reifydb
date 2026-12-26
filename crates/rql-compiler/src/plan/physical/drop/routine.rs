@@ -83,8 +83,10 @@ impl Compiler {
 			Fragment::internal(namespace.name())
 		};
 
-		let procedure_opt =
-			self.catalog.find_procedure_by_name(rx, namespace.id(), drop.handler.name.text())?;
+		let procedure_opt = self
+			.catalog
+			.find_procedure_by_name(rx, namespace.id(), drop.handler.name.text())?
+			.filter(|procedure| procedure.event_variant().is_some());
 		let handler_opt = self.catalog.find_handler_by_name(rx, namespace.id(), drop.handler.name.text())?;
 
 		match (procedure_opt, handler_opt) {

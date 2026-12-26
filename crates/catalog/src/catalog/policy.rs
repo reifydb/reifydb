@@ -9,14 +9,10 @@ use reifydb_transaction::{
 	change::TransactionalPolicyChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::error::ValueError;
 use tracing::{instrument, warn};
 
-use crate::{
-	CatalogStore,
-	catalog::Catalog,
-	error::{CatalogError, kind::CatalogObjectKind},
-};
+use crate::{CatalogStore, catalog::Catalog};
 
 impl Catalog {
 	#[instrument(name = "catalog::policy::find_by_name", level = "trace", skip(self, txn))]
@@ -133,18 +129,6 @@ impl Catalog {
 			CatalogStore::drop_policy(txn, policy_id)?;
 		}
 		Ok(())
-	}
-
-	pub fn get_policy_by_name(&self, txn: &mut Transaction<'_>, name: &str) -> Result<Policy, ValueError> {
-		self.find_policy_by_name(txn, name)?.ok_or_else(|| {
-			CatalogError::NotFound {
-				kind: CatalogObjectKind::Policy,
-				namespace: "system".to_string(),
-				name: name.to_string(),
-				fragment: Fragment::None,
-			}
-			.into()
-		})
 	}
 
 	pub fn list_all_policies(&self, txn: &mut Transaction<'_>) -> Result<Vec<Policy>, ValueError> {

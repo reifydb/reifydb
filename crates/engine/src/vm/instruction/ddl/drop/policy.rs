@@ -16,7 +16,10 @@ pub(crate) fn drop_policy(
 ) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 
-	let policy = services.catalog.find_policy_by_name(&mut Transaction::Admin(&mut *txn), name)?;
+	let policy = services
+		.catalog
+		.find_policy_by_name(&mut Transaction::Admin(&mut *txn), name)?
+		.filter(|policy| policy.target_type.as_str() == plan.target_type);
 
 	match policy {
 		Some(policy) => {

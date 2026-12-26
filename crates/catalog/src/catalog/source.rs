@@ -14,7 +14,10 @@ use tracing::{instrument, warn};
 use crate::{
 	CatalogStore,
 	catalog::{Catalog, name::QualifiedName},
-	error::kind::NameKind,
+	error::{
+		CatalogError,
+		kind::{CatalogObjectKind, NameKind},
+	},
 	store::source::create::SourceToCreate as StoreSourceToCreate,
 };
 
@@ -161,10 +164,26 @@ impl Catalog {
 		to_create: SourceToCreate,
 	) -> Result<Source, ValueError> {
 		self.reject_name_taken(&mut Transaction::Admin(&mut *txn), to_create.qualified(), NameKind::Source)?;
+		self.reject_view_target(txn, &to_create)?;
 		self.rely_on_object_named(txn, to_create.target_namespace, &to_create.target_name)?;
 		let source = CatalogStore::create_source(txn, to_create.into())?;
 		txn.track_source_created(source.clone())?;
 		Ok(source)
+	}
+
+	fn reject_view_target(&self, txn: &mut AdminTransaction, to_create: &SourceToCreate) -> Result<(), ValueError> {
+		let mut txn = Transaction::Admin(txn);
+		if self.find_view_by_name(&mut txn, to_create.target_namespace, &to_create.target_name)?.is_none() {
+			return Ok(());
+		}
+		let namespace = self.get_namespace(&mut txn, to_create.target_namespace)?;
+		Err(CatalogError::NotFound {
+			kind: CatalogObjectKind::Table,
+			namespace: namespace.name().to_string(),
+			name: to_create.target_name.clone(),
+			fragment: Fragment::internal(&to_create.target_name),
+		}
+		.into())
 	}
 
 	#[instrument(name = "catalog::source::drop", level = "info", skip(self, txn))]
