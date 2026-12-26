@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::text_capacity;
+
 pub struct TextPadRight {
 	info: RoutineInfo,
 }
@@ -85,7 +87,10 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadRight {
 			return Ok(Value::Utf8(text.clone()));
 		}
 		let needed = target - char_count;
-		let mut padded = String::with_capacity(text.len() + needed * pad_chars[0].len_utf8());
+		let widest = pad_chars.iter().map(|c| c.len_utf8()).max().unwrap_or(0);
+		let bytes = needed.checked_mul(widest).and_then(|padding| padding.checked_add(text.len()));
+		let capacity = text_capacity(&ctx.fragment, bytes)?;
+		let mut padded = String::with_capacity(capacity);
 		padded.push_str(text);
 		for j in 0..needed {
 			padded.push(pad_chars[j % pad_chars.len()]);

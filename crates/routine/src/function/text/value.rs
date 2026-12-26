@@ -9,6 +9,15 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
+const MAX_TEXT_BYTES: usize = 64 * 1024 * 1024;
+
+pub(crate) fn text_capacity(function: &Fragment, bytes: Option<usize>) -> Result<usize, RoutineError> {
+	bytes.filter(|bytes| *bytes <= MAX_TEXT_BYTES).ok_or_else(|| RoutineError::FunctionExecutionFailed {
+		function: function.clone(),
+		reason: format!("the result would be larger than {MAX_TEXT_BYTES} bytes"),
+	})
+}
+
 pub(crate) fn is_integer(value: &Value) -> bool {
 	matches!(
 		value,

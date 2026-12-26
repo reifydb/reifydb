@@ -12,7 +12,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::text::value::{is_integer, value_i64};
+use crate::function::text::value::{is_integer, text_capacity, value_i64};
 
 pub struct TextRepeat {
 	info: RoutineInfo,
@@ -82,7 +82,10 @@ impl<'a> Routine<FunctionContext<'a>> for TextRepeat {
 			});
 		}
 		match value_i64(&ctx.fragment, &args[1])? {
-			Some(n) if n >= 0 => Ok(Value::Utf8(text.repeat(n as usize))),
+			Some(n) if n >= 0 && !text.is_empty() => {
+				text_capacity(&ctx.fragment, text.len().checked_mul(n as usize))?;
+				Ok(Value::Utf8(text.repeat(n as usize)))
+			}
 			_ => Ok(Value::Utf8(String::new())),
 		}
 	}

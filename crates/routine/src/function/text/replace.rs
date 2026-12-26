@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::text_capacity;
+
 pub struct TextReplace {
 	info: RoutineInfo,
 }
@@ -39,6 +41,9 @@ impl<'a> Routine<FunctionContext<'a>> for TextReplace {
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match (&args[0], &args[1], &args[2]) {
 			(Value::Utf8(text), Value::Utf8(from), Value::Utf8(to)) => {
+				let found = text.matches(from.as_str()).count();
+				let grown = found.checked_mul(to.len().saturating_sub(from.len()));
+				text_capacity(&ctx.fragment, grown.and_then(|grown| grown.checked_add(text.len())))?;
 				Ok(Value::Utf8(text.replace(from.as_str(), to)))
 			}
 			(Value::Utf8(_), Value::Utf8(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
