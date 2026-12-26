@@ -36,17 +36,17 @@ pub fn encode_type_children(w: &mut Writer, ty: &ValueType) -> Result<(), Encode
 		ValueType::List(element) | ValueType::DictionaryId(element) => encode_type_spec(w, &element.spec())?,
 		ValueType::Record(fields) => {
 			let fields = fields.fields();
-			w.bytes(&(fields.len() as u16).to_le_bytes());
+			w.bytes(&length_u16("record field count", fields.len())?.to_le_bytes());
 			for (name, field_ty) in fields {
 				let name_bytes = name.as_bytes();
-				w.bytes(&(name_bytes.len() as u16).to_le_bytes());
+				w.bytes(&length_u16("record field name length", name_bytes.len())?.to_le_bytes());
 				w.bytes(name_bytes);
 				encode_type_spec(w, field_ty)?;
 			}
 		}
 		ValueType::Tuple(elements) => {
 			let elements = elements.elements();
-			w.bytes(&(elements.len() as u16).to_le_bytes());
+			w.bytes(&length_u16("tuple element count", elements.len())?.to_le_bytes());
 			for element in elements {
 				encode_type_spec(w, element)?;
 			}
@@ -73,6 +73,11 @@ pub fn encode_type_children(w: &mut Writer, ty: &ValueType) -> Result<(), Encode
 		_ => {}
 	}
 	Ok(())
+}
+
+pub(crate) fn length_u16(what: &str, length: usize) -> Result<u16, EncodeError> {
+	u16::try_from(length)
+		.map_err(|_| EncodeError::UnsupportedType(format!("{what} {length} is past the limit of {}", u16::MAX)))
 }
 
 pub fn encode_digest_params(w: &mut Writer, inner: &ValueType, accuracy: u32) -> Result<(), EncodeError> {

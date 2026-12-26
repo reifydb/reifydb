@@ -25,7 +25,7 @@ use crate::{
 	},
 	row::{layout::LayoutColumn, view::Row},
 	tag::ValueKind,
-	typeinfo::{encode_digest_params, encode_type_children},
+	typeinfo::{encode_digest_params, encode_type_children, length_u16},
 	unscaled::params,
 	writer::Writer,
 };
@@ -80,7 +80,7 @@ fn write_message_header(buf: &mut [u8], frame_count: u32) {
 fn encode_frame(frame: &Frame, buf: &mut Vec<u8>, options: &EncodeOptions) -> Result<(), EncodeError> {
 	let frame_start = buf.len();
 	let row_count = frame.rows.len() as u32;
-	let column_count = frame.layout.columns().len() as u16;
+	let column_count = length_u16("column count", frame.layout.columns().len())?;
 
 	reserve_frame_header(buf);
 	encode_frame_columns(frame, buf, options)?;
@@ -132,8 +132,7 @@ fn encode_column(
 	}
 	let desired = options.force_encoding.unwrap_or_else(|| choose_encoding(&scratch, options.compression));
 	let enc = try_encode_with(&column.field_type, &base_type, &scratch, desired)?;
-	write_column(&column.name, &enc, buf);
-	Ok(())
+	write_column(&column.name, &enc, buf)
 }
 
 fn try_encode_with(
@@ -224,9 +223,9 @@ fn mark_composite(enc: &mut EncodedColumn, base_type: &ValueType) -> Result<(), 
 	Ok(())
 }
 
-fn write_column(name: &str, enc: &EncodedColumn, buf: &mut Vec<u8>) {
+fn write_column(name: &str, enc: &EncodedColumn, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
 	let name_bytes = name.as_bytes();
-	let name_len = name_bytes.len() as u16;
+	let name_len = length_u16("column name length", name_bytes.len())?;
 	let name_pad = (4 - (name_bytes.len() % 4)) % 4;
 
 	buf.push(enc.type_code);
@@ -253,4 +252,5 @@ fn write_column(name: &str, enc: &EncodedColumn, buf: &mut Vec<u8>) {
 	buf.extend_from_slice(&enc.offsets);
 
 	buf.extend_from_slice(&enc.extra);
+	Ok(())
 }

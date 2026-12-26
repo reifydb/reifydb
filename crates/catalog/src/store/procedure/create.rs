@@ -12,7 +12,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::{error::ValueError, value::constraint::TypeConstraint};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 use serde_json::to_string;
 
 use crate::{
@@ -87,7 +87,7 @@ impl CatalogStore {
 					run_as,
 				)?;
 				link_procedure_to_namespace(txn, namespace, id, &name_text)?;
-				insert_params(txn, id, &params)?;
+				insert_params(txn, id, &name, &params)?;
 				Ok(Procedure::Rql {
 					id,
 					namespace,
@@ -120,7 +120,7 @@ impl CatalogStore {
 					run_as,
 				)?;
 				link_procedure_to_namespace(txn, namespace, id, &name_text)?;
-				insert_params(txn, id, &params)?;
+				insert_params(txn, id, &name, &params)?;
 				Ok(Procedure::Test {
 					id,
 					namespace,
@@ -197,16 +197,27 @@ fn link_procedure_to_namespace(
 fn insert_params(
 	txn: &mut AdminTransaction,
 	procedure: ProcedureId,
+	name: &Fragment,
 	params: &[ProcedureParam],
 ) -> Result<(), ValueError> {
-	for (index, param) in params.iter().enumerate() {
+	for (position, param) in params.iter().enumerate() {
+		let Ok(index) = u16::try_from(position) else {
+			return Err(CatalogError::InvalidDefinition {
+				kind: CatalogObjectKind::Procedure,
+				name: name.text().to_string(),
+				field: "parameters",
+				reason: "must be at most 65536".to_string(),
+				fragment: name.clone(),
+			}
+			.into());
+		};
 		let mut row = procedure_param::allocate();
 		procedure_param::set_procedure_id(&mut row, u64::from(procedure));
-		procedure_param::set_index(&mut row, index as u16);
+		procedure_param::set_index(&mut row, index);
 		procedure_param::set_name(&mut row, &param.name);
 		let json = to_string(&param.param_type).expect("TypeConstraint serializes");
 		procedure_param::set_type_constraint(&mut row, &json);
-		txn.set(vec![(ProcedureParamKey::new(procedure, index as u16).into(), row.freeze().into())])?;
+		txn.set(vec![(ProcedureParamKey::new(procedure, index).into(), row.freeze().into())])?;
 	}
 	Ok(())
 }
