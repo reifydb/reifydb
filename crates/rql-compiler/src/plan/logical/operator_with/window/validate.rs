@@ -13,6 +13,14 @@ use crate::{
 };
 
 impl Compiler {
+	pub(crate) fn reject_span_past_nanoseconds(parsed: &ParsedConfig) -> Result<(), ValueError> {
+		for span in [&parsed.duration, &parsed.slide_duration, &parsed.gap, &parsed.drop].into_iter().flatten()
+		{
+			span.value.as_nanos()?;
+		}
+		Ok(())
+	}
+
 	pub(crate) fn reject_immutable_not_smaller_than_drop(parsed: &ParsedConfig) -> Result<(), ValueError> {
 		reject_immutable_not_smaller_than_drop(parsed.immutable.as_ref(), parsed.drop.as_ref())
 	}

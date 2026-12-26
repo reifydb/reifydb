@@ -50,6 +50,7 @@ impl Compiler {
 		window: Fragment,
 	) -> Result<WindowWith, ValueError> {
 		let parsed = Self::parse_config(with, window)?;
+		Self::reject_span_past_nanoseconds(&parsed)?;
 		let kind = Self::build_window_kind(kind, &parsed)?;
 		Self::reject_immutable_not_smaller_than_drop(&parsed)?;
 		Self::reject_immutable_not_smaller_than_window(&parsed, &kind)?;
