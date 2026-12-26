@@ -125,13 +125,15 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 }
 
 pub(crate) fn move_clock(clock: &MockClock, procedure: &str, nanos: i128) -> Result<(), RoutineError> {
-	let nanos = i64::try_from(nanos).ok().and_then(|nanos| u64::try_from(nanos).ok()).ok_or_else(|| {
-		RoutineError::ProcedureExecutionFailed {
-			procedure: Fragment::internal(procedure),
-			reason: "clock must stay between 1970-01-01 and 2262-04-11".to_string(),
-		}
-	})?;
-	clock.set_nanos(nanos);
+	let refused = |reason: &str| RoutineError::ProcedureExecutionFailed {
+		procedure: Fragment::internal(procedure),
+		reason: reason.to_string(),
+	};
+	if nanos < 0 {
+		return Err(refused("clock cannot be set before Unix epoch"));
+	}
+	let nanos = i64::try_from(nanos).map_err(|_| refused("clock cannot be set after 2262-04-11"))?;
+	clock.set_nanos(nanos.unsigned_abs());
 	Ok(())
 }
 
