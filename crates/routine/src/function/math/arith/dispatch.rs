@@ -70,7 +70,9 @@ pub(crate) fn arith_return_type_of(args: &[TypeSpec], op: CoreArithOp, shape: Ar
 	};
 	let target = arith_target(op, &a.value_type, &b.value_type, fallback.map(|fallback| &fallback.value_type));
 	TypeSpec {
-		optional: a.optional || b.optional || target == ValueType::Any,
+		optional: a.optional
+			|| b.optional || fallback.is_some_and(|fallback| fallback.optional)
+			|| target == ValueType::Any,
 		value_type: target,
 	}
 }
