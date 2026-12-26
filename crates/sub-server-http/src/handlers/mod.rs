@@ -175,27 +175,19 @@ pub async fn handle_authenticate(
 			}),
 		)
 			.into_response()),
-		ServerAuthResponse::Refused(reason) => Ok((
-			StatusCode::BAD_REQUEST,
+		ServerAuthResponse::Error(error) => Ok((
+			if error.is_caller_mistake {
+				StatusCode::BAD_REQUEST
+			} else {
+				StatusCode::INTERNAL_SERVER_ERROR
+			},
 			Json(AuthenticateResponse {
 				status: "failed".to_string(),
 				token: None,
 				identity: None,
 				challenge_id: None,
 				payload: None,
-				reason: Some(reason),
-			}),
-		)
-			.into_response()),
-		ServerAuthResponse::Error(reason) => Ok((
-			StatusCode::INTERNAL_SERVER_ERROR,
-			Json(AuthenticateResponse {
-				status: "failed".to_string(),
-				token: None,
-				identity: None,
-				challenge_id: None,
-				payload: None,
-				reason: Some(reason),
+				reason: Some(error.reason),
 			}),
 		)
 			.into_response()),

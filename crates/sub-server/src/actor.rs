@@ -8,7 +8,8 @@ use reifydb_auth::{
 	service::{AuthResponse, AuthService},
 };
 use reifydb_core::actors::server::{
-	ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage, ServerResponse,
+	ServerAuthError, ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
+	ServerResponse,
 };
 use reifydb_engine::{call::call_rql, engine::StandardEngine};
 use reifydb_model::{
@@ -177,10 +178,14 @@ impl ServerActor {
 			}) => reply.send(ServerAuthResponse::MethodNotEnabled {
 				method,
 			}),
-			Err(e) if is_caller_mistake(&e) => {
-				reply.send(ServerAuthResponse::Refused(e.diagnostic().message))
-			}
-			Err(e) => reply.send(ServerAuthResponse::Error(e.to_string())),
+			Err(e) if is_caller_mistake(&e) => reply.send(ServerAuthResponse::Error(ServerAuthError {
+				reason: e.diagnostic().message,
+				is_caller_mistake: true,
+			})),
+			Err(e) => reply.send(ServerAuthResponse::Error(ServerAuthError {
+				reason: e.to_string(),
+				is_caller_mistake: false,
+			})),
 		}
 	}
 

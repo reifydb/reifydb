@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{
+	collections::HashMap,
+	fmt::{self, Display, Formatter},
+};
 
 use reifydb_codec::frame::Frame;
 use reifydb_model::{
@@ -109,9 +112,18 @@ pub enum ServerAuthResponse {
 		method: String,
 	},
 
-	Refused(String),
+	Error(ServerAuthError),
+}
 
-	Error(String),
+pub struct ServerAuthError {
+	pub reason: String,
+	pub is_caller_mistake: bool,
+}
+
+impl Display for ServerAuthError {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.write_str(&self.reason)
+	}
 }
 
 pub fn method_not_enabled_reason(method: &str) -> String {

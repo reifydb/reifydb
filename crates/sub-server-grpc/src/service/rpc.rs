@@ -231,8 +231,10 @@ impl ReifyDb for ReifyDbService {
 			ServerAuthResponse::Challenge {
 				..
 			} => Err(Status::unimplemented("Challenge-response auth not supported over gRPC")),
-			ServerAuthResponse::Refused(reason) => Err(Status::invalid_argument(reason)),
-			ServerAuthResponse::Error(reason) => Err(Status::internal(reason)),
+			ServerAuthResponse::Error(error) if error.is_caller_mistake => {
+				Err(Status::invalid_argument(error.reason))
+			}
+			ServerAuthResponse::Error(error) => Err(Status::internal(error.reason)),
 		}
 	}
 
