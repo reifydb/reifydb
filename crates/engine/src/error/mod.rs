@@ -140,6 +140,11 @@ pub enum EngineError {
 		reason: String,
 		fragment: Fragment,
 	},
+	#[error("take needs a whole number of zero or more in `${name}`")]
+	TakeLimitInvalid {
+		name: String,
+	},
+
 	#[error("Max call depth ({max}) exceeded")]
 	CallDepthExceeded {
 		max: usize,

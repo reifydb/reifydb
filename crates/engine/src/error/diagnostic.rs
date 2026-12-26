@@ -395,6 +395,21 @@ impl IntoDiagnostic for EngineError {
 				operator_chain: None,
 			},
 
+			EngineError::TakeLimitInvalid {
+				name,
+			} => Diagnostic {
+				code: "QUERY_019".to_string(),
+				rql: None,
+				message: format!("take needs a whole number of zero or more in `${}`", name),
+				column: None,
+				fragment: Fragment::None,
+				label: Some("not a row count".to_string()),
+				help: Some(format!("give the number of rows to take, e.g. let ${} = 10", name)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
 			EngineError::CallDepthExceeded {
 				max,
 			} => Diagnostic {

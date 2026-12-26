@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_rql_evaluate::stack::Variable;
+use reifydb_rql_evaluate::error::EvaluateError;
 use reifydb_rql_plan::{
 	nodes::{
 		AggregateNode as RqlAggregateNode, AssertNode as RqlAssertNode, DistinctNode as RqlDistinctNode,
@@ -17,19 +17,22 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::{Mode, compile_in};
-use crate::vm::volcano::{
-	NoopNode,
-	aggregate::AggregateNode,
-	assert::{AssertNode, AssertWithoutInputNode},
-	distinct::DistinctNode,
-	extend::{ExtendNode, ExtendWithoutInputNode},
-	filter::FilterNode,
-	map::{MapNode, MapWithoutInputNode},
-	patch::PatchNode,
-	query::{QueryContext, QueryNode},
-	sort::SortNode,
-	take::TakeNode,
-	top_k::TopKNode,
+use crate::{
+	error::EngineError,
+	vm::volcano::{
+		NoopNode,
+		aggregate::AggregateNode,
+		assert::{AssertNode, AssertWithoutInputNode},
+		distinct::DistinctNode,
+		extend::{ExtendNode, ExtendWithoutInputNode},
+		filter::FilterNode,
+		map::{MapNode, MapWithoutInputNode},
+		patch::PatchNode,
+		query::{QueryContext, QueryNode},
+		sort::SortNode,
+		take::TakeNode,
+		top_k::TopKNode,
+	},
 };
 
 pub(crate) fn compile_filter<'a>(
@@ -130,6 +133,22 @@ pub(crate) fn compile_sort(
 	Ok(Box::new(SortNode::new(input_node, node.by)?))
 }
 
+fn take_limit(context: &QueryContext, name: &str) -> Result<usize, ValueError> {
+	let Some(variable) = context.symbols.get(name) else {
+		return Err(EvaluateError::VariableNotFound {
+			name: name.to_string(),
+		}
+		.into());
+	};
+	let limit = variable.as_scalar().and_then(|(value, _)| value.to_usize());
+	limit.ok_or_else(|| {
+		EngineError::TakeLimitInvalid {
+			name: name.to_string(),
+		}
+		.into()
+	})
+}
+
 pub(crate) fn compile_take(
 	node: RqlTakeNode,
 	rx: &mut Transaction<'_>,
@@ -138,12 +157,7 @@ pub(crate) fn compile_take(
 ) -> Result<Box<dyn QueryNode>, ValueError> {
 	let limit = match node.take {
 		TakeLimit::Literal(limit) => limit,
-		TakeLimit::Variable(ref name) => context
-			.symbols
-			.get(name)
-			.and_then(Variable::as_scalar)
-			.and_then(|(value, _)| value.to_usize())
-			.unwrap_or_else(|| panic!("TAKE variable ${} must be a numeric value", name)),
+		TakeLimit::Variable(ref name) => take_limit(&context, name)?,
 	};
 	if let RqlQueryPlan::Sort(sort_node) = *node.input {
 		let input_node = compile_in(*sort_node.input, rx, context, mode)?;
