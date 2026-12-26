@@ -43,11 +43,12 @@ pub(crate) fn raw_procedure_query(
 	let mut output = ExternCBuffer::empty();
 
 	// SAFETY: ExternCProcedureContext::new asserts ctx.ctx is non-null and the host keeps the ExternCContextRaw
-	// valid for the whole procedure call; query and params_bytes outlive the callback. Discharges
-	// ExternCBuffer::as_slice: the host leaves output either empty or pointing at a live host allocation of
-	// output.len bytes that nothing here frees.
-	unsafe {
-		let result = ((*ctx.ctx).callbacks.rql.rql)(
+	// valid for the whole procedure call; query and params_bytes outlive the callback. The host leaves output
+	// either empty or pointing at a live host allocation of output.len bytes, which is read only before the free
+	// and freed once, with the size it was allocated with.
+	let (result, decoded) = unsafe {
+		let callbacks = &(*ctx.ctx).callbacks;
+		let result = (callbacks.rql.rql)(
 			ctx.ctx as *mut c_void,
 			query.as_ptr(),
 			query.len(),
@@ -55,14 +56,15 @@ pub(crate) fn raw_procedure_query(
 			params_bytes.len(),
 			&mut output,
 		);
+		let decoded = (result == EXTERN_C_OK).then(|| decode_frames(output.as_slice()));
+		(callbacks.memory.free)(output.ptr.cast_mut(), output.len);
+		(result, decoded)
+	};
 
-		if result == EXTERN_C_OK {
-			let result_bytes = output.as_slice();
-			let frames: Vec<Frame> = decode_frames(result_bytes)
-				.map_err(|e| SdkError::Serialization(format!("failed to deserialize result: {}", e)))?;
-			Ok(frames)
-		} else {
-			Err(SdkError::Other(format!("host_rql failed with code {}", result)))
+	match decoded {
+		Some(frames) => {
+			frames.map_err(|e| SdkError::Serialization(format!("failed to deserialize result: {}", e)))
 		}
+		None => Err(SdkError::Other(format!("host_rql failed with code {}", result))),
 	}
 }
