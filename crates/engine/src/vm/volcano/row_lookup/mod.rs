@@ -4,6 +4,8 @@
 pub(crate) mod point;
 pub(crate) mod range;
 
+use std::collections::HashSet;
+
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_model::{
 	interface::{
@@ -125,7 +127,10 @@ fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 }
 
 pub(crate) fn resolve_row_keys(keys: &[RqlRowKey], symbols: &SymbolTable) -> Option<Vec<u64>> {
-	keys.iter().map(|key| resolve_row_key(key, symbols)).collect()
+	let mut found = keys.iter().map(|key| resolve_row_key(key, symbols)).collect::<Option<Vec<u64>>>()?;
+	let mut seen = HashSet::with_capacity(found.len());
+	found.retain(|key| seen.insert(*key));
+	Some(found)
 }
 
 pub(crate) fn resolve_row_range(start: &RqlRowKey, end: &RqlRowKey, symbols: &SymbolTable) -> Option<(u64, u64)> {
