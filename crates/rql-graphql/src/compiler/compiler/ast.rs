@@ -16,45 +16,41 @@ use reifydb_rql_syntax::ast::{
 use reifydb_value::fragment::Fragment;
 
 use crate::{
-	ast::ast::*,
 	compiler::compiler::{Compiler, CompilerError},
+	document::{
+		Document,
+		executable::Field,
+		position::{Pos, Positioned},
+		value::{Name, Value},
+	},
 };
 
 impl Compiler {
 	pub(crate) fn append_field_arguments(
 		&self,
 		nodes: &mut Vec<Ast>,
-		field: &AstField,
+		document: &Document,
+		field: &Positioned<Field>,
 	) -> Result<(), CompilerError> {
-		let Some(args) = &field.arguments else {
-			return Ok(());
-		};
-		for arg in args {
-			match arg.name.text() {
-				"where" => {
-					if let AstValue::Object(fields) = &arg.value {
-						for f in fields {
-							nodes.push(self.compile_where_field(f)?);
-						}
+		for arg in &field.node.arguments {
+			let token = fragment(&arg.name.node.0, arg.name.pos);
+			match (arg.name.node.0.as_str(), &document.value(arg.value).node) {
+				("where", Value::Object(fields)) => {
+					for (name, value) in fields {
+						nodes.push(self.compile_where_field(name, document.value(*value))?);
 					}
 				}
-				"first" => {
-					if let AstValue::Int(token) = &arg.value {
-						let val = token.text().parse().unwrap_or(0);
-						nodes.push(Ast::Take(AstTake {
-							token: arg.token.clone(),
-							take: AstTakeValue::Literal(val),
-						}));
-					}
+				("first", Value::Number(number)) if is_integer(number) => {
+					nodes.push(Ast::Take(AstTake {
+						token,
+						take: AstTakeValue::Literal(number.parse().unwrap_or(0)),
+					}));
 				}
-				"skip" => {
-					if let AstValue::Int(token) = &arg.value {
-						let val = token.text().parse().unwrap_or(0);
-						nodes.push(Ast::Skip(AstSkip {
-							token: arg.token.clone(),
-							skip: AstTakeValue::Literal(val),
-						}));
-					}
+				("skip", Value::Number(number)) if is_integer(number) => {
+					nodes.push(Ast::Skip(AstSkip {
+						token,
+						skip: AstTakeValue::Literal(number.parse().unwrap_or(0)),
+					}));
 				}
 				_ => {}
 			}
@@ -62,9 +58,13 @@ impl Compiler {
 		Ok(())
 	}
 
-	fn compile_where_field(&self, field: &AstObjectField) -> Result<Ast, CompilerError> {
-		let name = field.name.text();
-		let rql_token = field.token.clone();
+	fn compile_where_field(
+		&self,
+		name: &Positioned<Name>,
+		value: &Positioned<Value>,
+	) -> Result<Ast, CompilerError> {
+		let rql_token = fragment(&name.node.0, name.pos);
+		let name = name.node.0.as_str();
 
 		let (column_name, operator) = if let Some(stripped) = name.strip_suffix("_gt") {
 			(stripped, InfixOperator::GreaterThan(rql_token.clone()))
@@ -80,17 +80,19 @@ impl Compiler {
 
 		let left = self.identifier_ast(column_name);
 
-		let right = match &field.value {
-			AstValue::Int(t) => Ast::Literal(AstLiteral::Number(AstLiteralNumber {
-				fragment: t.clone(),
+		let right = match &value.node {
+			Value::Number(number) if is_integer(number) => {
+				Ast::Literal(AstLiteral::Number(AstLiteralNumber {
+					fragment: fragment(number, value.pos),
+					lifted: None,
+				}))
+			}
+			Value::String(text) => Ast::Literal(AstLiteral::Text(AstLiteralText {
+				fragment: fragment(text, value.pos),
 				lifted: None,
 			})),
-			AstValue::String(t) => Ast::Literal(AstLiteral::Text(AstLiteralText {
-				fragment: t.clone(),
-				lifted: None,
-			})),
-			AstValue::Bool(t) => Ast::Literal(AstLiteral::Bool(AstLiteralBoolean {
-				fragment: t.clone(),
+			Value::Boolean(boolean) => Ast::Literal(AstLiteral::Bool(AstLiteralBoolean {
+				fragment: fragment(&boolean.to_string(), value.pos),
 				lifted: None,
 			})),
 			_ => return Err(CompilerError::UnsupportedOperation("Complex where values".to_string())),
@@ -108,6 +110,11 @@ impl Compiler {
 			token: rql_token.clone(),
 			node: Box::new(Ast::Infix(infix)),
 		}))
+	}
+
+	pub(crate) fn token(&self, field: &Positioned<Field>) -> Fragment {
+		let name = field.node.response_key();
+		fragment(&name.node.0, name.pos)
 	}
 
 	pub(crate) fn identifier_ast(&self, name: &str) -> Ast {
@@ -203,4 +210,12 @@ impl Compiler {
 			statement,
 		})
 	}
+}
+
+fn fragment(text: &str, pos: Pos) -> Fragment {
+	Fragment::statement(text, pos.line as u32, pos.column as u32)
+}
+
+fn is_integer(number: &str) -> bool {
+	!number.contains(['.', 'e', 'E'])
 }

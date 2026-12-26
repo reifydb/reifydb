@@ -12,6 +12,7 @@ TEST_CHAOS_DIR ?= ../testchaos
 TEST_CRATE_DIR ?= ../testcrate
 TEST_REGRESSION_DIR ?= ../testregression
 TEST_QUERY_DIR ?= ../testquery
+TEST_GRAPHQL_DIR ?= ../testgraphql
 TEST_DST_DIR ?= ../testdst
 TEST_FUZZ_DIR ?= ../testfuzz
 EXTERNAL_DIR ?= ../external
@@ -89,6 +90,7 @@ help:
 	@printf "  %-25s %s\n" "test-regression" "Run the fixed bug regression tests (../testregression)"
 	@printf "  %-25s %s\n" "test-query" "Run the query layout tests (../testquery; MATRIX=full, FILTER=, CONFIG=)"
 	@printf "  %-25s %s\n" "test-query-dev" "Run fast query layout tests (MATRIX=dev)"
+	@printf "  %-25s %s\n" "test-graphql" "Run the GraphQL tests (../testgraphql; FILTER=)"
 	@printf "  %-25s %s\n" "test-reference" "Run the reference conformance suites (../testreference)"
 	@printf "  %-25s %s\n" "test-reference-dev" "Run fast reference conformance tests"
 	@printf "  %-25s %s\n" "test-pkg-rust" "Run test packages (rust)"
@@ -185,6 +187,7 @@ test-siblings:
 	cd $(TEST_CRATE_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_CHAOS_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_QUERY_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_GRAPHQL_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_DST_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) test-from-parent
 
@@ -194,6 +197,7 @@ push-siblings:
 	cd $(TEST_CRATE_DIR) && $(MAKE) push
 	cd $(TEST_CHAOS_DIR) && $(MAKE) push
 	cd $(TEST_QUERY_DIR) && $(MAKE) push
+	cd $(TEST_GRAPHQL_DIR) && $(MAKE) push
 	cd $(TEST_DST_DIR) && $(MAKE) push
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) push
 	cd $(TEST_FUZZ_DIR) && $(MAKE) push
@@ -208,6 +212,7 @@ precheck-all:
 		"$(MAKE) -C $(TEST_CRATE_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_CHAOS_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_QUERY_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_GRAPHQL_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_DST_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_REGRESSION_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_FUZZ_DIR) precheck-from-parent"
@@ -218,11 +223,11 @@ test-chaos-ci:
 
 .PHONY: pull-siblings
 pull-siblings:
-	@./scripts/pull-siblings.sh $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
+	@./scripts/pull-siblings.sh $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
 
 .PHONY: rebase
 rebase:
-	@./scripts/pull-siblings.sh . $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
+	@./scripts/pull-siblings.sh . $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
 
 .PHONY: all-siblings
 all-siblings:
@@ -230,6 +235,7 @@ all-siblings:
 	cd $(TEST_CRATE_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_CHAOS_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_QUERY_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_GRAPHQL_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_DST_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_FUZZ_DIR) && $(MAKE) all-from-parent
@@ -268,6 +274,7 @@ check-code-quality:
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_CHAOS_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_QUERY_DIR) && $(MAKE) check-code-quality
+	cd $(TEST_GRAPHQL_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_DST_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_FUZZ_DIR) && $(MAKE) check-code-quality
 #	@MAKEFLAGS= cargo clippy --release --workspace --all-targets -- -D warnings
@@ -316,12 +323,12 @@ push: check-workspace
 .PHONY: test test-full test-dev
 test: test-full
 
-test-full: test-workspace test-dst test-pkg-rust test-examples test-suite test-crate test-regression test-query test-chaos test-external test-pkg-typescript test-projects test-fuzz
+test-full: test-workspace test-dst test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
 
 test-full-local: test-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects
 
-test-dev: test-workspace test-dst test-pkg-rust test-examples test-suite-dev test-crate-dev test-regression test-query-dev
+test-dev: test-workspace test-dst test-pkg-rust test-examples test-suite-dev test-crate-dev test-regression test-query-dev test-graphql
 	@echo "🚀 Development tests completed!"
 
 # Include testing sub-makefiles
@@ -331,6 +338,7 @@ include mk/test-suites.mk
 include mk/test-crate.mk
 include mk/test-regression.mk
 include mk/test-query.mk
+include mk/test-graphql.mk
 include mk/test-reference.mk
 include mk/test-external.mk
 include mk/test-pkg-rust.mk

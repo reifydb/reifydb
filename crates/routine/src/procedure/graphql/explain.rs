@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
-use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, token::lexer::Lexer};
+use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parse_document};
 use reifydb_rql_syntax::ast::ast::{
 	Ast, AstInline,
 	control::{AstFor, AstLet, LetValue},
@@ -94,17 +94,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			procedure: Fragment::internal("graphql::explain"),
 			reason,
 		})?;
-		let source: Arc<str> = Arc::from(query.as_str());
-		let tokens = Lexer::new(&source).tokenize().map_err(|e| RoutineError::ProcedureExecutionFailed {
+		let document = parse_document(&query).map_err(|e| RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal("graphql::explain"),
 			reason: format!("{e}"),
 		})?;
-		let mut parser = Parser::new(tokens);
-		let operation = parser.parse_operation().map_err(|e| RoutineError::ProcedureExecutionFailed {
-			procedure: Fragment::internal("graphql::explain"),
-			reason: format!("{e}"),
-		})?;
-		let statement = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &operation).map_err(|e| {
+		let statement = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &document).map_err(|e| {
 			RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("graphql::explain"),
 				reason: format!("{e}"),

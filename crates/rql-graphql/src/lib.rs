@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod ast;
 pub mod compiler;
+pub mod document;
 pub mod parse;
-pub mod reshape;
-pub mod token;
 
 use thiserror::Error;
 
-use crate::{compiler::compiler::CompilerError, parse::parser::ParserError, token::lexer::LexerError};
+use crate::{compiler::compiler::CompilerError, parse::error::ParseError};
 
 #[derive(Error, Debug)]
 pub enum RqlGraphqlError {
-	#[error("Lexer error: {0}")]
-	Lexer(#[from] LexerError),
-	#[error("Parser error: {0}")]
-	Parser(#[from] ParserError),
+	#[error("Parse error: {0}")]
+	Parse(#[from] ParseError),
 	#[error("Compiler error: {0}")]
 	Compiler(#[from] CompilerError),
 }

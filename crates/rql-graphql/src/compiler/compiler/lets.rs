@@ -37,9 +37,9 @@ impl Compiler {
 
 	fn build_level_let<'a>(&self, level: &LevelNode<'a>) -> Result<AstLet, CompilerError> {
 		let level_name = format!("level{}", level.index);
-		let var_token = self.make_variable_token(&level_name, &level.field.token);
+		let var_token = self.make_variable_token(&level_name, &self.token(level.field));
 		let name = UnqualifiedIdentifier::new(var_token);
-		let let_token = level.field.token.clone();
+		let let_token = self.token(level.field);
 
 		let table_fragment = Fragment::internal(&level.table_name);
 
@@ -58,22 +58,23 @@ impl Compiler {
 		if let Some(rel) = &level.relation {
 			let parent_index = level.index - 1;
 			let parent_level_name = format!("level{}", parent_index);
-			let parent_var = self.make_variable(&parent_level_name, &level.field.token);
+			let parent_var = self.make_variable(&parent_level_name, &self.token(level.field));
 
 			match (rel.cardinality, &rel.junction) {
 				(RelationshipCardinality::ManyToMany, Some(j)) => {
 					let junction_var_name = format!("junction{}", level.index);
-					let junction_var = self.make_variable(&junction_var_name, &level.field.token);
+					let junction_var =
+						self.make_variable(&junction_var_name, &self.token(level.field));
 					let target_col_ident = self.identifier_ast(&rel.target_column_name);
 					let in_subquery = self.subquery_var_pipe_map(
 						junction_var,
 						&j.target_column_name,
-						&level.field.token,
+						&self.token(level.field),
 					);
 					pipeline_nodes.push(Ast::Filter(self.in_filter(
 						target_col_ident,
 						in_subquery,
-						&level.field.token,
+						&self.token(level.field),
 					)));
 				}
 				_ => {
@@ -81,18 +82,18 @@ impl Compiler {
 					let in_subquery = self.subquery_var_pipe_map(
 						parent_var,
 						&rel.source_column_name,
-						&level.field.token,
+						&self.token(level.field),
 					);
 					pipeline_nodes.push(Ast::Filter(self.in_filter(
 						target_col_ident,
 						in_subquery,
-						&level.field.token,
+						&self.token(level.field),
 					)));
 				}
 			}
 		}
 
-		self.append_field_arguments(&mut pipeline_nodes, level.field)?;
+		self.append_field_arguments(&mut pipeline_nodes, level.document, level.field)?;
 
 		let statement = AstStatement {
 			nodes: pipeline_nodes,
@@ -115,9 +116,9 @@ impl Compiler {
 		j: &ResolvedJunction,
 	) -> Result<AstLet, CompilerError> {
 		let var_name = format!("junction{}", level.index);
-		let var_token = self.make_variable_token(&var_name, &level.field.token);
+		let var_token = self.make_variable_token(&var_name, &self.token(level.field));
 		let name = UnqualifiedIdentifier::new(var_token);
-		let let_token = level.field.token.clone();
+		let let_token = self.token(level.field);
 
 		let table_fragment = Fragment::internal(&j.table_name);
 		let from_node = Ast::From(AstFrom::Source {
@@ -132,11 +133,13 @@ impl Compiler {
 
 		let parent_index = level.index - 1;
 		let parent_level_name = format!("level{}", parent_index);
-		let parent_var = self.make_variable(&parent_level_name, &level.field.token);
+		let parent_var = self.make_variable(&parent_level_name, &self.token(level.field));
 
 		let junction_source_col_ident = self.identifier_ast(&j.source_column_name);
-		let in_subquery = self.subquery_var_pipe_map(parent_var, &rel.source_column_name, &level.field.token);
-		let filter = Ast::Filter(self.in_filter(junction_source_col_ident, in_subquery, &level.field.token));
+		let in_subquery =
+			self.subquery_var_pipe_map(parent_var, &rel.source_column_name, &self.token(level.field));
+		let filter =
+			Ast::Filter(self.in_filter(junction_source_col_ident, in_subquery, &self.token(level.field)));
 
 		let statement = AstStatement {
 			nodes: vec![from_node, filter],
@@ -227,11 +230,11 @@ impl Compiler {
 		parent_index: usize,
 	) -> Result<AstStatement, CompilerError> {
 		let var_name = format!("r{}", level.index);
-		let var_token = self.make_variable_token(&var_name, &level.field.token);
+		let var_token = self.make_variable_token(&var_name, &self.token(level.field));
 		let name = UnqualifiedIdentifier::new(var_token);
-		let let_token = level.field.token.clone();
+		let let_token = self.token(level.field);
 
-		let source_var = self.make_variable(&format!("level{}", level.index), &level.field.token);
+		let source_var = self.make_variable(&format!("level{}", level.index), &self.token(level.field));
 
 		let from_var_node = Ast::From(AstFrom::Variable {
 			token: let_token.clone(),
@@ -240,21 +243,23 @@ impl Compiler {
 
 		let filter_expr = match (rel.cardinality, &rel.junction) {
 			(RelationshipCardinality::ManyToMany, Some(_)) => {
-				let junction_var = self.make_variable(&format!("j{}", level.index), &level.field.token);
+				let junction_var =
+					self.make_variable(&format!("j{}", level.index), &self.token(level.field));
 				let in_subquery = self.subquery_var_pipe_map(
 					junction_var,
 					&rel.junction.as_ref().unwrap().target_column_name,
-					&level.field.token,
+					&self.token(level.field),
 				);
 				let target_col = self.identifier_ast(&rel.target_column_name);
-				Ast::Filter(self.in_filter(target_col, in_subquery, &level.field.token))
+				Ast::Filter(self.in_filter(target_col, in_subquery, &self.token(level.field)))
 			}
 			_ => {
-				let parent_var = self.make_variable(&format!("r{}", parent_index), &level.field.token);
+				let parent_var =
+					self.make_variable(&format!("r{}", parent_index), &self.token(level.field));
 				let parent_col_access =
-					self.var_dot_col(parent_var, &rel.source_column_name, &level.field.token);
+					self.var_dot_col(parent_var, &rel.source_column_name, &self.token(level.field));
 				let target_col = self.identifier_ast(&rel.target_column_name);
-				Ast::Filter(self.eq_filter(target_col, parent_col_access, &level.field.token))
+				Ast::Filter(self.eq_filter(target_col, parent_col_access, &self.token(level.field)))
 			}
 		};
 
@@ -285,20 +290,22 @@ impl Compiler {
 		parent_index: usize,
 	) -> Result<AstStatement, CompilerError> {
 		let var_name = format!("j{}", level.index);
-		let var_token = self.make_variable_token(&var_name, &level.field.token);
+		let var_token = self.make_variable_token(&var_name, &self.token(level.field));
 		let name = UnqualifiedIdentifier::new(var_token);
-		let let_token = level.field.token.clone();
+		let let_token = self.token(level.field);
 
-		let junction_source_var = self.make_variable(&format!("junction{}", level.index), &level.field.token);
+		let junction_source_var =
+			self.make_variable(&format!("junction{}", level.index), &self.token(level.field));
 		let from_var_node = Ast::From(AstFrom::Variable {
 			token: let_token.clone(),
 			variable: junction_source_var,
 		});
 
-		let parent_var = self.make_variable(&format!("r{}", parent_index), &level.field.token);
-		let parent_col_access = self.var_dot_col(parent_var, &rel.source_column_name, &level.field.token);
+		let parent_var = self.make_variable(&format!("r{}", parent_index), &self.token(level.field));
+		let parent_col_access = self.var_dot_col(parent_var, &rel.source_column_name, &self.token(level.field));
 		let junction_source_col = self.identifier_ast(&junction.source_column_name);
-		let filter = Ast::Filter(self.eq_filter(junction_source_col, parent_col_access, &level.field.token));
+		let filter =
+			Ast::Filter(self.eq_filter(junction_source_col, parent_col_access, &self.token(level.field)));
 
 		let statement = AstStatement {
 			nodes: vec![from_var_node, filter],
@@ -324,12 +331,12 @@ impl Compiler {
 		let mut keyed_values: Vec<AstInlineKeyedValue> = Vec::new();
 
 		for leaf in &level.leaves {
-			let key_text = leaf.alias.as_ref().map(|a| a.text()).unwrap_or_else(|| leaf.name.text());
+			let key_text = &leaf.node.response_key().node.0;
 			let key_fragment = Fragment::internal(key_text);
 			let key = UnqualifiedIdentifier::from_fragment(key_fragment);
 
-			let var = self.make_variable(&r_var, &leaf.token);
-			let value_ast = self.var_dot_col(var, leaf.name.text(), &leaf.token);
+			let var = self.make_variable(&r_var, &self.token(leaf));
+			let value_ast = self.var_dot_col(var, &leaf.node.name.node.0, &self.token(leaf));
 			let value = Box::new(value_ast);
 			keyed_values.push(AstInlineKeyedValue {
 				key,
@@ -338,15 +345,14 @@ impl Compiler {
 		}
 
 		for child in &level.children {
-			let key_text =
-				child.field.alias.as_ref().map(|a| a.text()).unwrap_or_else(|| child.field.name.text());
+			let key_text = &child.field.node.response_key().node.0;
 			let key_fragment = Fragment::internal(key_text);
 			let key = UnqualifiedIdentifier::from_fragment(key_fragment);
 
 			let value_ast = match child.relation.as_ref().map(|r| r.cardinality) {
 				Some(RelationshipCardinality::OneToMany)
 				| Some(RelationshipCardinality::ManyToMany) => Ast::Variable(
-					self.make_variable(&format!("r{}", child.index), &child.field.token),
+					self.make_variable(&format!("r{}", child.index), &self.token(child.field)),
 				),
 				_ => Ast::Inline(self.build_inline_for_level(child)?),
 			};
@@ -358,7 +364,7 @@ impl Compiler {
 		}
 
 		Ok(AstInline {
-			token: level.field.token.clone(),
+			token: self.token(level.field),
 			keyed_values,
 		})
 	}
