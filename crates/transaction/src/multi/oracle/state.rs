@@ -96,6 +96,7 @@ impl OracleState {
 		conflicts: ConflictManager,
 		window_size: u64,
 	) {
+		let window_size = window_size.max(1);
 		let window_start = CommitVersion((version.0 / window_size) * window_size);
 
 		let key_capacity =

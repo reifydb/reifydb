@@ -10,7 +10,7 @@ use std::{
 	time::Duration,
 };
 
-use super::{Repeat, TimerHandle, next_timer_id};
+use super::{Repeat, TimerHandle, next_timer_id, repeat_interval};
 use crate::{
 	actor::mailbox::ActorRef,
 	context::clock::{Clock, Instant},
@@ -73,7 +73,7 @@ pub fn schedule_repeat_fn<M: Send + 'static, F: Fn() -> M + Send + 'static>(
 	let handle = TimerHandle::new(next_timer_id());
 	let cancelled = handle.cancelled_flag();
 
-	enqueue_repeat_fn(clock.clone(), actor_ref, interval, factory, cancelled);
+	enqueue_repeat_fn(clock.clone(), actor_ref, repeat_interval(interval), factory, cancelled);
 
 	handle
 }
@@ -123,7 +123,7 @@ pub fn schedule_repeat<M: Send + Clone + 'static>(
 	let handle = TimerHandle::new(next_timer_id());
 	let cancelled = handle.cancelled_flag();
 
-	enqueue_repeat(clock.clone(), actor_ref, interval, msg, cancelled);
+	enqueue_repeat(clock.clone(), actor_ref, repeat_interval(interval), msg, cancelled);
 
 	handle
 }

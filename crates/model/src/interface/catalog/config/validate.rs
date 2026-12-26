@@ -11,6 +11,20 @@ use crate::{
 impl ConfigKey {
 	fn validate_canonical(&self, value: &Value) -> Result<(), String> {
 		match self {
+			ConfigKey::ExpireInterval => match value {
+				Value::Duration(d) if !d.is_positive() && !d.is_zero() => {
+					Err("EXPIRE_INTERVAL must not be negative".to_string())
+				}
+				_ => Ok(()),
+			},
+			ConfigKey::ExpireBatchSize => match value {
+				Value::Uint64(0) => Err("EXPIRE_BATCH_SIZE must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
+			ConfigKey::ExpireMaxBatchesPerTick => match value {
+				Value::Uint64(0) => Err("EXPIRE_MAX_BATCHES_PER_TICK must be greater than zero".to_string()),
+				_ => Ok(()),
+			},
 			ConfigKey::EpochBucketInterval => match value {
 				Value::Duration(d) if !d.is_positive() => {
 					Err("EPOCH_BUCKET_INTERVAL must be greater than zero".to_string())
@@ -315,6 +329,18 @@ impl ConfigKey {
 					} else {
 						Err("METRICS_SNAPSHOT_TTL must be greater than zero".to_string())
 					}
+				}
+				_ => Ok(()),
+			},
+			ConfigKey::QueueLeaseTimeoutInterval => match value {
+				Value::Duration(d) if !d.is_positive() => {
+					Err("QUEUE_LEASE_TIMEOUT_INTERVAL must be greater than zero".to_string())
+				}
+				_ => Ok(()),
+			},
+			ConfigKey::QueueExpireInterval => match value {
+				Value::Duration(d) if !d.is_positive() => {
+					Err("QUEUE_EXPIRE_INTERVAL must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},

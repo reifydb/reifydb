@@ -15,7 +15,7 @@ use std::{
 	time::Duration,
 };
 
-use super::{Repeat, TimerHandle, next_timer_id};
+use super::{Repeat, TimerHandle, next_timer_id, repeat_interval};
 use crate::{actor::mailbox::ActorRef, context::clock::MockClock};
 
 pub(crate) struct DstTimerEntry {
@@ -96,7 +96,7 @@ pub(crate) fn schedule_repeat_fn<M: 'static, F: Fn() -> M + 'static>(
 ) -> TimerHandle {
 	let handle = TimerHandle::new(next_timer_id());
 	let cancelled = handle.cancelled_flag();
-	let interval_nanos = interval.as_nanos() as u64;
+	let interval_nanos = repeat_interval(interval).as_nanos() as u64;
 	let deadline_nanos = u64::try_from(clock.now().to_nanos()).expect("mock clock is never before the Unix epoch")
 		+ interval_nanos;
 

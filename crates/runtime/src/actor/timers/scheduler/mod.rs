@@ -20,7 +20,7 @@ use std::{
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, unbounded};
 use reifydb_value::reifydb_assertions;
 
-use super::{Repeat, TimerHandle, next_timer_id};
+use super::{Repeat, TimerHandle, next_timer_id, repeat_interval};
 use crate::{
 	actor::context::CancellationToken,
 	context::{
@@ -251,12 +251,13 @@ impl SchedulerHandle {
 	where
 		F: Fn() -> Repeat + Send + Sync + 'static,
 	{
+		let interval = repeat_interval(interval);
 		let id = next_timer_id();
 		let handle = TimerHandle::new(id);
 		let cancelled = handle.cancelled_flag();
 
 		if let Clock::Mock(clock) = &self.clock {
-			let interval_nanos = (interval.as_nanos() as u64).max(1);
+			let interval_nanos = interval.as_nanos() as u64;
 			let deadline = mock_now(clock) + interval_nanos;
 			let timer = Arc::new(MockRepeat {
 				clock: clock.clone(),

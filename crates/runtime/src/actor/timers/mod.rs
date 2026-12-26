@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(not(reifydb_target = "wasm"))]
+use std::time::Duration;
 use std::{
 	fmt,
 	fmt::Debug,
@@ -23,6 +25,18 @@ pub(crate) mod wasm;
 use wasi::drain_due_timers as wasi_drain;
 
 use super::mailbox::SendError;
+
+#[cfg(not(reifydb_target = "wasm"))]
+const SMALLEST_REPEAT: Duration = Duration::from_millis(1);
+
+#[cfg(not(reifydb_target = "wasm"))]
+pub(crate) fn repeat_interval(interval: Duration) -> Duration {
+	if interval.is_zero() {
+		SMALLEST_REPEAT
+	} else {
+		interval
+	}
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Repeat {
