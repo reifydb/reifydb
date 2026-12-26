@@ -4,7 +4,10 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_model::{interface::catalog::procedure::Procedure, internal_error, testing::CapturedInvocation};
+use reifydb_model::{
+	error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::procedure::Procedure,
+	internal_error, testing::CapturedInvocation,
+};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::{
@@ -19,6 +22,7 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
+	return_error,
 	value::{Value, duration::Duration, identity::IdentityId, sumtype::VariantRef},
 };
 
@@ -82,11 +86,7 @@ pub(crate) fn dispatch_frame(
 
 	let variant_name_lower = plan.variant_name.to_lowercase();
 	let Some(variant) = sumtype.variants.iter().find(|v| v.name == variant_name_lower) else {
-		return Err(internal_error!(
-			"Variant '{}' not found in event type '{}'",
-			plan.variant_name,
-			sumtype.name
-		));
+		return_error!(sumtype_variant_not_found(Fragment::internal(&plan.variant_name), &sumtype.name));
 	};
 	let variant_tag = variant.tag;
 

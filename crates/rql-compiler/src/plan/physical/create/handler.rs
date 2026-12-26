@@ -3,15 +3,15 @@
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::{
+	error::diagnostic::catalog::sumtype_variant_not_found,
 	interface::catalog::{
 		procedure::{RqlTrigger, RunAs},
 		sumtype::SumTypeKind,
 	},
-	internal_error,
 };
 use reifydb_rql_plan::nodes::create::CreateProcedureNode;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::VariantRef};
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::sumtype::VariantRef};
 
 use crate::plan::{
 	logical,
@@ -61,7 +61,11 @@ impl Compiler {
 		};
 
 		let event_name = on_event.name.text();
-		let Some(sumtype) = self.catalog.find_sumtype_by_name(rx, event_ns_def.id(), event_name)? else {
+		let Some(sumtype) = self
+			.catalog
+			.find_sumtype_by_name(rx, event_ns_def.id(), event_name)?
+			.filter(|found| found.kind == SumTypeKind::Event)
+		else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Event,
 				namespace: event_ns_segments.join("::"),
@@ -71,20 +75,9 @@ impl Compiler {
 			.into());
 		};
 
-		if sumtype.kind != SumTypeKind::Event {
-			return Err(internal_error!(
-				"'{}' is not an EVENT type. Use CREATE EVENT to declare event types.",
-				event_name
-			));
-		}
-
 		let variant_name = on_variant.text().to_lowercase();
 		let Some(variant) = sumtype.variants.iter().find(|v| v.name == variant_name) else {
-			return Err(internal_error!(
-				"Variant '{}' not found in event type '{}'",
-				on_variant.text(),
-				event_name
-			));
+			return_error!(sumtype_variant_not_found(on_variant, event_name));
 		};
 
 		Ok(PhysicalPlan::CreateProcedure(CreateProcedureNode {

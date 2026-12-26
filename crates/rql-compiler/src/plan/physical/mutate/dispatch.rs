@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_model::{interface::catalog::sumtype::SumTypeKind, internal_error};
+use reifydb_model::interface::catalog::sumtype::SumTypeKind;
 use reifydb_rql_plan::nodes::DispatchNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -36,7 +36,11 @@ impl Compiler {
 		};
 
 		let event_name = dispatch.on_event.name.text();
-		let Some(sumtype) = self.catalog.find_sumtype_by_name(rx, namespace.id(), event_name)? else {
+		let Some(sumtype) = self
+			.catalog
+			.find_sumtype_by_name(rx, namespace.id(), event_name)?
+			.filter(|found| found.kind == SumTypeKind::Event)
+		else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Event,
 				namespace: ns_name.clone(),
@@ -45,10 +49,6 @@ impl Compiler {
 			}
 			.into());
 		};
-
-		if sumtype.kind != SumTypeKind::Event {
-			return Err(internal_error!("'{}' is not an EVENT type", event_name));
-		}
 
 		let fields = dispatch.fields.into_iter().map(|(name, expr)| (name.text().to_string(), expr)).collect();
 
