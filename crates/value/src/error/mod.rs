@@ -388,6 +388,12 @@ pub enum TypeError {
 		message: String,
 	},
 
+	#[error("the text would be larger than {max} bytes")]
+	TextTooLarge {
+		max: usize,
+		fragment: Fragment,
+	},
+
 	#[error("maximum nesting depth exceeded")]
 	MaxDepthExceeded,
 

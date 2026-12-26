@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::{case_bytes, text_capacity};
+
 pub struct TextUpper {
 	info: RoutineInfo,
 }
@@ -38,7 +40,10 @@ impl<'a> Routine<FunctionContext<'a>> for TextUpper {
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match &args[0] {
-			Value::Utf8(text) => Ok(Value::Utf8(text.to_uppercase())),
+			Value::Utf8(text) => {
+				text_capacity(&ctx.fragment, Some(case_bytes(text, char::to_uppercase)))?;
+				Ok(Value::Utf8(text.to_uppercase()))
+			}
 			other => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,

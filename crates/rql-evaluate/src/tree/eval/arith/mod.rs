@@ -27,11 +27,13 @@ use crate::tree::{
 	cell::{Shape, conforms},
 	eval::arith::{
 		operand::{Answer, Operand},
+		text::{concat, display},
 		whole::Whole,
 	},
 };
 
 mod operand;
+mod text;
 pub(crate) mod whole;
 
 type Run = fn(
@@ -208,7 +210,7 @@ pub(crate) fn arith_type(
 	}
 }
 
-fn text_of(value: &Value, declared: &ValueType) -> Result<String, ValueError> {
+fn text_of(value: &Value, declared: &ValueType, fragment: &Fragment) -> Result<String, ValueError> {
 	match (value, declared) {
 		(Value::Float32(value), _) => Ok(format_f32(value.value())),
 		(Value::Float64(value), _) => Ok(format_f64(value.value())),
@@ -226,7 +228,7 @@ fn text_of(value: &Value, declared: &ValueType) -> Result<String, ValueError> {
 			}
 			.into()
 		}),
-		(value, _) => Ok(value.to_string()),
+		(value, _) => display(value, fragment),
 	}
 }
 
@@ -303,7 +305,10 @@ impl Arith {
 			Arith::Concat {
 				left: left_type,
 				right: right_type,
-			} => Ok(Value::Utf8(format!("{}{}", text_of(left, left_type)?, text_of(right, right_type)?))),
+			} => {
+				let left = text_of(left, left_type, fragment)?;
+				concat(left, text_of(right, right_type, fragment)?, fragment)
+			}
 		}
 	}
 }

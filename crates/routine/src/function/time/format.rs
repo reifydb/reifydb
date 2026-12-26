@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::check_text_bytes;
+
 pub struct TimeFormat {
 	info: RoutineInfo,
 }
@@ -85,6 +87,7 @@ fn format_time(hour: u32, minute: u32, second: u32, nanosecond: u32, fmt: &str) 
 		} else {
 			result.push(ch);
 		}
+		check_text_bytes(result.len())?;
 	}
 
 	Ok(result)

@@ -1,74 +1,55 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::fmt::{self, Write};
+
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_value::{
+	util::bounded_text::BoundedText,
+	value::{Value, value_type::ValueType},
+};
 
-fn to_json_pretty(value: &Value, indent: usize) -> String {
-	let pad = "  ".repeat(indent);
-	let inner_pad = "  ".repeat(indent + 1);
+use crate::function::{
+	json::scalar::{write_scalar, write_text},
+	text::value::text_too_large,
+};
+
+fn write_pretty(out: &mut BoundedText, value: &Value, indent: usize) -> fmt::Result {
 	match value {
-		Value::None {
-			..
-		} => "null".to_string(),
-		Value::Bool(b) => b.to_string(),
-		Value::Float32(f) => f.to_string(),
-		Value::Float64(f) => f.to_string(),
-		Value::Int8(i) => i.to_string(),
-		Value::Int16(i) => i.to_string(),
-		Value::Int32(i) => i.to_string(),
-		Value::Int64(i) => i.to_string(),
-		Value::Int128(i) => i.to_string(),
-		Value::Uint8(u) => u.to_string(),
-		Value::Uint16(u) => u.to_string(),
-		Value::Uint32(u) => u.to_string(),
-		Value::Uint64(u) => u.to_string(),
-		Value::Uint128(u) => u.to_string(),
-		Value::Decimal(d) => d.to_string(),
-		Value::Utf8(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
-		Value::Enum(v, _) => format!("\"{}\"", v.variant.replace('\\', "\\\\").replace('"', "\\\"")),
-		Value::Uuid4(u) => format!("\"{}\"", u),
-		Value::Uuid7(u) => format!("\"{}\"", u),
-		Value::IdentityId(id) => format!("\"{}\"", id),
-		Value::Date(d) => format!("\"{}\"", d),
-		Value::DateTime(dt) => format!("\"{}\"", dt),
-		Value::Time(t) => format!("\"{}\"", t),
-		Value::Duration(d) => format!("\"{}\"", d.to_iso_string()),
-		Value::Blob(b) => format!("\"{}\"", b),
-		Value::DictionaryId(id, _) => format!("\"{}\"", id),
-		Value::Type(t) => format!("\"{}\"", t),
-		Value::Digest(_) => format!("\"{}\"", value),
-		Value::Any(v) => to_json_pretty(v, indent),
+		Value::Any(inner) => write_pretty(out, inner, indent),
+		Value::List(items, _) | Value::Tuple(items, _) if items.is_empty() => out.write_str("[]"),
+		Value::Record(fields, _) if fields.is_empty() => out.write_str("{}"),
 		Value::List(items, _) | Value::Tuple(items, _) => {
-			if items.is_empty() {
-				return "[]".to_string();
+			out.write_char('[')?;
+			for (index, item) in items.iter().enumerate() {
+				write_line(out, index, indent + 1)?;
+				write_pretty(out, item, indent + 1)?;
 			}
-			let inner: Vec<String> = items
-				.iter()
-				.map(|v| format!("{}{}", inner_pad, to_json_pretty(v, indent + 1)))
-				.collect();
-			format!("[\n{}\n{}]", inner.join(",\n"), pad)
+			write_line(out, 0, indent)?;
+			out.write_char(']')
 		}
 		Value::Record(fields, _) => {
-			if fields.is_empty() {
-				return "{}".to_string();
+			out.write_char('{')?;
+			for (index, (name, field)) in fields.iter().enumerate() {
+				write_line(out, index, indent + 1)?;
+				write_text(out, name)?;
+				out.write_str(": ")?;
+				write_pretty(out, field, indent + 1)?;
 			}
-			let inner: Vec<String> = fields
-				.iter()
-				.map(|(k, v)| {
-					format!(
-						"{}\"{}\": {}",
-						inner_pad,
-						k.replace('\\', "\\\\").replace('"', "\\\""),
-						to_json_pretty(v, indent + 1)
-					)
-				})
-				.collect();
-			format!("{{\n{}\n{}}}", inner.join(",\n"), pad)
+			write_line(out, 0, indent)?;
+			out.write_char('}')
 		}
+		scalar => write_scalar(out, scalar),
 	}
+}
+
+fn write_line(out: &mut BoundedText, index: usize, indent: usize) -> fmt::Result {
+	if index > 0 {
+		out.write_char(',')?;
+	}
+	write!(out, "\n{}", "  ".repeat(indent))
 }
 
 pub struct JsonPretty {
@@ -98,8 +79,10 @@ impl<'a> Routine<FunctionContext<'a>> for JsonPretty {
 		ValueType::Utf8
 	}
 
-	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		Ok(Value::Utf8(to_json_pretty(&args[0], 0)))
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		BoundedText::write(|out| write_pretty(out, &args[0], 0))
+			.map(Value::Utf8)
+			.ok_or_else(|| text_too_large(&ctx.fragment))
 	}
 }
 

@@ -62,6 +62,8 @@ pub mod try_from;
 pub mod uuid;
 pub mod value_type;
 
+pub const TEXT_BYTES_MAX: usize = 64 * 1024 * 1024;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Value {
 	None {

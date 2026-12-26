@@ -10,6 +10,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::check_text_bytes;
+
 pub struct DateFormat {
 	info: RoutineInfo,
 }
@@ -46,6 +48,7 @@ fn format_date(year: i32, month: u32, day: u32, day_of_year: u32, fmt: &str) -> 
 		} else {
 			result.push(ch);
 		}
+		check_text_bytes(result.len())?;
 	}
 
 	Ok(result)

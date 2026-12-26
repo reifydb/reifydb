@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::check_text_bytes;
+
 pub struct DurationFormat {
 	info: RoutineInfo,
 }
@@ -58,6 +60,7 @@ fn format_duration(months: i32, days: i32, nanos: i64, fmt: &str) -> Result<Stri
 		} else {
 			result.push(ch);
 		}
+		check_text_bytes(result.len())?;
 	}
 
 	Ok(result)

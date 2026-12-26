@@ -10,6 +10,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::check_text_bytes;
+
 pub struct DateTimeFormat {
 	info: RoutineInfo,
 }
@@ -121,6 +123,7 @@ fn format_datetime(
 		} else {
 			result.push(ch);
 		}
+		check_text_bytes(result.len())?;
 	}
 
 	Ok(result)

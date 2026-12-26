@@ -9,6 +9,8 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
+use crate::function::text::value::text_capacity;
+
 pub struct TextConcat {
 	info: RoutineInfo,
 }
@@ -40,7 +42,10 @@ impl<'a> Routine<FunctionContext<'a>> for TextConcat {
 		let mut value = String::new();
 		for (idx, arg) in args.iter().enumerate() {
 			match arg {
-				Value::Utf8(text) => value.push_str(text),
+				Value::Utf8(text) => {
+					text_capacity(&ctx.fragment, value.len().checked_add(text.len()))?;
+					value.push_str(text)
+				}
 				other => {
 					return Err(RoutineError::FunctionInvalidArgumentType {
 						function: ctx.fragment.clone(),

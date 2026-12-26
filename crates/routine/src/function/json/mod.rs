@@ -4,4 +4,5 @@
 pub mod array;
 pub mod object;
 pub mod pretty;
+mod scalar;
 pub mod serialize;

@@ -27,7 +27,10 @@ use crate::error::{
 			decimal_precision_invalid, decimal_scale_exceeds_precision, integer_conversion,
 			integer_precision_loss, invalid_number_format, nan_not_allowed, number_out_of_range,
 		},
-		operator::{binary_operator_not_applicable, division_by_zero, logical_operator_not_applicable},
+		operator::{
+			binary_operator_not_applicable, division_by_zero, logical_operator_not_applicable,
+			text_too_large,
+		},
 		param::{param_missing, param_out_of_range, param_type_mismatch},
 		temporal::temporal,
 	},
@@ -118,6 +121,10 @@ impl IntoDiagnostic for TypeError {
 			TypeError::SerdeKeycode {
 				message,
 			} => serde_keycode(message),
+			TypeError::TextTooLarge {
+				max,
+				fragment,
+			} => text_too_large(max, fragment),
 			TypeError::MaxDepthExceeded => depth_max_exceeded(),
 			TypeError::ArrayConversion {
 				message,

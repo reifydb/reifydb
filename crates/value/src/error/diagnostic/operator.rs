@@ -255,3 +255,18 @@ pub(crate) fn division_by_zero(target: ValueType, fragment: Fragment) -> Diagnos
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn text_too_large(max: usize, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "OPERATOR_033".to_string(),
+		rql: None,
+		message: format!("the text would be larger than {} bytes", max),
+		fragment,
+		label: Some("text grows past the limit".to_string()),
+		help: Some("keep the parts in separate rows instead of adding them to one text".to_string()),
+		notes: vec![],
+		column: None,
+		cause: None,
+		operator_chain: None,
+	}
+}

@@ -6,16 +6,36 @@ use std::fmt::Display;
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{TEXT_BYTES_MAX, Value, value_type::ValueType},
 };
 
-const TEXT_BYTES_MAX: usize = 64 * 1024 * 1024;
-
 pub(crate) fn text_capacity(function: &Fragment, bytes: Option<usize>) -> Result<usize, RoutineError> {
-	bytes.filter(|bytes| *bytes <= TEXT_BYTES_MAX).ok_or_else(|| RoutineError::FunctionExecutionFailed {
+	bytes.filter(|bytes| *bytes <= TEXT_BYTES_MAX).ok_or_else(|| text_too_large(function))
+}
+
+pub(crate) fn text_too_large(function: &Fragment) -> RoutineError {
+	RoutineError::FunctionExecutionFailed {
 		function: function.clone(),
-		reason: format!("the result would be larger than {TEXT_BYTES_MAX} bytes"),
-	})
+		reason: too_large(),
+	}
+}
+
+pub(crate) fn check_text_bytes(bytes: usize) -> Result<(), String> {
+	match bytes <= TEXT_BYTES_MAX {
+		true => Ok(()),
+		false => Err(too_large()),
+	}
+}
+
+fn too_large() -> String {
+	format!("the result would be larger than {TEXT_BYTES_MAX} bytes")
+}
+
+pub(crate) fn case_bytes<I: Iterator<Item = char>>(text: &str, case: impl Fn(char) -> I) -> usize {
+	match text.is_ascii() {
+		true => text.len(),
+		false => text.chars().flat_map(case).map(char::len_utf8).sum(),
+	}
 }
 
 pub(crate) fn is_integer(value: &Value) -> bool {
