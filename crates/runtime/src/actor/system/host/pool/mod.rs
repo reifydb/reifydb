@@ -348,6 +348,9 @@ where
 		}
 	});
 	actor_ref.set_notify(notify_fn.clone());
+	if !system.has_threads() {
+		actor_ref.set_system(system.spawner());
+	}
 	system.register_waker(cell.id, notify_fn);
 
 	system.register_keepalive(cell.id, Box::new(Arc::clone(cell)));

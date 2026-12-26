@@ -52,7 +52,7 @@ use tokio::task::JoinHandle;
 
 use crate::{
 	actor::system::ActorSystem,
-	context::clock::Clock,
+	context::clock::{Clock, MockClock},
 	pool::{PoolConfig, Pools},
 	shutdown::{Shutdown, ShutdownErrors},
 };
@@ -121,6 +121,21 @@ impl Runtime {
 			clock: config.clock,
 			rng: config.rng,
 		}
+	}
+
+	pub fn without_threads<K>(config: RuntimeConfig<K>, clock: MockClock) -> Self {
+		#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+		{
+			let system = ActorSystem::without_threads(clock.clone());
+			Self {
+				pools: system.pools(),
+				system,
+				clock: Clock::Mock(clock),
+				rng: config.rng,
+			}
+		}
+		#[cfg(any(reifydb_single_threaded, reifydb_loom))]
+		Self::from_config(config.clock(Clock::Mock(clock)), PoolConfig::default())
 	}
 
 	pub fn handle(&self) -> RuntimeHandle {

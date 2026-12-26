@@ -26,6 +26,7 @@ use reifydb_routine::{function::in_process_functions_default, procedure::in_proc
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
 use reifydb_runtime::{
 	Runtime,
+	actor::system::ActorSpawner,
 	context::{
 		RuntimeContext,
 		clock::{Clock, MockClock},
@@ -35,14 +36,22 @@ use reifydb_runtime::{
 	sleep::ClockSleeper,
 	version_epoch::VersionEpoch,
 };
-use reifydb_store_multi::MultiStore;
+use reifydb_store_multi::{
+	MultiStore,
+	config::{CommitStoreConfig, MultiStoreConfig},
+	store::StandardMultiStore,
+};
 use reifydb_store_operator::{
 	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
 	store::OperatorStore,
 };
-use reifydb_store_single::SingleStore;
+use reifydb_store_single::{
+	SingleStore,
+	config::{CommitBufferConfig, SingleStoreConfig},
+	tier::commit::buffer::SingleCommitBufferTier,
+};
 use reifydb_transaction::{
 	interceptor::factory::InterceptorFactory,
 	multi::transaction::MultiTransaction,
@@ -85,16 +94,24 @@ impl TestEngineBuilder {
 		self
 	}
 
+	pub fn without_threads(mut self) -> Self {
+		self.without_threads = true;
+		self
+	}
+
 	pub fn build(self) -> TestEngine {
 		let mock_clock = MockClock::from_millis(1000);
-		let runtime = make_test_runtime(&mock_clock);
+		let runtime = make_test_runtime(&mock_clock, self.without_threads);
 		let spawner = runtime.spawner();
 		let clock = runtime.clock().clone();
 		let rng = runtime.rng().clone();
 
 		let eventbus = EventBus::new(&spawner);
-		let multi_store = MultiStore::testing_memory();
-		let single_store = SingleStore::testing_memory();
+		let (multi_store, single_store) = if self.without_threads {
+			memory_stores(&spawner, &clock)
+		} else {
+			(MultiStore::testing_memory(), SingleStore::testing_memory())
+		};
 		let (operator_tier, operator_guard) = PersistentTier::sqlite_in_memory();
 		let operator_store = OperatorStore::buffered_disk(
 			BufferedDiskConfig {
@@ -119,7 +136,11 @@ impl TestEngineBuilder {
 		}
 		.unwrap();
 		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
-		let catalog_cache = CatalogCache::new();
+		let catalog_cache = if self.without_threads {
+			CatalogCache::without_threads()
+		} else {
+			CatalogCache::new()
+		};
 		let version_epoch = VersionEpoch::new();
 		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
 		let multi = MultiTransaction::new(
@@ -208,6 +229,11 @@ impl TestEngineBuilder {
 				engine.multi().config().get_config_uint64(ConfigKey::FlowLookupTrackerEntries) as usize,
 				clock.clone(),
 			);
+			let commit_queue = if self.without_threads {
+				commit_queue.without_threads()
+			} else {
+				commit_queue
+			};
 			ioc_for_queue.register_service(FlowQueuePosition(commit_queue.position("flow")));
 			ioc_for_queue.register_service(commit_queue.clone());
 			ioc_for_queue.register_service(flow_wal(engine.multi().wal(), &spawner));
@@ -233,8 +259,35 @@ impl FlowRegistrationCheck for AcceptAnyFlow {
 }
 
 #[inline]
-fn make_test_runtime(mock_clock: &MockClock) -> Runtime {
+fn memory_stores(spawner: &ActorSpawner, clock: &Clock) -> (MultiStore, SingleStore) {
+	let multi = StandardMultiStore::new(MultiStoreConfig {
+		commit: CommitStoreConfig {
+			storage: Default::default(),
+		},
+		persistent: None,
+		point: None,
+		range: None,
+		spawner: spawner.clone(),
+		clock: clock.clone(),
+	})
+	.unwrap_or_else(|error| panic!("test engine multi store failed to open: {error}"));
+	let single = SingleStore::standard(SingleStoreConfig {
+		commit: Some(CommitBufferConfig {
+			storage: SingleCommitBufferTier::memory(),
+		}),
+		persistent: None,
+		spawner: spawner.clone(),
+		clock: clock.clone(),
+	});
+	(MultiStore::Standard(multi), single)
+}
+
+#[inline]
+fn make_test_runtime(mock_clock: &MockClock, without_threads: bool) -> Runtime {
 	let config = TestRuntimeConfig::default().seeded(1000).clock(Clock::Mock(mock_clock.clone()));
+	if without_threads {
+		return Runtime::without_threads(config, mock_clock.clone());
+	}
 	let pools = PoolConfig {
 		signal_threads: 2,
 		storage_threads: 1,

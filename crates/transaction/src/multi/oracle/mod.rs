@@ -234,7 +234,7 @@ where
 
 		Self {
 			#[cfg(not(reifydb_single_threaded))]
-			sequencer_join: Some(spawn_sequencer(&shared)),
+			sequencer_join: spawner.has_threads().then(|| spawn_sequencer(&shared)),
 			shared,
 			leases: VersionLeases::new(),
 			shutdown_signal: Arc::new(RwLock::new(false)),

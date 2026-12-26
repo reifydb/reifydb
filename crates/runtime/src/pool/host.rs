@@ -13,7 +13,7 @@ use tokio::{
 
 use super::PoolConfig;
 #[cfg(not(reifydb_loom))]
-use crate::pool::actor_pool::Schedule;
+use crate::pool::{actor_pool::Schedule, manual::ManualQueue};
 use crate::{
 	context::spawner::TaskError,
 	pool::{actor_pool::ActorPool, compute::ComputePool, task::TaskPool},
@@ -26,6 +26,8 @@ struct PoolsInner {
 	compute: ComputePool,
 	tokio_handle: Option<Handle>,
 	tokio: Mutex<Option<Runtime>>,
+	#[cfg(not(reifydb_loom))]
+	manual: Option<Arc<ManualQueue>>,
 }
 
 impl PoolsInner {
@@ -60,6 +62,26 @@ impl Default for Pools {
 }
 
 impl Pools {
+	#[cfg(not(reifydb_loom))]
+	pub fn without_threads() -> Self {
+		let queue = Arc::new(ManualQueue::new());
+		Self {
+			inner: Arc::new(PoolsInner {
+				actors: ActorPool::manual(Arc::clone(&queue)),
+				task: TaskPool::manual(Arc::clone(&queue)),
+				compute: ComputePool::without_threads(),
+				tokio_handle: None,
+				tokio: Mutex::new(None),
+				manual: Some(queue),
+			}),
+		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn manual_queue(&self) -> Option<&Arc<ManualQueue>> {
+		self.inner.manual.as_ref()
+	}
+
 	pub fn new(config: PoolConfig) -> Self {
 		let actors = ActorPool::new(&config);
 		let task = TaskPool::new(config.task_threads, "task");
@@ -73,6 +95,8 @@ impl Pools {
 				compute,
 				tokio_handle,
 				tokio,
+				#[cfg(not(reifydb_loom))]
+				manual: None,
 			}),
 		}
 	}
@@ -117,6 +141,10 @@ impl Pools {
 		}
 		self.inner.actors.shutdown();
 		self.inner.task.shutdown();
+		#[cfg(not(reifydb_loom))]
+		if let Some(queue) = &self.inner.manual {
+			queue.close();
+		}
 	}
 
 	pub fn spawn_task(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
@@ -150,7 +178,7 @@ impl Pools {
 
 	#[cfg(not(reifydb_loom))]
 	pub(crate) fn task_injector(&self) -> Schedule {
-		Schedule::Injector(self.inner.task.injector())
+		self.inner.task.schedule()
 	}
 
 	fn tokio_handle(&self) -> Handle {

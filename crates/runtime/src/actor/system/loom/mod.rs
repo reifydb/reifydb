@@ -152,6 +152,10 @@ impl ActorSpawner {
 		self.system().pools()
 	}
 
+	pub fn has_threads(&self) -> bool {
+		true
+	}
+
 	pub fn spawn_signal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
 	where
 		A::State: Send,

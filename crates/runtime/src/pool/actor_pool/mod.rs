@@ -12,7 +12,10 @@ use std::{
 };
 
 #[cfg(not(reifydb_loom))]
-use crate::pool::task::{TaskItem, TaskQueue};
+use crate::pool::{
+	manual::ManualQueue,
+	task::{TaskItem, TaskQueue},
+};
 use crate::{
 	pool::PoolConfig,
 	sync::{condvar::Condvar, mutex::Mutex},
@@ -108,6 +111,7 @@ impl Pin {
 pub(crate) enum Schedule {
 	Pinned(Pin),
 	Injector(Arc<TaskQueue>),
+	Manual(Arc<ManualQueue>),
 }
 
 #[cfg(not(reifydb_loom))]
@@ -120,6 +124,7 @@ impl Schedule {
 					refused.abandon();
 				}
 			}
+			Schedule::Manual(queue) => queue.push(item),
 		}
 	}
 }
@@ -132,9 +137,31 @@ pub(crate) struct WorkerGroup {
 	joins: Mutex<Vec<thread::JoinHandle<()>>>,
 	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	batch_size: usize,
+	#[cfg(not(reifydb_loom))]
+	manual: Option<Arc<ManualQueue>>,
 }
 
 impl WorkerGroup {
+	#[cfg(not(reifydb_loom))]
+	fn manual(queue: Arc<ManualQueue>, batch_size: usize) -> Self {
+		Self {
+			workers: Vec::new().into(),
+			next: AtomicUsize::new(0),
+			shutdown: Arc::new(AtomicBool::new(false)),
+			joins: Mutex::new(Vec::new()),
+			batch_size,
+			manual: Some(queue),
+		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn schedule(&self) -> Schedule {
+		match &self.manual {
+			Some(queue) => Schedule::Manual(Arc::clone(queue)),
+			None => Schedule::Pinned(self.assign()),
+		}
+	}
+
 	fn new(threads: usize, name_prefix: &'static str, batch_size: usize) -> Self {
 		let shutdown = Arc::new(AtomicBool::new(false));
 		let workers: Arc<[Arc<Worker>]> = (0..threads).map(|_| Arc::new(Worker::new())).collect();
@@ -164,6 +191,8 @@ impl WorkerGroup {
 			shutdown,
 			joins: Mutex::new(joins),
 			batch_size,
+			#[cfg(not(reifydb_loom))]
+			manual: None,
 		}
 	}
 
@@ -188,6 +217,10 @@ impl WorkerGroup {
 	}
 
 	pub(crate) fn thread_count(&self) -> usize {
+		#[cfg(not(reifydb_loom))]
+		if self.manual.is_some() {
+			return 1;
+		}
 		self.workers.len()
 	}
 
@@ -220,6 +253,19 @@ pub(crate) struct ActorPool {
 }
 
 impl ActorPool {
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn manual(queue: Arc<ManualQueue>) -> Self {
+		Self {
+			signal: WorkerGroup::manual(Arc::clone(&queue), SIGNAL_BATCH_SIZE),
+			wal: WorkerGroup::manual(Arc::clone(&queue), WAL_BATCH_SIZE),
+			storage: WorkerGroup::manual(Arc::clone(&queue), STORAGE_BATCH_SIZE),
+			relief: WorkerGroup::manual(Arc::clone(&queue), RELIEF_BATCH_SIZE),
+			flow: WorkerGroup::manual(Arc::clone(&queue), FLOW_BATCH_SIZE),
+			subscription: WorkerGroup::manual(Arc::clone(&queue), SUBSCRIPTION_BATCH_SIZE),
+			maintenance: WorkerGroup::manual(queue, MAINTENANCE_BATCH_SIZE),
+		}
+	}
+
 	pub(crate) fn new(config: &PoolConfig) -> Self {
 		Self {
 			signal: WorkerGroup::new(config.signal_threads.max(1), "signal", SIGNAL_BATCH_SIZE),

@@ -10,6 +10,9 @@ pub mod compute;
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst)))]
 mod host;
 
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
+pub(crate) mod manual;
+
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst)))]
 pub(crate) mod task;
 

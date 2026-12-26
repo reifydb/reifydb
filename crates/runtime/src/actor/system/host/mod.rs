@@ -26,11 +26,8 @@ use crate::{
 		context::CancellationToken, system::host::pool::PoolActorHandle, timers::scheduler::SchedulerHandle,
 		traits::Actor,
 	},
-	context::clock::Clock,
-	pool::{
-		PoolConfig, Pools,
-		actor_pool::{EPHEMERAL_BATCH_SIZE, Schedule},
-	},
+	context::clock::{Clock, MockClock},
+	pool::{PoolConfig, Pools, actor_pool::EPHEMERAL_BATCH_SIZE},
 	sync::mutex::Mutex,
 };
 
@@ -60,7 +57,10 @@ pub struct ActorSystem {
 impl ActorSystem {
 	pub fn new(pools: Pools, clock: Clock) -> Self {
 		let scheduler = SchedulerHandle::new(clock.clone());
+		Self::with_scheduler(pools, clock, scheduler)
+	}
 
+	fn with_scheduler(pools: Pools, clock: Clock, scheduler: SchedulerHandle) -> Self {
 		Self {
 			inner: Arc::new(ActorSystemInner {
 				cancel: CancellationToken::new(),
@@ -74,6 +74,24 @@ impl ActorSystem {
 				children: Mutex::new(Vec::new()),
 				parent: Weak::new(),
 			}),
+		}
+	}
+
+	pub fn without_threads(clock: MockClock) -> Self {
+		let scheduler = SchedulerHandle::without_thread(clock.clone());
+		Self::with_scheduler(Pools::without_threads(), Clock::Mock(clock), scheduler)
+	}
+
+	pub fn has_threads(&self) -> bool {
+		self.inner.pools.manual_queue().is_none()
+	}
+
+	pub fn run_until_idle(&self) {
+		let Some(queue) = self.inner.pools.manual_queue() else {
+			panic!("run_until_idle needs a runtime without threads");
+		};
+		while let Some(item) = queue.pop() {
+			item.run();
 		}
 	}
 
@@ -178,6 +196,9 @@ impl ActorSystem {
 
 	#[allow(clippy::disallowed_methods)]
 	pub fn join_timeout(&self, timeout: Duration) -> Result<(), JoinError> {
+		if !self.has_threads() {
+			self.run_until_idle();
+		}
 		let deadline = time::Instant::now() + timeout;
 		let rxs = mem::take(&mut *self.inner.done_rxs.lock());
 		for rx in rxs.into_values() {
@@ -213,14 +234,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().signal();
-		pool::spawn_on_schedule(
-			self,
-			"signal",
-			name,
-			actor,
-			Schedule::Pinned(group.assign()),
-			group.batch_size(),
-		)
+		pool::spawn_on_schedule(self, "signal", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_wal<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -228,7 +242,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().wal();
-		pool::spawn_on_schedule(self, "wal", name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		pool::spawn_on_schedule(self, "wal", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_storage<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -236,14 +250,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().storage();
-		pool::spawn_on_schedule(
-			self,
-			"storage",
-			name,
-			actor,
-			Schedule::Pinned(group.assign()),
-			group.batch_size(),
-		)
+		pool::spawn_on_schedule(self, "storage", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_relief<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -251,14 +258,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().relief();
-		pool::spawn_on_schedule(
-			self,
-			"relief",
-			name,
-			actor,
-			Schedule::Pinned(group.assign()),
-			group.batch_size(),
-		)
+		pool::spawn_on_schedule(self, "relief", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -266,7 +266,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().flow();
-		pool::spawn_on_schedule(self, "flow", name, actor, Schedule::Pinned(group.assign()), group.batch_size())
+		pool::spawn_on_schedule(self, "flow", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_subscription<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -274,14 +274,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().subscription();
-		pool::spawn_on_schedule(
-			self,
-			"subscription",
-			name,
-			actor,
-			Schedule::Pinned(group.assign()),
-			group.batch_size(),
-		)
+		pool::spawn_on_schedule(self, "subscription", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -289,14 +282,7 @@ impl ActorSystem {
 		A::State: Send,
 	{
 		let group = self.inner.pools.actor_pool().maintenance();
-		pool::spawn_on_schedule(
-			self,
-			"maintenance",
-			name,
-			actor,
-			Schedule::Pinned(group.assign()),
-			group.batch_size(),
-		)
+		pool::spawn_on_schedule(self, "maintenance", name, actor, group.schedule(), group.batch_size())
 	}
 
 	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message>
@@ -327,7 +313,7 @@ pub struct ActorSpawner {
 }
 
 impl ActorSpawner {
-	fn system(&self) -> ActorSystem {
+	pub(crate) fn system(&self) -> ActorSystem {
 		ActorSystem {
 			inner: self.inner.upgrade().expect("runtime already shut down: cannot spawn actor"),
 		}
@@ -339,6 +325,10 @@ impl ActorSpawner {
 
 	pub fn pools(&self) -> Pools {
 		self.system().pools()
+	}
+
+	pub fn has_threads(&self) -> bool {
+		self.system().has_threads()
 	}
 
 	pub fn is_alive(&self) -> bool {

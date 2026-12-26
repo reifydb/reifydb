@@ -8,7 +8,10 @@ use std::{mem, sync::Arc, thread};
 use crossbeam_channel::{Receiver, Sender, select, unbounded};
 
 #[cfg(not(reifydb_loom))]
-use crate::pool::actor_pool::Runnable;
+use crate::pool::{
+	actor_pool::{Runnable, Schedule},
+	manual::ManualQueue,
+};
 use crate::{
 	context::spawner::TaskError,
 	sync::{mutex::Mutex, rwlock::RwLock},
@@ -45,9 +48,34 @@ pub(crate) struct TaskPool {
 	shutdown_tx: Mutex<Option<Sender<()>>>,
 	joins: Mutex<Vec<thread::JoinHandle<()>>>,
 	threads: usize,
+	#[cfg(not(reifydb_loom))]
+	manual: Option<Arc<ManualQueue>>,
 }
 
 impl TaskPool {
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn manual(queue: Arc<ManualQueue>) -> Self {
+		let (tx, _) = unbounded::<TaskItem>();
+		Self {
+			queue: Arc::new(TaskQueue {
+				tx,
+				closed: RwLock::new(false),
+			}),
+			shutdown_tx: Mutex::new(None),
+			joins: Mutex::new(Vec::new()),
+			threads: 1,
+			manual: Some(queue),
+		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn schedule(&self) -> Schedule {
+		match &self.manual {
+			Some(queue) => Schedule::Manual(Arc::clone(queue)),
+			None => Schedule::Injector(self.injector()),
+		}
+	}
+
 	pub(crate) fn new(threads: usize, name_prefix: &'static str) -> Self {
 		let (tx, rx) = unbounded::<TaskItem>();
 		let (shutdown_tx, shutdown_rx) = unbounded::<()>();
@@ -71,10 +99,20 @@ impl TaskPool {
 			shutdown_tx: Mutex::new(Some(shutdown_tx)),
 			joins: Mutex::new(joins),
 			threads,
+			#[cfg(not(reifydb_loom))]
+			manual: None,
 		}
 	}
 
 	pub(crate) fn spawn(&self, job: impl FnOnce() + Send + 'static) -> Result<(), TaskError> {
+		#[cfg(not(reifydb_loom))]
+		if self.manual.is_some() {
+			if *self.queue.closed.read() {
+				return Err(TaskError::Shutdown);
+			}
+			job();
+			return Ok(());
+		}
 		self.queue.send(TaskItem::Job(Box::new(job))).map_err(|_| TaskError::Shutdown)
 	}
 

@@ -162,6 +162,17 @@ fn mock_now(clock: &MockClock) -> u64 {
 }
 
 impl SchedulerHandle {
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn without_thread(clock: MockClock) -> Self {
+		let (command_tx, _) = unbounded();
+		Self {
+			command_tx,
+			join_handle: Mutex::new(None),
+			scope: CancellationToken::new(),
+			clock: Clock::Mock(clock),
+		}
+	}
+
 	pub fn new(clock: Clock) -> Self {
 		let (command_tx, command_rx) = unbounded();
 

@@ -6,19 +6,25 @@ use std::sync::Arc;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
 pub struct ComputePool {
-	pool: Arc<ThreadPool>,
+	pool: Option<Arc<ThreadPool>>,
 }
 
 impl ComputePool {
+	pub(crate) fn without_threads() -> Self {
+		Self {
+			pool: None,
+		}
+	}
+
 	pub(crate) fn new(threads: usize, name_prefix: &'static str) -> Self {
 		Self {
-			pool: Arc::new(
+			pool: Some(Arc::new(
 				ThreadPoolBuilder::new()
 					.num_threads(threads)
 					.thread_name(move |i| format!("{name_prefix}-{i}"))
 					.build()
 					.unwrap_or_else(|_| panic!("failed to build {name_prefix} thread pool")),
-			),
+			)),
 		}
 	}
 
@@ -27,10 +33,16 @@ impl ComputePool {
 		OP: FnOnce() -> R + Send,
 		R: Send,
 	{
-		self.pool.install(op)
+		match &self.pool {
+			Some(pool) => pool.install(op),
+			None => op(),
+		}
 	}
 
 	pub fn thread_count(&self) -> usize {
-		self.pool.current_num_threads()
+		match &self.pool {
+			Some(pool) => pool.current_num_threads(),
+			None => 1,
+		}
 	}
 }

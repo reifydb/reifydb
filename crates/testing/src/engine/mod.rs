@@ -220,6 +220,10 @@ impl TestEngine {
 	#[allow(clippy::disallowed_types)]
 	pub fn await_released(&self) -> CommitVersion {
 		let target = self.engine.current_version().expect("current version");
+		#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+		if !self.actor_system().has_threads() {
+			self.actor_system().run_until_idle();
+		}
 		for _ in 0..400 {
 			if self.engine.commit_released() >= target && self.engine.done_until() >= target {
 				return target;
@@ -277,6 +281,7 @@ pub struct TestEngineBuilder {
 	routines: Option<Box<dyn FnOnce(RoutinesConfigurator) -> RoutinesConfigurator>>,
 	wal: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator>>,
 	github_client_secret: Option<String>,
+	without_threads: bool,
 }
 
 pub struct TestAdminTransaction {

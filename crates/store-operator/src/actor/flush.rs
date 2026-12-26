@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-#[cfg(reifydb_dst)]
+#[cfg(any(reifydb_dst, all(not(reifydb_single_threaded), not(reifydb_loom))))]
 use reifydb_runtime::actor::system::ActorSystem;
 use reifydb_runtime::{
 	actor::{
@@ -82,6 +82,10 @@ pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
 	{
 		return PendingFlush::Decided(false);
 	}
+	#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+	if let Some(system) = actor_ref.system() {
+		return PendingFlush::Queued(waiter, system);
+	}
 	PendingFlush::Sent(waiter)
 }
 
@@ -103,6 +107,8 @@ pub enum PendingFlush {
 	Decided(bool),
 	#[cfg(not(reifydb_dst))]
 	Sent(Arc<WaiterHandle>),
+	#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+	Queued(Arc<WaiterHandle>, ActorSystem),
 	#[cfg(reifydb_dst)]
 	Sent(Arc<WaiterHandle>, Option<ActorSystem>),
 }
@@ -113,6 +119,11 @@ impl PendingFlush {
 			PendingFlush::Decided(answer) => answer,
 			#[cfg(not(reifydb_dst))]
 			PendingFlush::Sent(waiter) => waiter.wait_timeout(FLUSH_PENDING_TIMEOUT),
+			#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+			PendingFlush::Queued(waiter, system) => {
+				system.run_until_idle();
+				waiter.wait_timeout(Duration::zero())
+			}
 			#[cfg(reifydb_dst)]
 			PendingFlush::Sent(waiter, Some(system)) => {
 				system.run_until_idle_or_panic();

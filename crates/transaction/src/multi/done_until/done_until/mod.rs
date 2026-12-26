@@ -61,6 +61,9 @@ impl DoneUntil {
 
 	#[cfg(not(reifydb_single_threaded))]
 	pub fn with_advancer(task_name: String, spawner: &ActorSpawner) -> Self {
+		if !spawner.has_threads() {
+			return Self::new(task_name);
+		}
 		let advancer_name = format!("{task_name}-advancer");
 		let done_until = Self::new(task_name);
 		let actor = DoneUntilAdvancer::new(done_until.state.clone(), done_until.shared.clone());

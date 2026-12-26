@@ -10,12 +10,16 @@ use crossbeam_channel::{
 };
 
 use super::{ActorRef, SendError};
+#[cfg(not(reifydb_loom))]
+use crate::actor::system::{ActorSpawner, ActorSystem};
 use crate::context::clock::{Clock, Instant};
 
 pub struct ActorRefInner<M> {
 	pub(crate) tx: Sender<(Instant, M)>,
 	notify: Arc<sync::OnceLock<Arc<dyn Fn() + Send + Sync>>>,
 	clock: Clock,
+	#[cfg(not(reifydb_loom))]
+	spawner: Arc<sync::OnceLock<ActorSpawner>>,
 }
 
 impl<M> Clone for ActorRefInner<M> {
@@ -24,6 +28,8 @@ impl<M> Clone for ActorRefInner<M> {
 			tx: self.tx.clone(),
 			notify: Arc::clone(&self.notify),
 			clock: self.clock.clone(),
+			#[cfg(not(reifydb_loom))]
+			spawner: Arc::clone(&self.spawner),
 		}
 	}
 }
@@ -40,7 +46,19 @@ impl<M: Send> ActorRefInner<M> {
 			tx,
 			notify: Arc::new(sync::OnceLock::new()),
 			clock,
+			#[cfg(not(reifydb_loom))]
+			spawner: Arc::new(sync::OnceLock::new()),
 		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn set_system(&self, spawner: ActorSpawner) {
+		let _ = self.spawner.set(spawner);
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn system(&self) -> Option<ActorSystem> {
+		self.spawner.get().filter(|spawner| spawner.is_alive()).map(ActorSpawner::system)
 	}
 
 	#[cfg(not(reifydb_loom))]
@@ -62,6 +80,23 @@ impl<M: Send> ActorRefInner<M> {
 	}
 
 	pub fn send_blocking(&self, msg: M) -> Result<(), SendError<M>> {
+		#[cfg(not(reifydb_loom))]
+		if let Some(system) = self.system() {
+			return match self.send(msg) {
+				Err(SendError::Full(msg)) => {
+					system.run_until_idle();
+					self.send(msg).map_err(|error| match error {
+						SendError::Full(_) => {
+							panic!(
+								"a blocking send found the mailbox still full after the queue ran"
+							)
+						}
+						closed => closed,
+					})
+				}
+				sent => sent,
+			};
+		}
 		match self.tx.send((self.clock.instant(), msg)) {
 			Ok(()) => {
 				if let Some(f) = self.notify.get() {
