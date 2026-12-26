@@ -15,6 +15,7 @@ use crate::{
 			create::{duplicate_run_as, unexpected_option},
 		},
 	},
+	diagnostic::AstError,
 	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
@@ -164,6 +165,9 @@ impl Parser {
 			let params_start_pos = self.token_index;
 			let mut depth = 0u32;
 			loop {
+				if self.is_eof() {
+					return Err(AstError::UnexpectedEof.into());
+				}
 				let tok = &self.tokens.as_slice()[self.token_index];
 				match tok.kind {
 					TokenKind::Operator(Operator::OpenBracket) => depth += 1,
