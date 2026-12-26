@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashSet;
+
 use reifydb_value::{
-	error::{ValueError, diagnostic::query::duplicate_field},
+	error::{
+		ValueError,
+		diagnostic::query::{duplicate_field, too_many_columns},
+	},
 	return_error,
+	value::column_count::ColumnCount,
 };
 
 use crate::{
@@ -49,8 +55,12 @@ impl Parser {
 
 	pub(crate) fn parse_inline_with_unique_keys(&mut self) -> Result<AstInline, ValueError> {
 		let inline = self.parse_inline()?;
-		for (idx, keyed) in inline.keyed_values.iter().enumerate() {
-			if inline.keyed_values[..idx].iter().any(|earlier| earlier.key.text() == keyed.key.text()) {
+		let mut seen = HashSet::with_capacity(inline.keyed_values.len());
+		for keyed in &inline.keyed_values {
+			if seen.len() == ColumnCount::MAX.columns() {
+				return_error!(too_many_columns(keyed.key.token.clone()));
+			}
+			if !seen.insert(keyed.key.text()) {
 				return_error!(duplicate_field(keyed.key.token.clone(), keyed.key.token.text()));
 			}
 		}

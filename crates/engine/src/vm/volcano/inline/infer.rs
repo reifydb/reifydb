@@ -20,11 +20,12 @@ use reifydb_model::{
 use reifydb_rql_evaluate::{expression::context::EvalContext, memory::GrowingRow, tree::row::eval_constant};
 use reifydb_rql_expression::AliasExpression;
 use reifydb_value::{
-	error::ValueError,
+	error::{ValueError, diagnostic::query::too_many_columns},
 	fragment::Fragment,
 	return_error,
 	value::{
 		Value,
+		column_count::ColumnCount,
 		decimal::arith::family_digits,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
@@ -326,6 +327,9 @@ impl InlineRows {
 
 	pub(crate) fn infer_namespace_rows(&self, ctx: &QueryContext) -> Result<(RowLayout, Vec<Row>), ValueError> {
 		let all_columns = Self::collect_column_names(&self.rows);
+		if all_columns.len() > ColumnCount::MAX.columns() {
+			return_error!(too_many_columns(Fragment::None));
+		}
 		let rows_data = Self::build_row_maps(&self.rows);
 
 		let session = eval_context_from_query(ctx);

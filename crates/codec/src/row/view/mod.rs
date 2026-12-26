@@ -7,7 +7,8 @@ use compared::ComparedValues;
 use overlay::{overlay_blob, overlay_dictionary_id, overlay_read, overlay_utf8};
 use reifydb_value::{
 	encoding::RowField,
-	error::{Diagnostic, ValueError},
+	error::{ValueError, diagnostic::query::too_many_columns},
+	fragment::Fragment,
 	value::{
 		Value,
 		date::Date,
@@ -51,13 +52,9 @@ impl TryFrom<usize> for RowOverlayIndex {
 	type Error = ValueError;
 
 	fn try_from(index: usize) -> Result<Self, Self::Error> {
-		u16::try_from(index).map(RowOverlayIndex).map_err(|_| {
-			ValueError(Box::new(Diagnostic {
-				code: "INTERNAL_ERROR".to_string(),
-				message: format!("overlay index {} is past what a row slot can name", index),
-				..Diagnostic::default()
-			}))
-		})
+		u16::try_from(index)
+			.map(RowOverlayIndex)
+			.map_err(|_| ValueError(Box::new(too_many_columns(Fragment::None))))
 	}
 }
 

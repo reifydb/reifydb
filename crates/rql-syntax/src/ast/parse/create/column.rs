@@ -238,6 +238,7 @@ impl Parser {
 			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
+			self.refuse_too_many_columns(result.len())?;
 			result.push(self.parse_column()?);
 
 			self.skip_new_line()?;

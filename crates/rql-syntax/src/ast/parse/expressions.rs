@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::{
+	error::{ValueError, diagnostic::query::too_many_columns},
+	fragment::Fragment,
+	return_error,
+	value::column_count::ColumnCount,
+};
 
 use crate::{
 	ast::{
@@ -77,6 +82,13 @@ impl Parser {
 		})
 	}
 
+	pub(crate) fn refuse_too_many_columns(&self, parsed: usize) -> Result<(), ValueError> {
+		if parsed < ColumnCount::MAX.columns() {
+			return Ok(());
+		}
+		return_error!(too_many_columns(self.current().map(|t| self.tokens.fragment(&t))?))
+	}
+
 	pub(crate) fn parse_expressions(
 		&mut self,
 		allow_colon_alias: bool,
@@ -95,6 +107,7 @@ impl Parser {
 
 		let mut nodes = Vec::with_capacity(4);
 		loop {
+			self.refuse_too_many_columns(nodes.len())?;
 			if let Some(kw) = break_on
 				&& !self.is_eof() && self.current()?.is_keyword(kw)
 			{
