@@ -173,6 +173,7 @@ impl Vm {
 		let depth = self.frames.len();
 		while self.ip < instructions.len() {
 			self.symbols.memory().check()?;
+			tx.refuse_if_stopped()?;
 			if let Some(work) = self.suspended.take() {
 				if let Some(wait) = self.continue_suspended(services, tx, work, result)? {
 					return Ok(Step::Paused(wait));

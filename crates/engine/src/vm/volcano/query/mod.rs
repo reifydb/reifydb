@@ -150,6 +150,7 @@ impl QueryNode for Box<dyn QueryNode> {
 
 	#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Next, ValueError> {
+		rx.refuse_if_stopped()?;
 		let result = (**self).next(rx, ctx)?;
 		if let Next::Row(ref row) = result {
 			let layout = (**self).layout();

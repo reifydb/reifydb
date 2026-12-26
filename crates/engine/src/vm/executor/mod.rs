@@ -126,6 +126,9 @@ impl Executor {
 		params: Arc<Params>,
 		operation: Option<SessionOp>,
 	) -> Started {
+		if let Err(error) = tx.refuse_if_stopped() {
+			return Started::Finished(unexecuted_result(error));
+		}
 		let symbols = match self.prepare(tx, &params, operation) {
 			Ok(symbols) => symbols,
 			Err(error) => return Started::Finished(unexecuted_result(error)),

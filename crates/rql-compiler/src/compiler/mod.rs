@@ -313,6 +313,7 @@ impl Compiler {
 	where
 		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
+		tx.refuse_if_stopped()?;
 		let is_output = statement.is_output;
 		let (fingerprint, normalized_rql) = fingerprint_of(tokens, &statement);
 		let Some(mut physical) = plan(&self.0.catalog, tx, statement, PlanTarget::OneShot, values, policy)?

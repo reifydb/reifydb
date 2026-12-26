@@ -23,6 +23,7 @@ use reifydb_model::{
 	internal,
 	metrics::sample::MetricKind,
 };
+use reifydb_runtime::context::stop::StopSignal;
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{error, error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};
 use tracing::instrument;
@@ -33,21 +34,53 @@ use crate::engine::{
 };
 
 impl StandardEngine {
-	#[instrument(name = "engine::admin_as", level = "debug", skip(self, params), fields(rql = %rql))]
 	pub fn admin_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		RetryStrategy::default()
-			.execute(self.rng(), rql, || self.begin_admin_run(identity, rql, params.clone()).run_to_end())
+		self.admin_until(identity, rql, params, &StopSignal::never())
 	}
 
-	#[instrument(name = "engine::command_as", level = "debug", skip(self, params), fields(rql = %rql))]
+	#[instrument(name = "engine::admin_as", level = "debug", skip(self, params, stop), fields(rql = %rql))]
+	pub fn admin_until(
+		&self,
+		identity: IdentityId,
+		rql: &str,
+		params: Params,
+		stop: &StopSignal,
+	) -> ExecutionResult {
+		RetryStrategy::default().execute(self.rng(), rql, || {
+			self.begin_admin_run(identity, rql, params.clone()).with_stop(stop.clone()).run_to_end()
+		})
+	}
+
 	pub fn command_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		RetryStrategy::default()
-			.execute(self.rng(), rql, || self.begin_command_run(identity, rql, params.clone()).run_to_end())
+		self.command_until(identity, rql, params, &StopSignal::never())
 	}
 
-	#[instrument(name = "engine::query_as", level = "debug", skip(self, params), fields(rql = %rql))]
+	#[instrument(name = "engine::command_as", level = "debug", skip(self, params, stop), fields(rql = %rql))]
+	pub fn command_until(
+		&self,
+		identity: IdentityId,
+		rql: &str,
+		params: Params,
+		stop: &StopSignal,
+	) -> ExecutionResult {
+		RetryStrategy::default().execute(self.rng(), rql, || {
+			self.begin_command_run(identity, rql, params.clone()).with_stop(stop.clone()).run_to_end()
+		})
+	}
+
 	pub fn query_as(&self, identity: IdentityId, rql: &str, params: Params) -> ExecutionResult {
-		self.begin_query_run(identity, rql, params).run_to_end()
+		self.query_until(identity, rql, params, &StopSignal::never())
+	}
+
+	#[instrument(name = "engine::query_as", level = "debug", skip(self, params, stop), fields(rql = %rql))]
+	pub fn query_until(
+		&self,
+		identity: IdentityId,
+		rql: &str,
+		params: Params,
+		stop: &StopSignal,
+	) -> ExecutionResult {
+		self.begin_query_run(identity, rql, params).with_stop(stop.clone()).run_to_end()
 	}
 
 	pub fn begin_admin_run(&self, identity: IdentityId, rql: &str, params: Params) -> QueryRun {
@@ -87,7 +120,6 @@ impl StandardEngine {
 		None
 	}
 
-	#[instrument(name = "engine::ephemeral_subscribe_as", level = "debug", skip(self, params, options), fields(query = %query))]
 	pub fn ephemeral_subscribe_as(
 		&self,
 		identity: IdentityId,
@@ -95,8 +127,24 @@ impl StandardEngine {
 		params: Params,
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ValueError> {
+		self.ephemeral_subscribe_until(identity, query, params, options, &StopSignal::never())
+	}
+
+	#[instrument(name = "engine::ephemeral_subscribe_as", level = "debug", skip(self, params, options, stop), fields(query = %query))]
+	pub fn ephemeral_subscribe_until(
+		&self,
+		identity: IdentityId,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+		stop: &StopSignal,
+	) -> Result<EphemeralSubscribeOutcome, ValueError> {
 		self.begin_query(identity)
-			.and_then(|mut txn| self.executor.ephemeral_subscribe(&mut txn, query, params, options))
+			.and_then(|mut txn| {
+				let context = txn.context().with_stop(stop.clone());
+				Transaction::Query(&mut txn).set_context(context);
+				self.executor.ephemeral_subscribe(&mut txn, query, params, options)
+			})
 			.map_err(|mut e| {
 				e.with_rql(query.to_string());
 				e

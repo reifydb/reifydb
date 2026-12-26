@@ -12,6 +12,9 @@ use tokio::sync::oneshot;
 
 #[cfg(not(reifydb_single_threaded))]
 use super::mailbox::AskError;
+#[cfg(not(reifydb_single_threaded))]
+use crate::context::stop::StopOnDrop;
+use crate::context::stop::StopSignal;
 
 cfg_if! {
 	if #[cfg(reifydb_single_threaded)] {
@@ -36,6 +39,10 @@ cfg_if! {
 
 		impl<T> Reply<T> {
 
+			pub fn stop_signal(&self) -> StopSignal {
+				StopSignal::never()
+			}
+
 			pub fn send(self, value: T) {
 				*self.0.borrow_mut() = Some(value);
 			}
@@ -49,18 +56,23 @@ cfg_if! {
 		}
 	} else {
 
-		pub struct Reply<T>(oneshot::Sender<T>);
+		pub struct Reply<T>(oneshot::Sender<T>, StopSignal);
 
 
-		pub struct ReplyReceiver<T>(oneshot::Receiver<T>);
+		pub struct ReplyReceiver<T>(oneshot::Receiver<T>, StopOnDrop);
 
 
 		pub fn reply_channel<T>() -> (Reply<T>, ReplyReceiver<T>) {
 			let (tx, rx) = oneshot::channel();
-			(Reply(tx), ReplyReceiver(rx))
+			let stop = StopSignal::new();
+			(Reply(tx, stop.clone()), ReplyReceiver(rx, StopOnDrop(stop)))
 		}
 
 		impl<T> Reply<T> {
+
+			pub fn stop_signal(&self) -> StopSignal {
+				self.1.clone()
+			}
 
 			pub fn send(self, value: T) {
 				let _ = self.0.send(value);
@@ -70,7 +82,8 @@ cfg_if! {
 		impl<T> ReplyReceiver<T> {
 
 			pub async fn recv(self) -> Result<T, AskError> {
-				self.0.await.map_err(|_| AskError::ResponseClosed)
+				let Self(receiver, _stop) = self;
+				receiver.await.map_err(|_| AskError::ResponseClosed)
 			}
 
 			pub fn blocking_recv(self) -> Result<T, AskError> {

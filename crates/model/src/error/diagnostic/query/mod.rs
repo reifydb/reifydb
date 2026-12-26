@@ -123,6 +123,21 @@ pub fn system_column_reserved(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub fn stopped() -> Diagnostic {
+	Diagnostic {
+		code: "QUERY_022".to_string(),
+		rql: None,
+		message: "query stopped, nobody waits for its answer any more".to_string(),
+		fragment: Fragment::None,
+		label: None,
+		help: Some("the request ran into its time limit, or its client went away".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub fn empty_aggregate(fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 		code: "QUERY_014".to_string(),

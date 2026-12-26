@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_value::value::identity::IdentityId;
 
-use crate::context::{RuntimeContext, statement::StatementContext};
+use crate::context::{RuntimeContext, statement::StatementContext, stop::StopSignal};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IdentityContext {
@@ -18,6 +18,7 @@ pub struct TransactionContext {
 	pub identity: IdentityContext,
 	pub runtime: RuntimeContext,
 	pub statement: StatementContext,
+	pub stop: StopSignal,
 }
 
 impl TransactionContext {
@@ -32,6 +33,7 @@ impl TransactionContext {
 			},
 			runtime,
 			statement,
+			stop: StopSignal::never(),
 		}
 	}
 
@@ -47,6 +49,7 @@ impl TransactionContext {
 			},
 			runtime: self.runtime.clone(),
 			statement: self.statement,
+			stop: self.stop.clone(),
 		})
 	}
 
@@ -55,6 +58,16 @@ impl TransactionContext {
 			identity: self.identity,
 			runtime: self.runtime.clone(),
 			statement,
+			stop: self.stop.clone(),
+		})
+	}
+
+	pub fn with_stop(self: &Arc<Self>, stop: StopSignal) -> Arc<Self> {
+		Arc::new(Self {
+			identity: self.identity,
+			runtime: self.runtime.clone(),
+			statement: self.statement,
+			stop,
 		})
 	}
 }

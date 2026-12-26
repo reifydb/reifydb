@@ -74,6 +74,7 @@ impl CatalogStore {
 	) -> Result<Column, ValueError> {
 		let object = object.into();
 
+		Transaction::Admin(&mut *txn).refuse_if_stopped()?;
 		Self::reject_existing_column(txn, object, &column_to_create)?;
 		column_to_create.constraint = Self::stored_constraint(txn, &column_to_create)?;
 		Self::rely_on_column_type(txn, &column_to_create)?;

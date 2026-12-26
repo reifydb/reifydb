@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_model::{
 	common::CommitVersion,
+	error::diagnostic::query::stopped,
 	execution::ExecutionResult,
 	interface::{
 		catalog::{object::ObjectId, policy::SessionOp},
@@ -243,6 +244,13 @@ impl<'a> Transaction<'a> {
 			Transaction::Query(txn) => txn.context(),
 			Transaction::Test(t) => t.inner.context(),
 		}
+	}
+
+	pub fn refuse_if_stopped(&self) -> Result<(), ValueError> {
+		if self.context().stop.is_stopped() {
+			return Err(ValueError(Box::new(stopped())));
+		}
+		Ok(())
 	}
 
 	pub fn set_context(&mut self, context: Arc<TransactionContext>) {

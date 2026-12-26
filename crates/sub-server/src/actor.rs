@@ -22,7 +22,7 @@ use reifydb_runtime::{
 		system::ActorHandle,
 		traits::{Actor, Directive},
 	},
-	context::clock::Clock,
+	context::{clock::Clock, stop::StopSignal},
 };
 use reifydb_value::{
 	error::Diagnostic,
@@ -52,10 +52,10 @@ impl ServerActor {
 		rql: String,
 		params: Params,
 		reply: Reply<ServerResponse>,
-		execute: impl Fn(&StandardEngine, IdentityId, &str, Params) -> ExecutionResult,
+		execute: impl Fn(&StandardEngine, IdentityId, &str, Params, &StopSignal) -> ExecutionResult,
 	) {
 		let t = self.clock.instant();
-		let result = execute(&self.engine, identity, &rql, params);
+		let result = execute(&self.engine, identity, &rql, params, &reply.stop_signal());
 		if let Some(err) = result.error {
 			reply.send(ServerResponse::EngineError {
 				diagnostic: Box::new(err.diagnostic()),
@@ -119,7 +119,7 @@ impl ServerActor {
 				});
 			}
 		};
-		self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| e.command_as(id, s, p));
+		self.dispatch_execute(identity, rql, params, reply, StandardEngine::command_until);
 	}
 
 	#[inline]
@@ -132,7 +132,7 @@ impl ServerActor {
 		reply: Reply<ServerEphemeralSubscribeResponse>,
 	) {
 		let t = self.clock.instant();
-		match self.engine.ephemeral_subscribe_as(identity, &rql, params, options) {
+		match self.engine.ephemeral_subscribe_until(identity, &rql, params, options, &reply.stop_signal()) {
 			Err(err) => reply.send(ServerEphemeralSubscribeResponse::EngineError {
 				diagnostic: Box::new(err.diagnostic()),
 				rql,
@@ -211,7 +211,7 @@ impl Actor for ServerActor {
 				params,
 				reply,
 			} => {
-				self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| e.query_as(id, s, p));
+				self.dispatch_execute(identity, rql, params, reply, StandardEngine::query_until);
 			}
 			ServerMessage::Command {
 				identity,
@@ -219,9 +219,7 @@ impl Actor for ServerActor {
 				params,
 				reply,
 			} => {
-				self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| {
-					e.command_as(id, s, p)
-				});
+				self.dispatch_execute(identity, rql, params, reply, StandardEngine::command_until);
 			}
 			ServerMessage::Call {
 				identity,
@@ -237,7 +235,7 @@ impl Actor for ServerActor {
 				params,
 				reply,
 			} => {
-				self.dispatch_execute(identity, rql, params, reply, |e, id, s, p| e.admin_as(id, s, p));
+				self.dispatch_execute(identity, rql, params, reply, StandardEngine::admin_until);
 			}
 			ServerMessage::EphemeralSubscribe {
 				identity,

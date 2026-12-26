@@ -4,6 +4,7 @@
 use std::{mem, sync::Arc};
 
 use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
+use reifydb_runtime::context::stop::StopSignal;
 use reifydb_transaction::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };
@@ -102,6 +103,15 @@ impl QueryRun {
 		}
 	}
 
+	pub fn with_stop(mut self, stop: StopSignal) -> Self {
+		if let State::Start(transaction) = &mut self.state {
+			let mut transaction = transaction.borrow();
+			let context = transaction.context().with_stop(stop);
+			transaction.set_context(context);
+		}
+		self
+	}
+
 	pub fn step(&mut self) -> Step {
 		match mem::replace(&mut self.state, State::Finished) {
 			State::Start(mut transaction) => {
@@ -164,6 +174,11 @@ impl QueryRun {
 
 	fn end(&self, mut transaction: RunTransaction, mut outcome: ExecutionResult) -> ExecutionResult {
 		strip_unnamed_system_columns(&mut outcome);
+		if outcome.is_ok()
+			&& let Err(stopped) = transaction.borrow().refuse_if_stopped()
+		{
+			outcome = ExecutionResult::from_error(stopped);
+		}
 		transaction.finish(&mut outcome, &self.rql);
 		outcome
 	}

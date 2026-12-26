@@ -5,6 +5,7 @@ pub mod clock;
 pub mod rng;
 pub mod spawner;
 pub mod statement;
+pub mod stop;
 pub mod transaction;
 
 use clock::{Clock, MockClock};
