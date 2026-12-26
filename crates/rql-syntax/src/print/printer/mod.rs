@@ -305,9 +305,10 @@ impl Printer<'_> {
 			Ast::Revoke(_) => Err(PrintError::Unsupported {
 				construct: "revoke",
 			}),
-			Ast::Identity(_) => Err(PrintError::Unsupported {
-				construct: "identity",
-			}),
+			Ast::Identity(identity) => {
+				self.out.push_str(identity.token.text());
+				Ok(())
+			}
 			Ast::Require(_) => Err(PrintError::Unsupported {
 				construct: "require",
 			}),

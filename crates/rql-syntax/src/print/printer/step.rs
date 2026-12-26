@@ -35,6 +35,9 @@ impl Printer<'_> {
 				variable,
 				..
 			} => {
+				if variable.token.text() == "$identity" {
+					self.out.push_str("from ");
+				}
 				self.out.push_str(variable.token.text());
 				Ok(())
 			}
