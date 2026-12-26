@@ -13,9 +13,12 @@ use reifydb_rql_expression::{
 	constant::AccessObjectExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_rql_syntax::ast::ast::{
-	Ast,
-	expression::{AstInfix, AstPrefixOperator, InfixOperator},
+use reifydb_rql_syntax::{
+	ast::ast::{
+		Ast,
+		expression::{AstInfix, AstPrefixOperator, InfixOperator},
+	},
+	diagnostic::AstError,
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -85,10 +88,22 @@ impl JoinConditionCompiler {
 		assert!(matches!(ast.operator, InfixOperator::AccessTable(_)));
 
 		let Ast::Identifier(left) = *ast.left else {
-			unimplemented!("Expected identifier on left side of column qualification");
+			return Err(AstError::UnexpectedToken {
+				expected: "join alias".to_string(),
+				fragment: ast.token,
+			}
+			.into());
 		};
-		let Ast::Identifier(right) = *ast.right else {
-			unimplemented!("Expected identifier on right side of column qualification");
+		let right = match *ast.right {
+			Ast::Identifier(right) => right,
+			Ast::Nop => return Err(AstError::UnexpectedEof.into()),
+			other => {
+				return Err(AstError::UnexpectedToken {
+					expected: "column name".to_string(),
+					fragment: other.token().to_owned(),
+				}
+				.into());
+			}
 		};
 
 		if let Some(ref alias) = self.alias
