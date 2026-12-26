@@ -132,7 +132,7 @@ fn resolve_table_column(
 	let Some(t) = compiler.catalog.find_table_by_name(rx, namespace, table_name)? else {
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Table,
-			namespace: namespace.0.to_string(),
+			namespace: compiler.catalog.get_namespace(rx, namespace)?.name().to_string(),
 			name: table_name.to_string(),
 			fragment: table.name.to_owned(),
 		}
@@ -144,7 +144,7 @@ fn resolve_table_column(
 	let Some(c) = columns.iter().find(|c| c.name == column_name) else {
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Column,
-			namespace: namespace.0.to_string(),
+			namespace: compiler.catalog.get_namespace(rx, namespace)?.name().to_string(),
 			name: format!("{}.{}", table_name, column_name),
 			fragment: column.to_owned(),
 		}
