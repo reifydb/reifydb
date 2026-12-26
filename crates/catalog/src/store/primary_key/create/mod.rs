@@ -37,6 +37,7 @@ impl CatalogStore {
 	) -> Result<PrimaryKeyId, ValueError> {
 		Self::reject_empty_columns(&to_create)?;
 		Self::reject_unknown_columns(txn, &to_create)?;
+		Self::forget_replaced_primary_key(txn, to_create.object)?;
 		let id = Self::allocate_primary_key_row(txn, &to_create)?;
 		Self::link_primary_key_to_object(txn, to_create.object, id)?;
 		if let Some(primary_key) = Self::find_primary_key(&mut Transaction::Admin(&mut *txn), to_create.object)?
@@ -74,6 +75,16 @@ impl CatalogStore {
 				.into());
 			}
 		}
+		Ok(())
+	}
+
+	#[inline]
+	fn forget_replaced_primary_key(txn: &mut AdminTransaction, object: ObjectId) -> Result<(), ValueError> {
+		let Some(replaced) = Self::find_primary_key(&mut Transaction::Admin(&mut *txn), object)? else {
+			return Ok(());
+		};
+		txn.remove(vec![(PrimaryKeyKey::new(replaced.id).into(), None)])?;
+		txn.track_primary_key_deleted(object, replaced)?;
 		Ok(())
 	}
 
