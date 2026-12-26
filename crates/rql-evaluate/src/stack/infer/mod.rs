@@ -11,7 +11,7 @@ use reifydb_rql_plan::{
 	nodes::{FunctionParameter, ScalarNode},
 };
 use reifydb_value::{
-	error::ValueError,
+	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
@@ -166,7 +166,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		let captured = callable
 			.captured
 			.iter()
-			.map(|(name, variable)| Ok((name.clone(), self.global(variable)?)))
+			.map(|(name, variable)| Ok((name.clone(), self.global(name, variable)?)))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let field = self.call(
 			Body {
@@ -283,7 +283,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					variable @ Variable::Scalar {
 						..
 					},
-				) => self.global(variable)?,
+				) => self.global(name, variable)?,
 				_ => return Ok(None),
 			},
 		};
@@ -298,7 +298,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			return Ok(typed.clone());
 		}
 		match self.ctx.symbols.get(name) {
-			Some(variable) => self.global(variable),
+			Some(variable) => self.global(name, variable),
 			None => Err(EvaluateError::VariableNotFound {
 				name: fragment.text().to_string(),
 			}
@@ -306,7 +306,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 		}
 	}
 
-	fn global(&self, variable: &Variable) -> Result<Typed, ValueError> {
+	fn global(&self, name: &str, variable: &Variable) -> Result<Typed, ValueError> {
 		match variable {
 			Variable::Scalar {
 				value,
@@ -324,10 +324,13 @@ impl<'c, 'a> Infer<'c, 'a> {
 			Variable::ForIterator {
 				..
 			} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
-			Variable::Closure(_) => Err(internal_error!(
-				"{}: a closure value from outside the body cannot be typed",
-				OPERATOR
-			)),
+			Variable::Closure(_) => Err(TypeError::Runtime {
+				kind: RuntimeErrorKind::VariableIsClosure {
+					fragment: Fragment::internal(name),
+				},
+				message: format!("Variable '{}' holds a closure and cannot be used as a value", name),
+			}
+			.into()),
 		}
 	}
 

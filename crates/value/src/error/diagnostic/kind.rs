@@ -91,7 +91,10 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 				let name = fragment.text().strip_prefix('$').unwrap_or(fragment.text());
 				(
 					"RUNTIME_013",
-					Some(format!("Call the closure, like '{}()', a closure value cannot be read as rows", name)),
+					Some(match fragment {
+						Fragment::None => "Call the closure and use its result instead".to_string(),
+						_ => format!("Call the closure, like '{}()', a closure value cannot be read as rows", name),
+					}),
 				)
 			}
 			RuntimeErrorKind::VariableIsDataframe { name } => (

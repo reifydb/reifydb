@@ -89,7 +89,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			let captured = callable
 				.captured
 				.iter()
-				.map(|(name, variable)| Ok((name.clone(), self.global(variable)?)))
+				.map(|(name, variable)| Ok((name.clone(), self.global(name, variable)?)))
 				.collect::<Result<Vec<_>, ValueError>>()?;
 			return self
 				.call(

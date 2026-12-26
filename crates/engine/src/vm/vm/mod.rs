@@ -14,7 +14,8 @@ use reifydb_rql_evaluate::{
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
-	error::ValueError,
+	error::{RuntimeErrorKind, TypeError, ValueError},
+	fragment::Fragment,
 	params::Params,
 	value::{Value, identity::IdentityId},
 };
@@ -108,6 +109,13 @@ impl Vm {
 				value,
 				..
 			} => Ok(value),
+			Variable::Closure(_) => Err(TypeError::Runtime {
+				kind: RuntimeErrorKind::VariableIsClosure {
+					fragment: Fragment::None,
+				},
+				message: "a closure cannot be used as a value".to_string(),
+			}
+			.into()),
 			_ => Err(internal_error!("Expected scalar value on stack")),
 		}
 	}
