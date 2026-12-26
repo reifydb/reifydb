@@ -6,7 +6,7 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 use crate::{
 	ast::{
 		ast::{
-			Ast, AstCallFunction,
+			Ast,
 			create_object::AstRunTests,
 			expression::{
 				AstEnvironment, AstIdentity, AstRequire, AstRownum, AstSystemColumn, AstVariable,
@@ -14,10 +14,7 @@ use crate::{
 			},
 			query::{AstFrom, AstJoinType},
 		},
-		identifier::{
-			MaybeQualifiedFunctionIdentifier, MaybeQualifiedNamespaceIdentifier,
-			MaybeQualifiedTestIdentifier,
-		},
+		identifier::{MaybeQualifiedNamespaceIdentifier, MaybeQualifiedTestIdentifier},
 		parse::Parser,
 	},
 	diagnostic::AstError,
@@ -32,19 +29,8 @@ use crate::{
 
 impl Parser {
 	fn try_parse_keyword_as_function_call(&mut self) -> Result<Ast, ValueError> {
-		if self.token_index + 1 < self.tokens.as_slice().len()
-			&& self.tokens.as_slice()[self.token_index + 1].is_operator(Operator::OpenParen)
-		{
-			let first_ident_token = self.consume_identifier()?;
-			let open_paren_token = self.advance()?;
-			let arguments = self.parse_tuple_call(open_paren_token)?;
-			let function = MaybeQualifiedFunctionIdentifier::new(self.tokens.fragment(&first_ident_token));
-			Ok(Ast::CallFunction(AstCallFunction {
-				token: self.tokens.fragment(&first_ident_token),
-				function,
-				arguments,
-				full_fragment: self.source_since(&first_ident_token),
-			}))
+		if self.is_name_followed_by_call() {
+			Ok(Ast::CallFunction(self.parse_function_call()?))
 		} else {
 			Ok(Ast::Identifier(self.parse_as_identifier()?))
 		}

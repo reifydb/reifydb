@@ -182,6 +182,11 @@ impl Parser {
 			return false;
 		}
 
+		self.is_name_followed_by_call()
+	}
+
+	pub(crate) fn is_name_followed_by_call(&self) -> bool {
+		let tokens_len = self.tokens.as_slice().len();
 		if self.token_index + 1 < tokens_len
 			// SAFETY: the short-circuiting left operand established `self.token_index + 1 < tokens_len`.
 			&& unsafe { self.tokens.as_slice().get_unchecked(self.token_index + 1) }.is_operator(Operator::OpenParen)
