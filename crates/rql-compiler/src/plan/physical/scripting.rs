@@ -191,11 +191,14 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let source = match source {
 			logical::AppendSourcePlan::Statement(logical_plans) => {
-				let mut physical_plans = Vec::new();
-				if let Some(physical_plan) = self.compile(rx, logical_plans)? {
-					physical_plans.push(physical_plan);
-				}
-				AppendPhysicalSource::Statement(physical_plans)
+				let Some(physical_plan) = self.compile(rx, logical_plans)? else {
+					return Err(RqlError::MissingInput {
+						operator: "append",
+						fragment: Fragment::internal("append"),
+					}
+					.into());
+				};
+				AppendPhysicalSource::Statement(vec![physical_plan])
 			}
 			logical::AppendSourcePlan::Inline(inline) => AppendPhysicalSource::Inline(InlineDataNode {
 				rows: InlineRows::Rows(inline.rows),
