@@ -5,8 +5,10 @@ use std::str::FromStr;
 
 use reifydb_rql_expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
 use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_syntax::diagnostic::AstError;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
 		value_type::{ValueType, type_spec::TypeSpec},
@@ -119,7 +121,7 @@ impl InstructionCompiler {
 				}
 			},
 			Expression::Call(c) => {
-				let arity = c.args.len();
+				let arity = call_arity(&c.args, &c.func.0)?;
 				let function = self.routines.get_function(c.func.0.text());
 				let mut type_arguments = Vec::new();
 				for (index, arg) in c.args.iter().enumerate() {
@@ -136,7 +138,7 @@ impl InstructionCompiler {
 				}
 				self.emit(Instruction::Call {
 					name: c.func.0.clone(),
-					arity: arity as u8,
+					arity,
 					is_procedure_call: false,
 					type_arguments,
 				});
@@ -169,12 +171,13 @@ impl InstructionCompiler {
 						return Ok(());
 					}
 				};
-				let count = items.len();
+				let count = u16::try_from(items.len())
+					.map_err(|_| too_many(u16::MAX.into(), "items", &i.fragment))?;
 				for item in items {
 					self.compile_expression(item)?;
 				}
 				self.emit(Instruction::InList {
-					count: count as u16,
+					count,
 					negated: i.negated,
 				});
 			}
@@ -224,11 +227,12 @@ impl InstructionCompiler {
 			},
 
 			Expression::Tuple(t) => {
-				if t.expressions.len() == 1 {
-					self.compile_expression(&t.expressions[0])?;
-				} else {
-					self.emit(Instruction::PushNone);
-				}
+				let construct = match t.expressions.as_slice() {
+					[expression] => return self.compile_expression(expression),
+					[] => "empty brackets",
+					_ => "brackets with several values",
+				};
+				return Err(unsupported(construct, expr));
 			}
 
 			Expression::List(_) | Expression::Record(_) => match constant_value(expr)? {
@@ -260,19 +264,18 @@ impl InstructionCompiler {
 				},
 			},
 			Expression::Map(m) => {
-				if m.expressions.len() == 1 {
-					match &m.expressions[0] {
-						Expression::Alias(a) => {
-							self.compile_expression(&a.expression)?;
-						}
-						other => {
-							self.compile_expression(other)?;
-						}
-					}
-				} else {
-					self.emit(Instruction::PushNone);
-				}
+				let [expression] = m.expressions.as_slice() else {
+					return Err(unsupported("map with several columns as one value", expr));
+				};
+				self.compile_expression(expression)?;
 			}
+			Expression::Extend(e) => {
+				let [expression] = e.expressions.as_slice() else {
+					return Err(unsupported("extend with several columns as one value", expr));
+				};
+				self.compile_expression(expression)?;
+			}
+			Expression::Alias(a) => self.compile_expression(&a.expression)?,
 			Expression::FieldAccess(fa) => match fa.object.as_ref() {
 				Expression::Variable(var) => {
 					self.emit(Instruction::FieldAccess {
@@ -280,22 +283,35 @@ impl InstructionCompiler {
 						field: fa.field.clone(),
 					});
 				}
-				_ => {
-					self.compile_expression(&fa.object)?;
-					self.emit(Instruction::PushNone);
-				}
+				_ => return Err(unsupported("a field of anything but a variable", expr)),
 			},
 			Expression::Column(col) => {
 				self.emit(Instruction::LoadVar(col.0.name.clone()));
 			}
 			Expression::IsVariant(_) => unreachable!("a variant test is made only by the enum rewrite"),
-			Expression::AccessSource(_)
-			| Expression::Alias(_)
-			| Expression::Extend(_)
-			| Expression::Contains(_) => {
-				self.emit(Instruction::PushNone);
-			}
+			Expression::AccessSource(_) => return Err(unsupported("a column of a source", expr)),
+			Expression::Contains(_) => return Err(unsupported("contains", expr)),
 		}
 		Ok(())
 	}
+}
+
+pub(crate) fn call_arity(arguments: &[Expression], name: &Fragment) -> Result<u8, ValueError> {
+	u8::try_from(arguments.len()).map_err(|_| too_many(u8::MAX.into(), "arguments", name))
+}
+
+fn too_many(most: usize, counted: &str, fragment: &Fragment) -> ValueError {
+	AstError::UnexpectedToken {
+		expected: format!("at most {most} {counted}"),
+		fragment: fragment.clone(),
+	}
+	.into()
+}
+
+fn unsupported(node_type: &str, expression: &Expression) -> ValueError {
+	AstError::UnsupportedAstNode {
+		node_type: format!("{node_type} outside of a query"),
+		fragment: expression.full_fragment_owned(),
+	}
+	.into()
 }

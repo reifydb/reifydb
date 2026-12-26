@@ -9,7 +9,10 @@ use reifydb_rql_plan::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	compiler::{InstructionCompiler, instruction::scan_free_variables, materialize::materialize_query_plan},
+	compiler::{
+		InstructionCompiler, expression::call_arity, instruction::scan_free_variables,
+		materialize::materialize_query_plan,
+	},
 	plan::{physical, physical::PhysicalPlan},
 };
 
@@ -107,13 +110,13 @@ impl InstructionCompiler {
 		&mut self,
 		node: physical::scripting::CallFunctionNode,
 	) -> Result<(), ValueError> {
-		let arity = node.arguments.len();
+		let arity = call_arity(&node.arguments, &node.name)?;
 		for arg in &node.arguments {
 			self.compile_expression(arg)?;
 		}
 		self.emit(Instruction::Call {
 			name: node.name,
-			arity: arity as u8,
+			arity,
 			is_procedure_call: node.is_procedure_call,
 			type_arguments: Vec::new(),
 		});
