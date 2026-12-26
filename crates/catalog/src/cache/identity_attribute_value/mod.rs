@@ -16,8 +16,7 @@ impl CatalogCache {
 		version: CommitVersion,
 	) -> Vec<IdentityAttributeValue> {
 		self.identity_attribute_values
-			.iter()
-			.filter(|entry| entry.key().0 == identity)
+			.range((identity, u64::MIN)..=(identity, u64::MAX))
 			.filter_map(|entry| entry.value().get(version))
 			.collect()
 	}

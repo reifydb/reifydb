@@ -9,8 +9,7 @@ use crate::cache::{CatalogCache, MultiVersionGrantedRole};
 impl CatalogCache {
 	pub fn find_granted_roles_at(&self, identity: IdentityId, version: CommitVersion) -> Vec<GrantedRole> {
 		self.granted_roles
-			.iter()
-			.filter(|entry| entry.key().0 == identity)
+			.range((identity, u64::MIN)..=(identity, u64::MAX))
 			.filter_map(|entry| entry.value().get(version))
 			.collect()
 	}
