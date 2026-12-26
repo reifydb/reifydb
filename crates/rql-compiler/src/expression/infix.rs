@@ -308,11 +308,20 @@ impl ExpressionCompiler {
 
 			InfixOperator::AccessTable(token) => {
 				let left = Self::compile(*ast.left)?;
-				let right_ast = *ast.right;
-				if matches!(right_ast, Ast::Nop) {
-					return Err(AstError::UnexpectedEof.into());
-				}
-				let field_name = right_ast.token().to_owned();
+				let field_name = match *ast.right {
+					Ast::Nop => return Err(AstError::UnexpectedEof.into()),
+					ref name @ (Ast::Identifier(_)
+					| Ast::Literal(_)
+					| Ast::Rownum(_)
+					| Ast::SystemColumn(_)) => name.token().to_owned(),
+					ref other => {
+						return Err(AstError::UnexpectedToken {
+							expected: "field name".to_string(),
+							fragment: other.token().to_owned(),
+						}
+						.into());
+					}
+				};
 				let fragment = token.to_owned();
 				Ok(Expression::FieldAccess(FieldAccessExpression {
 					object: Box::new(left),
