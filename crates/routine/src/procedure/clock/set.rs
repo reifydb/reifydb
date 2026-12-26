@@ -20,7 +20,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::procedure::{named_columns, single_row_output};
+use crate::procedure::{clock::NANOS_PER_MILLI, named_columns, single_row_output};
 
 const EXPECTED_SET_TYPES: &[ValueType] = &[
 	ValueType::DateTime,
@@ -124,9 +124,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 	}
 }
 
-pub(super) const NANOS_PER_MILLI: i128 = 1_000_000;
-
-pub(super) fn move_clock(clock: &MockClock, procedure: &str, nanos: i128) -> Result<(), RoutineError> {
+pub(crate) fn move_clock(clock: &MockClock, procedure: &str, nanos: i128) -> Result<(), RoutineError> {
 	let nanos = i64::try_from(nanos).ok().and_then(|nanos| u64::try_from(nanos).ok()).ok_or_else(|| {
 		RoutineError::ProcedureExecutionFailed {
 			procedure: Fragment::internal(procedure),
@@ -137,7 +135,7 @@ pub(super) fn move_clock(clock: &MockClock, procedure: &str, nanos: i128) -> Res
 	Ok(())
 }
 
-pub(super) fn extract_millis(value: &Value) -> Option<i128> {
+pub(crate) fn extract_millis(value: &Value) -> Option<i128> {
 	match value {
 		Value::Int8(v) => Some(i128::from(*v)),
 		Value::Int16(v) => Some(i128::from(*v)),

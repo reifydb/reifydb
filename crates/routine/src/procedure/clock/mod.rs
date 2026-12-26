@@ -3,3 +3,5 @@
 
 pub mod advance;
 pub mod set;
+
+pub(crate) const NANOS_PER_MILLI: i128 = 1_000_000;

@@ -19,8 +19,13 @@ use reifydb_value::{
 	},
 };
 
-use super::set::{NANOS_PER_MILLI, extract_millis, move_clock};
-use crate::procedure::{named_columns, single_row_output};
+use crate::procedure::{
+	clock::{
+		NANOS_PER_MILLI,
+		set::{extract_millis, move_clock},
+	},
+	named_columns, single_row_output,
+};
 
 const EXPECTED_ADVANCE_TYPES: &[ValueType] = &[
 	ValueType::Duration,

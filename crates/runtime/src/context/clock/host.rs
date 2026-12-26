@@ -138,6 +138,7 @@ impl MockClock {
 		self.inner.timers.lock().retain(|entry| entry.id != timer.0);
 	}
 
+	#[cfg(not(reifydb_dst))]
 	pub(crate) fn drop_cancelled_timers(&self) {
 		let cancelled: Vec<Timer> = {
 			let mut timers = self.inner.timers.lock();
