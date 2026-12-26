@@ -5,7 +5,7 @@ use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{buffer::QueueId, object::NamespaceId},
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
@@ -25,7 +25,8 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			reject_empty_text, reject_invalid_column_list, reject_invalid_partition_by, reject_invalid_time,
+			column_index, reject_empty_text, reject_invalid_column_list, reject_invalid_partition_by,
+			reject_invalid_time,
 		},
 		queue::shape::{encode_deduplicate, encode_dispatch, queue, queue_namespace},
 		sequence::system::SystemSequence,
@@ -210,7 +211,7 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint,
 					properties: col.properties,
-					index: ColumnIndex(idx as u8),
+					index: column_index(CatalogObjectKind::Queue, &to_create.name, idx)?,
 					auto_increment: col.auto_increment,
 					dictionary_id: col.dictionary_id,
 				},

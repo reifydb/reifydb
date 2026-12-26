@@ -3,7 +3,7 @@
 
 use reifydb_model::{
 	common::TimeSource,
-	interface::catalog::{partition::PartitionColumn, series::SeriesEncoding},
+	interface::catalog::{column::ColumnIndex, partition::PartitionColumn, series::SeriesEncoding},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 
@@ -18,6 +18,13 @@ fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason
 		field,
 		reason: reason.to_string(),
 		fragment: name.clone(),
+	}
+}
+
+pub fn column_index(kind: CatalogObjectKind, name: &Fragment, position: usize) -> Result<ColumnIndex, ValueError> {
+	match u8::try_from(position) {
+		Ok(index) => Ok(ColumnIndex(index)),
+		Err(_) => Err(invalid(kind, name, "columns", "must be at most 256").into()),
 	}
 }
 

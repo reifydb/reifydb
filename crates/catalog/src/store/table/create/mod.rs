@@ -5,7 +5,7 @@ use reifydb_codec::row::shape::RowFamily;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{
 			column::ColumnId,
 			durability::Durability,
@@ -28,7 +28,7 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_partition_by, reject_invalid_time},
+		definition::{column_index, reject_invalid_partition_by, reject_invalid_time},
 		sequence::system::SystemSequence,
 		table::shape::{table, table_namespace},
 	},
@@ -178,7 +178,7 @@ impl CatalogStore {
 					column: column_to_create.name.text().to_string(),
 					constraint: column_to_create.constraint.clone(),
 					properties: column_to_create.properties.clone(),
-					index: ColumnIndex(idx as u8),
+					index: column_index(CatalogObjectKind::Table, &to_create.name, idx)?,
 					auto_increment: column_to_create.auto_increment,
 					dictionary_id: column_to_create.dictionary_id,
 				},
@@ -225,7 +225,7 @@ impl CatalogStore {
 					column: column_to_create.name.text().to_string(),
 					constraint: column_to_create.constraint.clone(),
 					properties: column_to_create.properties.clone(),
-					index: ColumnIndex(idx as u8),
+					index: column_index(CatalogObjectKind::Table, &to_create.name, idx)?,
 					auto_increment: column_to_create.auto_increment,
 					dictionary_id: column_to_create.dictionary_id,
 				},

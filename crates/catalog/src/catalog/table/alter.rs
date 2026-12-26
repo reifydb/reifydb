@@ -2,11 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	change::CatalogTrackTableChangeOperations,
-	column::{Column, ColumnIndex},
-	id::object::TableId,
-	object::ObjectId,
-	table::Table,
+	change::CatalogTrackTableChangeOperations, column::Column, id::object::TableId, object::ObjectId, table::Table,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -16,7 +12,7 @@ use crate::{
 	CatalogStore,
 	catalog::{Catalog, table::TableColumnToCreate},
 	error::{CatalogError, kind::CatalogObjectKind},
-	store::column::create::ColumnToCreate,
+	store::{column::create::ColumnToCreate, definition::column_index},
 };
 
 impl Catalog {
@@ -29,7 +25,11 @@ impl Catalog {
 		namespace_name: &str,
 	) -> Result<Table, ValueError> {
 		self.alter_table_with_tracking(txn, table_id, |txn, pre| {
-			let index = ColumnIndex(pre.columns.len() as u8);
+			let index = column_index(
+				CatalogObjectKind::Table,
+				&column.name.with_text(&pre.name),
+				pre.columns.len(),
+			)?;
 			CatalogStore::create_column(
 				txn,
 				table_id,

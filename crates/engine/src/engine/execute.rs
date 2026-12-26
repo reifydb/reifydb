@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use reifydb_catalog::{
 	catalog::{Catalog, name::QualifiedName},
-	error::kind::NameKind,
+	error::kind::{CatalogObjectKind, NameKind},
+	store::definition::column_index,
 	vtable::{
 		tables::UserVTableDataFunction,
 		user::{UserVTable, UserVTableColumn, registry::UserVTableEntry},
@@ -15,7 +16,7 @@ use reifydb_core::retry::RetryStrategy;
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		id::{column::ColumnId, object::NamespaceId},
 		vtable::{VTable, VTableId},
@@ -174,7 +175,7 @@ impl StandardEngine {
 
 		let table_columns = table.vtable();
 		reject_counter_column(namespace_id, name, &table_columns)?;
-		let def = build_vtable(table_id, namespace_id, name, &table_columns);
+		let def = build_vtable(table_id, namespace_id, name, &table_columns)?;
 
 		let system = IdentityId::system();
 		let mut query = self.begin_query(system)?;
@@ -219,8 +220,13 @@ fn reject_counter_column(namespace: NamespaceId, name: &str, columns: &[UserVTab
 	Ok(())
 }
 
-fn build_vtable(id: VTableId, namespace: NamespaceId, name: &str, columns: &[UserVTableColumn]) -> Arc<VTable> {
-	let columns = convert_vtable_user_columns_to_columns(columns);
+fn build_vtable(
+	id: VTableId,
+	namespace: NamespaceId,
+	name: &str,
+	columns: &[UserVTableColumn],
+) -> Result<Arc<VTable>, ValueError> {
+	let columns = convert_vtable_user_columns_to_columns(name, columns)?;
 	let name = name.to_string();
 	let def = VTable {
 		id,
@@ -228,7 +234,7 @@ fn build_vtable(id: VTableId, namespace: NamespaceId, name: &str, columns: &[Use
 		name,
 		columns,
 	};
-	Arc::new(def)
+	Ok(Arc::new(def))
 }
 
 fn reject_taken_name(
@@ -247,20 +253,21 @@ fn reject_taken_name(
 	)
 }
 
-fn convert_vtable_user_columns_to_columns(columns: &[UserVTableColumn]) -> Vec<Column> {
+fn convert_vtable_user_columns_to_columns(name: &str, columns: &[UserVTableColumn]) -> Result<Vec<Column>, ValueError> {
+	let name = Fragment::internal(name);
 	columns.iter()
 		.enumerate()
 		.map(|(idx, col)| {
 			let constraint = col.type_constraint();
-			Column {
+			Ok(Column {
 				id: ColumnId(idx as u64),
 				name: col.name.clone(),
 				constraint,
 				properties: vec![],
-				index: ColumnIndex(idx as u8),
+				index: column_index(CatalogObjectKind::VirtualTable, &name, idx)?,
 				auto_increment: false,
 				dictionary_id: None,
-			}
+			})
 		})
 		.collect()
 }

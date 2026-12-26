@@ -5,7 +5,7 @@ use reifydb_codec::row::shape::{RowFamily, id::RowShapeId};
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{buffer::SeriesId, column::ColumnId, durability::Durability, object::NamespaceId},
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
@@ -33,7 +33,8 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			reject_invalid_encoding, reject_invalid_partition_by, reject_invalid_time, reject_zero_tag,
+			column_index, reject_invalid_encoding, reject_invalid_partition_by, reject_invalid_time,
+			reject_zero_tag,
 		},
 		sequence::system::SystemSequence,
 		series::shape::{series, series_namespace},
@@ -231,7 +232,7 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint.clone(),
 					properties: col.properties.clone(),
-					index: ColumnIndex(idx as u8),
+					index: column_index(CatalogObjectKind::Series, &to_create.name, idx)?,
 					auto_increment: false,
 					dictionary_id: col.dictionary_id,
 				},
@@ -286,7 +287,7 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint.clone(),
 					properties: col.properties.clone(),
-					index: ColumnIndex(idx as u8),
+					index: column_index(CatalogObjectKind::Series, &to_create.name, idx)?,
 					auto_increment: false,
 					dictionary_id: col.dictionary_id,
 				},
