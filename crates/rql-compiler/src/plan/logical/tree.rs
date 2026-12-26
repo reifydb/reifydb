@@ -5,7 +5,7 @@ use std::iter::once;
 
 use reifydb_model::{
 	common::JoinType,
-	error::diagnostic::operation::lookup_block_not_bare_from,
+	error::diagnostic::{operation::lookup_block_not_bare_from, query::empty_extend},
 	operator_with::{JoinWith, LookupWith},
 };
 use reifydb_rql_expression::Expression;
@@ -257,10 +257,16 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 			node,
 			input: optional(),
 		},
-		LogicalPlan::Extend(node) => QueryTree::Extend {
-			node,
-			input: optional(),
-		},
+		LogicalPlan::Extend(node) => {
+			let input = optional();
+			if input.is_none() && node.extend.is_empty() {
+				return Err(error!(empty_extend(Fragment::internal("extend"))));
+			}
+			QueryTree::Extend {
+				node,
+				input,
+			}
+		}
 		LogicalPlan::Patch(node) => QueryTree::Patch {
 			node,
 			input: Some(optional().ok_or_else(|| missing_input("patch"))?),

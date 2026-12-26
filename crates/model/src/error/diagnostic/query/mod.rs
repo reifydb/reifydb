@@ -139,6 +139,24 @@ pub fn empty_aggregate(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub fn empty_extend(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "QUERY_014".to_string(),
+		rql: None,
+		message: "EXTEND without an input needs at least one field".to_string(),
+		fragment,
+		label: Some("EXTEND with no input and no fields would return rows with no columns".to_string()),
+		help: Some(
+			"list a field to compute, e.g. EXTEND { x: 1 }, or give it an input, e.g. FROM t EXTEND { }"
+				.to_string(),
+		),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub fn empty_map(fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 		code: "QUERY_014".to_string(),
