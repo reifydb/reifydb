@@ -43,12 +43,15 @@ pub(crate) fn create_column_property(
 			services.catalog.create_column_property(txn, column.id, property.clone())?;
 		}
 
-		let updated_columns = services.catalog.list_columns(&mut Transaction::Admin(txn), pre_table.id)?;
-		let post_table = Table {
-			columns: updated_columns,
-			..pre_table.clone()
-		};
-		txn.track_table_updated(pre_table, post_table)?;
+		if !plan.properties.is_empty() {
+			let updated_columns =
+				services.catalog.list_columns(&mut Transaction::Admin(txn), pre_table.id)?;
+			let post_table = Table {
+				columns: updated_columns,
+				..pre_table.clone()
+			};
+			txn.track_table_updated(pre_table, post_table)?;
+		}
 
 		result_rows(
 			&["operation", "namespace", "table", "column"],
@@ -82,8 +85,10 @@ pub(crate) fn create_column_property(
 			services.catalog.create_column_property(txn, column.id, property.clone())?;
 		}
 
-		let post_series = services.catalog.get_series(&mut Transaction::Admin(txn), series.id)?;
-		txn.track_series_updated(pre_series, post_series)?;
+		if !plan.properties.is_empty() {
+			let post_series = services.catalog.get_series(&mut Transaction::Admin(txn), series.id)?;
+			txn.track_series_updated(pre_series, post_series)?;
+		}
 
 		result_rows(
 			&["operation", "namespace", "series", "column"],
