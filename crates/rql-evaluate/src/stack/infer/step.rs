@@ -199,8 +199,16 @@ impl<'c, 'a> Infer<'c, 'a> {
 			Instruction::Break {
 				exit_scopes,
 				addr,
+			} => {
+				for _ in 1..*exit_scopes {
+					if state.scopes.len() > 1 {
+						state.scopes.pop();
+					}
+				}
+				state.exit_scope_keeping_new_names();
+				return Ok(Step::Next(vec![(*addr, state)]));
 			}
-			| Instruction::Continue {
+			Instruction::Continue {
 				exit_scopes,
 				addr,
 			} => {

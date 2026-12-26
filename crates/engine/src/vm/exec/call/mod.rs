@@ -162,13 +162,13 @@ fn coerced_scalar(cast: &ReturnCast<'_>, value: Value, field_type: &FieldType) -
 	Ok(Variable::typed_scalar(cast.cast_value(value)?, cast.cast_field(field_type)))
 }
 
-pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Variable {
+pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>, stack_depth: usize) -> Variable {
 	let emitted = vm.emitted_scalar.take();
 	vm.call_result_column = None;
 	let control_flow = mem::replace(&mut vm.control_flow, ControlFlow::Normal);
 	match control_flow {
 		ControlFlow::Return(returned) => returned_variable(returned),
-		_ => unreturned_variable(vm, func_result, emitted),
+		_ => unreturned_variable(vm, func_result, emitted, stack_depth),
 	}
 }
 
@@ -179,16 +179,24 @@ fn returned_variable(returned: Option<Variable>) -> Variable {
 	}
 }
 
-fn unreturned_variable(vm: &mut Vm, func_result: &mut Vec<Frame>, emitted: Option<(Variable, String)>) -> Variable {
+fn unreturned_variable(
+	vm: &mut Vm,
+	func_result: &mut Vec<Frame>,
+	emitted: Option<(Variable, String)>,
+	stack_depth: usize,
+) -> Variable {
 	let frame = func_result.pop();
 	match (frame, emitted) {
-		(None, _) => stack_variable(vm),
+		(None, _) => stack_variable(vm, stack_depth),
 		(Some(_), Some((scalar, column))) => emitted_variable(vm, scalar, column),
 		(Some(frame), None) => user_frame_variable(frame),
 	}
 }
 
-fn stack_variable(vm: &mut Vm) -> Variable {
+fn stack_variable(vm: &mut Vm, stack_depth: usize) -> Variable {
+	if vm.stack.len() <= stack_depth {
+		return Variable::scalar(Value::none());
+	}
 	vm.stack.pop().ok().unwrap_or(Variable::scalar(Value::none()))
 }
 
@@ -329,16 +337,6 @@ impl Vm {
 			def: closure_def.clone(),
 			captured,
 		}));
-	}
-
-	pub(crate) fn leave_body(
-		&mut self,
-		saved_ip: usize,
-		outer_emit: Option<(Variable, String)>,
-	) -> Result<(), ValueError> {
-		self.emitted_scalar = outer_emit;
-		self.ip = saved_ip;
-		self.symbols.exit_scope()
 	}
 }
 

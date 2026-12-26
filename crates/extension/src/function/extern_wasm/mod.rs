@@ -150,6 +150,10 @@ impl Function for ExternWasmScalarFunction {
 		&[FunctionKind::Scalar]
 	}
 
+	fn answers_alike_when_repeated(&self) -> bool {
+		false
+	}
+
 	fn prepare(
 		&self,
 		ctx: &mut FunctionContext<'_>,

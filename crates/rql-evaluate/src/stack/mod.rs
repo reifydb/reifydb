@@ -320,6 +320,28 @@ impl SymbolTable {
 		Ok(())
 	}
 
+	pub fn exit_scope_keeping_new_names(&mut self) -> Result<(), ValueError> {
+		let inner = Arc::make_mut(&mut self.inner);
+		let [.., _, left] = inner.scopes.as_slice() else {
+			return Err(error!(internal!("Cannot exit global scope")));
+		};
+		let new_names: Vec<_> = left
+			.variables
+			.iter()
+			.filter(|(_, binding)| !matches!(binding.variable, Variable::ForIterator { .. }))
+			.map(|(name, _)| name.clone())
+			.filter(|name| {
+				!inner.scopes.iter().rev().skip(1).any(|scope| scope.variables.contains_key(name))
+			})
+			.collect();
+		if let Some(mut left) = inner.scopes.pop()
+			&& let Some(outer) = inner.scopes.last_mut()
+		{
+			outer.variables.extend(new_names.iter().filter_map(|name| left.variables.remove_entry(name)));
+		}
+		Ok(())
+	}
+
 	pub fn scope_depth(&self) -> usize {
 		self.inner.scopes.len()
 	}

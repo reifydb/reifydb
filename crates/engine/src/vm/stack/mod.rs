@@ -31,6 +31,10 @@ impl Stack {
 		self.variables.pop().map(|(value, _)| value).ok_or_else(|| error!(internal!("VM data stack underflow")))
 	}
 
+	pub fn truncate(&mut self, len: usize) {
+		self.variables.truncate(len);
+	}
+
 	pub fn peek(&self) -> Option<&Variable> {
 		self.variables.last().map(|(value, _)| value)
 	}

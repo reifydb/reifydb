@@ -59,7 +59,7 @@ impl UdfRun {
 	}
 
 	pub(crate) fn finish(mut self) -> Value {
-		let result = collect_call_result(&mut self.vm, &mut self.emitted);
+		let result = collect_call_result(&mut self.vm, &mut self.emitted, 0);
 		returned_value(result)
 	}
 }

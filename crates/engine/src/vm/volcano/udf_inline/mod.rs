@@ -52,7 +52,8 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			return Ok(None);
 		}
 		let parameters = column_parameters(callable);
-		self.nested(name, callable, parameters)
+		let body = self.nested(name, callable, parameters)?;
+		Ok(self.keep_repeatable(body))
 	}
 
 	pub(crate) fn spliced(
@@ -65,7 +66,25 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			return Ok(None);
 		}
 		let parameters = named_parameters(callable, arguments);
-		self.nested(name, callable, parameters)
+		let body = self.nested(name, callable, parameters)?;
+		Ok(self.keep_repeatable(body))
+	}
+
+	fn keep_repeatable(&self, body: Option<Expression>) -> Option<Expression> {
+		let routines = &self.context.services.routines;
+		body.filter(|body| {
+			let mut varying = 0;
+			body.visit(|expression| {
+				if let Expression::Call(call) = expression
+					&& routines
+						.get_function(call.func.0.text())
+						.is_some_and(|function| !function.answers_alike_when_repeated())
+				{
+					varying += 1;
+				}
+			});
+			varying <= 1
+		})
 	}
 
 	fn nested(

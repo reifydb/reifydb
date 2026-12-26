@@ -178,6 +178,10 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		})
 	}
 
+	fn answers_alike_when_repeated(&self) -> bool {
+		true
+	}
+
 	fn literal_arguments_max(&self) -> LiteralArguments {
 		LiteralArguments::new(0)
 	}

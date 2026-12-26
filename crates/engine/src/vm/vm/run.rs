@@ -68,6 +68,7 @@ impl Vm {
 			Ok(Outcome::Done) => self.emitted.append(&mut self.frames[base].emitted),
 			Err(error) => self.unwind_call_frames(tx, base + 1, error),
 		}
+		self.symbols.truncate_scopes(self.frames[base].scope_depth);
 		self.frames.truncate(base);
 		outcome
 	}

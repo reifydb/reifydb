@@ -31,6 +31,7 @@ pub(crate) struct CallFrame {
 	pub(crate) result: Vec<Frame>,
 	pub(crate) emitted: Vec<Held>,
 	pub(crate) scope_depth: usize,
+	pub(crate) stack_depth: usize,
 	pub(crate) params_hidden: bool,
 	pub(crate) emitted_scalar: Option<(Variable, String)>,
 	pub(crate) call_result_column: Option<String>,
@@ -77,6 +78,7 @@ impl Vm {
 			result: Vec::new(),
 			emitted: Vec::new(),
 			scope_depth: self.symbols.scope_depth(),
+			stack_depth: self.stack.len(),
 			params_hidden: self.params_hidden,
 			emitted_scalar: None,
 			call_result_column: None,
@@ -96,6 +98,7 @@ impl Vm {
 			result: Vec::new(),
 			emitted: Vec::new(),
 			scope_depth: self.symbols.scope_depth(),
+			stack_depth: self.stack.len(),
 			params_hidden: self.params_hidden,
 			emitted_scalar: self.emitted_scalar.take(),
 			call_result_column: self.call_result_column.take(),
@@ -105,6 +108,8 @@ impl Vm {
 
 	pub(crate) fn pop_body_frame(&mut self) -> Result<CallKind, ValueError> {
 		let frame = self.frames.pop().ok_or_else(|| internal_error!("VM call stack underflow"))?;
+		self.symbols.truncate_scopes(frame.scope_depth);
+		self.stack.truncate(frame.stack_depth);
 		self.params_hidden = frame.params_hidden;
 		self.emitted_scalar = frame.emitted_scalar;
 		self.call_result_column = frame.call_result_column;
@@ -137,8 +142,12 @@ impl Vm {
 		let frame = self.frames.pop().ok_or_else(|| internal_error!("VM call stack underflow"))?;
 		self.params_hidden = frame.params_hidden;
 		let mut result = frame.result;
-		let returned = collect_call_result(self, &mut result);
-		self.leave_body(frame.return_ip, frame.emitted_scalar)?;
+		let returned = collect_call_result(self, &mut result, frame.stack_depth);
+		self.symbols.truncate_scopes(frame.scope_depth + 1);
+		self.symbols.exit_scope()?;
+		self.stack.truncate(frame.stack_depth);
+		self.emitted_scalar = frame.emitted_scalar;
+		self.ip = frame.return_ip;
 		match frame.kind {
 			CallKind::Function {
 				name,
@@ -217,6 +226,7 @@ impl Vm {
 	pub(crate) fn unwind_top_frame(&mut self, tx: &mut Transaction<'_>, error: &ValueError) -> Option<CallKind> {
 		let frame = self.frames.pop()?;
 		self.symbols.truncate_scopes(frame.scope_depth);
+		self.stack.truncate(frame.stack_depth);
 		self.params_hidden = frame.params_hidden;
 		self.emitted_scalar = frame.emitted_scalar;
 		self.call_result_column = frame.call_result_column;

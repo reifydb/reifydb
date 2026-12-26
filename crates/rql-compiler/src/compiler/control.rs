@@ -167,7 +167,7 @@ impl InstructionCompiler {
 		self.loop_stack.push(LoopContext {
 			continue_addr: loop_start,
 			break_patches: Vec::new(),
-			scope_depth: self.scope_depth,
+			outer_scope_depth: self.scope_depth - 1,
 		});
 
 		for plan in node.body {
@@ -198,7 +198,7 @@ impl InstructionCompiler {
 		self.loop_stack.push(LoopContext {
 			continue_addr: condition_addr,
 			break_patches: Vec::new(),
-			scope_depth: self.scope_depth,
+			outer_scope_depth: self.scope_depth - 1,
 		});
 
 		for plan in node.body {
@@ -239,7 +239,7 @@ impl InstructionCompiler {
 		self.loop_stack.push(LoopContext {
 			continue_addr: for_next_addr,
 			break_patches: Vec::new(),
-			scope_depth: self.scope_depth,
+			outer_scope_depth: self.scope_depth - 1,
 		});
 
 		for plan in node.body {
@@ -412,7 +412,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_break(&mut self) -> Result<(), ValueError> {
 		let loop_ctx = self.loop_stack.last_mut().ok_or(RqlError::BreakOutsideLoop)?;
-		let exit_scopes = self.scope_depth - loop_ctx.scope_depth;
+		let exit_scopes = self.scope_depth - loop_ctx.outer_scope_depth;
 		let idx = self.emit(Instruction::Break {
 			exit_scopes,
 			addr: 0,
@@ -423,7 +423,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_continue(&mut self) -> Result<(), ValueError> {
 		let loop_ctx = self.loop_stack.last().ok_or(RqlError::ContinueOutsideLoop)?;
-		let exit_scopes = self.scope_depth - loop_ctx.scope_depth;
+		let exit_scopes = self.scope_depth - loop_ctx.outer_scope_depth;
 		let continue_addr = loop_ctx.continue_addr;
 		self.emit(Instruction::Continue {
 			exit_scopes,

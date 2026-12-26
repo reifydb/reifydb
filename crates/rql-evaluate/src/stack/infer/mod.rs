@@ -108,6 +108,17 @@ impl State {
 		}
 	}
 
+	fn exit_scope_keeping_new_names(&mut self) {
+		if self.scopes.len() <= 1 {
+			return;
+		}
+		for (name, typed) in self.scopes.pop().unwrap_or_default() {
+			if !matches!(typed, Typed::Iterator(_)) && self.get(&name).is_none() {
+				self.declare(name, typed);
+			}
+		}
+	}
+
 	fn reassign(&mut self, name: &str, typed: Typed) -> bool {
 		for scope in self.scopes.iter_mut().rev() {
 			if let Some(slot) = scope.iter_mut().find(|(key, _)| key == name) {

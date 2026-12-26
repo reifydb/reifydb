@@ -40,6 +40,7 @@ pub(crate) struct NoInputCalls<'a, 'r, 'tx> {
 	values: Vec<Value>,
 	growing: GrowingRow<'a>,
 	spliced: Vec<(String, Expression)>,
+	results_before: Vec<usize>,
 }
 
 struct BoundArguments {
@@ -57,6 +58,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 			values: Vec::with_capacity(count),
 			growing: context.symbols.memory().growing(),
 			spliced: Vec::new(),
+			results_before: Vec::with_capacity(count),
 		}
 	}
 
@@ -65,6 +67,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		check_arity(&udf.callable.parameters, count, &udf.name, &udf.fragment)?;
 		let arg_expressions = splice_expressions(&udf.arg_expressions, &self.spliced);
 		udf.arg_expressions = arg_expressions;
+		self.results_before.push(self.columns.len());
 		let arguments = self.bind_arguments(&udf)?;
 		let return_type = self.infer_inlinable(&udf, &arguments)?;
 		match return_type {
@@ -76,7 +79,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 	fn bind_arguments(&self, udf: &ExtractedUdf) -> Result<BoundArguments, ValueError> {
 		let session = eval_context_from_query(self.context);
 		let eval_context = session.with_eval_empty();
-		let layout = RowLayout::empty();
+		let layout = RowLayout::overlay(self.columns[self.first_nested_result(udf)..].iter().cloned())?;
 		let count = udf.arg_expressions.len();
 		let mut bound = BoundArguments {
 			args: Vec::with_capacity(count),
@@ -91,6 +94,10 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 			bound.args.push(arg);
 		}
 		Ok(bound)
+	}
+
+	fn first_nested_result(&self, udf: &ExtractedUdf) -> usize {
+		self.results_before[self.results_before.len() - 1 - udf.nested_calls]
 	}
 
 	fn infer_inlinable(
@@ -153,8 +160,9 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		let eval_context = session.with_eval_empty();
 		let mut values = Vec::with_capacity(args.len());
 		let mut growing = self.context.symbols.memory().growing();
+		let current = overlay_row(self.values[self.first_nested_result(udf)..].iter().cloned());
 		for (parameter, arg) in udf.callable.parameters.iter().zip(args) {
-			let value = arg.eval(&overlay_row(Vec::new()), &self.context.statement)?;
+			let value = arg.eval(&current, &self.context.statement)?;
 			let field_type = arg.field_type()?;
 			growing.add(&value)?;
 			values.push(cast_value_to_parameter_type(&eval_context, parameter, value, &field_type)?);

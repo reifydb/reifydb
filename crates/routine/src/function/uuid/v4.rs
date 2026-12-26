@@ -94,4 +94,8 @@ impl Function for UuidV4 {
 	fn arity(&self) -> Arity {
 		Arity::Range(0, 1)
 	}
+
+	fn answers_alike_when_repeated(&self) -> bool {
+		false
+	}
 }

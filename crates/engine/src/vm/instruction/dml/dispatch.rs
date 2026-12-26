@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, mem, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
@@ -33,6 +33,7 @@ use crate::{
 		exec::call::procedure::first_unit,
 		instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 		services::Services,
+		stack::ControlFlow,
 		vm::{
 			Vm,
 			frame::{CallFrame, CallKind, Resume},
@@ -271,19 +272,21 @@ impl Vm {
 				kind: CallKind::Dispatch(dispatch),
 				result,
 				emitted,
+				scope_depth,
 				..
 			}) = self.frames.last_mut()
 			else {
 				return Err(internal_error!("VM dispatch frame missing"));
 			};
 			if let Some(handler) = &mut dispatch.handler {
-				if let Some(next) = handler.units.get(handler.unit + 1) {
+				let returned = !mem::replace(&mut self.control_flow, ControlFlow::Normal).is_normal();
+				if !returned && let Some(next) = handler.units.get(handler.unit + 1) {
 					handler.unit += 1;
 					*body = Arc::clone(&next.instructions);
 					self.ip = 0;
 					return Ok(Resume::Running);
 				}
-				let _ = self.symbols.exit_scope();
+				self.symbols.truncate_scopes(*scope_depth);
 				self.emitted_scalar = None;
 				result.clear();
 				emitted.clear();

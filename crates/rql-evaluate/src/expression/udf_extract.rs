@@ -29,6 +29,7 @@ pub struct ExtractedUdf {
 	pub result_column: Fragment,
 	pub name: String,
 	pub fragment: Fragment,
+	pub nested_calls: usize,
 	_held: Held,
 }
 
@@ -54,6 +55,7 @@ fn rewrite_expr(
 ) -> Expression {
 	match expr {
 		Expression::Call(call) => {
+			let outer_calls = extracted.len();
 			let rewritten_args = rw_vec(&call.args, symbols, counter, extracted);
 			let function_name = call.func.0.text();
 
@@ -64,6 +66,7 @@ fn rewrite_expr(
 				let col_name = Fragment::internal(format!("__udf_{}", counter));
 				*counter += 1;
 
+				let nested_calls = extracted.len() - outer_calls;
 				extracted.push(ExtractedUdf {
 					callable,
 					_held: symbols.memory().hold(captured),
@@ -71,6 +74,7 @@ fn rewrite_expr(
 					result_column: col_name.clone(),
 					name: function_name.to_string(),
 					fragment: call.func.0.clone(),
+					nested_calls,
 				});
 
 				Expression::Column(ColumnExpression(ColumnIdentifier {

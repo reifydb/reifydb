@@ -472,7 +472,7 @@ struct LoopContext {
 
 	break_patches: Vec<usize>,
 
-	scope_depth: usize,
+	outer_scope_depth: usize,
 }
 
 struct InstructionCompiler {

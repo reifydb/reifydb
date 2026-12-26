@@ -73,9 +73,10 @@ impl Vm {
 	}
 
 	pub(crate) fn exec_break(&mut self, exit_scopes: usize, addr: usize) -> Result<(), ValueError> {
-		for _ in 0..exit_scopes {
+		for _ in 1..exit_scopes {
 			self.symbols.exit_scope()?;
 		}
+		self.symbols.exit_scope_keeping_new_names()?;
 		self.ip = addr;
 		Ok(())
 	}
