@@ -19,7 +19,7 @@ use reifydb_value::{
 	},
 };
 
-use super::set::extract_millis;
+use super::set::{NANOS_PER_MILLI, extract_millis, move_clock};
 use crate::procedure::{named_columns, single_row_output};
 
 const EXPECTED_ADVANCE_TYPES: &[ValueType] = &[
@@ -92,40 +92,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockAdvanceProcedure {
 
 		match &ctx.runtime_context.clock {
 			Clock::Mock(mock) => {
-				match arg {
-					Value::Duration(dur) => {
-						if dur.get_months() == 0 && dur.get_days() == 0 {
-							let nanos = dur.get_nanos();
-							if nanos >= 0 {
-								mock.advance_nanos(nanos as u64);
-							} else {
-								let current = u64::try_from(mock.now().to_nanos())
-									.expect(
-										"mock clock is never before the Unix epoch",
-									);
-								let abs_nanos = nanos.unsigned_abs();
-								if abs_nanos > current {
-									return Err(RoutineError::ProcedureExecutionFailed {
-										procedure: Fragment::internal("clock::advance"),
-										reason: "clock cannot be set before Unix epoch".to_string(),
-									});
-								}
-								mock.set_nanos(current - abs_nanos);
-							}
-						} else {
-							let current_dt = mock.now();
-							let new_dt = current_dt.add_duration(dur)?;
-							mock.set_nanos(u64::try_from(new_dt.to_nanos()).map_err(
-								|_| {
-									RoutineError::ProcedureExecutionFailed {
-									procedure: Fragment::internal("clock::advance"),
-									reason: "clock cannot be set before Unix epoch"
-										.to_string(),
-								}
-								},
-							)?);
-						}
-					}
+				let now = mock.now();
+				let target = match arg {
+					Value::Duration(dur) => i128::from(now.add_duration(dur)?.to_nanos()),
 					other => {
 						let millis = extract_millis(other).ok_or_else(|| {
 							RoutineError::ProcedureInvalidArgumentType {
@@ -135,9 +104,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockAdvanceProcedure {
 								actual: ArgumentType::of(other),
 							}
 						})?;
-						mock.advance_millis(millis);
+						millis.saturating_mul(NANOS_PER_MILLI)
+							.saturating_add(i128::from(now.to_nanos()))
 					}
-				}
+				};
+				move_clock(mock, "clock::advance", target)?;
 				let dt = mock.now();
 				Ok(single_row_output([("clock", Value::DateTime(dt))]))
 			}

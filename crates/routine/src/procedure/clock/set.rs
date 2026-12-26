@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
-use reifydb_runtime::context::clock::Clock;
+use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
@@ -95,24 +95,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 			Clock::Mock(mock) => {
 				match arg {
 					Value::DateTime(dt) => {
-						mock.set_nanos(u64::try_from(dt.to_nanos()).map_err(|_| {
-							RoutineError::ProcedureExecutionFailed {
-								procedure: Fragment::internal("clock::set"),
-								reason: "clock cannot be set before Unix epoch"
-									.to_string(),
-							}
-						})?);
+						move_clock(mock, "clock::set", i128::from(dt.to_nanos()))?
 					}
 					Value::Duration(dur) => {
-						let epoch = DateTime::default();
-						let target = epoch.add_duration(dur)?;
-						mock.set_nanos(u64::try_from(target.to_nanos()).map_err(|_| {
-							RoutineError::ProcedureExecutionFailed {
-								procedure: Fragment::internal("clock::set"),
-								reason: "clock cannot be set before Unix epoch"
-									.to_string(),
-							}
-						})?);
+						let target = DateTime::default().add_duration(dur)?;
+						move_clock(mock, "clock::set", i128::from(target.to_nanos()))?;
 					}
 					other => {
 						let millis = extract_millis(other).ok_or_else(|| {
@@ -123,7 +110,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 								actual: ArgumentType::of(other),
 							}
 						})?;
-						mock.set_millis(millis);
+						move_clock(mock, "clock::set", millis.saturating_mul(NANOS_PER_MILLI))?;
 					}
 				}
 				let dt = mock.now();
@@ -137,18 +124,31 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 	}
 }
 
-pub fn extract_millis(value: &Value) -> Option<u64> {
+pub(super) const NANOS_PER_MILLI: i128 = 1_000_000;
+
+pub(super) fn move_clock(clock: &MockClock, procedure: &str, nanos: i128) -> Result<(), RoutineError> {
+	let nanos = i64::try_from(nanos).ok().and_then(|nanos| u64::try_from(nanos).ok()).ok_or_else(|| {
+		RoutineError::ProcedureExecutionFailed {
+			procedure: Fragment::internal(procedure),
+			reason: "clock must stay between 1970-01-01 and 2262-04-11".to_string(),
+		}
+	})?;
+	clock.set_nanos(nanos);
+	Ok(())
+}
+
+pub(super) fn extract_millis(value: &Value) -> Option<i128> {
 	match value {
-		Value::Int8(v) => Some(*v as u64),
-		Value::Int16(v) => Some(*v as u64),
-		Value::Int32(v) => Some(*v as u64),
-		Value::Int64(v) => Some(*v as u64),
-		Value::Int128(v) => Some(*v as u64),
-		Value::Uint8(v) => Some(*v as u64),
-		Value::Uint16(v) => Some(*v as u64),
-		Value::Uint32(v) => Some(*v as u64),
-		Value::Uint64(v) => Some(*v),
-		Value::Uint128(v) => Some(*v as u64),
+		Value::Int8(v) => Some(i128::from(*v)),
+		Value::Int16(v) => Some(i128::from(*v)),
+		Value::Int32(v) => Some(i128::from(*v)),
+		Value::Int64(v) => Some(i128::from(*v)),
+		Value::Int128(v) => Some(*v),
+		Value::Uint8(v) => Some(i128::from(*v)),
+		Value::Uint16(v) => Some(i128::from(*v)),
+		Value::Uint32(v) => Some(i128::from(*v)),
+		Value::Uint64(v) => Some(i128::from(*v)),
+		Value::Uint128(v) => Some(i128::try_from(*v).unwrap_or(i128::MAX)),
 		_ => None,
 	}
 }
