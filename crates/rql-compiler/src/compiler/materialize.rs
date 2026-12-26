@@ -218,6 +218,10 @@ pub(crate) fn materialize_query_plan_with(
 	})
 }
 
+pub(crate) fn refuse_non_query(plan: &PhysicalPlan) -> ValueError {
+	error!(query::not_a_query_input(Fragment::None, physical_plan_kind_name(plan)))
+}
+
 fn physical_plan_kind_name(plan: &PhysicalPlan) -> &'static str {
 	match plan {
 		PhysicalPlan::CreateDeferredView(_) => "CREATE DEFERRED VIEW",
@@ -243,6 +247,7 @@ fn physical_plan_kind_name(plan: &PhysicalPlan) -> &'static str {
 		PhysicalPlan::CreateMigration(_) => "CREATE MIGRATION",
 		PhysicalPlan::Migrate(_) => "MIGRATE",
 		PhysicalPlan::RollbackMigration(_) => "ROLLBACK MIGRATION",
+		PhysicalPlan::CallFunction(_) => "CALL",
 		PhysicalPlan::Dispatch(_) => "DISPATCH",
 		PhysicalPlan::DropNamespace(_) => "DROP NAMESPACE",
 		PhysicalPlan::DropTable(_) => "DROP TABLE",

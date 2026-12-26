@@ -11,10 +11,13 @@ use reifydb_value::error::ValueError;
 use crate::{
 	compiler::{
 		InstructionCompiler, LoopContext,
-		materialize::{is_write, materialize_query_plan},
+		materialize::{is_write, materialize_query_plan, refuse_non_query},
 	},
 	error::RqlError,
-	plan::{physical, physical::PhysicalPlan},
+	plan::{
+		physical,
+		physical::{AppendPhysicalNode, PhysicalPlan},
+	},
 };
 
 impl InstructionCompiler {
@@ -394,9 +397,15 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Window(node))?));
 			}
 
-			other => {
-				self.compile_plan(other)?;
+			PhysicalPlan::Append(
+				node @ AppendPhysicalNode::Query {
+					..
+				},
+			) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Append(node))?));
 			}
+
+			other => return Err(refuse_non_query(&other)),
 		}
 		Ok(())
 	}
