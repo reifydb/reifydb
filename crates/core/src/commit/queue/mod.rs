@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod metrics;
+
 #[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
 use std::thread::Builder;
 use std::{
@@ -13,11 +15,7 @@ use std::{
 	},
 };
 
-use reifydb_model::{
-	common::CommitVersion,
-	interface::catalog::id::durability::Durability,
-	metrics::{collect::MetricsCollector, sample::MetricsSample},
-};
+use reifydb_model::{common::CommitVersion, interface::catalog::id::durability::Durability};
 use reifydb_runtime::{
 	context::clock::{Clock, Instant},
 	sync::rwlock::RwLock,
@@ -90,6 +88,7 @@ pub(crate) struct QueueShared {
 	evicted_floor: AtomicU64,
 	evicted_ceiling: AtomicU64,
 	freed_off_thread: AtomicU64,
+	frees_on_caller: AtomicBool,
 	over_soft_cap: AtomicU64,
 	tracker: WriteTracker,
 	clock: Clock,
@@ -131,11 +130,17 @@ impl CommitQueue {
 				evicted_floor: AtomicU64::new(0),
 				evicted_ceiling: AtomicU64::new(0),
 				freed_off_thread: AtomicU64::new(0),
+				frees_on_caller: AtomicBool::new(false),
 				over_soft_cap: AtomicU64::new(0),
 				tracker: WriteTracker::new(tracker_entries, seed),
 				clock,
 			}),
 		}
+	}
+
+	pub fn without_threads(self) -> Self {
+		self.shared.frees_on_caller.store(true, Ordering::Relaxed);
+		self
 	}
 
 	pub fn write_tracker(&self) -> WriteTracker {
@@ -218,6 +223,9 @@ impl CommitQueue {
 		let FreedEntries(entries) = freed;
 		let bytes: u64 = entries.values().map(|commit| commit.bytes).sum();
 		if entries.len() < FREE_INLINE_ENTRIES && bytes < FREE_INLINE_BYTES {
+			return;
+		}
+		if self.shared.frees_on_caller.load(Ordering::Relaxed) {
 			return;
 		}
 		self.shared.freed_off_thread.fetch_add(1, Ordering::Relaxed);
@@ -468,27 +476,5 @@ fn next_version(version: CommitVersion) -> CommitVersion {
 impl EventListener<PostCommitEvent> for CommitQueue {
 	fn on(&self, event: &PostCommitEvent) {
 		self.publish(event);
-	}
-}
-
-impl MetricsCollector for CommitQueue {
-	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		let (bytes, entries) = {
-			let inner = self.shared.inner.read();
-			(inner.bytes, inner.entries.len() as u64)
-		};
-		let counter = |metric: &'static str, value: &AtomicU64| {
-			MetricsSample::counter("commit_queue", metric, value.load(Ordering::Relaxed))
-		};
-		out.push(MetricsSample::heap("commit_queue", "bytes", ByteSize::from_bytes(bytes)));
-		out.push(MetricsSample::count("commit_queue", "entries", entries));
-		out.push(MetricsSample::count("commit_queue", "released_through", self.released_through().0));
-		out.push(counter("published_entries", &self.shared.published_entries));
-		out.push(counter("pull_hits", &self.shared.pull_hits));
-		out.push(counter("pull_behinds", &self.shared.pull_behinds));
-		out.push(counter("evicted_floor", &self.shared.evicted_floor));
-		out.push(counter("evicted_ceiling", &self.shared.evicted_ceiling));
-		out.push(counter("freed_off_thread", &self.shared.freed_off_thread));
-		out.push(counter("over_soft_cap", &self.shared.over_soft_cap));
 	}
 }
