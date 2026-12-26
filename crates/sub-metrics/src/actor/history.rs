@@ -60,7 +60,7 @@ fn request_parts(request: &Request) -> (&'static str, &RequestFingerprint, &[Sta
 	}
 }
 
-pub(super) fn request_history_row(event: &RequestExecutedEvent) -> Params {
+pub(crate) fn request_history_row(event: &RequestExecutedEvent) -> Params {
 	let (operation, fingerprint, statements) = request_parts(event.request());
 	named([
 		("ts", Value::DateTime(*event.timestamp())),
