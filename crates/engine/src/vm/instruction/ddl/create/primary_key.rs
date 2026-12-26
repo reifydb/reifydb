@@ -1,24 +1,53 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::{HashMap, HashSet};
+
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
+use reifydb_codec::row::{
+	shape::{RowShape, id::RowShapeId},
+	table::EncodedTableRow,
+};
 use reifydb_model::{
 	error::diagnostic::{
 		catalog::{primary_key_invalid_type, table_not_found},
+		index::primary_key_violation,
 		query::column_not_found,
 	},
-	interface::catalog::object::ObjectId,
+	interface::catalog::{id::index::IndexId, key::PrimaryKey, object::ObjectId, table::Table},
+	key::{
+		any::TaggedKey,
+		catalog::index::IndexEntryKey,
+		row::{RowKey, partitioned::PartitionedRowKey},
+	},
+	return_internal_error,
+	value::index::encoded::EncodedIndexKey,
 };
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreatePrimaryKeyNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction::{
+	multi::RangeScope,
+	transaction::{Transaction, admin::AdminTransaction},
+};
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	return_error,
 	value::{Value, constraint::Constraint, value_type::ValueType},
 };
 
-use crate::vm::{instruction::result::result_rows, services::Services};
+use crate::{
+	transaction::operation::table::load_stored_shape,
+	vm::{
+		instruction::{
+			dml::primary_key::{PrimaryKeyEncoder, get_primary_key, primary_key_index},
+			result::result_rows,
+		},
+		services::Services,
+	},
+};
+
+const INDEX_PAGE: usize = 1024;
 
 pub(crate) fn create_primary_key(
 	services: &Services,
@@ -81,6 +110,10 @@ pub(crate) fn create_primary_key(
 			column_ids,
 		},
 	)?;
+	let Some(created) = get_primary_key(&services.catalog, &mut Transaction::Admin(&mut *txn), &table)? else {
+		return_internal_error!("Table {} has no primary key right after it was created", table.name);
+	};
+	index_stored_rows(services, txn, &table, &created, &plan.table)?;
 
 	result_rows(
 		&["operation", "namespace", "table"],
@@ -90,4 +123,75 @@ pub(crate) fn create_primary_key(
 			Value::Utf8(table.name),
 		]],
 	)
+}
+
+fn index_stored_rows(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	table: &Table,
+	primary_key: &PrimaryKey,
+	fragment: &Fragment,
+) -> Result<(), ValueError> {
+	let encoder = PrimaryKeyEncoder::new(primary_key, table)?;
+	let mut shapes: HashMap<RowShapeId, RowShape> = HashMap::new();
+	let mut last: Option<TaggedKey> = None;
+	loop {
+		let range = match table.partition_by.is_empty() {
+			true => RowKey::full_scan(table.id).resume_after(last.as_ref()),
+			false => PartitionedRowKey::full_scan(table.id).resume_after(last.as_ref()),
+		};
+		let page: Vec<_> = txn.range(range, RangeScope::All, INDEX_PAGE)?.collect::<Result<_, ValueError>>()?;
+		let Some(tail) = page.last() else {
+			return Ok(());
+		};
+		last = Some(tail.key.clone());
+
+		let mut keys = Vec::with_capacity(page.len());
+		let mut row_numbers = Vec::with_capacity(page.len());
+		for entry in &page {
+			let row_number = match &entry.key {
+				TaggedKey::Row(key) => key.row,
+				TaggedKey::PartitionedRow(key) => key.row,
+				other => return_internal_error!(
+					"Table {} holds a key {:?} in its rows",
+					table.name,
+					other
+				),
+			};
+			let shape_id = EncodedTableRow::view(&entry.bytes).shape_id();
+			if !shapes.contains_key(&shape_id) {
+				let shape = load_stored_shape(
+					&services.catalog,
+					&mut Transaction::Admin(&mut *txn),
+					table,
+					shape_id,
+				)?;
+				shapes.insert(shape_id, shape);
+			}
+			keys.push(encoder.encode(&shapes[&shape_id], &entry.bytes));
+			row_numbers.push(row_number);
+		}
+		refuse_repeated_keys(txn, table, primary_key, &keys, fragment)?;
+		txn.set(primary_key_index(table, primary_key, keys, &row_numbers))?;
+	}
+}
+
+fn refuse_repeated_keys(
+	txn: &mut AdminTransaction,
+	table: &Table,
+	primary_key: &PrimaryKey,
+	keys: &[EncodedIndexKey],
+	fragment: &Fragment,
+) -> Result<(), ValueError> {
+	let mut seen = HashSet::with_capacity(keys.len());
+	let repeats = keys.iter().any(|key| !seen.insert(key));
+	let entries: Vec<TaggedKey> = keys
+		.iter()
+		.map(|key| IndexEntryKey::new(table.id, IndexId::primary(primary_key.id), key.clone()).into())
+		.collect();
+	if repeats || Transaction::Admin(txn).contains(&entries)?.contains(&true) {
+		let columns = primary_key.columns.iter().map(|column| column.name.clone()).collect();
+		return_error!(primary_key_violation(fragment.clone(), table.name.clone(), columns));
+	}
+	Ok(())
 }
