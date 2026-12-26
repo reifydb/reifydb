@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::iter::once;
+use std::{iter::once, mem};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::{
@@ -21,7 +21,7 @@ use reifydb_model::{
 	internal_err,
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_plan::query::QueryPlan;
+use reifydb_rql_plan::{nodes::FilterNode, query::QueryPlan};
 use reifydb_value::error::ValueError;
 
 pub mod group;
@@ -357,6 +357,15 @@ impl FlowCompiler {
 				kind: "assert",
 			}
 			.into()),
+			QueryPlan::SeriesScan(mut scan) if !scan.absorbed.is_empty() => {
+				let conditions = mem::take(&mut scan.absorbed);
+				let input = Box::new(QueryPlan::SeriesScan(scan));
+				FilterCompiler::from(FilterNode {
+					conditions,
+					input,
+				})
+				.compile(self, txn)
+			}
 			QueryPlan::SeriesScan(series_scan) => SeriesScanCompiler::from(series_scan).compile(self, txn),
 			QueryPlan::RemoteScan(_) => Err(ValueError(Box::new(flow_remote_source_unsupported()))),
 			QueryPlan::RunTests(_) => Err(FlowGraphError::UnsupportedNode {

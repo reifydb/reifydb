@@ -367,6 +367,7 @@ pub struct SeriesScanNode {
 	pub variant_tag: Option<u8>,
 	pub partition: Option<Partition>,
 	pub column_bounds: Vec<ColumnBoundNode>,
+	pub absorbed: Vec<Expression>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

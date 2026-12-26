@@ -132,6 +132,7 @@ impl Compiler {
 					variant_tag: None,
 					partition: None,
 					column_bounds: Vec::new(),
+					absorbed: Vec::new(),
 				}));
 			}
 			ResolvedObject::Queue(resolved_queue) => {

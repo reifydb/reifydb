@@ -41,6 +41,7 @@ pub struct SeriesAccess {
 	pub partition: Option<Partition>,
 	pub partition_keys: Option<Vec<PartitionKey>>,
 	pub column_bounds: Vec<ColumnBoundNode>,
+	pub absorbed: Vec<Expression>,
 	pub starts: Vec<SeriesBound>,
 	pub ends: Vec<SeriesBound>,
 	pub remaining: Vec<Expression>,
@@ -84,6 +85,7 @@ impl SeriesAccess {
 			partition: scan.partition.clone(),
 			partition_keys: None,
 			column_bounds: scan.column_bounds.clone(),
+			absorbed: scan.absorbed.clone(),
 			starts: Vec::new(),
 			ends: Vec::new(),
 			remaining: Vec::new(),
@@ -107,6 +109,7 @@ pub(crate) fn series_scan(source: ResolvedSeries) -> SeriesScanNode {
 		variant_tag: None,
 		partition: None,
 		column_bounds: Vec::new(),
+		absorbed: Vec::new(),
 	}
 }
 
@@ -216,6 +219,7 @@ pub(crate) fn narrow_series(
 			access.key_range_start = predicate.key_start.max(access.key_range_start);
 			access.key_range_end = [predicate.key_end, access.key_range_end].into_iter().flatten().min();
 			access.variant_tag = predicate.variant_tag.or(access.variant_tag);
+			access.absorbed.push(condition.clone());
 			predicate.remaining
 		}
 		None => vec![condition.clone()],
@@ -266,6 +270,7 @@ pub(crate) fn series_plan(source: ResolvedSeries, access: SeriesAccess) -> Physi
 		variant_tag: access.variant_tag,
 		partition: access.partition,
 		column_bounds: access.column_bounds,
+		absorbed: access.absorbed,
 	});
 	let scan = if has_parameters {
 		PhysicalPlan::SeriesParameterScan(SeriesParameterScanNode {
