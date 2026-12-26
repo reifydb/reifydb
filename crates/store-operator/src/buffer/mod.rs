@@ -5,7 +5,7 @@ mod seen;
 
 use std::{
 	cmp::Ordering as KeyOrder,
-	collections::BTreeMap,
+	collections::{BTreeMap, BTreeSet},
 	iter::Peekable,
 	mem,
 	ops::Bound,
@@ -22,13 +22,19 @@ use reifydb_codec::{
 };
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
-	key::operator::{keyspace::KEYSPACES, state::GroupStateKey},
+	key::operator::{
+		keyspace::KEYSPACES,
+		state::{GroupStateKey, group::GroupId},
+	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::byte_size::ByteSize;
 use seen::{Seen, seen_hash};
 
-use crate::types::{BufferedState, OperatorWrite, Scan, StagedWrite};
+use crate::{
+	cache::in_forgotten,
+	types::{BufferedState, OperatorWrite, Scan, StagedWrite},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Pending {
@@ -288,12 +294,17 @@ impl Frozen {
 		self.maps.iter().map(|(operator, _)| *operator).collect()
 	}
 
-	pub(crate) fn writes(&self) -> Vec<(OperatorId, GroupStateKey, StagedWrite)> {
+	pub(crate) fn writes(
+		&self,
+		forgotten: &BTreeSet<(OperatorId, GroupId)>,
+	) -> Vec<(OperatorId, GroupStateKey, StagedWrite)> {
 		let mut writes = Vec::with_capacity(self.maps.iter().map(|(_, rows)| rows.len()).sum());
 		for (operator, rows) in &self.maps {
-			writes.extend(rows.iter().map(|(key, pending)| {
-				(*operator, GroupStateKey::bound_unchecked(key.clone()), pending.staged())
-			}));
+			writes.extend(rows.iter().filter(|(key, _)| !in_forgotten(forgotten, *operator, key)).map(
+				|(key, pending)| {
+					(*operator, GroupStateKey::bound_unchecked(key.clone()), pending.staged())
+				},
+			));
 		}
 		writes
 	}

@@ -142,7 +142,7 @@ impl PointCache {
 			self.counters.retain_nanos.fetch_add(took.as_nanos() as u64, Ordering::Relaxed);
 		}
 		for (operator, key, write) in &batch.writes {
-			if !Self::caches(key) || in_forgotten(&forgotten, *operator, key.as_encoded()) {
+			if !Self::caches(key) {
 				continue;
 			}
 			let entry = (*operator, key.as_encoded().clone());
@@ -189,7 +189,11 @@ impl PointCache {
 	}
 }
 
-fn in_forgotten(forgotten: &BTreeSet<(OperatorId, GroupId)>, operator: OperatorId, key: &EncodedKey) -> bool {
+pub(crate) fn in_forgotten(
+	forgotten: &BTreeSet<(OperatorId, GroupId)>,
+	operator: OperatorId,
+	key: &EncodedKey,
+) -> bool {
 	!forgotten.is_empty()
 		&& OperatorStateKey::decode_inner(key.as_slice())
 			.is_some_and(|(group, _, _)| forgotten.contains(&(operator, group)))

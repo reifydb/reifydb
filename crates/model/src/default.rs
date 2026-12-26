@@ -90,6 +90,8 @@ pub mod store {
 	pub const OPERATOR_BUFFER_BYTES: ByteSize = ByteSize::from_mib(128);
 	pub const OPERATOR_BUFFER_BYTES_TESTING: ByteSize = ByteSize::from_kib(64);
 
+	pub const OPERATOR_PAGE_SIZE: ByteSize = ByteSize::from_kib(1);
+
 	pub const OPERATOR_POINT_CACHE_BYTES: ByteSize = ByteSize::from_mib(32);
 	pub const OPERATOR_POINT_CACHE_BYTES_TESTING: ByteSize = ByteSize::from_mib(4);
 
@@ -105,7 +107,7 @@ pub mod store {
 	pub const MULTI_FILTER_KEYS_MIN: u64 = 16_000_000;
 	pub const MULTI_FILTER_KEYS_MIN_TESTING: u64 = 4_096;
 
-	pub const OPERATOR_WAL_AUTOCHECKPOINT_PAGES: u64 = 1_000_000;
+	pub const OPERATOR_WAL_AUTOCHECKPOINT_PAGES: u64 = 400_000;
 	pub const OPERATOR_WAL_AUTOCHECKPOINT_PAGES_TESTING: u64 = 64;
 }
 

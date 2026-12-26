@@ -564,7 +564,7 @@ fn test_operator_flush_budget_bytes_round_trips_through_display_and_from_str() {
 
 #[test]
 fn test_operator_wal_autocheckpoint_metadata() {
-	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.production_value(), Value::Uint64(1000000));
+	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.production_value(), Value::Uint64(400000));
 	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.expected_types(), &[ValueType::Uint64]);
 	assert!(!ConfigKey::OperatorWalAutocheckpoint.is_optional());
 	assert!(ConfigKey::OperatorWalAutocheckpoint.requires_restart());

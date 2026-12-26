@@ -4,7 +4,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use reifydb_core::event::EventBus;
-use reifydb_model::interface::catalog::config::GetConfig;
+use reifydb_model::{default::store::OPERATOR_PAGE_SIZE, interface::catalog::config::GetConfig};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},
@@ -93,6 +93,7 @@ pub(crate) fn operator_sqlite_config(config: &SqliteConfig) -> SqliteConfig {
 	};
 	SqliteConfig {
 		path,
+		page_size: Some(OPERATOR_PAGE_SIZE),
 		synchronous_mode: Some(SynchronousMode::Full),
 		wal_autocheckpoint: None,
 		..config.clone()

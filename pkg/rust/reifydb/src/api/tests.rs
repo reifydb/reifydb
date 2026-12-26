@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_sqlite::{DbPath, SqliteConfig, SynchronousMode};
+use reifydb_value::byte_size::ByteSize;
 
 use crate::api::{multi_sqlite_config, operator_sqlite_config, single_sqlite_config};
 
@@ -43,4 +44,14 @@ fn operator_db_keeps_its_place_and_takes_only_the_sync_mode_and_checkpoint_from_
 		assert_eq!(config.read_pool_size, user.read_pool_size);
 		assert_eq!(config.cache_size, user.cache_size);
 	}
+}
+
+#[test]
+fn only_operator_db_gets_small_pages() {
+	// Small pages double the multi file, and full size pages write far more operator bytes per flush.
+	let user = SqliteConfig::new("/data/app.reifydb").page_size(ByteSize::from_kib(8));
+
+	assert_eq!(operator_sqlite_config(&user).page_size, Some(ByteSize::from_kib(1)));
+	assert_eq!(multi_sqlite_config(&user).page_size, Some(ByteSize::from_kib(8)));
+	assert_eq!(single_sqlite_config(&user).page_size, Some(ByteSize::from_kib(8)));
 }

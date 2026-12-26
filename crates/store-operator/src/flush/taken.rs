@@ -11,7 +11,8 @@ pub(crate) struct Taken {
 
 impl Taken {
 	pub(crate) fn collect(&mut self) {
-		self.batch.writes = self.frozen.writes();
+		let forgotten = self.batch.forgotten.iter().copied().collect();
+		self.batch.writes = self.frozen.writes(&forgotten);
 		self.batch.operator_queues = self.queues.iter().flat_map(FrozenOperatorQueues::changes).collect();
 	}
 }

@@ -3,11 +3,15 @@
 
 use std::{
 	panic::{AssertUnwindSafe, catch_unwind},
+	slice::from_ref,
 	sync::Arc,
 };
 
 use reifydb_core::interface::store::WalFloorCheckpoint;
-use reifydb_model::interface::catalog::flow::OperatorId;
+use reifydb_model::{
+	interface::catalog::flow::OperatorId,
+	key::operator::state::{GroupStateKey, group::GroupId},
+};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
@@ -19,14 +23,20 @@ use crate::{
 	config::{BufferLimits, OperatorPersistentConfig},
 	flush::FlushProbe,
 	hooks::{Continue, FlushHooks, NoFaults},
-	persistent::Fetch,
+	persistent::{
+		Fetch,
+		sqlite::tests::{group, latest, left, right},
+	},
 	store::{
 		buffered_disk::BufferedDiskOperatorStore,
 		tests::buffered_disk::{buffered_disk, insert, row, state},
 	},
+	types::OperatorWrite,
 };
 
 const OP: OperatorId = OperatorId(31);
+
+const NEIGHBOUR: OperatorId = OperatorId(32);
 
 #[derive(Default)]
 struct RecordingFloor {
@@ -165,4 +175,83 @@ fn crossing_the_dirty_limit_wakes_the_flusher_once_until_the_flush_settles() {
 	)
 	.unwrap();
 	assert_eq!(pressure(&seen), 2, "a settled flush must re-arm the wake for the next crossing");
+}
+
+fn set(operator: OperatorId, key: GroupStateKey, body: &str) -> OperatorWrite {
+	OperatorWrite::Insert {
+		operator,
+		key,
+		post: row(body),
+	}
+}
+
+fn commit(store: &BufferedDiskOperatorStore, writes: &[OperatorWrite], forgets: &[(OperatorId, GroupId)]) {
+	store.apply_batch_with_checkpoints(writes, &[], &[], forgets, None).unwrap();
+}
+
+fn persisted(store: &BufferedDiskOperatorStore) -> u64 {
+	store.flush.metrics(&store.buffer).persisted
+}
+
+#[test]
+fn rows_of_a_group_forgotten_in_the_same_flush_never_reach_the_batch() {
+	// Without the skip every short lived group is written and deleted in one transaction, for nothing.
+	let (store, _guard) = buffered_disk(BufferLimits::default(), FlushProbe::Off, OperatorPersistentConfig::opened);
+	commit(&store, &[set(OP, left(group(7), 1), "a"), set(OP, right(group(7), 1), "b")], &[(OP, group(7))]);
+
+	store.flush_all();
+
+	assert_eq!(persisted(&store), 0, "rows of a forgotten group were handed to sqlite");
+	assert_eq!(store.state_get(OP, &[left(group(7), 1), right(group(7), 1)]).unwrap(), vec![None, None]);
+}
+
+#[test]
+fn a_skip_never_reaches_another_group_another_operator_or_the_root_group() {
+	// A skip that is too wide loses live state without any error.
+	let (store, _guard) = buffered_disk(BufferLimits::default(), FlushProbe::Off, OperatorPersistentConfig::opened);
+	let kept = [(OP, left(group(9), 1)), (NEIGHBOUR, left(group(7), 1)), (OP, latest(group(7)))];
+	let mut writes: Vec<_> = kept.iter().map(|(operator, key)| set(*operator, key.clone(), "kept")).collect();
+	writes.push(set(OP, left(group(7), 1), "doomed"));
+	commit(&store, &writes, &[(OP, group(7))]);
+
+	store.flush_all();
+
+	assert_eq!(persisted(&store), kept.len() as u64, "exactly the live rows must be handed to sqlite");
+	for (operator, key) in kept {
+		assert_eq!(store.persistent.get(operator, from_ref(&key)).unwrap(), vec![Some(row("kept"))]);
+	}
+}
+
+#[test]
+fn a_forget_still_deletes_the_rows_an_earlier_flush_stored() {
+	// Skipping the delete along with the writes would leave the older rows on disk forever.
+	let (store, _guard) = buffered_disk(BufferLimits::default(), FlushProbe::Off, OperatorPersistentConfig::opened);
+	let (old, new) = (left(group(7), 1), left(group(7), 2));
+	commit(&store, &[set(OP, old.clone(), "old")], &[]);
+	store.flush_all();
+	assert_eq!(
+		store.persistent.get(OP, from_ref(&old)).unwrap(),
+		vec![Some(row("old"))],
+		"precondition: the older row is on disk"
+	);
+	commit(&store, &[set(OP, new.clone(), "new")], &[(OP, group(7))]);
+
+	store.flush_all();
+
+	assert_eq!(persisted(&store), 1, "only the first flush had a row to write");
+	assert_eq!(store.persistent.get(OP, &[old, new]).unwrap(), vec![None, None]);
+}
+
+#[test]
+fn a_group_written_again_after_its_forget_was_flushed_is_stored() {
+	// A forget that outlives its own flush would swallow every later row of the group.
+	let (store, _guard) = buffered_disk(BufferLimits::default(), FlushProbe::Off, OperatorPersistentConfig::opened);
+	let key = left(group(7), 1);
+	commit(&store, &[set(OP, key.clone(), "first")], &[(OP, group(7))]);
+	store.flush_all();
+	commit(&store, &[set(OP, key.clone(), "again")], &[]);
+
+	store.flush_all();
+
+	assert_eq!(store.persistent.get(OP, from_ref(&key)).unwrap(), vec![Some(row("again"))]);
 }

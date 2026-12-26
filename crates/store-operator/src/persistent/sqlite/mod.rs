@@ -125,4 +125,4 @@ impl Shutdown for SqlitePersistent {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
