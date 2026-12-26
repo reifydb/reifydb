@@ -100,6 +100,7 @@ pub struct SchedulerHandle {
 	command_tx: Sender<SchedulerCommand>,
 	join_handle: Mutex<Option<JoinHandle<()>>>,
 	scope: CancellationToken,
+	owns_scope: bool,
 	clock: Clock,
 }
 
@@ -177,6 +178,7 @@ impl SchedulerHandle {
 			command_tx,
 			join_handle: Mutex::new(None),
 			scope: CancellationToken::new(),
+			owns_scope: true,
 			clock: Clock::Mock(clock),
 		}
 	}
@@ -195,6 +197,7 @@ impl SchedulerHandle {
 			command_tx,
 			join_handle: Mutex::new(Some(join_handle)),
 			scope: CancellationToken::new(),
+			owns_scope: true,
 			clock,
 		}
 	}
@@ -287,13 +290,16 @@ impl SchedulerHandle {
 			command_tx: self.command_tx.clone(),
 			join_handle: Mutex::new(None),
 			scope,
+			owns_scope: false,
 			clock,
 		}
 	}
 
 	pub fn shutdown(&self) {
 		if let Clock::Mock(clock) = &self.clock {
-			self.scope.cancel();
+			if self.owns_scope {
+				self.scope.cancel();
+			}
 			clock.drop_cancelled_timers();
 		}
 		let Some(handle) = self.join_handle.lock().take() else {
