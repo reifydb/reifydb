@@ -146,6 +146,7 @@ pub(crate) struct Parser {
 	token_index: usize,
 	depth: usize,
 	numbers: Vec<Option<u32>>,
+	condition_start: Option<usize>,
 }
 
 impl Parser {
@@ -155,6 +156,7 @@ impl Parser {
 			token_index: 0,
 			depth: 0,
 			numbers: Vec::new(),
+			condition_start: None,
 		}
 	}
 

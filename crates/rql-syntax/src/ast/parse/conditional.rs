@@ -9,7 +9,7 @@ use crate::{
 		parse::Parser,
 	},
 	print::precedence::Precedence,
-	token::{keyword::Keyword, separator::Separator},
+	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
 impl Parser {
@@ -32,7 +32,7 @@ impl Parser {
 		}
 		self.advance()?;
 
-		let condition = Box::new(self.parse_node(Precedence::None)?);
+		let condition = Box::new(self.parse_condition(|parser| parser.parse_node(Precedence::None))?);
 
 		let then_block = self.parse_block()?;
 
@@ -47,6 +47,38 @@ impl Parser {
 			else_ifs,
 			else_block,
 		})
+	}
+
+	pub(crate) fn parse_condition<T>(
+		&mut self,
+		parse: impl FnOnce(&mut Self) -> Result<T, ValueError>,
+	) -> Result<T, ValueError> {
+		let outer = self.condition_start.replace(self.token_index);
+		let condition = parse(self);
+		self.condition_start = outer;
+		condition
+	}
+
+	pub(crate) fn is_bracketed_condition(&self) -> bool {
+		let Some(start) = self.condition_start else {
+			return false;
+		};
+		if self.tokens.as_slice()[self.token_index + 1].is_operator(Operator::CloseParen) {
+			return false;
+		}
+		let mut open = 0;
+		for token in &self.tokens.as_slice()[start..self.token_index] {
+			match token.kind {
+				TokenKind::Operator(
+					Operator::OpenCurly | Operator::OpenBracket | Operator::OpenParen,
+				) => open += 1,
+				TokenKind::Operator(
+					Operator::CloseCurly | Operator::CloseBracket | Operator::CloseParen,
+				) => open -= 1,
+				_ => {}
+			}
+		}
+		open == 0
 	}
 
 	fn skip_new_line_before_else(&mut self) {
@@ -87,7 +119,7 @@ impl Parser {
 			let else_token = self.advance()?;
 			self.advance()?;
 
-			let condition = Box::new(self.parse_node(Precedence::None)?);
+			let condition = Box::new(self.parse_condition(|parser| parser.parse_node(Precedence::None))?);
 
 			let then_block = self.parse_block()?;
 

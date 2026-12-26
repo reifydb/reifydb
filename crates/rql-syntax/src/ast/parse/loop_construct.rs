@@ -27,7 +27,7 @@ impl Parser {
 
 	pub(crate) fn parse_while(&mut self) -> Result<AstWhile, ValueError> {
 		let token = self.consume_keyword(Keyword::While)?;
-		let condition = Box::new(self.parse_node(Precedence::None)?);
+		let condition = Box::new(self.parse_condition(|parser| parser.parse_node(Precedence::None))?);
 		let body = self.parse_block()?;
 		Ok(AstWhile {
 			token: self.tokens.fragment(&token),
@@ -46,7 +46,7 @@ impl Parser {
 
 		self.consume_keyword(Keyword::In)?;
 
-		let iterable = self.parse_let_value()?;
+		let iterable = self.parse_condition(|parser| parser.parse_let_value())?;
 
 		let body = self.parse_block()?;
 

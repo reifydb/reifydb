@@ -74,7 +74,7 @@ impl Parser {
 				))),
 				Operator::OpenBracket => Ok(Ast::List(self.parse_list()?)),
 				Operator::OpenParen => {
-					if self.is_closure_pattern() {
+					if self.is_closure_pattern() && !self.is_bracketed_condition() {
 						Ok(Ast::Closure(self.parse_closure()?))
 					} else {
 						Ok(Ast::Tuple(self.parse_tuple()?))

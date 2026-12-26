@@ -17,7 +17,7 @@ impl Parser {
 		let subject = if !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly) {
 			None
 		} else {
-			Some(Box::new(self.parse_node(Precedence::None)?))
+			Some(Box::new(self.parse_condition(|parser| parser.parse_node(Precedence::None))?))
 		};
 
 		self.consume_operator(Operator::OpenCurly)?;
