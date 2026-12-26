@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod coalesce;
+pub mod counts;
 mod load;
 pub mod map;
 pub mod metrics;
@@ -183,6 +184,8 @@ impl OperatorQueueStore {
 					queue: spec.id,
 					entries: queue.entries(),
 					bytes: queue.bytes(),
+					rows: queue.rows(),
+					memory: queue.memory(),
 				});
 			}
 		}

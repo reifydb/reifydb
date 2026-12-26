@@ -31,7 +31,10 @@ use reifydb_value::{
 	value::{Value, partition::Partition, system_columns::SystemColumn},
 };
 
-use super::{DurableSink, decoded_input, row_ttl::RowTtl};
+use super::{
+	DurableSink, decoded_input,
+	row_ttl::{RowTtl, source::KeySource},
+};
 use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
 
 mod delete;
@@ -227,7 +230,9 @@ impl DurableSink for SinkSeriesViewOperator {
 			}
 		}
 		if let Some(row_ttl) = &mut self.row_ttl {
-			row_ttl.track(txn, writes)?;
+			for partition in row_ttl.track(txn, writes)? {
+				forget_partition(txn, self.storage.into(), partition, &mut self.verified_partitions)?;
+			}
 		}
 
 		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
@@ -242,10 +247,14 @@ impl DurableSink for SinkSeriesViewOperator {
 			return Ok(None);
 		};
 		let outcome = row_ttl.on_timer(txn, &timer)?;
-		if let Some(partition) = outcome.emptied {
+		for partition in outcome.emptied {
 			forget_partition(txn, self.storage.into(), partition, &mut self.verified_partitions)?;
 		}
 		Ok(outcome.output)
+	}
+
+	fn row_keys(&self) -> Option<KeySource> {
+		self.row_ttl.as_ref().map(RowTtl::keys)
 	}
 }
 

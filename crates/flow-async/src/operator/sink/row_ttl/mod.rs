@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -14,7 +14,8 @@ use reifydb_model::{
 		catalog::{flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility},
 		change::Diffs,
 	},
-	state::timer::TimerKind,
+	key::operator::state::KeyspaceId,
+	state::{row_ttl::address::BlockRow, timer::TimerKind},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -23,14 +24,23 @@ use reifydb_value::{
 
 use crate::{
 	error::FlowAsyncError,
-	operator::{OperatorOutput, sink::announce::announce_removed},
-	transaction::{FlowTransaction, deferred::DeferredTransaction},
+	operator::{
+		OperatorOutput,
+		sink::{
+			announce::announce_removed,
+			row_ttl::{
+				blocks::{pop_due, put_rows},
+				source::KeySource,
+			},
+		},
+	},
+	transaction::{FlowTransaction, deferred::DeferredTransaction, operator_queue::OperatorQueueExtension},
 };
 
-mod batch;
+mod blocks;
 mod due;
-mod keys;
 pub(crate) mod peek;
+pub mod source;
 
 const CUT_PAGE: usize = 1024;
 
@@ -39,24 +49,23 @@ pub struct RowTtl {
 	view: ViewId,
 	ttl: Duration,
 	eviction: EvictionVisibility,
-	partitioned: bool,
+	keys: KeySource,
 }
 
 pub struct TimerOutcome {
 	pub output: Option<OperatorOutput>,
-	pub emptied: Option<Partition>,
+	pub emptied: Vec<Partition>,
 }
 
-pub struct DueCut {
+pub struct CutGroup {
 	pub partition: Option<Partition>,
 	pub rows: Vec<RowNumber>,
 	pub keys: Vec<EncodedKey>,
-	pub emptied: bool,
 }
 
-pub(crate) struct DueEntry {
-	row: RowNumber,
-	key: EncodedKey,
+pub struct DueCut {
+	pub groups: Vec<CutGroup>,
+	pub emptied: Vec<Partition>,
 }
 
 impl RowTtl {
@@ -65,23 +74,24 @@ impl RowTtl {
 		view: ViewId,
 		ttl: Duration,
 		eviction: EvictionVisibility,
-		partitioned: bool,
+		keys: KeySource,
 	) -> Self {
 		Self {
 			operator,
 			view,
 			ttl,
 			eviction,
-			partitioned,
+			keys,
 		}
 	}
 
-	pub fn track(&mut self, txn: &mut DeferredTransaction, writes: RowWrites) -> Result<(), ValueError> {
-		if writes.is_empty() {
-			return Ok(());
-		}
-		let mut entries = Vec::new();
-		let mut added: BTreeMap<Option<Partition>, DateTime> = BTreeMap::new();
+	pub fn track(
+		&mut self,
+		txn: &mut DeferredTransaction,
+		writes: RowWrites,
+	) -> Result<Vec<Partition>, ValueError> {
+		let mut rows = Vec::new();
+		let mut earliest: Option<DateTime> = None;
 		for (row_idx, write) in writes.changes.into_iter().enumerate() {
 			let Some(time) = write.time else {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
@@ -93,47 +103,61 @@ impl RowTtl {
 				continue;
 			}
 			let due = time.saturating_add(self.ttl);
-			added.entry(write.partition.clone()).and_modify(|at| *at = (*at).min(due)).or_insert(due);
-			entries.push((write.partition, due, write.row, write.key));
+			earliest = Some(earliest.map_or(due, |at| at.min(due)));
+			rows.push(BlockRow {
+				row: write.row,
+				due,
+				address: self.keys.address_of(&write.key)?,
+				partition: write.partition,
+			});
 		}
-		self.push(txn, entries)?;
-
-		for (partition, due) in added {
-			let armed = self.armed_due(txn, &partition)?;
-			if armed.is_none_or(|at| due < at) {
-				self.arm(txn, &partition, Some(due))?;
-			}
+		let Some(due) = earliest else {
+			return Ok(Vec::new());
+		};
+		let left = put_rows(txn, self.operator, rows)?;
+		if self.armed_due(txn)?.is_none_or(|at| due < at) {
+			self.arm(txn, Some(due))?;
 		}
-		Ok(())
+		Ok(self.emptied(txn, left))
 	}
 
 	pub fn eviction(&self) -> EvictionVisibility {
 		self.eviction
 	}
 
+	pub fn keys(&self) -> KeySource {
+		self.keys
+	}
+
 	pub fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: &Timer) -> Result<TimerOutcome, ValueError> {
 		let Some(cut) = self.due_cut(txn, timer)? else {
 			return Ok(TimerOutcome {
 				output: None,
-				emptied: None,
+				emptied: Vec::new(),
 			});
 		};
-		let any = !cut.keys.is_empty();
+		let mut rows = Vec::new();
+		let mut keys = Vec::new();
+		for group in cut.groups {
+			rows.extend(group.rows);
+			keys.extend(group.keys);
+		}
+		let any = !keys.is_empty();
 		match self.eviction {
 			EvictionVisibility::Visible if any => {
-				announce_removed(txn, self.view, &cut.keys, &cut.rows)?;
-				txn.pending_mut().remove(cut.keys);
+				announce_removed(txn, self.view, &keys, &rows)?;
+				txn.pending_mut().remove(keys);
 			}
 			EvictionVisibility::Visible => {}
 			EvictionVisibility::Silent => {
-				for key in cut.keys {
+				for key in keys {
 					txn.pending_mut().remove_silent(key);
 				}
 			}
 		}
 		Ok(TimerOutcome {
 			output: any.then(|| OperatorOutput::all(Diffs::new(), timer.due)),
-			emptied: cut.partition.filter(|_| cut.emptied),
+			emptied: cut.emptied,
 		})
 	}
 
@@ -141,40 +165,58 @@ impl RowTtl {
 		if timer.kind != TimerKind::RowTtl {
 			return Ok(None);
 		}
-		let partition = self.timer_partition(&timer.key)?;
 		let line = txn.flow_watermark().map_or(timer.due, |at| at.max(timer.due));
-		let popped = self.pop(txn, &partition, line, CUT_PAGE)?;
-		let view_keys: Vec<EncodedKey> = popped.due.iter().map(|entry| entry.key.clone()).collect();
+		let popped = pop_due(txn, self.operator, line, CUT_PAGE)?;
+		let view_keys: Vec<EncodedKey> = popped.rows.iter().map(|row| self.keys.key(row)).collect();
 		let stored = txn.get(&view_keys)?;
-		let mut handled = HashSet::with_capacity(popped.due.len());
+		let mut left: BTreeSet<Partition> =
+			popped.rows.iter().filter_map(|row| row.partition.clone()).collect();
+		let mut handled = HashSet::with_capacity(popped.rows.len());
 		let mut moved = Vec::new();
-		let mut keys = Vec::new();
-		let mut cut_rows = Vec::new();
+		let mut groups: BTreeMap<Option<Partition>, CutGroup> = BTreeMap::new();
 		let mut next = popped.next;
-		for (entry, stored) in popped.due.into_iter().zip(stored) {
+		for ((row, key), stored) in popped.rows.into_iter().zip(view_keys).zip(stored) {
 			let Some(stored) = stored else {
 				continue;
 			};
-			if !handled.insert(entry.row) {
+			if !handled.insert(row.row) {
 				continue;
 			}
 			let at = stored_time(&stored)?.saturating_add(self.ttl);
 			if at <= line {
-				cut_rows.push(entry.row);
-				keys.push(entry.key);
+				let group = groups.entry(row.partition.clone()).or_insert_with(|| CutGroup {
+					partition: row.partition,
+					rows: Vec::new(),
+					keys: Vec::new(),
+				});
+				group.rows.push(row.row);
+				group.keys.push(key);
 			} else {
 				next = Some(next.map_or(at, |due| due.min(at)));
-				moved.push((partition.clone(), at, entry.row, entry.key));
+				moved.push(BlockRow {
+					due: at,
+					..row
+				});
 			}
 		}
-		self.push(txn, moved)?;
-		self.arm(txn, &partition, next)?;
+		left.extend(put_rows(txn, self.operator, moved)?);
+		self.arm(txn, next)?;
 		Ok(Some(DueCut {
-			partition,
-			rows: cut_rows,
-			keys,
-			emptied: next.is_none(),
+			groups: groups.into_values().collect(),
+			emptied: self.emptied(txn, left),
 		}))
+	}
+
+	fn emptied(&self, txn: &mut DeferredTransaction, left: impl IntoIterator<Item = Partition>) -> Vec<Partition> {
+		left.into_iter()
+			.filter(|partition| {
+				!txn.operator_queue_holds(
+					self.operator,
+					KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+					partition,
+				)
+			})
+			.collect()
 	}
 }
 

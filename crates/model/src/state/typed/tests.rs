@@ -4,7 +4,7 @@
 use reifydb_codec::key::{encode_u64_asc, encode_u128_asc};
 use reifydb_value::{
 	util::hash::Hash128,
-	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use super::{SuffixBytes, typed_key};
@@ -14,7 +14,7 @@ use crate::key::{
 			due::{CustomManagedLatest, CustomManagedLatestKey, RollingAgeOutKey, TumblingSealSuffix},
 			extremum::{Extremum, ExtremumSuffix},
 			join::{JoinLeft, JoinRight},
-			row_ttl::PartitionedRowTtlEntryKey,
+			ringbuffer::PartitionedRingbufferEntryKey,
 		},
 		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		traits::Keyspace,
@@ -191,17 +191,14 @@ fn a_keyspace_addresses_its_own_id_and_not_a_neighbouring_one() {
 	assert_eq!(suffix, encode_u64_asc(5).to_vec());
 }
 
-fn partitioned_entries() -> Vec<PartitionedRowTtlEntryKey> {
+fn partitioned_entries() -> Vec<PartitionedRingbufferEntryKey> {
 	let mut keys = Vec::new();
 	for partition in [&[1u8][..], &[1, 0], &[1, 0, 0xff], &[1, 1], &[2], &[9; 40]] {
-		for due in [0i64, 1, i64::MAX] {
-			for row in [0u64, 7, u64::MAX] {
-				keys.push(PartitionedRowTtlEntryKey {
-					partition: Asc(Partition::from_encoded(partition)),
-					due: Asc(DateTime::from_nanos(due)),
-					first_row: Asc(RowNumber(row)),
-				});
-			}
+		for row in [0u64, 7, 1 << 40, u64::MAX] {
+			keys.push(PartitionedRingbufferEntryKey {
+				partition: Asc(Partition::from_encoded(partition)),
+				row: Asc(RowNumber(row)),
+			});
 		}
 	}
 	keys
@@ -214,7 +211,7 @@ fn a_lower_prefix_of_a_variable_length_suffix_admits_exactly_the_keys_at_or_afte
 		let bytes = key.to_suffix_bytes();
 		for len in 0..=bytes.len() {
 			let prefix = &bytes[..len];
-			let bound = PartitionedRowTtlEntryKey::from_suffix_prefix(prefix, 0x00)
+			let bound = PartitionedRingbufferEntryKey::from_suffix_prefix(prefix, 0x00)
 				.expect("a lower prefix must always translate");
 			for other in &keys {
 				// a cut inside the partition bytes must never admit a key below the cut or drop one
@@ -234,10 +231,10 @@ fn an_upper_prefix_that_ends_on_a_column_admits_every_key_that_extends_it() {
 	let keys = partitioned_entries();
 	for key in &keys {
 		let bytes = key.to_suffix_bytes();
-		let partition_len = bytes.len() - 16;
-		for len in [0, partition_len, partition_len + 3, partition_len + 8, partition_len + 12, bytes.len()] {
+		let partition_len = bytes.len() - 8;
+		for len in [0, partition_len, partition_len + 3, partition_len + 6, bytes.len()] {
 			let prefix = &bytes[..len];
-			let bound = PartitionedRowTtlEntryKey::from_suffix_prefix(prefix, 0xff)
+			let bound = PartitionedRingbufferEntryKey::from_suffix_prefix(prefix, 0xff)
 				.expect("an upper prefix on a column edge must translate");
 			for other in &keys {
 				let encoded = other.to_suffix_bytes();
@@ -255,14 +252,13 @@ fn an_upper_prefix_that_ends_on_a_column_admits_every_key_that_extends_it() {
 
 #[test]
 fn an_upper_prefix_cut_inside_the_variable_length_column_is_refused() {
-	let key = PartitionedRowTtlEntryKey {
+	let key = PartitionedRingbufferEntryKey {
 		partition: Asc(Partition::from_encoded(&[1, 2, 3])),
-		due: Asc(DateTime::from_nanos(1)),
-		first_row: Asc(RowNumber(1)),
+		row: Asc(RowNumber(1)),
 	};
 	let bytes = key.to_suffix_bytes();
 	// no finite key is the largest one under a cut partition, so a guess here must never be returned.
-	assert_eq!(PartitionedRowTtlEntryKey::from_suffix_prefix(&bytes[..2], 0xff), None);
+	assert_eq!(PartitionedRingbufferEntryKey::from_suffix_prefix(&bytes[..2], 0xff), None);
 }
 
 #[test]

@@ -21,7 +21,10 @@ use reifydb_model::{
 };
 use reifydb_value::error::ValueError;
 
-use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
+use crate::{
+	operator::{OperatorOutput, sink::row_ttl::source::KeySource},
+	transaction::deferred::DeferredTransaction,
+};
 
 pub trait DurableSink: Send {
 	fn id(&self) -> OperatorId;
@@ -36,6 +39,10 @@ pub trait DurableSink: Send {
 		_timer: Timer,
 	) -> Result<Option<OperatorOutput>, ValueError> {
 		Ok(None)
+	}
+
+	fn row_keys(&self) -> Option<KeySource> {
+		None
 	}
 }
 

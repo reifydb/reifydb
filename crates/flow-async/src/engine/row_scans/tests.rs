@@ -12,7 +12,7 @@ use reifydb_model::{
 	interface::catalog::{
 		flow::OperatorId, id::object::ViewId, ringbuffer::EvictionVisibility, storage::StorageId,
 	},
-	key::row::RowKey,
+	key::row::{RowKey, partitioned::PartitionedRowKey},
 	state::timer::TimerKind,
 };
 use reifydb_store_operator::store::OperatorStore;
@@ -24,7 +24,10 @@ use reifydb_value::{
 
 use super::{ROW_SCAN_ROWS, RowScans};
 use crate::{
-	operator::sink::row_ttl::RowTtl,
+	operator::sink::row_ttl::{
+		RowTtl,
+		source::{AddressKind, KeySource},
+	},
 	transaction::{FlowTransaction, substrate::tests::persist, tests::FlowTxn},
 };
 
@@ -35,12 +38,27 @@ fn line() -> DateTime {
 	DateTime::from_nanos(10_000 * 1_000_000_000)
 }
 
+fn source(partitioned: bool) -> KeySource {
+	KeySource {
+		storage: VIEW,
+		kind: AddressKind::Row,
+		partitioned,
+	}
+}
+
 fn ttl(partitioned: bool) -> RowTtl {
-	RowTtl::new(OP, ViewId(1), Duration::from_seconds_const(1), EvictionVisibility::Silent, partitioned)
+	RowTtl::new(OP, ViewId(1), Duration::from_seconds_const(1), EvictionVisibility::Silent, source(partitioned))
 }
 
 fn key(row: u64) -> EncodedKey {
 	RowKey::encoded(VIEW, RowNumber(row))
+}
+
+fn key_in(partition: &Option<Partition>, row: u64) -> EncodedKey {
+	match partition {
+		Some(partition) => PartitionedRowKey::encoded(VIEW, partition.clone(), RowNumber(row)),
+		None => key(row),
+	}
 }
 
 fn row_at(seconds: i64) -> EncodedBytes {
@@ -57,9 +75,9 @@ fn queue(
 	let mut txn = engine.flow_txn().deferred();
 	let changes = rows
 		.map(|(partition, row)| RowWrite {
+			key: key_in(&partition, row),
 			partition,
 			row: RowNumber(row),
-			key: key(row),
 			time: Some(DateTime::from_nanos(1_000_000_000)),
 			previous: None,
 		})
@@ -99,15 +117,18 @@ fn a_fire_is_admitted_only_after_its_rows_were_scanned() {
 	let mut scans = scans();
 	let due = timer(EncodedKey::new(Vec::new()));
 
-	assert!(!scans.admit(OP, &due, line()));
+	assert!(!scans.admit(OP, &due, Some(source(false)), line()));
 	let asked = scans.request(&store).unwrap().expect("a held timer must be asked for").keys;
 	assert_eq!(asked, vec![key(1), key(2), key(3)]);
-	assert!(!scans.admit(OP, &due, line()), "a scan without an answer must not admit the fire");
+	assert!(
+		!scans.admit(OP, &due, Some(source(false)), line()),
+		"a scan without an answer must not admit the fire"
+	);
 	assert!(scans.request(&store).unwrap().is_none(), "one scan at a time");
 
 	scans.accept(asked.into_iter().map(|key| (key, Some(row_at(1)))).collect());
-	assert!(scans.admit(OP, &due, line()));
-	assert!(!scans.admit(OP, &due, line()), "three rows are one page, so exactly one fire");
+	assert!(scans.admit(OP, &due, Some(source(false)), line()));
+	assert!(!scans.admit(OP, &due, Some(source(false)), line()), "three rows are one page, so exactly one fire");
 }
 
 #[test]
@@ -119,12 +140,12 @@ fn one_scan_admits_at_most_its_row_limit() {
 	let mut scans = scans();
 	let due = timer(EncodedKey::new(Vec::new()));
 
-	assert!(!scans.admit(OP, &due, line()));
+	assert!(!scans.admit(OP, &due, Some(source(false)), line()));
 	let asked = scans.request(&store).unwrap().unwrap().keys;
 	assert_eq!(asked.len(), ROW_SCAN_ROWS);
 	scans.accept(Vec::new());
 
-	let fires = (0..100).take_while(|_| scans.admit(OP, &due, line())).count();
+	let fires = (0..100).take_while(|_| scans.admit(OP, &due, Some(source(false)), line())).count();
 	assert_eq!(fires, ROW_SCAN_ROWS / 1_024, "each fire cuts one page of 1024 rows");
 }
 
@@ -132,22 +153,20 @@ fn one_scan_admits_at_most_its_row_limit() {
 fn small_partitions_share_one_scan() {
 	// One scan per partition would expire a few rows per commit and never catch up.
 	let engine = TestEngine::new();
-	let partition = |n: u64| Partition::from_encoded(&[n as u8]);
-	let store = queue(&engine, true, (1..=50).map(|row| (Some(partition(row)), row)));
+	let partition = |n: u64| Some(Partition::from_encoded(&[n as u8]));
+	let store = queue(&engine, true, (1..=50).map(|row| (partition(row), row)));
 	let mut scans = scans();
-	let timers: Vec<Timer> = (1..=50).map(|n| timer(ttl(true).timer_key(&Some(partition(n))))).collect();
-	for timer in &timers {
-		assert!(!scans.admit(OP, timer, line()));
-	}
+	let due = timer(ttl(true).timer_key());
+	assert!(!scans.admit(OP, &due, Some(source(true)), line()));
 
 	let mut asked = scans.request(&store).unwrap().unwrap().keys;
 	asked.sort();
-	let mut all: Vec<EncodedKey> = (1..=50).map(key).collect();
+	let mut all: Vec<EncodedKey> = (1..=50).map(|row| key_in(&partition(row), row)).collect();
 	all.sort();
 	assert_eq!(asked, all);
 	scans.accept(Vec::new());
 
-	assert!(timers.iter().all(|timer| scans.admit(OP, timer, line())));
+	assert!(scans.admit(OP, &due, Some(source(true)), line()), "the one timer of the view must be admitted");
 }
 
 #[test]
@@ -156,7 +175,7 @@ fn a_row_written_before_or_after_the_answer_is_never_served_from_it() {
 	let engine = TestEngine::new();
 	let store = queue(&engine, false, (1..=3).map(|row| (None, row)));
 	let mut scans = scans();
-	scans.admit(OP, &timer(EncodedKey::new(Vec::new())), line());
+	scans.admit(OP, &timer(EncodedKey::new(Vec::new())), Some(source(false)), line());
 	let asked = scans.request(&store).unwrap().unwrap().keys;
 
 	let mut refreshed = Pending::new();
@@ -181,7 +200,7 @@ fn a_cut_of_scanned_rows_reads_nothing_from_the_store() {
 	let store = queue(&engine, false, (1..=3).map(|row| (None, row)));
 	let mut scans = scans();
 	let due = timer(EncodedKey::new(Vec::new()));
-	scans.admit(OP, &due, line());
+	scans.admit(OP, &due, Some(source(false)), line());
 	let asked = scans.request(&store).unwrap().unwrap().keys;
 	scans.accept(asked.into_iter().map(|key| (key, Some(row_at(1)))).collect());
 
@@ -190,6 +209,7 @@ fn a_cut_of_scanned_rows_reads_nothing_from_the_store() {
 	let before = txn.storage_counts.get_many_calls;
 	let cut = ttl(false).due_cut(&mut txn, &due).unwrap().unwrap();
 
-	assert_eq!(cut.keys, vec![key(1), key(2), key(3)]);
+	assert_eq!(cut.groups.len(), 1);
+	assert_eq!(cut.groups[0].keys, vec![key(1), key(2), key(3)]);
 	assert_eq!(txn.storage_counts.get_many_calls, before, "a scanned row must not be read again");
 }

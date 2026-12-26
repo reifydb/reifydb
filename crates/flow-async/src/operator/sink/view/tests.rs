@@ -31,6 +31,7 @@ use reifydb_model::{
 				object::{NamespaceId, ViewId},
 			},
 			ringbuffer::EvictionVisibility,
+			storage::StorageId,
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
@@ -63,7 +64,14 @@ use reifydb_value::value::{
 };
 
 use crate::{
-	operator::sink::{DurableSink, row_ttl::RowTtl, view::SinkTableViewOperator},
+	operator::sink::{
+		DurableSink,
+		row_ttl::{
+			RowTtl,
+			source::{AddressKind, KeySource},
+		},
+		view::SinkTableViewOperator,
+	},
 	transaction::{
 		FlowTransaction,
 		deferred::{DeferredTransaction, tests::StorageCounts},
@@ -236,12 +244,16 @@ fn a_row_updated_after_its_number_was_given_up_still_expires() {
 		ViewId(1),
 		Duration::from_hours(1).unwrap(),
 		EvictionVisibility::Visible,
-		false,
+		KeySource {
+			storage: StorageId::View(ViewId(1)),
+			kind: AddressKind::Row,
+			partitioned: false,
+		},
 	);
 	let timer = |due| Timer {
 		due: DateTime::from_nanos(due),
 		kind: TimerKind::RowTtl,
-		key: ttl.timer_key(&None),
+		key: ttl.timer_key(),
 	};
 	let (first, second) = (timer(T0 + HOUR), timer(later + HOUR));
 	let mut sink = SinkTableViewOperator::new(test_sink().with_input_layout(Some(input_layout())), ttl);

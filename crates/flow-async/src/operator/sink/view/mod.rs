@@ -6,7 +6,10 @@ use reifydb_flow_window::timer::Timer;
 use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_value::error::ValueError;
 
-use super::{DurableSink, decoded_input, row_ttl::RowTtl};
+use super::{
+	DurableSink, decoded_input,
+	row_ttl::{RowTtl, source::KeySource},
+};
 use crate::{operator::OperatorOutput, transaction::deferred::DeferredTransaction};
 
 impl DurableSink for TableSink {
@@ -62,7 +65,9 @@ impl DurableSink for SinkTableViewOperator {
 			self.sink.view().columns(),
 		)?;
 		let writes = self.sink.apply(txn, &layout, change)?;
-		self.row_ttl.track(txn, writes)?;
+		for partition in self.row_ttl.track(txn, writes)? {
+			self.sink.forget_partition(txn, partition)?;
+		}
 		Ok(Change::from_flow(self.sink.id(), version, Vec::new(), changed_at))
 	}
 
@@ -72,10 +77,14 @@ impl DurableSink for SinkTableViewOperator {
 		timer: Timer,
 	) -> Result<Option<OperatorOutput>, ValueError> {
 		let outcome = self.row_ttl.on_timer(txn, &timer)?;
-		if let Some(partition) = outcome.emptied {
+		for partition in outcome.emptied {
 			self.sink.forget_partition(txn, partition)?;
 		}
 		Ok(outcome.output)
+	}
+
+	fn row_keys(&self) -> Option<KeySource> {
+		Some(self.row_ttl.keys())
 	}
 }
 

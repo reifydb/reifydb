@@ -16,8 +16,15 @@ use reifydb_value::error::ValueError;
 use crate::{
 	engine::FlowEngineInner,
 	operator::sink::{
-		BoxedDurableSink, queue_view::SinkQueueViewOperator, ringbuffer_view::SinkRingBufferViewOperator,
-		row_ttl::RowTtl, series_view::SinkSeriesViewOperator, view::SinkTableViewOperator,
+		BoxedDurableSink,
+		queue_view::SinkQueueViewOperator,
+		ringbuffer_view::SinkRingBufferViewOperator,
+		row_ttl::{
+			RowTtl,
+			source::{AddressKind, KeySource},
+		},
+		series_view::SinkSeriesViewOperator,
+		view::SinkTableViewOperator,
 	},
 };
 
@@ -44,7 +51,12 @@ impl FlowEngineInner {
 		)
 		.with_input_layout(input_layout);
 		let partitioned = !resolved.def().partition_by().is_empty();
-		let boxed: BoxedDurableSink = match self.row_ttl(txn, view, operator_id, partitioned)? {
+		let kind = if resolved.def().sort().is_empty() {
+			AddressKind::Row
+		} else {
+			AddressKind::Sorted
+		};
+		let boxed: BoxedDurableSink = match self.row_ttl(txn, view, operator_id, kind, partitioned)? {
 			Some(row_ttl) => Box::new(SinkTableViewOperator::new(sink, row_ttl)),
 			None => Box::new(sink),
 		};
@@ -57,6 +69,7 @@ impl FlowEngineInner {
 		txn: &mut Transaction<'_>,
 		view: ViewId,
 		operator_id: OperatorId,
+		kind: AddressKind,
 		partitioned: bool,
 	) -> Result<Option<RowTtl>, ValueError> {
 		let Some(ttl) = self
@@ -67,7 +80,12 @@ impl FlowEngineInner {
 			return Ok(None);
 		};
 		let eviction = self.catalog.find_ttl_eviction(&mut txn.reborrow(), StorageId::View(view))?;
-		Ok(Some(RowTtl::new(operator_id, view, ttl.duration, eviction, partitioned)))
+		let keys = KeySource {
+			storage: StorageId::View(view),
+			kind,
+			partitioned,
+		};
+		Ok(Some(RowTtl::new(operator_id, view, ttl.duration, eviction, keys)))
 	}
 
 	#[inline]
@@ -96,7 +114,7 @@ impl FlowEngineInner {
 			self.runtime_context.clone(),
 		)
 		.with_input_layout(input_layout);
-		if let Some(row_ttl) = self.row_ttl(txn, view, operator_id, partitioned)? {
+		if let Some(row_ttl) = self.row_ttl(txn, view, operator_id, AddressKind::Row, partitioned)? {
 			sink = sink.with_row_ttl(row_ttl);
 		}
 		self.durable_sinks.insert((flow.id, operator_id), Box::new(sink));
@@ -151,7 +169,7 @@ impl FlowEngineInner {
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
-		let row_ttl = self.row_ttl(txn, view, operator_id, !partition_by.is_empty())?;
+		let row_ttl = self.row_ttl(txn, view, operator_id, AddressKind::Series, !partition_by.is_empty())?;
 		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
 		let sink = SinkSeriesViewOperator::new(
 			operator_id,

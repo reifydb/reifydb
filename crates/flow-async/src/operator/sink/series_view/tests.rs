@@ -49,7 +49,10 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	operator::sink::tests::{emit_sym_column, emit_syms, rendered_emits},
+	operator::sink::{
+		row_ttl::source::{AddressKind, KeySource},
+		tests::{emit_sym_column, emit_syms, rendered_emits},
+	},
 	transaction::{deferred::tests::StorageCounts, tests::FlowTxn},
 };
 
@@ -199,7 +202,7 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		row_shape_from_columns(RowFamily::Series, resolved.def().columns()),
 		RowShapeId(1),
 	);
-	SinkSeriesViewOperator::new(
+	let sink = SinkSeriesViewOperator::new(
 		OperatorId(1),
 		resolved,
 		shape,
@@ -207,13 +210,18 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		vec![PartitionColumn::stored("region")],
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
-	.with_input_layout(Some(region_layout()))
-	.with_row_ttl(RowTtl::new(
+	.with_input_layout(Some(region_layout()));
+	let keys = KeySource {
+		storage: sink.storage,
+		kind: AddressKind::Series,
+		partitioned: true,
+	};
+	sink.with_row_ttl(RowTtl::new(
 		OperatorId(1),
 		ViewId(1),
 		Duration::from_hours(1).unwrap(),
 		EvictionVisibility::Visible,
-		true,
+		keys,
 	))
 }
 
@@ -253,7 +261,7 @@ fn a_series_view_partition_whose_last_row_expires_loses_its_registry_row_until_i
 	let timer = Timer {
 		due: DateTime::from_nanos(HOUR_NANOS),
 		kind: TimerKind::RowTtl,
-		key: sink.row_ttl.as_ref().unwrap().timer_key(&Some(partition)),
+		key: sink.row_ttl.as_ref().unwrap().timer_key(),
 	};
 	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
 

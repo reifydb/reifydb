@@ -32,28 +32,34 @@ use crate::{
 
 impl SinkRingBufferViewOperator {
 	pub(crate) fn cut_due(&mut self, txn: &mut DeferredTransaction, cut: DueCut) -> Result<bool, ValueError> {
-		if cut.rows.is_empty() {
+		if cut.groups.is_empty() {
 			return Ok(false);
 		}
 		let mut ring = Ring::new(self.capacity);
-		let released = RingMetadata::new(&mut *txn, self.storage).release(
-			&*self,
-			&mut ring,
-			&[(cut.partition.clone(), cut.rows.clone())],
-		)?;
-		let mut rows = Vec::with_capacity(cut.rows.len());
-		let mut keys: Vec<EncodedKey> = Vec::with_capacity(cut.rows.len());
-		for ((row, key), removed) in cut.rows.into_iter().zip(cut.keys).zip(released.into_iter().flatten()) {
-			if removed.is_some() {
-				rows.push(row);
-				keys.push(key);
+		let mut keys: Vec<Vec<EncodedKey>> = Vec::with_capacity(cut.groups.len());
+		let mut requests = Vec::with_capacity(cut.groups.len());
+		for group in cut.groups {
+			keys.push(group.keys);
+			requests.push((group.partition, group.rows));
+		}
+		let removed = RingMetadata::new(&mut *txn, self.storage).release(&*self, &mut ring, &requests)?;
+		let mut rows = Vec::new();
+		let mut removed_keys: Vec<EncodedKey> = Vec::new();
+		let mut released = Vec::new();
+		for (((partition, cut_rows), cut_keys), removed) in requests.into_iter().zip(keys).zip(removed) {
+			for ((row, key), removed) in cut_rows.into_iter().zip(cut_keys).zip(removed) {
+				if removed.is_some() {
+					rows.push(row);
+					removed_keys.push(key);
+					released.push((partition.clone(), row));
+				}
 			}
 		}
+		let keys = removed_keys;
 		if keys.is_empty() {
 			self.save_ring(txn, &ring)?;
 			return Ok(false);
 		}
-		let released: Vec<_> = rows.iter().map(|&row| (cut.partition.clone(), row)).collect();
 		let mut removes = Vec::with_capacity(released.len() * 2);
 		self.release_rows(txn, &released, &mut removes)?;
 		self.state_remove(txn, &removes)?;

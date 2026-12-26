@@ -20,6 +20,7 @@ use crate::{
 		sink::{
 			DurableSink, decoded_input,
 			ringbuffer_view::{SinkRingBufferViewOperator, codec::sequence_ordered_runs},
+			row_ttl::{RowTtl, source::KeySource},
 		},
 	},
 	transaction::deferred::DeferredTransaction,
@@ -135,5 +136,9 @@ impl DurableSink for SinkRingBufferViewOperator {
 			return Ok(Some(OperatorOutput::all(Diffs::new(), timer.due)));
 		}
 		Ok(None)
+	}
+
+	fn row_keys(&self) -> Option<KeySource> {
+		self.row_ttl.as_ref().map(RowTtl::keys)
 	}
 }

@@ -240,7 +240,7 @@ fn carries_its_group<K: Keyspace>() {
 }
 
 #[test]
-fn the_queue_ids_fill_0xe0_to_0xe9_in_slot_order() {
+fn the_queue_ids_fill_0xe0_to_0xe8_in_slot_order() {
 	// The slot is read straight off the id, so a queue out of place lands in another queue's map.
 	for (index, spec) in OPERATOR_QUEUES.iter().enumerate() {
 		assert_eq!(spec.id.0 as usize, 0xE0 + index, "{} sits outside its slot in the queue block", spec.name);
@@ -249,7 +249,7 @@ fn the_queue_ids_fill_0xe0_to_0xe9_in_slot_order() {
 	for raw in 0..=u8::MAX {
 		assert_eq!(
 			KeyspaceId(raw).is_operator_queue(),
-			(0xE0..=0xE9).contains(&raw),
+			(0xE0..=0xE8).contains(&raw),
 			"{:#04x} must be a queue exactly when it sits in the queue block",
 			raw
 		);

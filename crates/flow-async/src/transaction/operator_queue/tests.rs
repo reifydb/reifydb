@@ -9,18 +9,24 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		operator::{
-			keyspace::row_ttl::{
-				PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey,
-			},
+			keyspace::row_ttl::{RowTtlEntry, RowTtlEntryKey},
 			state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange},
 		},
 		typed::direction::Asc,
 	},
-	state::{batch::StateBatch, operator_queue::DueOperatorQueue, typed::SuffixBytes},
+	state::{
+		batch::StateBatch,
+		operator_queue::DueOperatorQueue,
+		row_ttl::{
+			address::{BlockRow, RowAddress},
+			block::Block,
+		},
+		typed::SuffixBytes,
+	},
 };
 use reifydb_store_operator::api::StateRead;
 use reifydb_testing::engine::TestEngine;
-use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
+use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use crate::transaction::{
 	FlowTransaction,
@@ -36,7 +42,6 @@ const OP: OperatorId = OperatorId(11);
 const ROW_TTL: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY;
 
 type RowTtlQueue = DueOperatorQueue<RowTtlEntry>;
-type PartitionedQueue = DueOperatorQueue<PartitionedRowTtlEntry>;
 
 fn key(due: u64, row: u64) -> RowTtlEntryKey {
 	RowTtlEntryKey {
@@ -45,24 +50,27 @@ fn key(due: u64, row: u64) -> RowTtlEntryKey {
 	}
 }
 
-fn partitioned(partition: u8, due: u64, row: u64) -> PartitionedRowTtlEntryKey {
-	PartitionedRowTtlEntryKey {
-		partition: Asc(Partition::from_encoded(&[partition])),
-		due: Asc(DateTime::from_order(due)),
-		first_row: Asc(RowNumber(row)),
-	}
-}
-
-fn lead(partition: u8, due: u64) -> (Partition, DateTime) {
-	(Partition::from_encoded(&[partition]), DateTime::from_order(due))
-}
-
 fn at(due: u64) -> DateTime {
 	DateTime::from_order(due)
 }
 
 fn payload(body: &[u8]) -> EncodedPodRow {
 	EncodedPodRow::new(body)
+}
+
+fn block(due: u64, rows: &[u64]) -> EncodedPodRow {
+	let due = DateTime::from_order(due);
+	let mut rows = rows.iter().map(|row| BlockRow {
+		row: RowNumber(*row),
+		due,
+		partition: None,
+		address: RowAddress::Row,
+	});
+	let mut block = Block::of(due, rows.next().expect("a block holds a row"));
+	for row in rows {
+		block.put(row);
+	}
+	block.encode()
 }
 
 fn scoped(key: &RowTtlEntryKey) -> EncodedKey {
@@ -81,7 +89,11 @@ fn queue(txn: &mut DeferredTransaction) -> TxnOperatorQueue<'_, DeferredTransact
 }
 
 fn arm_all(txn: &mut DeferredTransaction, keys: &[RowTtlEntryKey]) {
-	RowTtlQueue::arm(&mut queue(txn), keys.iter().map(|key| (*key, payload(b"row"))).collect()).unwrap();
+	RowTtlQueue::arm(
+		&mut queue(txn),
+		keys.iter().map(|key| (*key, block(key.due.0.to_order(), &[key.first_row.0.0]))).collect(),
+	)
+	.unwrap();
 }
 
 fn committed(engine: &TestEngine, keys: &[RowTtlEntryKey]) {
@@ -108,7 +120,7 @@ fn a_push_is_visible_to_the_same_txn_before_commit() {
 	// Reads must go to the txn copy; a read of the shared store would miss an arm made earlier in this step.
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
-	RowTtlQueue::arm(&mut queue(&mut txn), vec![(key(20, 1), payload(b"a"))]).unwrap();
+	RowTtlQueue::arm(&mut queue(&mut txn), vec![(key(20, 1), block(20, &[1]))]).unwrap();
 	assert_eq!(RowTtlQueue::earliest(&mut queue(&mut txn)).unwrap(), Some(key(20, 1)));
 }
 
@@ -132,7 +144,7 @@ fn a_dropped_txn_leaves_the_shared_queue_store_as_it_was() {
 	{
 		let mut txn = engine.flow_txn().deferred();
 		RowTtlQueue::pop_due(&mut queue(&mut txn), &at(20), usize::MAX).unwrap();
-		RowTtlQueue::arm(&mut queue(&mut txn), vec![(key(5, 9), payload(b"new"))]).unwrap();
+		RowTtlQueue::arm(&mut queue(&mut txn), vec![(key(5, 9), block(5, &[9]))]).unwrap();
 	}
 	let shared = engine.inner().operator_state().operator_queue_snapshot(OP, ROW_TTL);
 	assert_eq!(shared.entries(), 2);
@@ -148,7 +160,7 @@ fn a_txn_after_commit_and_apply_sees_the_committed_pops_and_pushes() {
 	committed(&engine, &[key(10, 1)]);
 	let mut first = engine.flow_txn().deferred();
 	RowTtlQueue::pop_due(&mut queue(&mut first), &at(10), usize::MAX).unwrap();
-	RowTtlQueue::arm(&mut queue(&mut first), vec![(key(30, 2), payload(b"b"))]).unwrap();
+	RowTtlQueue::arm(&mut queue(&mut first), vec![(key(30, 2), block(30, &[2]))]).unwrap();
 	persist(&engine.inner().operator_state(), &first.take_pending());
 	let mut second = engine.flow_txn().deferred();
 	assert_eq!(RowTtlQueue::earliest(&mut queue(&mut second)).unwrap(), Some(key(30, 2)));
@@ -173,37 +185,6 @@ fn earliest_moves_to_the_next_live_lead_once_a_whole_lead_is_popped() {
 	arm_all(&mut txn, &[key(10, 1), key(10, 2), key(40, 1)]);
 	RowTtlQueue::pop_due(&mut queue(&mut txn), &at(10), usize::MAX).unwrap();
 	assert_eq!(RowTtlQueue::earliest(&mut queue(&mut txn)).unwrap(), Some(key(40, 1)));
-}
-
-#[test]
-fn partitioned_earliest_from_a_partition_ignores_earlier_partitions() {
-	// Partition 1 holds the smaller due; a lookup that ignores its bound would answer for the wrong partition.
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	PartitionedQueue::arm(&mut queue(&mut txn), vec![(partitioned(1, 10, 1), payload(b"p1"))]).unwrap();
-	PartitionedQueue::arm(&mut queue(&mut txn), vec![(partitioned(2, 50, 1), payload(b"p2"))]).unwrap();
-	let earliest = PartitionedQueue::earliest_from(&mut queue(&mut txn), &lead(2, 0)).unwrap();
-	assert_eq!(earliest, Some(partitioned(2, 50, 1)));
-}
-
-#[test]
-fn a_partition_bounded_pop_never_takes_entries_of_another_partition() {
-	// Row ttl cuts one partition at a time; a pop that crosses evicts rows of a partition whose timer did not fire.
-	let engine = TestEngine::new();
-	let mut txn = engine.flow_txn().deferred();
-	PartitionedQueue::arm(&mut queue(&mut txn), vec![(partitioned(1, 10, 1), payload(b"p1"))]).unwrap();
-	PartitionedQueue::arm(&mut queue(&mut txn), vec![(partitioned(2, 20, 1), payload(b"p2"))]).unwrap();
-	PartitionedQueue::arm(&mut queue(&mut txn), vec![(partitioned(3, 5, 1), payload(b"p3"))]).unwrap();
-	let popped = PartitionedQueue::pop_range(
-		&mut queue(&mut txn),
-		Bound::Included(&lead(2, 0)),
-		&lead(2, 100),
-		usize::MAX,
-	)
-	.unwrap();
-	let keys: Vec<PartitionedRowTtlEntryKey> = popped.into_iter().map(|(key, _)| key).collect();
-	assert_eq!(keys, vec![partitioned(2, 20, 1)]);
-	assert_eq!(PartitionedQueue::earliest(&mut queue(&mut txn)).unwrap(), Some(partitioned(1, 10, 1)));
 }
 
 #[test]

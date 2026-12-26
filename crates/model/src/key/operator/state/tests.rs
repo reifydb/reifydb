@@ -591,8 +591,8 @@ fn each_class_addresses_exactly_the_keyspaces_it_owns() {
 			KeyspaceId::OPERATOR_QUEUE_ROLLING_AGE_OUT,
 			KeyspaceId::OPERATOR_QUEUE_FORGET_PASS,
 			KeyspaceId::OPERATOR_QUEUE_TUMBLING_SEAL,
-			KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH,
 			KeyspaceId::OPERATOR_QUEUE_CELL_CLOSE,
+			KeyspaceId::OPERATOR_QUEUE_FORGET_BATCH,
 		]
 	);
 }
@@ -713,17 +713,17 @@ fn a_partitioned_ring_range_keeps_the_whole_partition_in_both_bounds() {
 }
 
 #[test]
-fn exactly_the_ten_queue_ids_are_queues() {
+fn exactly_the_nine_queue_ids_are_queues() {
 	// A queue id read as state lands in resident and the typed tables; a state id read as a queue lands in the
 	// queue store.
 	let queues: Vec<u8> = OPERATOR_QUEUES.iter().map(|spec| spec.id.0).collect();
-	assert_eq!(queues.len(), 10);
+	assert_eq!(queues.len(), 9);
 	for byte in 0..=u8::MAX {
 		let keyspace = KeyspaceId(byte);
 		assert_eq!(
 			keyspace.is_operator_queue(),
 			queues.contains(&byte),
-			"keyspace {} must be a queue exactly when it is one of the ten queue ids",
+			"keyspace {} must be a queue exactly when it is one of the nine queue ids",
 			keyspace.name()
 		);
 	}

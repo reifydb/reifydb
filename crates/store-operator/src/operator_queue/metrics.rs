@@ -18,6 +18,8 @@ pub struct OperatorQueueMetrics {
 	pub queue: KeyspaceId,
 	pub entries: usize,
 	pub bytes: usize,
+	pub rows: usize,
+	pub memory: usize,
 }
 
 pub(crate) struct OperatorQueueCollector(pub(crate) OperatorStore);
@@ -26,15 +28,22 @@ impl MetricsCollector for OperatorQueueCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
 		let metrics = self.0.operator_queues().metrics();
 		for spec in OPERATOR_QUEUES.iter() {
-			let (entries, bytes) = metrics
+			let (entries, bytes, rows, memory) = metrics
 				.iter()
 				.filter(|metric| metric.queue == spec.id)
-				.fold((0, 0), |(entries, bytes), metric| {
-					(entries + metric.entries, bytes + metric.bytes)
+				.fold((0, 0, 0, 0), |(entries, bytes, rows, memory), metric| {
+					(
+						entries + metric.entries,
+						bytes + metric.bytes,
+						rows + metric.rows,
+						memory + metric.memory,
+					)
 				});
 			let scope = format!("{SCOPE}::{}", short_name(spec.name));
 			out.push(MetricsSample::count(scope.clone(), "entries", entries as u64));
-			out.push(MetricsSample::bytes(scope, "bytes", ByteSize::from_bytes(bytes as u64)));
+			out.push(MetricsSample::count(scope.clone(), "rows", rows as u64));
+			out.push(MetricsSample::bytes(scope.clone(), "bytes", ByteSize::from_bytes(bytes as u64)));
+			out.push(MetricsSample::heap(scope, "memory", ByteSize::from_bytes(memory as u64)));
 		}
 		for metric in metrics {
 			let scope = format!(
@@ -43,7 +52,13 @@ impl MetricsCollector for OperatorQueueCollector {
 				short_name(&metric.queue.name())
 			);
 			out.push(MetricsSample::count(scope.clone(), "entries", metric.entries as u64));
-			out.push(MetricsSample::bytes(scope, "bytes", ByteSize::from_bytes(metric.bytes as u64)));
+			out.push(MetricsSample::count(scope.clone(), "rows", metric.rows as u64));
+			out.push(MetricsSample::bytes(
+				scope.clone(),
+				"bytes",
+				ByteSize::from_bytes(metric.bytes as u64),
+			));
+			out.push(MetricsSample::bytes(scope, "memory", ByteSize::from_bytes(metric.memory as u64)));
 		}
 	}
 }

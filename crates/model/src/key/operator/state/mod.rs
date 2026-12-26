@@ -34,7 +34,7 @@ impl KeyspaceId {
 
 	pub const LOWEST_OPERATOR_QUEUE: u8 = 0xE0;
 
-	pub const HIGHEST_OPERATOR_QUEUE: u8 = 0xE9;
+	pub const HIGHEST_OPERATOR_QUEUE: u8 = 0xE8;
 
 	pub const NODE_COUNTER: Self = Self(0x25);
 
@@ -126,11 +126,9 @@ impl KeyspaceId {
 
 	pub const OPERATOR_QUEUE_ROW_TTL_ENTRY: Self = Self(0xE5);
 
-	pub const OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY: Self = Self(0xE6);
-
 	pub const OPERATOR_QUEUE_FORGET_BATCH: Self = Self(0xE7);
 
-	pub const OPERATOR_QUEUE_CELL_CLOSE: Self = Self(0xE9);
+	pub const OPERATOR_QUEUE_CELL_CLOSE: Self = Self(0xE6);
 
 	pub fn name(&self) -> Cow<'static, str> {
 		match *self {
@@ -181,7 +179,6 @@ impl KeyspaceId {
 			Self::TAKE_ROW => "TAKE_ROW",
 			Self::RINGBUFFER_NEXT_ROW => "RINGBUFFER_NEXT_ROW",
 			Self::OPERATOR_QUEUE_ROW_TTL_ENTRY => "OPERATOR_QUEUE_ROW_TTL_ENTRY",
-			Self::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY => "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY",
 			_ => return Cow::Owned(format!("{:#04x}", self.0)),
 		}
 		.into()

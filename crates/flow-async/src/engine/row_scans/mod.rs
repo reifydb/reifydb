@@ -11,7 +11,10 @@ use reifydb_store_operator::store::OperatorStore;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::{
-	operator::sink::row_ttl::peek::{DuePages, due_pages},
+	operator::sink::row_ttl::{
+		peek::{DuePages, due_pages},
+		source::KeySource,
+	},
 	transaction::FlowTransaction,
 };
 
@@ -27,6 +30,7 @@ pub struct RowScanRequest {
 #[derive(Debug, Clone, Copy)]
 struct Waiting {
 	due: DateTime,
+	keys: Option<KeySource>,
 	line: DateTime,
 }
 
@@ -49,7 +53,7 @@ impl RowScans {
 		self.enabled = enabled;
 	}
 
-	pub fn admit(&mut self, operator: OperatorId, timer: &Timer, line: DateTime) -> bool {
+	pub fn admit(&mut self, operator: OperatorId, timer: &Timer, keys: Option<KeySource>, line: DateTime) -> bool {
 		if !self.enabled {
 			return true;
 		}
@@ -63,6 +67,7 @@ impl RowScans {
 				key,
 				Waiting {
 					due: timer.due,
+					keys,
 					line,
 				},
 			);
@@ -84,13 +89,17 @@ impl RowScans {
 			if keys.len() >= ROW_SCAN_ROWS {
 				break;
 			}
-			let DuePages {
-				pages,
-				keys: due,
-			} = due_pages(store, timer.0, &timer.1, waiting.line, ROW_SCAN_ROWS - keys.len())?;
-			keys.extend(due);
+			let mut fired = 1;
+			if let Some(source) = &waiting.keys {
+				let DuePages {
+					pages,
+					keys: due,
+				} = due_pages(store, timer.0, source, waiting.line, ROW_SCAN_ROWS - keys.len())?;
+				keys.extend(due);
+				fired = pages.max(1);
+			}
 			self.waiting.remove(&timer);
-			fires.insert(timer, pages.max(1));
+			fires.insert(timer, fired);
 		}
 		self.in_flight = Some(InFlight {
 			fires,

@@ -15,7 +15,10 @@ use reifydb_model::{
 	},
 };
 use reifydb_store_operator::operator_queue::map::OperatorQueue;
-use reifydb_value::{error::ValueError, value::datetime::DateTime};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, partition::Partition},
+};
 
 use crate::transaction::{FlowTransaction, scope::scoped_key};
 
@@ -99,8 +102,26 @@ pub trait OperatorQueueExtension: FlowTransaction {
 		copy_of(self, id, queue).peek(from, limit)
 	}
 
-	fn operator_queue_get(&mut self, id: OperatorId, queue: KeyspaceId, key: &[u8]) -> Option<EncodedPodRow> {
-		copy_of(self, id, queue).get(key).cloned()
+	fn operator_queue_last_in_lead(
+		&mut self,
+		id: OperatorId,
+		queue: KeyspaceId,
+		key: &[u8],
+	) -> Option<OperatorQueueEntry> {
+		copy_of(self, id, queue).last_in_lead(key).map(|(key, row)| (key, row.clone()))
+	}
+
+	fn operator_queue_first_after(
+		&mut self,
+		id: OperatorId,
+		queue: KeyspaceId,
+		key: &[u8],
+	) -> Option<OperatorQueueEntry> {
+		copy_of(self, id, queue).first_after(key).map(|(key, row)| (key, row.clone()))
+	}
+
+	fn operator_queue_holds(&mut self, id: OperatorId, queue: KeyspaceId, partition: &Partition) -> bool {
+		copy_of(self, id, queue).holds(partition)
 	}
 
 	fn operator_queue_unique_due(&mut self, id: OperatorId, kind: TimerKind, timer: &[u8; 16]) -> Option<DateTime> {

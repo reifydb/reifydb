@@ -39,7 +39,7 @@ use reifydb_model::{
 	},
 	partition::partition_of_exact_values,
 	row::row_shape_from_columns,
-	state::{timer::TimerKind, typed::SuffixBytes},
+	state::{row_ttl::block::Block, timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -69,7 +69,10 @@ use crate::{
 		OperatorOutput,
 		sink::{
 			DurableSink,
-			row_ttl::RowTtl,
+			row_ttl::{
+				RowTtl,
+				source::{AddressKind, KeySource},
+			},
 			tests::{emit_sym_column, emit_syms, rendered_emits},
 		},
 	},
@@ -162,7 +165,14 @@ fn build_op_with(partitioned: bool, ttl: Option<Duration>, eviction: EvictionVis
 	)
 	.with_input_layout(Some(input_layout(partitioned)));
 	match ttl {
-		Some(ttl) => op.with_row_ttl(RowTtl::new(OperatorId(1), view.id(), ttl, eviction, partitioned)),
+		Some(ttl) => {
+			let keys = KeySource {
+				storage: op.storage,
+				kind: AddressKind::Row,
+				partitioned,
+			};
+			op.with_row_ttl(RowTtl::new(OperatorId(1), view.id(), ttl, eviction, keys))
+		}
 		None => op,
 	}
 }
@@ -269,17 +279,9 @@ fn insert_at(
 	engine.current_version().unwrap()
 }
 
-fn fire(
-	engine: &TestEngine,
-	op: &mut SinkRingBufferViewOperator,
-	partition_values: &[Value],
-	at: i64,
-) -> Option<OperatorOutput> {
+fn fire(engine: &TestEngine, op: &mut SinkRingBufferViewOperator, at: i64) -> Option<OperatorOutput> {
 	let mut txn = deferred_txn(engine);
-	let key = op.row_ttl.as_ref().map_or_else(
-		|| EncodedKey::new(Vec::new()),
-		|row_ttl| row_ttl.timer_key(&partition_of_values(partition_values)),
-	);
+	let key = op.row_ttl.as_ref().map_or_else(|| EncodedKey::new(Vec::new()), |row_ttl| row_ttl.timer_key());
 	let out = op
 		.on_timer(
 			&mut txn,
@@ -379,7 +381,7 @@ fn a_row_ttl_timer_is_a_noop_when_ttl_disabled() {
 	let mut op = build_op(true, None);
 	insert(&engine, &mut op, true, &[("us", 1), ("us", 2)], 1);
 
-	let out = fire(&engine, &mut op, &base("us"), AFTER);
+	let out = fire(&engine, &mut op, AFTER);
 	assert!(out.is_none(), "a ttl-less ring buffer must never evict on a timer");
 	assert_eq!(row_entry_count(&engine, &op, &base("us")), 2, "no row-entry state may be forgotten");
 	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 2);
@@ -391,7 +393,7 @@ fn a_timer_that_fires_before_anything_expires_evicts_nothing() {
 	let mut op = build_op(true, Some(hour_ttl()));
 	insert(&engine, &mut op, true, &[("us", 1), ("us", 2)], 1);
 
-	let out = fire(&engine, &mut op, &base("us"), T0);
+	let out = fire(&engine, &mut op, T0);
 	assert!(out.is_none());
 	assert_eq!(
 		row_entry_count(&engine, &op, &base("us")),
@@ -409,7 +411,7 @@ fn expired_partition_state_is_fully_forgotten_and_active_partition_survives() {
 	insert_at(&engine, &mut op, true, &[("us", 1), ("us", 2)], 1, T0);
 	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
 
-	let out = fire(&engine, &mut op, &base("us"), AFTER);
+	let out = fire(&engine, &mut op, AFTER);
 	assert!(out.is_some(), "an eviction that forgets real rows must still advance the operator's output watermark");
 
 	assert!(metadata(&engine, &base("us")).is_none(), "the fully expired partition must lose its metadata key");
@@ -430,7 +432,7 @@ fn ttl_expiry_forgets_state_but_never_announces_downstream() {
 	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.row_ttl.as_ref().unwrap().timer_key(&partition_of_values(&base("us")));
+	let key = op.row_ttl.as_ref().unwrap().timer_key();
 	let out = op
 		.on_timer(
 			&mut txn,
@@ -487,7 +489,7 @@ fn partial_expiry_decrements_count_and_moves_the_head() {
 	let before = metadata(&engine, &base("us")).unwrap();
 	assert_eq!(before.count, 4);
 
-	fire(&engine, &mut op, &base("us"), AFTER);
+	fire(&engine, &mut op, AFTER);
 
 	let after = metadata(&engine, &base("us")).expect("partition still has survivors");
 	assert_eq!(after.count, 2, "the two expired rows must be subtracted");
@@ -502,7 +504,7 @@ fn non_partitioned_eviction_forgets_state() {
 	insert_at(&engine, &mut op, false, &[("", 1), ("", 2)], 1, T0);
 	insert_at(&engine, &mut op, false, &[("", 3)], 3, AFTER);
 
-	fire(&engine, &mut op, &[], AFTER);
+	fire(&engine, &mut op, AFTER);
 
 	let global = metadata(&engine, &[]).expect("the global ring keeps a single metadata key");
 	assert_eq!(global.count, 1, "only the fresh row remains counted");
@@ -521,7 +523,7 @@ fn an_expired_row_behind_a_live_head_is_cut_at_its_own_due() {
 
 	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 2, "precondition: both rows are live");
 
-	let out = fire(&engine, &mut op, &base("us"), AFTER);
+	let out = fire(&engine, &mut op, AFTER);
 
 	assert!(out.is_some(), "the older row is due, so the fire must cut it");
 	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 1, "only the live head remains counted");
@@ -665,12 +667,7 @@ fn expiry_counts(partitioned: bool, expired: usize) -> StorageCounts {
 	let mut op = build_op(partitioned, Some(hour_ttl()));
 	insert_at(&engine, &mut op, partitioned, &rows_of(partitioned, expired, 1), 1, T0);
 	let mut txn = deferred_txn(&engine);
-	let partition = if partitioned {
-		base("us")
-	} else {
-		Vec::new()
-	};
-	let key = op.row_ttl.as_ref().unwrap().timer_key(&partition_of_values(&partition));
+	let key = op.row_ttl.as_ref().unwrap().timer_key();
 	op.on_timer(
 		&mut txn,
 		Timer {
@@ -955,7 +952,7 @@ fn row_removes_of_a_ttl_expiry(ttl_eviction: EvictionVisibility) -> Vec<PendingW
 	insert_at(&engine, &mut op, false, &[("us", 1), ("us", 2)], 1, T0);
 
 	let mut txn = deferred_txn(&engine);
-	let key = op.row_ttl.as_ref().unwrap().timer_key(&None);
+	let key = op.row_ttl.as_ref().unwrap().timer_key();
 	op.on_timer(
 		&mut txn,
 		Timer {
@@ -1024,7 +1021,7 @@ fn an_expired_partition_loses_its_registry_row_and_a_new_row_registers_it_again(
 	insert_at(&engine, &mut op, true, &[("eu", 3), ("eu", 4)], 3, AFTER);
 	assert!(registered(&engine, &base("us")), "a written partition must be registered");
 
-	fire(&engine, &mut op, &base("us"), AFTER);
+	fire(&engine, &mut op, AFTER);
 
 	assert!(!registered(&engine, &base("us")), "the fully expired partition must lose its registry row");
 	assert!(registered(&engine, &base("eu")), "the live partition must keep its registry row");
@@ -1040,13 +1037,13 @@ fn a_partially_expired_partition_keeps_its_registry_row() {
 	insert_at(&engine, &mut op, true, &[("us", 1)], 1, T0);
 	insert_at(&engine, &mut op, true, &[("us", 2)], 2, AFTER);
 
-	fire(&engine, &mut op, &base("us"), AFTER);
+	fire(&engine, &mut op, AFTER);
 
 	assert_eq!(metadata(&engine, &base("us")).unwrap().count, 1, "one row must survive");
 	assert!(registered(&engine, &base("us")), "a partition that still holds a row must stay registered");
 }
 
-fn row_ttl_entries(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usize {
+fn row_ttl_rows(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usize {
 	deferred_txn(engine)
 		.operator_queue_peek(
 			op.operator,
@@ -1054,7 +1051,9 @@ fn row_ttl_entries(engine: &TestEngine, op: &SinkRingBufferViewOperator) -> usiz
 			Bound::Unbounded,
 			usize::MAX,
 		)
-		.len()
+		.iter()
+		.map(|(_, payload)| Block::rows_in(payload))
+		.sum()
 }
 
 #[test]
@@ -1067,9 +1066,9 @@ fn a_capacity_overwrite_clears_the_overwritten_rows_due_entry() {
 
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "precondition: the ring stays full");
 
-	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving T0 row is cut at its due time");
+	assert!(fire(&engine, &mut op, AFTER).is_some(), "the surviving T0 row is cut at its due time");
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 1, "the row written at AFTER is still live");
-	assert_eq!(row_ttl_entries(&engine, &op), 1, "the overwritten row's stale entry is dropped by the fire");
+	assert_eq!(row_ttl_rows(&engine, &op), 1, "the overwritten row's stale entry is dropped by the fire");
 }
 
 #[test]
@@ -1080,14 +1079,14 @@ fn a_ttl_cut_releases_the_ring_so_the_next_insert_evicts_no_live_row() {
 	insert_at(&engine, &mut op, false, &[("", 1)], 1, T0);
 	insert_at(&engine, &mut op, false, &[("", 2)], 2, AFTER);
 
-	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "precondition: the old row is cut");
+	assert!(fire(&engine, &mut op, AFTER).is_some(), "precondition: the old row is cut");
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 1);
 
 	insert_at(&engine, &mut op, false, &[("", 3)], 3, AFTER);
 
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 2, "the cut made room, so the ring holds both live rows");
 	assert_eq!(forward_count(&engine, &op), 2, "the live row inserted at AFTER must survive the next insert");
-	assert_eq!(row_ttl_entries(&engine, &op), 2);
+	assert_eq!(row_ttl_rows(&engine, &op), 2);
 }
 
 #[test]
@@ -1102,11 +1101,11 @@ fn an_update_that_moves_a_rows_time_later_moves_its_due_time() {
 		vec![Diff::update(columns_at(false, &[("", 1)], 1, T0), columns_at(false, &[("", 2)], 1, AFTER))],
 	);
 
-	assert!(fire(&engine, &mut op, &[], AFTER).is_none(), "the row is an hour younger than its first due time");
+	assert!(fire(&engine, &mut op, AFTER).is_none(), "the row is an hour younger than its first due time");
 	assert_eq!(metadata(&engine, &[]).unwrap().count, 1);
 
-	assert!(fire(&engine, &mut op, &[], AFTER + HOUR).is_some(), "the row is cut at its moved due time");
-	assert_eq!(row_ttl_entries(&engine, &op), 0);
+	assert!(fire(&engine, &mut op, AFTER + HOUR).is_some(), "the row is cut at its moved due time");
+	assert_eq!(row_ttl_rows(&engine, &op), 0);
 }
 
 #[test]
@@ -1117,9 +1116,9 @@ fn a_remove_before_the_due_time_clears_the_rows_due_entry() {
 	insert_at(&engine, &mut op, false, &[("", 1), ("", 2)], 1, T0);
 	one_change(&engine, &mut op, vec![Diff::remove(columns_at(false, &[("", 1)], 1, T0))]);
 
-	assert!(fire(&engine, &mut op, &[], AFTER).is_some(), "the surviving row is cut at its due time");
+	assert!(fire(&engine, &mut op, AFTER).is_some(), "the surviving row is cut at its due time");
 	assert!(metadata(&engine, &[]).is_none_or(|metadata| metadata.count == 0), "no row is left");
-	assert_eq!(row_ttl_entries(&engine, &op), 0, "the removed row's stale entry is dropped by the fire");
+	assert_eq!(row_ttl_rows(&engine, &op), 0, "the removed row's stale entry is dropped by the fire");
 }
 
 #[test]
@@ -1136,8 +1135,8 @@ fn a_row_inserted_and_removed_in_one_change_is_never_cut() {
 		],
 	);
 
-	assert!(fire(&engine, &mut op, &[], AFTER).is_none(), "a row gone by the end of the change must never be cut");
-	assert_eq!(row_ttl_entries(&engine, &op), 0, "the fire must drop the removed row's entry");
+	assert!(fire(&engine, &mut op, AFTER).is_none(), "a row gone by the end of the change must never be cut");
+	assert_eq!(row_ttl_rows(&engine, &op), 0, "the fire must drop the removed row's entry");
 }
 
 fn captured(

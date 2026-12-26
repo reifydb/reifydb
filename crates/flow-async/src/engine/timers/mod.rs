@@ -123,9 +123,13 @@ impl FlowEngineInner {
 						forget_left -= 1;
 					}
 					if timer.kind == TimerKind::RowTtl
-						&& self.durable_sinks.contains_key(&(flow.id, operator_id))
-						&& !self.row_scans.admit(operator_id, &timer, flow_watermark)
-					{
+						&& let Some(sink) = self.durable_sinks.get(&(flow.id, operator_id))
+						&& !self.row_scans.admit(
+							operator_id,
+							&timer,
+							sink.row_keys(),
+							flow_watermark,
+						) {
 						held.push((operator_id, timer));
 						continue;
 					}

@@ -6,6 +6,7 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
+use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::interface::store::WalFloorCheckpoint;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
@@ -13,10 +14,17 @@ use reifydb_model::{
 		keyspace::operator_queue::{OPERATOR_QUEUES, operator_queue_slot},
 		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
+	state::row_ttl::{
+		address::{BlockRow, RowAddress},
+		block::Block,
+	},
 };
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::suffix_bytes;
-use reifydb_value::error::ValueError;
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, row_number::RowNumber},
+};
 use reifydb_wal::lsn::Lsn;
 
 use super::{OP, flush, group, hooked_store, key, next_lsn, row, store_fixture, stored_keys};
@@ -48,15 +56,30 @@ fn suffix(keyspace: KeyspaceId, seed: u64) -> Vec<u8> {
 	bytes
 }
 
+fn block(rows: &[u64]) -> EncodedPodRow {
+	let due = DateTime::from_order(0);
+	let mut rows = rows.iter().map(|row| BlockRow {
+		row: RowNumber(*row),
+		due,
+		partition: None,
+		address: RowAddress::Row,
+	});
+	let mut block = Block::of(due, rows.next().expect("a block holds a row"));
+	for row in rows {
+		block.put(row);
+	}
+	block.encode()
+}
+
 fn queue_key(queue: KeyspaceId, seed: u64) -> GroupStateKey {
 	OperatorStateKey::inner_encoded(GroupId::ROOT, queue, suffix(queue, seed))
 }
 
-fn queue_insert(operator: OperatorId, queue: KeyspaceId, seed: u64, value: &str) -> OperatorWrite {
+fn queue_insert(operator: OperatorId, queue: KeyspaceId, seed: u64, post: EncodedPodRow) -> OperatorWrite {
 	OperatorWrite::Insert {
 		operator,
 		key: queue_key(queue, seed),
-		post: row(value),
+		post,
 	}
 }
 
@@ -71,7 +94,7 @@ fn apply(store: &BufferedDiskOperatorStore, writes: &[OperatorWrite]) {
 	store.apply_batch_with_checkpoints(writes, &[], &[], &[], Some(next_lsn())).unwrap();
 }
 
-fn replay(store: &BufferedDiskOperatorStore, slice: &[(OperatorId, GroupStateKey, Option<&str>)]) {
+fn replay(store: &BufferedDiskOperatorStore, slice: &[(OperatorId, GroupStateKey, Option<EncodedPodRow>)]) {
 	// Mirrors the boot replay: classify each write against what the store answers right now.
 	let probes: Vec<(OperatorId, GroupStateKey)> =
 		slice.iter().map(|(operator, key, _)| (*operator, key.clone())).collect();
@@ -92,12 +115,12 @@ fn replay(store: &BufferedDiskOperatorStore, slice: &[(OperatorId, GroupStateKey
 				(Some(value), true) => OperatorWrite::Replace {
 					operator: *operator,
 					key: key.clone(),
-					post: row(value),
+					post: value.clone(),
 				},
 				(Some(value), false) => OperatorWrite::Insert {
 					operator: *operator,
 					key: key.clone(),
-					post: row(value),
+					post: value.clone(),
 				},
 				(None, _) => OperatorWrite::Remove {
 					operator: *operator,
@@ -109,12 +132,13 @@ fn replay(store: &BufferedDiskOperatorStore, slice: &[(OperatorId, GroupStateKey
 	apply(store, &writes);
 }
 
-fn queued(store: &BufferedDiskOperatorStore, operator: OperatorId, queue: KeyspaceId, seed: u64) -> Option<String> {
-	store.flush
-		.operator_queues()
-		.snapshot(operator, queue)
-		.get(&suffix(queue, seed))
-		.map(|row| String::from_utf8(row.body().to_vec()).unwrap())
+fn queued(
+	store: &BufferedDiskOperatorStore,
+	operator: OperatorId,
+	queue: KeyspaceId,
+	seed: u64,
+) -> Option<EncodedPodRow> {
+	store.flush.operator_queues().snapshot(operator, queue).get(&suffix(queue, seed)).cloned()
 }
 
 #[test]
@@ -132,7 +156,7 @@ fn a_mixed_batch_puts_queue_keys_only_in_the_queue_store() {
 				key: state.clone(),
 				post: row("state"),
 			},
-			queue_insert(OP, TTL, 3, "due"),
+			queue_insert(OP, TTL, 3, block(&[3])),
 			OperatorWrite::Insert {
 				operator: OP,
 				key: meta.clone(),
@@ -141,7 +165,7 @@ fn a_mixed_batch_puts_queue_keys_only_in_the_queue_store() {
 		],
 	);
 
-	assert_eq!(queued(&store, OP, TTL, 3).as_deref(), Some("due"));
+	assert_eq!(queued(&store, OP, TTL, 3), Some(block(&[3])));
 	let queue = queue_key(TTL, 3);
 	assert_eq!(store.buffer.lookup(OP, &[queue.as_encoded()]).pop().unwrap(), BufferedState::Absent);
 	let found = store.state_get(OP, &[state, meta]).unwrap();
@@ -152,7 +176,7 @@ fn a_mixed_batch_puts_queue_keys_only_in_the_queue_store() {
 		!stored_keys(&store).iter().any(|(keyspace, _)| *keyspace == TTL),
 		"a flushed queue key must not land in the typed state tables"
 	);
-	assert_eq!(queued(&store, OP, TTL, 3).as_deref(), Some("due"));
+	assert_eq!(queued(&store, OP, TTL, 3), Some(block(&[3])));
 }
 
 struct SilentFloor;
@@ -188,7 +212,7 @@ fn a_queue_only_batch_still_moves_the_saved_lsn() {
 	// forever.
 	let (store, _guard) = floored_store();
 	let lsn = next_lsn();
-	store.apply_batch_with_checkpoints(&[queue_insert(OP, TTL, 1, "due")], &[], &[], &[], Some(lsn)).unwrap();
+	store.apply_batch_with_checkpoints(&[queue_insert(OP, TTL, 1, block(&[1]))], &[], &[], &[], Some(lsn)).unwrap();
 
 	flush(&store);
 
@@ -201,10 +225,10 @@ fn replaying_the_same_queue_slice_twice_leaves_the_same_queue() {
 	// entries.
 	let (store, _guard) = store_fixture();
 	let slice = [
-		(OP, queue_key(TTL, 1), Some("one")),
-		(OP, queue_key(TTL, 2), Some("two")),
+		(OP, queue_key(TTL, 1), Some(block(&[1]))),
+		(OP, queue_key(TTL, 2), Some(block(&[2]))),
 		(OP, queue_key(TTL, 1), None),
-		(OP, queue_key(AGE_OUT, 5), Some("five")),
+		(OP, queue_key(AGE_OUT, 5), Some(row("five"))),
 	];
 	replay(&store, &slice);
 	let ttl = store.flush.operator_queues().snapshot(OP, TTL);
@@ -216,7 +240,7 @@ fn replaying_the_same_queue_slice_twice_leaves_the_same_queue() {
 	assert_eq!((again.entries(), again.bytes()), (ttl.entries(), ttl.bytes()));
 	assert_eq!((again.entries(), again.bytes()), (1, ttl.bytes()));
 	assert_eq!(queued(&store, OP, TTL, 1), None);
-	assert_eq!(queued(&store, OP, TTL, 2).as_deref(), Some("two"));
+	assert_eq!(queued(&store, OP, TTL, 2), Some(block(&[2])));
 	let age_again = store.flush.operator_queues().snapshot(OP, AGE_OUT);
 	assert_eq!((age_again.entries(), age_again.bytes()), (age_out.entries(), age_out.bytes()));
 }
@@ -228,13 +252,13 @@ fn removing_an_absent_queue_key_is_a_no_op() {
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
 	assert!(store.flush.operator_queues().snapshot(OP, TTL).is_empty());
 
-	apply(&store, &[queue_insert(OP, TTL, 1, "one")]);
+	apply(&store, &[queue_insert(OP, TTL, 1, block(&[1]))]);
 	flush(&store);
 	apply(&store, &[queue_remove(OP, TTL, 9)]);
 
 	let queue = store.flush.operator_queues().snapshot(OP, TTL);
 	assert_eq!(queue.entries(), 1);
-	assert_eq!(queued(&store, OP, TTL, 1).as_deref(), Some("one"));
+	assert_eq!(queued(&store, OP, TTL, 1), Some(block(&[1])));
 	assert!(!store.flush.operator_queues().pending(), "an absent remove must not mark the queue for flush");
 }
 
@@ -245,9 +269,9 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 	apply(
 		&store,
 		&[
-			queue_insert(OP, TTL, 1, "one"),
-			queue_insert(OP, AGE_OUT, 2, "two"),
-			queue_insert(OTHER, TTL, 1, "other"),
+			queue_insert(OP, TTL, 1, block(&[1])),
+			queue_insert(OP, AGE_OUT, 2, row("two")),
+			queue_insert(OTHER, TTL, 1, block(&[1])),
 		],
 	);
 
@@ -255,7 +279,7 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 
 	assert!(store.flush.operator_queues().snapshot(OP, TTL).is_empty());
 	assert!(store.flush.operator_queues().snapshot(OP, AGE_OUT).is_empty());
-	assert_eq!(queued(&store, OTHER, TTL, 1).as_deref(), Some("other"));
+	assert_eq!(queued(&store, OTHER, TTL, 1), Some(block(&[1])));
 	let probes = [(OP, queue_key(TTL, 1)), (OP, queue_key(AGE_OUT, 2)), (OTHER, queue_key(TTL, 1))];
 	assert_eq!(store.state_exists(&probes).unwrap(), vec![false, false, true]);
 }
@@ -264,7 +288,7 @@ fn dropping_an_operator_empties_its_queues_and_spares_the_others() {
 fn an_operator_holding_only_queue_entries_is_listed_until_its_last_entry_leaves() {
 	// An unlisted queue-only operator escapes the orphan sweep, so its timers fire for a flow that is gone.
 	let (store, _guard) = store_fixture();
-	apply(&store, &[queue_insert(OTHER, TTL, 1, "other"), queue_insert(OTHER, AGE_OUT, 2, "two")]);
+	apply(&store, &[queue_insert(OTHER, TTL, 1, block(&[1])), queue_insert(OTHER, AGE_OUT, 2, row("two"))]);
 
 	assert_eq!(store.stored_operators().unwrap(), vec![OTHER], "a queue entry alone makes an operator stored");
 
@@ -283,7 +307,7 @@ fn an_operator_holding_only_queue_entries_is_listed_until_its_last_entry_leaves(
 fn a_dropped_queue_only_operator_is_no_longer_listed() {
 	// A listed operator after its drop makes the orphan sweep drop it again on every pass.
 	let (store, _guard) = store_fixture();
-	apply(&store, &[queue_insert(OP, TTL, 1, "one"), queue_insert(OTHER, TTL, 1, "other")]);
+	apply(&store, &[queue_insert(OP, TTL, 1, block(&[1])), queue_insert(OTHER, TTL, 1, block(&[1]))]);
 
 	store.drop_operator(OP).unwrap();
 
@@ -308,7 +332,7 @@ fn existence_of_queue_keys_is_answered_by_the_queue_store_without_a_persistent_r
 		calls: AtomicU64::new(0),
 	});
 	let (store, _guard) = hooked_store(hook.clone());
-	apply(&store, &[queue_insert(OP, TTL, 1, "one"), queue_insert(OP, TTL, 2, "two")]);
+	apply(&store, &[queue_insert(OP, TTL, 1, block(&[1])), queue_insert(OP, TTL, 2, block(&[2]))]);
 	apply(&store, &[queue_remove(OP, TTL, 2)]);
 	flush(&store);
 

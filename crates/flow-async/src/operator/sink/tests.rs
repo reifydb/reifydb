@@ -24,6 +24,7 @@ use reifydb_model::{
 				object::{NamespaceId, ViewId},
 			},
 			partition::PartitionColumn,
+			storage::StorageId,
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
@@ -342,7 +343,13 @@ use reifydb_model::{
 };
 use reifydb_value::value::{duration::Duration, partition::Partition};
 
-use super::{row_ttl::RowTtl, view::SinkTableViewOperator};
+use super::{
+	row_ttl::{
+		RowTtl,
+		source::{AddressKind, KeySource},
+	},
+	view::SinkTableViewOperator,
+};
 use crate::transaction::tests::FlowTxn;
 
 fn txn() -> DeferredTransaction {
@@ -397,7 +404,17 @@ fn a_forgotten_partition_loses_its_registry_row_and_is_registered_again_by_the_n
 }
 
 fn hour_row_ttl() -> RowTtl {
-	RowTtl::new(OperatorId(1), ViewId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)
+	RowTtl::new(
+		OperatorId(1),
+		ViewId(1),
+		Duration::from_hours(1).unwrap(),
+		EvictionVisibility::Visible,
+		KeySource {
+			storage: StorageId::View(ViewId(1)),
+			kind: AddressKind::Row,
+			partitioned: true,
+		},
+	)
 }
 
 fn region_view_sink() -> SinkTableViewOperator {
@@ -465,7 +482,7 @@ fn a_table_view_partition_whose_last_row_expires_loses_its_registry_row_until_it
 	let timer = Timer {
 		due: DateTime::from_nanos(HOUR_NANOS),
 		kind: TimerKind::RowTtl,
-		key: hour_row_ttl().timer_key(&Some(partition.clone())),
+		key: hour_row_ttl().timer_key(),
 	};
 	let cut = DurableSink::on_timer(&mut sink, &mut txn, timer).unwrap();
 

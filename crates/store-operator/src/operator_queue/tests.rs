@@ -11,18 +11,25 @@ use reifydb_model::{
 			keyspace::{
 				due::{ForgetPassQueue, ForgetPassQueueKey, TumblingSeal},
 				operator_queue::{OPERATOR_QUEUES, OperatorQueueKey, operator_queue_slot},
-				row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntryKey},
+				row_ttl::RowTtlEntryKey,
 				timer::{TimerWheel, TimerWheelKey, timer_id},
 			},
 			state::{KeyspaceId, group::GroupId},
 		},
 		typed::direction::{Asc, Desc, TailBytes},
 	},
-	state::{timer::TimerKind, typed::SuffixBytes},
+	state::{
+		row_ttl::{
+			address::{BlockRow, RowAddress},
+			block::Block,
+		},
+		timer::TimerKind,
+		typed::SuffixBytes,
+	},
 };
 use reifydb_value::{
 	util::hash::Hash128,
-	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{datetime::DateTime, row_number::RowNumber},
 };
 
 use crate::operator_queue::{
@@ -52,17 +59,23 @@ fn wheel_key(due: u64, kind: TimerKind, id: u8) -> Vec<u8> {
 	.to_suffix_bytes()
 }
 
-fn partitioned_key(partition: &[u8], due: u64, row: u64) -> Vec<u8> {
-	PartitionedRowTtlEntryKey {
-		partition: Asc(Partition::from_encoded(partition)),
-		due: Asc(DateTime::from_order(due)),
-		first_row: Asc(RowNumber(row)),
-	}
-	.to_suffix_bytes()
-}
-
 fn row(body: &[u8]) -> EncodedPodRow {
 	EncodedPodRow::new(body)
+}
+
+fn block(due: u64, rows: &[u64]) -> EncodedPodRow {
+	let due = DateTime::from_order(due);
+	let mut rows = rows.iter().map(|row| BlockRow {
+		row: RowNumber(*row),
+		due,
+		partition: None,
+		address: RowAddress::Row,
+	});
+	let mut block = Block::of(due, rows.next().expect("a block holds a row"));
+	for row in rows {
+		block.put(row);
+	}
+	block.encode()
 }
 
 fn due_lead(due: u64) -> Vec<u8> {
@@ -79,7 +92,7 @@ fn first_is_the_smallest_live_lead_after_pushes_in_random_order() {
 			OP,
 			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
 			&row_ttl_key(*due, row_number as u64),
-			row(b"r"),
+			block(*due, &[row_number as u64]),
 		);
 		let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 		let smallest = dues[..=row_number].iter().min().copied().unwrap();
@@ -98,23 +111,32 @@ fn first_is_the_smallest_live_lead_after_pushes_in_random_order() {
 fn removing_the_last_tail_of_a_lead_removes_the_lead() {
 	// An empty inner map left behind makes first() return a dead lead: the exact bug this store removes.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"b"));
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 3), row(b"c"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), block(10, &[2]));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 3), block(20, &[3]));
 
-	assert_eq!(store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1)), Some(row(b"a")));
+	assert_eq!(
+		store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1)),
+		Some(block(10, &[1]))
+	);
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	let (lead, tails) = queue.first().unwrap();
 	assert_eq!(lead.as_slice(), due_lead(10).as_slice(), "a lead with a live tail must stay first");
 	assert_eq!(tails.len(), 1, "only the removed tail goes");
 
-	assert_eq!(store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2)), Some(row(b"b")));
+	assert_eq!(
+		store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2)),
+		Some(block(10, &[2]))
+	);
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	let (lead, tails) = queue.first().unwrap();
 	assert_eq!(lead.as_slice(), due_lead(20).as_slice(), "an emptied lead must vanish so first moves on");
 	assert_eq!(tails.len(), 1);
 
-	assert_eq!(store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 3)), Some(row(b"c")));
+	assert_eq!(
+		store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 3)),
+		Some(block(20, &[3]))
+	);
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert!(queue.first().is_none(), "a queue with no entry must have no lead at all");
 	assert!(queue.is_empty());
@@ -124,34 +146,38 @@ fn removing_the_last_tail_of_a_lead_removes_the_lead() {
 fn removing_an_absent_key_changes_nothing() {
 	// Replay over a loaded queue removes keys that may already be gone; that must be a no-op.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	assert_eq!(store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2)), None);
 	assert_eq!(store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(30, 1)), None);
 	assert_eq!(store.remove(OTHER, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1)), None);
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert_eq!(queue.entries(), 1);
-	assert_eq!(queue.get(&row_ttl_key(10, 1)), Some(&row(b"a")));
+	assert_eq!(queue.get(&row_ttl_key(10, 1)), Some(&block(10, &[1])));
 }
 
 #[test]
 fn a_snapshot_and_the_store_never_see_each_others_later_changes() {
 	// A txn copy must not see commits after it was taken, and its own pops must not leak into the store.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 2), row(b"b"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 2), block(20, &[2]));
 	let mut copy = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(5, 3), row(b"c"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(5, 3), block(5, &[3]));
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 2));
 	assert_eq!(copy.entries(), 2, "the copy keeps the entries it was taken with");
 	assert!(copy.get(&row_ttl_key(5, 3)).is_none(), "a later push must not show in the copy");
-	assert_eq!(copy.get(&row_ttl_key(20, 2)), Some(&row(b"b")), "a later remove must not show in the copy");
+	assert_eq!(copy.get(&row_ttl_key(20, 2)), Some(&block(20, &[2])), "a later remove must not show in the copy");
 	assert_eq!(copy.first().unwrap().0.as_slice(), due_lead(10).as_slice());
 
-	assert_eq!(copy.remove(&row_ttl_key(10, 1)), Some(row(b"a")));
-	copy.push(&row_ttl_key(1, 9), row(b"z"));
+	assert_eq!(copy.remove(&row_ttl_key(10, 1)), Some(block(10, &[1])));
+	copy.push(&row_ttl_key(1, 9), block(1, &[9]));
 	let shared = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
-	assert_eq!(shared.get(&row_ttl_key(10, 1)), Some(&row(b"a")), "a pop on the copy must not reach the store");
+	assert_eq!(
+		shared.get(&row_ttl_key(10, 1)),
+		Some(&block(10, &[1])),
+		"a pop on the copy must not reach the store"
+	);
 	assert!(shared.get(&row_ttl_key(1, 9)).is_none(), "a push on the copy must not reach the store");
 	assert_eq!(shared.first().unwrap().0.as_slice(), due_lead(5).as_slice());
 	assert_eq!(shared.entries(), 2);
@@ -162,7 +188,7 @@ fn a_snapshot_and_the_store_never_see_each_others_later_changes() {
 fn queues_of_different_operators_and_types_are_apart() {
 	// A queue is keyed by (operator, queue id); a push must never surface under another pair.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	assert!(store.snapshot(OTHER, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).is_empty());
 	assert!(store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_JOIN_FORGET_DUE).is_empty());
 	assert_eq!(store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).entries(), 1);
@@ -246,7 +272,7 @@ fn the_wheels_set_names_exactly_the_operators_with_a_non_empty_wheel() {
 	// Dispatch walks only these operators; a missing one never fires, an extra one costs a snapshot.
 	let store = OperatorQueueStore::default();
 	assert!(!store.has_wheel(OP));
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	assert!(!store.has_wheel(OP), "a push to another queue must not mark a wheel");
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1), row(b"s"));
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Seal, 2), row(b"s"));
@@ -256,27 +282,6 @@ fn the_wheels_set_names_exactly_the_operators_with_a_non_empty_wheel() {
 	assert!(store.has_wheel(OP), "a wheel with an entry left stays");
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Seal, 2));
 	assert!(!store.has_wheel(OP), "an emptied wheel must leave the set");
-}
-
-#[test]
-fn lead_len_cuts_a_partitioned_key_after_partition_and_due() {
-	// Callers range one partition by its prefix; a cut inside the partition mixes partitions in one lead.
-	let long: Vec<u8> = (0..200u16).map(|i| (i % 7) as u8).collect();
-	for partition in [&[][..], &[9u8][..], &[0u8, 0, 1][..], &long[..]] {
-		let key = partitioned_key(partition, 77, 5);
-		let lead = <PartitionedRowTtlEntry as OperatorQueueKey>::lead_len(&key);
-		let same_lead = partitioned_key(partition, 77, 6);
-		let other_due = partitioned_key(partition, 78, 5);
-		assert_eq!(lead, key.len() - 8, "the tail is the 8 byte row number");
-		assert_eq!(&key[..lead], &same_lead[..lead], "rows of one partition and due share a lead");
-		assert_ne!(&key[..lead], &other_due[..lead], "another due is another lead");
-		assert_eq!(&key[lead - 8..lead], &due_lead(77)[..], "the due ends the lead");
-	}
-	let short = partitioned_key(&[1], 77, 5);
-	let longer = partitioned_key(&[1, 2], 77, 5);
-	let cut_short = <PartitionedRowTtlEntry as OperatorQueueKey>::lead_len(&short);
-	let cut_longer = <PartitionedRowTtlEntry as OperatorQueueKey>::lead_len(&longer);
-	assert_ne!(&short[..cut_short], &longer[..cut_longer], "a partition and its extension never share a lead");
 }
 
 #[test]
@@ -313,17 +318,23 @@ fn metrics_count_entries_and_bytes_up_on_push_and_down_on_remove() {
 	let store = OperatorQueueStore::default();
 	let a = row_ttl_key(10, 1);
 	let b = row_ttl_key(10, 2);
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &a, row(b"abc"));
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &b, row(b"de"));
+	let (small, other, large) = (block(10, &[1]), block(10, &[2]), block(10, &[1, 100]));
+	assert!(large.body().len() > small.body().len(), "precondition: the upsert must change the row size");
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &a, small.clone());
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &b, other.clone());
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
-	let pushed = a.len() + 3 + b.len() + 2;
+	let pushed = a.len() + small.body().len() + b.len() + other.body().len();
 	assert_eq!(queue.entries(), 2);
 	assert_eq!(queue.bytes(), pushed, "bytes are key plus row per entry");
 
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &a, row(b"abcdef"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &a, large.clone());
 	let queue = store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert_eq!(queue.entries(), 2, "an upsert of a live key is not a new entry");
-	assert_eq!(queue.bytes(), pushed + 3, "an upsert counts the new row size, not both");
+	assert_eq!(
+		queue.bytes(),
+		pushed - small.body().len() + large.body().len(),
+		"an upsert counts the new row size, not both"
+	);
 
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &a);
 	store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &b);
@@ -337,7 +348,8 @@ fn store_metrics_list_every_non_empty_queue_per_operator() {
 	// The metric is per (operator, queue); an empty queue reports nothing, a dropped count hides growth.
 	let store = OperatorQueueStore::default();
 	let key = row_ttl_key(10, 1);
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &key, row(b"abc"));
+	let payload = block(10, &[1, 2, 3]);
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &key, payload.clone());
 	store.push(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1), row(b""));
 	store.push(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(200, TimerKind::Seal, 2), row(b""));
 	let mut metrics = store.metrics();
@@ -350,15 +362,23 @@ fn store_metrics_list_every_non_empty_queue_per_operator() {
 				operator: OP,
 				queue: KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
 				entries: 1,
-				bytes: key.len() + 3,
+				rows: 3,
+				bytes: key.len() + payload.body().len(),
+				memory: store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).memory(),
 			},
 			OperatorQueueMetrics {
 				operator: OTHER,
 				queue: KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 				entries: 2,
+				rows: 2,
 				bytes: wheel_bytes,
+				memory: store.snapshot(OTHER, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL).memory(),
 			},
 		]
+	);
+	assert!(
+		metrics.iter().all(|metric| metric.memory > metric.bytes),
+		"memory must count more than the stored bytes"
 	);
 }
 
@@ -429,9 +449,14 @@ fn popping_a_whole_lead_gives_one_lead_delete_and_no_upsert() {
 	// The hour boundary pops a whole due bucket; one prefix delete must replace 826 row deletes.
 	let store = OperatorQueueStore::default();
 	for row_number in 0..826u64 {
-		store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		store.push(
+			OP,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			&row_ttl_key(10, row_number),
+			block(10, &[row_number]),
+		);
 	}
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 1), row(b"w"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(20, 1), block(20, &[1]));
 	flush_cycle(&store);
 
 	for row_number in 0..826u64 {
@@ -453,7 +478,12 @@ fn a_live_key_between_popped_tails_splits_the_range() {
 	// A range that spans a live key would delete it in sqlite, and the next boot loses that entry.
 	let store = OperatorQueueStore::default();
 	for row_number in 1..=5u64 {
-		store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		store.push(
+			OP,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			&row_ttl_key(10, row_number),
+			block(10, &[row_number]),
+		);
 	}
 	flush_cycle(&store);
 
@@ -482,7 +512,12 @@ fn a_lone_popped_tail_is_a_key_delete() {
 	// A single removed tail between live ones has no run to merge with; a range of one is a key.
 	let store = OperatorQueueStore::default();
 	for row_number in 1..=3u64 {
-		store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"v"));
+		store.push(
+			OP,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			&row_ttl_key(10, row_number),
+			block(10, &[row_number]),
+		);
 	}
 	flush_cycle(&store);
 
@@ -503,21 +538,26 @@ fn a_key_removed_and_pushed_again_in_one_flush_is_never_deleted() {
 	// Remove then re-push between two flushes must end present; a delete covering it loses the entry.
 	let store = OperatorQueueStore::default();
 	for row_number in 1..=3u64 {
-		store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number), row(b"old"));
+		store.push(
+			OP,
+			KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
+			&row_ttl_key(10, row_number),
+			block(10, &[row_number]),
+		);
 	}
 	flush_cycle(&store);
 
 	for row_number in 1..=3u64 {
 		store.remove(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, row_number));
 	}
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"new"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), block(10, &[2, 100]));
 	let changes = changes_of(&flush_cycle(&store), OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY);
 	assert!(
 		changes.deletes.iter().all(|delete| !covers(delete, &row_ttl_key(10, 2))),
 		"no delete may cover the re-pushed key: {:?}",
 		changes.deletes
 	);
-	assert_eq!(changes.upserts, vec![(encoded(&row_ttl_key(10, 2)), row(b"new"))]);
+	assert_eq!(changes.upserts, vec![(encoded(&row_ttl_key(10, 2)), block(10, &[2, 100]))]);
 }
 
 #[test]
@@ -554,7 +594,7 @@ fn the_snapshot_diff_equals_a_full_entry_compare_after_random_runs() {
 	let mut models: BTreeMap<KeyspaceId, BTreeMap<Vec<u8>, EncodedPodRow>> = BTreeMap::new();
 	let queues = [
 		KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY,
-		KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY,
+		KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL,
 		KeyspaceId::OPERATOR_QUEUE_FORGET_PASS,
 	];
 	let mut seed = 0x9E37_79B9_7F4A_7C15u64;
@@ -565,18 +605,22 @@ fn the_snapshot_diff_equals_a_full_entry_compare_after_random_runs() {
 	for _round in 0..60 {
 		for _op in 0..40 {
 			let queue = queues[next(3) as usize];
-			let key = match queue {
-				KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY => row_ttl_key(next(6), next(12)),
-				KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY => {
-					partitioned_key(&[1, 0, 2][..next(4) as usize], next(4), next(6))
+			let (key, payload) = match queue {
+				KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY => {
+					let (due, first) = (next(6), next(12));
+					(row_ttl_key(due, first), block(due, &[first, 100 + next(4)]))
 				}
-				_ => forget_key(next(24) as u128),
+				KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL => {
+					let kind = [TimerKind::Seal, TimerKind::Tick][next(2) as usize];
+					(wheel_key(next(4), kind, next(6) as u8), row(&[next(4) as u8]))
+				}
+				_ => (forget_key(next(24) as u128), row(&[next(4) as u8])),
 			};
 			match next(3) {
 				0 => {
 					store.remove(OP, queue, &key);
 				}
-				_ => store.push(OP, queue, &key, row(&[next(4) as u8])),
+				_ => store.push(OP, queue, &key, payload),
 			}
 		}
 		let flushes = flush_cycle(&store);
@@ -602,20 +646,20 @@ fn the_snapshot_diff_equals_a_full_entry_compare_after_random_runs() {
 fn a_push_after_the_freeze_waits_for_the_next_flush() {
 	// The freeze is one cut: a later push must not join it and must not be lost from the next one.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	let frozen = store.freeze();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), row(b"b"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 2), block(10, &[2]));
 	let first: Vec<OperatorQueueFlush> = frozen.iter().flat_map(FrozenOperatorQueues::changes).collect();
 	store.settle();
 	assert_eq!(
 		changes_of(&first, OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).upserts,
-		vec![(encoded(&row_ttl_key(10, 1)), row(b"a"))]
+		vec![(encoded(&row_ttl_key(10, 1)), block(10, &[1]))]
 	);
 
 	let second = flush_cycle(&store);
 	assert_eq!(
 		changes_of(&second, OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).upserts,
-		vec![(encoded(&row_ttl_key(10, 2)), row(b"b"))],
+		vec![(encoded(&row_ttl_key(10, 2)), block(10, &[2]))],
 		"the push after the freeze must land in the next flush, and the settled one must not repeat"
 	);
 }
@@ -625,7 +669,7 @@ fn pending_is_true_only_while_a_change_waits_for_a_freeze() {
 	// The idle flush moves the saved lsn when nothing is pending; an unseen queue change would be skipped.
 	let store = OperatorQueueStore::default();
 	assert!(!store.pending());
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	assert!(store.pending(), "a push must be pending");
 	let frozen = store.freeze();
 	assert!(!store.pending(), "a frozen change is in flight, not pending");
@@ -643,9 +687,9 @@ fn pending_is_true_only_while_a_change_waits_for_a_freeze() {
 fn dropping_an_operator_clears_its_queues_and_its_pending_changes() {
 	// A dropped operator must leave no entry, no wheel and nothing for the next flush to write back.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	store.push(OP, KeyspaceId::OPERATOR_QUEUE_TIMER_WHEEL, &wheel_key(100, TimerKind::Seal, 1), row(b"s"));
-	store.push(OTHER, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"b"));
+	store.push(OTHER, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	store.drop_operator(OP);
 
 	assert!(store.snapshot(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).is_empty());
@@ -665,17 +709,17 @@ fn dropping_an_operator_clears_its_queues_and_its_pending_changes() {
 fn a_drop_between_freeze_and_settle_does_not_hand_the_old_baseline_to_the_new_queue() {
 	// The drop marker deletes every row later; a re-pushed key judged unchanged against the old baseline is lost.
 	let store = OperatorQueueStore::default();
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	let frozen = store.freeze();
 	store.drop_operator(OP);
-	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), row(b"a"));
+	store.push(OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY, &row_ttl_key(10, 1), block(10, &[1]));
 	drop(frozen);
 	store.settle();
 
 	let flushes = flush_cycle(&store);
 	assert_eq!(
 		changes_of(&flushes, OP, KeyspaceId::OPERATOR_QUEUE_ROW_TTL_ENTRY).upserts,
-		vec![(encoded(&row_ttl_key(10, 1)), row(b"a"))],
+		vec![(encoded(&row_ttl_key(10, 1)), block(10, &[1]))],
 		"the re-created queue starts from an empty baseline, so its entry must be written again"
 	);
 }

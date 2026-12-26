@@ -4,5 +4,6 @@
 pub mod batch;
 pub mod join;
 pub mod operator_queue;
+pub mod row_ttl;
 pub mod timer;
 pub mod typed;

@@ -3,7 +3,7 @@
 
 use std::fmt::Debug;
 
-use reifydb_value::value::{datetime::DateTime, partition::Partition};
+use reifydb_value::value::datetime::DateTime;
 
 use crate::key::{
 	operator::{
@@ -15,7 +15,7 @@ use crate::key::{
 				TumblingSeal, TumblingSealSuffix,
 			},
 			join::{JoinForgetDue, JoinForgetDueKey},
-			row_ttl::{PartitionedRowTtlEntry, PartitionedRowTtlEntryKey, RowTtlEntry, RowTtlEntryKey},
+			row_ttl::{RowTtlEntry, RowTtlEntryKey},
 			timer::{TimerWheel, TimerWheelKey},
 		},
 		state::KeyspaceId,
@@ -23,7 +23,7 @@ use crate::key::{
 	typed::{BoundedKey, direction::Asc, layout::KeyLayout},
 };
 
-pub const OPERATOR_QUEUE_COUNT: usize = 10;
+pub const OPERATOR_QUEUE_COUNT: usize = 9;
 
 pub const OPERATOR_QUEUES: [OperatorQueueSpec; OPERATOR_QUEUE_COUNT] = [
 	spec::<RollingAgeOut>(),
@@ -32,10 +32,9 @@ pub const OPERATOR_QUEUES: [OperatorQueueSpec; OPERATOR_QUEUE_COUNT] = [
 	spec::<JoinForgetDue>(),
 	spec::<CustomManagedDue>(),
 	spec::<RowTtlEntry>(),
-	spec::<PartitionedRowTtlEntry>(),
+	spec::<CellCloseQueue>(),
 	spec::<ForgetBatch>(),
 	spec::<TimerWheel>(),
-	spec::<CellCloseQueue>(),
 ];
 
 pub trait OperatorQueueKey: Copy + Debug + 'static {
@@ -76,10 +75,6 @@ pub fn operator_queue_slot(id: KeyspaceId) -> Option<usize> {
 
 const fn first_column_width<K: KeyLayout>() -> usize {
 	K::COLUMNS[0].ty.width()
-}
-
-const fn last_column_width<K: KeyLayout>() -> usize {
-	K::COLUMNS[K::COLUMNS.len() - 1].ty.width()
 }
 
 impl OperatorQueueKey for RollingAgeOut {
@@ -145,19 +140,6 @@ impl OperatorQueueKey for RowTtlEntry {
 
 	fn lead_len(_key: &[u8]) -> usize {
 		const { first_column_width::<Self::Key>() }
-	}
-}
-
-impl OperatorQueueKey for PartitionedRowTtlEntry {
-	const ID: KeyspaceId = KeyspaceId::OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY;
-	const NAME: &'static str = "OPERATOR_QUEUE_PARTITIONED_ROW_TTL_ENTRY";
-
-	type Key = PartitionedRowTtlEntryKey;
-
-	fn lead_len(key: &[u8]) -> usize {
-		key.len().checked_sub(const { last_column_width::<Self::Key>() }).unwrap_or_else(|| {
-			panic!("{} key of {} bytes is shorter than its row tail", Self::NAME, key.len())
-		})
 	}
 }
 
@@ -234,18 +216,6 @@ impl DueOperatorQueueKey for RowTtlEntry {
 	fn at(due: &DateTime) -> RowTtlEntryKey {
 		RowTtlEntryKey {
 			due: Asc(*due),
-			first_row: BoundedKey::low(),
-		}
-	}
-}
-
-impl DueOperatorQueueKey for PartitionedRowTtlEntry {
-	type Due = (Partition, DateTime);
-
-	fn at(due: &(Partition, DateTime)) -> PartitionedRowTtlEntryKey {
-		PartitionedRowTtlEntryKey {
-			partition: Asc(due.0.clone()),
-			due: Asc(due.1),
 			first_row: BoundedKey::low(),
 		}
 	}
