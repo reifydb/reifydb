@@ -13,9 +13,12 @@ use reifydb_rql_plan::nodes::create::CreateProcedureNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::sumtype::VariantRef};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{Compiler, PhysicalPlan},
+	},
 };
 
 impl Compiler {
@@ -61,11 +64,7 @@ impl Compiler {
 		};
 
 		let event_name = on_event.name.text();
-		let Some(sumtype) = self
-			.catalog
-			.find_sumtype_by_name(rx, event_ns_def.id(), event_name)?
-			.filter(|found| found.kind == SumTypeKind::Event)
-		else {
+		let Some(sumtype) = self.catalog.find_sumtype_by_name(rx, event_ns_def.id(), event_name)? else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Event,
 				namespace: event_ns_segments.join("::"),
@@ -74,6 +73,15 @@ impl Compiler {
 			}
 			.into());
 		};
+
+		if sumtype.kind != SumTypeKind::Event {
+			return Err(RqlError::EnumIsNotEvent {
+				namespace: event_ns_segments.join("::"),
+				name: event_name.to_string(),
+				fragment: on_event.name.to_owned(),
+			}
+			.into());
+		}
 
 		let variant_name = on_variant.text().to_lowercase();
 		let Some(variant) = sumtype.variants.iter().find(|v| v.name == variant_name) else {

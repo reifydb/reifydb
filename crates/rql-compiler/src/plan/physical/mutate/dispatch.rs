@@ -7,9 +7,12 @@ use reifydb_rql_plan::nodes::DispatchNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{Compiler, PhysicalPlan},
+	},
 };
 
 impl Compiler {
@@ -36,11 +39,7 @@ impl Compiler {
 		};
 
 		let event_name = dispatch.on_event.name.text();
-		let Some(sumtype) = self
-			.catalog
-			.find_sumtype_by_name(rx, namespace.id(), event_name)?
-			.filter(|found| found.kind == SumTypeKind::Event)
-		else {
+		let Some(sumtype) = self.catalog.find_sumtype_by_name(rx, namespace.id(), event_name)? else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Event,
 				namespace: ns_name.clone(),
@@ -49,6 +48,15 @@ impl Compiler {
 			}
 			.into());
 		};
+
+		if sumtype.kind != SumTypeKind::Event {
+			return Err(RqlError::EnumIsNotEvent {
+				namespace: ns_name,
+				name: event_name.to_string(),
+				fragment: dispatch.on_event.name.to_owned(),
+			}
+			.into());
+		}
 
 		let fields = dispatch.fields.into_iter().map(|(name, expr)| (name.text().to_string(), expr)).collect();
 

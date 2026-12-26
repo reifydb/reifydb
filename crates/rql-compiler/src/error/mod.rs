@@ -182,6 +182,13 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
+	#[error("`{namespace}::{name}` is an enum, not an event")]
+	EnumIsNotEvent {
+		namespace: String,
+		name: String,
+		fragment: Fragment,
+	},
+
 	#[error("Internal error in function {name}: {details}")]
 	InternalFunctionError {
 		name: String,

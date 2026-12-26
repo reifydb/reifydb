@@ -13,8 +13,8 @@ use crate::error::{
 	RqlError,
 	diagnostic::{
 		statement::{
-			break_outside_loop, continue_outside_loop, internal_function_error, missing_input,
-			missing_semicolon,
+			break_outside_loop, continue_outside_loop, enum_is_not_event, internal_function_error,
+			missing_input, missing_semicolon,
 		},
 		time::{time_populator_dictionary, time_populator_not_date_time, time_populator_unknown_column},
 		view_group::{
@@ -147,6 +147,11 @@ impl IntoDiagnostic for RqlError {
 				operator,
 				fragment,
 			} => missing_input(operator, fragment),
+			RqlError::EnumIsNotEvent {
+				namespace,
+				name,
+				fragment,
+			} => enum_is_not_event(&namespace, &name, fragment),
 			RqlError::MissingSemicolon {
 				fragment,
 				count,

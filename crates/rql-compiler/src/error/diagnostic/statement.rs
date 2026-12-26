@@ -48,6 +48,21 @@ pub(crate) fn missing_input(operator: &'static str, fragment: Fragment) -> Diagn
 	}
 }
 
+pub(crate) fn enum_is_not_event(namespace: &str, name: &str, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "EVENT_001".to_string(),
+		rql: None,
+		message: format!("`{namespace}::{name}` is an enum, not an event"),
+		column: None,
+		fragment,
+		label: Some("an event was expected here".to_string()),
+		help: Some("declare the event with `CREATE EVENT`".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn missing_semicolon(fragment: Fragment, count: usize) -> Diagnostic {
 	Diagnostic {
 			code: "SYNTAX_001".to_string(),
