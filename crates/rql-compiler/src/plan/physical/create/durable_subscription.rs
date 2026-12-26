@@ -13,9 +13,12 @@ use reifydb_model::interface::catalog::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{Compiler, PhysicalPlan},
+	},
 };
 
 #[derive(Debug)]
@@ -53,7 +56,13 @@ impl Compiler {
 			.into());
 		};
 
-		let physical_plan = self.compile(rx, create.as_clause)?.unwrap();
+		let Some(physical_plan) = self.compile(rx, create.as_clause)? else {
+			return Err(RqlError::MissingInput {
+				operator: "create durable subscription",
+				fragment: Fragment::internal("create durable subscription"),
+			}
+			.into());
+		};
 
 		Ok(PhysicalPlan::CreateDurableSubscription(CreateDurableSubscriptionNode {
 			namespace,
