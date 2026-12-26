@@ -5,9 +5,12 @@ use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, CreateTransactionalViewNode, PhysicalPlan},
+use crate::{
+	error::RqlError,
+	plan::{
+		logical,
+		physical::{Compiler, CreateTransactionalViewNode, PhysicalPlan},
+	},
 };
 
 impl Compiler {
@@ -33,7 +36,13 @@ impl Compiler {
 			.into());
 		};
 
-		let physical_plan = self.compile(rx, create.as_clause)?.unwrap();
+		let Some(physical_plan) = self.compile(rx, create.as_clause)? else {
+			return Err(RqlError::MissingInput {
+				operator: "create transactional view",
+				fragment: Fragment::internal("create transactional view"),
+			}
+			.into());
+		};
 
 		Ok(PhysicalPlan::CreateTransactionalView(CreateTransactionalViewNode {
 			namespace,
