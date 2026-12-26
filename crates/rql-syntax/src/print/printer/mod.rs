@@ -214,11 +214,14 @@ impl Printer<'_> {
 				construct: "lookup",
 			}),
 			Ast::Take(take) => {
-				self.out.push_str("take ");
-				match &take.take {
-					AstTakeValue::Literal(count) => self.out.push_str(&count.to_string()),
-					AstTakeValue::Variable(variable) => self.out.push_str(variable.text()),
-				}
+				let count = match &take.take {
+					AstTakeValue::Literal(count) => count.to_string(),
+					AstTakeValue::Variable(variable) => variable.text().to_string(),
+				};
+				self.out.push_str(&match parent {
+					Precedence::None => format!("take {count}"),
+					_ => format!("take {{ {count} }}"),
+				});
 				Ok(())
 			}
 			Ast::Skip(_) => Err(PrintError::Unsupported {
