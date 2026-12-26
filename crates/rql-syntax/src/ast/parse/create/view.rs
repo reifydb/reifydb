@@ -24,7 +24,6 @@ use crate::{
 			},
 		},
 	},
-	print::precedence::Precedence,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -64,7 +63,7 @@ impl Parser {
 					break;
 				}
 
-				let node = self.parse_node(Precedence::None)?;
+				let node = self.parse_stage()?;
 				query_nodes.push(node);
 
 				if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
@@ -282,7 +281,7 @@ impl Parser {
 					break;
 				}
 
-				let node = self.parse_node(Precedence::None)?;
+				let node = self.parse_stage()?;
 				query_nodes.push(node);
 
 				if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {

@@ -59,7 +59,7 @@ pub mod tuple;
 pub mod update;
 pub mod window;
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use parse_depth::ParseDepth;
 use reifydb_value::{
@@ -145,6 +145,7 @@ pub(crate) struct Parser {
 	tokens: Tokens<TokenKind>,
 	token_index: usize,
 	depth: usize,
+	tree_depth: usize,
 	numbers: Vec<Option<u32>>,
 	condition_start: Option<usize>,
 }
@@ -155,6 +156,7 @@ impl Parser {
 			tokens,
 			token_index: 0,
 			depth: 0,
+			tree_depth: 0,
 			numbers: Vec::new(),
 			condition_start: None,
 		}
@@ -181,6 +183,7 @@ impl Parser {
 				break;
 			}
 
+			self.tree_depth = 0;
 			result.push(self.parse_statement()?);
 		}
 		Ok(result)
@@ -203,7 +206,7 @@ impl Parser {
 				break;
 			}
 
-			let node = self.parse_node(Precedence::None)?;
+			let node = self.parse_stage()?;
 
 			let is_ddl = matches!(
 				node,
@@ -267,7 +270,7 @@ impl Parser {
 				break;
 			}
 
-			nodes.push(self.parse_node(Precedence::None)?);
+			nodes.push(self.parse_stage()?);
 			if !self.is_eof() {
 				if self.current()?.is_operator(Operator::Pipe) {
 					self.advance()?;
@@ -289,6 +292,18 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_node(&mut self, precedence: Precedence) -> Result<Ast, ValueError> {
+		self.parse_nested(|parser| {
+			let siblings = mem::take(&mut parser.tree_depth);
+			let node = parser.parse_node_inner(precedence)?;
+			parser.tree_depth = siblings.max(parser.tree_depth + 1);
+			Ok(node)
+		})
+	}
+
+	pub(crate) fn parse_nested<T>(
+		&mut self,
+		parse: impl FnOnce(&mut Self) -> Result<T, ValueError>,
+	) -> Result<T, ValueError> {
 		self.depth += 1;
 		if self.depth > ParseDepth::MAX.depth() {
 			self.depth -= 1;
@@ -297,9 +312,27 @@ impl Parser {
 			}
 			.into());
 		}
-		let result = self.parse_node_inner(precedence);
+		let result = parse(self);
 		self.depth -= 1;
 		result
+	}
+
+	pub(crate) fn parse_stage(&mut self) -> Result<Ast, ValueError> {
+		let node = self.parse_node(Precedence::None)?;
+		self.deepen_tree()?;
+		Ok(node)
+	}
+
+	fn deepen_tree(&mut self) -> Result<(), ValueError> {
+		self.tree_depth += 1;
+		if self.tree_depth > ParseDepth::TREE_MAX.depth() {
+			let last = self.tokens.as_slice()[self.token_index - 1];
+			return Err(AstError::MaxDepthExceeded {
+				fragment: self.tokens.fragment(&last),
+			}
+			.into());
+		}
+		Ok(())
 	}
 
 	fn parse_node_inner(&mut self, precedence: Precedence) -> Result<Ast, ValueError> {
@@ -371,6 +404,7 @@ impl Parser {
 					left = Ast::Infix(infix);
 				}
 			}
+			self.deepen_tree()?;
 		}
 		Ok(left)
 	}

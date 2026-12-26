@@ -178,6 +178,10 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_type(&mut self) -> Result<AstType, ValueError> {
+		self.parse_nested(Self::parse_type_inner)
+	}
+
+	fn parse_type_inner(&mut self) -> Result<AstType, ValueError> {
 		let ty_token = self.consume_identifier()?;
 
 		if self.tokens.text(&ty_token).eq_ignore_ascii_case("option") {

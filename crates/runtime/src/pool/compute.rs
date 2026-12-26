@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
+use crate::pool::WORKER_STACK_BYTES;
+
 pub struct ComputePool {
 	pool: Option<Arc<ThreadPool>>,
 }
@@ -22,6 +24,7 @@ impl ComputePool {
 				ThreadPoolBuilder::new()
 					.num_threads(threads)
 					.thread_name(move |i| format!("{name_prefix}-{i}"))
+					.stack_size(WORKER_STACK_BYTES)
 					.build()
 					.unwrap_or_else(|_| panic!("failed to build {name_prefix} thread pool")),
 			)),

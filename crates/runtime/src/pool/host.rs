@@ -11,7 +11,7 @@ use tokio::{
 	task::JoinHandle,
 };
 
-use super::PoolConfig;
+use super::{PoolConfig, WORKER_STACK_BYTES};
 #[cfg(not(reifydb_loom))]
 use crate::pool::{actor_pool::Schedule, manual::ManualQueue};
 use crate::{
@@ -107,6 +107,7 @@ impl Pools {
 			let rt = runtime::Builder::new_multi_thread()
 				.worker_threads(threads)
 				.thread_name("async")
+				.thread_stack_size(WORKER_STACK_BYTES)
 				.enable_all()
 				.build()
 				.expect("failed to build tokio runtime");

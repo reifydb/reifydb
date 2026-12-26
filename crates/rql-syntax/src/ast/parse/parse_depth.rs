@@ -7,6 +7,8 @@ pub struct ParseDepth(usize);
 impl ParseDepth {
 	pub const MAX: Self = Self(128);
 
+	pub const TREE_MAX: Self = Self(512);
+
 	pub const fn depth(self) -> usize {
 		self.0
 	}

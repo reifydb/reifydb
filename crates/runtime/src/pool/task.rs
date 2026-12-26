@@ -14,6 +14,7 @@ use crate::pool::{
 };
 use crate::{
 	context::spawner::TaskError,
+	pool::WORKER_STACK_BYTES,
 	sync::{mutex::Mutex, rwlock::RwLock},
 };
 
@@ -86,6 +87,7 @@ impl TaskPool {
 				let shutdown_rx = shutdown_rx.clone();
 				thread::Builder::new()
 					.name(format!("{name_prefix}-{i}"))
+					.stack_size(WORKER_STACK_BYTES)
 					.spawn(move || task_loop(rx, shutdown_rx))
 					.unwrap_or_else(|_| panic!("failed to spawn {name_prefix} worker thread"))
 			})

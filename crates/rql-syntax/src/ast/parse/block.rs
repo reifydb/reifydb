@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::mem::take;
+
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,
@@ -11,7 +13,6 @@ use crate::{
 		ast::{AstStatement, control::AstBlock},
 		parse::{Parser, is_block_terminated},
 	},
-	print::precedence::Precedence,
 	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
@@ -42,7 +43,9 @@ impl Parser {
 				break;
 			}
 
+			let siblings = take(&mut self.tree_depth);
 			let stmt = self.parse_block_statement()?;
+			self.tree_depth = self.tree_depth.max(siblings);
 			if !stmt.is_empty() {
 				statements.push(stmt);
 			}
@@ -75,7 +78,7 @@ impl Parser {
 				}
 			}
 
-			let node = self.parse_node(Precedence::None)?;
+			let node = self.parse_stage()?;
 			let ends_statement = is_block_terminated(&node);
 			nodes.push(node);
 

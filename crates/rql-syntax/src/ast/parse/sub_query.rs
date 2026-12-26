@@ -8,7 +8,6 @@ use crate::{
 		ast::{AstStatement, create_view::AstSubQuery},
 		parse::Parser,
 	},
-	print::precedence::Precedence,
 	token::operator::Operator,
 };
 
@@ -33,7 +32,7 @@ impl Parser {
 				break;
 			}
 
-			nodes.push(self.parse_node(Precedence::None)?);
+			nodes.push(self.parse_stage()?);
 
 			if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
 				self.advance()?;

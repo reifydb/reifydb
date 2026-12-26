@@ -14,7 +14,6 @@ use crate::{
 		expression::AstVariable,
 		query::AstFrom,
 	},
-	print::precedence::Precedence,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
@@ -94,7 +93,7 @@ impl Parser {
 				if self.current()?.is_operator(Operator::Pipe) {
 					self.advance()?;
 					has_pipes = true;
-					nodes.push(self.parse_node(Precedence::None)?);
+					nodes.push(self.parse_stage()?);
 				} else {
 					break;
 				}

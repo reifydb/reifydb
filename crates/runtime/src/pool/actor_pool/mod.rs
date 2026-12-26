@@ -17,7 +17,7 @@ use crate::pool::{
 	task::{TaskItem, TaskQueue},
 };
 use crate::{
-	pool::PoolConfig,
+	pool::{PoolConfig, WORKER_STACK_BYTES},
 	sync::{condvar::Condvar, mutex::Mutex},
 };
 
@@ -180,6 +180,7 @@ impl WorkerGroup {
 				let shutdown = Arc::clone(&shutdown);
 				thread::Builder::new()
 					.name(format!("{name_prefix}-{i}"))
+					.stack_size(WORKER_STACK_BYTES)
 					.spawn(move || worker_loop(me, siblings, shutdown))
 					.unwrap_or_else(|_| panic!("failed to spawn {name_prefix} worker thread"))
 			})
