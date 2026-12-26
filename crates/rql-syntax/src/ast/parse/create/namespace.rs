@@ -9,9 +9,10 @@ use crate::{
 			create::AstCreate,
 			create_object::{AstCreateNamespace, AstCreateRemoteNamespace},
 		},
-		identifier::MaybeQualifiedNamespaceIdentifier,
-		parse::{Parser, create::reject_repeated_key},
+		identifier::{MaybeQualifiedNamespaceIdentifier, UnqualifiedIdentifier},
+		parse::{Parser, create::reject_repeated_key, parse_depth::ParseDepth},
 	},
+	diagnostic::AstError,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
@@ -30,7 +31,7 @@ impl Parser {
 			false
 		};
 
-		let segments = self.parse_double_colon_separated_identifiers()?;
+		let segments = self.parse_namespace_path()?;
 
 		if !if_not_exists && (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
@@ -48,6 +49,17 @@ impl Parser {
 		}))
 	}
 
+	fn parse_namespace_path(&mut self) -> Result<Vec<UnqualifiedIdentifier>, ValueError> {
+		let segments = self.parse_double_colon_separated_identifiers()?;
+		match segments.get(ParseDepth::MAX.depth()) {
+			Some(segment) => Err(AstError::MaxDepthExceeded {
+				fragment: segment.clone().into_fragment(),
+			}
+			.into()),
+			None => Ok(segments),
+		}
+	}
+
 	pub(crate) fn parse_remote_namespace(&mut self, token: Token<TokenKind>) -> Result<AstCreate, ValueError> {
 		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
@@ -57,7 +69,7 @@ impl Parser {
 			false
 		};
 
-		let segments = self.parse_double_colon_separated_identifiers()?;
+		let segments = self.parse_namespace_path()?;
 
 		if !if_not_exists && (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
 			self.consume_operator(Operator::Not)?;
