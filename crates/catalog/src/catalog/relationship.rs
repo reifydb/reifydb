@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::{
-	change::CatalogTrackRelationshipChangeOperations,
-	id::{
-		column::ColumnId,
-		object::{NamespaceId, TableId},
+use reifydb_model::{
+	interface::catalog::{
+		change::CatalogTrackRelationshipChangeOperations,
+		id::{column::ColumnId, object::NamespaceId},
+		relationship::{Relationship, RelationshipCardinality, RelationshipJunction, RelationshipObject},
 	},
-	relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
+	key::catalog::object::{TableKey, ViewKey},
 };
 use reifydb_transaction::{
-	change::TransactionalRelationshipChanges,
+	change::relationship::TransactionalRelationshipChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -27,9 +27,9 @@ use crate::{
 pub struct RelationshipToCreate {
 	pub name: Fragment,
 	pub namespace: NamespaceId,
-	pub source_table: TableId,
+	pub source: RelationshipObject,
 	pub source_column: ColumnId,
-	pub target_table: TableId,
+	pub target: RelationshipObject,
 	pub target_column: ColumnId,
 	pub junction: Option<RelationshipJunction>,
 	pub cardinality: RelationshipCardinality,
@@ -40,9 +40,9 @@ impl From<RelationshipToCreate> for StoreRelationshipToCreate {
 		StoreRelationshipToCreate {
 			name: value.name,
 			namespace: value.namespace,
-			source_table: value.source_table,
+			source: value.source,
 			source_column: value.source_column,
-			target_table: value.target_table,
+			target: value.target,
 			target_column: value.target_column,
 			junction: value.junction,
 			cardinality: value.cardinality,
@@ -58,23 +58,30 @@ impl Catalog {
 		to_create: RelationshipToCreate,
 	) -> Result<Relationship, ValueError> {
 		self.reject_subscription_queue_namespace(to_create.namespace, &to_create.name)?;
+		let junction = to_create.junction.as_ref().map(|junction| junction.object);
+		for object in [to_create.source, to_create.target].into_iter().chain(junction) {
+			match object {
+				RelationshipObject::Table(id) => txn.mark_read(&TableKey::new(id).into())?,
+				RelationshipObject::View(id) => txn.mark_read(&ViewKey::new(id).into())?,
+			}
+		}
 		let rel = CatalogStore::create_relationship(txn, to_create.into())?;
 		txn.track_relationship_created(rel.clone())?;
 		Ok(rel)
 	}
 
-	#[instrument(name = "catalog::relationship::drop", level = "info", skip(self, txn))]
+	#[instrument(name = "catalog::relationship::drop", level = "info", skip(self, txn, source))]
 	pub fn drop_relationship(
 		&self,
 		txn: &mut AdminTransaction,
 		namespace: NamespaceId,
-		source_table: TableId,
+		source: impl Into<RelationshipObject>,
 		name: &str,
 	) -> Result<(), ValueError> {
 		let rel = match self.find_relationship_by_name(
 			&mut Transaction::Admin(&mut *txn),
 			namespace,
-			source_table,
+			source,
 			name,
 		)? {
 			Some(rel) => rel,
@@ -99,33 +106,31 @@ impl Catalog {
 		CatalogStore::list_relationships(txn)
 	}
 
-	#[instrument(name = "catalog::relationship::find_by_name", level = "trace", skip(self, txn))]
+	#[instrument(name = "catalog::relationship::find_by_name", level = "trace", skip(self, txn, source))]
 	pub fn find_relationship_by_name(
 		&self,
 		txn: &mut Transaction<'_>,
 		namespace: NamespaceId,
-		source_table: TableId,
+		source: impl Into<RelationshipObject>,
 		name: &str,
 	) -> Result<Option<Relationship>, ValueError> {
+		let source = source.into();
 		match txn.reborrow() {
 			Transaction::Command(cmd) => {
-				if let Some(rel) = self.cache.find_relationship_by_name_at(
-					namespace,
-					source_table,
-					name,
-					cmd.version(),
-				) {
+				if let Some(rel) =
+					self.cache.find_relationship_by_name_at(namespace, source, name, cmd.version())
+				{
 					return Ok(Some(rel));
 				}
 				if let Some(rel) = CatalogStore::find_relationship_by_name(
 					&mut Transaction::Command(&mut *cmd),
 					namespace,
-					source_table,
+					source,
 					name,
 				)? {
 					warn!(
-						"Relationship '{}' for source_table {:?} in namespace {:?} found in storage but not in CatalogCache",
-						name, source_table, namespace
+						"Relationship '{}' for source {:?} in namespace {:?} found in storage but not in CatalogCache",
+						name, source, namespace
 					);
 					return Ok(Some(rel));
 				}
@@ -133,24 +138,18 @@ impl Catalog {
 			}
 			Transaction::Admin(admin) => {
 				if let Some(rel) = TransactionalRelationshipChanges::find_relationship_by_name(
-					admin,
-					namespace,
-					source_table,
-					name,
+					admin, namespace, source, name,
 				) {
 					return Ok(Some(rel.clone()));
 				}
 				if TransactionalRelationshipChanges::is_relationship_deleted_by_name(
-					admin,
-					namespace,
-					source_table,
-					name,
+					admin, namespace, source, name,
 				) {
 					return Ok(None);
 				}
 				if let Some(rel) = self.cache.find_relationship_by_name_at(
 					namespace,
-					source_table,
+					source,
 					name,
 					admin.version(),
 				) {
@@ -159,35 +158,32 @@ impl Catalog {
 				if let Some(rel) = CatalogStore::find_relationship_by_name(
 					&mut Transaction::Admin(&mut *admin),
 					namespace,
-					source_table,
+					source,
 					name,
 				)? {
 					warn!(
-						"Relationship '{}' for source_table {:?} in namespace {:?} found in storage but not in CatalogCache",
-						name, source_table, namespace
+						"Relationship '{}' for source {:?} in namespace {:?} found in storage but not in CatalogCache",
+						name, source, namespace
 					);
 					return Ok(Some(rel));
 				}
 				Ok(None)
 			}
 			Transaction::Query(qry) => {
-				if let Some(rel) = self.cache.find_relationship_by_name_at(
-					namespace,
-					source_table,
-					name,
-					qry.version(),
-				) {
+				if let Some(rel) =
+					self.cache.find_relationship_by_name_at(namespace, source, name, qry.version())
+				{
 					return Ok(Some(rel));
 				}
 				if let Some(rel) = CatalogStore::find_relationship_by_name(
 					&mut Transaction::Query(&mut *qry),
 					namespace,
-					source_table,
+					source,
 					name,
 				)? {
 					warn!(
-						"Relationship '{}' for source_table {:?} in namespace {:?} found in storage but not in CatalogCache",
-						name, source_table, namespace
+						"Relationship '{}' for source {:?} in namespace {:?} found in storage but not in CatalogCache",
+						name, source, namespace
 					);
 					return Ok(Some(rel));
 				}
@@ -195,25 +191,19 @@ impl Catalog {
 			}
 			Transaction::Test(mut t) => {
 				if let Some(rel) = TransactionalRelationshipChanges::find_relationship_by_name(
-					t.inner,
-					namespace,
-					source_table,
-					name,
+					t.inner, namespace, source, name,
 				) {
 					return Ok(Some(rel.clone()));
 				}
 				if TransactionalRelationshipChanges::is_relationship_deleted_by_name(
-					t.inner,
-					namespace,
-					source_table,
-					name,
+					t.inner, namespace, source, name,
 				) {
 					return Ok(None);
 				}
 				if let Some(rel) = CatalogStore::find_relationship_by_name(
 					&mut Transaction::Test(Box::new(t.reborrow())),
 					namespace,
-					source_table,
+					source,
 					name,
 				)? {
 					return Ok(Some(rel));

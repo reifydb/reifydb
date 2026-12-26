@@ -237,9 +237,6 @@ impl Printer<'_> {
 				});
 				Ok(())
 			}
-			Ast::Skip(_) => Err(PrintError::Unsupported {
-				construct: "skip",
-			}),
 			Ast::List(list) if self.call_argument == Some(self.out.len()) => {
 				self.call_arguments("[", &list.nodes, "]")
 			}

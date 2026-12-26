@@ -43,7 +43,7 @@ pub fn relationships() -> Arc<VTable> {
 				},
 				Column {
 					id: SOURCE_TABLE_ID,
-					name: "source_table_id".to_string(),
+					name: "source_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					auto_increment: false,
@@ -59,7 +59,7 @@ pub fn relationships() -> Arc<VTable> {
 				},
 				Column {
 					id: TARGET_TABLE_ID,
-					name: "target_table_id".to_string(),
+					name: "target_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					auto_increment: false,
@@ -75,7 +75,7 @@ pub fn relationships() -> Arc<VTable> {
 				},
 				Column {
 					id: JUNCTION_TABLE_ID,
-					name: "junction_table_id".to_string(),
+					name: "junction_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
 					auto_increment: false,

@@ -72,7 +72,7 @@ pub struct InputValueDefinition {
 	pub description: Option<Positioned<String>>,
 	pub name: Positioned<Name>,
 	pub ty: Positioned<Type>,
-	pub default_value: Option<ValueId>,
+	pub value_by_default: Option<ValueId>,
 	pub directives: Vec<Positioned<Directive>>,
 }
 

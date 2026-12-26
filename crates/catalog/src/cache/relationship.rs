@@ -4,8 +4,8 @@
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::object::{NamespaceId, RelationshipId, TableId},
-		relationship::Relationship,
+		id::object::{NamespaceId, RelationshipId},
+		relationship::{Relationship, RelationshipObject},
 	},
 };
 
@@ -19,11 +19,11 @@ impl CatalogCache {
 	pub fn find_relationship_by_name_at(
 		&self,
 		namespace: NamespaceId,
-		source_table: TableId,
+		source: impl Into<RelationshipObject>,
 		name: &str,
 		version: CommitVersion,
 	) -> Option<Relationship> {
-		let key = (namespace, source_table, name.to_string());
+		let key = (namespace, source.into(), name.to_string());
 		self.relationships_by_name
 			.get(&key)
 			.and_then(|entry| self.find_relationship_at(*entry.value(), version))
@@ -33,14 +33,14 @@ impl CatalogCache {
 		if let Some(entry) = self.relationships.get(&id)
 			&& let Some(prior) = entry.value().get_latest()
 		{
-			let name_key = (prior.namespace, prior.source_table, prior.name.clone());
+			let name_key = (prior.namespace, prior.source, prior.name.clone());
 			self.relationships_by_name.remove(&name_key);
 		}
 
 		let multi = self.relationships.get_or_insert_with(id, MultiVersionRelationship::new);
 		match relationship {
 			Some(new) => {
-				let name_key = (new.namespace, new.source_table, new.name.clone());
+				let name_key = (new.namespace, new.source, new.name.clone());
 
 				multi.value().insert(version, new);
 

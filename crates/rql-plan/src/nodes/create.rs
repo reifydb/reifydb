@@ -10,18 +10,13 @@ use reifydb_model::{
 	interface::{
 		catalog::{
 			binding::{BindingFormat, BindingProtocol},
-			id::{
-				column::ColumnId,
-				durability::Durability,
-				object::{NamespaceId, TableId},
-				routine::ProcedureId,
-			},
+			id::{column::ColumnId, durability::Durability, object::NamespaceId, routine::ProcedureId},
 			namespace::Namespace,
 			partition::PartitionColumn,
 			procedure::{ProcedureParam, RqlTrigger, RunAs},
 			property::ColumnPropertyKind,
 			queue::{QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
-			relationship::RelationshipCardinality,
+			relationship::{RelationshipCardinality, RelationshipObject},
 			ringbuffer::EvictionVisibility,
 			series::{SeriesEncoding, SeriesKey},
 		},
@@ -319,7 +314,7 @@ pub struct CreateBindingNode {
 
 #[derive(Debug, Clone)]
 pub struct RelationshipJunction {
-	pub table: TableId,
+	pub object: RelationshipObject,
 	pub source_column: ColumnId,
 	pub target_column: ColumnId,
 }
@@ -328,9 +323,9 @@ pub struct RelationshipJunction {
 pub struct CreateRelationshipNode {
 	pub namespace: NamespaceId,
 	pub name: Fragment,
-	pub source_table: TableId,
+	pub source: RelationshipObject,
 	pub source_column: ColumnId,
-	pub target_table: TableId,
+	pub target: RelationshipObject,
 	pub target_column: ColumnId,
 	pub junction: Option<RelationshipJunction>,
 	pub cardinality: RelationshipCardinality,

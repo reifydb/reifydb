@@ -31,9 +31,9 @@ fn many_to_many_without_junction_returns_mismatch() {
 	let to_create = RelationshipToCreate {
 		name: Fragment::internal("owns"),
 		namespace: f.namespace,
-		source_table: f.source_table,
+		source: f.source_table.into(),
 		source_column: f.source_column,
-		target_table: f.target_table,
+		target: f.target_table.into(),
 		target_column: f.target_column,
 		junction: None,
 		cardinality: RelationshipCardinality::ManyToMany,
@@ -49,9 +49,9 @@ fn mk_rel(f: &SourceFixture, name: &str) -> RelationshipToCreate {
 	RelationshipToCreate {
 		name: Fragment::internal(name),
 		namespace: f.namespace,
-		source_table: f.source_table,
+		source: f.source_table.into(),
 		source_column: f.source_column,
-		target_table: f.target_table,
+		target: f.target_table.into(),
 		target_column: f.target_column,
 		junction: None,
 		cardinality: RelationshipCardinality::OneToMany,

@@ -9,15 +9,10 @@
 (admin 'CREATE RELATIONSHIP from ON transactions(from_id) REFERENCES accounts(id) WITH { cardinality: "N:1" }')
 query 'CALL graphql::explain("query { transactions(where: { blockNumber_gt: 100 }, skip: 5, first: 10) { hash from { address } } }")'
 ---
-> +-------+------------+-----------------------------------------------------------------------------+
-> |  idx  |    kind    |                                   detail                                    |
-> +-------+------------+-----------------------------------------------------------------------------+
-> |   0   |    Let     |  $level0 = from transactions | filter blockNumber > 100 | skip 5 | take 10  |
-> |   1   |    Let     |     $level1 = from accounts | filter id in (from $level0 | map from_id)     |
-> |   2   |    Let     |                                 $rows = []                                  |
-> |   3   |    For     |                               $r0 in $level0                                |
-> |   4   |    Let     |                 $r1 = from $level1 | filter id == $r0.from_id               |
-> |   5   |   Append   |          $rows from [{hash: $r0.hash, from: {address: $r1.address}}]        |
-> |   6   |  Variable  |                                    $rows                                    |
-> +-------+------------+-----------------------------------------------------------------------------+
+> +-------+---------------------+-----------------------------------------------------------------------------------------------+------------------------------+-------------------------+
+> |  idx  |        field        |                                              rql                                              |            params            |          note           |
+> +-------+---------------------+-----------------------------------------------------------------------------------------------+------------------------------+-------------------------+
+> |   0   |    transactions     |  from default::transactions | filter { blockNumber > $p0 } | take 15 | map { hash, from_id }  |           p0: 100            |      skips 5 rows       |
+> |   1   |  transactions.from  |              from default::accounts | filter { id in $k } | map { address, id }               |  k: from_id of transactions  |  reads the whole table  |
+> +-------+---------------------+-----------------------------------------------------------------------------------------------+------------------------------+-------------------------+
 >

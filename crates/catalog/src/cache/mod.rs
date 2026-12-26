@@ -78,7 +78,7 @@ use reifydb_model::{
 		policy::{Policy, PolicyId, PolicyOperation},
 		procedure::Procedure,
 		queue::Queue,
-		relationship::Relationship,
+		relationship::{Relationship, RelationshipObject},
 		ringbuffer::RingBuffer,
 		series::Series,
 		sink::Sink,
@@ -200,7 +200,7 @@ pub struct CatalogCacheInner {
 
 	pub(crate) relationships: SkipMap<RelationshipId, MultiVersionRelationship>,
 
-	pub(crate) relationships_by_name: SkipMap<(NamespaceId, TableId, String), RelationshipId>,
+	pub(crate) relationships_by_name: SkipMap<(NamespaceId, RelationshipObject, String), RelationshipId>,
 
 	pub(crate) dictionaries: SkipMap<DictionaryId, MultiVersionDictionary>,
 

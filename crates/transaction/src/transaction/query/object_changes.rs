@@ -19,7 +19,7 @@ use reifydb_model::interface::catalog::{
 	namespace::Namespace,
 	procedure::Procedure,
 	queue::Queue,
-	relationship::Relationship,
+	relationship::{Relationship, RelationshipObject},
 	ringbuffer::RingBuffer,
 	series::Series,
 	sink::Sink,
@@ -37,10 +37,11 @@ use crate::{
 		TransactionalBindingChanges, TransactionalChanges, TransactionalColumnBlockChanges,
 		TransactionalDictionaryChanges, TransactionalDurableSubscriptionChanges, TransactionalFlowChanges,
 		TransactionalHandlerChanges, TransactionalMigrationChanges, TransactionalNamespaceChanges,
-		TransactionalProcedureChanges, TransactionalQueueChanges, TransactionalRelationshipChanges,
-		TransactionalRingBufferChanges, TransactionalSeriesChanges, TransactionalSinkChanges,
-		TransactionalSourceChanges, TransactionalSumTypeChanges, TransactionalTableChanges,
-		TransactionalTestChanges, TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
+		TransactionalProcedureChanges, TransactionalQueueChanges, TransactionalRingBufferChanges,
+		TransactionalSeriesChanges, TransactionalSinkChanges, TransactionalSourceChanges,
+		TransactionalSumTypeChanges, TransactionalTableChanges, TransactionalTestChanges,
+		TransactionalViewChanges, TransactionalWindowedViewGroupChanges,
+		relationship::TransactionalRelationshipChanges,
 	},
 	transaction::query::QueryTransaction,
 };
@@ -217,7 +218,7 @@ impl TransactionalRelationshipChanges for QueryTransaction {
 	fn find_relationship_by_name(
 		&self,
 		_namespace: NamespaceId,
-		_source_table: TableId,
+		_source: RelationshipObject,
 		_name: &str,
 	) -> Option<&Relationship> {
 		None
@@ -226,7 +227,7 @@ impl TransactionalRelationshipChanges for QueryTransaction {
 	fn is_relationship_deleted_by_name(
 		&self,
 		_namespace: NamespaceId,
-		_source_table: TableId,
+		_source: RelationshipObject,
 		_name: &str,
 	) -> bool {
 		false

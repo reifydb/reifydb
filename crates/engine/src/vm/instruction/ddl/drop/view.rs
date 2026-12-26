@@ -8,7 +8,9 @@ use reifydb_rql_plan::nodes::drop::DropViewNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use super::dependent::{Target, find_connector_dependents, find_flow_dependents, refuse_if_in_use};
+use super::dependent::{
+	Target, find_connector_dependents, find_flow_dependents, find_relationship_dependents, refuse_if_in_use,
+};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_view(
@@ -70,6 +72,9 @@ pub(crate) fn drop_view(
 			|| matches!(node_type, OperatorDef::SinkTableView { view, .. } | OperatorDef::SinkRingBufferView { view, .. } | OperatorDef::SinkSeriesView { view, .. } | OperatorDef::SinkQueueView { view } if *view == view_id)
 			|| matches!(node_type, OperatorDef::Lookup { right: LookupObject::View(view), .. } if *view == view_id)
 	})?;
+	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
+		relationship.joins(view_id)
+	})?);
 	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
 		connection.namespace == def.namespace() && connection.name == def.name()
 	})?);

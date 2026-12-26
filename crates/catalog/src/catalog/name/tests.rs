@@ -430,9 +430,9 @@ fn a_relationship_in_the_subscription_queue_namespace_is_refused() {
 			RelationshipToCreate {
 				name: Fragment::internal("r"),
 				namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
-				source_table: TableId::persistent(1),
+				source: TableId::persistent(1).into(),
 				source_column: ColumnId(1),
-				target_table: TableId::persistent(2),
+				target: TableId::persistent(2).into(),
 				target_column: ColumnId(2),
 				junction: None,
 				cardinality: RelationshipCardinality::ManyToOne,

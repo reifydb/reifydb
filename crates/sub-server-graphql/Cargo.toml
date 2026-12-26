@@ -1,0 +1,27 @@
+[package]
+name = "reifydb-sub-server-graphql"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "GraphQL server subsystem for ReifyDB"
+
+[lib]
+doctest = false
+
+[features]
+default = []
+
+[dependencies]
+reifydb-model = { workspace = true }
+reifydb-rql-graphql = { workspace = true }
+reifydb-transaction = { workspace = true }
+reifydb-value = { workspace = true }
+thiserror = { workspace = true }
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

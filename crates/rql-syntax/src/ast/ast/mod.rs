@@ -41,7 +41,7 @@ use crate::ast::{
 		query::{
 			AstAggregate, AstAssert, AstChanges, AstDescribe, AstDistinct, AstExtend, AstFilter, AstFrom,
 			AstGate, AstGenerator, AstJoin, AstList, AstLiteral, AstLookup, AstMap, AstOperatorWith,
-			AstPatch, AstSkip, AstSort, AstTake, AstWindow,
+			AstPatch, AstSort, AstTake, AstWindow,
 		},
 	},
 	identifier::{MaybeQualifiedFunctionIdentifier, UnqualifiedIdentifier},
@@ -122,7 +122,6 @@ pub enum Ast {
 	Join(Box<AstJoin>),
 	Lookup(Box<AstLookup>),
 	Take(AstTake),
-	Skip(AstSkip),
 	List(AstList),
 	Literal(AstLiteral),
 	#[default]
@@ -197,7 +196,6 @@ impl Ast {
 			Ast::Insert(node) => &node.token,
 			Ast::Update(node) => &node.token,
 			Ast::Take(node) => &node.token,
-			Ast::Skip(node) => &node.token,
 			Ast::List(node) => &node.token,
 			Ast::Literal(node) => match node {
 				AstLiteral::Bool(node) => &node.fragment,

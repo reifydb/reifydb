@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::interface::catalog::id::{
 	column::ColumnId,
-	object::{NamespaceId, RelationshipId, TableId},
+	object::{NamespaceId, RelationshipId, TableId, ViewId},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -54,9 +54,36 @@ impl RelationshipCardinality {
 	}
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum RelationshipObject {
+	Table(TableId),
+	View(ViewId),
+}
+
+impl RelationshipObject {
+	pub fn number(&self) -> u64 {
+		match self {
+			RelationshipObject::Table(id) => id.number(),
+			RelationshipObject::View(id) => id.0,
+		}
+	}
+}
+
+impl From<TableId> for RelationshipObject {
+	fn from(id: TableId) -> Self {
+		RelationshipObject::Table(id)
+	}
+}
+
+impl From<ViewId> for RelationshipObject {
+	fn from(id: ViewId) -> Self {
+		RelationshipObject::View(id)
+	}
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RelationshipJunction {
-	pub table: TableId,
+	pub object: RelationshipObject,
 	pub source_column: ColumnId,
 	pub target_column: ColumnId,
 }
@@ -66,19 +93,20 @@ pub struct Relationship {
 	pub id: RelationshipId,
 	pub namespace: NamespaceId,
 	pub name: String,
-	pub source_table: TableId,
+	pub source: RelationshipObject,
 	pub source_column: ColumnId,
-	pub target_table: TableId,
+	pub target: RelationshipObject,
 	pub target_column: ColumnId,
 	pub junction: Option<RelationshipJunction>,
 	pub cardinality: RelationshipCardinality,
 }
 
 impl Relationship {
-	pub fn joins_table(&self, table: TableId) -> bool {
-		self.source_table == table
-			|| self.target_table == table
-			|| self.junction.as_ref().is_some_and(|junction| junction.table == table)
+	pub fn joins(&self, object: impl Into<RelationshipObject>) -> bool {
+		let object = object.into();
+		self.source == object
+			|| self.target == object
+			|| self.junction.as_ref().is_some_and(|junction| junction.object == object)
 	}
 
 	pub fn joins_column(&self, column: ColumnId) -> bool {

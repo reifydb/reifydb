@@ -8,6 +8,7 @@ use reifydb_model::interface::catalog::{
 		routine::{HandlerId, ProcedureId, TestId},
 	},
 	namespace::Namespace,
+	relationship::RelationshipObject,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -54,7 +55,7 @@ pub struct DropBindingNode {
 #[derive(Debug, Clone)]
 pub struct DropRelationshipNode {
 	pub namespace: NamespaceId,
-	pub source_table: TableId,
+	pub source: RelationshipObject,
 	pub name: Fragment,
 	pub if_exists: bool,
 }

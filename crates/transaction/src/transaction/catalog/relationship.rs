@@ -3,16 +3,16 @@
 
 use reifydb_model::interface::catalog::{
 	change::CatalogTrackRelationshipChangeOperations,
-	id::object::{NamespaceId, TableId},
-	relationship::Relationship,
+	id::object::NamespaceId,
+	relationship::{Relationship, RelationshipObject},
 };
 use reifydb_value::error::ValueError;
 
 use crate::{
 	change::{
-		TransactionalRelationshipChanges,
 		entry::{Change, OperationType},
 		history::History,
+		relationship::TransactionalRelationshipChanges,
 	},
 	transaction::admin::AdminTransaction,
 };
@@ -43,19 +43,24 @@ impl TransactionalRelationshipChanges for AdminTransaction {
 	fn find_relationship_by_name(
 		&self,
 		namespace: NamespaceId,
-		source_table: TableId,
+		source: RelationshipObject,
 		name: &str,
 	) -> Option<&Relationship> {
 		self.changes.relationship.find_latest(
-			|relationship| (relationship.namespace, relationship.source_table, relationship.name.as_str()),
-			(namespace, source_table, name),
+			|relationship| (relationship.namespace, relationship.source, relationship.name.as_str()),
+			(namespace, source, name),
 		)
 	}
 
-	fn is_relationship_deleted_by_name(&self, namespace: NamespaceId, source_table: TableId, name: &str) -> bool {
+	fn is_relationship_deleted_by_name(
+		&self,
+		namespace: NamespaceId,
+		source: RelationshipObject,
+		name: &str,
+	) -> bool {
 		self.changes.relationship.is_gone(
-			|relationship| (relationship.namespace, relationship.source_table, relationship.name.as_str()),
-			(namespace, source_table, name),
+			|relationship| (relationship.namespace, relationship.source, relationship.name.as_str()),
+			(namespace, source, name),
 		)
 	}
 }

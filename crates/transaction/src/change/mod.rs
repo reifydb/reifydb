@@ -56,12 +56,13 @@ use reifydb_value::value::{
 
 use crate::{
 	TransactionId,
-	change::{entry::Change, operation::Operation},
+	change::{entry::Change, operation::Operation, relationship::TransactionalRelationshipChanges},
 };
 
 pub mod entry;
 pub(crate) mod history;
 pub mod operation;
+pub mod relationship;
 pub mod savepoint;
 pub(crate) mod state;
 pub(crate) mod track_access;
@@ -181,17 +182,6 @@ pub trait TransactionalQueueChanges {
 	fn is_queue_deleted(&self, id: QueueId) -> bool;
 
 	fn is_queue_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool;
-}
-
-pub trait TransactionalRelationshipChanges {
-	fn find_relationship_by_name(
-		&self,
-		namespace: NamespaceId,
-		source_table: TableId,
-		name: &str,
-	) -> Option<&Relationship>;
-
-	fn is_relationship_deleted_by_name(&self, namespace: NamespaceId, source_table: TableId, name: &str) -> bool;
 }
 
 pub trait TransactionalRingBufferChanges {

@@ -4,6 +4,7 @@
 pub mod create;
 pub mod drop;
 pub mod list;
+mod object;
 pub(crate) mod shape;
 
 #[cfg(test)]

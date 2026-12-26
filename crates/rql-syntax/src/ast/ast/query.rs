@@ -114,12 +114,6 @@ pub struct AstTake {
 	pub take: AstTakeValue,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct AstSkip {
-	pub token: Fragment,
-	pub skip: AstTakeValue,
-}
-
 #[derive(Debug, PartialEq)]
 pub struct AstList {
 	pub token: Fragment,

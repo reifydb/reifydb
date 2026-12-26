@@ -3,19 +3,19 @@
 
 use std::sync::LazyLock;
 
+use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
-use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parse_document};
-use reifydb_rql_syntax::ast::ast::{
-	Ast, AstInline,
-	control::{AstFor, AstLet, LetValue},
-	dml::{AstAppend, AstAppendSource},
-	expression::InfixOperator,
-	query::{AstFrom, AstJoin, AstJoinType, AstList, AstLiteral, AstSkip, AstTake, AstTakeValue},
+use reifydb_rql_graphql::{
+	compiler::compiler::{
+		Compiler,
+		plan::{KEYS_PARAM, ReadPlan},
+	},
+	parse::parse_document,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -27,6 +27,8 @@ use reifydb_value::{
 };
 
 use crate::procedure::{named_columns, overlay_row, rql::check_source};
+
+const WHOLE_TABLE_NOTE: &str = "reads the whole table";
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("graphql::explain"));
 
@@ -98,25 +100,14 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			procedure: Fragment::internal("graphql::explain"),
 			reason: format!("{e}"),
 		})?;
-		let statement = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &document).map_err(|e| {
+		let plan = Compiler::new(ctx.catalog.clone()).compile(ctx.tx, &document).map_err(|e| {
 			RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("graphql::explain"),
 				reason: format!("{e}"),
 			}
 		})?;
 
-		let mut rows: Vec<(String, String)> = Vec::new();
-		for node in statement.nodes.iter() {
-			flatten(node, 0, &mut rows);
-		}
-
-		let rows = rows
-			.into_iter()
-			.enumerate()
-			.map(|(i, (kind, detail))| {
-				overlay_row([Value::Int32(i as i32), Value::Utf8(kind), Value::Utf8(detail)])
-			})
-			.collect();
+		let rows = explain_rows(&plan);
 
 		Ok(ProcedureOutput {
 			columns: explain_columns(),
@@ -134,268 +125,49 @@ impl Procedure for GraphqlExplain {
 fn explain_columns() -> Vec<(String, TypeSpec)> {
 	named_columns(&[
 		("idx", TypeSpec::bare(ValueType::Int32)),
-		("kind", TypeSpec::bare(ValueType::Utf8)),
-		("detail", TypeSpec::bare(ValueType::Utf8)),
+		("field", TypeSpec::bare(ValueType::Utf8)),
+		("rql", TypeSpec::bare(ValueType::Utf8)),
+		("params", TypeSpec::bare(ValueType::Utf8)),
+		("note", TypeSpec::bare(ValueType::Utf8)),
 	])
 }
 
-fn flatten(ast: &Ast, depth: usize, rows: &mut Vec<(String, String)>) {
-	let indent = "  ".repeat(depth);
-	match ast {
-		Ast::For(AstFor {
-			variable,
-			iterable,
-			body,
-			..
-		}) => {
-			rows.push((
-				"For".to_string(),
-				format!("{}{} in {}", indent, variable.token.text(), render_let_value(iterable)),
-			));
-			for stmt in &body.statements {
-				for node in &stmt.nodes {
-					flatten(node, depth + 1, rows);
-				}
+fn explain_rows(plan: &ReadPlan) -> Vec<Row> {
+	let mut rows: Vec<[String; 4]> = Vec::with_capacity(plan.reads.len());
+	for read in &plan.reads {
+		let field = read.path.join(".");
+		let mut params = Vec::new();
+		let mut notes = Vec::new();
+		if let Some(link) = &read.link {
+			let mut keys = keys_text(&link.parent_column, &plan.reads[link.parent].path.join("."));
+			if let Some(junction) = &link.junction {
+				let junction_field = format!("{field} (link)");
+				let note = if junction.reads_whole_table {
+					WHOLE_TABLE_NOTE
+				} else {
+					""
+				};
+				let junction_keys = keys_text(&junction.child_column, &junction_field);
+				rows.push([junction_field, junction.rql.clone(), keys, note.to_string()]);
+				keys = junction_keys;
+			}
+			params.push(keys);
+			if link.reads_whole_table {
+				notes.push(WHOLE_TABLE_NOTE.to_string());
 			}
 		}
-		_ => {
-			let detail = detail_of(ast);
-			rows.push((kind_of(ast).to_string(), format!("{}{}", indent, detail)));
+		params.extend(read.params.iter().map(|(name, value)| format!("{name}: {value}")));
+		if read.skip > 0 {
+			notes.push(format!("skips {} rows", read.skip));
 		}
+		rows.push([field, read.rql.clone(), params.join(", "), notes.join(", ")]);
 	}
+	rows.into_iter()
+		.enumerate()
+		.map(|(idx, texts)| overlay_row([Value::Int32(idx as i32)].into_iter().chain(texts.map(Value::Utf8))))
+		.collect()
 }
 
-fn kind_of(ast: &Ast) -> &'static str {
-	match ast {
-		Ast::From(_) => "From",
-		Ast::Filter(_) => "Filter",
-		Ast::Map(_) => "Map",
-		Ast::Take(_) => "Take",
-		Ast::Skip(_) => "Skip",
-		Ast::Join(_) => "Join",
-		Ast::Lookup(_) => "Lookup",
-		Ast::Identifier(_) => "Identifier",
-		Ast::Literal(_) => "Literal",
-		Ast::Infix(_) => "Infix",
-		Ast::Let(_) => "Let",
-		Ast::For(_) => "For",
-		Ast::Append(_) => "Append",
-		Ast::Variable(_) => "Variable",
-		Ast::List(_) => "List",
-		Ast::Inline(_) => "Inline",
-		Ast::SubQuery(_) => "SubQuery",
-		_ => "Other",
-	}
-}
-
-fn detail_of(ast: &Ast) -> String {
-	match ast {
-		Ast::From(AstFrom::Source {
-			source,
-			..
-		}) => match &source.alias {
-			Some(alias) => format!("{} as {}", source.name.text(), alias.text()),
-			None => source.name.text().to_string(),
-		},
-		Ast::From(AstFrom::Variable {
-			variable,
-			..
-		}) => variable.token.text().to_string(),
-		Ast::From(_) => String::new(),
-		Ast::Join(node) => match &**node {
-			AstJoin::NaturalJoin {
-				alias,
-				..
-			} => format!("natural {}", alias.text()),
-			AstJoin::InnerJoin {
-				..
-			} => "inner".to_string(),
-			AstJoin::LeftJoin {
-				..
-			} => "left".to_string(),
-		},
-		Ast::Lookup(node) => match node.join_type {
-			AstJoinType::Inner => "inner".to_string(),
-			AstJoinType::Left => "left".to_string(),
-		},
-		Ast::Take(AstTake {
-			take: AstTakeValue::Literal(n),
-			..
-		}) => n.to_string(),
-		Ast::Take(AstTake {
-			take: AstTakeValue::Variable(t),
-			..
-		}) => format!("${}", t.text()),
-		Ast::Skip(AstSkip {
-			skip: AstTakeValue::Literal(n),
-			..
-		}) => n.to_string(),
-		Ast::Skip(AstSkip {
-			skip: AstTakeValue::Variable(t),
-			..
-		}) => format!("${}", t.text()),
-		Ast::Filter(filter) => render(&filter.node),
-		Ast::Map(map) => map.nodes.iter().map(render).collect::<Vec<_>>().join(", "),
-		Ast::Let(AstLet {
-			name,
-			value,
-			..
-		}) => match value {
-			LetValue::Statement(stmt) => {
-				let body = stmt.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ");
-				format!("{} = {}", name.text(), body)
-			}
-			LetValue::Expression(expr) => {
-				format!("{} = {}", name.text(), render(expr))
-			}
-		},
-		Ast::For(AstFor {
-			variable,
-			iterable,
-			body,
-			..
-		}) => {
-			let body_str = body
-				.statements
-				.iter()
-				.map(|s| s.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | "))
-				.collect::<Vec<_>>()
-				.join("; ");
-			format!("{} in {} {{ {} }}", variable.token.text(), render_let_value(iterable), body_str)
-		}
-		Ast::Append(AstAppend::IntoVariable {
-			target,
-			source,
-			..
-		}) => {
-			let src_str = match source {
-				AstAppendSource::Statement(stmt) => {
-					stmt.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ")
-				}
-				AstAppendSource::Inline(list) => render_list(list),
-			};
-			format!("{} from {}", target.token.text(), src_str)
-		}
-		Ast::Append(AstAppend::Query {
-			..
-		}) => "query".to_string(),
-		Ast::Variable(v) => v.token.text().to_string(),
-		Ast::List(list) => render_list(list),
-		Ast::Inline(inline) => render_inline(inline),
-		Ast::SubQuery(sq) => {
-			let body = sq.statement.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ");
-			format!("({})", body)
-		}
-		other => render(other),
-	}
-}
-
-fn render_pipeline_node(ast: &Ast) -> String {
-	match ast {
-		Ast::From(AstFrom::Source {
-			source,
-			..
-		}) => format!("from {}", source.name.text()),
-		Ast::From(AstFrom::Variable {
-			variable,
-			..
-		}) => format!("from {}", variable.token.text()),
-		Ast::Filter(filter) => format!("filter {}", render(&filter.node)),
-		Ast::Map(map) => {
-			let cols = map.nodes.iter().map(render).collect::<Vec<_>>().join(", ");
-			format!("map {}", cols)
-		}
-		Ast::Take(AstTake {
-			take: AstTakeValue::Literal(n),
-			..
-		}) => format!("take {}", n),
-		Ast::Skip(AstSkip {
-			skip: AstTakeValue::Literal(n),
-			..
-		}) => format!("skip {}", n),
-		other => render(other),
-	}
-}
-
-fn render_list(list: &AstList) -> String {
-	let inner = list.nodes.iter().map(render).collect::<Vec<_>>().join(", ");
-	format!("[{}]", inner)
-}
-
-fn render_inline(inline: &AstInline) -> String {
-	let body = inline
-		.keyed_values
-		.iter()
-		.map(|kv| format!("{}: {}", kv.key.text(), render(&kv.value)))
-		.collect::<Vec<_>>()
-		.join(", ");
-	format!("{{{}}}", body)
-}
-
-fn render_let_value(value: &LetValue) -> String {
-	match value {
-		LetValue::Statement(stmt) => {
-			stmt.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ")
-		}
-		LetValue::Expression(expr) => render(expr),
-	}
-}
-
-fn render(ast: &Ast) -> String {
-	match ast {
-		Ast::Identifier(ident) => ident.text().to_string(),
-		Ast::Literal(AstLiteral::Number(n)) => n.value().to_string(),
-		Ast::Literal(AstLiteral::Text(t)) => format!("'{}'", t.value()),
-		Ast::Literal(AstLiteral::Bool(b)) => b.value().to_string(),
-		Ast::Infix(infix) => match &infix.operator {
-			InfixOperator::AccessTable(_) | InfixOperator::AccessNamespace(_) => format!(
-				"{}{}{}",
-				render(&infix.left),
-				operator_symbol(&infix.operator),
-				render(&infix.right)
-			),
-			_ => format!(
-				"{} {} {}",
-				render(&infix.left),
-				operator_symbol(&infix.operator),
-				render(&infix.right)
-			),
-		},
-		Ast::Variable(v) => v.token.text().to_string(),
-		Ast::Inline(inline) => render_inline(inline),
-		Ast::List(list) => render_list(list),
-		Ast::SubQuery(sq) => {
-			let body = sq.statement.nodes.iter().map(render_pipeline_node).collect::<Vec<_>>().join(" | ");
-			format!("({})", body)
-		}
-		_ => ast.token().text().to_string(),
-	}
-}
-
-fn operator_symbol(op: &InfixOperator) -> &'static str {
-	match op {
-		InfixOperator::Add(_) => "+",
-		InfixOperator::Subtract(_) => "-",
-		InfixOperator::Multiply(_) => "*",
-		InfixOperator::Divide(_) => "/",
-		InfixOperator::Rem(_) => "%",
-		InfixOperator::Equal(_) => "==",
-		InfixOperator::NotEqual(_) => "!=",
-		InfixOperator::LessThan(_) => "<",
-		InfixOperator::LessThanEqual(_) => "<=",
-		InfixOperator::GreaterThan(_) => ">",
-		InfixOperator::GreaterThanEqual(_) => ">=",
-		InfixOperator::And(_) => "and",
-		InfixOperator::Or(_) => "or",
-		InfixOperator::Xor(_) => "xor",
-		InfixOperator::In(_) => "in",
-		InfixOperator::NotIn(_) => "not in",
-		InfixOperator::Contains(_) => "contains",
-		InfixOperator::As(_) => "as",
-		InfixOperator::AccessNamespace(_) => "::",
-		InfixOperator::AccessTable(_) => ".",
-		InfixOperator::Assign(_) => "=",
-		InfixOperator::Call(_) => "call",
-		InfixOperator::TypeAscription(_) => ":",
-	}
+fn keys_text(column: &str, field: &str) -> String {
+	format!("{KEYS_PARAM}: {column} of {field}")
 }

@@ -27,12 +27,12 @@ fn a_relationship_to_a_volatile_table_keeps_the_durability() {
 		RelationshipToCreate {
 			name: Fragment::internal("r"),
 			namespace: NamespaceId(1),
-			source_table: source,
+			source: source.into(),
 			source_column: ColumnId(1),
-			target_table: target,
+			target: target.into(),
 			target_column: ColumnId(2),
 			junction: Some(RelationshipJunction {
-				table: junction,
+				object: junction.into(),
 				source_column: ColumnId(3),
 				target_column: ColumnId(4),
 			}),
@@ -43,7 +43,7 @@ fn a_relationship_to_a_volatile_table_keeps_the_durability() {
 
 	let listed = CatalogStore::list_relationships(&mut Transaction::Admin(&mut txn)).unwrap();
 	let stored = listed.iter().find(|relationship| relationship.name == "r").expect("the relationship is stored");
-	assert_eq!(stored.source_table, source);
-	assert_eq!(stored.target_table, target);
-	assert_eq!(stored.junction.as_ref().map(|j| j.table), Some(junction));
+	assert_eq!(stored.source, source.into());
+	assert_eq!(stored.target, target.into());
+	assert_eq!(stored.junction.as_ref().map(|j| j.object), Some(junction.into()));
 }

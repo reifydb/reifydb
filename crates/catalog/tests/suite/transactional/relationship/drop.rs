@@ -5,7 +5,7 @@ use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_model::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::{
-	change::TransactionalRelationshipChanges,
+	change::relationship::TransactionalRelationshipChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -37,7 +37,7 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	assert!(TransactionalRelationshipChanges::is_relationship_deleted_by_name(
 		&txn,
 		f.namespace,
-		f.source_table,
+		f.source_table.into(),
 		"owns",
 	));
 }
@@ -119,9 +119,9 @@ fn mk_rel(f: &SourceFixture, name: &str) -> RelationshipToCreate {
 	RelationshipToCreate {
 		name: Fragment::internal(name),
 		namespace: f.namespace,
-		source_table: f.source_table,
+		source: f.source_table.into(),
 		source_column: f.source_column,
-		target_table: f.target_table,
+		target: f.target_table.into(),
 		target_column: f.target_column,
 		junction: None,
 		cardinality: RelationshipCardinality::OneToMany,

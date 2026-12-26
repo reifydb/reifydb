@@ -3,11 +3,8 @@
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::interface::catalog::{
-	id::{
-		column::ColumnId,
-		object::{NamespaceId, TableId},
-	},
-	relationship::RelationshipCardinality,
+	id::{column::ColumnId, object::NamespaceId},
+	relationship::{RelationshipCardinality, RelationshipObject},
 };
 use reifydb_rql_plan::nodes::create::{CreateRelationshipNode, RelationshipJunction};
 use reifydb_rql_syntax::ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier};
@@ -26,21 +23,20 @@ impl Compiler {
 		create: logical::create::node::CreateRelationshipNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = resolve_relationship_namespace(self, rx, &create.source)?;
-		let (source_table, source_column) =
-			resolve_table_column(self, rx, namespace, &create.source, &create.source_column)?;
-		let (target_table, target_column) =
-			resolve_table_column(self, rx, namespace, &create.target, &create.target_column)?;
+		let (source, source_column) =
+			resolve_object_column(self, rx, namespace, &create.source, &create.source_column)?;
+		let (target, target_column) =
+			resolve_object_column(self, rx, namespace, &create.target, &create.target_column)?;
 
 		let cardinality = map_cardinality(create.cardinality);
 
 		let junction = match (cardinality, create.junction) {
 			(RelationshipCardinality::ManyToMany, Some(j)) => {
-				let (jtable, jsrc) =
-					resolve_table_column(self, rx, namespace, &j.table, &j.source_column)?;
-				let (_jtable_again, jtgt) =
-					resolve_table_column(self, rx, namespace, &j.table, &j.target_column)?;
+				let (object, jsrc) =
+					resolve_object_column(self, rx, namespace, &j.table, &j.source_column)?;
+				let (_, jtgt) = resolve_object_column(self, rx, namespace, &j.table, &j.target_column)?;
 				Some(RelationshipJunction {
-					table: jtable,
+					object,
 					source_column: jsrc,
 					target_column: jtgt,
 				})
@@ -65,9 +61,9 @@ impl Compiler {
 		Ok(PhysicalPlan::CreateRelationship(CreateRelationshipNode {
 			namespace,
 			name: create.name.to_owned(),
-			source_table,
+			source,
 			source_column,
-			target_table,
+			target,
 			target_column,
 			junction,
 			cardinality,
@@ -105,17 +101,17 @@ fn resolve_relationship_namespace(
 	Ok(ns.id())
 }
 
-fn resolve_table_column(
+fn resolve_object_column(
 	compiler: &Compiler,
 	rx: &mut Transaction<'_>,
 	namespace_default: NamespaceId,
-	table: &MaybeQualifiedTableIdentifier,
+	object: &MaybeQualifiedTableIdentifier,
 	column: &Fragment,
-) -> Result<(TableId, ColumnId), ValueError> {
-	let namespace = if table.namespace.is_empty() {
+) -> Result<(RelationshipObject, ColumnId), ValueError> {
+	let namespace = if object.namespace.is_empty() {
 		namespace_default
 	} else {
-		let segments: Vec<&str> = table.namespace.iter().map(|n| n.text()).collect();
+		let segments: Vec<&str> = object.namespace.iter().map(|n| n.text()).collect();
 		let Some(ns) = compiler.catalog.find_namespace_by_segments(rx, &segments)? else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Namespace,
@@ -128,30 +124,34 @@ fn resolve_table_column(
 		ns.id()
 	};
 
-	let table_name = table.name.text();
-	let Some(t) = compiler.catalog.find_table_by_name(rx, namespace, table_name)? else {
-		return Err(CatalogError::NotFound {
-			kind: CatalogObjectKind::Table,
-			namespace: compiler.catalog.get_namespace(rx, namespace)?.name().to_string(),
-			name: table_name.to_string(),
-			fragment: table.name.to_owned(),
-		}
-		.into());
-	};
+	let object_name = object.name.text();
+	let (id, columns): (RelationshipObject, _) =
+		if let Some(table) = compiler.catalog.find_table_by_name(rx, namespace, object_name)? {
+			(table.id.into(), compiler.catalog.list_columns(rx, table.id)?)
+		} else if let Some(view) = compiler.catalog.find_view_by_name(rx, namespace, object_name)? {
+			(view.id().into(), view.columns().to_vec())
+		} else {
+			return Err(CatalogError::NotFound {
+				kind: CatalogObjectKind::Table,
+				namespace: compiler.catalog.get_namespace(rx, namespace)?.name().to_string(),
+				name: object_name.to_string(),
+				fragment: object.name.to_owned(),
+			}
+			.into());
+		};
 
-	let columns = compiler.catalog.list_columns(rx, t.id)?;
 	let column_name = column.text();
 	let Some(c) = columns.iter().find(|c| c.name == column_name) else {
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Column,
 			namespace: compiler.catalog.get_namespace(rx, namespace)?.name().to_string(),
-			name: format!("{}.{}", table_name, column_name),
+			name: format!("{}.{}", object_name, column_name),
 			fragment: column.to_owned(),
 		}
 		.into());
 	};
 
-	Ok((t.id, c.id))
+	Ok((id, c.id))
 }
 
 fn map_cardinality(c: AstRelationshipCardinality) -> RelationshipCardinality {

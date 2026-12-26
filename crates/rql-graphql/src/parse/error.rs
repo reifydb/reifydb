@@ -33,7 +33,7 @@ pub enum ParseError {
 
 impl ParseError {
 	pub(crate) fn at(message: impl Display, pos: Pos) -> Self {
-		Self::Syntax {
+		ParseError::Syntax {
 			message: format!("{message} at {pos}"),
 			start: pos,
 			end: None,

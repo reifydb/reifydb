@@ -63,6 +63,7 @@ reifydb-sub-subscription-ephemeral = { workspace = true, optional = true }
 reifydb-sub-task = { workspace = true, optional = true }
 reifydb-sub-tracing = { workspace = true, optional = true }
 reifydb-sub-server = { workspace = true, optional = true }
+reifydb-sub-server-graphql = { workspace = true, optional = true }
 reifydb-sub-server-grpc = { workspace = true, optional = true }
 reifydb-sub-server-http = { workspace = true, optional = true }
 reifydb-sub-server-otel = { workspace = true, optional = true }
@@ -152,6 +153,7 @@ sub_flow = ["host", "dep:reifydb-flow", "dep:reifydb-flow-async", "dep:reifydb-s
 sub_tracing = ["host", "dep:reifydb-sub-tracing"]
 sub_metric_profiler = ["host", "dep:tracing-subscriber"]
 sub_server = ["host", "dep:reifydb-sub-server", "reifydb-sub-metrics/server"]
+sub_server_graphql = ["dep:reifydb-sub-server-graphql", "sub_server"]
 sub_server_grpc = ["dep:reifydb-sub-server-grpc", "sub_server"]
 sub_server_http = ["dep:reifydb-sub-server-http", "sub_server"]
 sub_server_otel = ["dep:reifydb-sub-server-otel", "dep:opentelemetry", "dep:tracing-opentelemetry", "sub_server"]

@@ -49,16 +49,16 @@ impl BaseVTable for SystemRelationships {
 			.into_iter()
 			.map(|r| {
 				let (junction_table, junction_source, junction_target) = match r.junction {
-					Some(j) => (j.table.number(), j.source_column.0, j.target_column.0),
+					Some(j) => (j.object.number(), j.source_column.0, j.target_column.0),
 					None => (0, 0, 0),
 				};
 				vec![
 					Value::uint64(r.id.0),
 					Value::uint64(r.namespace.0),
 					Value::utf8(r.name),
-					Value::uint64(r.source_table.number()),
+					Value::uint64(r.source.number()),
 					Value::uint64(r.source_column.0),
-					Value::uint64(r.target_table.number()),
+					Value::uint64(r.target.number()),
 					Value::uint64(r.target_column.0),
 					Value::uint64(junction_table),
 					Value::uint64(junction_source),
@@ -75,11 +75,11 @@ impl BaseVTable for SystemRelationships {
 				"id",
 				"namespace_id",
 				"name",
-				"source_table_id",
+				"source_id",
 				"source_column_id",
-				"target_table_id",
+				"target_id",
 				"target_column_id",
-				"junction_table_id",
+				"junction_id",
 				"junction_source_column_id",
 				"junction_target_column_id",
 				"cardinality",

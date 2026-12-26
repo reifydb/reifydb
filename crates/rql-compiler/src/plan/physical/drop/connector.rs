@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::error::diagnostic::catalog::{namespace_not_found, table_not_found};
+use reifydb_model::{
+	error::diagnostic::catalog::{namespace_not_found, table_not_found},
+	interface::catalog::{namespace::Namespace, relationship::RelationshipObject},
+};
 use reifydb_rql_plan::nodes;
+use reifydb_rql_syntax::ast::identifier::MaybeQualifiedTableIdentifier;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -145,16 +149,29 @@ impl Compiler {
 			return_error!(namespace_not_found(ns_fragment, &ns_name));
 		};
 
-		let Some(table) = self.catalog.find_table_by_name(rx, namespace.id(), drop.source.name.text())? else {
-			let table_name = drop.source.name.to_owned();
-			return_error!(table_not_found(table_name, namespace.name(), drop.source.name.text()));
-		};
+		let source = resolve_relationship_source(self, rx, &namespace, &drop.source)?;
 
 		Ok(PhysicalPlan::DropRelationship(nodes::drop::DropRelationshipNode {
 			namespace: namespace.id(),
-			source_table: table.id,
+			source,
 			name: drop.name.to_owned(),
 			if_exists: drop.if_exists,
 		}))
 	}
+}
+
+fn resolve_relationship_source(
+	compiler: &Compiler,
+	rx: &mut Transaction<'_>,
+	namespace: &Namespace,
+	source: &MaybeQualifiedTableIdentifier,
+) -> Result<RelationshipObject, ValueError> {
+	let name = source.name.text();
+	if let Some(table) = compiler.catalog.find_table_by_name(rx, namespace.id(), name)? {
+		return Ok(table.id.into());
+	}
+	if let Some(view) = compiler.catalog.find_view_by_name(rx, namespace.id(), name)? {
+		return Ok(view.id().into());
+	}
+	return_error!(table_not_found(source.name.to_owned(), namespace.name(), name));
 }

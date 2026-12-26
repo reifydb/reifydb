@@ -20,12 +20,12 @@ pub(crate) fn create_relationship(
 		RelationshipToCreate {
 			name: plan.name.clone(),
 			namespace: plan.namespace,
-			source_table: plan.source_table,
+			source: plan.source,
 			source_column: plan.source_column,
-			target_table: plan.target_table,
+			target: plan.target,
 			target_column: plan.target_column,
 			junction: plan.junction.map(|j| CoreRelationshipJunction {
-				table: j.table,
+				object: j.object,
 				source_column: j.source_column,
 				target_column: j.target_column,
 			}),

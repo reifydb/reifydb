@@ -118,6 +118,8 @@ pub use reifydb_sub_server as sub_server;
 pub use reifydb_sub_server::interceptor::{
 	Protocol, RequestContext, RequestInterceptor, RequestInterceptorChain, RequestMetadata, ResponseContext,
 };
+#[cfg(feature = "sub_server_graphql")]
+pub use reifydb_sub_server_graphql as sub_server_graphql;
 #[cfg(feature = "sub_server_grpc")]
 pub use reifydb_sub_server_grpc as sub_server_grpc;
 #[cfg(all(feature = "sub_server_grpc", not(reifydb_single_threaded)))]

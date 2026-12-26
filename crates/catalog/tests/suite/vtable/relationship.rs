@@ -95,12 +95,12 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 			RelationshipToCreate {
 				name: Fragment::internal("r_many_many"),
 				namespace: f.namespace,
-				source_table: f.source_table,
+				source: f.source_table.into(),
 				source_column: f.source_column,
-				target_table: f.target_table,
+				target: f.target_table.into(),
 				target_column: f.target_column,
 				junction: Some(RelationshipJunction {
-					table: f.junction_table,
+					object: f.junction_table.into(),
 					source_column: f.junction_source,
 					target_column: f.junction_target,
 				}),
@@ -118,11 +118,11 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 		"id",
 		"namespace_id",
 		"name",
-		"source_table_id",
+		"source_id",
 		"source_column_id",
-		"target_table_id",
+		"target_id",
 		"target_column_id",
-		"junction_table_id",
+		"junction_id",
 		"junction_source_column_id",
 		"junction_target_column_id",
 		"cardinality",
@@ -143,11 +143,11 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	let names: Vec<String> = (0..4).map(|i| column(frame, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["r_one_one", "r_many_one", "r_one_many", "r_many_many"]);
 
-	let junction_table_id = column(frame, "junction_table_id");
-	assert_eq!(junction_table_id[0].to_string(), "0");
-	assert_eq!(junction_table_id[1].to_string(), "0");
-	assert_eq!(junction_table_id[2].to_string(), "0");
-	assert_eq!(junction_table_id[3].to_string(), f.junction_table.number().to_string());
+	let junction_id = column(frame, "junction_id");
+	assert_eq!(junction_id[0].to_string(), "0");
+	assert_eq!(junction_id[1].to_string(), "0");
+	assert_eq!(junction_id[2].to_string(), "0");
+	assert_eq!(junction_id[3].to_string(), f.junction_table.number().to_string());
 
 	let junction_source_column_id = column(frame, "junction_source_column_id");
 	assert_eq!(junction_source_column_id[0].to_string(), "0");
@@ -157,9 +157,9 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	assert_eq!(junction_target_column_id[0].to_string(), "0");
 	assert_eq!(junction_target_column_id[3].to_string(), f.junction_target.0.to_string());
 
-	let source_table_id = column(frame, "source_table_id");
+	let source_id = column(frame, "source_id");
 	for i in 0..4 {
-		assert_eq!(source_table_id[i].to_string(), f.source_table.number().to_string());
+		assert_eq!(source_id[i].to_string(), f.source_table.number().to_string());
 	}
 
 	let namespace_id = column(frame, "namespace_id");
@@ -169,7 +169,7 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 }
 
 #[test]
-fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
+fn vtable_filter_by_source_id_returns_only_matching_rows() {
 	let t = TestEngine::new();
 	let f = Fixture::new(&t, "rel_vtable_b");
 	let catalog = t.catalog();
@@ -183,9 +183,9 @@ fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
 			RelationshipToCreate {
 				name: Fragment::internal("from_child"),
 				namespace: f.namespace,
-				source_table: f.target_table,
+				source: f.target_table.into(),
 				source_column: f.target_column,
-				target_table: f.source_table,
+				target: f.source_table.into(),
 				target_column: f.source_column,
 				junction: None,
 				cardinality: RelationshipCardinality::ManyToOne,
@@ -196,7 +196,7 @@ fn vtable_filter_by_source_table_id_returns_only_matching_rows() {
 	}
 
 	let rql = format!(
-		"from system::relationships filter {{source_table_id == {}}} sort {{name:ASC}}",
+		"from system::relationships filter {{source_id == {}}} sort {{name:ASC}}",
 		f.source_table.number()
 	);
 	let frames = t.query(&rql);
@@ -221,7 +221,7 @@ fn ddl_create_one_to_one_relationship_persists_and_appears_in_vtable() {
 	let frame = frames.first().unwrap();
 	assert_eq!(column(frame, "name").len(), 1);
 	assert_eq!(column(frame, "cardinality")[0].to_string(), "1:1");
-	assert_eq!(column(frame, "junction_table_id")[0].to_string(), "0");
+	assert_eq!(column(frame, "junction_id")[0].to_string(), "0");
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn ddl_create_many_to_many_with_through_records_junction() {
 	let frames = t.query("from system::relationships filter {name == 'r_n_m'}");
 	let frame = frames.first().unwrap();
 	assert_eq!(column(frame, "cardinality")[0].to_string(), "N:M");
-	assert_eq!(column(frame, "junction_table_id")[0].to_string(), f.junction_table.number().to_string());
+	assert_eq!(column(frame, "junction_id")[0].to_string(), f.junction_table.number().to_string());
 	assert_eq!(column(frame, "junction_source_column_id")[0].to_string(), f.junction_source.0.to_string());
 	assert_eq!(column(frame, "junction_target_column_id")[0].to_string(), f.junction_target.0.to_string());
 }
@@ -337,9 +337,9 @@ fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> R
 	RelationshipToCreate {
 		name: Fragment::internal(name),
 		namespace: f.namespace,
-		source_table: f.source_table,
+		source: f.source_table.into(),
 		source_column: f.source_column,
-		target_table: f.target_table,
+		target: f.target_table.into(),
 		target_column: f.target_column,
 		junction: None,
 		cardinality,

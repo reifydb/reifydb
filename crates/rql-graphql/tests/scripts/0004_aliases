@@ -2,18 +2,14 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 # Scenario: Field aliasing
-# Why: Tests that the GraphQL alias syntax (alias: name) carries through into
-#      the inline object literal keys produced by the new compiler.
+# Why: An alias must change the name in the answer only, never the table or column
+#      that is read.
 (admin 'CREATE TABLE transactions { id: int32, hash: utf8 }')
 query 'CALL graphql::explain("query { txs: transactions { tx_hash: hash } }")'
 ---
-> +-------+------------+--------------------------------------+
-> |  idx  |    kind    |                detail                |
-> +-------+------------+--------------------------------------+
-> |   0   |    Let     |     $level0 = from transactions      |
-> |   1   |    Let     |              $rows = []              |
-> |   2   |    For     |            $r0 in $level0            |
-> |   3   |   Append   |    $rows from [{tx_hash: $r0.hash}]  |
-> |   4   |  Variable  |                $rows                 |
-> +-------+------------+--------------------------------------+
+> +-------+---------+---------------------------------------------+----------+--------+
+> |  idx  |  field  |                     rql                     |  params  |  note  |
+> +-------+---------+---------------------------------------------+----------+--------+
+> |   0   |   txs   |  from default::transactions | map { hash }  |          |        |
+> +-------+---------+---------------------------------------------+----------+--------+
 >

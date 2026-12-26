@@ -2,18 +2,13 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 # Scenario: All comparison operators
-# Why: Validates that _gt, _gte, _lt, and _lte suffixes are correctly mapped to
-#      their respective RQL infix operators inside the root level's LET filter.
+# Why: `_gt`, `_gte`, `_lt` and `_lte` must each become their own RQL operator.
 (admin 'CREATE TABLE transactions { id: int32, hash: utf8, block: int32, index: int32 }')
 query 'CALL graphql::explain("query { transactions(where: { block_gt: 10, block_gte: 11, index_lt: 5, index_lte: 4 }) { hash } }")'
 ---
-> +-------+------------+---------------------------------------------------------------------------------------------------------------+
-> |  idx  |    kind    |                                                    detail                                                     |
-> +-------+------------+---------------------------------------------------------------------------------------------------------------+
-> |   0   |    Let     |  $level0 = from transactions | filter block > 10 | filter block >= 11 | filter index < 5 | filter index <= 4  |
-> |   1   |    Let     |                                                  $rows = []                                                   |
-> |   2   |    For     |                                                $r0 in $level0                                                 |
-> |   3   |   Append   |                                          $rows from [{hash: $r0.hash}]                                        |
-> |   4   |  Variable  |                                                     $rows                                                     |
-> +-------+------------+---------------------------------------------------------------------------------------------------------------+
+> +-------+----------------+----------------------------------------------------------------------------------------------------------------------------+--------------------------------+--------+
+> |  idx  |     field      |                                                            rql                                                             |             params             |  note  |
+> +-------+----------------+----------------------------------------------------------------------------------------------------------------------------+--------------------------------+--------+
+> |   0   |  transactions  |  from default::transactions | filter { block > $p0 and block >= $p1 and `index` < $p2 and `index` <= $p3 } | map { hash }  |  p0: 10, p1: 11, p2: 5, p3: 4  |        |
+> +-------+----------------+----------------------------------------------------------------------------------------------------------------------------+--------------------------------+--------+
 >

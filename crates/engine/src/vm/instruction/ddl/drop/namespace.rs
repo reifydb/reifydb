@@ -203,7 +203,9 @@ pub(crate) fn drop_namespace(
 	let outside = |owner: NamespaceId| !descendant_ids.contains(&owner);
 	let inside = |id: NamespaceId| descendant_ids.contains(&id);
 	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
-		outside(relationship.namespace) && table_ids.iter().any(|table| relationship.joins_table(*table))
+		outside(relationship.namespace)
+			&& (table_ids.iter().any(|table| relationship.joins(*table))
+				|| view_ids.iter().any(|view| relationship.joins(*view)))
 	})?);
 	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
 		outside(connection.owner) && inside(connection.namespace)

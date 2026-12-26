@@ -434,7 +434,7 @@ impl Catalog {
 		let mut relationships = self.list_relationships_all(&mut Transaction::Admin(&mut *txn))?;
 		relationships.retain(|relationship| relationship.namespace == namespace);
 		for relationship in relationships {
-			self.drop_relationship(txn, namespace, relationship.source_table, &relationship.name)?;
+			self.drop_relationship(txn, namespace, relationship.source, &relationship.name)?;
 		}
 		let mut tables = self.list_tables(&mut Transaction::Admin(&mut *txn))?;
 		tables.retain(|table| table.namespace == namespace);

@@ -37,7 +37,7 @@ pub(crate) fn drop_table(
 		reads_table(operator, table_id)
 	})?;
 	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
-		relationship.joins_table(table_id)
+		relationship.joins(table_id)
 	})?);
 	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
 		connection.namespace == def.namespace && connection.name == def.name

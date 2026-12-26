@@ -2,9 +2,7 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 # Scenario: Deep nesting (multi-level relationships)
-# Why: Ensures the compiler emits a per-level LET cascade and a nested object
-#      literal so deep nesting produces correctly-shaped output instead of a
-#      single NaturalJoin with flattened column names.
+# Why: Each level must be its own read, with its keys from the level directly above.
 (admin 'CREATE TABLE transactions { id: int32, hash: utf8, from_id: int32 }')
 (admin 'CREATE TABLE accounts { id: int32, address: utf8, owner_id: int32 }')
 (admin 'CREATE TABLE owners { id: int32, name: utf8 }')
@@ -12,17 +10,11 @@
 (admin 'CREATE RELATIONSHIP owner ON accounts(owner_id) REFERENCES owners(id) WITH { cardinality: "N:1" }')
 query 'CALL graphql::explain("query { transactions { hash from { address owner { name } } } }")'
 ---
-> +-------+------------+------------------------------------------------------------------------------------------+
-> |  idx  |    kind    |                                          detail                                          |
-> +-------+------------+------------------------------------------------------------------------------------------+
-> |   0   |    Let     |                               $level0 = from transactions                                |
-> |   1   |    Let     |           $level1 = from accounts | filter id in (from $level0 | map from_id)            |
-> |   2   |    Let     |            $level2 = from owners | filter id in (from $level1 | map owner_id)            |
-> |   3   |    Let     |                                        $rows = []                                        |
-> |   4   |    For     |                                      $r0 in $level0                                      |
-> |   5   |    Let     |                       $r1 = from $level1 | filter id == $r0.from_id                      |
-> |   6   |    Let     |                       $r2 = from $level2 | filter id == $r1.owner_id                     |
-> |   7   |   Append   |    $rows from [{hash: $r0.hash, from: {address: $r1.address, owner: {name: $r2.name}}}]  |
-> |   8   |  Variable  |                                          $rows                                           |
-> +-------+------------+------------------------------------------------------------------------------------------+
+> +-------+---------------------------+--------------------------------------------------------------------------------+------------------------------------+-------------------------+
+> |  idx  |           field           |                                      rql                                       |               params               |          note           |
+> +-------+---------------------------+--------------------------------------------------------------------------------+------------------------------------+-------------------------+
+> |   0   |       transactions        |               from default::transactions | map { hash, from_id }               |                                    |                         |
+> |   1   |     transactions.from     |  from default::accounts | filter { id in $k } | map { address, id, owner_id }  |     k: from_id of transactions     |  reads the whole table  |
+> |   2   |  transactions.from.owner  |         from default::owners | filter { id in $k } | map { name, id }          |  k: owner_id of transactions.from  |  reads the whole table  |
+> +-------+---------------------------+--------------------------------------------------------------------------------+------------------------------------+-------------------------+
 >

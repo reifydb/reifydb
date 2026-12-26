@@ -2,22 +2,17 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 # Scenario: skip + nested relationship
-# Why: Ensures that the `skip` argument and one level of nesting compile to the
-#      relationship-aware LET/FOR/APPEND pipeline using sys.relationships.
+# Why: `skip` must not appear in the RQL, and the nested read must take its keys
+#      from its parent.
 (admin 'CREATE TABLE transactions { id: int32, hash: utf8, from_id: int32 }')
 (admin 'CREATE TABLE accounts { id: int32, address: utf8 }')
 (admin 'CREATE RELATIONSHIP from ON transactions(from_id) REFERENCES accounts(id) WITH { cardinality: "N:1" }')
 query 'CALL graphql::explain("query { transactions(skip: 10) { hash from { address } } }")'
 ---
-> +-------+------------+-----------------------------------------------------------------------+
-> |  idx  |    kind    |                                detail                                 |
-> +-------+------------+-----------------------------------------------------------------------+
-> |   0   |    Let     |                 $level0 = from transactions | skip 10                 |
-> |   1   |    Let     |  $level1 = from accounts | filter id in (from $level0 | map from_id)  |
-> |   2   |    Let     |                              $rows = []                               |
-> |   3   |    For     |                            $r0 in $level0                             |
-> |   4   |    Let     |              $r1 = from $level1 | filter id == $r0.from_id            |
-> |   5   |   Append   |       $rows from [{hash: $r0.hash, from: {address: $r1.address}}]     |
-> |   6   |  Variable  |                                 $rows                                 |
-> +-------+------------+-----------------------------------------------------------------------+
+> +-------+---------------------+----------------------------------------------------------------------+------------------------------+-------------------------+
+> |  idx  |        field        |                                 rql                                  |            params            |          note           |
+> +-------+---------------------+----------------------------------------------------------------------+------------------------------+-------------------------+
+> |   0   |    transactions     |          from default::transactions | map { hash, from_id }          |                              |      skips 10 rows      |
+> |   1   |  transactions.from  |  from default::accounts | filter { id in $k } | map { address, id }  |  k: from_id of transactions  |  reads the whole table  |
+> +-------+---------------------+----------------------------------------------------------------------+------------------------------+-------------------------+
 >
