@@ -177,10 +177,7 @@ fn pinned() -> Vec<Pin> {
 		(
 			"column::object_column",
 			&*OBJECT_COLUMN_SHAPE,
-			vec![
-				field("id", ValueType::Uint64, 1, 8),
-				field("name", ValueType::Utf8, 9, 8),
-			],
+			vec![field("id", ValueType::Uint64, 1, 8), field("name", ValueType::Utf8, 9, 8)],
 		),
 		(
 			"column_block::column_block",
