@@ -32,7 +32,7 @@ use crate::{
 			ddl::alter::table::{
 				bound::BoundPartition,
 				reshape::reshape_rows,
-				usage::{find_column, refuse_if_column_in_use, refuse_if_column_is_read},
+				usage::{find_column, refuse_if_column_in_use, refuse_if_table_is_read},
 			},
 			dml::primary_key::{PrimaryKeyIndex, get_primary_key},
 			result::result_rows,
@@ -130,10 +130,17 @@ impl TableAlteration<'_> {
 		transaction: &mut AdminTransaction,
 		column: TableColumnToCreate,
 	) -> Result<Outcome, ValueError> {
+		self.refuse_if_read(transaction)?;
 		self.refuse_required_on_rows(transaction, &column)?;
 		let name = column.name.text().to_string();
-		self.services.catalog.add_table_column(transaction, self.table.id, column, self.namespace)?;
+		let post =
+			self.services.catalog.add_table_column(transaction, self.table.id, column, self.namespace)?;
+		reshape_rows(self.services, transaction, self.table, &post)?;
 		Ok(("ADD COLUMN", Value::Utf8(name)))
+	}
+
+	fn refuse_if_read(&self, transaction: &mut AdminTransaction) -> Result<(), ValueError> {
+		refuse_if_table_is_read(self.services, transaction, self.table, self.namespace, self.fragment)
 	}
 
 	fn refuse_required_on_rows(
@@ -169,6 +176,7 @@ impl TableAlteration<'_> {
 	}
 
 	fn drop_column(&self, transaction: &mut AdminTransaction, column: &Fragment) -> Result<Outcome, ValueError> {
+		self.refuse_if_read(transaction)?;
 		refuse_if_column_in_use(self.services, transaction, self.table, self.namespace, column)?;
 		let name = column.text();
 		let post = self.services.catalog.drop_table_column(transaction, self.table.id, name, self.namespace)?;
@@ -184,7 +192,7 @@ impl TableAlteration<'_> {
 		old_name: &Fragment,
 		new_name: &Fragment,
 	) -> Result<Outcome, ValueError> {
-		refuse_if_column_is_read(self.services, transaction, self.table, old_name)?;
+		self.refuse_if_read(transaction)?;
 		self.services.catalog.rename_table_column(
 			transaction,
 			self.table.id,

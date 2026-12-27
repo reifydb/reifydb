@@ -57,6 +57,8 @@ const WIDE_DDL: [&str; 49] = [
 	"create table app::part { id: int32, region: utf8 } with { partition: { by: { region } } }",
 	"create ringbuffer app::rb { id: int32, region: utf8 } with { capacity: 10, partition: { by: { region } }, row: { ttl: 1h }, time: processing }",
 	"create series app::se { ts: datetime, v: float64 } with { key: ts, time: event(ts), row: { ttl: 2h } }",
+	"alter table app::t add column extra: Option(int64)",
+	"alter table app::t rename column o to amount",
 	"create deferred view app::dv { id: int32, name: utf8 } as { from app::t map { id, name } }",
 	"create transactional view app::tv { id: int32 } as { from app::t map { id } }",
 	"create queue app::q { id: int32 } with { fifo: {} }",
@@ -73,8 +75,6 @@ const WIDE_DDL: [&str; 49] = [
 	"create handler app::on_placed on app::order_event::OrderPlaced { }",
 	"create durable subscription app::feed { id: int32 } as { from app::t map { id } }",
 	"alter sequence app::t::id set value 41",
-	"alter table app::t add column extra: Option(int64)",
-	"alter table app::t rename column o to amount",
 	"create table app::gone { id: int32 }",
 	"create primary key on app::gone { id }",
 	"drop table app::gone",
@@ -505,7 +505,7 @@ fn an_object_that_another_object_depends_on_cannot_be_dropped() {
 		("drop table a::t", "CA_035"),
 		("drop view a::tv", "CA_036"),
 		("drop namespace a", "CA_034"),
-		("alter table a::t drop column name", "CA_032"),
+		("alter table a::t drop column name", "CA_155"),
 	] {
 		let refused = error_of_admin(&db, ddl);
 		assert!(refused.starts_with(code), "{ddl}: {refused}");

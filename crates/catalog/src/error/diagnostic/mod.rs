@@ -17,11 +17,11 @@ use crate::error::{
 	diagnostic::{
 		column::{
 			auto_increment_invalid_type, column_already_exists, column_not_found,
-			column_property_already_exists, column_rename_in_use, dictionary_column_unsupported,
-			dictionary_id_type_optional, dictionary_id_type_unsupported, dictionary_type_mismatch,
-			dictionary_type_unsupported, dictionary_value_type_optional, partition_column_type_unsupported,
-			partition_columns_mismatch, primary_key_column_not_found, primary_key_empty,
-			required_column_on_rows, table_not_partitioned,
+			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
+			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
+			dictionary_value_type_optional, partition_column_type_unsupported, partition_columns_mismatch,
+			primary_key_column_not_found, primary_key_empty, required_column_on_rows, table_alter_in_use,
+			table_not_partitioned,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -238,11 +238,12 @@ impl IntoDiagnostic for CatalogError {
 				dependents,
 				fragment,
 			} => in_use(kind, namespace, name, dependents, fragment),
-			CatalogError::ColumnRenameInUse {
-				column,
+			CatalogError::TableAlterInUse {
+				namespace,
+				table,
 				dependents,
 				fragment,
-			} => column_rename_in_use(column, dependents, fragment),
+			} => table_alter_in_use(namespace, table, dependents, fragment),
 			CatalogError::CannotDropEphemeralProcedure {
 				kind,
 				name,

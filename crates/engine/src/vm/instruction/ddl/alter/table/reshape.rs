@@ -10,7 +10,6 @@ use reifydb_codec::row::{
 };
 use reifydb_model::{
 	interface::catalog::table::Table,
-	internal_error,
 	key::{
 		any::TaggedKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
@@ -36,16 +35,8 @@ pub(crate) fn reshape_rows(
 	let sources = post
 		.columns
 		.iter()
-		.map(|column| {
-			pre.columns.iter().position(|before| before.id == column.id).ok_or_else(|| {
-				internal_error!(
-					"Column {} of table {} did not exist before the drop",
-					column.name,
-					post.name
-				)
-			})
-		})
-		.collect::<Result<Vec<usize>, ValueError>>()?;
+		.map(|column| pre.columns.iter().position(|before| before.id == column.id))
+		.collect::<Vec<Option<usize>>>();
 
 	let mut stored: HashMap<RowShapeId, RowShape> = HashMap::new();
 	let mut last: Option<TaggedKey> = None;
@@ -78,11 +69,12 @@ pub(crate) fn reshape_rows(
 			}
 			let from = &stored[&shape_id];
 			let mut row = shape.allocate_table();
-			for (index, &source) in sources.iter().enumerate() {
-				if source < from.field_count() {
-					shape.set_value(&mut row, index, &from.get_value(&entry.bytes, source))?;
-				} else {
-					shape.set_none(&mut row, index);
+			for (index, source) in sources.iter().enumerate() {
+				match source.filter(|source| *source < from.field_count()) {
+					Some(source) => {
+						shape.set_value(&mut row, index, &from.get_value(&entry.bytes, source))?
+					}
+					None => shape.set_none(&mut row, index),
 				}
 			}
 			if let Some(time) = old.time() {

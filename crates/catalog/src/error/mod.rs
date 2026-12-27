@@ -262,9 +262,10 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
-	#[error("cannot rename column `{column}` because it is read by {dependents}")]
-	ColumnRenameInUse {
-		column: String,
+	#[error("cannot alter the columns of table `{namespace}::{table}` because it is read by {dependents}")]
+	TableAlterInUse {
+		namespace: String,
+		table: String,
 		dependents: String,
 		fragment: Fragment,
 	},
